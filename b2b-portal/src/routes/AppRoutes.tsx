@@ -77,6 +77,11 @@ const FleetVehiclesPage = React.lazy(() =>
     import('../pages/FleetVehiclesPage').then((m) => ({ default: m.FleetVehiclesPage }))
   )
 );
+const InvoicesPage = React.lazy(() =>
+  loadWithLoaderTransition(() =>
+    import('../pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage }))
+  )
+);
 const NotFoundPage = React.lazy(() =>
   loadWithLoaderTransition(() =>
     import('../pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
@@ -175,6 +180,11 @@ export const AppRoutes: React.FC = () => {
           <Route path="/history" element={<Navigate to={ROUTES.TRIP_HISTORY} replace />} />
           <Route path="/trip-history/*" element={<TripHistoryPage />} />
           <Route path="/dashboard/history" element={<Navigate to={ROUTES.TRIP_HISTORY} replace />} />
+          {/* Invoices & Settlement Statements */}
+          <Route path={ROUTES.INVOICES} element={<InvoicesPage />} />
+          <Route path="/invoices/*" element={<InvoicesPage />} />
+          <Route path="/statements" element={<Navigate to={ROUTES.INVOICES} replace />} />
+          <Route path="/dashboard/invoices" element={<Navigate to={ROUTES.INVOICES} replace />} />
           {/* Wildcard nested support for future dashboard sub-views */}
           <Route path={`${ROUTES.DASHBOARD}/*`} element={<CompanyDashboardPage />} />
           <Route path={ROUTES.ACTIVE_TRIPS} element={<ActiveTripsPage />} />

@@ -21,10 +21,13 @@ function SettleBankPaymentModalContent({
   statement,
   onClose,
 }: SettleBankPaymentModalContentProps) {
+  const totalBillAmount =
+    Number(statement.totalTripAmount || 0) +
+    Number(statement.submittedExpenses ?? statement.totalExpenses ?? 0)
   const [bankName, setBankName] = useState('HDFC Bank')
   const [utrNumber, setUtrNumber] = useState('')
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10))
-  const [amountPaid, setAmountPaid] = useState<number>(statement.totalTripAmount)
+  const [amountPaid, setAmountPaid] = useState<number>(totalBillAmount)
   const [notes, setNotes] = useState('')
   const [validationError, setValidationError] = useState<string | null>(null)
 
@@ -47,9 +50,9 @@ function SettleBankPaymentModalContent({
       return
     }
 
-    if (Number(amountPaid) !== statement.totalTripAmount) {
+    if (Number(amountPaid) !== totalBillAmount && Number(amountPaid) !== statement.totalTripAmount) {
       setValidationError(
-        `Settlement amount (₹${Number(amountPaid).toLocaleString('en-IN')}) must match statement total amount (₹${statement.totalTripAmount.toLocaleString('en-IN')}).`
+        `Settlement amount (₹${Number(amountPaid).toLocaleString('en-IN')}) must match statement total amount (₹${totalBillAmount.toLocaleString('en-IN')}).`
       )
       return
     }
@@ -96,7 +99,7 @@ function SettleBankPaymentModalContent({
               Statement {statement.statementNumber} • Period: {statement.month}
             </span>
             <div className="mt-1 flex items-center gap-2 font-medium text-slate-700">
-              <span>Settlement Amount: ₹{statement.totalTripAmount.toLocaleString('en-IN')}</span>
+              <span>Settlement Amount: ₹{totalBillAmount.toLocaleString('en-IN')}</span>
               <span>•</span>
               <span className="text-[#7E22CE] font-bold">
                 {statement.tripsCount} Closed Trips

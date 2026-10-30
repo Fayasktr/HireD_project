@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -12,6 +12,7 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { InputField, Button } from './ui';
 import { useAuthStore } from '../store/useAuthStore';
@@ -49,6 +50,7 @@ export const PartnerActivationForm: React.FC = () => {
   const [submittedEmail, setSubmittedEmail] = useState('');
   const [successMessage, setSuccessMessage] = useState('Login Successful!');
   const [isFirstTimeSetup, setIsFirstTimeSetup] = useState(false);
+  const [showFallbackCta, setShowFallbackCta] = useState(false);
 
   const searchParams = new URLSearchParams(location.search);
   const fromQuery = searchParams.get('from');
@@ -132,13 +134,7 @@ export const PartnerActivationForm: React.FC = () => {
             isActive: true,
           },
         });
-
         setIsSuccess(true);
-        // Smooth auto-navigation to password setup
-        const timer = setTimeout(() => {
-          navigate('/setup-password');
-        }, 1200);
-        return () => clearTimeout(timer);
       } else {
         setAuthUser(
           {
@@ -157,12 +153,7 @@ export const PartnerActivationForm: React.FC = () => {
             isActive: true,
           }
         );
-
         setIsSuccess(true);
-        const timer = setTimeout(() => {
-          navigate(targetUrl, { replace: true });
-        }, 1200);
-        return () => clearTimeout(timer);
       }
     },
     onError: (error: unknown) => {
@@ -194,6 +185,33 @@ export const PartnerActivationForm: React.FC = () => {
     loginMutation.mutate(data);
   };
 
+  // Automated redirect timer with fallback CTA display if navigation stalls
+  useEffect(() => {
+    if (!isSuccess) {
+      setShowFallbackCta(false);
+      return;
+    }
+
+    // 1. Smooth auto-navigation
+    const redirectTimer = setTimeout(() => {
+      if (isFirstTimeSetup) {
+        navigate('/setup-password');
+      } else {
+        navigate(targetUrl, { replace: true });
+      }
+    }, 1200);
+
+    // 2. Fallback timer: only show the manual button after delay if not redirected
+    const fallbackTimer = setTimeout(() => {
+      setShowFallbackCta(true);
+    }, 3000);
+
+    return () => {
+      clearTimeout(redirectTimer);
+      clearTimeout(fallbackTimer);
+    };
+  }, [isSuccess, isFirstTimeSetup, navigate, targetUrl]);
+
   return (
     <div className="activation-card-container">
       <div className="activation-card">
@@ -216,22 +234,35 @@ export const PartnerActivationForm: React.FC = () => {
                 </>
               )}
             </p>
-            <Button
-              type="button"
-              variant="primary"
-              rightIcon={<ArrowRight size={16} />}
-              onClick={() => {
-                setIsSuccess(false);
-                reset();
-                if (isFirstTimeSetup) {
-                  navigate('/setup-password');
-                } else {
-                  navigate(targetUrl, { replace: true });
-                }
-              }}
-            >
-              {isFirstTimeSetup ? 'Proceed to Password Setup' : 'Go to Dashboard'}
-            </Button>
+
+            {/* Visual spinner shown while automatic redirection is taking place */}
+            {!showFallbackCta ? (
+              <div
+                className="flex items-center justify-center gap-2 mt-4 text-xs font-semibold text-slate-500"
+                style={{ minHeight: '40px' }}
+              >
+                <Loader2 size={16} className="animate-spin text-[#6F2794]" />
+                <span>Redirecting...</span>
+              </div>
+            ) : (
+              /* Fallback CTA: only shown after timeout if automatic redirect has not occurred */
+              <Button
+                type="button"
+                variant="primary"
+                rightIcon={<ArrowRight size={16} />}
+                onClick={() => {
+                  setIsSuccess(false);
+                  reset();
+                  if (isFirstTimeSetup) {
+                    navigate('/setup-password');
+                  } else {
+                    navigate(targetUrl, { replace: true });
+                  }
+                }}
+              >
+                {isFirstTimeSetup ? 'Proceed to Password Setup' : 'Go to Dashboard'}
+              </Button>
+            )}
           </div>
         ) : (
           <>

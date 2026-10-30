@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CarFront,
   Car,
@@ -41,6 +42,7 @@ import {
   type VehiclesPagination,
 } from '../../services/vehicleService';
 import { useDebounce } from '../../hooks/useDebounce';
+import { useDashboardCounts } from '../../hooks/useDashboardCounts';
 import { QUERY_KEYS } from '../../config/queryKeys';
 
 export interface FleetManagementSectionProps {
@@ -61,12 +63,24 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
   onDeleteVehicle,
 }) => {
   const accessToken = useAuthStore((state) => state.accessToken);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<CompanyVehicle | null>(null);
   const [vehicleToDelete, setVehicleToDelete] = useState<CompanyVehicle | null>(null);
   const [isDeletingVehicle, setIsDeletingVehicle] = useState(false);
+
+  // Auto-open Add Vehicle modal if redirected with ?openAdd=true (e.g. from empty fleet prompt on booking page)
+  useEffect(() => {
+    if (searchParams.get('openAdd') === 'true') {
+      setEditingVehicle(null);
+      setIsModalOpen(true);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('openAdd');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   // Search State with 400ms Debounce
   const [searchQuery, setSearchQuery] = useState('');
@@ -211,6 +225,26 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
 
     return { total, available, onTrip };
   }, [totalMatching, fullFleetList]);
+
+  // Single source of truth for fleet count to govern UI action hierarchy
+  const { data: dashboardCounts } = useDashboardCounts();
+
+  const totalFleetCount =
+    dashboardCounts?.fleetCount ??
+    (initialVehicles.length > 0 ? initialVehicles.length : null);
+
+  const hasAnyRegisteredVehicles =
+    (totalFleetCount !== null ? totalFleetCount > 0 : false) ||
+    displayedVehicles.length > 0 ||
+    initialVehicles.length > 0;
+
+  // Only show the "Add New Vehicle" toolbar button when vehicles are listed on screen,
+  // or when active filters are narrowing an existing fleet.
+  // When the fleet is empty (0 vehicles), only the central empty state CTA ("Add Your First Vehicle")
+  // is shown to prevent duplicate buttons in the same view.
+  const showToolbarAddButton =
+    displayedVehicles.length > 0 ||
+    (hasActiveFilters && hasAnyRegisteredVehicles);
 
   const handleOpenAdd = () => {
     setEditingVehicle(null);
@@ -463,19 +497,21 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
               </button>
             )}
 
-            {/* Add New Vehicle Button */}
-            <button
-              type="button"
-              onClick={handleOpenAdd}
-              className="fleet-add-btn"
-              id="btn-add-new-vehicle"
-              aria-label="Add New Corporate Vehicle"
-            >
-              <span className="fleet-add-btn-icon" aria-hidden="true">
-                <Plus size={15} strokeWidth={2.8} />
-              </span>
-              <span>Add New Vehicle</span>
-            </button>
+            {/* Add New Vehicle Button (Conditional: only shown when vehicles are listed or fleet has registered vehicles) */}
+            {showToolbarAddButton && (
+              <button
+                type="button"
+                onClick={handleOpenAdd}
+                className="fleet-add-btn"
+                id="btn-add-new-vehicle"
+                aria-label="Add New Corporate Vehicle"
+              >
+                <span className="fleet-add-btn-icon" aria-hidden="true">
+                  <Plus size={15} strokeWidth={2.8} />
+                </span>
+                <span>Add New Vehicle</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -715,7 +751,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                   <span className="fleet-add-btn-icon" aria-hidden="true">
                     <Plus size={15} strokeWidth={2.8} />
                   </span>
-                  <span>Add First Vehicle</span>
+                  <span>Add Your First Vehicle</span>
                 </button>
               )}
             </div>

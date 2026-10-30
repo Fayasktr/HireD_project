@@ -107,6 +107,14 @@ html, body {
     line-height: 1.35 !important;
   }
 
+  /* Topbar Page Indicator Title - reduced for mobile screens */
+  .topbar-page-title,
+  h1.topbar-page-title {
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+  }
+
   h2, .text-xl {
     font-size: 1.05rem !important;
     line-height: 1.4 !important;

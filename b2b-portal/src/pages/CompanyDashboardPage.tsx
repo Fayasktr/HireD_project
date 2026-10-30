@@ -107,6 +107,8 @@ export const CompanyDashboardPage: React.FC = () => {
       navigate(ROUTES.ACTIVE_TRIPS);
     } else if (tabId === 'history' || tabId === 'trip-history') {
       navigate(ROUTES.TRIP_HISTORY);
+    } else if (tabId === 'invoices') {
+      navigate(ROUTES.INVOICES);
     } else {
       if (isFleetRoute) {
         navigate(ROUTES.DASHBOARD);

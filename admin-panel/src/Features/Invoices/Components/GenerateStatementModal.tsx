@@ -8,6 +8,7 @@ interface GenerateStatementModalProps {
   isOpen: boolean
   onClose: () => void
   companies?: { id: string; name: string }[]
+  isLoadingCompanies?: boolean
 }
 
 const DEFAULT_COMPANIES = [
@@ -21,13 +22,25 @@ export function GenerateStatementModal({
   isOpen,
   onClose,
   companies = DEFAULT_COMPANIES,
+  isLoadingCompanies = false,
 }: GenerateStatementModalProps) {
   const currentMonthStr = new Date().toISOString().slice(0, 7) // YYYY-MM
-  const [companyId, setCompanyId] = useState(companies[0]?.id || '')
+  const [selectedCompanyId, setSelectedCompanyId] = useState('')
   const [month, setMonth] = useState(currentMonthStr)
   const [notes, setNotes] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<{ companyId?: string; month?: string }>({})
+
+  const activeCompanyId =
+    selectedCompanyId && companies.some((c) => c.id === selectedCompanyId)
+      ? selectedCompanyId
+      : (companies[0]?.id || '')
+
+  const handleModalClose = () => {
+    setErrorMessage(null)
+    setFieldErrors({})
+    onClose()
+  }
 
   const generateMutation = useGenerateStatement()
 
@@ -36,7 +49,7 @@ export function GenerateStatementModal({
     setErrorMessage(null)
     const errors: { companyId?: string; month?: string } = {}
 
-    if (!companyId) {
+    if (!activeCompanyId) {
       errors.companyId = 'Please select a partner company.'
     }
 
@@ -53,23 +66,21 @@ export function GenerateStatementModal({
     setFieldErrors({})
 
     generateMutation.mutate(
-      { companyId, month, notes: notes.trim() || undefined },
+      { companyId: activeCompanyId, month, notes: notes.trim() || undefined },
       {
         onSuccess: () => {
           toast.success(`Statement draft for ${month} generated successfully`)
-          onClose()
+          handleModalClose()
         },
         onError: (err: Error) => {
-          const msg = err.message || 'Failed to generate statement batch.'
-          setErrorMessage(msg)
-          toast.error(msg)
+          setErrorMessage(err.message || 'Failed to generate monthly statement draft')
         },
       }
     )
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Generate Monthly Statement Draft">
+    <Modal isOpen={isOpen} onClose={handleModalClose} title="Generate Monthly Statement Draft">
       <form onSubmit={handleSubmit} className="space-y-4">
         {errorMessage && (
           <Alert variant="danger">
@@ -92,20 +103,25 @@ export function GenerateStatementModal({
           <div className="relative">
             <select
               id="partner-company-select"
-              value={companyId}
+              value={activeCompanyId}
               onChange={(e) => {
-                setCompanyId(e.target.value)
+                setSelectedCompanyId(e.target.value)
                 if (fieldErrors.companyId) setFieldErrors((prev) => ({ ...prev, companyId: undefined }))
               }}
+              disabled={isLoadingCompanies && (!companies || companies.length === 0)}
               className={`w-full bg-page border rounded-xl px-3 py-2 text-xs text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer ${
                 fieldErrors.companyId ? 'border-danger' : 'border-border'
               }`}
             >
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
+              {isLoadingCompanies && (!companies || companies.length === 0) ? (
+                <option value="" disabled>Loading partner companies...</option>
+              ) : (
+                companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))
+              )}
             </select>
           </div>
         </div>

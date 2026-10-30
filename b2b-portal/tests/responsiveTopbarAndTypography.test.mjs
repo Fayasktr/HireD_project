@@ -38,8 +38,12 @@ describe('B2B Portal Header Overflow & Mobile Typography Verification', () => {
 
   it('ensures topbar left container and titles truncate cleanly without pushing layout', () => {
     assert.ok(
-      dashboardCss.includes('.topbar-page-title {') && dashboardCss.includes('font-size: 14px;'),
-      'Page title is reduced to 14px on mobile'
+      dashboardCss.includes('.topbar-page-title') && dashboardCss.includes('font-size: 13px !important;'),
+      'Page title is reduced to 13px on mobile'
+    );
+    assert.ok(
+      indexCss.includes('.topbar-page-title') && indexCss.includes('font-size: 13px !important;'),
+      'Index.css specifically enforces reduced font-size on mobile so generic h1 rules do not inflate it'
     );
     assert.ok(
       dashboardCss.includes('.topbar-page-date {') && dashboardCss.includes('font-size: 10px;'),

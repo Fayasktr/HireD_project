@@ -2,11 +2,11 @@ import React, { useEffect } from 'react';
 import {
   CheckCircle2,
   ArrowRight,
-  ShieldCheck,
   Calendar,
   Car,
   Clock,
   FileText,
+  X,
 } from 'lucide-react';
 
 export interface BookingSuccessModalProps {
@@ -73,10 +73,20 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
       }}
     >
       <div className="success-modal-card">
+        {/* Top-Right Dismiss Button */}
+        <button
+          type="button"
+          onClick={onClose}
+          className="success-modal-close-btn"
+          aria-label="Close modal"
+        >
+          <X size={18} />
+        </button>
+
         {/* Header Icon & Title */}
         <div className="success-modal-header">
           <div className="success-modal-icon-badge">
-            <CheckCircle2 size={20} />
+            <CheckCircle2 size={24} strokeWidth={2.2} />
           </div>
           <h2 id="success-modal-title" className="success-modal-title">
             Driver Request Submitted!
@@ -114,7 +124,7 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
           {/* 2-Column Meta Grid */}
           <div className="success-modal-meta-grid">
             <div className="success-modal-meta-item">
-              <Calendar size={13} className="success-modal-meta-icon" />
+              <Calendar size={14} className="success-modal-meta-icon" />
               <div>
                 <div className="success-modal-meta-label">Schedule</div>
                 <div className="success-modal-meta-val">
@@ -125,7 +135,7 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
             </div>
 
             <div className="success-modal-meta-item">
-              <Car size={13} className="success-modal-meta-icon" />
+              <Car size={14} className="success-modal-meta-icon" />
               <div>
                 <div className="success-modal-meta-label">Company Vehicle</div>
                 <div className="success-modal-meta-val">
@@ -140,9 +150,9 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
           {/* Special Notes (if present) */}
           {tripNotes && tripNotes.trim().length > 0 && (
             <div className="success-modal-notes-block">
-              <FileText size={12} className="text-slate-400 shrink-0 mt-0.5" />
+              <FileText size={13} className="text-[#6F2794] shrink-0 mt-0.5" />
               <div className="min-w-0 flex-1 leading-snug">
-                <span className="font-bold text-slate-700">Driver Notes: </span>
+                <span className="font-bold text-[#6F2794]">Driver Notes: </span>
                 <span className="text-slate-600 italic">"{tripNotes}"</span>
               </div>
             </div>
@@ -157,18 +167,10 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
               )}
             </div>
             <span className="success-modal-status-pill">
-              <Clock size={11} className="text-amber-700 shrink-0" />
+              <Clock size={12} className="text-amber-700 shrink-0" />
               <span>{status || 'RECEIVED'}: Pending Review</span>
             </span>
           </div>
-        </div>
-
-        {/* Operations Notice Banner */}
-        <div className="success-modal-notice">
-          <ShieldCheck size={14} className="text-[#6F2794] shrink-0 mt-0.5" />
-          <span>
-            Operations will evaluate fleet availability, assign a certified corporate driver, and notify you as soon as the trip is dispatched.
-          </span>
         </div>
 
         {/* Modal Action Buttons */}
@@ -186,7 +188,7 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
             className="success-modal-btn-primary"
           >
             <span>View My Requests</span>
-            <ArrowRight size={13} />
+            <ArrowRight size={14} />
           </button>
         </div>
       </div>

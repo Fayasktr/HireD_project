@@ -59,7 +59,6 @@ export const RequestCard: React.FC<RequestCardProps> = ({
 }) => {
   const {
     refCode,
-    tripTypeDisplay,
     timingLabel,
     scheduledDateLabel,
     origin,
@@ -83,23 +82,22 @@ export const RequestCard: React.FC<RequestCardProps> = ({
 
   return (
     <article className="request-card">
-      {/* 1. Top Header Row: Reference code & tags on left, Scheduled Pickup & Status on right */}
+      {/* 1. Top Header Row: Order number & Scheduled Pickup in single row */}
       <header className="card-top-header">
-        <div className="card-header-left">
-          <div className="card-ref-row">
-            <span className="card-ref-code">{refCode}</span>
-            <span className="card-triptype-tag">{tripTypeDisplay}</span>
-          </div>
-          {metaText && (
-            <span className="card-submitted-text">{metaText}</span>
-          )}
-        </div>
-
-        <div className="card-header-right">
+        <div className="card-top-row">
+          <span className="card-ref-code">{refCode}</span>
           <div className="card-timing-block">
             <span className="card-timing-label">{timingLabel}</span>
             <span className="card-timing-val">{scheduledDateLabel}</span>
           </div>
+        </div>
+
+        <div className="card-meta-row">
+          {metaText ? (
+            <span className="card-submitted-text">{metaText}</span>
+          ) : (
+            <span />
+          )}
 
           <div className="card-status-badge-wrap">
             <span className={`status-badge-pill ${statusColor}`}>

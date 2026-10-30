@@ -42,14 +42,30 @@ export function getStartTime(origin?: { time?: string; label?: string }): string
 }
 
 /**
- * Standardizes extraction of end time from destination or returns '—'.
+ * Standardizes extraction of end time from destination or calculates from origin + duration, or returns '—'.
  */
-export function getEndTime(destination?: { time?: string; label?: string }): string {
-  if (!destination) return '—';
-  if (destination.time) return `${destination.time} HRS`;
-  if (destination.label) {
+export function getEndTime(
+  destination?: { time?: string; label?: string },
+  origin?: { time?: string; label?: string },
+  duration?: string
+): string {
+  if (destination?.time) return `${destination.time} HRS`;
+  if (destination?.label) {
     const match = destination.label.match(/\((\d{1,2}:\d{2})\)/);
     if (match) return `${match[1]} HRS`;
+  }
+  // Fallback: calculate end time from origin start time + duration
+  const startTime = origin?.time || origin?.label?.match(/\((\d{1,2}:\d{2})\)/)?.[1];
+  if (startTime && duration) {
+    const durMatch = duration.match(/(\d+)\s*mins?/i);
+    const durMins = durMatch ? parseInt(durMatch[1], 10) : 0;
+    const parts = startTime.split(':').map(Number);
+    if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1]) && durMins > 0) {
+      const totalMins = parts[0] * 60 + parts[1] + durMins;
+      const endH = Math.floor(totalMins / 60) % 24;
+      const endM = totalMins % 60;
+      return `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')} HRS`;
+    }
   }
   return '—';
 }

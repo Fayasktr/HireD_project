@@ -32,8 +32,10 @@ export const DashboardRecentOrders: React.FC<DashboardRecentOrdersProps> = ({ or
           </div>
         ) : (
           orders.map((order) => {
+            const isCompleted = order.status === 'COMPLETED'
             const isApproved = order.status === 'ACCEPTED' || order.status === 'ASSIGNED'
-            const isReceived = order.status === 'RECEIVED'
+            const isReceived = order.status === 'RECEIVED' || order.status === 'DRAFT'
+            const isSuccess = isCompleted || isApproved
 
             return (
               <div key={order.id} className="py-3 flex items-center justify-between gap-3 text-xs">
@@ -42,14 +44,14 @@ export const DashboardRecentOrders: React.FC<DashboardRecentOrdersProps> = ({ or
                     <span className="font-mono font-bold text-text truncate">{order.orderCode}</span>
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[10px] font-bold ${
-                        isApproved
+                        isSuccess
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                           : isReceived
                           ? 'bg-amber-50 text-amber-700 border border-amber-200'
                           : 'bg-rose-50 text-rose-700 border border-rose-200'
                       }`}
                     >
-                      {isApproved ? (
+                      {isSuccess ? (
                         <CheckCircle2 className="w-2.5 h-2.5" />
                       ) : isReceived ? (
                         <Clock className="w-2.5 h-2.5" />

@@ -39,6 +39,10 @@ export const API_ENDPOINTS = {
     DRAFT_BY_ID: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/drafts/${id}`,
     SUBMIT_DRAFT: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/drafts/${id}/submit`,
   },
+  STATEMENTS: {
+    BASE: `${API_BASE_URL}/api/v1/company/statements`,
+    BY_ID: (id: string) => `${API_BASE_URL}/api/v1/company/statements/${id}`,
+  },
   ANALYTICS: {
     SPENDING: (timeframe: string) =>
       `${API_BASE_URL}/api/v1/company/analytics/spending?timeframe=${encodeURIComponent(timeframe)}`,

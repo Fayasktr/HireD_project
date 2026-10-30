@@ -147,6 +147,8 @@ export const MyRequestsPage: React.FC = () => {
       navigate(ROUTES.ACTIVE_TRIPS);
     } else if (tab === 'history' || tab === 'trip-history') {
       navigate(ROUTES.TRIP_HISTORY);
+    } else if (tab === 'invoices') {
+      navigate(ROUTES.INVOICES);
     } else {
       navigate(ROUTES.DASHBOARD);
     }

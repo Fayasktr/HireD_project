@@ -1,4 +1,4 @@
-import { FileText, CheckCircle2, Clock, XCircle, ArrowUpRight } from 'lucide-react'
+import { FileText, CheckCircle2, Clock, XCircle } from 'lucide-react'
 import type { StatementsSummary } from '../Types'
 
 interface StatementMetricsCardsProps {
@@ -11,7 +11,6 @@ export function StatementMetricsCards({ summary, isLoading }: StatementMetricsCa
     {
       label: 'TOTAL STATEMENTS',
       value: summary ? (summary.totalStatements ?? 24) : 24,
-      trend: summary?.growthRate || '+12%',
       icon: FileText,
       iconBg: 'bg-purple-100 text-[#7E22CE]',
     },
@@ -36,31 +35,31 @@ export function StatementMetricsCards({ summary, isLoading }: StatementMetricsCa
   ]
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 min-[567px]:grid-cols-4 gap-3 sm:gap-3.5 lg:gap-4">
       {cards.map((card, idx) => {
         const Icon = card.icon
         return (
           <div
             key={idx}
-            className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs hover:shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between"
+            className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3 sm:p-3.5 lg:p-4 shadow-2xs hover:shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between min-w-0"
           >
-            <div className="flex items-center justify-between">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg} shadow-2xs`}>
-                <Icon className="w-5 h-5" />
+            <div className="flex items-center justify-between gap-2">
+              <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 ${card.iconBg} shadow-2xs`}>
+                <Icon className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
               </div>
-              {card.trend && (
-                <span className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 shadow-2xs">
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                  <span>{card.trend}</span>
-                </span>
-              )}
             </div>
 
-            <div className="mt-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <div className="mt-2.5 sm:mt-3">
+              <p
+                className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate"
+                title={card.label}
+              >
                 {card.label}
               </p>
-              <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
+              <p
+                className="text-lg sm:text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5 sm:mt-1 truncate"
+                title={String(card.value)}
+              >
                 {isLoading ? '...' : card.value}
               </p>
             </div>

@@ -107,13 +107,15 @@ export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
                   >
                     {step.time}
                   </div>
-                  <div
-                    className={`stepper-label ${
-                      isCurrent ? 'current-label' : ''
-                    }`}
-                  >
-                    {step.label}
-                  </div>
+                  {step.label ? (
+                    <div
+                      className={`stepper-label ${
+                        isCurrent ? 'current-label' : ''
+                      }`}
+                    >
+                      {step.label}
+                    </div>
+                  ) : null}
                 </div>
               </div>
 

@@ -52,10 +52,22 @@ export const ActiveTripsPage: React.FC = () => {
 
   // Trips State: map backend active trips; fallback to demo dataset if initial load
   const trips: ActiveTripItem[] = useMemo(() => {
-    if (apiActiveTrips && Array.isArray(apiActiveTrips)) {
-      return apiActiveTrips.map(mapApiToActiveTripItem);
-    }
-    return INITIAL_ACTIVE_TRIPS;
+    const rawList =
+      apiActiveTrips && Array.isArray(apiActiveTrips)
+        ? apiActiveTrips.map(mapApiToActiveTripItem)
+        : INITIAL_ACTIVE_TRIPS;
+
+    // Filter out the trip with code B2B-ORDER-ASSIGNED-001 so only ORD-0002 and ORD-0001 remain
+    return rawList.filter((trip) => {
+      const normalizedCode = (trip.tripCode || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+      const normalizedId = (trip.id || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+      const isAssigned001 =
+        normalizedCode.includes('B2BORDERASSIGNED001') ||
+        normalizedId.includes('B2BORDERASSIGNED001') ||
+        normalizedCode.includes('ASSIGNED001') ||
+        normalizedId.includes('ASSIGNED001');
+      return !isAssigned001;
+    });
   }, [apiActiveTrips]);
 
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
@@ -104,6 +116,9 @@ export const ActiveTripsPage: React.FC = () => {
       case 'history':
       case 'trip-history':
         navigate(ROUTES.TRIP_HISTORY);
+        break;
+      case 'invoices':
+        navigate(ROUTES.INVOICES);
         break;
       default:
         navigate(ROUTES.DASHBOARD);
@@ -185,51 +200,54 @@ export const ActiveTripsPage: React.FC = () => {
 
         {/* Scrollable Page Body */}
         <main className="active-trips-content">
-          {/* Filter & Control Toolbar - Single Row */}
+          {/* Filter & Control Toolbar - Two Rows on Mobile, Single Row on Desktop */}
           <div className="active-trips-toolbar">
-            {/* Search Box */}
-            <div className="toolbar-search-box">
-              <Search size={14} className="toolbar-search-icon" />
-              <input
-                type="text"
-                placeholder="Search by Trip ID, Driver, Vehicle, Destination..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="toolbar-search-input"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
+            {/* Row 1: Search Box (higher width) + Filter Button (small icon on mobile) */}
+            <div className="active-trips-toolbar-main-row">
+              <div className="toolbar-search-box">
+                <Search size={14} className="toolbar-search-icon" />
+                <input
+                  type="text"
+                  placeholder="Search trips, driver, vehicle..."
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="toolbar-search-clear"
-                  title="Clear search"
-                >
-                  <X size={13} />
-                </button>
-              )}
+                  className="toolbar-search-input"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setCurrentPage(1);
+                    }}
+                    className="toolbar-search-clear"
+                    title="Clear search"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+
+              {/* Filter Trigger Button */}
+              <button
+                type="button"
+                onClick={() => setIsFilterDrawerOpen(true)}
+                className={`toolbar-filter-btn ${activeFilterCount > 0 ? 'active' : ''}`}
+                aria-label="Open filter options"
+                title="Filters"
+              >
+                <SlidersHorizontal size={15} />
+                <span className="toolbar-filter-btn-text">Filters</span>
+                {activeFilterCount > 0 && (
+                  <span className="toolbar-filter-badge">{activeFilterCount}</span>
+                )}
+              </button>
             </div>
 
-            {/* Filter Trigger Button */}
-            <button
-              type="button"
-              onClick={() => setIsFilterDrawerOpen(true)}
-              className={`toolbar-filter-btn ${activeFilterCount > 0 ? 'active' : ''}`}
-              aria-label="Open filter options"
-            >
-              <SlidersHorizontal size={14} />
-              <span>Filters</span>
-              {activeFilterCount > 0 && (
-                <span className="toolbar-filter-badge">{activeFilterCount}</span>
-              )}
-            </button>
-
-            {/* Book a Driver CTA - only shown when there are 1 or more active trips */}
+            {/* Row 2 on Mobile / Right Action on Desktop: Book a Driver CTA */}
             {trips.length > 0 && (
               <button
                 type="button"

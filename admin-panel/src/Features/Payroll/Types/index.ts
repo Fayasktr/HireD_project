@@ -157,7 +157,7 @@ export interface MonthlyDriverPayoutItem {
   driverName: string
   phone?: string
   vehicleType?: string
-  period: string // YYYY-MM
+  period: string | { month: string | number; year: number } // YYYY-MM or { month, year }
   totalTrips: number
   totalTripEarnings: string | number
   totalExpenses: string | number
@@ -191,7 +191,9 @@ export interface MonthlyDriverPayoutListResponse {
 
 export interface MonthlyPayoutTripExpense {
   id: string
-  expenseType: string
+  expenseType?: string
+  type?: string
+  description?: string
   amount: string | number
   approvedAmount?: string | number
   receiptUrl?: string

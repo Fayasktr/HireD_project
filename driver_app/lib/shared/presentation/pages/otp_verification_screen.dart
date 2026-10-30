@@ -35,7 +35,7 @@ class OtpVerificationScreen extends StatefulWidget {
   });
 
   final OtpVerificationMode mode;
-  final Future<bool> Function(String otp) onVerify;
+  final Future<dynamic> Function(String otp) onVerify;
   final String? phoneNumber;
   final String? title;
   final String? subtitle;
@@ -83,9 +83,14 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     if (!_canVerify) return;
     FocusScope.of(context).unfocus();
     setState(() => _isVerifying = true);
-    final ok = await widget.onVerify(_otpController.text);
+    final result = await widget.onVerify(_otpController.text);
     if (!mounted) return;
-    if (ok) {
+    
+    // Support bool (true=success, false=generic error) or String? (null=success, string=error message)
+    final bool isSuccess = result is bool ? result : result == null;
+    final String? customError = result is String ? result : null;
+
+    if (isSuccess) {
       setState(() => _isVerifying = false);
       if (_isTripClose) {
         Navigator.pop(context, true);
@@ -94,9 +99,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     }
     setState(() {
       _isVerifying = false;
-      if (_isTripClose) {
-        _inlineError = 'Incorrect OTP. Please try again.';
-      }
+      _inlineError = customError ??
+          widget.errorMessage ??
+          (_isTripClose
+              ? 'Incorrect OTP. Please try again.'
+              : 'Invalid OTP. Please try again.');
     });
   }
 
@@ -174,13 +181,38 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   ),
                   if (!_isTripClose && widget.phoneNumber != null) ...[
                     const SizedBox(height: AppDimensions.space4),
-                    Text(
-                      widget.phoneNumber!,
-                      style: AppTextStyles.bodyMedium(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w600,
+                    if (widget.onChangeNumber != null)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            widget.phoneNumber!,
+                            style: AppTextStyles.bodyMedium(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: AppDimensions.space6),
+                          GestureDetector(
+                            onTap: widget.onChangeNumber,
+                            child: Text(
+                              'Change',
+                              style: AppTextStyles.bodyMedium(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      Text(
+                        widget.phoneNumber!,
+                        style: AppTextStyles.bodyMedium(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
                   ],
                   const SizedBox(height: AppDimensions.space20),
                   OtpInputRow(
@@ -210,18 +242,6 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                               ? AppColors.primary
                               : AppColors.textMuted,
                           fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (!_isTripClose && widget.onChangeNumber != null) ...[
-                    TextButton(
-                      onPressed: widget.onChangeNumber,
-                      child: Text(
-                        'Wrong number? Change mobile number',
-                        style: AppTextStyles.bodySmall(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),

@@ -80,7 +80,9 @@ Future<CloseTripResult?> runCloseTripSelfieAndOtpFlow({
               debugPrint(
                 'Error [closeTrip] OTP verify: ${failure.message}',
               );
-              return false;
+              return failure.message.isNotEmpty
+                  ? failure.message
+                  : 'Incorrect OTP. Please try again.';
             },
             (close) {
               closeResult = close;

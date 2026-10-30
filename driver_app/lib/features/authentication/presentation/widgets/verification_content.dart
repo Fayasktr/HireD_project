@@ -81,23 +81,6 @@ class VerificationContent extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: AppDimensions.space8),
-          TextButton(
-            onPressed: onChangeNumber,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              padding: EdgeInsets.zero,
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(
-              'Wrong number? Change mobile number',
-              style: AppTextStyles.bodySmall(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w600,
-              ).copyWith(height: 19.5 / 13),
-            ),
-          ),
         ],
       ),
     );

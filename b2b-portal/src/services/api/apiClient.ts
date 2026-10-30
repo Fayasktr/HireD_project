@@ -6,6 +6,7 @@ import {
 } from '../../store/useAuthStore';
 import { isExplicitlyLoggedOut } from '../tokenStorage';
 import { AppApiError, type ApiValidationErrorDetail } from './errors';
+import { triggerAccountSuspension } from '../accountSuspensionManager';
 
 export interface RequestOptions extends RequestInit {
   requiresAuth?: boolean;
@@ -34,18 +35,33 @@ async function parseErrorResponse(response: Response): Promise<AppApiError> {
       : `HTTP ${response.status}: Request failed`;
   let code = 'API_ERROR';
   let details: ApiValidationErrorDetail[] | null = null;
+  let rawDetails: unknown = undefined;
+  let reason: string | undefined = undefined;
   const fieldErrors: Record<string, string> = {};
 
   if (errorData && typeof errorData === 'object') {
-    if (errorData.error && typeof errorData.error === 'object') {
-      const nested = errorData.error as Record<string, unknown>;
-      if (typeof nested.message === 'string') message = nested.message;
-      if (typeof nested.code === 'string') code = nested.code;
-      if (Array.isArray(nested.details)) details = nested.details as ApiValidationErrorDetail[];
-    } else if (typeof errorData.message === 'string') {
-      message = errorData.message;
-      if (typeof errorData.code === 'string') code = errorData.code;
-      if (Array.isArray(errorData.details)) details = errorData.details as ApiValidationErrorDetail[];
+    const errorObj =
+      errorData.error && typeof errorData.error === 'object'
+        ? (errorData.error as Record<string, unknown>)
+        : errorData;
+
+    if (typeof errorObj.message === 'string') message = errorObj.message;
+    if (typeof errorObj.code === 'string') code = errorObj.code;
+
+    const detailsCandidate = errorObj.details ?? errorData.details;
+    if (Array.isArray(detailsCandidate)) {
+      details = detailsCandidate as ApiValidationErrorDetail[];
+      rawDetails = detailsCandidate;
+    } else if (detailsCandidate && typeof detailsCandidate === 'object') {
+      rawDetails = detailsCandidate;
+      if ('reason' in detailsCandidate && typeof (detailsCandidate as any).reason === 'string') {
+        reason = (detailsCandidate as any).reason.trim();
+      } else if ('message' in detailsCandidate && typeof (detailsCandidate as any).message === 'string') {
+        reason = (detailsCandidate as any).message.trim();
+      }
+    } else if (typeof detailsCandidate === 'string') {
+      rawDetails = detailsCandidate;
+      reason = detailsCandidate.trim();
     }
 
     if (errorData.errors && typeof errorData.errors === 'object') {
@@ -56,7 +72,7 @@ async function parseErrorResponse(response: Response): Promise<AppApiError> {
     }
   }
 
-  return new AppApiError(message, response.status, code, details, fieldErrors);
+  return new AppApiError(message, response.status, code, details, fieldErrors, rawDetails, reason);
 }
 
 function isAuthEndpoint(url: string): boolean {
@@ -176,6 +192,9 @@ export class ApiClient {
 
     if (!response.ok) {
       const apiError = await parseErrorResponse(response);
+      if (apiError.code === 'ACCOUNT_SUSPENDED' || (apiError.statusCode === 403 && apiError.code === 'ACCOUNT_SUSPENDED')) {
+        triggerAccountSuspension(apiError.reason || apiError.message);
+      }
       throw apiError;
     }
 

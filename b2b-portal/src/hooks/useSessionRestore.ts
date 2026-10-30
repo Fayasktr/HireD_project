@@ -17,6 +17,7 @@ import {
   AuthApiError,
 } from '../services/authService';
 import { triggerSessionExpiration } from '../services/sessionExpirationManager';
+import { triggerAccountSuspension } from '../services/accountSuspensionManager';
 
 let restorePromise: Promise<void> | null = null;
 
@@ -87,6 +88,17 @@ export function restoreSessionOnce(options?: { force?: boolean }): Promise<void>
         if (isStale()) return;
 
         const authErr = err as AuthApiError;
+        if (
+          authErr.code === 'ACCOUNT_SUSPENDED' ||
+          (authErr.statusCode === 403 && authErr.code === 'ACCOUNT_SUSPENDED')
+        ) {
+          triggerAccountSuspension({
+            reason: authErr.reason || authErr.message,
+            immediateRedirect: true,
+          });
+          return;
+        }
+
         // If /me returned 401: access token is expired or revoked. Fall through to Step 2.
         if (authErr.statusCode !== 401) {
           // Network errors or 5xx temporary server errors:
@@ -134,6 +146,17 @@ export function restoreSessionOnce(options?: { force?: boolean }): Promise<void>
     } catch (err) {
       if (getAuthEpoch() === startEpoch && !isExplicitlyLoggedOut()) {
         const authErr = err as AuthApiError;
+        if (
+          authErr.code === 'ACCOUNT_SUSPENDED' ||
+          (authErr.statusCode === 403 && authErr.code === 'ACCOUNT_SUSPENDED')
+        ) {
+          triggerAccountSuspension({
+            reason: authErr.reason || authErr.message,
+            immediateRedirect: true,
+          });
+          return;
+        }
+
         const isDefinitiveFailure =
           authErr.statusCode === 401 ||
           authErr.statusCode === 403 ||

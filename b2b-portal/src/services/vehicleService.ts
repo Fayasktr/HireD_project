@@ -1,6 +1,7 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
 import { tokenStorage } from './tokenStorage';
 import { notifySessionExpired } from './authService';
+import { triggerAccountSuspension } from './accountSuspensionManager';
 import type {
   CompanyVehicle,
   VehicleCategory,
@@ -189,6 +190,19 @@ export async function addCompanyVehicleApi(
       );
     }
 
+    // 2.5 Handle 403 ACCOUNT_SUSPENDED
+    if (response.status === 403 || data.error?.code === 'ACCOUNT_SUSPENDED') {
+      const reason = (data.error?.details as any)?.reason || data.error?.message;
+      if (data.error?.code === 'ACCOUNT_SUSPENDED') {
+        triggerAccountSuspension(reason);
+      }
+      throw new VehicleApiError(
+        data.error?.message || 'Your account is suspended. Please contact HireD support.',
+        403,
+        data.error?.code || 'FORBIDDEN'
+      );
+    }
+
     // 3. Handle 401 UNAUTHORIZED
     if (response.status === 401 || data.error?.code === 'UNAUTHORIZED') {
       notifySessionExpired();
@@ -370,6 +384,19 @@ export async function getCompanyVehiclesApi(
         data.error?.code || 'VALIDATION_ERROR',
         details,
         fieldErrors
+      );
+    }
+
+    // 2.5 Handle 403 ACCOUNT_SUSPENDED
+    if (response.status === 403 || data.error?.code === 'ACCOUNT_SUSPENDED') {
+      const reason = (data.error?.details as any)?.reason || data.error?.message;
+      if (data.error?.code === 'ACCOUNT_SUSPENDED') {
+        triggerAccountSuspension(reason);
+      }
+      throw new VehicleApiError(
+        data.error?.message || 'Your account is suspended. Please contact HireD support.',
+        403,
+        data.error?.code || 'FORBIDDEN'
       );
     }
 
@@ -558,6 +585,19 @@ export async function updateCompanyVehicleApi(
       );
     }
 
+    // 2.5 Handle 403 ACCOUNT_SUSPENDED
+    if (response.status === 403 || data.error?.code === 'ACCOUNT_SUSPENDED') {
+      const reason = (data.error?.details as any)?.reason || data.error?.message;
+      if (data.error?.code === 'ACCOUNT_SUSPENDED') {
+        triggerAccountSuspension(reason);
+      }
+      throw new VehicleApiError(
+        data.error?.message || 'Your account is suspended. Please contact HireD support.',
+        403,
+        data.error?.code || 'FORBIDDEN'
+      );
+    }
+
     // 3. Handle 401 UNAUTHORIZED
     if (response.status === 401 || data.error?.code === 'UNAUTHORIZED') {
       notifySessionExpired();
@@ -686,6 +726,19 @@ export async function deleteCompanyVehicleApi(
         400,
         data.error?.code || 'VALIDATION_ERROR',
         details
+      );
+    }
+
+    // 2.5 Handle 403 ACCOUNT_SUSPENDED
+    if (response.status === 403 || data.error?.code === 'ACCOUNT_SUSPENDED') {
+      const reason = (data.error?.details as any)?.reason || data.error?.message;
+      if (data.error?.code === 'ACCOUNT_SUSPENDED') {
+        triggerAccountSuspension(reason);
+      }
+      throw new VehicleApiError(
+        data.error?.message || 'Your account is suspended. Please contact HireD support.',
+        403,
+        data.error?.code || 'FORBIDDEN'
       );
     }
 

@@ -51,6 +51,9 @@ export interface AuthState {
   sessionExpired: boolean;
   sessionExpiredWarning: boolean;
   expirationWarningMessage: string | null;
+  accountSuspended: boolean;
+  accountSuspendedReason: string | null;
+  accountSuspendedMessage: string | null;
 
   // Actions
   setSession: (session: SessionPayload) => void;
@@ -68,6 +71,7 @@ export interface AuthState {
   setStatus: (status: AuthStatus) => void;
   setSessionExpired: (expired: boolean) => void;
   setSessionExpiredWarning: (warning: boolean, message?: string | null) => void;
+  setAccountSuspended: (suspended: boolean, reasonOrMessage?: string | null) => void;
   clearSession: () => void;
   logout: () => void;
   checkAuthValidity: () => boolean;
@@ -150,6 +154,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   sessionExpired: false,
   sessionExpiredWarning: false,
   expirationWarningMessage: null,
+  accountSuspended: false,
+  accountSuspendedReason: null,
+  accountSuspendedMessage: null,
 
   setSession: ({ accessToken, expiresIn, user, company }) => {
     const safeCompany = extractMinimalCompany(company);
@@ -173,6 +180,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       sessionExpired: false,
       sessionExpiredWarning: false,
       expirationWarningMessage: null,
+      accountSuspended: false,
+      accountSuspendedReason: null,
+      accountSuspendedMessage: null,
     });
   },
 
@@ -215,6 +225,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       sessionExpired: false,
       sessionExpiredWarning: false,
       expirationWarningMessage: null,
+      accountSuspended: false,
+      accountSuspendedReason: null,
+      accountSuspendedMessage: null,
     });
   },
 
@@ -254,6 +267,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       sessionExpired: false,
       sessionExpiredWarning: false,
       expirationWarningMessage: null,
+      accountSuspended: false,
+      accountSuspendedReason: null,
+      accountSuspendedMessage: null,
     });
   },
 
@@ -284,6 +300,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({
       sessionExpiredWarning: warning,
       expirationWarningMessage: warning ? message ?? null : null,
+    });
+  },
+
+  setAccountSuspended: (suspended: boolean, reasonOrMessage?: string | null) => {
+    set({
+      accountSuspended: suspended,
+      accountSuspendedReason: suspended ? reasonOrMessage ?? null : null,
+      accountSuspendedMessage: suspended ? reasonOrMessage ?? null : null,
     });
   },
 
@@ -355,6 +379,8 @@ export const selectIsAuthenticated = (state: AuthState) =>
   state.status === 'authenticated' && Boolean(state.accessToken);
 export const selectSessionExpired = (state: AuthState) => state.sessionExpired;
 export const selectSessionExpiredWarning = (state: AuthState) => state.sessionExpiredWarning;
+export const selectAccountSuspended = (state: AuthState) => state.accountSuspended;
+export const selectAccountSuspendedMessage = (state: AuthState) => state.accountSuspendedMessage;
 
 // Cross-tab synchronization
 if (typeof window !== 'undefined') {

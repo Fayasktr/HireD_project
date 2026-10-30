@@ -44,6 +44,8 @@ export const PartnerActivationForm: React.FC = () => {
   const setSetupSession = useAuthStore((state) => state.setSetupSession);
   const sessionExpired = useAuthStore((state) => state.sessionExpired);
   const setSessionExpired = useAuthStore((state) => state.setSessionExpired);
+  const accountSuspendedMessage = useAuthStore((state) => state.accountSuspendedMessage);
+  const setAccountSuspended = useAuthStore((state) => state.setAccountSuspended);
 
   const [showPassword, setShowPassword] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -180,6 +182,7 @@ export const PartnerActivationForm: React.FC = () => {
   const onSubmit = (data: LoginFormValues) => {
     clearErrors('root');
     if (sessionExpired) setSessionExpired(false);
+    if (accountSuspendedMessage) setAccountSuspended(false);
     console.log('[Company Login] Submitting credentials to login endpoint for:', data.email);
 
     loginMutation.mutate(data);
@@ -275,7 +278,14 @@ export const PartnerActivationForm: React.FC = () => {
               </p>
             </header>
 
-            {sessionExpired && !errors.root?.message && (
+            {accountSuspendedMessage && !errors.root?.message && (
+              <div className="form-alert-warning" role="alert" data-testid="account-suspended-alert">
+                <AlertCircle size={16} className="alert-icon" />
+                <span>{accountSuspendedMessage}</span>
+              </div>
+            )}
+
+            {sessionExpired && !accountSuspendedMessage && !errors.root?.message && (
               <div className="form-alert-warning" role="alert" data-testid="session-expired-alert">
                 <AlertCircle size={16} className="alert-icon" />
                 <span>Your session expired. Please sign in again.</span>
@@ -302,6 +312,7 @@ export const PartnerActivationForm: React.FC = () => {
                 {...register('email', {
                   onChange: () => {
                     if (sessionExpired) setSessionExpired(false);
+                    if (accountSuspendedMessage) setAccountSuspended(false);
                   },
                 })}
               />
@@ -337,6 +348,7 @@ export const PartnerActivationForm: React.FC = () => {
                 {...register('password', {
                   onChange: () => {
                     if (sessionExpired) setSessionExpired(false);
+                    if (accountSuspendedMessage) setAccountSuspended(false);
                   },
                 })}
               />

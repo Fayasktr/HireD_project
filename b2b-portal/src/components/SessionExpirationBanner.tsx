@@ -4,8 +4,14 @@ import { SESSION_EXPIRED_MESSAGE } from '../services/sessionExpirationManager';
 import { AlertCircle } from 'lucide-react';
 
 export const SessionExpirationBanner: React.FC = () => {
-  const isVisible = useAuthStore((state) => state.sessionExpiredWarning);
-  const message = useAuthStore((state) => state.expirationWarningMessage) || SESSION_EXPIRED_MESSAGE;
+  const sessionExpiredWarning = useAuthStore((state) => state.sessionExpiredWarning);
+  const accountSuspended = useAuthStore((state) => state.accountSuspended);
+  const expirationMessage = useAuthStore((state) => state.expirationWarningMessage);
+  const suspendedMessage = useAuthStore((state) => state.accountSuspendedMessage);
+
+  const isVisible = sessionExpiredWarning || (accountSuspended && Boolean(suspendedMessage));
+  const message = suspendedMessage || expirationMessage || SESSION_EXPIRED_MESSAGE;
+  const isSuspension = Boolean(accountSuspended && suspendedMessage);
 
   if (!isVisible) {
     return null;
@@ -15,7 +21,7 @@ export const SessionExpirationBanner: React.FC = () => {
     <div
       role="alert"
       aria-live="assertive"
-      data-testid="session-expiration-banner"
+      data-testid={isSuspension ? 'account-suspended-banner' : 'session-expiration-banner'}
       className="fixed top-6 left-1/2 -translate-x-1/2 z-[9999] w-full max-w-lg px-4 pointer-events-auto"
       style={{
         position: 'fixed',
@@ -24,7 +30,7 @@ export const SessionExpirationBanner: React.FC = () => {
         transform: 'translateX(-50%)',
         zIndex: 9999,
         width: '100%',
-        maxWidth: '520px',
+        maxWidth: '560px',
         padding: '0 16px',
       }}
     >

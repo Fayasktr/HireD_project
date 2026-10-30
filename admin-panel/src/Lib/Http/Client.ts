@@ -216,6 +216,26 @@ httpClient.interceptors.response.use(
     )
     const errorCode = error.response?.data?.error?.code || error.response?.data?.code
     const isNonRefreshable = Boolean(errorCode && NON_REFRESHABLE_CODES.has(String(errorCode)))
+    const status = error.response?.status
+    const isSuspended = errorCode === 'ACCOUNT_SUSPENDED'
+
+    if (
+      (status === 403 || status === 401) &&
+      isSuspended &&
+      !isAuth &&
+      !isExplicitlyLoggedOut()
+    ) {
+      const errorObj = error.response?.data?.error || error.response?.data
+      const reason = errorObj?.details?.reason || errorObj?.reason || errorObj?.message
+      const reasonText =
+        typeof reason === 'string' && reason.trim()
+          ? ` due to ${reason.trim().replace(/\.+$/, '')}`
+          : ''
+      const suspensionMsg = `Your account has been suspended by admin${reasonText} - contact HireD admin to proceed furthur.`
+
+      triggerSessionExpiration({ message: suspensionMsg })
+      return Promise.reject(error)
+    }
 
     if (
       error.response?.status === 401 &&

@@ -78,8 +78,12 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
     },
   ]
 
-  // Find peak hour
-  const peakSlot = [...hourlyActivity].sort((a, b) => (b.ordersPlaced ?? 0) - (a.ordersPlaced ?? 0))[0]
+  // Find peak hour (only if orders placed > 0)
+  const peakSlot = [...hourlyActivity].sort((a, b) => {
+    const aOrders = a.ordersPlaced ?? (a as any).ordersCount ?? 0
+    const bOrders = b.ordersPlaced ?? (b as any).ordersCount ?? 0
+    return bOrders - aOrders
+  })[0]
 
   return (
     <div className="space-y-6">
@@ -143,13 +147,14 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
                 </thead>
                 <tbody className="divide-y divide-border">
                   {hourlyActivity.map((slot) => {
-                    const ordersPlaced = slot.ordersPlaced ?? slot.ordersCount ?? 0
-                    const completed = slot.completed ?? slot.completedCount ?? 0
-                    const inTransit = slot.inTransit ?? slot.inTransitCount ?? 0
+                    const ordersPlaced = slot.ordersPlaced ?? (slot as any).ordersCount ?? 0
+                    const inTransit = slot.inTransit ?? (slot as any).inTransitCount ?? 0
+                    const completed = slot.completed ?? (slot as any).completedCount ?? 0
                     const total = ordersPlaced + completed + inTransit
                     const completedPct = total > 0 ? Math.round((completed / total) * 100) : 0
                     const inTransitPct = total > 0 ? Math.round((inTransit / total) * 100) : 0
-                    const isPeak = peakSlot && slot.hour === peakSlot.hour
+                    const peakOrders = peakSlot ? (peakSlot.ordersPlaced ?? (peakSlot as any).ordersCount ?? 0) : 0
+                    const isPeak = Boolean(peakOrders > 0 && slot.hour === peakSlot?.hour)
 
                     return (
                       <tr key={slot.hour} className="hover:bg-page/40 transition-colors">

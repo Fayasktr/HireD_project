@@ -9,6 +9,7 @@
  */
 
 import { z } from 'zod';
+import { phoneSchema } from '../../../shared/validation/phone.js';
 import { OrderSource, OrderStatus } from '../types/admin-orders.types.js';
 
 /**
@@ -66,11 +67,7 @@ export const createAdminOrderSchema = z
       .trim()
       .min(2, 'contactName must be at least 2 characters')
       .max(150, 'contactName must not exceed 150 characters'),
-    contactPhone: z
-      .string({ required_error: 'contactPhone is required' })
-      .trim()
-      .min(7, 'contactPhone must be at least 7 characters')
-      .max(30, 'contactPhone must not exceed 30 characters'),
+    contactPhone: phoneSchema,
     notes: z
       .string()
       .trim()
@@ -338,11 +335,7 @@ export const createDirectTripSchema = z
       .trim()
       .min(2, 'contactPersonName must be at least 2 characters')
       .max(150, 'contactPersonName must not exceed 150 characters'),
-    contactPersonPhone: z
-      .string({ required_error: 'contactPersonPhone is required' })
-      .trim()
-      .min(10, 'contactPersonPhone must be at least 10 characters')
-      .max(30, 'contactPersonPhone must not exceed 30 characters'),
+    contactPersonPhone: phoneSchema,
     billingReference: z
       .string()
       .trim()
@@ -445,15 +438,7 @@ export const overrideOtpLockoutSchema = z
     telephoneVerified: z.literal(true, {
       errorMap: () => ({ message: 'telephoneVerified must be explicitly true to perform an emergency override' }),
     }),
-    receiverPhone: z
-      .string({
-        required_error: 'receiverPhone is required',
-        invalid_type_error: 'receiverPhone must be a string',
-      })
-      .trim()
-      .min(10, 'receiverPhone must be at least 10 characters')
-      .max(20, 'receiverPhone must not exceed 20 characters')
-      .regex(/^\+?[1-9]\d{1,14}$|^[0-9]{10}$/, 'Invalid phone number format'),
+    receiverPhone: phoneSchema,
     ticketReference: z
       .string({ invalid_type_error: 'ticketReference must be a string' })
       .trim()

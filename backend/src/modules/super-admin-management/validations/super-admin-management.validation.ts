@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { phoneSchema } from '../../../shared/validation/phone.js';
 
 const adminFullNameSchema = z
   .string({ invalid_type_error: 'Full name must be a text value' })
@@ -37,13 +38,12 @@ export const listAdminsQuerySchema = z.object({
 });
 export const createAdminSchema = z.object({
   fullName: adminFullNameSchema.optional(),
-  email: z.string().trim().toLowerCase().email().max(255),
-  phone: adminPhoneSchema,
+  email: z.string().trim().toLowerCase().email().max(255), phone: phoneSchema.optional(),
   role: z.literal('ADMIN').optional(),
 }).strict();
 export const updateAdminSchema = z.object({
   fullName: adminFullNameSchema.optional(),
-  phone: adminPhoneSchema,
+  phone: phoneSchema.nullable().optional(),
 }).strict();
 export const updateAdminStatusSchema = z.object({
   isActive: z.boolean(),

@@ -132,12 +132,11 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <span className="text-xs font-bold text-indigo-700">{drv.distanceKm} km away</span>
-                  {isSelected && (
-                    <CheckCircle2 className="w-4 h-4 text-indigo-600 ml-auto mt-1" />
-                  )}
-                </div>
+                {isSelected && (
+                  <div className="text-right">
+                    <CheckCircle2 className="w-5 h-5 text-indigo-600" />
+                  </div>
+                )}
               </div>
             )
           })}

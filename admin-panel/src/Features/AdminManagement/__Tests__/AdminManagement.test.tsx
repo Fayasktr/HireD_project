@@ -512,6 +512,33 @@ describe('Admin Management Suite', () => {
     const superAdminRow = screen.getByTestId('admin-row-adm_super')
     expect(superAdminRow.querySelector('button[aria-label^="Edit"]')).toBeNull()
     expect(superAdminRow.querySelector('button[aria-label^="Deactivate"]')).toBeNull()
+    expect(superAdminRow.querySelector('button[aria-label^="Delete"]')).toBeNull()
     expect(superAdminRow.querySelector('button[aria-label^="Reset password"]')).toBeNull()
+  })
+
+  it('renders both account suspension and delete admin icons, and handles admin deletion', async () => {
+    const user = userEvent.setup()
+    useAuthStore.getState().setSession({
+      accessToken: 'super_token',
+      expiresIn: 900,
+      admin: { id: 'adm_super', email: 'superadmin@hired.com', name: 'Super Admin', isSuperAdmin: true },
+    })
+
+    renderApp('/admin-management')
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Deactivate Operations Admin')).toBeInTheDocument()
+      expect(screen.getByLabelText('Delete Operations Admin')).toBeInTheDocument()
+    })
+
+    await user.click(screen.getByLabelText('Delete Operations Admin'))
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Delete Administrator' })).toBeInTheDocument()
+    const confirmBtn = screen.getByRole('button', { name: /delete admin/i })
+    await user.click(confirmBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { level: 2, name: 'Delete Administrator' })).not.toBeInTheDocument()
+    })
   })
 })

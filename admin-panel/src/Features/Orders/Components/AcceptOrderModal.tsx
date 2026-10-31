@@ -1,7 +1,8 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
+import { Select } from '@/Components/Ui/Select'
 import { Alert } from '@/Components/Ui/Alert'
 import { useAcceptOrder, useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -30,6 +31,19 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const acceptMutation = useAcceptOrder()
   const { data: drivers = [], isLoading: isLoadingDrivers } = useSuggestedDrivers()
+  const driverOptions = useMemo(
+    () => [
+      { value: '', label: 'Leave Unassigned (Assign Later in Trips)' },
+      ...drivers.map((drv) => {
+        const vehicle = drv.vehiclePlate || drv.vehicleNumber || drv.vehicleModel
+        return {
+          value: drv.id,
+          label: `${drv.fullName}${vehicle ? ` (${vehicle})` : ''}`,
+        }
+      }),
+    ],
+    [drivers]
+  )
 
   const validateAmount = (value: string): string | null => {
     const trimmed = value.trim()
@@ -140,24 +154,18 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
             Can be assigned later in Trips
           </span>
         </label>
-        <select
+        <Select
           id="accept-order-driver"
           name="driverId"
           value={selectedDriverId}
-          onChange={(e) => setSelectedDriverId(e.target.value)}
+          onChange={(val) => setSelectedDriverId(val)}
+          options={driverOptions}
           disabled={isLoadingDrivers || acceptMutation.isPending}
-          className="w-full h-10 px-3 text-xs bg-surface border border-border rounded-xl text-text font-medium focus:outline-hidden focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <option value="">Leave Unassigned (Assign Later in Trips)</option>
-          {drivers.map((drv) => {
-            const vehicle = drv.vehiclePlate || drv.vehicleNumber || drv.vehicleModel
-            return (
-              <option key={drv.id} value={drv.id}>
-                {drv.fullName}{vehicle ? ` (${vehicle})` : ''}
-              </option>
-            )
-          })}
-        </select>
+          searchable={drivers.length > 5}
+          searchPlaceholder="Search driver..."
+          placeholder="Leave Unassigned (Assign Later in Trips)"
+          size="md"
+        />
         <p className="text-[11px] text-text-muted mt-1">
           {isLoadingDrivers
             ? 'Loading available drivers from directory...'

@@ -27,11 +27,26 @@ function DeactivateAdminForm({ admin, onClose }: DeactivateAdminFormProps) {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!reason.trim()) {
+
+    // Sanitize reason: replace non-alphanumeric chars with spaces, collapse multiple spaces, trim
+    const sanitizedReason = reason
+      .replace(/[^A-Za-z0-9 ]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+    if (!reason.trim() || !sanitizedReason) {
       setReasonError('Please provide a mandatory deactivation reason.')
       toast.warning('Please provide a mandatory deactivation reason.')
       return
     }
+
+    if (sanitizedReason.length < 5 || !/^(?=.*[A-Za-z])[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/.test(sanitizedReason)) {
+      const errMsg = 'Deactivation reason must be at least 5 characters and contain letters.'
+      setReasonError(errMsg)
+      toast.warning(errMsg)
+      return
+    }
+
     if (statusMutation.isPending) return
 
     setReasonError(null)
@@ -41,7 +56,7 @@ function DeactivateAdminForm({ admin, onClose }: DeactivateAdminFormProps) {
         id: admin.id,
         payload: {
           isActive: false,
-          deactivationReason: reason.trim(),
+          deactivationReason: sanitizedReason,
         },
       },
       {
@@ -51,8 +66,12 @@ function DeactivateAdminForm({ admin, onClose }: DeactivateAdminFormProps) {
         },
         onError: (err) => {
           const apiErr = err as ApiError
-          const msg = apiErr.message || 'Failed to deactivate admin.'
+          const detailMsg = apiErr.details?.[0]?.message
+          const msg = detailMsg || apiErr.message || 'Failed to deactivate admin.'
           setError(msg)
+          if (detailMsg) {
+            setReasonError(detailMsg)
+          }
           toast.error(msg)
         },
       }
@@ -78,7 +97,7 @@ function DeactivateAdminForm({ admin, onClose }: DeactivateAdminFormProps) {
           if (reasonError) setReasonError(null)
         }}
         error={reasonError || undefined}
-        helperText="This reason will be recorded for compliance audit logs."
+        helperText="Must be at least 5 characters. Letters, numbers, and spaces are supported for compliance audit logs."
       />
 
       <div className="flex items-center justify-end gap-3 pt-3 border-t border-border mt-5">

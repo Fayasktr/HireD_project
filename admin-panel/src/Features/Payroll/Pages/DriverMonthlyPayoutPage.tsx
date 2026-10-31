@@ -315,47 +315,47 @@ export function DriverMonthlyPayoutPage() {
       )}
 
       {/* Financial KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <div className="bg-surface p-4 rounded-2xl border border-border shadow-card space-y-1">
-          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider">COMPLETED TRIPS</div>
-          <div className="text-xl font-bold text-text flex items-center gap-1.5">
-            <Car className="w-4 h-4 text-primary" />
-            {detail.totalTrips}
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-5 gap-2 sm:gap-2.5">
+        <div className="bg-surface p-2.5 sm:p-3 rounded-xl border border-border shadow-card space-y-1">
+          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider truncate">COMPLETED TRIPS</div>
+          <div className="text-base sm:text-xl font-bold text-text flex items-center gap-1.5">
+            <Car className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span>{detail.totalTrips}</span>
           </div>
-          <div className="text-[11px] text-text-muted">{formatPeriodHuman(detail.period)}</div>
+          <div className="text-[10px] sm:text-[11px] text-text-muted truncate">{formatPeriodHuman(detail.period)}</div>
         </div>
 
-        <div className="bg-surface p-4 rounded-2xl border border-border shadow-card space-y-1">
-          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider">TRIP EARNINGS</div>
-          <div className="text-xl font-bold text-text font-mono">
+        <div className="bg-surface p-2.5 sm:p-3 rounded-xl border border-border shadow-card space-y-1">
+          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider truncate">TRIP EARNINGS</div>
+          <div className="text-base sm:text-xl font-bold text-text font-mono truncate">
             {formatCurrency(detail.totalTripEarnings)}
           </div>
-          <div className="text-[11px] text-text-muted">Base earnings credited</div>
+          <div className="text-[10px] sm:text-[11px] text-text-muted truncate">Base earnings credited</div>
         </div>
 
-        <div className="bg-surface p-4 rounded-2xl border border-border shadow-card space-y-1">
-          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider">APPROVED EXPENSES</div>
-          <div className="text-xl font-bold text-text-muted font-mono">
+        <div className="bg-surface p-2.5 sm:p-3 rounded-xl border border-border shadow-card space-y-1">
+          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider truncate">APPROVED EXPENSES</div>
+          <div className="text-base sm:text-xl font-bold text-text-muted font-mono truncate">
             {formatCurrency(detail.totalExpenses)}
           </div>
-          <div className="text-[11px] text-text-muted">Tolls, parking &amp; permits</div>
+          <div className="text-[10px] sm:text-[11px] text-text-muted truncate">Tolls, parking &amp; permits</div>
         </div>
 
-        <div className="bg-surface p-4 rounded-2xl border border-border shadow-card space-y-1">
-          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider">OUTSTANDING DUE</div>
-          <div className="text-xl font-bold text-emerald-600 font-mono">
+        <div className="bg-surface p-2.5 sm:p-3 rounded-xl border border-border shadow-card space-y-1">
+          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider truncate">OUTSTANDING DUE</div>
+          <div className="text-base sm:text-xl font-bold text-emerald-600 font-mono truncate">
             {formatCurrency(detail.outstandingAmount)}
           </div>
-          <div className="text-[11px] text-text-muted">Ready for settlement</div>
+          <div className="text-[10px] sm:text-[11px] text-text-muted truncate">Ready for settlement</div>
         </div>
 
-        <div className="bg-surface p-4 rounded-2xl border border-border shadow-card space-y-1">
-          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider">WALLET BALANCE</div>
-          <div className="text-xl font-bold text-text font-mono flex items-center gap-1">
-            <Wallet className="w-4 h-4 text-primary" />
-            {formatCurrency(detail.walletBalance)}
+        <div className="bg-surface p-2.5 sm:p-3 rounded-xl border border-border shadow-card space-y-1">
+          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider truncate">WALLET BALANCE</div>
+          <div className="text-base sm:text-xl font-bold text-text font-mono flex items-center gap-1">
+            <Wallet className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span className="truncate">{formatCurrency(detail.walletBalance)}</span>
           </div>
-          <div className="text-[11px] text-text-muted">Current driver wallet balance</div>
+          <div className="text-[10px] sm:text-[11px] text-text-muted truncate">Current driver wallet balance</div>
         </div>
       </div>
 

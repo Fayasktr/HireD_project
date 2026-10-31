@@ -24,12 +24,22 @@ const deactivationReasonSchema = z.string().trim().superRefine((reason, context)
 const adminPhoneSchema = z
   .string({ invalid_type_error: 'Phone number must be a text value' })
   .trim()
-  .min(7, 'Phone number must be at least 7 characters')
-  .max(20, 'Phone number must not exceed 20 characters')
   .nullable()
   .optional()
-  .or(z.literal(''))
-  .transform((val) => (val && val.trim().length > 0 ? val.trim() : null));
+  .superRefine((val, ctx) => {
+    if (!val) return;
+    const result = phoneSchema.safeParse(val);
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        ctx.addIssue(issue);
+      }
+    }
+  })
+  .transform((val) => {
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return null;
+    return val;
+  });
 
 export const adminIdParamSchema = z.object({ id: z.string().uuid('Invalid admin ID format') });
 export const listAdminsQuerySchema = z.object({
@@ -38,12 +48,13 @@ export const listAdminsQuerySchema = z.object({
 });
 export const createAdminSchema = z.object({
   fullName: adminFullNameSchema.optional(),
-  email: z.string().trim().toLowerCase().email().max(255), phone: phoneSchema.optional(),
+  email: z.string().trim().toLowerCase().email().max(255),
+  phone: adminPhoneSchema,
   role: z.literal('ADMIN').optional(),
 }).strict();
 export const updateAdminSchema = z.object({
   fullName: adminFullNameSchema.optional(),
-  phone: phoneSchema.nullable().optional(),
+  phone: adminPhoneSchema,
 }).strict();
 export const updateAdminStatusSchema = z.object({
   isActive: z.boolean(),

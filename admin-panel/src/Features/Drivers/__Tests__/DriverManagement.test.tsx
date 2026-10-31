@@ -130,14 +130,14 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
         expect(screen.getByText('Sunil Kulkarni')).toBeInTheDocument()
       })
 
-      // Filter by Vehicle Type: select Sedan via drawer
+      // Filter by Vehicle Type: select Van via drawer
       await user.click(screen.getByRole('button', { name: /Filter drivers/i }))
       const vehicleSelect = screen.getByRole('combobox', { name: /Vehicle Type/i })
-      await user.selectOptions(vehicleSelect, 'SEDAN')
+      await user.selectOptions(vehicleSelect, 'VAN')
       await user.click(screen.getByRole('button', { name: /Apply Filters/i }))
 
       await waitFor(() => {
-        expect(screen.getByText('Anjali Nair')).toBeInTheDocument()
+        expect(screen.getByText('Faisal Mohammed')).toBeInTheDocument()
         expect(screen.queryByText('Sunil Kulkarni')).not.toBeInTheDocument()
       })
     })

@@ -3,6 +3,8 @@ import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { Textarea } from '@/Components/Ui/Textarea'
+import { Select } from '@/Components/Ui/Select'
+import { PhoneInput } from '@/Components/Ui/PhoneInput'
 import { Alert } from '@/Components/Ui/Alert'
 import { useCreateManualOrder } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
@@ -26,10 +28,10 @@ interface CreateManualOrderFormProps {
 }
 
 const VEHICLE_OPTIONS = [
-  { value: 'SUV_MUV', label: 'SUV / MUV' },
-  { value: 'LUXURY_PREMIUM', label: 'Luxury / Premium' },
-  { value: 'HATCHBACK_COMPACT', label: 'Hatchback / Compact' },
-  { value: 'SEDAN', label: 'Sedan' },
+  { value: 'Car', label: 'Car' },
+  { value: 'Van', label: 'Van' },
+  { value: 'Pickup', label: 'Pickup' },
+  { value: 'Traveller', label: 'Traveller' },
 ]
 
 const getTomorrowString = () => {
@@ -52,7 +54,7 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
 
   const [pickupAddress, setPickupAddress] = useState<string>('')
   const [dropAddress, setDropAddress] = useState<string>('')
-  const [vehicleNeeded, setVehicleNeeded] = useState<string>('SUV_MUV')
+  const [vehicleNeeded, setVehicleNeeded] = useState<string>('Car')
   const [gearType, setGearType] = useState<'AUTOMATIC' | 'MANUAL'>('AUTOMATIC')
   const [isElectric, setIsElectric] = useState<boolean>(false)
   const [vehicleNumber, setVehicleNumber] = useState<string>('')
@@ -63,6 +65,7 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
   const [fare, setFare] = useState<string>('')
   const [contactName, setContactName] = useState<string>('')
   const [contactPhone, setContactPhone] = useState<string>('')
+  const [countryCode, setCountryCode] = useState<string>('+91')
   const [notes, setNotes] = useState<string>('')
 
   // Client-side validation state
@@ -202,7 +205,9 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
         fare: parsedFare,
         amount: parsedFare,
         contactName: contactName.trim() || undefined,
-        contactPhone: contactPhone.trim() || undefined,
+        contactPhone: contactPhone.trim()
+          ? (contactPhone.trim().startsWith('+') ? contactPhone.trim() : `${countryCode}${contactPhone.trim()}`)
+          : undefined,
         notes: notes.trim() || undefined,
       }
 
@@ -277,29 +282,21 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
             </div>
           </div>
 
-          <div>
-            <label htmlFor="callerPhone" className="block text-xs font-semibold text-text mb-1.5">
-              Contact Mobile (10 Digits)
-            </label>
-            <div className="relative">
-              <Phone className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <Input
-                id="callerPhone"
-                type="tel"
-                maxLength={10}
-                value={contactPhone}
-                onChange={(e) => {
-                  setContactPhone(e.target.value.replace(/\D/g, ''))
-                  clearFieldError('contactPhone')
-                }}
-                placeholder="9876543210"
-                className={`pl-10 ${fieldErrors.contactPhone ? 'border-rose-400 ring-1 ring-rose-400' : ''}`}
-              />
-            </div>
-            {fieldErrors.contactPhone && (
-              <p className="text-xs text-rose-600 mt-1">{fieldErrors.contactPhone}</p>
-            )}
-          </div>
+          <PhoneInput
+            id="callerPhone"
+            label="Contact Mobile (10 Digits)"
+            countryCode={countryCode}
+            onCountryCodeChange={setCountryCode}
+            maxLength={10}
+            value={contactPhone}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 10)
+              setContactPhone(digits)
+              clearFieldError('contactPhone')
+            }}
+            placeholder="9876543210"
+            error={fieldErrors.contactPhone}
+          />
         </div>
       </div>
 
@@ -361,27 +358,20 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="vehicleSelect" className="block text-xs font-semibold text-text mb-1.5">
-              Vehicle Type <span className="text-rose-500">*</span>
-            </label>
-            <select
+            <Select
               id="vehicleSelect"
+              label="Vehicle Type"
+              required
               value={vehicleNeeded}
-              onChange={(e) => {
-                setVehicleNeeded(e.target.value)
+              onChange={(val) => {
+                setVehicleNeeded(val)
                 clearFieldError('vehicleNeeded')
               }}
-              className={`w-full bg-surface border rounded-xl px-3.5 py-2.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-colors cursor-pointer ${
-                fieldErrors.vehicleNeeded ? 'border-rose-400 ring-1 ring-rose-400' : 'border-border'
-              }`}
-            >
-              {VEHICLE_OPTIONS.map((v) => (
-                <option key={v.value} value={v.value}>{v.label}</option>
-              ))}
-            </select>
-            {fieldErrors.vehicleNeeded && (
-              <p className="text-xs text-rose-600 mt-1">{fieldErrors.vehicleNeeded}</p>
-            )}
+              options={VEHICLE_OPTIONS}
+              placeholder="Select Vehicle Type"
+              error={fieldErrors.vehicleNeeded}
+              leftIcon={<Car className="w-3.5 h-3.5 text-primary" />}
+            />
           </div>
 
           <div>

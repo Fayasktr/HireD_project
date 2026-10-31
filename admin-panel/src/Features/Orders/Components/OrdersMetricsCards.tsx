@@ -47,28 +47,28 @@ export const OrdersMetricsCards: React.FC<OrdersMetricsCardsProps> = ({ summary 
   ]
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
+    <div className="grid grid-cols-2 min-[527px]:grid-cols-5 gap-2 sm:gap-2.5">
       {cards.map((card) => {
         const Icon = card.icon
 
         return (
           <div
             key={card.id}
-            className="bg-surface border border-border p-4 sm:p-5 rounded-2xl shadow-2xs hover:shadow-xs transition-shadow flex flex-col justify-between"
+            className="bg-surface border border-border p-2.5 sm:p-3 rounded-xl shadow-2xs hover:shadow-xs transition-shadow flex flex-col justify-between"
           >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-text-muted">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[11px] sm:text-xs font-semibold text-text-muted">
                 {card.label}
               </span>
               <div
-                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${card.iconBg}`}
+                className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${card.iconBg}`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-3.5 h-3.5" />
               </div>
             </div>
 
-            <div className="flex items-baseline justify-between mt-1">
-              <span className="text-2xl font-bold text-text">
+            <div className="flex items-baseline justify-between mt-0.5">
+              <span className="text-lg sm:text-xl font-bold text-text">
                 {card.count}
               </span>
               {card.badge && (

@@ -8,9 +8,9 @@ import {
   Truck,
   MapPin,
   AlertTriangle,
-  ChevronDown,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { Select } from '@/Components/Ui/Select'
 import type { DelayStatusFilter } from '../Types'
 
 export interface LiveTelemetryFilterValues {
@@ -38,8 +38,8 @@ const DELAY_OPTIONS: Array<{ id: DelayStatusFilter; label: string; desc: string 
 const VEHICLE_OPTIONS = [
   { value: 'ALL', label: 'All Vehicle Types' },
   { value: 'car', label: 'Car' },
-  { value: 'pickup', label: 'Pickup' },
   { value: 'van', label: 'Van' },
+  { value: 'pickup', label: 'Pickup' },
   { value: 'traveller', label: 'Traveller' },
 ]
 
@@ -177,22 +177,14 @@ const LiveTelemetryFilterDrawerContent: React.FC<LiveTelemetryFilterDrawerProps>
                 Vehicle Category
               </label>
 
-              <div className="relative">
-                <select
-                  id="filter-vehicle-type"
-                  aria-label="Vehicle Category"
-                  value={draftVehicleType}
-                  onChange={(e) => setDraftVehicleType(e.target.value)}
-                  className="w-full bg-surface border border-border rounded-xl px-3 py-2.5 text-xs font-medium text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer appearance-none"
-                >
-                  {VEHICLE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <Select
+                id="filter-vehicle-type"
+                value={draftVehicleType}
+                onChange={(val) => setDraftVehicleType(val)}
+                options={VEHICLE_OPTIONS}
+                placeholder="Select Vehicle Category"
+                size="md"
+              />
 
               {/* Quick Vehicle Type Pills */}
               <div className="flex flex-wrap gap-1.5 pt-1">

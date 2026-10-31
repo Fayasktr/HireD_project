@@ -16,6 +16,13 @@ export { Modal, type ModalProps } from './Modal'
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog'
 export { Badge, type BadgeProps, type BadgeVariant } from './Badge'
 export { Textarea, type TextareaProps } from './Textarea'
+export {
+  PhoneInput,
+  formatPhoneNumber,
+  type PhoneInputProps,
+  type CountryOption,
+  SUPPORTED_COUNTRIES,
+} from './PhoneInput'
 export { ErrorBoundary, type ErrorBoundaryProps, type ErrorBoundaryState } from '../Error/ErrorBoundary'
 export { ErrorFallback, type ErrorFallbackProps } from '../Error/ErrorFallback'
 export { ToastContainer } from './ToastContainer'

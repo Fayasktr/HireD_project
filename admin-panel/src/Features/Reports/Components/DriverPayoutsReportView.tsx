@@ -44,58 +44,58 @@ export function DriverPayoutsReportView({
   return (
     <div className="space-y-6">
       {/* Payout Settlement KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-3.5">
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Active Drivers</span>
-          <span className="text-2xl font-bold text-text tracking-tight">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-6 gap-2 sm:gap-2.5">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Active Drivers</span>
+          <span className="text-lg sm:text-xl font-bold text-text tracking-tight">
             {summary.totalDriversActive}
           </span>
-          <p className="text-[11px] text-text-muted mt-1">{summary.totalTripsCompleted} trips executed</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">{summary.totalTripsCompleted} trips executed</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Gross Trip Earnings</span>
-          <span className="text-2xl font-bold text-text tracking-tight flex items-center">
-            <IndianRupee className="w-4 h-4 text-text-muted mr-0.5" />
-            {summary.grossPlatformTripEarnings.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Gross Trip Earnings</span>
+          <span className="text-lg sm:text-xl font-bold text-text tracking-tight flex items-center">
+            <IndianRupee className="w-3.5 h-3.5 text-text-muted mr-0.5 shrink-0" />
+            <span className="truncate">{summary.grossPlatformTripEarnings.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Base driver revenue share</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Base driver revenue share</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Approved Expenses</span>
-          <span className="text-2xl font-bold text-blue-600 tracking-tight flex items-center">
-            <IndianRupee className="w-4 h-4 text-blue-400 mr-0.5" />
-            {summary.totalApprovedExpenses.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Approved Expenses</span>
+          <span className="text-lg sm:text-xl font-bold text-blue-600 tracking-tight flex items-center">
+            <IndianRupee className="w-3.5 h-3.5 text-blue-400 mr-0.5 shrink-0" />
+            <span className="truncate">{summary.totalApprovedExpenses.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Tolls, parking, permits</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Tolls, parking, permits</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Total Net Payable</span>
-          <span className="text-2xl font-bold text-primary tracking-tight flex items-center">
-            <IndianRupee className="w-4 h-4 text-primary/70 mr-0.5" />
-            {summary.totalNetPayable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Total Net Payable</span>
+          <span className="text-lg sm:text-xl font-bold text-primary tracking-tight flex items-center">
+            <IndianRupee className="w-3.5 h-3.5 text-primary/70 mr-0.5 shrink-0" />
+            <span className="truncate">{summary.totalNetPayable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Gross + Expenses</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Gross + Expenses</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Paid to Wallet</span>
-          <span className="text-2xl font-bold text-emerald-600 tracking-tight flex items-center">
-            <IndianRupee className="w-4 h-4 text-emerald-400 mr-0.5" />
-            {summary.totalPaidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Paid to Wallet</span>
+          <span className="text-lg sm:text-xl font-bold text-emerald-600 tracking-tight flex items-center">
+            <IndianRupee className="w-3.5 h-3.5 text-emerald-400 mr-0.5 shrink-0" />
+            <span className="truncate">{summary.totalPaidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Disbursed balance</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Disbursed balance</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Pending Settlement</span>
-          <span className="text-2xl font-bold text-amber-600 tracking-tight flex items-center">
-            <IndianRupee className="w-4 h-4 text-amber-400 mr-0.5" />
-            {summary.totalPendingSettlement.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Pending Settlement</span>
+          <span className="text-lg sm:text-xl font-bold text-amber-600 tracking-tight flex items-center">
+            <IndianRupee className="w-3.5 h-3.5 text-amber-400 mr-0.5 shrink-0" />
+            <span className="truncate">{summary.totalPendingSettlement.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Outstanding payout</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Outstanding payout</p>
         </div>
       </div>
 

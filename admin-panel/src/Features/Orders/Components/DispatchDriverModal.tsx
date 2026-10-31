@@ -5,7 +5,7 @@ import { Alert } from '@/Components/Ui/Alert'
 import { useDispatchOrder, useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
-import { Truck, Sparkles, CheckCircle2 } from 'lucide-react'
+import { Truck, CheckCircle2 } from 'lucide-react'
 import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
 
 interface DispatchDriverModalProps {
@@ -88,12 +88,8 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
 
       {/* Driver Selection List */}
       <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-2 flex items-center justify-between">
-          <span>Select Driver <span className="text-rose-500">*</span></span>
-          <span className="text-indigo-600 font-medium flex items-center gap-1">
-            <Sparkles className="w-3.5 h-3.5" />
-            Proximity Matched
-          </span>
+        <label className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-2">
+          Select Driver <span className="text-rose-500">*</span>
         </label>
 
         <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
@@ -132,12 +128,11 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <span className="text-xs font-bold text-indigo-700">{drv.distanceKm} km away</span>
-                  {isSelected && (
-                    <CheckCircle2 className="w-4 h-4 text-indigo-600 ml-auto mt-1" />
-                  )}
-                </div>
+                {isSelected && (
+                  <div className="text-right">
+                    <CheckCircle2 className="w-5 h-5 text-indigo-600" />
+                  </div>
+                )}
               </div>
             )
           })}

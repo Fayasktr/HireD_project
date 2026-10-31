@@ -86,33 +86,42 @@ function normalizeCompany(raw: any): Company {
   }
 }
 
+const inFlightCompanyRequests = new Map<string, Promise<CompanyListResponse>>()
+
 export const companyApi = {
   getCompanies: async (params?: CompanyListParams): Promise<CompanyListResponse> => {
-    try {
-      const queryParams: Record<string, unknown> = {}
-      if (params?.page) queryParams.page = params.page
-      if (params?.limit) queryParams.limit = params.limit
-      if (params?.search) queryParams.search = params.search
-      if (params?.status && params.status !== 'ALL') {
-        queryParams.isActive = params.status === 'ACTIVE'
-        queryParams.status = params.status
-      }
+    const key = JSON.stringify(params || {})
+    const existing = inFlightCompanyRequests.get(key)
+    if (existing) {
+      return existing
+    }
 
-      const res = await httpClient.get(COMPANY_ENDPOINTS.COMPANIES, { params: queryParams })
-      const data = res.data?.data || res.data
-      const rawItems = data?.items || data?.companies || (Array.isArray(data) ? data : [])
-      const items = rawItems.map(normalizeCompany)
+    const promise = (async () => {
+      try {
+        const queryParams: Record<string, unknown> = {}
+        if (params?.page) queryParams.page = params.page
+        if (params?.limit) queryParams.limit = params.limit
+        if (params?.search) queryParams.search = params.search
+        if (params?.status && params.status !== 'ALL') {
+          queryParams.isActive = params.status === 'ACTIVE'
+          queryParams.status = params.status
+        }
 
-      return {
-        items,
-        companies: items,
-        pagination: data?.pagination || {
-          page: params?.page || 1,
-          limit: params?.limit || items.length,
-          total: data?.total ?? data?.pagination?.total ?? items.length,
-          totalPages: data?.totalPages ?? data?.pagination?.totalPages ?? 1,
-        },
-        summary: data?.summary || {
+        const res = await httpClient.get(COMPANY_ENDPOINTS.COMPANIES, { params: queryParams })
+        const data = res.data?.data || res.data
+        const rawItems = data?.items || data?.companies || (Array.isArray(data) ? data : [])
+        const items = rawItems.map(normalizeCompany)
+
+        return {
+          items,
+          companies: items,
+          pagination: data?.pagination || {
+            page: params?.page || 1,
+            limit: params?.limit || items.length,
+            total: data?.total ?? data?.pagination?.total ?? items.length,
+            totalPages: data?.totalPages ?? data?.pagination?.totalPages ?? 1,
+          },
+          summary: data?.summary || {
           totalCompanies: data?.pagination?.total ?? items.length,
           activeCompanies: items.filter((c: Company) => c.status === 'ACTIVE').length,
           suspendedCompanies: items.filter((c: Company) => c.status === 'SUSPENDED').length,
@@ -131,8 +140,14 @@ export const companyApi = {
       }
     } catch (err) {
       throw toApiError(err)
+    } finally {
+      inFlightCompanyRequests.delete(key)
     }
-  },
+  })()
+
+  inFlightCompanyRequests.set(key, promise)
+  return promise
+},
 
   getCompanyById: async (id: string): Promise<Company> => {
     try {

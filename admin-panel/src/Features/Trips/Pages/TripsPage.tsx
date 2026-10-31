@@ -8,10 +8,12 @@ import { CreateTripModal } from '../Components/CreateTripModal'
 import { TripDetailDrawer } from '../Components/TripDetailDrawer'
 import { AssignDriverModal } from '../Components/AssignDriverModal'
 import { useTripsList, useTripsSummary } from '../Hooks/UseTripQueries'
+import { useDebounce } from '@/Hooks/UseDebounce'
 import type { Trip, TripStatus } from '../Types'
 
 export const TripsPage: React.FC = () => {
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search.trim(), 300)
   const [statusTab, setStatusTab] = useState<TripStatus>('ALL')
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null)
@@ -19,7 +21,7 @@ export const TripsPage: React.FC = () => {
 
   const { data: summaryData, isLoading: isLoadingSummary } = useTripsSummary()
   const { data: tripsData, isLoading: isLoadingTrips, refetch } = useTripsList({
-    search: search || undefined,
+    search: debouncedSearch || undefined,
     status: statusTab,
     limit: 25,
   })

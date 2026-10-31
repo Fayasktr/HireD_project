@@ -34,39 +34,71 @@ export function ReportsPage() {
   const [payoutStatus, setPayoutStatus] = useState<PayoutStatusFilter>('ALL')
   const [vehicleFilter, setVehicleFilter] = useState<string>('')
 
-  // Queries
-  const tripsSummaryQuery = useTripsSummaryReport(endDate || undefined)
-  const ordersSummaryQuery = useOrdersSummaryReport({
-    startDate: startDate || undefined,
-    endDate: endDate || undefined,
+  // Queries - only fetch the active tab's dataset to avoid redundant network calls
+  const tripsSummaryQuery = useTripsSummaryReport(endDate || undefined, {
+    enabled: activeTab === 'FLEET_OVERVIEW',
   })
-  const billingIssuesQuery = useBillingIssuesReport({
-    startDate: startDate || undefined,
-    endDate: endDate || undefined,
-    issueType: billingIssueType,
-    minVariance,
-  })
-  const driverDelaysQuery = useDriverDelaysReport({
-    startDate: startDate || undefined,
-    endDate: endDate || undefined,
-    severity: delaySeverity,
-    hasIncident: hasIncidentOnly ? true : undefined,
-  })
-  const clientPerformanceQuery = useClientPerformanceReport({
-    startDate: startDate || undefined,
-    endDate: endDate || undefined,
-    minOrders,
-  })
-  const driverPayoutsQuery = useDriverPayoutsReport({
-    startDate: startDate || undefined,
-    endDate: endDate || undefined,
-    payoutStatus,
-  })
-  const driverWorkActivityQuery = useDriverWorkActivityReport({
-    startDate: startDate || undefined,
-    endDate: endDate || undefined,
-    vehicleType: vehicleFilter || undefined,
-  })
+  const ordersSummaryQuery = useOrdersSummaryReport(
+    {
+      startDate: startDate || undefined,
+      endDate: endDate || undefined,
+    },
+    {
+      enabled: activeTab === 'ORDERS_CHANNELS',
+    }
+  )
+  const billingIssuesQuery = useBillingIssuesReport(
+    {
+      startDate: startDate || undefined,
+      endDate: endDate || undefined,
+      issueType: billingIssueType,
+      minVariance,
+    },
+    {
+      enabled: activeTab === 'BILLING_ISSUES',
+    }
+  )
+  const driverDelaysQuery = useDriverDelaysReport(
+    {
+      startDate: startDate || undefined,
+      endDate: endDate || undefined,
+      severity: delaySeverity,
+      hasIncident: hasIncidentOnly ? true : undefined,
+    },
+    {
+      enabled: activeTab === 'DRIVER_DELAYS',
+    }
+  )
+  const clientPerformanceQuery = useClientPerformanceReport(
+    {
+      startDate: startDate || undefined,
+      endDate: endDate || undefined,
+      minOrders,
+    },
+    {
+      enabled: activeTab === 'CLIENT_PERFORMANCE',
+    }
+  )
+  const driverPayoutsQuery = useDriverPayoutsReport(
+    {
+      startDate: startDate || undefined,
+      endDate: endDate || undefined,
+      payoutStatus,
+    },
+    {
+      enabled: activeTab === 'DRIVER_PAYOUTS',
+    }
+  )
+  const driverWorkActivityQuery = useDriverWorkActivityReport(
+    {
+      startDate: startDate || undefined,
+      endDate: endDate || undefined,
+      vehicleType: vehicleFilter || undefined,
+    },
+    {
+      enabled: activeTab === 'DRIVER_WORK',
+    }
+  )
 
   const handleRefresh = () => {
     switch (activeTab) {

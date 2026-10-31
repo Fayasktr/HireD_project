@@ -38,47 +38,47 @@ export function ClientPerformanceReportView({
   return (
     <div className="space-y-6">
       {/* Platform Level Client KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Corporate Partners</span>
-          <span className="text-2xl font-bold text-text tracking-tight">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-5 gap-2 sm:gap-2.5">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Corporate Partners</span>
+          <span className="text-lg sm:text-xl font-bold text-text tracking-tight">
             {summary.totalClientsCount}
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Active enterprise accounts</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Active enterprise accounts</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Total Platform Revenue</span>
-          <span className="text-2xl font-bold text-text tracking-tight flex items-center">
-            <IndianRupee className="w-4 h-4 text-text-muted mr-0.5" />
-            {summary.totalPlatformRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Total Platform Revenue</span>
+          <span className="text-lg sm:text-xl font-bold text-text tracking-tight flex items-center">
+            <IndianRupee className="w-3.5 h-3.5 text-text-muted mr-0.5 shrink-0" />
+            <span className="truncate">{summary.totalPlatformRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Gross client bookings</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Gross client bookings</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Orders Placed</span>
-          <span className="text-2xl font-bold text-primary tracking-tight">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Orders Placed</span>
+          <span className="text-lg sm:text-xl font-bold text-primary tracking-tight">
             {summary.totalOrdersPlaced}
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Total demand volume</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Total demand volume</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Completion Rate</span>
-          <span className="text-2xl font-bold text-emerald-600 tracking-tight">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Completion Rate</span>
+          <span className="text-lg sm:text-xl font-bold text-emerald-600 tracking-tight">
             {summary.overallPlatformCompletionRate}%
           </span>
-          <p className="text-[11px] text-text-muted mt-1">On-time fulfillment ratio</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">On-time fulfillment ratio</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Avg Order Value (AOV)</span>
-          <span className="text-2xl font-bold text-text tracking-tight flex items-center">
-            <IndianRupee className="w-4 h-4 text-text-muted mr-0.5" />
-            {summary.averageOrderValue.toFixed(2)}
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Avg Order Value (AOV)</span>
+          <span className="text-lg sm:text-xl font-bold text-text tracking-tight flex items-center">
+            <IndianRupee className="w-3.5 h-3.5 text-text-muted mr-0.5 shrink-0" />
+            <span className="truncate">{summary.averageOrderValue.toFixed(2)}</span>
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Per-trip client spend</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Per-trip client spend</p>
         </div>
       </div>
 

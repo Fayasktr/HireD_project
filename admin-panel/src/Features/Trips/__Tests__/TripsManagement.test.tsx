@@ -69,11 +69,11 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     expect(screen.getByText('Priya Handlooms & Spices')).toBeInTheDocument()
   })
 
-  it('renders stat cards in a single row (grid-cols-4) on all screen sizes', async () => {
+  it('renders stat cards with responsive layout (2 cols on small, 4 cols on >=527px)', async () => {
     const { container } = renderApp('/trips')
     expect(await screen.findByRole('heading', { name: /Trips Management/i })).toBeInTheDocument()
 
-    const cardsGrid = container.querySelector('.grid-cols-4')
+    const cardsGrid = container.querySelector('[class*="grid-cols-4"]')
     expect(cardsGrid).toBeInTheDocument()
     expect(cardsGrid?.children.length).toBe(4)
   })
@@ -274,7 +274,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
 
     // 2. Vehicle details (Vehicle Type, Name, Number, Transmission)
     const vehicleTypeSelect = screen.getByLabelText(/Vehicle Type/i)
-    await user.selectOptions(vehicleTypeSelect, 'SUV/MUV')
+    await user.selectOptions(vehicleTypeSelect, 'Car')
 
     const vehicleNameInput = screen.getByLabelText(/Vehicle Name/i)
     await user.type(vehicleNameInput, 'Innova Crysta')

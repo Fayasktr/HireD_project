@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Modal, Button, Input, Alert } from '@/Components/Ui'
+import { Modal, Button, Input, PhoneInput, Alert } from '@/Components/Ui'
 import { useCreateAdmin } from '@/Features/AdminManagement/Hooks/UseAdmins'
 import { toast } from '@/Store/UseToastStore'
 import type { ApiError } from '@/Lib/Http/Errors'
@@ -13,6 +13,7 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [countryCode, setCountryCode] = useState('+91')
 
   const [nameError, setNameError] = useState<string | null>(null)
   const [emailError, setEmailError] = useState<string | null>(null)
@@ -76,11 +77,15 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
       return
     }
 
+    const finalPhone = trimmedPhone
+      ? (trimmedPhone.startsWith('+') ? trimmedPhone : `${countryCode}${trimmedPhone}`)
+      : undefined
+
     createAdminMutation.mutate(
       {
         fullName: trimmedName,
         email: trimmedEmail,
-        phone: trimmedPhone || undefined,
+        phone: finalPhone,
       },
       {
         onSuccess: (data) => {
@@ -129,6 +134,7 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
       onClose={handleClose}
       title="Create Admin"
       description="Invite a new administrator to the HireD Ops portal."
+      bodyClassName="overflow-visible"
     >
       {successInfo ? (
         <div className="space-y-5 py-2">
@@ -166,9 +172,12 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
             error={emailError || undefined}
           />
 
-          <Input
+          <PhoneInput
             label="Phone Number (Optional)"
-            placeholder="e.g. +1 555-0199"
+            placeholder="e.g. 98765 43210"
+            countryCode={countryCode}
+            countryCodeWidth="w-24"
+            onCountryCodeChange={setCountryCode}
             value={phone}
             onChange={(e) => {
               setPhone(e.target.value)

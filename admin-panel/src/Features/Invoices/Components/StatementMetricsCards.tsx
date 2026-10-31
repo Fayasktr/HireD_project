@@ -35,21 +35,21 @@ export function StatementMetricsCards({ summary, isLoading }: StatementMetricsCa
   ]
 
   return (
-    <div className="grid grid-cols-2 min-[567px]:grid-cols-4 gap-3 sm:gap-3.5 lg:gap-4">
+    <div className="grid grid-cols-2 min-[527px]:grid-cols-4 gap-2 sm:gap-2.5">
       {cards.map((card, idx) => {
         const Icon = card.icon
         return (
           <div
             key={idx}
-            className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3 sm:p-3.5 lg:p-4 shadow-2xs hover:shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between min-w-0"
+            className="bg-white border border-slate-200/90 rounded-xl p-2.5 sm:p-3 shadow-2xs hover:shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between min-w-0"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 ${card.iconBg} shadow-2xs`}>
-                <Icon className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+              <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 ${card.iconBg} shadow-2xs`}>
+                <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
 
-            <div className="mt-2.5 sm:mt-3">
+            <div className="mt-1.5 sm:mt-2">
               <p
                 className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate"
                 title={card.label}
@@ -57,7 +57,7 @@ export function StatementMetricsCards({ summary, isLoading }: StatementMetricsCa
                 {card.label}
               </p>
               <p
-                className="text-lg sm:text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5 sm:mt-1 truncate"
+                className="text-base sm:text-xl font-extrabold text-slate-900 tracking-tight mt-0.5 truncate"
                 title={String(card.value)}
               >
                 {isLoading ? '...' : card.value}

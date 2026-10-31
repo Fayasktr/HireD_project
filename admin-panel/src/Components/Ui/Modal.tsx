@@ -9,6 +9,7 @@ export interface ModalProps {
   description?: string
   children: ReactNode
   className?: string
+  bodyClassName?: string
 }
 
 export function Modal({
@@ -18,6 +19,7 @@ export function Modal({
   description,
   children,
   className,
+  bodyClassName,
 }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
   const previousActiveElement = useRef<HTMLElement | null>(null)
@@ -123,7 +125,7 @@ export function Modal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-0.5 sm:px-1">{children}</div>
+        <div className={cn('flex-1 px-0.5 sm:px-1', bodyClassName || 'overflow-y-auto')}>{children}</div>
       </div>
     </div>
   )

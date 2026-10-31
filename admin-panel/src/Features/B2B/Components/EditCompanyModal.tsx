@@ -3,6 +3,7 @@ import { AlertTriangle, UserCheck } from 'lucide-react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
+import { PhoneInput } from '@/Components/Ui/PhoneInput'
 import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
 import { PHONE_REGEX } from '@/Features/B2B/Schemas/CompanySchemas'
@@ -182,7 +183,7 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
             required
           />
 
-          <Input
+          <PhoneInput
             label="Phone Number"
             placeholder="e.g. 9876543201"
             value={formData.spocPhone}

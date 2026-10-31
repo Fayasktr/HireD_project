@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { Select } from '@/Components/Ui/Select'
 import { STATUS_OPTIONS, VEHICLE_OPTIONS } from '../Constants/FilterOptions'
 
 export interface DriverDirectoryFilterValues {
@@ -147,26 +148,14 @@ const DriverDirectoryFilterDrawerContent: React.FC<DriverDirectoryFilterDrawerPr
                 Vehicle Type
               </label>
 
-              <div className="relative">
-                <select
-                  id="filter-vehicle-type-select"
-                  aria-label="Vehicle Type"
-                  value={draftVehicleType}
-                  onChange={(e) => setDraftVehicleType(e.target.value)}
-                  className="w-full h-10.5 px-3.5 pr-8 bg-surface border border-border rounded-xl text-xs font-medium text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer appearance-none"
-                >
-                  {VEHICLE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </div>
-              </div>
+              <Select
+                id="filter-vehicle-type-select"
+                value={draftVehicleType}
+                onChange={(val) => setDraftVehicleType(val)}
+                options={VEHICLE_OPTIONS}
+                placeholder="Select Vehicle Type"
+                size="md"
+              />
             </div>
 
             {/* 3. Availability Date */}

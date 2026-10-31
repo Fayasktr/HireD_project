@@ -15,6 +15,7 @@ import {
   Pencil,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { formatPhoneNumber } from '@/Components/Ui/PhoneInput'
 import { useOrderDetail } from '@/Features/Orders/Hooks/UseOrderQueries'
 import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
 import { getVehicleCardLabel } from '../Utils/OrderFormatters'
@@ -186,7 +187,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                   {activeOrder.contactPhone && (
                     <p className="text-xs text-text-muted flex items-center gap-1 mt-0.5">
                       <Phone className="w-3 h-3 text-gray-400" />
-                      {activeOrder.contactPhone}
+                      {formatPhoneNumber(activeOrder.contactPhone)}
                     </p>
                   )}
                 </div>
@@ -368,7 +369,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                           ) : null}
                         </div>
                         <p className="text-xs text-text-muted mt-0.5">
-                          {driver.vehiclePlate || driver.vehicleNumber || '—'} • {driver.distanceKm} km away
+                          {driver.vehiclePlate || driver.vehicleNumber || '—'}
                         </p>
                       </div>
                       <Button

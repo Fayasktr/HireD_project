@@ -53,21 +53,36 @@ function mapRawAdminItem(raw: RawAdminItem): AdminUser {
   }
 }
 
+const inFlightAdminRequests = new Map<string, Promise<AdminListResponse>>()
+
 export const adminApi = {
   async getAdmins(params: AdminListParams = {}): Promise<AdminListResponse> {
-    try {
-      const res = await httpClient.get(ADMIN_ENDPOINTS.ADMINS, { params })
-      const rawData = res.data?.data || res.data
-      const rawItems: RawAdminItem[] = rawData?.items || (Array.isArray(rawData) ? rawData : [])
-      return {
-        items: rawItems.map(mapRawAdminItem),
-        page: Number(rawData?.page || params.page || 1),
-        limit: Number(rawData?.limit || params.limit || 10),
-        total: Number(rawData?.total ?? rawItems.length),
-      }
-    } catch (err) {
-      throw toApiError(err)
+    const key = JSON.stringify(params)
+    const existing = inFlightAdminRequests.get(key)
+    if (existing) {
+      return existing
     }
+
+    const promise = (async () => {
+      try {
+        const res = await httpClient.get(ADMIN_ENDPOINTS.ADMINS, { params })
+        const rawData = res.data?.data || res.data
+        const rawItems: RawAdminItem[] = rawData?.items || (Array.isArray(rawData) ? rawData : [])
+        return {
+          items: rawItems.map(mapRawAdminItem),
+          page: Number(rawData?.page || params.page || 1),
+          limit: Number(rawData?.limit || params.limit || 10),
+          total: Number(rawData?.total ?? rawItems.length),
+        }
+      } catch (err) {
+        throw toApiError(err)
+      } finally {
+        inFlightAdminRequests.delete(key)
+      }
+    })()
+
+    inFlightAdminRequests.set(key, promise)
+    return promise
   },
 
   async createAdmin(payload: CreateAdminPayload): Promise<CreateAdminResult> {

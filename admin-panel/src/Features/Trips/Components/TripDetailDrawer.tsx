@@ -6,6 +6,7 @@ import {
   IndianRupee,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { formatPhoneNumber } from '@/Components/Ui/PhoneInput'
 import type { Trip } from '../Types'
 
 interface TripDetailDrawerProps {
@@ -62,7 +63,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
             </div>
             <h2 className="text-xl font-bold text-text mt-2">{trip.clientName}</h2>
             <p className="text-xs text-text-muted mt-0.5 font-mono">
-              Contact: {trip.contactPersonName} • {trip.contactPersonPhone}
+              Contact: {trip.contactPersonName} • {formatPhoneNumber(trip.contactPersonPhone)}
             </p>
           </div>
 

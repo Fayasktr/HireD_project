@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { Plus, RefreshCw, Download, FileSpreadsheet, FileText } from 'lucide-react'
+import { Plus, RefreshCw, ShieldCheck, Download, FileSpreadsheet, FileText } from 'lucide-react'
 import { StatementMetricsCards } from '../Components/StatementMetricsCards'
 import { StatementsTable } from '../Components/StatementsTable'
 import { GenerateStatementModal } from '../Components/GenerateStatementModal'
@@ -53,11 +53,7 @@ export function InvoicesPage() {
     return calculateSummary(statementsData?.statements || [])
   }, [statementsData])
 
-  // Query partner companies ONLY when the admin clicks Generate Statement (not on initial invoice page load)
-  const { data: companiesData, isLoading: isLoadingCompanies } = useCompanies(
-    { limit: 100 },
-    { enabled: isGenerateModalOpen }
-  )
+  const { data: companiesData, isLoading: isLoadingCompanies } = useCompanies({ limit: 100 })
 
   // Derive unique partner companies for Filter Drawer and Generate Modal
   const uniqueCompanies = useMemo(() => {
@@ -101,8 +97,18 @@ export function InvoicesPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#F3E8FF] text-[#7E22CE] border border-[#E9D5FF] mb-2.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#7E22CE]" />
+            <span>TWO-PERSON VERIFICATION</span>
+            <span className="sr-only">Two-Person Rule: Dual Admin Sign-Off Required</span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Invoices & Statements Desk</h1>
+          <p className="text-xs text-slate-500 mt-1">Review monthly partner statements, verify in two stages, and release payments after approval.</p>
+        </div>
       {/* 1. Page Actions Toolbar */}
-      <div className="flex items-center justify-end gap-1.5 sm:gap-3 w-full">
+      <div className="flex items-center justify-end gap-1.5 sm:gap-3">
         {/* Export Dropdown */}
         <div className="relative">
           <button
@@ -168,6 +174,8 @@ export function InvoicesPage() {
           <span className="hidden min-[420px]:inline">Generate </span>
           <span>Statement</span>
         </button>
+      </div>
+
       </div>
 
       {/* 2. KPI Metrics Summary Cards */}

@@ -59,21 +59,14 @@ export function calculateSummary(statements: Statement[]): StatementsSummary {
   const verifiedOrPublished = statements.filter(
     (s) => s.status === 'VERIFIED' || s.status === 'PUBLISHED' || s.status === 'PAID' || s.status === 'SETTLED'
   )
-  const totalBilled = verifiedOrPublished.reduce((acc, s) => {
-    const expenses = Number(s.submittedExpenses ?? s.totalExpenses ?? 0)
-    return acc + (Number(s.totalTripAmount) || 0) + expenses
-  }, 0)
+  const totalBilled = verifiedOrPublished.reduce((acc, s) => acc + (Number(s.totalTripAmount) || 0), 0)
   const rejectedStatements = statements.filter(
     (s) => s.status === 'REJECTED' || (s.status === 'DRAFT' && Boolean(s.rejectionReason))
   )
   const settledStatements = statements.filter(
     (s) => s.status === 'PAID' || s.status === 'SETTLED'
   )
-  const settledAmount = settledStatements.reduce((acc, s) => {
-    const expenses = Number(s.submittedExpenses ?? s.totalExpenses ?? 0)
-    const bill = (Number(s.totalTripAmount) || 0) + expenses
-    return acc + (Number(s.amountPaid) || bill || 0)
-  }, 0)
+  const settledAmount = settledStatements.reduce((acc, s) => acc + (Number(s.amountPaid) || Number(s.totalTripAmount) || 0), 0)
 
   return {
     totalBilledAmount: totalBilled,

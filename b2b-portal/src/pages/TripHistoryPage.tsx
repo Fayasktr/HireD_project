@@ -30,7 +30,7 @@ export const TripHistoryPage: React.FC = () => {
   const userRole = user?.role || 'Transport Admin';
 
   const handleSelectTab = (tabId: string) => {
-    if (tabId === 'fleet') {
+    if (tabId === 'fleet' || tabId === 'vehicles') {
       navigate(ROUTES.VEHICLES);
     } else if (tabId === 'dashboard') {
       navigate(ROUTES.DASHBOARD);
@@ -42,6 +42,8 @@ export const TripHistoryPage: React.FC = () => {
       navigate(ROUTES.MY_REQUESTS);
     } else if (tabId === 'active-trips') {
       navigate(ROUTES.ACTIVE_TRIPS);
+    } else if (tabId === 'invoices') {
+      navigate(ROUTES.INVOICES);
     } else {
       navigate(ROUTES.DASHBOARD);
     }

@@ -25,8 +25,16 @@ export function registerQueryClient(client: QueryClient | null): void {
   registeredQueryClient = client;
 }
 
+export function getRegisteredQueryClient(): QueryClient | null {
+  return registeredQueryClient;
+}
+
 export function setSessionExpirationNavigateHandler(handler: ((path: string) => void) | null): void {
   navigateHandler = handler;
+}
+
+export function getSessionExpirationNavigateHandler(): ((path: string) => void) | null {
+  return navigateHandler;
 }
 
 export function isSessionExpirationActive(): boolean {

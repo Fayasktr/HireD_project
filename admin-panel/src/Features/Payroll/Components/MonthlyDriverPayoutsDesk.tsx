@@ -25,15 +25,11 @@ import {
   MonthlyPayoutFilterDrawer,
   type MonthlyPayoutFilterValues,
 } from './MonthlyPayoutFilterDrawer'
+import { formatCurrency, formatPeriodHuman } from '../Utils/Formatters'
 import type { MonthlyPayoutStatus, MonthlyDriverPayoutItem } from '../Types'
 
 function getCurrentUtcMonth(): string {
   return new Date().toISOString().slice(0, 7)
-}
-
-function formatCurrency(amount: string | number): string {
-  const num = typeof amount === 'number' ? amount : parseFloat(amount) || 0
-  return `₹${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 function getStatusBadge(status: MonthlyPayoutStatus) {
@@ -214,184 +210,216 @@ export function MonthlyDriverPayoutsDesk() {
         </div>
       </div>
 
-      {/* High-Fidelity Data Table */}
-      <div className="bg-surface border border-border rounded-2xl overflow-hidden shadow-card">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-border bg-page text-[11px] font-bold text-text-muted uppercase tracking-wider">
-                <th className="py-3.5 px-4 font-bold text-text-muted">DRIVER</th>
-                <th className="py-3.5 px-4 font-bold text-text-muted text-center">PERIOD</th>
-                <th className="py-3.5 px-4 font-bold text-text-muted text-center">TRIPS</th>
-                <th className="py-3.5 px-4 font-bold text-text-muted text-right whitespace-nowrap">CREDITED EARNINGS</th>
-                <th className="py-3.5 px-4 font-bold text-text-muted text-right whitespace-nowrap">APPROVED EXPENSES</th>
-                <th className="py-3.5 px-4 font-bold text-text-muted text-right whitespace-nowrap">NET PAYOUT</th>
-                <th className="py-3.5 px-4 font-bold text-text-muted text-right whitespace-nowrap">OUTSTANDING</th>
-                <th className="py-3.5 px-4 font-bold text-text-muted text-right whitespace-nowrap">WALLET BALANCE</th>
-                <th className="py-3.5 px-4 font-bold text-text-muted text-center">STATUS</th>
-                <th className="py-3.5 px-4 font-bold text-text-muted text-right">ACTIONS</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border text-text">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={10} className="py-16 text-center text-text-muted">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <Spinner className="w-6 h-6 text-primary" />
-                      <span className="text-xs font-medium text-text-muted">Loading driver monthly payouts...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={10} className="py-16 text-center text-text-muted">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-primary mb-1">
-                        <FileText className="w-6 h-6" />
+      {/* Driver Monthly Payouts Cards List (Responsive & Clear across all devices) */}
+      <div className="space-y-3">
+        {/* Header Count Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-text-muted px-1">
+          <span className="font-medium">
+            {items.length > 0 ? (
+              <>
+                Showing <span className="font-semibold text-text">{items.length}</span> driver {items.length === 1 ? 'payout' : 'payouts'} for <span className="font-semibold text-text">{formatPeriodHuman(filterValues.month)}</span>
+              </>
+            ) : null}
+          </span>
+          <span className="text-[11px] text-text-muted">
+            Click any card to inspect itemized journeys &amp; receipts
+          </span>
+        </div>
+
+        {isLoading ? (
+          <div className="bg-surface border border-border rounded-2xl p-16 text-center text-text-muted shadow-card flex flex-col items-center justify-center gap-2">
+            <Spinner className="w-6 h-6 text-primary" />
+            <span className="text-xs font-medium text-text-muted">Loading driver monthly payouts...</span>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="bg-surface border border-border rounded-2xl p-16 text-center text-text-muted shadow-card flex flex-col items-center justify-center gap-2">
+            <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-primary mb-1">
+              <FileText className="w-6 h-6" />
+            </div>
+            <p className="text-sm font-bold text-text">No monthly payouts found</p>
+            <p className="text-xs text-text-muted max-w-sm">
+              No driver payout records match your filter criteria for period {filterValues.month}.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {items.map((row) => {
+              const isSettlingThis = settlingDriverId === row.driverId
+              const isSettled = row.status === 'SETTLED'
+              const isOnHold = row.status === 'ON_HOLD'
+              const outstandingNum =
+                typeof row.outstandingAmount === 'number'
+                  ? row.outstandingAmount
+                  : parseFloat(row.outstandingAmount) || 0
+
+              return (
+                <div
+                  key={row.driverId}
+                  data-testid={`driver-payout-card-${row.driverId}`}
+                  className="bg-surface border border-border rounded-2xl p-4 sm:p-5 shadow-card hover:shadow-lg hover:border-primary/40 transition-all flex flex-col gap-3.5 cursor-pointer group"
+                  onClick={() => navigate(`/payroll/monthly/${row.driverId}?month=${filterValues.month}`)}
+                >
+                  {/* Card Header: Driver Info, Period Pill & Status Badge */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/60">
+                    <div className="flex items-start sm:items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 sm:mt-0">
+                        {row.driverName ? row.driverName.charAt(0).toUpperCase() : 'D'}
                       </div>
-                      <p className="text-sm font-bold text-text">No monthly payouts found</p>
-                      <p className="text-xs text-text-muted max-w-sm">
-                        No driver payout records match your filter criteria for period {filterValues.month}.
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-text text-sm sm:text-base tracking-tight group-hover:text-primary transition-colors">
+                            {row.driverName}
+                          </span>
+                          <span
+                            title={row.driverId}
+                            className="text-[11px] font-mono font-medium text-text-muted bg-page px-2 py-0.5 rounded-md border border-border"
+                          >
+                            {row.driverCode ? `Code: ${row.driverCode}` : `ID: ${row.driverId.slice(0, 8)}...`}
+                          </span>
+                          <span className="text-[11px] font-medium text-text-muted bg-page px-2 py-0.5 rounded-md border border-border">
+                            {formatPeriodHuman(row.period)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto pl-12 sm:pl-0">
+                      {getStatusBadge(row.status)}
+                    </div>
+                  </div>
+
+                  {/* Card Metrics Grid: 2 columns on mobile, 3 columns on tablet, 6 on desktop */}
+                  <div className="grid grid-cols-2 min-[640px]:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 py-0.5">
+                    <div className="bg-page/70 rounded-xl p-2.5 sm:p-3 border border-border/60 min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted truncate">
+                        COMPLETED TRIPS
+                      </p>
+                      <p className="text-xs sm:text-sm font-semibold text-text mt-0.5 truncate">
+                        {row.totalTrips} {row.totalTrips === 1 ? 'trip' : 'trips'}
                       </p>
                     </div>
-                  </td>
-                </tr>
-              ) : (
-                items.map((row) => {
-                  const isSettlingThis = settlingDriverId === row.driverId
-                  const isSettled = row.status === 'SETTLED'
-                  const isOnHold = row.status === 'ON_HOLD'
-                  const outstandingNum =
-                    typeof row.outstandingAmount === 'number'
-                      ? row.outstandingAmount
-                      : parseFloat(row.outstandingAmount) || 0
 
-                  return (
-                    <tr
-                      key={row.driverId}
-                      className="hover:bg-page/70 transition-colors cursor-pointer group"
-                      onClick={() => navigate(`/payroll/monthly/${row.driverId}?month=${filterValues.month}`)}
-                    >
-                      {/* Driver */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-text">{row.driverName}</div>
-                        <div className="text-[11px] text-text-muted font-mono mt-0.5">
-                          {row.driverCode || row.driverId}
-                        </div>
-                      </td>
-
-                      {/* Period */}
-                      <td className="py-3.5 px-4 text-center font-mono text-xs text-text-muted">
-                        {row.period}
-                      </td>
-
-                      {/* Trips */}
-                      <td className="py-3.5 px-4 text-center">
-                        <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-page border border-border font-bold text-text text-xs">
-                          {row.totalTrips}
-                        </span>
-                      </td>
-
-                      {/* Credited Earnings */}
-                      <td className="py-3.5 px-4 text-right font-semibold text-text whitespace-nowrap">
+                    <div className="bg-page/70 rounded-xl p-2.5 sm:p-3 border border-border/60 min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted truncate">
+                        TRIP EARNINGS
+                      </p>
+                      <p className="text-xs sm:text-sm font-semibold text-text mt-0.5 truncate font-mono">
                         {formatCurrency(row.totalTripEarnings)}
-                      </td>
+                      </p>
+                    </div>
 
-                      {/* Approved Expenses */}
-                      <td className="py-3.5 px-4 text-right font-medium text-text-muted whitespace-nowrap">
+                    <div className="bg-page/70 rounded-xl p-2.5 sm:p-3 border border-border/60 min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted truncate">
+                        APPROVED EXPENSES
+                      </p>
+                      <p className="text-xs sm:text-sm font-medium text-text-muted mt-0.5 truncate font-mono">
                         {formatCurrency(row.totalExpenses)}
-                      </td>
+                      </p>
+                    </div>
 
-                      {/* Net Payout */}
-                      <td className="py-3.5 px-4 text-right font-bold text-primary whitespace-nowrap">
+                    <div className="bg-page/70 rounded-xl p-2.5 sm:p-3 border border-border/60 min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted truncate">
+                        NET PAYOUT
+                      </p>
+                      <p className="text-xs sm:text-sm font-extrabold text-primary mt-0.5 truncate font-mono">
                         {formatCurrency(row.netPayoutAmount)}
-                      </td>
+                      </p>
+                    </div>
 
-                      {/* Outstanding */}
-                      <td className="py-3.5 px-4 text-right font-bold text-emerald-600 whitespace-nowrap">
-                        {formatCurrency(row.outstandingAmount)}
-                      </td>
-
-                      {/* Wallet Balance */}
-                      <td className="py-3.5 px-4 text-right font-mono font-medium text-text-muted whitespace-nowrap">
-                        {formatCurrency(row.walletBalance)}
-                      </td>
-
-                      {/* Status */}
-                      <td className="py-3.5 px-4 text-center">
-                        {getStatusBadge(row.status)}
-                      </td>
-
-                      {/* Actions */}
-                      <td
-                        className="py-3.5 px-4 text-right whitespace-nowrap"
-                        onClick={(e) => e.stopPropagation()}
+                    <div className="bg-page/70 rounded-xl p-2.5 sm:p-3 border border-border/60 min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted truncate">
+                        OUTSTANDING DUE
+                      </p>
+                      <p
+                        className={`text-xs sm:text-sm font-extrabold mt-0.5 truncate font-mono ${
+                          outstandingNum > 0 ? 'text-emerald-600' : 'text-text-muted'
+                        }`}
                       >
-                        <div className="flex items-center justify-end gap-1.5">
-                          {/* Trips Detail */}
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() =>
-                              navigate(`/payroll/monthly/${row.driverId}?month=${filterValues.month}`)
-                            }
-                            className="text-xs h-7 px-2.5 rounded-lg border-border hover:bg-page"
-                            title="View itemized trips breakdown"
-                          >
-                            <Eye className="w-3.5 h-3.5 mr-1 text-text-muted" />
-                            Trips
-                          </Button>
+                        {formatCurrency(row.outstandingAmount)}
+                      </p>
+                    </div>
 
-                          {/* Settle (Approve) */}
-                          <Button
-                            size="sm"
-                            disabled={isSettled || isOnHold || outstandingNum <= 0 || isSettlingThis}
-                            onClick={() => handleSettle(row)}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-2.5 rounded-lg disabled:opacity-40 cursor-pointer shadow-xs"
-                            title={
-                              isOnHold
-                                ? 'Payout is on hold'
-                                : isSettled
-                                ? 'Already settled'
-                                : 'Approve and settle monthly payout'
-                            }
-                          >
-                            {isSettlingThis ? (
-                              <Spinner className="w-3 h-3" />
-                            ) : (
-                              <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                            )}
-                            Settle
-                          </Button>
+                    <div className="bg-page/70 rounded-xl p-2.5 sm:p-3 border border-border/60 min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted truncate">
+                        WALLET BALANCE
+                      </p>
+                      <p className="text-xs sm:text-sm font-medium text-text-muted mt-0.5 truncate font-mono">
+                        {formatCurrency(row.walletBalance)}
+                      </p>
+                    </div>
+                  </div>
 
-                          {/* Hold */}
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={isSettled || isOnHold}
-                            onClick={() => {
-                              setHoldingDriver(row)
-                              setHoldReason('')
-                            }}
-                            className="border-rose-200 text-rose-600 hover:bg-rose-50 text-xs h-7 px-2 rounded-lg disabled:opacity-40 cursor-pointer"
-                            title="Place payout on hold"
-                          >
-                            <Ban className="w-3.5 h-3.5 mr-1" />
-                            Hold
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                  {/* Card Footer: Summary Subtext & Actions */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border/60">
+                    <div className="text-xs text-text-muted flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary/40 shrink-0" />
+                      <span>Click card or &ldquo;View Trips&rdquo; to inspect itemized journeys</span>
+                    </div>
+
+                    {/* Actions */}
+                    <div
+                      className="flex items-center gap-2 self-end sm:self-auto shrink-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          navigate(`/payroll/monthly/${row.driverId}?month=${filterValues.month}`)
+                        }
+                        className="text-xs h-8 px-3 rounded-xl border-border hover:bg-page"
+                        title="View itemized trips breakdown"
+                      >
+                        <Eye className="w-3.5 h-3.5 mr-1 text-text-muted" />
+                        View Trips
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        disabled={isSettled || isOnHold || outstandingNum <= 0 || isSettlingThis}
+                        onClick={() => handleSettle(row)}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 px-3 rounded-xl disabled:opacity-40 cursor-pointer shadow-xs"
+                        title={
+                          isOnHold
+                            ? 'Payout is on hold'
+                            : isSettled
+                            ? 'Already settled'
+                            : 'Approve and settle monthly payout'
+                        }
+                      >
+                        {isSettlingThis ? (
+                          <Spinner className="w-3 h-3" />
+                        ) : (
+                          <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                        )}
+                        Settle Payout
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={isSettled || isOnHold}
+                        onClick={() => {
+                          setHoldingDriver(row)
+                          setHoldReason('')
+                        }}
+                        className="border-rose-200 text-rose-600 hover:bg-rose-50 text-xs h-8 px-2.5 rounded-xl disabled:opacity-40 cursor-pointer"
+                        title="Place payout on hold"
+                      >
+                        <Ban className="w-3.5 h-3.5 mr-1" />
+                        Hold
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
 
         {/* Pagination Bar */}
         {pagination.totalPages > 1 && (
-          <div className="p-4 border-t border-border flex items-center justify-between text-xs text-text-muted bg-page/50">
+          <div className="p-4 border border-border rounded-2xl flex items-center justify-between text-xs text-text-muted bg-surface shadow-card">
             <div>
               Showing page {pagination.page} of {pagination.totalPages} ({pagination.total} drivers)
             </div>

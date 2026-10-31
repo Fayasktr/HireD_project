@@ -78,30 +78,34 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
     },
   ]
 
-  // Find peak hour
-  const peakSlot = [...hourlyActivity].sort((a, b) => (b.ordersPlaced ?? 0) - (a.ordersPlaced ?? 0))[0]
+  // Find peak hour (only if orders placed > 0)
+  const peakSlot = [...hourlyActivity].sort((a, b) => {
+    const aOrders = a.ordersPlaced ?? (a as any).ordersCount ?? 0
+    const bOrders = b.ordersPlaced ?? (b as any).ordersCount ?? 0
+    return bOrders - aOrders
+  })[0]
 
   return (
     <div className="space-y-6">
       {/* Overview Metric Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-6 gap-2 sm:gap-2.5">
         {kpis.map((kpi) => {
           const Icon = kpi.icon
           return (
             <div
               key={kpi.label}
-              className="p-4 rounded-2xl bg-surface border border-border shadow-2xs flex flex-col justify-between hover:border-border/80 transition-all"
+              className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs flex flex-col justify-between hover:border-border/80 transition-all"
             >
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-xs font-semibold text-text-muted">{kpi.label}</span>
-                <div className={`p-1.5 rounded-xl ${kpi.bg} ${kpi.border} border`}>
-                  <Icon className={`w-3.5 h-3.5 ${kpi.color}`} />
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-[10px] sm:text-xs font-semibold text-text-muted truncate">{kpi.label}</span>
+                <div className={`p-1 sm:p-1.5 rounded-lg ${kpi.bg} ${kpi.border} border shrink-0`}>
+                  <Icon className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${kpi.color}`} />
                 </div>
               </div>
               <div>
-                <span className="text-2xl font-bold text-text tracking-tight">{kpi.value}</span>
+                <span className="text-lg sm:text-xl font-bold text-text tracking-tight">{kpi.value}</span>
                 {kpi.sub && (
-                  <p className="text-[11px] text-text-muted mt-1 leading-snug">{kpi.sub}</p>
+                  <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 leading-snug truncate">{kpi.sub}</p>
                 )}
               </div>
             </div>
@@ -143,13 +147,14 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
                 </thead>
                 <tbody className="divide-y divide-border">
                   {hourlyActivity.map((slot) => {
-                    const ordersPlaced = slot.ordersPlaced ?? slot.ordersCount ?? 0
-                    const completed = slot.completed ?? slot.completedCount ?? 0
-                    const inTransit = slot.inTransit ?? slot.inTransitCount ?? 0
+                    const ordersPlaced = slot.ordersPlaced ?? (slot as any).ordersCount ?? 0
+                    const inTransit = slot.inTransit ?? (slot as any).inTransitCount ?? 0
+                    const completed = slot.completed ?? (slot as any).completedCount ?? 0
                     const total = ordersPlaced + completed + inTransit
                     const completedPct = total > 0 ? Math.round((completed / total) * 100) : 0
                     const inTransitPct = total > 0 ? Math.round((inTransit / total) * 100) : 0
-                    const isPeak = peakSlot && slot.hour === peakSlot.hour
+                    const peakOrders = peakSlot ? (peakSlot.ordersPlaced ?? (peakSlot as any).ordersCount ?? 0) : 0
+                    const isPeak = Boolean(peakOrders > 0 && slot.hour === peakSlot?.hour)
 
                     return (
                       <tr key={slot.hour} className="hover:bg-page/40 transition-colors">

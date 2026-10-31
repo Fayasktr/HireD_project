@@ -6,11 +6,10 @@ export const STATUS_OPTIONS = [
 
 export const VEHICLE_OPTIONS = [
   { value: 'ALL', label: 'All Vehicle Types' },
-  { value: 'SUV_XL', label: 'SUV / XL' },
-  { value: 'SEDAN', label: 'Sedan' },
-  { value: 'HATCHBACK', label: 'Hatchback' },
-  { value: 'VAN', label: 'Van / Traveller' },
-  { value: 'LUXURY', label: 'Luxury' },
+  { value: 'CAR', label: 'Car' },
+  { value: 'VAN', label: 'Van' },
+  { value: 'PICKUP', label: 'Pickup' },
+  { value: 'TRAVELLER', label: 'Traveller' },
 ]
 
 export const STATUS_FILTER_OPTIONS = [

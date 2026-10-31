@@ -48,48 +48,48 @@ export function DriverDelaysReportView({
   return (
     <div className="space-y-6">
       {/* SLA Compliance KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">SLA Breach Rate</span>
-          <span className="text-2xl font-bold text-rose-600 tracking-tight">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-5 gap-2 sm:gap-2.5">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">SLA Breach Rate</span>
+          <span className="text-lg sm:text-xl font-bold text-rose-600 tracking-tight">
             {summary.slaBreachRate}%
           </span>
-          <p className="text-[11px] text-text-muted mt-1">
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">
             {summary.totalDelayedTrips} of {summary.totalTripsEvaluated} trips delayed
           </p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Average Delay</span>
-          <span className="text-2xl font-bold text-text tracking-tight flex items-center gap-1.5">
-            <Clock className="w-4 h-4 text-text-muted" />
-            {summary.averageDelayMinutes}m
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Average Delay</span>
+          <span className="text-lg sm:text-xl font-bold text-text tracking-tight flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-text-muted shrink-0" />
+            <span>{summary.averageDelayMinutes}m</span>
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Across delayed commercial trips</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Across delayed commercial trips</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Critical SLA Breaches</span>
-          <span className="text-2xl font-bold text-rose-600 tracking-tight">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Critical SLA Breaches</span>
+          <span className="text-lg sm:text-xl font-bold text-rose-600 tracking-tight">
             {summary.criticalDelaysCount}
           </span>
-          <p className="text-[11px] text-text-muted mt-1">&gt; 60 minutes delay</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">&gt; 60 minutes delay</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Incidents Correlated</span>
-          <span className="text-2xl font-bold text-amber-600 tracking-tight">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Incidents Correlated</span>
+          <span className="text-lg sm:text-xl font-bold text-amber-600 tracking-tight">
             {summary.incidentsCorrelatedCount}
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Driver concern ticket filed</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Driver concern ticket filed</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Trips Evaluated</span>
-          <span className="text-2xl font-bold text-text tracking-tight">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Trips Evaluated</span>
+          <span className="text-lg sm:text-xl font-bold text-text tracking-tight">
             {summary.totalTripsEvaluated}
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Completed hauls audited</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Completed hauls audited</p>
         </div>
       </div>
 

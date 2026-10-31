@@ -31,29 +31,26 @@ export function useAdmins(params: AdminListParams) {
 }
 
 export function useAdminStats() {
-  const totalQuery = useQuery({
-    queryKey: ['admins', 'stats', 'total'],
-    queryFn: () => adminApi.getAdmins({ limit: 10 }),
-    staleTime: 30000,
-  })
-
-  const activeQuery = useQuery({
-    queryKey: ['admins', 'stats', 'active'],
-    queryFn: () => adminApi.getAdmins({ status: 'ACTIVE', limit: 10 }),
-    staleTime: 30000,
-  })
-
-  const inactiveQuery = useQuery({
-    queryKey: ['admins', 'stats', 'inactive'],
-    queryFn: () => adminApi.getAdmins({ status: 'INACTIVE', limit: 10 }),
+  const statsQuery = useQuery({
+    queryKey: ['admin-stats-summary'],
+    queryFn: async () => {
+      const res = await adminApi.getAdmins({ limit: 100 })
+      const items = res.items || []
+      const total = res.total ?? items.length
+      const active = items.filter((a) => a.isActive || a.status === 'ACTIVE').length
+      const inactive = items.filter(
+        (a) => !a.isActive || a.status === 'INACTIVE' || a.status === 'DEACTIVATED'
+      ).length
+      return { total, active, inactive }
+    },
     staleTime: 30000,
   })
 
   return {
-    total: totalQuery.data?.total ?? 0,
-    active: activeQuery.data?.total ?? 0,
-    inactive: inactiveQuery.data?.total ?? 0,
-    isLoading: totalQuery.isLoading || activeQuery.isLoading || inactiveQuery.isLoading,
+    total: statsQuery.data?.total ?? 0,
+    active: statsQuery.data?.active ?? 0,
+    inactive: statsQuery.data?.inactive ?? 0,
+    isLoading: statsQuery.isLoading,
   }
 }
 
@@ -65,6 +62,7 @@ export function useCreateAdmin() {
     mutationFn: (payload: CreateAdminPayload) => adminApi.createAdmin(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admins'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-stats-summary'] })
     },
     onError: (err: ApiError) => {
       if (err.code === 'SUPER_ADMIN_REQUIRED' || err.status === 403) {
@@ -101,6 +99,7 @@ export function useUpdateAdminStatus() {
       adminApi.updateAdminStatus(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admins'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-stats-summary'] })
     },
     onError: (err: ApiError) => {
       if (err.code === 'SUPER_ADMIN_REQUIRED' || err.status === 403) {
@@ -109,3 +108,4 @@ export function useUpdateAdminStatus() {
     },
   })
 }
+

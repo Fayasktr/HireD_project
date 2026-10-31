@@ -143,70 +143,70 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
   return (
     <div className="space-y-6">
       {/* 1. Header & Summary Overview Cards */}
-      <div className="grid grid-cols-2 min-[576px]:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-4 gap-2 sm:gap-2.5">
         {/* Pending Review Card */}
-        <div className="p-3.5 rounded-xl bg-surface border border-border shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-text-muted">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] sm:text-xs font-medium text-text-muted truncate">
               Pending Review
             </span>
-            <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 shrink-0">
-              <Clock className="w-3.5 h-3.5" />
+            <div className="p-1 sm:p-1.5 rounded-lg bg-amber-500/10 text-amber-600 shrink-0">
+              <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
           </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-xl font-bold text-amber-600 tracking-tight">
+          <div className="mt-1.5 flex items-baseline justify-between">
+            <span className="text-base sm:text-xl font-bold text-amber-600 tracking-tight">
               {isLoading ? '...' : summary?.pendingCount ?? 0}
             </span>
           </div>
         </div>
 
         {/* Emergencies Card */}
-        <div className="p-3.5 rounded-xl bg-surface border border-border shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-text-muted">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] sm:text-xs font-medium text-text-muted truncate">
               Emergencies
             </span>
-            <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-600 shrink-0">
-              <ShieldAlert className="w-3.5 h-3.5" />
+            <div className="p-1 sm:p-1.5 rounded-lg bg-rose-500/10 text-rose-600 shrink-0">
+              <ShieldAlert className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
           </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-xl font-bold text-rose-600 tracking-tight">
+          <div className="mt-1.5 flex items-baseline justify-between">
+            <span className="text-base sm:text-xl font-bold text-rose-600 tracking-tight">
               {isLoading ? '...' : summary?.emergencyCount ?? 0}
             </span>
           </div>
         </div>
 
         {/* Leave Requests Card */}
-        <div className="p-3.5 rounded-xl bg-surface border border-border shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-text-muted">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] sm:text-xs font-medium text-text-muted truncate">
               Leave Requests
             </span>
-            <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 shrink-0">
-              <Calendar className="w-3.5 h-3.5" />
+            <div className="p-1 sm:p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 shrink-0">
+              <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
           </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-xl font-bold text-indigo-600 tracking-tight">
+          <div className="mt-1.5 flex items-baseline justify-between">
+            <span className="text-base sm:text-xl font-bold text-indigo-600 tracking-tight">
               {isLoading ? '...' : summary?.preTripCount ?? 0}
             </span>
           </div>
         </div>
 
         {/* Resolved Card */}
-        <div className="p-3.5 rounded-xl bg-surface border border-border shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-text-muted">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] sm:text-xs font-medium text-text-muted truncate">
               Resolved
             </span>
-            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 shrink-0">
-              <CheckCircle2 className="w-3.5 h-3.5" />
+            <div className="p-1 sm:p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 shrink-0">
+              <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
           </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-xl font-bold text-emerald-600 tracking-tight">
+          <div className="mt-1.5 flex items-baseline justify-between">
+            <span className="text-base sm:text-xl font-bold text-emerald-600 tracking-tight">
               {isLoading
                 ? '...'
                 : (summary?.approvedCount ?? 0) + (summary?.rejectedCount ?? 0)}

@@ -64,6 +64,7 @@ export interface CompanyTripRequestProps {
   assignment: TripAssignment | null;
   cancellationFee?: number | null;
   cancellationReason?: string | null;
+  rejectionReason?: string | null;
   cancelledAt?: Date | null;
   cancelledBy?: string | null;
   createdAt: Date;
@@ -119,6 +120,7 @@ export class CompanyTripRequestEntity {
   public get assignment(): TripAssignment | null { return this.props.assignment; }
   public get cancellationFee(): number | null { return this.props.cancellationFee ?? null; }
   public get cancellationReason(): string | null { return this.props.cancellationReason ?? null; }
+  public get rejectionReason(): string | null { return this.props.rejectionReason ?? null; }
   public get cancelledAt(): Date | null { return this.props.cancelledAt ?? null; }
   public get cancelledBy(): string | null { return this.props.cancelledBy ?? null; }
   public get createdAt(): Date { return this.props.createdAt; }

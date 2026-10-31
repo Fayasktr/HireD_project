@@ -181,29 +181,44 @@ function mapRawOrder(raw: RawOrderDto): Order {
   }
 }
 
+const inFlightOrderRequests = new Map<string, Promise<OrderListResponse>>()
+
 export const orderApi = {
   getOrders: async (params?: OrderListParams): Promise<OrderListResponse> => {
-    try {
-      const res = await httpClient.get(ORDER_ENDPOINTS.TRIAGE, { params })
-      const data = res.data?.data || res.data
-      const rawItems = data?.items || (Array.isArray(data) ? data : [])
-      const items: Order[] = rawItems.map(mapRawOrder)
-
-      const pagination = data?.pagination || {
-        page: params?.page || 1,
-        limit: params?.limit || (items.length || 10),
-        total: data?.total ?? items.length,
-        totalPages: data?.totalPages ?? 1,
-      }
-
-      return {
-        items,
-        pagination,
-        summary: data?.summary || calculateSummary(items),
-      }
-    } catch (err) {
-      throw toApiError(err)
+    const key = JSON.stringify(params || {})
+    const existing = inFlightOrderRequests.get(key)
+    if (existing) {
+      return existing
     }
+
+    const promise = (async () => {
+      try {
+        const res = await httpClient.get(ORDER_ENDPOINTS.TRIAGE, { params })
+        const data = res.data?.data || res.data
+        const rawItems = data?.items || (Array.isArray(data) ? data : [])
+        const items: Order[] = rawItems.map(mapRawOrder)
+
+        const pagination = data?.pagination || {
+          page: params?.page || 1,
+          limit: params?.limit || (items.length || 10),
+          total: data?.total ?? items.length,
+          totalPages: data?.totalPages ?? 1,
+        }
+
+        return {
+          items,
+          pagination,
+          summary: data?.summary || calculateSummary(items),
+        }
+      } catch (err) {
+        throw toApiError(err)
+      } finally {
+        inFlightOrderRequests.delete(key)
+      }
+    })()
+
+    inFlightOrderRequests.set(key, promise)
+    return promise
   },
 
   getOrderById: async (id: string): Promise<OrderDetailResponse> => {

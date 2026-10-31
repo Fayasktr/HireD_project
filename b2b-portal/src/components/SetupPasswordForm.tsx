@@ -14,8 +14,6 @@ import {
   ShieldCheck,
   ArrowRight,
   ArrowLeft,
-  Check,
-  X,
   Building2,
 } from 'lucide-react';
 import { InputField, Button, InfoNotice } from './ui';
@@ -97,28 +95,8 @@ export const SetupPasswordForm: React.FC = () => {
     },
   });
 
-  const currentPasswordVal = useWatch({ control, name: 'currentPassword' }) || '';
   const newPasswordVal = useWatch({ control, name: 'newPassword' }) || '';
   const confirmPasswordVal = useWatch({ control, name: 'confirmPassword' }) || '';
-
-  // Real-time requirement criteria
-  const reqLength = newPasswordVal.length >= 10;
-  const reqUpper = /[A-Z]/.test(newPasswordVal);
-  const reqLower = /[a-z]/.test(newPasswordVal);
-  const reqNumber = /[0-9]/.test(newPasswordVal);
-  const reqSpecial = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(newPasswordVal);
-  const reqDifferent =
-    Boolean(newPasswordVal && currentPasswordVal) &&
-    newPasswordVal !== currentPasswordVal;
-
-  const passedCriteriaCount = [
-    reqLength,
-    reqUpper,
-    reqLower,
-    reqNumber,
-    reqSpecial,
-    reqDifferent,
-  ].filter(Boolean).length;
 
   // React Query mutation to activate account and set permanent password
   const setupMutation = useMutation({
@@ -281,16 +259,16 @@ export const SetupPasswordForm: React.FC = () => {
               <div className="mobile-brand-logo">
                 <HeaderLogo />
               </div>
-              <div className="setup-badge-row">
-                <span className="setup-step-pill">
-                  <KeyRound size={12} className="inline mr-1" />
-                  Step 2 of 2: Security Initialization
+              <div className="setup-step-progress-row">
+                <div className="setup-step-meter" title="Step 2 of 2 (100% security initialization)">
+                  <div className="setup-step-segment completed" />
+                  <div className="setup-step-segment active" />
+                </div>
+                <span className="setup-step-indicator">
+                  Step 2 of 2
                 </span>
               </div>
               <h2 className="card-title">Set Permanent Password</h2>
-              <p className="card-subtitle">
-                Create a strong, permanent corporate password to activate your HireD company operations portal.
-              </p>
 
               {(company?.companyName || user?.email) && (
                 <div className="company-context-pill">
@@ -357,57 +335,6 @@ export const SetupPasswordForm: React.FC = () => {
                 {...register('newPassword')}
               />
 
-              {/* Password Requirement Checklist & Strength */}
-              <div className="password-checklist-box">
-                <div className="checklist-header">
-                  <span className="checklist-title">Security Requirements:</span>
-                  <span className="checklist-count text-xs font-semibold">
-                    {passedCriteriaCount}/6 satisfied
-                  </span>
-                </div>
-
-                {/* Progress bar */}
-                <div className="strength-meter-bar">
-                  <div
-                    className={`strength-fill ${
-                      passedCriteriaCount <= 2
-                        ? 'strength-weak'
-                        : passedCriteriaCount <= 4
-                        ? 'strength-medium'
-                        : 'strength-strong'
-                    }`}
-                    style={{ width: `${(passedCriteriaCount / 6) * 100}%` }}
-                  />
-                </div>
-
-                <div className="checklist-grid">
-                  <div className={`check-item ${reqLength ? 'check-pass' : ''}`}>
-                    {reqLength ? <Check size={12} className="check-icon-pass" /> : <X size={12} className="check-icon-fail" />}
-                    <span>10+ characters</span>
-                  </div>
-                  <div className={`check-item ${reqUpper ? 'check-pass' : ''}`}>
-                    {reqUpper ? <Check size={12} className="check-icon-pass" /> : <X size={12} className="check-icon-fail" />}
-                    <span>Uppercase (A-Z)</span>
-                  </div>
-                  <div className={`check-item ${reqLower ? 'check-pass' : ''}`}>
-                    {reqLower ? <Check size={12} className="check-icon-pass" /> : <X size={12} className="check-icon-fail" />}
-                    <span>Lowercase (a-z)</span>
-                  </div>
-                  <div className={`check-item ${reqNumber ? 'check-pass' : ''}`}>
-                    {reqNumber ? <Check size={12} className="check-icon-pass" /> : <X size={12} className="check-icon-fail" />}
-                    <span>Number (0-9)</span>
-                  </div>
-                  <div className={`check-item ${reqSpecial ? 'check-pass' : ''}`}>
-                    {reqSpecial ? <Check size={12} className="check-icon-pass" /> : <X size={12} className="check-icon-fail" />}
-                    <span>Special symbol (!@#$)</span>
-                  </div>
-                  <div className={`check-item ${reqDifferent ? 'check-pass' : ''}`}>
-                    {reqDifferent ? <Check size={12} className="check-icon-pass" /> : <X size={12} className="check-icon-fail" />}
-                    <span>Different from temp password</span>
-                  </div>
-                </div>
-              </div>
-
               {/* Field 3: Confirm Permanent Password */}
               <InputField
                 id="setup-confirm-password"
@@ -463,10 +390,10 @@ export const SetupPasswordForm: React.FC = () => {
 
             {/* Security Notice */}
             <InfoNotice
-              icon={<ShieldCheck size={15} />}
+              icon={<ShieldCheck size={14} />}
               className="partner-security-notice"
             >
-              Temporary setup token expires in 15 minutes. Once activated, all subsequent logins use your permanent credentials.
+              Temporary setup token expires in 15 minutes.
             </InfoNotice>
           </>
         )}

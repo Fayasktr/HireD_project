@@ -68,6 +68,7 @@ class TripsStrings {
       'You can start this trip from 1 hour before ';
   static const String addExpense = 'Add expense';
   static const String closeTrip = 'Close trip';
+  static const String verifyOtp = 'Verify OTP';
   static const String raiseConcern = 'Raise a concern';
   static const String reportEmergency = 'Report an emergency';
   static const String concernUnderReview = 'Concern under review';

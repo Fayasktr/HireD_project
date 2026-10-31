@@ -53,21 +53,36 @@ function mapRawAdminItem(raw: RawAdminItem): AdminUser {
   }
 }
 
+const inFlightAdminRequests = new Map<string, Promise<AdminListResponse>>()
+
 export const adminApi = {
   async getAdmins(params: AdminListParams = {}): Promise<AdminListResponse> {
-    try {
-      const res = await httpClient.get(ADMIN_ENDPOINTS.ADMINS, { params })
-      const rawData = res.data?.data || res.data
-      const rawItems: RawAdminItem[] = rawData?.items || (Array.isArray(rawData) ? rawData : [])
-      return {
-        items: rawItems.map(mapRawAdminItem),
-        page: Number(rawData?.page || params.page || 1),
-        limit: Number(rawData?.limit || params.limit || 10),
-        total: Number(rawData?.total ?? rawItems.length),
-      }
-    } catch (err) {
-      throw toApiError(err)
+    const key = JSON.stringify(params)
+    const existing = inFlightAdminRequests.get(key)
+    if (existing) {
+      return existing
     }
+
+    const promise = (async () => {
+      try {
+        const res = await httpClient.get(ADMIN_ENDPOINTS.ADMINS, { params })
+        const rawData = res.data?.data || res.data
+        const rawItems: RawAdminItem[] = rawData?.items || (Array.isArray(rawData) ? rawData : [])
+        return {
+          items: rawItems.map(mapRawAdminItem),
+          page: Number(rawData?.page || params.page || 1),
+          limit: Number(rawData?.limit || params.limit || 10),
+          total: Number(rawData?.total ?? rawItems.length),
+        }
+      } catch (err) {
+        throw toApiError(err)
+      } finally {
+        inFlightAdminRequests.delete(key)
+      }
+    })()
+
+    inFlightAdminRequests.set(key, promise)
+    return promise
   },
 
   async createAdmin(payload: CreateAdminPayload): Promise<CreateAdminResult> {
@@ -75,12 +90,16 @@ export const adminApi = {
       const sanitizedBody: {
         fullName?: string
         email: string
-        phone?: string | null
+        phone?: string
         role?: 'ADMIN'
       } = {
-        fullName: payload.fullName?.trim() || undefined,
         email: payload.email.trim().toLowerCase(),
-        phone: payload.phone && payload.phone.trim() ? payload.phone.trim() : null,
+      }
+      if (payload.fullName && payload.fullName.trim()) {
+        sanitizedBody.fullName = payload.fullName.trim()
+      }
+      if (payload.phone && payload.phone.trim()) {
+        sanitizedBody.phone = payload.phone.trim()
       }
       if (payload.role) {
         sanitizedBody.role = payload.role
@@ -99,11 +118,12 @@ export const adminApi = {
 
   async updateAdmin(id: string, payload: UpdateAdminPayload): Promise<AdminUser> {
     try {
-      const sanitizedBody: { phone: string | null; fullName?: string } = {
-        phone: payload.phone && payload.phone.trim() ? payload.phone.trim() : null,
-      }
+      const sanitizedBody: { phone?: string | null; fullName?: string } = {}
       if (payload.fullName && payload.fullName.trim()) {
         sanitizedBody.fullName = payload.fullName.trim()
+      }
+      if (payload.phone !== undefined) {
+        sanitizedBody.phone = payload.phone && payload.phone.trim() ? payload.phone.trim() : null
       }
       const res = await httpClient.put(ADMIN_ENDPOINTS.ADMIN(id), sanitizedBody)
       const data = res.data?.data || res.data

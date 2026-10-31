@@ -18,25 +18,111 @@ export type ApiErrorCode =
   | 'UNKNOWN'
   | (string & {})
 
+export interface ApiErrorDetail {
+  field?: string
+  message: string
+}
+
 export interface ApiErrorParams {
   status: number
   code: ApiErrorCode
   message: string
   retryAfterSeconds?: number
+  details?: ApiErrorDetail[]
 }
 
 export class ApiError extends Error {
   status: number
   code: ApiErrorCode
   retryAfterSeconds?: number
+  details?: ApiErrorDetail[]
 
-  constructor({ status, code, message, retryAfterSeconds }: ApiErrorParams) {
+  constructor({ status, code, message, retryAfterSeconds, details }: ApiErrorParams) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.retryAfterSeconds = retryAfterSeconds
+    this.details = details
   }
+}
+
+/**
+ * Transforms technical validation errors, raw Zod compiler strings, and backend messages
+ * into human-friendly, polished English explanations suitable for UI display.
+ */
+export function humanizeErrorMessage(rawMsg?: string | null, field?: string): string {
+  if (!rawMsg || typeof rawMsg !== 'string') {
+    return 'Please check the information entered and try again.'
+  }
+
+  const trimmed = rawMsg.trim()
+  const lower = trimmed.toLowerCase()
+
+  // 1. Zod type mismatches (e.g. "Expected string, received null", "Expected string, received undefined")
+  if (lower.includes('expected string') || lower.includes('invalid_type')) {
+    const targetField = field?.toLowerCase()
+    if (targetField === 'phone' || lower.includes('phone')) {
+      return 'Please enter a valid phone number or leave it blank.'
+    }
+    if (targetField === 'fullname' || targetField === 'name' || lower.includes('name')) {
+      return 'Please enter a valid full name.'
+    }
+    if (targetField === 'email' || lower.includes('email')) {
+      return 'Please enter a valid email address.'
+    }
+    if (targetField === 'deactivationreason' || lower.includes('deactivation')) {
+      return 'Please provide a valid deactivation reason.'
+    }
+    return 'Please enter a valid text value.'
+  }
+
+  // 2. Missing/Required fields
+  if (
+    lower === 'required' ||
+    lower.includes('is required') ||
+    lower.includes('expected string, received undefined')
+  ) {
+    const targetField = field?.toLowerCase()
+    if (targetField === 'email') return 'Email address is required.'
+    if (targetField === 'fullname' || targetField === 'name') return 'Full name is required.'
+    if (targetField === 'deactivationreason') return 'Deactivation reason is required.'
+    if (field) {
+      const friendlyField = field
+        .replace(/([A-Z])/g, ' $1')
+        .replace(/_/g, ' ')
+        .trim()
+        .toLowerCase()
+      return `${friendlyField.charAt(0).toUpperCase() + friendlyField.slice(1)} is required.`
+    }
+    return 'This field is required.'
+  }
+
+  // 3. Email formatting
+  if (lower === 'invalid email' || lower.includes('invalid email format')) {
+    return 'Please enter a valid email address (e.g. name@company.com).'
+  }
+
+  // 4. Phone formatting
+  if (lower.includes('phone') && (lower.includes('invalid') || lower.includes('format'))) {
+    return 'Please enter a valid phone number (7 to 20 digits).'
+  }
+
+  // 5. Generic middleware validation errors
+  if (
+    lower.includes('request payload validation failed') ||
+    lower.includes('request path parameters validation failed') ||
+    lower === 'validation error'
+  ) {
+    return 'Please check the entered information and try again.'
+  }
+
+  // 6. Security / tampering errors
+  if (lower.includes('prototype tampering') || lower.includes('unrecognized key')) {
+    return 'The submitted form contained invalid data. Please refresh and try again.'
+  }
+
+  return trimmed
 }
 
 export function toApiError(error: unknown): ApiError {
@@ -62,7 +148,7 @@ export function toApiError(error: unknown): ApiError {
             | {
                 code?: string
                 message?: string
-                details?: Array<{ field?: string; message?: string }> | string | null
+                details?: Array<{ field?: string; message?: string; msg?: string }> | string | null
               }
             | string
         }
@@ -70,15 +156,34 @@ export function toApiError(error: unknown): ApiError {
     const bodyCode =
       body?.code || (typeof body?.error === 'object' ? body.error?.code : undefined)
 
-    const details = typeof body?.error === 'object' ? body.error?.details : undefined
+    const rawDetails = typeof body?.error === 'object' ? body.error?.details : undefined
+    const parsedDetails: ApiErrorDetail[] = []
+
+    if (Array.isArray(rawDetails) && rawDetails.length > 0) {
+      for (const d of rawDetails) {
+        if (d && typeof d === 'object') {
+          const rawItemMsg = d.message || d.msg || ''
+          const humanMsg = humanizeErrorMessage(rawItemMsg, d.field)
+          parsedDetails.push({
+            field: d.field,
+            message: humanMsg,
+          })
+        } else if (typeof d === 'string') {
+          parsedDetails.push({
+            message: humanizeErrorMessage(d),
+          })
+        }
+      }
+    }
+
     let detailMsg: string | undefined
-    if (Array.isArray(details) && details.length > 0) {
-      detailMsg = details
-        .map((d: unknown) => (d && typeof d === 'object' ? (d as { message?: string; msg?: string }).message || (d as { msg?: string }).msg : String(d)))
+    if (parsedDetails.length > 0) {
+      detailMsg = parsedDetails
+        .map((d) => d.message)
         .filter(Boolean)
-        .join(', ')
-    } else if (typeof details === 'string') {
-      detailMsg = details
+        .join(' ')
+    } else if (typeof rawDetails === 'string') {
+      detailMsg = humanizeErrorMessage(rawDetails)
     }
 
     const rawMessage =
@@ -146,9 +251,9 @@ export function toApiError(error: unknown): ApiError {
     if (status >= 500) {
       message = 'Something went wrong'
     } else if (status === 400) {
-      message = rawMessage || defaultMessages[code] || 'Something went wrong'
+      message = humanizeErrorMessage(rawMessage) || defaultMessages[code] || 'Something went wrong'
     } else {
-      message = rawMessage || defaultMessages[code] || 'Something went wrong'
+      message = humanizeErrorMessage(rawMessage) || defaultMessages[code] || 'Something went wrong'
     }
 
     return new ApiError({
@@ -156,13 +261,14 @@ export function toApiError(error: unknown): ApiError {
       code,
       message,
       retryAfterSeconds,
+      details: parsedDetails.length > 0 ? parsedDetails : undefined,
     })
   }
 
   return new ApiError({
     status: 0,
     code: 'UNKNOWN',
-    message: error instanceof Error ? error.message : 'Something went wrong',
+    message: error instanceof Error ? humanizeErrorMessage(error.message) : 'Something went wrong',
   })
 }
 

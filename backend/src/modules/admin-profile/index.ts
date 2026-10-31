@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
+import { phoneSchema } from '../../shared/validation/phone.js';
 import { authenticateAdmin } from '../../shared/middleware/authenticate-admin.middleware.js';
 import { validateBody } from '../../shared/middleware/validate-request.middleware.js';
 import { NotFoundError } from '../../shared/errors/app.error.js';
 import { sendSuccess } from '../../shared/utils/response.util.js';
 
-const contactSchema = z.object({ supportEmail: z.string().trim().email().max(255).nullable().optional(), supportPhone: z.string().trim().min(1).max(30).nullable().optional(), whatsappOperationsNumber: z.string().trim().min(1).max(30).nullable().optional(), emergencyNumber: z.string().trim().min(1).max(30).nullable().optional() }).strict();
-const zoneSchema = z.object({ name: z.string().trim().min(1).max(150), address: z.string().trim().min(1).max(1000).nullable().optional(), phone: z.string().trim().min(1).max(30), status: z.enum(['ACTIVE', 'INACTIVE']) }).strict();
+const contactSchema = z.object({ supportEmail: z.string().trim().email().max(255).nullable().optional(), supportPhone: phoneSchema.nullable().optional(), whatsappOperationsNumber: phoneSchema.nullable().optional(), emergencyNumber: phoneSchema.nullable().optional() }).strict();
+const zoneSchema = z.object({ name: z.string().trim().min(1).max(150), address: z.string().trim().min(1).max(1000).nullable().optional(), phone: phoneSchema, status: z.enum(['ACTIVE', 'INACTIVE']) }).strict();
 const zoneStatusSchema = z.object({ status: z.enum(['ACTIVE', 'INACTIVE']) }).strict();
 const contactUpdateSchema = contactSchema.refine(value => Object.keys(value).length > 0, 'Provide at least one field');
 

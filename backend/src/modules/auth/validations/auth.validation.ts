@@ -7,6 +7,7 @@
  */
 
 import { z } from 'zod';
+import { phoneSchema } from '../../../shared/validation/phone.js';
 import { UserRole } from '../types/auth.types.js';
 
 /**
@@ -77,7 +78,7 @@ export const registerSchema = z.object({
     .email('Invalid email address format')
     .max(255),
   password: z.string().min(8, 'Password must be at least 8 characters long'),
-  phone: z.string().trim().optional(),
+  phone: phoneSchema.optional(),
   role: z.nativeEnum(UserRole).default(UserRole.DRIVER),
 });
 

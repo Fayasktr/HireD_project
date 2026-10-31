@@ -103,7 +103,7 @@ export class PrismaAdminManagementRepository implements IAdminManagementReposito
   async create(input: {
     fullName?: string;
     email: string;
-    phone?: string;
+    phone?: string | null;
     passwordHash: string;
     role: ManageableAdminRole;
   }): Promise<AdminRecord> {

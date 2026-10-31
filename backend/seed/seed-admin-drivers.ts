@@ -170,6 +170,15 @@ async function main() {
     },
   });
 
+  // Seed sample unavailable dates for Availability & Shifts testing
+  await prisma.driverAvailability.deleteMany({ where: { driverId: alertDriver.id } });
+  await prisma.driverAvailability.createMany({
+    data: [
+      { driverId: alertDriver.id, unavailableDate: new Date('2026-11-05T00:00:00.000Z') },
+      { driverId: alertDriver.id, unavailableDate: new Date('2026-11-06T00:00:00.000Z') },
+    ],
+  });
+
   await ensureSimpleTrip(prisma, {
     code: 'TRP-ASSIGNED-SEED-01',
     driverId: alertDriver.id,

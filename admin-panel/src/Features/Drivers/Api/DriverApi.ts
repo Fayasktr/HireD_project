@@ -13,6 +13,7 @@ import type {
   BatchReviewResponse,
   DriverBankDetails,
   ReviewDriverBankInput,
+  DriverAvailabilityData,
 } from '../Types'
 
 export function resetDriverTestStore(): void {
@@ -39,85 +40,109 @@ export function normalizeDriver(raw: unknown): Driver {
     (typeof r.imageUrl === 'string' && r.imageUrl.trim()) ||
     null
 
+  const unavailableDates = Array.isArray(r.unavailableDates)
+    ? (r.unavailableDates as unknown[]).map(String)
+    : []
+  const tripAssignedDates = Array.isArray(r.tripAssignedDates)
+    ? (r.tripAssignedDates as unknown[]).map(String)
+    : []
+
   return {
     ...r,
     fullName,
     driverCode: (typeof r.driverCode === 'string' && r.driverCode) || 'DRV',
     status: (r.status as Driver['status']) || 'PENDING_REVIEW',
     profileImageUrl,
+    unavailableDates,
+    tripAssignedDates,
   } as Driver
 }
 
+const inFlightDriverRequests = new Map<string, Promise<DriverListResponse>>()
+
 export const driverApi = {
   getDrivers: async (params?: DriverListParams): Promise<DriverListResponse> => {
-    try {
-      const res = await httpClient.get(DRIVER_ENDPOINTS.ROSTER, { params })
-      const data = res.data?.data || res.data
-      const rawDrivers = data?.items || data?.drivers || (Array.isArray(data) ? data : [])
-      const items = rawDrivers.map(normalizeDriver)
-      const rawSummary = (data?.summary || {}) as Record<string, unknown>
-
-      return {
-        items,
-        pagination: data?.pagination || {
-          page: params?.page || 1,
-          limit: params?.limit || items.length,
-          total: data?.total ?? items.length,
-          totalPages: data?.totalPages ?? 1,
-        },
-        summary: {
-          ...rawSummary,
-          totalDrivers:
-            typeof data?.summary?.totalDrivers === 'number'
-              ? data.summary.totalDrivers
-              : typeof data?.summary?.total === 'number'
-              ? data.summary.total
-              : typeof data?.pagination?.total === 'number'
-              ? data.pagination.total
-              : typeof data?.total === 'number'
-              ? data.total
-              : items.length,
-          activeCount:
-            typeof data?.summary?.activeCount === 'number'
-              ? data.summary.activeCount
-              : typeof data?.summary?.active === 'number'
-              ? data.summary.active
-              : typeof data?.summary?.activatedCount === 'number'
-              ? data.summary.activatedCount
-              : items.filter((d: Driver) => d.status === 'ACTIVE').length,
-          suspendedCount:
-            typeof data?.summary?.suspendedCount === 'number'
-              ? data.summary.suspendedCount
-              : typeof data?.summary?.suspended === 'number'
-              ? data.summary.suspended
-              : items.filter((d: Driver) => d.status === 'SUSPENDED').length,
-          inReviewCount:
-            typeof data?.summary?.inReviewCount === 'number'
-              ? data.summary.inReviewCount
-              : typeof data?.summary?.pendingReview === 'number'
-              ? data.summary.pendingReview
-              : typeof data?.summary?.inReview === 'number'
-              ? data.summary.inReview
-              : typeof data?.summary?.pending_verification === 'number'
-              ? data.summary.pending_verification
-              : items.filter((d: Driver) => d.status === 'PENDING_REVIEW' || d.status === 'PENDING_ONBOARDING').length,
-          pending_verification:
-            typeof rawSummary.pending_verification === 'number'
-              ? (rawSummary.pending_verification as number)
-              : undefined,
-          on_boardings:
-            typeof rawSummary.on_boardings === 'number'
-              ? (rawSummary.on_boardings as number)
-              : undefined,
-          're-uploads':
-            typeof rawSummary['re-uploads'] === 'number'
-              ? (rawSummary['re-uploads'] as number)
-              : undefined,
-        },
-      }
-    } catch (err) {
-      throw toApiError(err)
+    const key = JSON.stringify(params || {})
+    const existing = inFlightDriverRequests.get(key)
+    if (existing) {
+      return existing
     }
+
+    const promise = (async () => {
+      try {
+        const res = await httpClient.get(DRIVER_ENDPOINTS.ROSTER, { params })
+        const data = res.data?.data || res.data
+        const rawDrivers = data?.items || data?.drivers || (Array.isArray(data) ? data : [])
+        const items = rawDrivers.map(normalizeDriver)
+        const rawSummary = (data?.summary || {}) as Record<string, unknown>
+
+        return {
+          items,
+          pagination: data?.pagination || {
+            page: params?.page || 1,
+            limit: params?.limit || items.length,
+            total: data?.total ?? items.length,
+            totalPages: data?.totalPages ?? 1,
+          },
+          summary: {
+            ...rawSummary,
+            totalDrivers:
+              typeof data?.summary?.totalDrivers === 'number'
+                ? data.summary.totalDrivers
+                : typeof data?.summary?.total === 'number'
+                ? data.summary.total
+                : typeof data?.pagination?.total === 'number'
+                ? data.pagination.total
+                : typeof data?.total === 'number'
+                ? data.total
+                : items.length,
+            activeCount:
+              typeof data?.summary?.activeCount === 'number'
+                ? data.summary.activeCount
+                : typeof data?.summary?.active === 'number'
+                ? data.summary.active
+                : typeof data?.summary?.activatedCount === 'number'
+                ? data.summary.activatedCount
+                : items.filter((d: Driver) => d.status === 'ACTIVE').length,
+            suspendedCount:
+              typeof data?.summary?.suspendedCount === 'number'
+                ? data.summary.suspendedCount
+                : typeof data?.summary?.suspended === 'number'
+                ? data.summary.suspended
+                : items.filter((d: Driver) => d.status === 'SUSPENDED').length,
+            inReviewCount:
+              typeof data?.summary?.inReviewCount === 'number'
+                ? data.summary.inReviewCount
+                : typeof data?.summary?.pendingReview === 'number'
+                ? data.summary.pendingReview
+                : typeof data?.summary?.inReview === 'number'
+                ? data.summary.inReview
+                : typeof data?.summary?.pending_verification === 'number'
+                ? data.summary.pending_verification
+                : items.filter((d: Driver) => d.status === 'PENDING_REVIEW' || d.status === 'PENDING_ONBOARDING').length,
+            pending_verification:
+              typeof rawSummary.pending_verification === 'number'
+                ? (rawSummary.pending_verification as number)
+                : undefined,
+            on_boardings:
+              typeof rawSummary.on_boardings === 'number'
+                ? (rawSummary.on_boardings as number)
+                : undefined,
+            're-uploads':
+              typeof rawSummary['re-uploads'] === 'number'
+                ? (rawSummary['re-uploads'] as number)
+                : undefined,
+          },
+        }
+      } catch (err) {
+        throw toApiError(err)
+      } finally {
+        inFlightDriverRequests.delete(key)
+      }
+    })()
+
+    inFlightDriverRequests.set(key, promise)
+    return promise
   },
 
   getOnboardingApplications: async (
@@ -375,6 +400,25 @@ export const driverApi = {
         ...raw,
         profileImageUrl,
         driver: driver || raw?.driver,
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  getDriverAvailability: async (driverId: string): Promise<DriverAvailabilityData> => {
+    try {
+      const res = await httpClient.get(DRIVER_ENDPOINTS.DRIVER_AVAILABILITY(driverId))
+      const raw = res.data?.data || res.data
+      return {
+        driverId: (typeof raw?.driverId === 'string' && raw.driverId) || driverId,
+        driverCode: typeof raw?.driverCode === 'string' ? raw.driverCode : undefined,
+        unavailableDates: Array.isArray(raw?.unavailableDates)
+          ? raw.unavailableDates.map(String)
+          : [],
+        tripAssignedDates: Array.isArray(raw?.tripAssignedDates)
+          ? raw.tripAssignedDates.map(String)
+          : [],
       }
     } catch (err) {
       throw toApiError(err)

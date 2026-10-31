@@ -8,10 +8,12 @@ import { DriverDetailDrawer } from '../Components/DriverDetailDrawer'
 import { DriverDirectoryFilterDrawer } from '../Components/DriverDirectoryFilterDrawer'
 import { STATUS_OPTIONS, VEHICLE_OPTIONS } from '../Constants/FilterOptions'
 import { useDrivers } from '../Hooks/UseDriverQueries'
+import { useDebounce } from '@/Hooks/UseDebounce'
 import type { Driver, DriverDirectorySummary } from '../Types'
 
 export const DriverDirectoryPage: React.FC = () => {
   const [search, setSearch] = useState<string>('')
+  const debouncedSearch = useDebounce(search.trim(), 300)
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
   const [vehicleFilter, setVehicleFilter] = useState<string>('ALL')
   const [availabilityDate, setAvailabilityDate] = useState<string>('')
@@ -20,7 +22,7 @@ export const DriverDirectoryPage: React.FC = () => {
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false)
 
   const { data, isLoading, refetch } = useDrivers({
-    search: search.trim() || undefined,
+    search: debouncedSearch || undefined,
     status: statusFilter !== 'ALL' ? statusFilter : undefined,
     vehicleType: vehicleFilter !== 'ALL' ? vehicleFilter : undefined,
     availableDate: availabilityDate || undefined,
@@ -73,7 +75,7 @@ export const DriverDirectoryPage: React.FC = () => {
     (availabilityDate ? 1 : 0)
 
   const activeStatusLabel = STATUS_OPTIONS.find((s) => s.value === statusFilter)?.label
-  const activeVehicleLabel = VEHICLE_OPTIONS.find((v) => v.value === vehicleFilter)?.label
+  const activeVehicleLabel = VEHICLE_OPTIONS.find((v) => v.value.toUpperCase() === vehicleFilter?.toUpperCase())?.label
 
   return (
     <div className="space-y-4 sm:space-y-6">

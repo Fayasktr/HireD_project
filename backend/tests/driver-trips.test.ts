@@ -370,6 +370,7 @@ describe('Get my trips', () => {
         startedAt: null,
         completedAt: null,
         walletCreditAmount: null,
+        hasCloseSelfie: false,
       },
     ]);
   });
@@ -849,6 +850,98 @@ describe('Close trip', () => {
         },
       },
       include: ACTIVE_TRIP_INCLUDE,
+    });
+  });
+
+  it('successfully closes a manual trip with pre-existing commercial record and credits driver wallet', async () => {
+    const manualCommercial = {
+      tripAmount: '10000',
+      driverSplitPercent: '30',
+      companySplitPercent: '70',
+      companyShareAmount: '7000',
+      walletCreditAmount: '3000',
+      payoutStatus: 'NONE',
+      payoutBatchId: null,
+    };
+    const findFirst = vi.fn().mockResolvedValue({
+      id: assignedTrip.id,
+      expenses: [{ id: 'expense' }],
+      orderId: null,
+      commercial: manualCommercial,
+      order: null,
+    });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const createMany = vi.fn().mockResolvedValue({ count: 1 });
+    const findUnique = vi.fn().mockImplementation(async () => ({ requestHash: createMany.mock.calls[0][0].data[0].requestHash }));
+    const update = vi.fn().mockResolvedValue(toPrismaTrip({ ...ongoingTrip, status: 'CLOSED', completedAt: serverTime }));
+    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, update, updateMany }, financialTransaction: { createMany, findUnique } }));
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+
+    await repository.closeOngoingTrip({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      otp: otpDto.otp,
+      selfiePath,
+      completedAt: serverTime,
+      location: otpDto.location,
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'CREDITED',
+    });
+
+    expect(createMany.mock.calls[0][0].data[0]).toMatchObject({
+      partyId: assignedTrip.driverId,
+      amount: '3000.00',
+      category: 'TRIP_EARNING',
+      referenceId: assignedTrip.id,
+    });
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: assignedTrip.id },
+      data: expect.objectContaining({
+        status: 'CLOSED',
+        commercial: {
+          upsert: {
+            create: expect.objectContaining({ payoutStatus: 'CREDITED', walletCreditAmount: expect.anything(), payoutCreditedAt: serverTime }),
+            update: expect.objectContaining({ payoutStatus: 'CREDITED', walletCreditAmount: expect.anything(), payoutCreditedAt: serverTime }),
+          },
+        },
+      }),
+    }));
+  });
+
+  it('rejects closing a trip when payout has already been credited or batched', async () => {
+    const alreadyCreditedCommercial = {
+      tripAmount: '10000',
+      driverSplitPercent: '30',
+      companySplitPercent: '70',
+      companyShareAmount: '7000',
+      walletCreditAmount: '3000',
+      payoutStatus: 'CREDITED',
+      payoutBatchId: null,
+    };
+    const findFirst = vi.fn().mockResolvedValue({
+      id: assignedTrip.id,
+      expenses: [{ id: 'expense' }],
+      orderId: null,
+      commercial: alreadyCreditedCommercial,
+      order: null,
+    });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, updateMany } }));
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+
+    await expect(repository.closeOngoingTrip({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      otp: otpDto.otp,
+      selfiePath,
+      completedAt: serverTime,
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'CREDITED',
+    })).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'Trip payout has already been processed',
     });
   });
 

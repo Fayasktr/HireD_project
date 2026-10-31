@@ -8,11 +8,6 @@ import {
   Navigation,
   RotateCcw,
   Receipt,
-  Users,
-  Building2,
-  Headphones,
-  ShieldCheck,
-  HelpCircle,
   X,
 } from 'lucide-react';
 import { HeaderLogo } from '../HeaderLogo';
@@ -68,6 +63,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         case 'history':
         case 'trip-history':
           navigate(ROUTES.TRIP_HISTORY);
+          break;
+        case 'invoices':
+          navigate(ROUTES.INVOICES);
           break;
         default:
           navigate(ROUTES.DASHBOARD);
@@ -178,9 +176,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <Navigation size={17} />
               <span>Active Trips</span>
             </div>
-            {typeof counts?.activeTripsCount === 'number' && counts.activeTripsCount > 0 && (
-              <span className="sidebar-badge badge-green">{counts.activeTripsCount}</span>
-            )}
           </button>
 
           <button
@@ -204,58 +199,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <Receipt size={17} />
               <span>Invoices</span>
             </div>
-            <span className="sidebar-badge badge-teal flex items-center gap-1">
-              <ShieldCheck size={11} />
-              <span>Verified</span>
-            </span>
-          </button>
-
-          <div className="sidebar-group-title">Organization</div>
-          <button
-            type="button"
-            className={`sidebar-nav-item ${activeTab === 'team' ? 'active' : ''}`}
-            onClick={() => handleNavClick('team')}
-          >
-            <div className="sidebar-nav-left">
-              <Users size={17} />
-              <span>Team &amp; Access</span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            className={`sidebar-nav-item ${activeTab === 'profile' ? 'active' : ''}`}
-            onClick={() => handleNavClick('profile')}
-          >
-            <div className="sidebar-nav-left">
-              <Building2 size={17} />
-              <span>Company Profile</span>
-            </div>
           </button>
         </nav>
-
-        {/* Bottom Support Section */}
-        <div className="sidebar-footer-card">
-          <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mx-auto mb-2">
-            <Headphones size={18} />
-          </div>
-          <p className="text-xs font-semibold text-slate-800 leading-tight">Need help?</p>
-          <p className="text-[11px] text-slate-500 mb-2.5">24/7 Operations Support</p>
-
-          <button
-            type="button"
-            onClick={() => {
-              const el = document.getElementById('support-section');
-              if (el) el.scrollIntoView({ behavior: 'smooth' });
-            }}
-            className="w-full py-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 transition shadow-2xs"
-          >
-            <HelpCircle size={13} />
-            <span>Help &amp; Support</span>
-          </button>
-
-          <p className="text-[10px] text-slate-400 mt-3 font-mono">HireD Partner Portal v2.0.0</p>
-        </div>
       </aside>
     </>
   );

@@ -154,6 +154,7 @@ export interface ListLineItemsQueryDto {
 // ------------------------------------------------------------------------------
 
 export interface StatementSummaryDto {
+  submittedExpenses: number;
   id: string;
   statementNumber: string;
   companyId: string;
@@ -185,6 +186,7 @@ export interface StatementSummaryDto {
 }
 
 export interface StatementLineItemDto {
+  submittedExpenses: number;
   id: string;
   statementId: string;
   tripId: string;

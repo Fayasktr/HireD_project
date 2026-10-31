@@ -301,6 +301,7 @@ export interface ResetPasswordInput {
 // ==============================================================================
 
 export interface ICompanyAccountRepository {
+  changePassword(companyId: string, oldHash: string, newHash: string): Promise<boolean>;
   findCompanyByEmail(email: string): Promise<CompanyEntity | null>;
   findCompanyById(id: string): Promise<CompanyEntity | null>;
   updatePasswordAndActivate(companyId: string, newPasswordHash: string): Promise<CompanyEntity>;
@@ -395,6 +396,7 @@ export interface ICompanyPasswordResetService {
 }
 
 export interface ICompanyAuthService {
+  changePassword(companyId: string, input: { currentPassword: string; newPassword: string; confirmPassword: string }): Promise<void>;
   loginWithPassword(input: CompanyLoginInput, ip?: string, ua?: string): Promise<CompanyLoginResult>;
   setupInitialPassword(companyId: string, input: CompanySetupPasswordInput, ip?: string, ua?: string): Promise<CompanyAuthResult & { suggestPasskeyRegistration: true }>;
   refreshToken(oldRefreshToken: string, ip?: string, ua?: string): Promise<{ accessToken: string; newRefreshToken: string }>;
@@ -419,6 +421,7 @@ export interface ICompanyPasskeyService {
 // ==============================================================================
 
 export interface ICompanyAuthController {
+  changePassword(req: Request, res: Response, next: NextFunction): Promise<void>;
   login(req: Request, res: Response, next: NextFunction): Promise<void>;
   setupPassword(req: Request, res: Response, next: NextFunction): Promise<void>;
   refresh(req: Request, res: Response, next: NextFunction): Promise<void>;

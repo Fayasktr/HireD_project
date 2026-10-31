@@ -21,6 +21,17 @@ void main() {
       );
     });
 
+    test('should parse and round decimal amounts correctly', () {
+      final model = WalletSummaryModel.fromJson({
+        'totalEarned': 10427.5,
+        'monthEarnings': 0.0,
+        'lastCreditedAt': '2026-10-13T05:56:00Z',
+      });
+
+      expect(model.summary.totalEarnedRupees, 10428);
+      expect(model.summary.monthEarningsRupees, 0);
+    });
+
     test('should allow a null last credit when the driver has no credits', () {
       final model = WalletSummaryModel.fromJson({
         'totalEarned': 0,

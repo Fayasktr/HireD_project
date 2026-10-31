@@ -7,6 +7,7 @@
  */
 
 import { z } from 'zod';
+import { phoneSchema } from '../../../shared/validation/phone.js';
 
 export const createCompanySchema = z
   .object({
@@ -26,11 +27,7 @@ export const createCompanySchema = z
       .toLowerCase()
       .email('Invalid contact email format')
       .max(255, 'Contact email cannot exceed 255 characters'),
-    contactPhone: z
-      .string({ required_error: 'Contact phone is required' })
-      .trim()
-      .min(7, 'Contact phone must be at least 7 characters')
-      .max(30, 'Contact phone cannot exceed 30 characters'),
+    contactPhone: phoneSchema,
     address: z
       .string({ required_error: 'Company address is required' })
       .trim()
@@ -86,12 +83,7 @@ export const updateCompanyDetailsSchema = z
       .min(2, 'Contact person must be at least 2 characters')
       .max(150, 'Contact person cannot exceed 150 characters')
       .optional(),
-    contactPhone: z
-      .string()
-      .trim()
-      .min(7, 'Contact phone must be at least 7 characters')
-      .max(30, 'Contact phone cannot exceed 30 characters')
-      .optional(),
+    contactPhone: phoneSchema.optional(),
     address: z
       .string()
       .trim()

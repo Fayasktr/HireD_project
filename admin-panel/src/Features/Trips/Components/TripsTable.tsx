@@ -9,6 +9,7 @@ import {
   Eye,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { formatPhoneNumber } from '@/Components/Ui/PhoneInput'
 import type { Trip } from '../Types'
 
 interface TripsTableProps {
@@ -93,7 +94,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                   {trip.clientName}
                 </div>
                 <span className="text-text-muted text-xs font-mono block mt-0.5">
-                  {trip.contactPersonName} • {trip.contactPersonPhone}
+                  {trip.contactPersonName} • {formatPhoneNumber(trip.contactPersonPhone)}
                 </span>
               </div>
 

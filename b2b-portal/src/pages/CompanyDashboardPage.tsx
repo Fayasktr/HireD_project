@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { defaultStorageProvider } from '../services/storage/storageProvider';
 import { useCompanyProfile } from '../hooks/useCompanyProfile';
 import { useVehicleMutations } from '../hooks/useVehicles';
 import { useDashboardOverview } from '../hooks/useDashboardOverview';
 import { useLogout } from '../hooks/useLogout';
 import { ROUTES } from '../routes/paths';
+import { QUERY_KEYS } from '../config/queryKeys';
+import { DASHBOARD_COUNTS_QUERY_KEY } from '../hooks/useDashboardCounts';
 
 // Modular Dashboard Components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -30,6 +33,7 @@ import {
 } from '../utils/dashboardTripMappers';
 import { toast } from '../store/useToastStore';
 import { FleetManagementSection } from '../components/dashboard/FleetManagementSection';
+import type { CompanyVehicle } from '../types/vehicle';
 
 // Dedicated Dashboard Styles
 import '../components/dashboard/dashboard.css';
@@ -38,6 +42,7 @@ import '../components/my-requests/myRequests.css';
 export const CompanyDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const { logout: handleSignOut, isLoggingOut } = useLogout();
   const { companyName, userRole } = useCompanyProfile();
   const { deleteVehicleMutation } = useVehicleMutations();
@@ -82,12 +87,35 @@ export const CompanyDashboardPage: React.FC = () => {
   const activeTrackingJourney =
     activeJourneys.find((j) => j.id === activeTrackingTripId) || null;
 
-  const handleAddVehicle = () => {
-    // Cache invalidation and refetch is already handled by AddVehicleModal
+  const handleAddVehicle = (vehicle?: CompanyVehicle) => {
+    if (vehicle) {
+      queryClient.setQueriesData<CompanyVehicle[]>(
+        { queryKey: ['companyVehicles'] },
+        (oldData) => {
+          if (!oldData || !Array.isArray(oldData)) return [vehicle];
+          if (oldData.some((v) => v.id === vehicle.id)) return oldData;
+          return [vehicle, ...oldData];
+        }
+      );
+    }
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.searchRoot });
+    queryClient.invalidateQueries({ queryKey: DASHBOARD_COUNTS_QUERY_KEY });
   };
 
-  const handleEditVehicle = () => {
-    // Cache invalidation and refetch is already handled by AddVehicleModal
+  const handleEditVehicle = (vehicle?: CompanyVehicle) => {
+    if (vehicle) {
+      queryClient.setQueriesData<CompanyVehicle[]>(
+        { queryKey: ['companyVehicles'] },
+        (oldData) => {
+          if (!oldData || !Array.isArray(oldData)) return oldData;
+          return oldData.map((v) => (v.id === vehicle.id ? vehicle : v));
+        }
+      );
+    }
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.searchRoot });
+    queryClient.invalidateQueries({ queryKey: DASHBOARD_COUNTS_QUERY_KEY });
   };
 
   const handleDeleteVehicle = (vehicleId: string) => {
@@ -107,6 +135,8 @@ export const CompanyDashboardPage: React.FC = () => {
       navigate(ROUTES.ACTIVE_TRIPS);
     } else if (tabId === 'history' || tabId === 'trip-history') {
       navigate(ROUTES.TRIP_HISTORY);
+    } else if (tabId === 'invoices') {
+      navigate(ROUTES.INVOICES);
     } else {
       if (isFleetRoute) {
         navigate(ROUTES.DASHBOARD);

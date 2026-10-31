@@ -43,7 +43,7 @@ export const COST_CENTER_FILTER_STRATEGIES: Record<
  */
 export function mapTripRequestToHistoryTrip(req: TripRequestData): HistoryTrip {
   const driverName =
-    req.assignment?.driver?.fullName || req.contactName || 'Chauffeur Unassigned';
+    req.assignment?.driver?.fullName || 'Driver Unassigned';
   const driverRating = req.assignment?.driver?.rating
     ? `★ ${req.assignment.driver.rating.toFixed(1)}`
     : undefined;
@@ -56,8 +56,8 @@ export function mapTripRequestToHistoryTrip(req: TripRequestData): HistoryTrip {
   const isValidDate = !isNaN(scheduledDate.getTime());
   const dateStr = isValidDate
     ? scheduledDate.toLocaleDateString('en-IN', {
-        month: 'short',
         day: 'numeric',
+        month: 'short',
         year: 'numeric',
       })
     : '—';
@@ -68,7 +68,18 @@ export function mapTripRequestToHistoryTrip(req: TripRequestData): HistoryTrip {
         hour12: false,
       })
     : '';
-  const dateLabel = timeStr ? `${dateStr} • ${timeStr} HRS` : dateStr;
+  // Date only on the header date line as requested
+  const dateLabel = dateStr;
+
+  let endTimeStr: string | undefined;
+  if (isValidDate && req.etaMinutes) {
+    const endDate = new Date(scheduledDate.getTime() + req.etaMinutes * 60 * 1000);
+    endTimeStr = endDate.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+  }
 
   const durationStr = req.etaMinutes ? `${req.etaMinutes} mins` : '—';
   const distanceStr = req.distanceKm ? `${req.distanceKm} km` : '—';
@@ -85,7 +96,7 @@ export function mapTripRequestToHistoryTrip(req: TripRequestData): HistoryTrip {
     otpCode: req.assignment?.tripCode
       ? req.assignment.tripCode.slice(-4).split('').join(' ')
       : '—',
-    otpSubtext: req.assignment ? 'Verified by Assigned Chauffeur' : undefined,
+    otpSubtext: req.assignment ? 'Verified by Assigned Driver' : undefined,
     origin: {
       label: req.pickupAddress,
       address: req.pickupAddress,
@@ -94,6 +105,7 @@ export function mapTripRequestToHistoryTrip(req: TripRequestData): HistoryTrip {
     destination: {
       label: req.dropAddress,
       address: req.dropAddress,
+      time: endTimeStr,
     },
     routeBadge:
       req.distanceKm && req.distanceKm > 0

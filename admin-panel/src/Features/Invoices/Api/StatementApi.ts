@@ -1,7 +1,6 @@
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { STATEMENT_ENDPOINTS } from './Endpoints'
-import { REFERENCE_STATEMENTS } from './ReferenceStatements'
 import type {
   Statement,
   StatementLineItem,
@@ -60,14 +59,21 @@ export function calculateSummary(statements: Statement[]): StatementsSummary {
   const verifiedOrPublished = statements.filter(
     (s) => s.status === 'VERIFIED' || s.status === 'PUBLISHED' || s.status === 'PAID' || s.status === 'SETTLED'
   )
-  const totalBilled = verifiedOrPublished.reduce((acc, s) => acc + (Number(s.totalTripAmount) || 0), 0)
+  const totalBilled = verifiedOrPublished.reduce((acc, s) => {
+    const expenses = Number(s.submittedExpenses ?? s.totalExpenses ?? 0)
+    return acc + (Number(s.totalTripAmount) || 0) + expenses
+  }, 0)
   const rejectedStatements = statements.filter(
     (s) => s.status === 'REJECTED' || (s.status === 'DRAFT' && Boolean(s.rejectionReason))
   )
   const settledStatements = statements.filter(
     (s) => s.status === 'PAID' || s.status === 'SETTLED'
   )
-  const settledAmount = settledStatements.reduce((acc, s) => acc + (Number(s.amountPaid) || Number(s.totalTripAmount) || 0), 0)
+  const settledAmount = settledStatements.reduce((acc, s) => {
+    const expenses = Number(s.submittedExpenses ?? s.totalExpenses ?? 0)
+    const bill = (Number(s.totalTripAmount) || 0) + expenses
+    return acc + (Number(s.amountPaid) || bill || 0)
+  }, 0)
 
   return {
     totalBilledAmount: totalBilled,
@@ -102,11 +108,6 @@ export const statementApi = {
       const res = await httpClient.get(STATEMENT_ENDPOINTS.STATEMENTS, { params: queryParams })
       const data = res.data?.data || res.data
       let list: Statement[] = data?.statements || data?.items || (Array.isArray(data) ? data : [])
-
-      // If backend has no statements generated yet for the current company/filter, provide REFERENCE_STATEMENTS
-      if (!list || list.length === 0) {
-        list = [...REFERENCE_STATEMENTS]
-      }
 
       // Client-side refinement for tabs that share backend status
       if (params?.status === 'REJECTED') {

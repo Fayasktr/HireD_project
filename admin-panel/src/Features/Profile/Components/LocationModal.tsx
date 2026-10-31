@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
+import { PhoneInput, SUPPORTED_COUNTRIES } from '@/Components/Ui/PhoneInput'
 import { CheckCircle2, XCircle } from 'lucide-react'
 import type { OperatingLocation, CreateLocationPayload, LocationStatus } from '../Types'
 
@@ -20,6 +21,21 @@ interface LocationModalContentProps {
   isLoading: boolean
 }
 
+function parsePhoneAndCountry(rawPhone?: string | null): { countryCode: string; phone: string } {
+  if (!rawPhone) return { countryCode: '+91', phone: '' }
+  const trimmed = rawPhone.trim()
+  if (!trimmed) return { countryCode: '+91', phone: '' }
+
+  const sorted = [...SUPPORTED_COUNTRIES].sort((a, b) => b.dialCode.length - a.dialCode.length)
+  for (const c of sorted) {
+    if (trimmed.startsWith(c.dialCode)) {
+      return { countryCode: c.dialCode, phone: trimmed.slice(c.dialCode.length).trim() }
+    }
+  }
+
+  return { countryCode: '+91', phone: trimmed }
+}
+
 const LocationModalContent: React.FC<LocationModalContentProps> = ({
   onClose,
   onSubmit,
@@ -30,7 +46,10 @@ const LocationModalContent: React.FC<LocationModalContentProps> = ({
 
   const [name, setName] = useState(initialData?.name || '')
   const [hubAddress, setHubAddress] = useState(initialData?.hubAddress || '')
-  const [contactPhone, setContactPhone] = useState(initialData?.contactPhone || '')
+
+  const initialParsed = parsePhoneAndCountry(initialData?.contactPhone)
+  const [countryCode, setCountryCode] = useState(initialParsed.countryCode)
+  const [contactPhone, setContactPhone] = useState(initialParsed.phone)
   const [status, setStatus] = useState<LocationStatus>(initialData?.status || 'ACTIVE')
 
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -63,12 +82,17 @@ const LocationModalContent: React.FC<LocationModalContentProps> = ({
     e.preventDefault()
     if (!validate()) return
 
+    const trimmedPhone = contactPhone.trim()
+    const finalPhone = trimmedPhone
+      ? (trimmedPhone.startsWith('+') ? trimmedPhone : `${countryCode}${trimmedPhone.replace(/\s+/g, '')}`)
+      : undefined
+
     await onSubmit({
       name: name.trim(),
       region: initialData?.region || name.trim(),
       hubAddress: hubAddress.trim(),
       operatingRadiusKm: initialData?.operatingRadiusKm || 30,
-      contactPhone: contactPhone.trim() || undefined,
+      contactPhone: finalPhone,
       status,
     })
   }
@@ -114,22 +138,21 @@ const LocationModalContent: React.FC<LocationModalContentProps> = ({
 
       {/* Field 3: Zone Contact Phone */}
       <div>
-        <label htmlFor="location-phone" className="block text-xs font-semibold text-foreground mb-1">
-          Zone Contact Phone (Optional)
-        </label>
-        <Input
+        <PhoneInput
           id="location-phone"
-          placeholder="e.g. +91 98470 12345"
+          label="Zone Contact Phone (Optional)"
+          placeholder="e.g. 98470 12345"
+          countryCode={countryCode}
+          countryCodeWidth="w-28"
+          onCountryCodeChange={setCountryCode}
           value={contactPhone}
           onChange={(e) => {
             setContactPhone(e.target.value)
             if (errors.contactPhone) setErrors((prev) => ({ ...prev, contactPhone: '' }))
           }}
           disabled={isLoading}
+          error={errors.contactPhone}
         />
-        {errors.contactPhone && (
-          <p className="text-xs text-red-500 mt-1">{errors.contactPhone}</p>
-        )}
       </div>
 
       {/* Field 4: Operating Status (Button-like Radio Buttons) */}
@@ -223,6 +246,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({
           ? 'Modify zone coverage details and operational status for this service area.'
           : 'Define a new active operating zone where HireD logistics and drivers operate.'
       }
+      bodyClassName="overflow-visible"
     >
       <LocationModalContent
         key={initialData?.id || 'new-location'}

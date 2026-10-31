@@ -3,6 +3,7 @@ import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { Select } from '@/Components/Ui/Select'
+import { PhoneInput } from '@/Components/Ui/PhoneInput'
 import { Alert } from '@/Components/Ui/Alert'
 import { MapLocationPicker } from './MapLocationPicker'
 import { useCreateTrip } from '../Hooks/UseTripQueries'
@@ -20,38 +21,39 @@ interface CreateTripModalProps {
 }
 
 const VEHICLE_TYPE_OPTIONS: { value: VehicleRequirementType; label: string }[] = [
-  { value: 'Car', label: 'Car (Standard)' },
-  { value: 'Hatchback/Compact', label: 'Hatchback / Compact' },
-  { value: 'Executive Sedan', label: 'Executive Sedan' },
-  { value: 'SUV/MUV', label: 'SUV / MUV' },
-  { value: 'Luxury/Premium', label: 'Luxury / Premium' },
+  { value: 'Car', label: 'Car' },
   { value: 'Van', label: 'Van' },
-  { value: 'Commercial Van/Shuttle', label: 'Commercial Van / Shuttle' },
-  { value: 'Pickup', label: 'Pickup Truck' },
-  { value: 'Traveller', label: 'Tempo Traveller' },
+  { value: 'Pickup', label: 'Pickup' },
+  { value: 'Traveller', label: 'Traveller' },
 ]
+
+// Default nearby coordinates for Kerala/Kochi operational region (Marine Drive / Kakkanad)
+// Input fields remain completely empty as required
+const DEFAULT_PICKUP_LOCATION = {
+  address: '',
+  latitude: 9.9816,
+  longitude: 76.2755,
+}
+
+const DEFAULT_DROP_LOCATION = {
+  address: '',
+  latitude: 10.0104,
+  longitude: 76.3639,
+}
 
 export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
 }) => {
-  // Form State - Empty defaults (no prefilled values)
+  // Form State - Empty defaults (no prefilled values in input fields)
   const [clientName, setClientName] = useState('')
   const [contactPersonName, setContactPersonName] = useState('')
   const [contactPersonPhone, setContactPersonPhone] = useState('')
+  const [countryCode, setCountryCode] = useState('+91')
 
-  const [pickupLocation, setPickupLocation] = useState({
-    address: '',
-    latitude: 0,
-    longitude: 0,
-  })
-
-  const [dropLocation, setDropLocation] = useState({
-    address: '',
-    latitude: 0,
-    longitude: 0,
-  })
+  const [pickupLocation, setPickupLocation] = useState(DEFAULT_PICKUP_LOCATION)
+  const [dropLocation, setDropLocation] = useState(DEFAULT_DROP_LOCATION)
 
   // Vehicle Details: Vehicle Type, Vehicle Name, Vehicle Number, Transmission (Manual / Automatic)
   const [vehicleType, setVehicleType] = useState<VehicleRequirementType | ''>('')
@@ -172,11 +174,13 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
 
     setFieldErrors({})
 
+    const finalPhone = cleanedPhone.startsWith('+') ? cleanedPhone : `${countryCode}${cleanedPhone}`
+
     try {
       await createTripMutation.mutateAsync({
         clientName: trimmedClient,
         contactPersonName: contactPersonName.trim() || trimmedClient,
-        contactPersonPhone: cleanedPhone,
+        contactPersonPhone: finalPhone,
         pickupAddress: pickupLocation.address.trim(),
         pickupLatitude: pickupLocation.latitude,
         pickupLongitude: pickupLocation.longitude,
@@ -223,8 +227,8 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
             </h3>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+            <div className="sm:col-span-4">
               <label htmlFor="client-name" className="text-xs font-semibold text-text block mb-1">
                 Client / Company Name <span className="text-rose-500">*</span>
               </label>
@@ -242,17 +246,15 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
               />
             </div>
 
-            <div>
-              <label htmlFor="contact-phone" className="text-xs font-semibold text-text block mb-1">
-                Contact Phone Number <span className="text-rose-500">*</span>
-              </label>
-              <Input
+            <div className="sm:col-span-5">
+              <PhoneInput
                 id="contact-phone"
-                type="tel"
+                label="Contact Phone Number"
                 required
+                countryCode={countryCode}
+                countryCodeWidth="w-20"
+                onCountryCodeChange={setCountryCode}
                 maxLength={10}
-                inputMode="numeric"
-                pattern="[0-9]*"
                 placeholder="10-digit mobile (e.g. 9847112233)"
                 value={contactPersonPhone}
                 onChange={(e) => {
@@ -264,7 +266,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
               />
             </div>
 
-            <div>
+            <div className="sm:col-span-3">
               <label htmlFor="contact-person" className="text-xs font-semibold text-text block mb-1">
                 Contact Person Name
               </label>

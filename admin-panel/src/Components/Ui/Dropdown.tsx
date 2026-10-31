@@ -167,7 +167,7 @@ export function Dropdown<T extends string = string>({
   }
 
   return (
-    <div className={cn('w-full relative', className)} ref={containerRef}>
+    <div className={cn('w-full relative', isOpen ? 'z-[100]' : 'z-10', className)} ref={containerRef}>
       {label && (
         <label
           htmlFor={selectId}
@@ -281,7 +281,7 @@ export function Dropdown<T extends string = string>({
           role="listbox"
           aria-labelledby={label ? selectId : undefined}
           className={cn(
-            'absolute left-0 right-0 top-full mt-1.5 z-50 bg-surface border border-border rounded-xl shadow-lg py-1.5 max-h-64 overflow-y-auto space-y-0.5 animate-in fade-in-50 zoom-in-95 duration-100',
+            'absolute left-0 top-full mt-1.5 z-[110] min-w-full bg-surface border border-border rounded-xl shadow-xl py-1.5 max-h-64 overflow-y-auto space-y-0.5 animate-in fade-in-50 zoom-in-95 duration-100',
             menuClassName
           )}
         >
@@ -363,7 +363,7 @@ export function Dropdown<T extends string = string>({
         className={cn(
           'px-3 py-2 text-xs flex items-center justify-between cursor-pointer transition-colors rounded-lg mx-1',
           isSelected
-            ? 'bg-primary/10 text-primary font-semibold'
+            ? 'bg-purple-50 text-primary font-semibold'
             : 'text-text hover:bg-page',
           option.disabled && 'opacity-50 cursor-not-allowed'
         )}

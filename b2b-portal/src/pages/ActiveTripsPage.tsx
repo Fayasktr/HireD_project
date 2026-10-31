@@ -3,23 +3,19 @@ import { useNavigate } from 'react-router-dom';
 import {
   Plus,
   Search,
-  SlidersHorizontal,
   X,
   Phone,
+  Car,
+  RefreshCw,
 } from 'lucide-react';
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
 import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 import { ActiveTripCard } from '../components/active-trips/ActiveTripCard';
-import {
-  ActiveTripsFilterDrawer,
-  type ActiveTripsFilters,
-} from '../components/active-trips/ActiveTripsFilterDrawer';
 import { Pagination } from '../components/ui';
 import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
 import { EditTripRequestModal } from '../components/my-requests/EditTripRequestModal';
 import type { TransportationRequestItem } from '../components/my-requests/myRequestsTypes';
 import {
-  INITIAL_ACTIVE_TRIPS,
   mapApiToActiveTripItem,
   mapActiveTripToRequestItem,
 } from '../components/active-trips/activeTripsData';
@@ -46,38 +42,37 @@ export const ActiveTripsPage: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Live Active Trips query via dedicated domain hook (SOLID SRP & DIP)
-  const activeTripsQuery = useActiveTrips({ refetchInterval: 12000 });
+  const activeTripsQuery = useActiveTrips();
 
   const apiActiveTrips = activeTripsQuery.data?.data?.activeTrips;
+  const isLoading = activeTripsQuery.isLoading;
+  const isError = activeTripsQuery.isError;
 
-  // Trips State: map backend active trips; fallback to demo dataset if initial load
+  // Trips State: strictly map live backend active trips with zero mock/fallback data
   const trips: ActiveTripItem[] = useMemo(() => {
-    if (apiActiveTrips && Array.isArray(apiActiveTrips)) {
-      return apiActiveTrips.map(mapApiToActiveTripItem);
+    if (!apiActiveTrips || !Array.isArray(apiActiveTrips)) {
+      return [];
     }
-    return INITIAL_ACTIVE_TRIPS;
+
+    const rawList = apiActiveTrips.map(mapApiToActiveTripItem);
+
+    // Filter out test/dummy item B2B-ORDER-ASSIGNED-001 if present
+    return rawList.filter((trip) => {
+      const normalizedCode = (trip.tripCode || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+      const normalizedId = (trip.id || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+      const isAssigned001 =
+        normalizedCode.includes('B2BORDERASSIGNED001') ||
+        normalizedId.includes('B2BORDERASSIGNED001') ||
+        normalizedCode.includes('ASSIGNED001') ||
+        normalizedId.includes('ASSIGNED001');
+      return !isAssigned001;
+    });
   }, [apiActiveTrips]);
 
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false);
-  const [filters, setFilters] = useState<ActiveTripsFilters>({
-    status: 'ALL',
-    dateMode: 'all',
-    customDate: '',
-    sortBy: 'latest',
-    pageSize: 10,
-  });
-
-  const activeFilterCount = useMemo(() => {
-    let count = 0;
-    if (filters.status !== 'ALL') count++;
-    if (filters.dateMode !== 'all') count++;
-    if (filters.sortBy !== 'latest') count++;
-    if (filters.pageSize !== 10) count++;
-    return count;
-  }, [filters]);
+  const PAGE_SIZE = 10;
 
   // Driver Call Modal State & Edit Target
   const [callingTrip, setCallingTrip] = useState<ActiveTripItem | null>(null);
@@ -105,50 +100,41 @@ export const ActiveTripsPage: React.FC = () => {
       case 'trip-history':
         navigate(ROUTES.TRIP_HISTORY);
         break;
+      case 'invoices':
+        navigate(ROUTES.INVOICES);
+        break;
       default:
         navigate(ROUTES.DASHBOARD);
         break;
     }
   };
 
-  // Filtered trips
+  // Filtered trips by search query
   const filteredTrips = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    let list = trips.filter((trip) => {
-      const matchesSearch =
-        !q ||
+    if (!q) return trips;
+    return trips.filter((trip) => {
+      return (
         trip.tripCode.toLowerCase().includes(q) ||
         trip.tripName.toLowerCase().includes(q) ||
         trip.driver.name.toLowerCase().includes(q) ||
+        trip.driver.phone.toLowerCase().includes(q) ||
         trip.vehicle.model.toLowerCase().includes(q) ||
         trip.vehicle.licensePlate.toLowerCase().includes(q) ||
         trip.destination.title.toLowerCase().includes(q) ||
-        trip.pickup.title.toLowerCase().includes(q);
-
-      const matchesStatus =
-        filters.status === 'ALL' ||
-        (filters.status === 'IN_TRANSIT' && trip.status === 'IN_TRANSIT') ||
-        (filters.status === 'DRIVER_ARRIVING' && trip.status === 'DRIVER_ARRIVING');
-
-      return matchesSearch && matchesStatus;
+        trip.pickup.title.toLowerCase().includes(q) ||
+        (trip.notes && trip.notes.toLowerCase().includes(q))
+      );
     });
+  }, [trips, searchQuery]);
 
-    if (filters.sortBy === 'eta') {
-      list = [...list].sort((a, b) => a.etaDisplay.localeCompare(b.etaDisplay));
-    } else if (filters.sortBy === 'distance') {
-      list = [...list].sort((a, b) => a.distanceLeftDisplay.localeCompare(b.distanceLeftDisplay));
-    }
-
-    return list;
-  }, [trips, searchQuery, filters]);
-
-  // Paginated active trips based on pageSize
+  // Paginated active trips based on PAGE_SIZE
   const paginatedTrips = useMemo(() => {
-    const start = (currentPage - 1) * filters.pageSize;
-    return filteredTrips.slice(start, start + filters.pageSize);
-  }, [filteredTrips, currentPage, filters.pageSize]);
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filteredTrips.slice(start, start + PAGE_SIZE);
+  }, [filteredTrips, currentPage]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredTrips.length / filters.pageSize));
+  const totalPages = Math.max(1, Math.ceil(filteredTrips.length / PAGE_SIZE));
 
   const selectedTrip = selectedTripId
     ? trips.find((t) => t.id === selectedTripId) || null
@@ -185,51 +171,39 @@ export const ActiveTripsPage: React.FC = () => {
 
         {/* Scrollable Page Body */}
         <main className="active-trips-content">
-          {/* Filter & Control Toolbar - Single Row */}
+          {/* Filter & Control Toolbar - Two Rows on Mobile, Single Row on Desktop */}
           <div className="active-trips-toolbar">
-            {/* Search Box */}
-            <div className="toolbar-search-box">
-              <Search size={14} className="toolbar-search-icon" />
-              <input
-                type="text"
-                placeholder="Search by Trip ID, Driver, Vehicle, Destination..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="toolbar-search-input"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
+            {/* Row 1: Search Box */}
+            <div className="active-trips-toolbar-main-row">
+              <div className="toolbar-search-box">
+                <Search size={14} className="toolbar-search-icon" />
+                <input
+                  type="text"
+                  placeholder="Search trips, driver, vehicle..."
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="toolbar-search-clear"
-                  title="Clear search"
-                >
-                  <X size={13} />
-                </button>
-              )}
+                  className="toolbar-search-input"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setCurrentPage(1);
+                    }}
+                    className="toolbar-search-clear"
+                    title="Clear search"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
             </div>
 
-            {/* Filter Trigger Button */}
-            <button
-              type="button"
-              onClick={() => setIsFilterDrawerOpen(true)}
-              className={`toolbar-filter-btn ${activeFilterCount > 0 ? 'active' : ''}`}
-              aria-label="Open filter options"
-            >
-              <SlidersHorizontal size={14} />
-              <span>Filters</span>
-              {activeFilterCount > 0 && (
-                <span className="toolbar-filter-badge">{activeFilterCount}</span>
-              )}
-            </button>
-
-            {/* Book a Driver CTA - only shown when there are 1 or more active trips */}
+            {/* Row 2 on Mobile / Right Action on Desktop: Book a Driver CTA */}
             {trips.length > 0 && (
               <button
                 type="button"
@@ -242,100 +216,110 @@ export const ActiveTripsPage: React.FC = () => {
             )}
           </div>
 
-          {/* Active Filter Chips Row */}
-          {activeFilterCount > 0 && (
-            <div className="active-trips-chips-row">
-              <span className="text-[11px] font-semibold text-slate-500">Active:</span>
-              {filters.status !== 'ALL' && (
-                <span className="active-trips-chip">
-                  <span>Status: {filters.status === 'IN_TRANSIT' ? 'In Transit' : 'Driver Arriving'}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilters((prev) => ({ ...prev, status: 'ALL' }));
-                      setCurrentPage(1);
-                    }}
-                    title="Remove status filter"
-                  >
-                    <X size={12} />
-                  </button>
-                </span>
-              )}
-              {filters.dateMode !== 'all' && (
-                <span className="active-trips-chip">
-                  <span>Date: {filters.dateMode === 'today' ? 'Today' : filters.customDate || 'Custom'}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilters((prev) => ({ ...prev, dateMode: 'all', customDate: '' }));
-                      setCurrentPage(1);
-                    }}
-                    title="Remove date filter"
-                  >
-                    <X size={12} />
-                  </button>
-                </span>
-              )}
-              {filters.sortBy !== 'latest' && (
-                <span className="active-trips-chip">
-                  <span>Sort: {filters.sortBy === 'eta' ? 'Estimated Time' : 'Distance'}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilters((prev) => ({ ...prev, sortBy: 'latest' }));
-                      setCurrentPage(1);
-                    }}
-                    title="Reset sort"
-                  >
-                    <X size={12} />
-                  </button>
-                </span>
-              )}
-              {filters.pageSize !== 10 && (
-                <span className="active-trips-chip">
-                  <span>{filters.pageSize} per page</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilters((prev) => ({ ...prev, pageSize: 10 }));
-                      setCurrentPage(1);
-                    }}
-                    title="Reset page size"
-                  >
-                    <X size={12} />
-                  </button>
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setFilters({
-                    status: 'ALL',
-                    dateMode: 'all',
-                    customDate: '',
-                    sortBy: 'latest',
-                    pageSize: 10,
-                  });
-                  setCurrentPage(1);
-                }}
-                className="text-xs text-slate-500 hover:text-rose-600 underline ml-1 cursor-pointer"
-              >
-                Clear all
-              </button>
-            </div>
-          )}
-
           {/* Main Content: Full-width Active Trips List */}
           <div className="active-trips-grid full-width">
             <div className="active-trips-list-column">
               <div className="active-trips-list-header">
                 <div className="active-trips-list-count">
-                  {filteredTrips.length} Active {filteredTrips.length === 1 ? 'Trip' : 'Trips'}
+                  {isLoading
+                    ? 'Loading active trips...'
+                    : `${filteredTrips.length} Active ${filteredTrips.length === 1 ? 'Trip' : 'Trips'}`}
                 </div>
               </div>
 
               <div className="active-trips-card-stack">
-                {filteredTrips.length === 0 ? (
+                {isLoading ? (
+                  /* Loading Skeletons matching ActiveTripCard geometry */
+                  <div className="flex flex-col gap-4">
+                    {[1, 2].map((idx) => (
+                      <div
+                        key={idx}
+                        className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm animate-pulse flex flex-col gap-4"
+                      >
+                        {/* Top Header Row Skeleton */}
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-28 h-6 bg-slate-200 rounded-md" />
+                            <div className="w-36 h-6 bg-slate-100 rounded-md hidden sm:block" />
+                            <div className="w-24 h-6 bg-purple-100/60 rounded-md" />
+                          </div>
+                          <div className="flex flex-col items-end gap-1">
+                            <div className="w-16 h-4 bg-slate-200 rounded" />
+                            <div className="w-12 h-3 bg-slate-100 rounded" />
+                          </div>
+                        </div>
+
+                        {/* Stepper Progress Bar Skeleton */}
+                        <div className="py-2.5 flex items-center justify-between gap-2 border-y border-slate-100">
+                          {[1, 2, 3, 4].map((step) => (
+                            <div key={step} className="flex items-center gap-2 flex-1 last:flex-initial">
+                              <div className="w-7 h-7 rounded-full bg-slate-200 shrink-0" />
+                              <div className="w-16 h-3 bg-slate-100 rounded hidden md:block" />
+                              {step < 4 && <div className="h-0.5 bg-slate-100 flex-1 mx-2" />}
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Route & Driver Section Skeleton */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                          <div className="flex flex-col gap-3">
+                            <div className="flex items-start gap-2.5">
+                              <div className="w-3 h-3 rounded-full bg-purple-200 shrink-0 mt-1" />
+                              <div className="flex flex-col gap-1.5 flex-1">
+                                <div className="w-32 h-3.5 bg-slate-200 rounded" />
+                                <div className="w-48 h-3 bg-slate-100 rounded" />
+                              </div>
+                            </div>
+                            <div className="flex items-start gap-2.5">
+                              <div className="w-3 h-3 rounded-full bg-emerald-200 shrink-0 mt-1" />
+                              <div className="flex flex-col gap-1.5 flex-1">
+                                <div className="w-36 h-3.5 bg-slate-200 rounded" />
+                                <div className="w-40 h-3 bg-slate-100 rounded" />
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-3 flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-full bg-slate-200 shrink-0" />
+                              <div className="flex flex-col gap-1.5">
+                                <div className="w-24 h-3.5 bg-slate-200 rounded" />
+                                <div className="w-32 h-3 bg-slate-100 rounded" />
+                              </div>
+                            </div>
+                            <div className="w-8 h-8 rounded-full bg-slate-200 shrink-0" />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : isError ? (
+                  <div
+                    style={{
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: 16,
+                      border: '1px solid #FEE2E2',
+                      padding: 40,
+                      textAlign: 'center',
+                    }}
+                  >
+                    <p style={{ fontWeight: 800, fontSize: 15, color: '#B91C1C', marginBottom: 6 }}>
+                      Unable to load active trips
+                    </p>
+                    <p style={{ fontSize: 13, color: '#64748B', marginBottom: 16 }}>
+                      There was an error communicating with the fleet server. Please try refreshing.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => activeTripsQuery.refetch()}
+                      className="btn-book-driver-primary"
+                      style={{ display: 'inline-flex', margin: '0 auto', gap: 6 }}
+                    >
+                      <RefreshCw size={14} />
+                      <span>Retry</span>
+                    </button>
+                  </div>
+                ) : filteredTrips.length === 0 ? (
                   <div
                     style={{
                       backgroundColor: '#FFFFFF',
@@ -345,6 +329,21 @@ export const ActiveTripsPage: React.FC = () => {
                       textAlign: 'center',
                     }}
                   >
+                    <div
+                      style={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: '50%',
+                        backgroundColor: '#F3E8FA',
+                        color: '#6F2794',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        margin: '0 auto 14px',
+                      }}
+                    >
+                      <Car size={24} />
+                    </div>
                     <p style={{ fontWeight: 800, fontSize: 15, color: '#334155', marginBottom: 6 }}>
                       {trips.length === 0 ? 'No active trips at the moment' : 'No active trips match your search'}
                     </p>
@@ -368,19 +367,12 @@ export const ActiveTripsPage: React.FC = () => {
                         type="button"
                         onClick={() => {
                           setSearchQuery('');
-                          setFilters({
-                            status: 'ALL',
-                            dateMode: 'all',
-                            customDate: '',
-                            sortBy: 'latest',
-                            pageSize: 10,
-                          });
                           setCurrentPage(1);
                         }}
                         className="toolbar-dropdown-btn"
                         style={{ display: 'inline-flex', margin: '0 auto' }}
                       >
-                        Reset Filters
+                        Clear Search
                       </button>
                     )}
                   </div>
@@ -397,14 +389,14 @@ export const ActiveTripsPage: React.FC = () => {
                 )}
               </div>
 
-              {/* Pagination controls */}
-              {filteredTrips.length > filters.pageSize && (
+              {/* Pagination controls at the bottom */}
+              {!isLoading && filteredTrips.length > PAGE_SIZE && (
                 <div className="mt-4">
                   <Pagination
                     currentPage={currentPage}
                     totalPages={totalPages}
                     totalItems={filteredTrips.length}
-                    pageSize={filters.pageSize}
+                    pageSize={PAGE_SIZE}
                     onPageChange={(p) => setCurrentPage(p)}
                     itemLabel="active trips"
                     showPageSizeSelector={false}
@@ -416,29 +408,6 @@ export const ActiveTripsPage: React.FC = () => {
           </div>
         </main>
       </div>
-
-      {/* Filter Drawer from the right */}
-      <ActiveTripsFilterDrawer
-        isOpen={isFilterDrawerOpen}
-        onClose={() => setIsFilterDrawerOpen(false)}
-        filters={filters}
-        onApplyFilters={(newFilters) => {
-          setFilters(newFilters);
-          setCurrentPage(1);
-        }}
-        onResetFilters={() => {
-          setFilters({
-            status: 'ALL',
-            dateMode: 'all',
-            customDate: '',
-            sortBy: 'latest',
-            pageSize: 10,
-          });
-          setCurrentPage(1);
-        }}
-        totalCount={trips.length}
-        filteredCount={filteredTrips.length}
-      />
 
       {/* Slide-over Request Details Drawer with Timeline (matching My Requests page) */}
       <RequestDetailsDrawer

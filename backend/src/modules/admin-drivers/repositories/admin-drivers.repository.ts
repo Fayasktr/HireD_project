@@ -42,12 +42,27 @@ import {
   PendingCreditedTripDto,
   CreatePayoutBatchPersistenceInput,
   DriverPayoutBatchWithRelations,
+  AdminDriverAvailabilityDto,
 } from '../types/admin-drivers.types.js';
 import { DuplicateError, NotFoundError, BadRequestError, ConflictError } from '../../../shared/errors/app.error.js';
 import {
   normalizeFieldRejectionReasons,
   normalizeRejectedFields,
 } from '../../../shared/driver-bank/index.js';
+
+const DRIVER_TIME_ZONE = 'Asia/Kolkata';
+
+function toDriverCalendarDate(value: Date): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: DRIVER_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(value);
+  const part = (type: 'year' | 'month' | 'day'): string =>
+    parts.find((entry) => entry.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
 
 const DRIVER_VEHICLE_CAPABILITIES = new Set(['CAR', 'PICKUP', 'VAN', 'TRAVELLER']);
 const SYNTHETIC_EMAIL_SUFFIX = '@noemail.hired.internal';
@@ -652,6 +667,16 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       where.status = status;
     }
 
+    if (!onboardingQueue) {
+      where.AND = [
+        { status: DriverStatus.ACTIVE },
+        { documents: { every: { status: DriverDocumentStatus.APPROVED } } },
+        ...ONBOARDING_DOCUMENT_SLOTS.map((slot) => ({
+          documents: { some: { ...slot, status: DriverDocumentStatus.APPROVED } },
+        })),
+      ];
+    }
+
     if (vehicleType) {
       const normalized = vehicleType.trim().toUpperCase();
       if (DRIVER_VEHICLE_CAPABILITIES.has(normalized)) {
@@ -719,6 +744,15 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
             },
             select: {
               status: true,
+              scheduledAt: true,
+            },
+          },
+          unavailableDates: {
+            select: {
+              unavailableDate: true,
+            },
+            orderBy: {
+              unavailableDate: 'asc',
             },
           },
         },
@@ -802,6 +836,24 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
         viewUrl: null,
       }));
 
+      const unavailableDates: string[] = (record.unavailableDates || []).map((u: any) =>
+        u.unavailableDate instanceof Date
+          ? u.unavailableDate.toISOString().slice(0, 10)
+          : String(u.unavailableDate).slice(0, 10)
+      );
+
+      const tripAssignedDates: string[] = Array.from(
+        new Set<string>(
+          trips
+            .filter((t: any) => t.status === 'ASSIGNED' && t.scheduledAt)
+            .map((t: any) =>
+              t.scheduledAt instanceof Date
+                ? toDriverCalendarDate(t.scheduledAt)
+                : String(t.scheduledAt).slice(0, 10)
+            )
+        )
+      );
+
       return {
         id: record.id,
         driverCode: record.driverCode,
@@ -831,6 +883,8 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
           activeTripsCount,
           completedTripsCount,
         },
+        unavailableDates,
+        tripAssignedDates,
       };
     });
 
@@ -1404,6 +1458,51 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
       ) as AdminDriverBankAccountRecord['fieldRejectionReasons'],
       reviewedAt: record.reviewedAt ?? null,
       updatedAt: record.updatedAt,
+    };
+  }
+
+  public async getDriverAvailability(driverId: string): Promise<AdminDriverAvailabilityDto> {
+    const driver = await this.db.driver.findUnique({
+      where: { id: driverId },
+      select: { id: true, driverCode: true },
+    });
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+    const [unavailableRows, trips] = await Promise.all([
+      this.db.driverAvailability.findMany({
+        where: { driverId },
+        orderBy: { unavailableDate: 'asc' },
+        select: { unavailableDate: true },
+      }),
+      this.db.trip.findMany({
+        where: { driverId, status: 'ASSIGNED' },
+        orderBy: { scheduledAt: 'asc' },
+        select: { scheduledAt: true },
+      }),
+    ]);
+
+    const unavailableDates: string[] = unavailableRows.map((row: any) =>
+      row.unavailableDate instanceof Date
+        ? row.unavailableDate.toISOString().slice(0, 10)
+        : String(row.unavailableDate).slice(0, 10)
+    );
+
+    const tripAssignedDates: string[] = Array.from(
+      new Set<string>(
+        trips.map((t: any) =>
+          t.scheduledAt instanceof Date
+            ? toDriverCalendarDate(t.scheduledAt)
+            : String(t.scheduledAt).slice(0, 10)
+        )
+      )
+    );
+
+    return {
+      driverId: driver.id,
+      driverCode: driver.driverCode,
+      unavailableDates,
+      tripAssignedDates,
     };
   }
 }

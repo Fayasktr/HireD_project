@@ -33,6 +33,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '../ui';
 import { QUERY_KEYS } from '../../config/queryKeys';
+import { DASHBOARD_COUNTS_QUERY_KEY } from '../../hooks/useDashboardCounts';
 
 export interface AddVehicleModalProps {
   isOpen: boolean;
@@ -271,11 +272,21 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
         const response = await updateCompanyVehicleApi(editingVehicle.id, updatePayload);
         const updatedVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
 
-        await queryClient.invalidateQueries({
-          queryKey: QUERY_KEYS.vehicles.searchRoot,
-          exact: false,
-          refetchType: 'active',
-        });
+        // Synchronously update in-memory cache across active and inactive screens
+        queryClient.setQueriesData<CompanyVehicle[]>(
+          { queryKey: ['companyVehicles'] },
+          (oldData) => {
+            if (!oldData || !Array.isArray(oldData)) return oldData;
+            return oldData.map((v) => (v.id === updatedVehicle.id ? updatedVehicle : v));
+          }
+        );
+
+        // Invalidate all vehicle queries and sidebar counts across the entire portal
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all }),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.searchRoot }),
+          queryClient.invalidateQueries({ queryKey: DASHBOARD_COUNTS_QUERY_KEY }),
+        ]);
         onSave(updatedVehicle);
 
         toast.success(
@@ -328,12 +339,22 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
       // 1. Success handling (201 Created)
       const newVehicle = mapBackendVehicleToCompanyVehicle(response.data.vehicle);
 
-      // Targeted Invalidation: Only refetch the active fleet vehicle view
-      await queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.vehicles.searchRoot,
-        exact: false,
-        refetchType: 'active',
-      });
+      // Synchronously inject new vehicle into in-memory cache so all screens (including booking) reflect it instantly
+      queryClient.setQueriesData<CompanyVehicle[]>(
+        { queryKey: ['companyVehicles'] },
+        (oldData) => {
+          if (!oldData || !Array.isArray(oldData)) return [newVehicle];
+          if (oldData.some((v) => v.id === newVehicle.id)) return oldData;
+          return [newVehicle, ...oldData];
+        }
+      );
+
+      // Invalidate all vehicle queries and sidebar counts across the entire portal without restricting to active
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.searchRoot }),
+        queryClient.invalidateQueries({ queryKey: DASHBOARD_COUNTS_QUERY_KEY }),
+      ]);
       onSave(newVehicle);
 
       // 2. Success Toast notification

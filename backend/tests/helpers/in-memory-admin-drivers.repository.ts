@@ -41,6 +41,7 @@ import {
   DriverPayoutBatchWithRelations,
   AdminDriverBankAccountRecord,
   UpdateDriverBankVerificationPersistence,
+  AdminDriverAvailabilityDto,
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
 
@@ -73,6 +74,7 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
   public refreshTokensByDriver = new Map<string, Array<{ id: string; isRevoked: boolean }>>();
   public seededTrips = new Map<string, InMemoryTripRecord>();
   public payoutBatches = new Map<string, DriverPayoutBatchWithRelations>();
+  public unavailableDatesByDriver = new Map<string, string[]>();
 
   public async findByPhone(phone: string): Promise<AdminDriverEntity | null> {
     for (const driver of this.drivers.values()) {
@@ -716,6 +718,14 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
           activeTripsCount,
           completedTripsCount,
         },
+        unavailableDates: this.unavailableDatesByDriver.get(driver.id) ?? [],
+        tripAssignedDates: Array.from(this.seededTrips.values())
+          .filter((t) => t.driverId === driver.id && t.status === 'ASSIGNED')
+          .map((t) =>
+            t.scheduledAt instanceof Date
+              ? t.scheduledAt.toISOString().slice(0, 10)
+              : String(t.scheduledAt).slice(0, 10)
+          ),
       };
     });
 
@@ -1108,6 +1118,36 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
 
   public seedBankAccount(record: AdminDriverBankAccountRecord): void {
     this.bankAccounts.set(record.driverId, record);
+  }
+
+  public async getDriverAvailability(driverId: string): Promise<AdminDriverAvailabilityDto> {
+    const driver = this.drivers.get(driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+    const unavailableDates = this.unavailableDatesByDriver.get(driverId) ?? [];
+    const trips = Array.from(this.seededTrips.values()).filter(
+      (t) => t.driverId === driverId && t.status === 'ASSIGNED'
+    );
+    const tripAssignedDates = [
+      ...new Set(
+        trips.map((t) =>
+          t.scheduledAt instanceof Date
+            ? t.scheduledAt.toISOString().slice(0, 10)
+            : String(t.scheduledAt).slice(0, 10)
+        )
+      ),
+    ];
+    return {
+      driverId: driver.id,
+      driverCode: driver.driverCode,
+      unavailableDates,
+      tripAssignedDates,
+    };
+  }
+
+  public seedDriverAvailability(driverId: string, dates: string[]): void {
+    this.unavailableDatesByDriver.set(driverId, dates);
   }
 }
 

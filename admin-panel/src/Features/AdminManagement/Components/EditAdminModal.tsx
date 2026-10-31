@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Modal, Button, Input, Alert } from '@/Components/Ui'
+import { Modal, Button, Input, PhoneInput, Alert } from '@/Components/Ui'
 import { useUpdateAdmin } from '@/Features/AdminManagement/Hooks/UseAdmins'
 import { toast } from '@/Store/UseToastStore'
 import type { AdminUser } from '@/Features/AdminManagement/Types'
@@ -19,6 +19,7 @@ interface EditAdminFormProps {
 function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
   const [fullName, setFullName] = useState(admin.fullName || '')
   const [phone, setPhone] = useState(admin.phone || '')
+  const [countryCode, setCountryCode] = useState('+91')
   const [nameError, setNameError] = useState<string | null>(null)
   const [phoneError, setPhoneError] = useState<string | null>(null)
   const [generalError, setGeneralError] = useState<string | null>(null)
@@ -48,12 +49,16 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
       return
     }
 
+    const finalPhone = trimmedPhone
+      ? (trimmedPhone.startsWith('+') ? trimmedPhone : `${countryCode}${trimmedPhone}`)
+      : null
+
     updateMutation.mutate(
       {
         id: admin.id,
         payload: {
           fullName: trimmedName,
-          phone: trimmedPhone || null,
+          phone: finalPhone,
         },
       },
       {
@@ -62,8 +67,24 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
           onClose()
         },
         onError: (err) => {
-          const msg = (err as ApiError).message || 'Failed to update admin.'
-          setGeneralError(msg)
+          const apiErr = err as ApiError
+          let fieldErrorAssigned = false
+          if (apiErr.details && Array.isArray(apiErr.details)) {
+            for (const d of apiErr.details) {
+              const f = d.field?.toLowerCase()
+              if (f === 'fullname' || f === 'name') {
+                setNameError(d.message)
+                fieldErrorAssigned = true
+              } else if (f === 'phone') {
+                setPhoneError(d.message)
+                fieldErrorAssigned = true
+              }
+            }
+          }
+          const msg = apiErr.message || 'Failed to update admin.'
+          if (!fieldErrorAssigned) {
+            setGeneralError(msg)
+          }
           toast.error(msg)
         },
       }
@@ -92,10 +113,13 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
         error={nameError || undefined}
       />
 
-      <Input
+      <PhoneInput
         label="Phone Number"
         value={phone}
-        placeholder="e.g. +1 555-0199"
+        countryCode={countryCode}
+        countryCodeWidth="w-24"
+        onCountryCodeChange={setCountryCode}
+        placeholder="e.g. 98765 43210"
         onChange={(e) => {
           setPhone(e.target.value)
           if (phoneError) setPhoneError(null)
@@ -124,6 +148,7 @@ export function EditAdminModal({ isOpen, onClose, admin }: EditAdminModalProps) 
       onClose={onClose}
       title="Edit Admin"
       description="Update administrator profile details."
+      bodyClassName="overflow-visible"
     >
       <EditAdminForm key={admin.id} admin={admin} onClose={onClose} />
     </Modal>

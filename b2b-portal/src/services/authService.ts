@@ -2,6 +2,7 @@ import { API_ENDPOINTS } from '../constants/apiEndpoints';
 import { useAuthStore, getAuthEpoch, type CompanyUser } from '../store/useAuthStore';
 import { tokenStorage } from './tokenStorage';
 import { triggerSessionExpiration } from './sessionExpirationManager';
+import { triggerAccountSuspension } from './accountSuspensionManager';
 import { AppApiError } from './api/errors';
 
 export interface LoginCredentials {
@@ -92,9 +93,11 @@ export class AuthApiError extends AppApiError {
     message: string,
     statusCode: number = 400,
     code: string = 'AUTH_ERROR',
-    fieldErrors: Record<string, string> = {}
+    fieldErrors: Record<string, string> = {},
+    rawDetails?: unknown,
+    reason?: string
   ) {
-    super(message, statusCode, code, null, fieldErrors);
+    super(message, statusCode, code, null, fieldErrors, rawDetails, reason);
     this.name = 'AuthApiError';
   }
 }
@@ -105,10 +108,12 @@ export class AuthApiError extends AppApiError {
 function handleApiError(data: any, statusCode: number, defaultMessage: string): never {
   let message = defaultMessage;
   let code: string | undefined;
+  let reason: string | undefined;
+  let rawDetails: unknown = undefined;
   const fieldErrors: Record<string, string> = {};
 
   if (data && typeof data === 'object') {
-    code = data.error?.code;
+    code = data.error?.code || data.code;
 
     if (data.error?.message) {
       message = data.error.message;
@@ -116,23 +121,39 @@ function handleApiError(data: any, statusCode: number, defaultMessage: string): 
       message = data.message;
     }
 
-    if (Array.isArray(data.error?.details)) {
-      data.error.details.forEach((d: ApiErrorDetail) => {
+    const detailsCandidate = data.error?.details ?? data.details;
+    if (Array.isArray(detailsCandidate)) {
+      rawDetails = detailsCandidate;
+      detailsCandidate.forEach((d: ApiErrorDetail) => {
         if (d.field && d.message) {
           fieldErrors[d.field] = d.message;
         }
       });
 
       if (
-        data.error.details.length > 0 &&
+        detailsCandidate.length > 0 &&
         (!data.error?.message || data.error.message === 'Request payload validation failed.')
       ) {
-        message = data.error.details.map((d: ApiErrorDetail) => d.message).join('. ');
+        message = detailsCandidate.map((d: ApiErrorDetail) => d.message).join('. ');
       }
+    } else if (detailsCandidate && typeof detailsCandidate === 'object') {
+      rawDetails = detailsCandidate;
+      if ('reason' in detailsCandidate && typeof detailsCandidate.reason === 'string') {
+        reason = detailsCandidate.reason.trim();
+      } else if ('message' in detailsCandidate && typeof detailsCandidate.message === 'string') {
+        reason = detailsCandidate.message.trim();
+      }
+    } else if (typeof detailsCandidate === 'string') {
+      rawDetails = detailsCandidate;
+      reason = detailsCandidate.trim();
     }
   }
 
-  throw new AuthApiError(message, statusCode, code, fieldErrors);
+  if (code === 'ACCOUNT_SUSPENDED' || (statusCode === 403 && code === 'ACCOUNT_SUSPENDED')) {
+    triggerAccountSuspension({ reason: reason || message, immediateRedirect: true });
+  }
+
+  throw new AuthApiError(message, statusCode, code, fieldErrors, rawDetails, reason);
 }
 
 /**
@@ -317,14 +338,27 @@ async function doSilentRefresh(): Promise<string> {
   if (!response.ok || data.success === false) {
     console.warn('[API Service] Refresh token failed (HTTP ' + response.status + '):', data);
     const status = response.status;
-    const isDefinitiveFailure = status === 401 || status === 403;
-    if (isDefinitiveFailure) {
+    const code = data?.error?.code || (data as any)?.code;
+    const detailsCandidate = data?.error?.details ?? (data as any)?.details;
+    const reason =
+      detailsCandidate && typeof detailsCandidate === 'object' && 'reason' in detailsCandidate
+        ? String(detailsCandidate.reason)
+        : typeof detailsCandidate === 'string'
+        ? detailsCandidate
+        : undefined;
+
+    if (code === 'ACCOUNT_SUSPENDED' || (status === 403 && code === 'ACCOUNT_SUSPENDED')) {
+      triggerAccountSuspension({ reason, immediateRedirect: true });
+    } else if (status === 401 || status === 403) {
       triggerSessionExpiration();
     }
     throw new AuthApiError(
       data?.error?.message || data?.message || 'Session expired. Please log in again.',
       response.status,
-      data?.error?.code || 'UNAUTHORIZED'
+      code || 'UNAUTHORIZED',
+      {},
+      detailsCandidate,
+      reason
     );
   }
 
@@ -671,6 +705,96 @@ export async function resetPasswordApi(
 
     throw new AuthApiError(
       (error as Error).message || 'An unexpected error occurred while resetting your password.'
+    );
+  }
+}
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword?: string;
+  clientTimestamp?: string;
+}
+
+export interface ChangePasswordApiResponse {
+  success?: boolean;
+  statusCode?: number;
+  message?: string;
+  data?: unknown;
+  error?: ApiErrorPayload;
+}
+
+/**
+ * Authenticated Password Reset / Change API for logged-in company user.
+ * Sends current and new passwords to the authenticated change password endpoint.
+ */
+export async function changePasswordCompanyApi(
+  payload: ChangePasswordPayload
+): Promise<{ message: string }> {
+  const token = tokenStorage.getAccessToken();
+  if (!token || !token.trim()) {
+    throw new AuthApiError(
+      'Your session has expired. Please sign in again.',
+      401,
+      'UNAUTHORIZED'
+    );
+  }
+
+  try {
+    const response = await fetch(API_ENDPOINTS.AUTH.CHANGE_PASSWORD, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${token.trim()}`,
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        currentPassword: payload.currentPassword,
+        newPassword: payload.newPassword,
+        confirmPassword: payload.confirmPassword || payload.newPassword,
+        clientTimestamp: payload.clientTimestamp || new Date().toISOString(),
+      }),
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const data: ChangePasswordApiResponse = isJson
+      ? await response.json().catch(() => ({}))
+      : await response.text().then((text) => ({ message: text }));
+
+    if (!response.ok || data.success === false) {
+      const errorMsg =
+        data.error?.message ||
+        data.message ||
+        (response.status === 404
+          ? 'Password change service is currently unavailable. Please contact support.'
+          : response.status === 401
+          ? 'Current password is incorrect or session expired.'
+          : 'Failed to update password. Please check your credentials.');
+      throw new AuthApiError(
+        errorMsg,
+        response.status,
+        data.error?.code || 'CHANGE_PASSWORD_ERROR'
+      );
+    }
+
+    return { message: data.message || 'Password changed successfully.' };
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      throw error;
+    }
+
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      throw new AuthApiError(
+        'Unable to reach authentication server. Please check your network or server connection.',
+        0,
+        'NETWORK_ERROR'
+      );
+    }
+
+    throw new AuthApiError(
+      (error as Error).message || 'An unexpected error occurred while changing your password.'
     );
   }
 }

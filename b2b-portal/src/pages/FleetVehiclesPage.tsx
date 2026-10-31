@@ -7,6 +7,7 @@ import { useLogout } from '../hooks/useLogout';
 import { ROUTES } from '../routes/paths';
 import { deleteCompanyVehicleApi } from '../services/vehicleService';
 import { QUERY_KEYS } from '../config/queryKeys';
+import { DASHBOARD_COUNTS_QUERY_KEY } from '../hooks/useDashboardCounts';
 
 // Layout shell
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -64,6 +65,9 @@ export const FleetVehiclesPage: React.FC = () => {
       case 'trip-history':
         navigate(ROUTES.TRIP_HISTORY);
         break;
+      case 'invoices':
+        navigate(ROUTES.INVOICES);
+        break;
       default:
         navigate(ROUTES.DASHBOARD);
     }
@@ -73,17 +77,45 @@ export const FleetVehiclesPage: React.FC = () => {
   // These live here (not in FleetManagementSection) per SRP: the page
   // coordinates server-state invalidation; the section handles UI/modals.
 
-  const handleAddVehicle = (_vehicle: CompanyVehicle) => {
+  const handleAddVehicle = (vehicle: CompanyVehicle) => {
+    queryClient.setQueriesData<CompanyVehicle[]>(
+      { queryKey: ['companyVehicles'] },
+      (oldData) => {
+        if (!oldData || !Array.isArray(oldData)) return [vehicle];
+        if (oldData.some((v) => v.id === vehicle.id)) return oldData;
+        return [vehicle, ...oldData];
+      }
+    );
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.searchRoot });
+    queryClient.invalidateQueries({ queryKey: DASHBOARD_COUNTS_QUERY_KEY });
   };
 
-  const handleEditVehicle = (_vehicle: CompanyVehicle) => {
+  const handleEditVehicle = (vehicle: CompanyVehicle) => {
+    queryClient.setQueriesData<CompanyVehicle[]>(
+      { queryKey: ['companyVehicles'] },
+      (oldData) => {
+        if (!oldData || !Array.isArray(oldData)) return oldData;
+        return oldData.map((v) => (v.id === vehicle.id ? vehicle : v));
+      }
+    );
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.searchRoot });
+    queryClient.invalidateQueries({ queryKey: DASHBOARD_COUNTS_QUERY_KEY });
   };
 
   const handleDeleteVehicle = async (vehicleId: string) => {
     await deleteCompanyVehicleApi(vehicleId, accessToken ?? undefined);
+    queryClient.setQueriesData<CompanyVehicle[]>(
+      { queryKey: ['companyVehicles'] },
+      (oldData) => {
+        if (!oldData || !Array.isArray(oldData)) return oldData;
+        return oldData.filter((v) => v.id !== vehicleId);
+      }
+    );
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.searchRoot });
+    queryClient.invalidateQueries({ queryKey: DASHBOARD_COUNTS_QUERY_KEY });
   };
 
   return (

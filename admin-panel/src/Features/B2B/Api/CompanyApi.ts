@@ -86,33 +86,42 @@ function normalizeCompany(raw: any): Company {
   }
 }
 
+const inFlightCompanyRequests = new Map<string, Promise<CompanyListResponse>>()
+
 export const companyApi = {
   getCompanies: async (params?: CompanyListParams): Promise<CompanyListResponse> => {
-    try {
-      const queryParams: Record<string, unknown> = {}
-      if (params?.page) queryParams.page = params.page
-      if (params?.limit) queryParams.limit = params.limit
-      if (params?.search) queryParams.search = params.search
-      if (params?.status && params.status !== 'ALL') {
-        queryParams.isActive = params.status === 'ACTIVE'
-        queryParams.status = params.status
-      }
+    const key = JSON.stringify(params || {})
+    const existing = inFlightCompanyRequests.get(key)
+    if (existing) {
+      return existing
+    }
 
-      const res = await httpClient.get(COMPANY_ENDPOINTS.COMPANIES, { params: queryParams })
-      const data = res.data?.data || res.data
-      const rawItems = data?.items || data?.companies || (Array.isArray(data) ? data : [])
-      const items = rawItems.map(normalizeCompany)
+    const promise = (async () => {
+      try {
+        const queryParams: Record<string, unknown> = {}
+        if (params?.page) queryParams.page = params.page
+        if (params?.limit) queryParams.limit = params.limit
+        if (params?.search) queryParams.search = params.search
+        if (params?.status && params.status !== 'ALL') {
+          queryParams.isActive = params.status === 'ACTIVE'
+          queryParams.status = params.status
+        }
 
-      return {
-        items,
-        companies: items,
-        pagination: data?.pagination || {
-          page: params?.page || 1,
-          limit: params?.limit || items.length,
-          total: data?.total ?? data?.pagination?.total ?? items.length,
-          totalPages: data?.totalPages ?? data?.pagination?.totalPages ?? 1,
-        },
-        summary: data?.summary || {
+        const res = await httpClient.get(COMPANY_ENDPOINTS.COMPANIES, { params: queryParams })
+        const data = res.data?.data || res.data
+        const rawItems = data?.items || data?.companies || (Array.isArray(data) ? data : [])
+        const items = rawItems.map(normalizeCompany)
+
+        return {
+          items,
+          companies: items,
+          pagination: data?.pagination || {
+            page: params?.page || 1,
+            limit: params?.limit || items.length,
+            total: data?.total ?? data?.pagination?.total ?? items.length,
+            totalPages: data?.totalPages ?? data?.pagination?.totalPages ?? 1,
+          },
+          summary: data?.summary || {
           totalCompanies: data?.pagination?.total ?? items.length,
           activeCompanies: items.filter((c: Company) => c.status === 'ACTIVE').length,
           suspendedCompanies: items.filter((c: Company) => c.status === 'SUSPENDED').length,
@@ -131,8 +140,14 @@ export const companyApi = {
       }
     } catch (err) {
       throw toApiError(err)
+    } finally {
+      inFlightCompanyRequests.delete(key)
     }
-  },
+  })()
+
+  inFlightCompanyRequests.set(key, promise)
+  return promise
+},
 
   getCompanyById: async (id: string): Promise<Company> => {
     try {
@@ -236,20 +251,39 @@ export const companyApi = {
 
   updateCompany: async (id: string, payload: UpdateCompanyPayload): Promise<Company> => {
     try {
-      const backendPayload = {
-        companyName: payload.name,
-        contactPerson: payload.spocName,
-        contactPhone: payload.spocPhone,
-        address: payload.billingAddress,
-        notes: payload.notes,
-        ...payload,
+      const backendPayload: {
+        companyName?: string
+        contactPerson?: string
+        contactPhone?: string
+        address?: string
+        notes?: string | null
+      } = {}
+
+      const companyName = payload.name ?? (payload as unknown as Record<string, string | undefined>).companyName
+      if (companyName !== undefined && companyName.trim()) {
+        backendPayload.companyName = companyName.trim()
       }
-      let res
-      try {
-        res = await httpClient.patch(COMPANY_ENDPOINTS.COMPANY(id), backendPayload)
-      } catch {
-        res = await httpClient.put(COMPANY_ENDPOINTS.COMPANY(id), backendPayload)
+
+      const contactPerson = payload.spocName ?? (payload as unknown as Record<string, string | undefined>).contactPerson
+      if (contactPerson !== undefined && contactPerson.trim()) {
+        backendPayload.contactPerson = contactPerson.trim()
       }
+
+      const contactPhone = payload.spocPhone ?? (payload as unknown as Record<string, string | undefined>).contactPhone
+      if (contactPhone !== undefined && contactPhone.trim()) {
+        backendPayload.contactPhone = contactPhone.trim()
+      }
+
+      const address = payload.billingAddress ?? (payload as unknown as Record<string, string | undefined>).address
+      if (address !== undefined && address.trim()) {
+        backendPayload.address = address.trim()
+      }
+
+      if (payload.notes !== undefined) {
+        backendPayload.notes = payload.notes && payload.notes.trim() ? payload.notes.trim() : null
+      }
+
+      const res = await httpClient.patch(COMPANY_ENDPOINTS.COMPANY(id), backendPayload)
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)
     } catch (err) {
@@ -278,15 +312,21 @@ export const companyApi = {
   ): Promise<Company> => {
     try {
       const backendPayload = {
-        driverSplitPercent: payload.driverSharePct,
-        companySplitPercent: payload.hiredSharePct,
-        ...payload,
+        driverSplitPercent: Number(payload.driverSharePct),
+        companySplitPercent: Number(payload.hiredSharePct),
+        driverSharePct: Number(payload.driverSharePct),
+        hiredSharePct: Number(payload.hiredSharePct),
+        effectiveFrom: payload.effectiveFrom,
+        rationale: payload.rationale,
       }
       let res
       try {
         res = await httpClient.patch(COMPANY_ENDPOINTS.SPLITS(id), backendPayload)
       } catch {
-        res = await httpClient.post(COMPANY_ENDPOINTS.COMMISSION_UPDATE(id), payload)
+        res = await httpClient.patch(COMPANY_ENDPOINTS.SPLITS(id), {
+          driverSplitPercent: Number(payload.driverSharePct),
+          companySplitPercent: Number(payload.hiredSharePct),
+        })
       }
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)

@@ -64,46 +64,46 @@ export function BillingIssuesReportView({
   return (
     <div className="space-y-6">
       {/* Financial Discrepancy KPI Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Total Discrepancies</span>
-          <span className="text-2xl font-bold text-rose-600 tracking-tight">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-5 gap-2 sm:gap-2.5">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Total Discrepancies</span>
+          <span className="text-lg sm:text-xl font-bold text-rose-600 tracking-tight">
             {summary.totalDiscrepancies}
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Flagged for financial review</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Flagged for financial review</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Total Variance Amount</span>
-          <span className="text-2xl font-bold text-text tracking-tight flex items-center">
-            <IndianRupee className="w-4 h-4 text-text-muted mr-0.5" />
-            {summary.totalVarianceAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Total Variance Amount</span>
+          <span className="text-lg sm:text-xl font-bold text-text tracking-tight flex items-center">
+            <IndianRupee className="w-3.5 h-3.5 text-text-muted mr-0.5 shrink-0" />
+            <span className="truncate">{summary.totalVarianceAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Gross financial variance</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Gross financial variance</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Fare Overrides</span>
-          <span className="text-2xl font-bold text-amber-600 tracking-tight">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Fare Overrides</span>
+          <span className="text-lg sm:text-xl font-bold text-amber-600 tracking-tight">
             {summary.fareOverridesCount}
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Actual vs estimated rate</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Actual vs estimated rate</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Excess Expenses (&gt; ₹1,000)</span>
-          <span className="text-2xl font-bold text-rose-500 tracking-tight">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Excess Expenses (&gt; ₹1,000)</span>
+          <span className="text-lg sm:text-xl font-bold text-rose-500 tracking-tight">
             {summary.expensesOverThresholdCount}
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Single toll/parking breach</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Single toll/parking breach</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Split Mismatches</span>
-          <span className="text-2xl font-bold text-purple-600 tracking-tight">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Split Mismatches</span>
+          <span className="text-lg sm:text-xl font-bold text-purple-600 tracking-tight">
             {summary.splitMismatchesCount}
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Contract vs recorded ratio</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Contract vs recorded ratio</p>
         </div>
       </div>
 

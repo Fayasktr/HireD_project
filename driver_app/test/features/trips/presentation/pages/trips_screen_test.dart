@@ -230,10 +230,10 @@ void main() {
       expect(find.text(TripsStrings.emptyOngoingTitle), findsOneWidget);
       expect(find.byType(TripCard), findsNothing);
 
-      await tester.tap(find.text(TripsStrings.filterCompleted));
+      await tester.tap(find.text(TripsStrings.filterToday));
       await _settle(tester);
 
-      expect(find.text(TripsStrings.emptyCompletedTitle), findsOneWidget);
+      expect(find.text(TripsStrings.emptyTodayTitle), findsOneWidget);
     });
 
     testWidgets('should keep trips and show a banner when a refresh fails',

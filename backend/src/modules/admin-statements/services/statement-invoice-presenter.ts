@@ -3,18 +3,25 @@
  */
 
 import { StatementDetailWithRelations } from '../types/admin-statements.types.js';
+import { env } from '../../../config/env.config.js';
+import { submittedExpenseTotal } from './statement-expenses.js';
 
 export interface IStatementInvoicePresenter {
   presentInvoiceHtml(statement: StatementDetailWithRelations): string;
 }
 
 export class HtmlStatementInvoicePresenter implements IStatementInvoicePresenter {
+  constructor(private readonly statementViewUrl: string = env.COMPANY_STATEMENT_VIEW_URL) {}
+
   public presentInvoiceHtml(statement: StatementDetailWithRelations): string {
     const companyName = statement.company?.companyName || 'Valued Corporate Partner';
     const contactPerson = statement.company?.contactPerson || 'Fleet Manager';
-    const totalAmount = Number(statement.totalTripAmount).toFixed(2);
-    const driverPayout = Number(statement.totalDriverShare).toFixed(2);
-    const companyShare = Number(statement.totalCompanyShare).toFixed(2);
+    const agreedAmount = Number(statement.totalTripAmount).toFixed(2);
+    const expenses = ((Math.round(Number(statement.totalExpenses ?? 0) * 100) +
+      Math.round(submittedExpenseTotal(statement.lineItems ?? []) * 100)) / 100).toFixed(2);
+    const combinedTotal = ((Math.round(Number(statement.totalTripAmount) * 100) +
+      Math.round(Number(expenses) * 100)) / 100).toFixed(2);
+    const viewUrl = this.statementViewUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
     return `
 <!DOCTYPE html>
@@ -51,18 +58,19 @@ export class HtmlStatementInvoicePresenter implements IStatementInvoicePresenter
           <td style="padding: 10px 0; color: #0f172a; font-weight: 600; text-align: right;">${statement.tripsCount} trips</td>
         </tr>
         <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 10px 0; color: #64748b;">Driver Disbursed Share:</td>
-          <td style="padding: 10px 0; color: #0f172a; font-weight: 600; text-align: right;">₹${driverPayout}</td>
+          <td style="padding: 10px 0; color: #64748b;">Agreed Trip Amount:</td>
+          <td style="padding: 10px 0; color: #0f172a; font-weight: 600; text-align: right;">₹${agreedAmount}</td>
         </tr>
         <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 10px 0; color: #64748b;">Enterprise Fleet Revenue Share:</td>
-          <td style="padding: 10px 0; color: #0f172a; font-weight: 600; text-align: right;">₹${companyShare}</td>
+          <td style="padding: 10px 0; color: #64748b;">Trip Expenses:</td>
+          <td style="padding: 10px 0; color: #0f172a; font-weight: 600; text-align: right;">₹${expenses}</td>
         </tr>
         <tr style="background-color: #f8fafc; font-size: 16px;">
-          <td style="padding: 14px 12px; color: #0f172a; font-weight: 700;">Total Statement Amount:</td>
-          <td style="padding: 14px 12px; color: #2563eb; font-weight: 700; text-align: right;">₹${totalAmount}</td>
+          <td style="padding: 14px 12px; color: #0f172a; font-weight: 700;">Total Bill:</td>
+          <td style="padding: 14px 12px; color: #2563eb; font-weight: 700; text-align: right;">₹${combinedTotal}</td>
         </tr>
       </table>
+      <p style="font-size: 13px; color: #475569;">The combined total includes expense claims. The statement settlement amount is the agreed trip amount.</p>
 
       <div style="background-color: #f1f5f9; border-radius: 6px; padding: 16px; margin-bottom: 24px;">
         <p style="margin: 0; font-size: 13px; color: #475569; line-height: 1.5;">
@@ -71,7 +79,7 @@ export class HtmlStatementInvoicePresenter implements IStatementInvoicePresenter
       </div>
 
       <div style="text-align: center; margin: 30px 0 10px 0;">
-        <a href="https://portal.hiredlogistics.com/statements" target="_blank" style="background-color: #2563eb; color: #ffffff; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">View Statement Ledger in B2B Portal &rarr;</a>
+        <a href="${viewUrl}" target="_blank" style="background-color: #2563eb; color: #ffffff; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">View Statement Ledger in B2B Portal &rarr;</a>
       </div>
     </div>
 

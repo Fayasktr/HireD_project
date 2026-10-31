@@ -38,47 +38,47 @@ export function DriverWorkActivityReportView({
   return (
     <div className="space-y-6">
       {/* Productivity KPI Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Drivers Audited</span>
-          <span className="text-2xl font-bold text-text tracking-tight">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-5 gap-2 sm:gap-2.5">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Drivers Audited</span>
+          <span className="text-lg sm:text-xl font-bold text-text tracking-tight">
             {summary.totalDriversCount}
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Active haulers on duty</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Active haulers on duty</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Logged Duty Hours</span>
-          <span className="text-2xl font-bold text-text tracking-tight flex items-center gap-1.5">
-            <Clock className="w-4 h-4 text-text-muted" />
-            {summary.totalLoggedDutyHours} hrs
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Logged Duty Hours</span>
+          <span className="text-lg sm:text-xl font-bold text-text tracking-tight flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-text-muted shrink-0" />
+            <span>{summary.totalLoggedDutyHours} hrs</span>
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Across recorded shift logs</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Across recorded shift logs</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Total Distance Hauled</span>
-          <span className="text-2xl font-bold text-primary tracking-tight flex items-center gap-1.5">
-            <Navigation className="w-4 h-4 text-primary/70" />
-            {summary.totalKmDriven.toLocaleString('en-IN')} km
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Total Distance Hauled</span>
+          <span className="text-lg sm:text-xl font-bold text-primary tracking-tight flex items-center gap-1.5">
+            <Navigation className="w-3.5 h-3.5 text-primary/70 shrink-0" />
+            <span className="truncate">{summary.totalKmDriven.toLocaleString('en-IN')} km</span>
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Cumulative fleet travel</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Cumulative fleet travel</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">Trip Success Rate</span>
-          <span className="text-2xl font-bold text-emerald-600 tracking-tight">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Trip Success Rate</span>
+          <span className="text-lg sm:text-xl font-bold text-emerald-600 tracking-tight">
             {summary.averageSuccessRate}%
           </span>
-          <p className="text-[11px] text-text-muted mt-1">Completion without cancellation</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Completion without cancellation</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <span className="text-xs font-semibold text-text-muted block mb-1">On-Time Arrival Rate</span>
-          <span className="text-2xl font-bold text-blue-600 tracking-tight">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
+          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">On-Time Arrival Rate</span>
+          <span className="text-lg sm:text-xl font-bold text-blue-600 tracking-tight">
             {summary.averageOnTimeRate}%
           </span>
-          <p className="text-[11px] text-text-muted mt-1">SLA punctuality threshold</p>
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">SLA punctuality threshold</p>
         </div>
       </div>
 

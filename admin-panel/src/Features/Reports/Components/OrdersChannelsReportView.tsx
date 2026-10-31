@@ -136,7 +136,7 @@ export function OrdersChannelsReportView({ data, isLoading }: OrdersChannelsRepo
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 min-[527px]:grid-cols-4 gap-2 sm:gap-2.5">
           {statusBreakdown.map((sb) => {
             const colors = getStatusColor(sb.status)
             const humanLabel = humanizeStatus(sb.status)
@@ -144,21 +144,21 @@ export function OrdersChannelsReportView({ data, isLoading }: OrdersChannelsRepo
             return (
               <div
                 key={sb.status}
-                className="p-4 rounded-xl bg-page border border-border/80 hover:border-border transition-all flex flex-col justify-between"
+                className="p-2.5 sm:p-3 rounded-xl bg-page border border-border/80 hover:border-border transition-all flex flex-col justify-between"
               >
                 <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className={`w-2 h-2 rounded-full ${colors.dot}`} />
-                      <span className="text-xs font-bold text-text">{sb.status}</span>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center gap-1.5 truncate">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${colors.dot}`} />
+                      <span className="text-[10px] sm:text-xs font-bold text-text truncate">{sb.status}</span>
                     </div>
-                    <span className="text-xs font-mono font-bold text-text-muted">{sb.percentage}%</span>
+                    <span className="text-[10px] sm:text-xs font-mono font-bold text-text-muted shrink-0">{sb.percentage}%</span>
                   </div>
-                  <p className="text-[11px] text-text-muted leading-tight mb-3">{humanLabel}</p>
+                  <p className="text-[10px] sm:text-[11px] text-text-muted leading-tight mb-2 truncate">{humanLabel}</p>
                 </div>
                 <div>
-                  <span className="text-2xl font-bold text-text">{sb.count}</span>
-                  <div className="w-full bg-surface rounded-full h-1.5 mt-2 overflow-hidden border border-border/40">
+                  <span className="text-lg sm:text-xl font-bold text-text">{sb.count}</span>
+                  <div className="w-full bg-surface rounded-full h-1.5 mt-1.5 overflow-hidden border border-border/40">
                     <div
                       className={`h-full rounded-full ${colors.dot}`}
                       style={{ width: `${sb.percentage}%` }}

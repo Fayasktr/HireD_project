@@ -13,6 +13,7 @@ export const ROUTES = {
   BOOK_DRIVER: '/book-driver',
   MY_REQUESTS: '/requests',
   VEHICLES: '/vehicles',
+  INVOICES: '/invoices',
   TRIP_HISTORY: '/trip-history',
   NOT_FOUND: '/404',
 } as const;

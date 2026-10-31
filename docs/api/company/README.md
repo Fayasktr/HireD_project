@@ -1,0 +1,19 @@
+# B2B Corporate Client Portal API Suite - Navigation Hub & Master Architecture
+
+This directory houses the comprehensive API specifications for the **HireD B2B Corporate Client Portal**.
+
+## Domain Architecture & Sub-Modules
+
+| Subdomain Guide | Tag | Endpoints | Focus Areas |
+| :--- | :--- | :--- | :--- |
+| [**Authentication & Passkeys API**](./auth.md) | `B2B Company - Authentication` | 14 | Manages corporate client authentication, WebAuthn biometric passkey registration... |
+| [**Freight Orders & On-Demand Drivers API**](./freight-orders.md) | `B2B Company - Freight Orders` | 15 | Empowers corporate fleet dispatchers to book commercial drivers, track multi-sto... |
+| [**Fleet Inventory & Vehicle Management API**](./fleet-vehicles.md) | `B2B Company - Fleet Vehicles` | 4 | Coordinates corporate vehicle registration, capacity attributes (payload weight,... |
+| [**Executive Dashboard & Analytics API**](./dashboard-analytics.md) | `B2B Company - Dashboard & Analytics` | 3 | Provides operational spend summaries, active fleet utilization rates, delivery S... |
+| [**Commercial Invoices & Statements API**](./statements.md) | `B2B Company - Statements` | 2 | Enables enterprise clients to review dual-verified monthly freight statements, i... |
+
+## Global Architectural Invariants
+
+1. **Multi-Tenant Data Isolation:** Every query explicitly scopes data access by the authenticated company's cryptographic JWT claim (`companyId`). IDOR attacks are fail-closed.
+2. **WebAuthn Biometric Security:** Biometric passkey registration follows FIDO2 challenge-response standards with server-side attestation verification.
+3. **Audited Invoicing Invariant:** Corporate invoices become visible only after two separate platform administrators have reviewed and dual-signed the billing statement.

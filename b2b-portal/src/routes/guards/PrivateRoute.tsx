@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { isSessionExpirationActive } from '../../services/sessionExpirationManager';
+import { isAccountSuspensionActive } from '../../services/accountSuspensionManager';
 import { PageLoader } from '../../components/common/PageLoader';
 import { ROUTES } from '../paths';
 import type { PrivateRouteProps } from '../types';
@@ -25,14 +26,20 @@ export const PrivateRoute: React.FC<PrivateRouteProps> = ({
   const accessToken = useAuthStore((state) => state.accessToken);
   const user = useAuthStore((state) => state.user);
   const sessionExpiredWarning = useAuthStore((state) => state.sessionExpiredWarning);
+  const accountSuspended = useAuthStore((state) => state.accountSuspended);
 
   if (status === 'checking') {
     return <PageLoader />;
   }
 
-  // If a session expiration warning is currently active (the ~2-second countdown),
+  // If a session expiration or account suspension warning is currently active,
   // hold the view inertly so the user sees the warning banner before being redirected to login.
-  if (sessionExpiredWarning || isSessionExpirationActive()) {
+  if (
+    sessionExpiredWarning ||
+    accountSuspended ||
+    isSessionExpirationActive() ||
+    isAccountSuspensionActive()
+  ) {
     return (
       <div
         data-testid="session-expiring-inert"

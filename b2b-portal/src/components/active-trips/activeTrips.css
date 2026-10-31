@@ -549,6 +549,68 @@
   font-weight: 700;
 }
 
+.trip-notes-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.trip-notes-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+  max-width: 190px;
+}
+
+.trip-amount-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background-color: #ECFDF5;
+  color: #065F46;
+  border: 1px solid #A7F3D0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.driver-phone-container {
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+}
+
+.driver-phone-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6F2794;
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.driver-phone-link:hover {
+  color: #551c72;
+  text-decoration: underline;
+}
+
+.driver-phone-icon {
+  color: #6F2794;
+  flex-shrink: 0;
+}
+
 .trip-status-pill {
   display: inline-flex;
   align-items: center;
@@ -1218,87 +1280,396 @@
   flex-shrink: 0;
 }
 
-/* Scaled Mobile Typography & 2-Row Toolbar for Active Trips */
+/* ============================================================
+   RESPONSIVE MOBILE VIEWPORTS (<= 640px)
+   ============================================================ */
 @media (max-width: 640px) {
-  /* Two-row toolbar: Row 1 = Search + Filter, Row 2 = Book a Driver */
+  /* 1. Filter & Control Toolbar: Row 1 = Search (wide) + Filter (icon), Row 2 = Book a Driver */
   .active-trips-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    padding: 10px;
-    width: 100%;
-    box-sizing: border-box;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 10px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
   }
 
   .active-trips-toolbar-main-row {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
   }
 
   .active-trips-toolbar .toolbar-search-box {
-    flex: 1 1 auto;
-    min-width: 0;
-    height: 38px;
-    box-sizing: border-box;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    height: 38px !important;
+    padding: 0 10px 0 32px !important;
+    box-sizing: border-box !important;
+  }
+
+  .toolbar-search-input {
+    font-size: 12px !important;
   }
 
   .toolbar-filter-btn {
-    flex: 0 0 auto;
-    height: 38px;
-    padding: 0 12px;
-    font-size: 12px;
-    box-sizing: border-box;
-    white-space: nowrap;
+    flex: 0 0 auto !important;
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 8px !important;
+    position: relative !important;
+    box-sizing: border-box !important;
+  }
+
+  .toolbar-filter-btn-text {
+    display: none !important;
+  }
+
+  .toolbar-filter-badge {
+    position: absolute !important;
+    top: -3px !important;
+    right: -3px !important;
+    width: 16px !important;
+    height: 16px !important;
+    font-size: 9.5px !important;
+    border-radius: 50% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
 
   .btn-book-driver-primary {
-    width: 100%;
-    height: 40px;
-    justify-content: center;
-    padding: 0 14px;
-    font-size: 13px !important;
-    box-sizing: border-box;
-    white-space: nowrap;
+    width: 100% !important;
+    height: 38px !important;
+    justify-content: center !important;
+    padding: 0 14px !important;
+    font-size: 12.5px !important;
+    box-sizing: border-box !important;
+    white-space: nowrap !important;
+    border-radius: 8px !important;
   }
 
   .active-trips-list-count {
     font-size: 14px !important;
+    margin-bottom: 6px !important;
+  }
+
+  /* 2. Compact Active Trip Card */
+  .active-trips-card-stack {
+    gap: 8px !important;
   }
 
   .active-trip-card {
-    padding: 12px 14px !important;
+    padding: 10px 12px !important;
     border-radius: 12px !important;
+    gap: 8px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+    overflow: hidden !important;
   }
 
-  .active-trip-header-code {
-    font-size: 12.5px !important;
+  /* Header Row: Trip Code, Status Badge, and Compact ETA */
+  .trip-card-top-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
   }
 
-  .active-trip-driver-name {
-    font-size: 12.5px !important;
+  .trip-card-tags {
+    display: flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    flex-wrap: wrap !important;
+    min-width: 0 !important;
   }
 
-  .active-trip-address {
-    font-size: 11.5px !important;
-  }
-
-  .active-trip-subtext {
+  .trip-id-pill {
     font-size: 11px !important;
+    padding: 2px 6px !important;
+    border-radius: 5px !important;
+    line-height: 1.2 !important;
   }
 
-  .btn-book-driver-primary {
-    font-size: 12px !important;
-    padding: 8px 12px !important;
+  /* Remove unnecessary/redundant long trip type pills on mobile */
+  .trip-type-pill {
+    display: none !important;
+  }
+
+  .trip-status-pill {
+    font-size: 9.5px !important;
+    padding: 2px 7px !important;
+    gap: 4px !important;
+    line-height: 1.2 !important;
+  }
+
+  .trip-card-eta {
+    flex-shrink: 0 !important;
+    text-align: right !important;
   }
 
   .trip-eta-main {
-    font-size: 13.5px !important;
+    font-size: 12.5px !important;
+    line-height: 1.2 !important;
   }
 
   .trip-eta-sub {
+    font-size: 9.5px !important;
+    line-height: 1.1 !important;
+  }
+
+  /* 3. Responsive Stepper Progress */
+  .trip-card-stepper {
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    padding: 6px 0 !important;
+    gap: 0 !important;
+    width: 100% !important;
+  }
+
+  .stepper-node {
+    min-width: 0 !important;
+    flex: 1 1 0 !important;
+    max-width: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    padding: 0 1px !important;
+    z-index: 2 !important;
+  }
+
+  .stepper-circle {
+    width: 22px !important;
+    height: 22px !important;
+    font-size: 10px !important;
+    margin-bottom: 4px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .stepper-circle svg {
+    width: 11px !important;
+    height: 11px !important;
+  }
+
+  .stepper-text {
+    margin-top: 0 !important;
+    width: 100% !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+  }
+
+  .stepper-time {
+    font-size: 9.5px !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    color: #1E293B !important;
+    white-space: normal !important;
+    text-align: center !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: normal !important;
+  }
+
+  .stepper-time.current-time {
+    color: #6F2794 !important;
+    font-weight: 800 !important;
+  }
+
+  /* Subtext removed on mobile per specification */
+  .stepper-label {
+    display: none !important;
+  }
+
+  .stepper-line-connector {
+    flex: 0 1 18px !important;
+    min-width: 6px !important;
+    height: 2px !important;
+    margin: 10px 1px 0 1px !important;
+    position: relative !important;
+    top: 0 !important;
+    z-index: 1 !important;
+  }
+
+  /* 4. Vehicle Specs Row */
+  .trip-card-vehicle-row {
+    gap: 6px !important;
+    font-size: 11px !important;
+    padding: 3px 0 !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+  }
+
+  .trip-card-vehicle-row svg {
+    width: 13px !important;
+    height: 13px !important;
+  }
+
+  .vehicle-model {
+    font-size: 11.5px !important;
+  }
+
+  .vehicle-plate {
+    font-size: 9.5px !important;
+    padding: 1px 5px !important;
+    border-radius: 4px !important;
+  }
+
+  /* Remove redundant 3rd vehicle badge on mobile */
+  .vehicle-badge {
+    display: none !important;
+  }
+
+  /* 5. Route Pickup & Destination Row: Stack vertically on mobile to prevent squeezing */
+  .trip-card-route-row {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    padding: 8px 0 !important;
+  }
+
+  .route-arrow {
+    display: none !important;
+  }
+
+  .route-location-block {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .route-pin-icon {
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 18px !important;
+    margin-top: 1px !important;
+  }
+
+  .route-pin-icon svg {
+    width: 10px !important;
+    height: 10px !important;
+  }
+
+  /* Remove unnecessary uppercase labels ("PICKUP LOCATION" / "DESTINATION") */
+  .route-location-type {
+    display: none !important;
+  }
+
+  .route-location-title {
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.25 !important;
+    color: #0F172A !important;
+  }
+
+  .route-location-sub {
+    font-size: 10px !important;
+    color: #64748B !important;
+    line-height: 1.2 !important;
+  }
+
+  /* 6. Driver Profile & Action Row */
+  .trip-card-driver-row {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding-top: 4px !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .driver-profile {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+  }
+
+  .driver-avatar-img {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+  }
+
+  .driver-name-row {
+    gap: 4px !important;
+  }
+
+  .driver-name {
+    font-size: 11.5px !important;
+  }
+
+  .driver-rating {
+    font-size: 10.5px !important;
+    gap: 1.5px !important;
+  }
+
+  .driver-rating svg {
+    width: 10px !important;
+    height: 10px !important;
+  }
+
+  .driver-details {
+    font-size: 9.5px !important;
+    color: #64748B !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 150px !important;
+  }
+
+  .driver-actions {
+    flex-shrink: 0 !important;
+  }
+
+  .btn-driver-action {
+    padding: 5px 9px !important;
+    font-size: 11px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    border-radius: 6px !important;
+    gap: 4px !important;
+  }
+
+  .btn-driver-action svg {
+    width: 11px !important;
+    height: 11px !important;
+  }
+}
+
+@media (max-width: 360px) {
+  .driver-details {
+    max-width: 115px !important;
+  }
+
+  .stepper-label {
+    display: none !important;
+  }
+
+  .stepper-time {
+    font-size: 8.5px !important;
+  }
+
+  .stepper-line-connector {
+    flex: 0 1 10px !important;
+    min-width: 4px !important;
+    margin: 10px 1px 0 1px !important;
+  }
+
+  .trip-id-pill {
     font-size: 10.5px !important;
   }
 }

@@ -40,27 +40,27 @@ export const B2BMetricsCards: React.FC<B2BMetricsCardsProps> = ({
   ]
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+    <div className="grid grid-cols-2 min-[527px]:grid-cols-3 gap-2 sm:gap-2.5">
       {cards.map((card, idx) => {
         const Icon = card.icon
         return (
           <div
             key={idx}
-            className="bg-surface rounded-2xl p-5 border border-border shadow-2xs transition-all hover:shadow-xs"
+            className="bg-surface rounded-xl p-2.5 sm:p-3.5 border border-border shadow-2xs transition-all hover:shadow-xs"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-text-muted">
                 {card.label}
               </span>
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${card.iconBg}`}>
-                <Icon className="w-5 h-5" />
+              <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center ${card.iconBg}`}>
+                <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
-            <div className="mt-3">
-              <span className="text-2xl font-bold tracking-tight text-text">
+            <div className="mt-2 sm:mt-2.5">
+              <span className="text-lg sm:text-xl font-bold tracking-tight text-text">
                 {isLoading ? '...' : card.value}
               </span>
-              <p className="text-xs text-text-muted mt-1">{card.subtitle}</p>
+              <p className="text-[10px] sm:text-xs text-text-muted mt-0.5 truncate">{card.subtitle}</p>
             </div>
           </div>
         )

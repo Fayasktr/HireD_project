@@ -141,15 +141,6 @@ class TripConcernCard extends StatelessWidget {
               value: remark,
             ),
           ],
-          if (concern.location != null) ...[
-            const SizedBox(height: AppDimensions.space12),
-            _DetailRow(
-              label: TripsStrings.concernLocationLabelTitle,
-              value:
-                  '${concern.location!.latitude.toStringAsFixed(4)}, '
-                  '${concern.location!.longitude.toStringAsFixed(4)}',
-            ),
-          ],
         ],
       ),
     );

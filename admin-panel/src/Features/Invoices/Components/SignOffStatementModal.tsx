@@ -77,8 +77,13 @@ export function SignOffStatementModal({ isOpen, onClose, statement }: SignOffSta
             <span className="font-medium text-text">{statement.tripsCount} trips</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-text-muted">Consolidated Amount:</span>
-            <span className="font-bold text-text">₹{statement.totalTripAmount.toLocaleString('en-IN')}</span>
+            <span className="text-text-muted">Total Bill Amount:</span>
+            <span className="font-bold text-text">
+              ₹{(
+                Number(statement.totalTripAmount || 0) +
+                Number(statement.submittedExpenses ?? statement.totalExpenses ?? 0)
+              ).toLocaleString('en-IN')}
+            </span>
           </div>
         </div>
 

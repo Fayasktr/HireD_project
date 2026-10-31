@@ -411,6 +411,10 @@ describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () =
     ] }), createSampleTrip({ id: 'trip2', code: 'TRIP2' })]);
     const draft = await service.generateStatementDraft(null, { companyId: testCompanyId, month: testMonth });
     expect(draft.totalExpenses).toBe(8.25);
+    expect(draft.submittedExpenses).toBe(3);
+    expect(draft.lineItems[0].submittedExpenses).toBe(3);
+    const listing = await service.listStatements({ page: 1, limit: 20 });
+    expect(listing.statements[0].submittedExpenses).toBe(3);
     expect(draft.lineItems[0].expenses).toHaveLength(3);
     expect(draft.drivers).toHaveLength(1);
     expect(draft.drivers[0].tripsCount).toBe(2);

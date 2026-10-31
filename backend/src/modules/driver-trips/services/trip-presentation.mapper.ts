@@ -47,6 +47,7 @@ export class TripPresentationMapper {
       startedAt: record.startedAt?.toISOString() ?? null,
       completedAt: record.completedAt?.toISOString() ?? null,
       walletCreditAmount: record.walletCreditAmount === null ? null : Number(record.walletCreditAmount),
+      hasCloseSelfie: Boolean(record.closeSelfiePath),
     };
   }
 

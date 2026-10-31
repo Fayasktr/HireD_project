@@ -13,13 +13,17 @@ export class AppApiError extends Error {
   code: string;
   details: ApiValidationErrorDetail[] | null;
   fieldErrors: Record<string, string>;
+  rawDetails?: unknown;
+  reason?: string;
 
   constructor(
     message: string,
     statusCode: number = 400,
     code: string = 'API_ERROR',
     details: ApiValidationErrorDetail[] | null = null,
-    fieldErrors: Record<string, string> = {}
+    fieldErrors: Record<string, string> = {},
+    rawDetails?: unknown,
+    reason?: string
   ) {
     super(message);
     this.name = 'AppApiError';
@@ -27,6 +31,8 @@ export class AppApiError extends Error {
     this.code = code;
     this.details = details;
     this.fieldErrors = fieldErrors;
+    this.rawDetails = rawDetails;
+    this.reason = reason;
 
     // Automatically build fieldErrors map if details array was supplied
     if (details && details.length > 0 && Object.keys(fieldErrors).length === 0) {

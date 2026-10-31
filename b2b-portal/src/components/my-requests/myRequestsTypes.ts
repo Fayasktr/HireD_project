@@ -99,4 +99,18 @@ export interface TransportationRequestItem {
   createdOn: string;
   businessPurpose: string;
   rawApiData?: any;
+  tripAmount?: number;
+  totalExpenses?: number;
+  totalAmount?: number;
+  expenses?: Array<{
+    id?: string;
+    type?: string;
+    amount: number | string;
+    description?: string | null;
+    status?: string;
+    approvedAmount?: number | null;
+    rejectionReason?: string | null;
+    reviewedAt?: string | null;
+    createdAt?: string;
+  }>;
 }

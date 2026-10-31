@@ -9,6 +9,7 @@ import {
   Layers,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { Select } from '@/Components/Ui/Select'
 import {
   STATUS_FILTER_OPTIONS,
   ZONE_FILTER_OPTIONS,
@@ -80,7 +81,7 @@ const DriverOnboardingFilterDrawerContent: React.FC<DriverOnboardingFilterDrawer
       />
 
       {/* Slide-over Panel */}
-      <div className="fixed inset-y-0 right-0 w-[58vw] max-w-[60vw] sm:w-[42vw] sm:max-w-[45vw] flex">
+      <div className="fixed inset-y-0 right-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] flex">
         <div className="w-full bg-white border-l border-slate-200 shadow-2xl flex flex-col animate-in slide-in-from-right duration-250">
           {/* Drawer Header */}
           <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
@@ -118,26 +119,14 @@ const DriverOnboardingFilterDrawerContent: React.FC<DriverOnboardingFilterDrawer
                 Application Status
               </label>
 
-              <div className="relative">
-                <select
-                  id="filter-status-select"
-                  aria-label="Application Status"
-                  value={draftStatus}
-                  onChange={(e) => setDraftStatus(e.target.value)}
-                  className="w-full h-10.5 px-3.5 pr-8 bg-surface border border-border rounded-xl text-xs font-medium text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer appearance-none"
-                >
-                  {STATUS_FILTER_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </div>
-              </div>
+              <Select
+                id="filter-status-select"
+                value={draftStatus}
+                onChange={(val) => setDraftStatus(val)}
+                options={STATUS_FILTER_OPTIONS}
+                placeholder="Select Application Status"
+                size="md"
+              />
 
               {/* Status helper text based on selection */}
               <p className="text-[11px] text-slate-500">
@@ -155,26 +144,14 @@ const DriverOnboardingFilterDrawerContent: React.FC<DriverOnboardingFilterDrawer
                 Preferred Zone
               </label>
 
-              <div className="relative">
-                <select
-                  id="filter-zone-select"
-                  aria-label="Preferred Zone"
-                  value={draftZone}
-                  onChange={(e) => setDraftZone(e.target.value)}
-                  className="w-full h-10.5 px-3.5 pr-8 bg-surface border border-border rounded-xl text-xs font-medium text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer appearance-none"
-                >
-                  {ZONE_FILTER_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </div>
-              </div>
+              <Select
+                id="filter-zone-select"
+                value={draftZone}
+                onChange={(val) => setDraftZone(val)}
+                options={ZONE_FILTER_OPTIONS}
+                placeholder="Select Preferred Zone"
+                size="md"
+              />
 
               <p className="text-[11px] text-slate-500">
                 {ZONE_FILTER_OPTIONS.find((opt) => opt.value === draftZone)?.description}

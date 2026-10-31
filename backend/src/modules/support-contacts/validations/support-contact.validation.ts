@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { phoneSchema } from '../../../shared/validation/phone.js';
 
-const e164PhoneSchema = z.string().trim().regex(/^\+[1-9]\d{6,14}$/, 'Phone numbers must use E.164 format');
+const e164PhoneSchema = phoneSchema;
 
 export const supportContactSchema = z.object({
   phone: e164PhoneSchema,

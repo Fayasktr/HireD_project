@@ -90,36 +90,27 @@ export const TripHistoryView: React.FC = () => {
     <div className="th-page">
       {/* 1. Header Bar with Actions */}
       <div className="th-header-row">
-        <div className="th-title-group">
-          <div className="th-title-line">
-            <h1 className="th-main-title">Trip History &amp; Audit Archive</h1>
-            <span className="th-journey-pill">
-              <span className="th-journey-dot" />
-              <span>{stats.tripCount} Closed Journeys</span>
-            </span>
-          </div>
-          <p className="th-subtitle">
-            Search, reconcile, and download itemized trip sheets and verified OTP closure records.
-          </p>
-        </div>
-
         <div className="th-header-actions">
           <button
             type="button"
             className="th-btn-export"
             onClick={handleExportCsv}
+            title="Export History (CSV)"
+            aria-label="Export History (CSV)"
           >
-            <Download size={14} />
-            <span>Export History (CSV)</span>
+            <Download size={13} />
+            <span>Export (CSV)</span>
           </button>
 
           <button
             type="button"
             className="th-btn-book"
             onClick={() => navigate(ROUTES.BOOK_DRIVER)}
+            title="Book a Driver"
+            aria-label="Book a Driver"
           >
-            <Plus size={15} />
-            <span>+ Book a Driver</span>
+            <Plus size={14} />
+            <span>Book a Driver</span>
           </button>
         </div>
       </div>

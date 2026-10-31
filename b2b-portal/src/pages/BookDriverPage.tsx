@@ -44,6 +44,8 @@ import {
 } from '../components/booking/bookingTypes';
 import { BookingSummarySidebar } from '../components/booking/BookingSummarySidebar';
 import { BookingSuccessModal } from '../components/booking/BookingSuccessModal';
+import { EmptyFleetState } from '../components/booking/EmptyFleetState';
+import { AddVehicleModal } from '../components/dashboard/AddVehicleModal';
 
 // Stylesheets
 import '../components/dashboard/dashboard.css';
@@ -148,10 +150,18 @@ export const BookDriverPage: React.FC = () => {
     },
     enabled: Boolean(accessToken),
     retry: 1,
-    staleTime: 30 * 1000,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
-  const vehicles: CompanyVehicle[] = vehiclesQuery.data || [];
+  const vehicles: CompanyVehicle[] = React.useMemo(() => vehiclesQuery.data || [], [vehiclesQuery.data]);
+  const isFleetLoading = vehiclesQuery.isLoading || (vehiclesQuery.isFetching && vehicles.length === 0);
+  const hasNoVehicles = !isFleetLoading && !editRequestId && vehicles.length === 0;
+
+  // 3. Selected Fleet Vehicle State: automatically defaults to the sole vehicle if only 1 exists
+  const [vehicleId, setVehicleId] = useState('');
+  const effectiveVehicleId = vehicleId || (vehicles.length === 1 ? vehicles[0].id : '');
+  const [isAddVehicleModalOpen, setIsAddVehicleModalOpen] = useState(false);
 
   const companyName = resolveCompanyName(company?.companyName || user?.companyName);
   const userRole = user?.role || 'Transport Admin';
@@ -172,9 +182,7 @@ export const BookDriverPage: React.FC = () => {
   // 2. Special Notes & Trip Instructions State
   const [tripNotes, setTripNotes] = useState('');
 
-  // 3. Selected Fleet Vehicle State
-  const [vehicleId, setVehicleId] = useState('');
-  const selectedVehicle = vehicles.find((v) => v.id === vehicleId) || null;
+  const selectedVehicle = vehicles.find((v) => v.id === effectiveVehicleId) || null;
   const selectedVehicleName = selectedVehicle
     ? `${selectedVehicle.makeAndModel} (${selectedVehicle.registrationNumber})`
     : '';
@@ -454,7 +462,7 @@ export const BookDriverPage: React.FC = () => {
         eta: etaMinutes,
         date: pickupDate.trim(),
         time: pickupTime.trim(),
-        vehicleId,
+        vehicleId: effectiveVehicleId,
         vehicleType: selectedVehicle?.vehicleType,
         automatic: selectedVehicle?.transmission === 'automatic',
         isElectric: selectedVehicle?.fuelType === 'electric',
@@ -518,7 +526,7 @@ export const BookDriverPage: React.FC = () => {
     }
 
     // 5. Select Vehicle mandatory & availability validation
-    if (!vehicleId) {
+    if (!effectiveVehicleId) {
       newErrors.vehicleId = 'Please select a vehicle from your company fleet.';
     } else if (selectedVehicle) {
       const todayStr = getTodayLocalDateStr();
@@ -555,6 +563,8 @@ export const BookDriverPage: React.FC = () => {
       navigate(ROUTES.ACTIVE_TRIPS);
     } else if (tab === 'history' || tab === 'trip-history') {
       navigate(ROUTES.TRIP_HISTORY);
+    } else if (tab === 'invoices') {
+      navigate(ROUTES.INVOICES);
     } else {
       navigate(ROUTES.DASHBOARD);
     }
@@ -587,7 +597,7 @@ export const BookDriverPage: React.FC = () => {
         eta: etaMinutes,
         date: pickupDate.trim(),
         time: pickupTime.trim(),
-        vehicleId,
+        vehicleId: effectiveVehicleId,
         draft: false,
         ...(tripNotes && tripNotes.trim().length > 0
           ? { note: tripNotes.trim() }
@@ -723,151 +733,160 @@ export const BookDriverPage: React.FC = () => {
 
         {/* Booking Page Body */}
         <main className="booking-page-container">
-          {/* Main 2-Column Booking Content */}
-          <div className="booking-main-grid">
-            {/* Left Column: Multi-step Form Blocks */}
-            <div className="booking-form-stack">
-              {/* Editing Request Banner */}
-              {editRequestId && editingRequest && (
-                <div className="p-3.5 bg-primary/5 border border-primary/20 rounded-2xl flex items-center justify-between gap-3 shadow-xs">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">
-                        Editing Trip Request #{editingRequest.code}
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Status: <span className="font-semibold text-amber-700">{editingRequest.status}</span> • Modify your route, schedule, or vehicle and save changes.
-                      </p>
+          {isFleetLoading ? (
+            <div className="flex flex-col items-center justify-center min-h-[400px] gap-3">
+              <div className="w-9 h-9 border-3 border-primary/20 border-t-primary rounded-full animate-spin" />
+              <p className="text-xs font-semibold text-slate-500">Checking fleet readiness...</p>
+            </div>
+          ) : hasNoVehicles ? (
+            <EmptyFleetState onAddVehicle={() => setIsAddVehicleModalOpen(true)} />
+          ) : (
+            /* Main 2-Column Booking Content */
+            <div className="booking-main-grid">
+              {/* Left Column: Multi-step Form Blocks */}
+              <div className="booking-form-stack">
+                {/* Editing Request Banner */}
+                {editRequestId && editingRequest && (
+                  <div className="p-3.5 bg-primary/5 border border-primary/20 rounded-2xl flex items-center justify-between gap-3 shadow-xs">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">
+                          Editing Trip Request #{editingRequest.code}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Status: <span className="font-semibold text-amber-700">{editingRequest.status}</span> • Modify your route, schedule, or vehicle and save changes.
+                        </p>
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchParams({});
+                        resetForm();
+                      }}
+                      className="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition cursor-pointer shadow-2xs"
+                    >
+                      Cancel Edit
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchParams({});
-                      resetForm();
-                    }}
-                    className="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition cursor-pointer shadow-2xs"
-                  >
-                    Cancel Edit
-                  </button>
-                </div>
-              )}
+                )}
 
-              {/* Block 1: Booking Transit Mode, Route, Schedule & Vehicle Allocation with Drafts popover */}
-              <BookingTransitModeSection
-                transitMode={transitMode}
-                onSelectTransitMode={setTransitMode}
+                {/* Block 1: Booking Transit Mode, Route, Schedule & Vehicle Allocation with Drafts popover */}
+                <BookingTransitModeSection
+                  transitMode={transitMode}
+                  onSelectTransitMode={setTransitMode}
+                  pickupLocation={pickupLocation}
+                  onPickupLocationChange={(val) => {
+                    setPickupLocation(val);
+                    if (errors.pickupLocation) {
+                      setErrors((prev) => ({ ...prev, pickupLocation: undefined }));
+                    }
+                  }}
+                  pickupCoords={pickupCoords}
+                  onPickupCoordsChange={setPickupCoords}
+                  destinationLocation={destinationLocation}
+                  onDestinationLocationChange={(val) => {
+                    setDestinationLocation(val);
+                    if (errors.destinationLocation) {
+                      setErrors((prev) => ({ ...prev, destinationLocation: undefined }));
+                    }
+                  }}
+                  destinationCoords={destinationCoords}
+                  onDestinationCoordsChange={setDestinationCoords}
+                  pickupDate={pickupDate}
+                  onPickupDateChange={(val) => {
+                    setPickupDate(val);
+                    if (val) {
+                      const todayStr = getTodayLocalDateStr();
+                      if (val < todayStr) {
+                        setErrors((prev) => ({
+                          ...prev,
+                          pickupDate: 'Reporting date must be today or a future date.',
+                        }));
+                        return;
+                      }
+                      if (pickupTime) {
+                        const timeErr = validateReportingSchedule(val, pickupTime);
+                        setErrors((prev) => ({
+                          ...prev,
+                          pickupDate: undefined,
+                          pickupTime: timeErr,
+                        }));
+                        return;
+                      }
+                    }
+                    setErrors((prev) => ({ ...prev, pickupDate: undefined }));
+                  }}
+                  pickupTime={pickupTime}
+                  onPickupTimeChange={(val) => {
+                    setPickupTime(val);
+                    if (val && pickupDate) {
+                      const timeErr = validateReportingSchedule(pickupDate, val);
+                      setErrors((prev) => ({ ...prev, pickupTime: timeErr }));
+                    } else {
+                      setErrors((prev) => ({ ...prev, pickupTime: undefined }));
+                    }
+                  }}
+                  vehicles={vehicles}
+                  selectedVehicleId={effectiveVehicleId}
+                  onSelectVehicle={(vehId) => {
+                    setVehicleId(vehId);
+                    if (errors.vehicleId) {
+                      setErrors((prev) => ({ ...prev, vehicleId: undefined }));
+                    }
+                  }}
+                  isLoadingVehicles={isFleetLoading}
+                  onAddVehicle={() => setIsAddVehicleModalOpen(true)}
+                  errors={{
+                    pickupLocation: errors.pickupLocation,
+                    destinationLocation: errors.destinationLocation,
+                    pickupDate: errors.pickupDate,
+                    pickupTime: errors.pickupTime,
+                    selectedVehicle: errors.vehicleId,
+                  }}
+                  drafts={drafts}
+                  isLoadingDrafts={draftsQuery.isLoading}
+                  onSelectDraft={handleSelectDraft}
+                  onDeleteDraft={handleDeleteDraft}
+                  onRefreshDrafts={() => draftsQuery.refetch()}
+                  activeDraftId={activeDraftId}
+                  isDraftHighlighted={isDraftHighlighted}
+                />
+
+                {/* Block 2: Special Notes & Trip Instructions */}
+                <TripSpecialNotesSection
+                  notes={tripNotes}
+                  onNotesChange={(val) => {
+                    setTripNotes(val);
+                    const notesError = validateSpecialNotes(val);
+                    setErrors((prev) => ({ ...prev, tripNotes: notesError }));
+                  }}
+                  error={errors.tripNotes}
+                />
+              </div>
+
+              {/* Right Column: Sticky Summary & Guarantees */}
+              <BookingSummarySidebar
+                vehicleName={selectedVehicleName}
+                vehicleCategory={vehicleCategory}
+                transmission={transmission}
+                fuelType={fuelType}
+                selectedVehicle={selectedVehicle}
+                tripNotes={tripNotes}
+                reportingDate={pickupDate}
+                reportingTime={pickupTime}
                 pickupLocation={pickupLocation}
-                onPickupLocationChange={(val) => {
-                  setPickupLocation(val);
-                  if (errors.pickupLocation) {
-                    setErrors((prev) => ({ ...prev, pickupLocation: undefined }));
-                  }
-                }}
                 pickupCoords={pickupCoords}
-                onPickupCoordsChange={setPickupCoords}
                 destinationLocation={destinationLocation}
-                onDestinationLocationChange={(val) => {
-                  setDestinationLocation(val);
-                  if (errors.destinationLocation) {
-                    setErrors((prev) => ({ ...prev, destinationLocation: undefined }));
-                  }
-                }}
                 destinationCoords={destinationCoords}
-                onDestinationCoordsChange={setDestinationCoords}
-                pickupDate={pickupDate}
-                onPickupDateChange={(val) => {
-                  setPickupDate(val);
-                  if (val) {
-                    const todayStr = getTodayLocalDateStr();
-                    if (val < todayStr) {
-                      setErrors((prev) => ({
-                        ...prev,
-                        pickupDate: 'Reporting date must be today or a future date.',
-                      }));
-                      return;
-                    }
-                    if (pickupTime) {
-                      const timeErr = validateReportingSchedule(val, pickupTime);
-                      setErrors((prev) => ({
-                        ...prev,
-                        pickupDate: undefined,
-                        pickupTime: timeErr,
-                      }));
-                      return;
-                    }
-                  }
-                  setErrors((prev) => ({ ...prev, pickupDate: undefined }));
-                }}
-                pickupTime={pickupTime}
-                onPickupTimeChange={(val) => {
-                  setPickupTime(val);
-                  if (val && pickupDate) {
-                    const timeErr = validateReportingSchedule(pickupDate, val);
-                    setErrors((prev) => ({ ...prev, pickupTime: timeErr }));
-                  } else {
-                    setErrors((prev) => ({ ...prev, pickupTime: undefined }));
-                  }
-                }}
-                vehicles={vehicles}
-                selectedVehicleId={vehicleId}
-                onSelectVehicle={(vehId) => {
-                  setVehicleId(vehId);
-                  if (errors.vehicleId) {
-                    setErrors((prev) => ({ ...prev, vehicleId: undefined }));
-                  }
-                }}
-                isLoadingVehicles={vehiclesQuery.isLoading}
-                onAddVehicle={() => navigate(ROUTES.VEHICLES)}
-                errors={{
-                  pickupLocation: errors.pickupLocation,
-                  destinationLocation: errors.destinationLocation,
-                  pickupDate: errors.pickupDate,
-                  pickupTime: errors.pickupTime,
-                  selectedVehicle: errors.vehicleId,
-                }}
-                drafts={drafts}
-                isLoadingDrafts={draftsQuery.isLoading}
-                onSelectDraft={handleSelectDraft}
-                onDeleteDraft={handleDeleteDraft}
-                onRefreshDrafts={() => draftsQuery.refetch()}
-                activeDraftId={activeDraftId}
-                isDraftHighlighted={isDraftHighlighted}
-              />
-
-              {/* Block 2: Special Notes & Trip Instructions */}
-              <TripSpecialNotesSection
-                notes={tripNotes}
-                onNotesChange={(val) => {
-                  setTripNotes(val);
-                  const notesError = validateSpecialNotes(val);
-                  setErrors((prev) => ({ ...prev, tripNotes: notesError }));
-                }}
-                error={errors.tripNotes}
+                isSubmitting={isSubmitting}
+                onSubmit={handleSubmitBooking}
+                onSaveDraft={handleSaveDraft}
+                submitButtonText={editRequestId ? 'Update Trip Request' : undefined}
               />
             </div>
-
-            {/* Right Column: Sticky Summary & Guarantees */}
-            <BookingSummarySidebar
-              vehicleName={selectedVehicleName}
-              vehicleCategory={vehicleCategory}
-              transmission={transmission}
-              fuelType={fuelType}
-              selectedVehicle={selectedVehicle}
-              tripNotes={tripNotes}
-              reportingDate={pickupDate}
-              reportingTime={pickupTime}
-              pickupLocation={pickupLocation}
-              pickupCoords={pickupCoords}
-              destinationLocation={destinationLocation}
-              destinationCoords={destinationCoords}
-              isSubmitting={isSubmitting}
-              onSubmit={handleSubmitBooking}
-              onSaveDraft={handleSaveDraft}
-              submitButtonText={editRequestId ? 'Update Trip Request' : undefined}
-            />
-          </div>
+          )}
         </main>
       </div>
 
@@ -895,6 +914,17 @@ export const BookDriverPage: React.FC = () => {
           resetForm();
           navigate(ROUTES.MY_REQUESTS);
         }}
+      />
+
+      {/* In-place Vehicle Registration Modal */}
+      <AddVehicleModal
+        isOpen={isAddVehicleModalOpen}
+        onClose={() => setIsAddVehicleModalOpen(false)}
+        onSave={(newVeh: CompanyVehicle) => {
+          setVehicleId(newVeh.id);
+          setIsAddVehicleModalOpen(false);
+        }}
+        existingVehicles={vehicles}
       />
     </div>
   );

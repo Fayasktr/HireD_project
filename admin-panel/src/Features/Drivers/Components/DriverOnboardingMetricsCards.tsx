@@ -56,7 +56,7 @@ export const DriverOnboardingMetricsCards: React.FC<DriverOnboardingMetricsCards
   }
 
   return (
-    <div className="grid grid-cols-3 gap-2 sm:gap-3">
+    <div className="grid grid-cols-2 min-[527px]:grid-cols-3 gap-2 sm:gap-2.5">
       {cards.map((card) => {
         const Icon = card.icon
         const style = colorStyles[card.color]
@@ -64,18 +64,18 @@ export const DriverOnboardingMetricsCards: React.FC<DriverOnboardingMetricsCards
         return (
           <div
             key={card.id}
-            className="p-2 sm:p-3.5 rounded-xl bg-surface border border-border shadow-2xs select-none flex flex-col justify-between"
+            className="p-2 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs select-none flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-1 sm:gap-2">
-              <div className={`w-6 h-6 sm:w-8 sm:h-8 rounded-md sm:rounded-lg flex items-center justify-center shrink-0 ${style.iconBg} ${style.text}`}>
-                <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-md flex items-center justify-center shrink-0 ${style.iconBg} ${style.text}`}>
+                <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               </div>
               <span className={`text-[8px] sm:text-[10px] font-semibold px-1.5 sm:px-2 py-0.5 rounded-full shrink-0 ${style.bg} ${style.text}`}>
                 {card.badge}
               </span>
             </div>
 
-            <div className="mt-1.5 sm:mt-2.5">
+            <div className="mt-1.5 sm:mt-2">
               <p
                 className="text-[9px] sm:text-[11px] font-semibold uppercase tracking-normal sm:tracking-wider text-text-muted leading-tight min-h-[1.9rem] sm:min-h-0 flex items-center sm:block"
                 title={card.label}

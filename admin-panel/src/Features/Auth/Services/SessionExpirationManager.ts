@@ -16,6 +16,7 @@ export interface TriggerExpirationOptions {
   fromPath?: string
   redirectUrl?: string
   onRedirect?: () => void
+  message?: string
 }
 
 let expirationTimeoutId: ReturnType<typeof setTimeout> | null = null
@@ -72,7 +73,7 @@ export function triggerSessionExpiration(options?: TriggerExpirationOptions): vo
   queryClient.clear()
 
   // Display the warning message
-  useAuthStore.getState().setSessionExpiredWarning(true, SESSION_EXPIRED_MESSAGE)
+  useAuthStore.getState().setSessionExpiredWarning(true, options?.message || SESSION_EXPIRED_MESSAGE)
 
   // Determine clamped duration: default 2000ms, clamped to [1500ms, 2500ms]
   const rawDuration = options?.durationMs ?? DEFAULT_EXPIRATION_WARNING_DURATION_MS

@@ -7,6 +7,7 @@ import {
   Plus,
   Edit2,
   UserMinus,
+  Trash2,
   RefreshCw,
   AlertCircle,
   ChevronLeft,
@@ -61,6 +62,8 @@ export function AdminManagementPage() {
   const [editingAdmin, setEditingAdmin] = useState<AdminUser | null>(null)
   const [deactivatingAdmin, setDeactivatingAdmin] = useState<AdminUser | null>(null)
   const [reactivatingAdmin, setReactivatingAdmin] = useState<AdminUser | null>(null)
+  const [deletingAdmin, setDeletingAdmin] = useState<AdminUser | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   // Notifications
   const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -107,6 +110,30 @@ export function AdminManagementPage() {
     }
   }
 
+  async function handleConfirmDelete() {
+    if (!deletingAdmin) return
+    try {
+      setIsDeleting(true)
+      await updateStatusMutation.mutateAsync({
+        id: deletingAdmin.id,
+        payload: {
+          isActive: false,
+          deactivationReason: 'Administrator account deleted by Super Admin',
+        },
+      })
+      toast.delete(`Admin ${deletingAdmin.fullName} deleted successfully.`)
+      setToastMessage(`Admin ${deletingAdmin.fullName} deleted successfully.`)
+      setDeletingAdmin(null)
+    } catch (err) {
+      const apiErr = err as ApiError
+      const msg = apiErr.details?.[0]?.message || apiErr.message || 'Failed to delete admin.'
+      setToastMessage(msg)
+      toast.error(msg)
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
   const items = data?.items || []
   const total = data?.total || 0
   const totalPages = Math.max(1, Math.ceil(total / limit))
@@ -140,24 +167,24 @@ export function AdminManagementPage() {
       )}
 
       {/* 3 Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-3 gap-2 sm:gap-3">
         <AdminStatCard
           label="Total Admins"
           value={stats.total}
           loading={stats.isLoading}
-          icon={<Users className="h-5 w-5 text-primary" />}
+          icon={<Users className="h-4 w-4 text-primary" />}
         />
         <AdminStatCard
           label="Active Admins"
           value={stats.active}
           loading={stats.isLoading}
-          icon={<UserCheck className="h-5 w-5 text-success-text" />}
+          icon={<UserCheck className="h-4 w-4 text-success-text" />}
         />
         <AdminStatCard
           label="Inactive Admins"
           value={stats.inactive}
           loading={stats.isLoading}
-          icon={<UserX className="h-5 w-5 text-danger-text" />}
+          icon={<UserX className="h-4 w-4 text-danger-text" />}
         />
       </div>
 
@@ -250,7 +277,7 @@ export function AdminManagementPage() {
                 className="w-full bg-surface border border-border hover:border-primary/40 hover:shadow-md rounded-2xl p-5 sm:p-6 transition-all flex flex-col xl:flex-row xl:items-center justify-between gap-5 group"
               >
                 {/* Grid of Essential Admin Details */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 flex-1 items-center">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 flex-1 items-center">
                   {/* 1. Admin Avatar & Identity */}
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div className="h-11 w-11 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-sm shrink-0 select-none border border-primary/20">
@@ -296,24 +323,7 @@ export function AdminManagementPage() {
                       Account Activity
                     </span>
                     <span className="text-xs text-text font-medium block mt-1">
-                      Last Login: {formatDate(admin.lastLoginAt)}
-                    </span>
-                    <span className="text-[11px] text-text-muted block mt-0.5">
                       Created: {formatDate(admin.createdAt)}
-                    </span>
-                  </div>
-
-                  {/* 4. Security Status */}
-                  <div>
-                    <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
-                      Access Scope
-                    </span>
-                    <span className="text-xs text-text-muted block mt-1">
-                      {admin.isSuperAdmin
-                        ? 'Full Platform & System Control'
-                        : isCurrentAdmin
-                        ? 'Your Active Admin Account'
-                        : 'Standard Operations Console'}
                     </span>
                   </div>
                 </div>
@@ -332,13 +342,14 @@ export function AdminManagementPage() {
                         <Edit2 className="h-4 w-4" />
                       </button>
 
+                      {/* Suspend / Reactivate Admin */}
                       {admin.isActive ? (
                         <button
                           type="button"
                           onClick={() => setDeactivatingAdmin(admin)}
-                          title="Deactivate admin"
+                          title="Suspend admin"
                           aria-label={`Deactivate ${admin.fullName}`}
-                          className="p-2 rounded-xl text-text-muted hover:text-danger-text hover:bg-danger-bg transition-colors cursor-pointer"
+                          className="p-2 rounded-xl text-text-muted hover:text-amber-600 hover:bg-amber-500/10 transition-colors cursor-pointer"
                         >
                           <UserMinus className="h-4 w-4" />
                         </button>
@@ -353,6 +364,17 @@ export function AdminManagementPage() {
                           <RefreshCw className="h-4 w-4" />
                         </button>
                       )}
+
+                      {/* Delete Admin */}
+                      <button
+                        type="button"
+                        onClick={() => setDeletingAdmin(admin)}
+                        title="Delete admin"
+                        aria-label={`Delete ${admin.fullName}`}
+                        className="p-2 rounded-xl text-text-muted hover:text-danger-text hover:bg-danger-bg transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
                   ) : (
                     <span className="text-xs text-text-muted/60 px-3 py-1.5">—</span>
@@ -427,6 +449,27 @@ export function AdminManagementPage() {
         confirmText="Reactivate"
         variant="primary"
         loading={updateStatusMutation.isPending}
+      />
+
+      {/* Delete Admin Confirm Dialog */}
+      <ConfirmDialog
+        isOpen={Boolean(deletingAdmin)}
+        onClose={() => setDeletingAdmin(null)}
+        onConfirm={handleConfirmDelete}
+        title="Delete Administrator"
+        message={
+          <div>
+            <p>
+              Are you sure you want to delete administrator <strong>{deletingAdmin?.fullName}</strong> ({deletingAdmin?.email})?
+            </p>
+            <p className="mt-2 text-xs text-danger-text">
+              This action will revoke all session tokens and remove their administrator access.
+            </p>
+          </div>
+        }
+        confirmText="Delete Admin"
+        variant="danger"
+        loading={isDeleting}
       />
     </div>
   )

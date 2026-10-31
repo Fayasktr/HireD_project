@@ -35,7 +35,6 @@ void main() {
       expect(ids(TripFilter.today), ['ongoing', 'today']);
       expect(ids(TripFilter.upcoming), ['later']);
       expect(ids(TripFilter.ongoing), ['ongoing']);
-      expect(ids(TripFilter.completed), isEmpty);
     });
   });
 
@@ -51,7 +50,7 @@ void main() {
     });
 
     test('should be empty when the filter matches nothing', () {
-      final sections = TripListSections.from(trips, TripFilter.completed);
+      final sections = TripListSections.from(const [], TripFilter.all);
 
       expect(sections.isEmpty, isTrue);
       expect(sections.total, 0);
@@ -65,7 +64,6 @@ void main() {
     expect(counts[TripFilter.today], 2);
     expect(counts[TripFilter.upcoming], 1);
     expect(counts[TripFilter.ongoing], 1);
-    expect(counts[TripFilter.completed], 0);
   });
 
   group('TripsBodyResolver', () {

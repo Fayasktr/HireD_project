@@ -139,9 +139,10 @@
 }
 
 .dashboard-sidebar .brand-logo-img {
-  height: 38px;
+  height: 28px;
+  max-height: 28px;
   width: auto;
-  max-width: 160px;
+  max-width: 130px;
   object-fit: contain;
 }
 
@@ -177,6 +178,7 @@
   cursor: pointer;
   border: none;
   text-align: left;
+  white-space: nowrap;
 }
 
 .sidebar-nav-item:hover {
@@ -194,6 +196,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .sidebar-badge {
@@ -2085,8 +2089,10 @@
     overflow: hidden;
   }
 
-  .topbar-page-title {
-    font-size: 14px;
+  .topbar-page-title,
+  h1.topbar-page-title {
+    font-size: 13px !important;
+    font-weight: 700 !important;
     line-height: 1.25;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2408,13 +2414,21 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+.fleet-search-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
 }
 
 .fleet-search-box {
   position: relative;
   flex: 1;
-  min-width: 260px;
+  min-width: 140px;
 }
 
 .fleet-toolbar-actions {
@@ -3209,34 +3223,88 @@
   }
 
   .fleet-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    padding: 12px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    flex-wrap: nowrap;
+  }
+
+  .fleet-search-filter-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
   }
 
   .fleet-search-box {
-    width: 100%;
+    flex: 1 1 auto;
     min-width: 0;
+    width: auto;
   }
 
   .fleet-toolbar-actions {
     display: flex;
     align-items: center;
     gap: 8px;
-    width: 100%;
-    flex-wrap: wrap;
+    flex-shrink: 0;
   }
 
-  .fleet-toolbar-actions .fleet-add-btn {
-    flex: 1;
-    justify-content: center;
+  .fleet-toolbar .fleet-add-btn {
+    flex-shrink: 0;
+    width: auto;
   }
 
   .fleet-cards-grid {
     grid-template-columns: 1fr;
     padding: 12px;
     gap: 12px;
+  }
+}
+
+@media (max-width: 503px) {
+  .fleet-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .fleet-search-filter-group {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .fleet-search-box {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+
+  .fleet-filter-trigger-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+    height: 38px;
+    padding: 0 12px;
+  }
+
+  .fleet-reset-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+    height: 38px;
+    padding: 0 10px;
+  }
+
+  .fleet-toolbar .fleet-add-btn {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: center;
+    height: 40px;
   }
 }
 
@@ -4162,6 +4230,10 @@
   text-align: left;
 }
 
+.password-reset-dialog {
+  max-width: 460px;
+}
+
 .signout-modal-content {
   padding: 24px;
   display: flex;
@@ -4268,6 +4340,7 @@
 
 /* ============================================================
    Error Fallback Component Styles (HireD Brand Guidelines)
+   Minimal, standard, enterprise-grade error container.
    ============================================================ */
 .error-fallback-backdrop {
   min-height: 100vh;
@@ -4285,9 +4358,9 @@
   width: 100%;
   max-width: 440px;
   background-color: #FFFFFF;
-  border-radius: 18px;
+  border-radius: 16px;
   border: 1px solid #E2E8F0;
-  box-shadow: 0 20px 45px -10px rgba(15, 23, 42, 0.12), 0 0 1px 1px rgba(226, 232, 240, 0.8);
+  box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
   padding: 28px;
   display: flex;
   flex-direction: column;
@@ -4300,21 +4373,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .error-fallback-icon-box {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background-color: #EEF2FF;
-  border: 1px solid #C7D2FE;
-  color: #4149F5;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background-color: #F3E8FA;
+  border: 1px solid rgba(111, 39, 148, 0.2);
+  color: #6F2794;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 2px 6px rgba(65, 73, 245, 0.12);
 }
 
 .error-fallback-badge {
@@ -4324,30 +4396,29 @@
   padding: 3px 10px;
   border-radius: 9999px;
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background-color: #FEF2F2;
-  color: #DC2626;
-  border: 1px solid #FEE2E2;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background-color: #F3E8FA;
+  color: #6F2794;
+  border: 1px solid rgba(111, 39, 148, 0.18);
 }
 
 .error-fallback-pulse-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: #EF4444;
+  background-color: #6F2794;
   animation: errorPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 @keyframes errorPulse {
   0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(0.85); }
+  50% { opacity: 0.35; transform: scale(0.85); }
 }
 
 .error-fallback-title {
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 700;
   color: #0F172A;
   letter-spacing: -0.015em;
   line-height: 1.3;
@@ -4355,10 +4426,10 @@
 }
 
 .error-fallback-desc {
-  font-size: 13px;
+  font-size: 13.5px;
   color: #64748B;
   line-height: 1.55;
-  margin: 0 0 24px 0;
+  margin: 0 0 20px 0;
 }
 
 .error-fallback-actions-row {
@@ -4371,7 +4442,7 @@
 .error-fallback-btn-secondary {
   height: 38px;
   padding: 0 16px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid #CBD5E1;
   background-color: #FFFFFF;
   color: #334155;
@@ -4387,7 +4458,7 @@
 }
 
 .error-fallback-btn-secondary:hover {
-  background-color: #F1F5F9;
+  background-color: #F8FAFC;
   color: #0F172A;
   border-color: #94A3B8;
 }
@@ -4395,14 +4466,14 @@
 .error-fallback-btn-primary {
   height: 38px;
   padding: 0 18px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: none;
   background-color: #6F2794;
   color: #FFFFFF;
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(111, 39, 148, 0.28);
+  box-shadow: 0 2px 6px rgba(111, 39, 148, 0.22);
   transition: all 0.15s ease;
   display: inline-flex;
   align-items: center;
@@ -4412,7 +4483,7 @@
 
 .error-fallback-btn-primary:hover {
   background-color: #5B1F7A;
-  box-shadow: 0 4px 12px rgba(111, 39, 148, 0.4);
+  box-shadow: 0 4px 12px rgba(111, 39, 148, 0.35);
   transform: translateY(-0.5px);
 }
 

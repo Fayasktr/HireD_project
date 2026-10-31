@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Clock, ShieldAlert } from 'lucide-react'
 import { useLiveTrips, useDriverConcerns } from '../Hooks/UseTelemetryQueries'
+import { useDebounce } from '@/Hooks/UseDebounce'
 import { LiveTelemetryMetricsCards } from '../Components/LiveTelemetryMetricsCards'
 import { LiveTelemetryFilters } from '../Components/LiveTelemetryFilters'
 import { LiveTelemetryTable } from '../Components/LiveTelemetryTable'
@@ -14,6 +15,7 @@ export function LiveMonitorPage() {
   const [activeView, setActiveView] = useState<TrackingDeskView>('live-fleet')
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search.trim(), 300)
   const [delayStatus, setDelayStatus] = useState<DelayStatusFilter>('ALL')
   const [vehicleType, setVehicleType] = useState('ALL')
   const [hasConcern, setHasConcern] = useState<boolean | undefined>(undefined)
@@ -25,7 +27,7 @@ export function LiveMonitorPage() {
   const { data, isLoading, isFetching, refetch } = useLiveTrips({
     page,
     limit: 10,
-    search: search.trim() || undefined,
+    search: debouncedSearch || undefined,
     delayStatus: delayStatus !== 'ALL' ? delayStatus : undefined,
     vehicleType: vehicleType !== 'ALL' ? vehicleType : undefined,
     hasConcern,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import {
   X,
   Calendar,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
+import { Select } from '@/Components/Ui/Select'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import type { OrderStatus, OrderFilterValues } from '@/Features/Orders/Types'
 
@@ -86,6 +87,16 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
   // Fetch corporate companies for the company filter dropdown
   const { data: companiesData, isLoading: isLoadingCompanies } = useCompanies({ limit: 100 })
   const companies = companiesData?.items || []
+  const companyOptions = useMemo(
+    () => [
+      { value: '', label: 'All Companies' },
+      ...companies.map((c) => ({
+        value: c.id,
+        label: c.name || c.companyName || 'Company',
+      })),
+    ],
+    [companies]
+  )
 
   if (!isOpen) return null
 
@@ -192,7 +203,7 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
         data-testid="filter-drawer-backdrop"
       />
 
-      <div className="fixed inset-y-0 right-0 w-[58vw] max-w-[60vw] sm:w-[42vw] sm:max-w-[45vw] flex">
+      <div className="fixed inset-y-0 right-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] flex">
         <div className="w-full bg-surface border-l border-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-250">
           {/* Header */}
           <div className="p-5 border-b border-border bg-page/40 flex items-center justify-between">
@@ -341,28 +352,16 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
                 Company
               </label>
 
-              <div className="relative">
-                <select
-                  id="filter-company"
-                  value={companyId}
-                  onChange={(e) => setCompanyId(e.target.value)}
-                  className="w-full rounded-xl bg-surface border border-border text-text text-xs py-2.5 px-3 appearance-none transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer"
-                >
-                  <option value="">All Companies</option>
-                  {isLoadingCompanies ? (
-                    <option disabled value="__loading">Loading companies...</option>
-                  ) : (
-                    companies.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name || c.companyName || 'Company'}
-                      </option>
-                    ))
-                  )}
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-text-muted">
-                  <span className="text-xs">▼</span>
-                </div>
-              </div>
+              <Select
+                id="filter-company"
+                value={companyId}
+                onChange={(val) => setCompanyId(val)}
+                options={companyOptions}
+                placeholder={isLoadingCompanies ? 'Loading companies...' : 'All Companies'}
+                searchable={companies.length > 5}
+                searchPlaceholder="Search company..."
+                size="md"
+              />
             </div>
 
             <hr className="border-border/60" />

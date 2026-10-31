@@ -29,6 +29,7 @@ export const tripAssignmentInclude = {
   },
   contact: true,
   cancellation: true,
+  rejection: { select: { rejectionReason: true } },
   trip: {
     include: {
       execution: true,

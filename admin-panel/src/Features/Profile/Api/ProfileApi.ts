@@ -51,6 +51,8 @@ function mapContactToConfig(contact: AdminProfile['contact']): PointOfContactCon
   }
 }
 
+let inFlightProfilePromise: Promise<AdminProfile> | null = null
+
 export const profileApi = {
   // --- OFFICIAL ENDPOINTS ---
 
@@ -59,22 +61,32 @@ export const profileApi = {
    * Returns authenticated admin profile with contact info and zones
    */
   async getProfile(): Promise<AdminProfile> {
-    try {
-      const res = await httpClient.get(PROFILE_ENDPOINTS.PROFILE)
-      const data = res.data?.data?.profile || res.data?.data || res.data
-      if (data && typeof data === 'object') {
-        localProfile = {
-          name: data.name || '',
-          email: data.email || '',
-          contact: data.contact ?? null,
-          zones: Array.isArray(data.zones) ? data.zones : [],
+    if (inFlightProfilePromise) {
+      return inFlightProfilePromise
+    }
+
+    inFlightProfilePromise = (async () => {
+      try {
+        const res = await httpClient.get(PROFILE_ENDPOINTS.PROFILE)
+        const data = res.data?.data?.profile || res.data?.data || res.data
+        if (data && typeof data === 'object') {
+          localProfile = {
+            name: data.name || '',
+            email: data.email || '',
+            contact: data.contact ?? null,
+            zones: Array.isArray(data.zones) ? data.zones : [],
+          }
+          return localProfile
         }
         return localProfile
+      } catch {
+        return localProfile
+      } finally {
+        inFlightProfilePromise = null
       }
-      return localProfile
-    } catch {
-      return localProfile
-    }
+    })()
+
+    return inFlightProfilePromise
   },
 
   /**
@@ -280,6 +292,7 @@ export const profileApi = {
   },
 
   resetLocalState() {
+    inFlightProfilePromise = null
     localProfile = { ...EMPTY_ADMIN_PROFILE }
     localLocations = []
     localContact = { ...EMPTY_POINT_OF_CONTACT }

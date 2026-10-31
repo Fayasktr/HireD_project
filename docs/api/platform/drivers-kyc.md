@@ -1,0 +1,702 @@
+# Platform Admin - Commercial Drivers & KYC Verification API
+
+> [!NOTE]
+> **Domain:** Platform Administration & Operations  
+> **OpenAPI Reference Tags:** `Platform Admin - Drivers & KYC`  
+> **Endpoints Documented:** 16
+
+## Overview
+
+Oversees commercial driver lifecycle, multi-document KYC review (Aadhaar, DL, PAN), status transitions (Verified, Suspended, Active), and batch wallet payout settlements.
+
+## Endpoints Matrix
+
+| Method | Path | Summary | Operation ID |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/admin/drivers` | Driver Directory Multi-Filter Search | `N/A` |
+| `POST` | `/api/v1/admin/drivers` | Register Walk-In Driver | `N/A` |
+| `GET` | `/api/v1/admin/drivers/{id}` | Get Driver Detailed Dossier | `N/A` |
+| `PATCH` | `/api/v1/admin/drivers/{id}/status` | Driver Status Transition (Activate / Suspend) | `N/A` |
+| `POST` | `/api/v1/admin/drivers/{id}/suspend` | Suspend Commercial Driver | `N/A` |
+| `POST` | `/api/v1/admin/drivers/{id}/activate` | Activate Verified Driver | `N/A` |
+| `POST` | `/api/v1/admin/drivers/{id}/reactivate` | Reactivate Suspended Driver | `N/A` |
+| `GET` | `/api/v1/admin/drivers/{id}/documents` | Inspect Driver KYC Documents | `N/A` |
+| `PATCH` | `/api/v1/admin/drivers/{id}/documents/{docType}` | Verify or Reject KYC Document | `N/A` |
+| `POST` | `/api/v1/admin/drivers/payouts/settle` | Settle Batch Driver Wallet Payouts | `N/A` |
+| `GET` | `/api/v1/admin/driver-onboarding` | Driver Onboarding Queue | `N/A` |
+| `GET` | `/api/v1/admin/driver-onboarding/{id}/documents` | Inspect Applicant Onboarding Documents | `N/A` |
+| `POST` | `/api/v1/admin/driver-onboarding/{id}/submit` | Submit Onboarding Dossier for Review | `N/A` |
+| `POST` | `/api/v1/admin/driver-onboarding/{id}/review` | Approve or Reject Driver Application | `N/A` |
+| `GET` | `/api/v1/admin/drivers/{id}/bank` | Inspect Driver Bank Verification Details | `getAdminDriverBankDetails` |
+| `PATCH` | `/api/v1/admin/drivers/{id}/bank` | Review & Verify Driver Bank Account | `reviewAdminDriverBank` |
+
+---
+
+## Endpoint Specifications
+
+### GET `/api/v1/admin/drivers`
+
+**Operation ID:** `N/A`  
+**Summary:** Driver Directory Multi-Filter Search  
+
+> **Description:** Searches drivers by status, vehicle type, fuel capability, and availability.
+
+**Authentication:** AdminBearerAuth
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### POST `/api/v1/admin/drivers`
+
+**Operation ID:** `N/A`  
+**Summary:** Register Walk-In Driver  
+
+> **Description:** Admin desk enters in-person driver applicant details.
+
+**Authentication:** AdminBearerAuth
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### GET `/api/v1/admin/drivers/{id}`
+
+**Operation ID:** `N/A`  
+**Summary:** Get Driver Detailed Dossier  
+
+> **Description:** Inspects driver KYC documents, banking coordinates, and shift history.
+
+**Authentication:** AdminBearerAuth
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** |  |
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### PATCH `/api/v1/admin/drivers/{id}/status`
+
+**Operation ID:** `N/A`  
+**Summary:** Driver Status Transition (Activate / Suspend)  
+
+> **Description:** Updates driver status. Suspending a driver revokes active JWT sessions immediately.
+
+**Authentication:** AdminBearerAuth
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** |  |
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### POST `/api/v1/admin/drivers/{id}/suspend`
+
+**Operation ID:** `N/A`  
+**Summary:** Suspend Commercial Driver  
+
+> **Description:** Suspends driver, revoking immediate platform duty availability.
+
+**Authentication:** AdminBearerAuth
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** |  |
+
+#### Request Body
+
+Content-Type: `application/json`
+
+```json
+{
+  "reason": "Failed mandatory background re-check"
+}
+```
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### POST `/api/v1/admin/drivers/{id}/activate`
+
+**Operation ID:** `N/A`  
+**Summary:** Activate Verified Driver  
+
+> **Description:** Activates driver for instant dispatch allocation.
+
+**Authentication:** AdminBearerAuth
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** |  |
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### POST `/api/v1/admin/drivers/{id}/reactivate`
+
+**Operation ID:** `N/A`  
+**Summary:** Reactivate Suspended Driver  
+
+> **Description:** Re-admits driver following successful dispute resolution or document renewal.
+
+**Authentication:** AdminBearerAuth
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** |  |
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### GET `/api/v1/admin/drivers/{id}/documents`
+
+**Operation ID:** `N/A`  
+**Summary:** Inspect Driver KYC Documents  
+
+> **Description:** Fetches private S3 presigned GET URLs for DL, Aadhaar, PAN, and PCC.
+
+**Authentication:** AdminBearerAuth
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** |  |
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### PATCH `/api/v1/admin/drivers/{id}/documents/{docType}`
+
+**Operation ID:** `N/A`  
+**Summary:** Verify or Reject KYC Document  
+
+> **Description:** Approves or rejects individual compliance document slot (LICENSE, AADHAAR, PAN, PCC).
+
+**Authentication:** AdminBearerAuth
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** |  |
+| `docType` | `path` | `string` | **Yes** |  |
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### POST `/api/v1/admin/drivers/payouts/settle`
+
+**Operation ID:** `N/A`  
+**Summary:** Settle Batch Driver Wallet Payouts  
+
+> **Description:** Records administrative batch payout disbursement to driver bank accounts.
+
+**Authentication:** AdminBearerAuth
+
+#### Request Body
+
+Content-Type: `application/json`
+
+```json
+{
+  "driverIds": [
+    "123e4567-e89b-12d3-a456-426614174000"
+  ],
+  "notes": "Weekly highway batch settlement via IMPS"
+}
+```
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### GET `/api/v1/admin/driver-onboarding`
+
+**Operation ID:** `N/A`  
+**Summary:** Driver Onboarding Queue  
+
+> **Description:** Lists pending driver applicants awaiting document review.
+
+**Authentication:** AdminBearerAuth
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### GET `/api/v1/admin/driver-onboarding/{id}/documents`
+
+**Operation ID:** `N/A`  
+**Summary:** Inspect Applicant Onboarding Documents  
+
+> **Description:** Returns presigned S3 URLs for onboarding candidate document review.
+
+**Authentication:** AdminBearerAuth
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** |  |
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### POST `/api/v1/admin/driver-onboarding/{id}/submit`
+
+**Operation ID:** `N/A`  
+**Summary:** Submit Onboarding Dossier for Review  
+
+> **Description:** Marks applicant ready for compliance inspection.
+
+**Authentication:** AdminBearerAuth
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** |  |
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### POST `/api/v1/admin/driver-onboarding/{id}/review`
+
+**Operation ID:** `N/A`  
+**Summary:** Approve or Reject Driver Application  
+
+> **Description:** Administrative compliance decision on candidate driver onboarding dossier.
+
+**Authentication:** AdminBearerAuth
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** |  |
+
+#### Request Body
+
+Content-Type: `application/json`
+
+```json
+{
+  "status": "ACTIVE",
+  "rejectionReason": "Expired commercial badge certificate"
+}
+```
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Successful operation | `SuccessEnvelope` |
+| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+### GET `/api/v1/admin/drivers/{id}/bank`
+
+**Operation ID:** `getAdminDriverBankDetails`  
+**Summary:** Inspect Driver Bank Verification Details  
+
+> **Description:** Fetches driver bank account details, passbook image S3 presigned URL, and verification review history (does not gate driver lifecycle status).
+
+**Authentication:** AdminBearerAuth
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** | Driver UUID |
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Bank account details and passbook link successfully retrieved | `AdminDriverBankResponse` |
+| `400` | Validation error or invalid request payload | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {
+    "driverId": "...",
+    "driverCode": "...",
+    "fullName": "...",
+    "accountHolderName": "...",
+    "accountNumber": "...",
+    "ifscCode": "...",
+    "passbookImageUrl": "...",
+    "passbookDocumentStatus": "...",
+    "verificationStatus": "...",
+    "rejectedFields": "...",
+    "rejectionReason": "...",
+    "fieldRejectionReasons": "...",
+    "reviewedAt": "...",
+    "updatedAt": "..."
+  },
+  "message": "Driver bank details fetched successfully."
+}
+```
+
+---
+
+### PATCH `/api/v1/admin/drivers/{id}/bank`
+
+**Operation ID:** `reviewAdminDriverBank`  
+**Summary:** Review & Verify Driver Bank Account  
+
+> **Description:** Submits admin bank verification verdict (UNDER_REVIEW, APPROVED, REJECTED) with optional rejected fields and rejection reasons.
+
+**Authentication:** AdminBearerAuth
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** | Driver UUID |
+
+#### Request Body
+
+Content-Type: `application/json`
+
+```json
+{
+  "status": "APPROVED",
+  "rejectedFields": [
+    "PASSBOOK_IMAGE"
+  ],
+  "rejectionReason": "Passbook image is blurry or IFSC code is illegible.",
+  "fieldRejectionReasons": {
+    "PASSBOOK_IMAGE": "Blurry photograph"
+  }
+}
+```
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Bank verification status updated successfully | `AdminDriverBankResponse` |
+| `400` | Validation error or invalid request payload | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
+| `404` | Requested resource not found | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "status": "success",
+  "data": {
+    "driverId": "...",
+    "driverCode": "...",
+    "fullName": "...",
+    "accountHolderName": "...",
+    "accountNumber": "...",
+    "ifscCode": "...",
+    "passbookImageUrl": "...",
+    "passbookDocumentStatus": "...",
+    "verificationStatus": "...",
+    "rejectedFields": "...",
+    "rejectionReason": "...",
+    "fieldRejectionReasons": "...",
+    "reviewedAt": "...",
+    "updatedAt": "..."
+  },
+  "message": "Driver bank details fetched successfully."
+}
+```
+
+---
+

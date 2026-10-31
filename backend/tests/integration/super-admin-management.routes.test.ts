@@ -25,7 +25,7 @@ class InMemoryAdminRepository implements IAdminManagementRepository {
     const matching = [...this.records.values()].filter((item) => item.role !== 'SUPER_ADMIN' && (!query.status || (query.status === 'INACTIVE' ? item.status !== UserStatus.ACTIVE : item.status === query.status)) && (!query.search || item.email.includes(query.search) || item.phone?.includes(query.search)));
     return { items: matching.slice((query.page - 1) * query.limit, query.page * query.limit), total: matching.length };
   }
-  async create(input: { fullName?: string; email: string; phone?: string; passwordHash: string; role: 'ADMIN' }) {
+  async create(input: { fullName?: string; email: string; phone?: string | null; passwordHash: string; role: 'ADMIN' }) {
     const now = new Date(); const item: AdminRecord = { id: 'a3333333-3333-3333-3333-333333333333', fullName: input.fullName ?? null, email: input.email, phone: input.phone ?? null, role: input.role, status: UserStatus.ACTIVE, createdAt: now, updatedAt: now };
     this.records.set(item.id, item); return item;
   }
@@ -68,6 +68,22 @@ describe('Super-admin admin management routes', () => {
     expect(response.status).toBe(201);
     expect(response.body.data).toMatchObject({ emailDispatched: true, admin: { email: 'new.ops@example.com', role: 'ADMIN', isActive: true } });
     expect(JSON.stringify(response.body)).not.toContain('argon-hash');
+  });
+
+  it('creates an admin successfully when phone is null or empty string', async () => {
+    const resWithNull = await request(app)
+      .post('/api/v1/admin/admins')
+      .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
+      .send({ fullName: 'Phone Null Admin', email: 'null.phone@example.com', phone: null });
+    expect(resWithNull.status).toBe(201);
+    expect(resWithNull.body.data.admin.email).toBe('null.phone@example.com');
+
+    const resWithEmpty = await request(app)
+      .post('/api/v1/admin/admins')
+      .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
+      .send({ fullName: 'Phone Empty Admin', email: 'empty.phone@example.com', phone: '' });
+    expect(resWithEmpty.status).toBe(201);
+    expect(resWithEmpty.body.data.admin.email).toBe('empty.phone@example.com');
   });
 
   it('persists an administrator name and rejects invalid names', async () => {

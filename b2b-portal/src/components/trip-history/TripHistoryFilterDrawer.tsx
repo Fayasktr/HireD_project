@@ -3,10 +3,6 @@ import {
   X,
   SlidersHorizontal,
   Calendar,
-  Car,
-  Building2,
-  Layers,
-  Compass,
   RotateCcw,
   Check,
   Hash,
@@ -19,11 +15,11 @@ export interface TripHistoryFilterDrawerProps {
   filters: TripHistoryFilters;
   onApplyFilters: (newFilters: TripHistoryFilters) => void;
   onResetFilters: () => void;
-  viewMode: TripHistoryViewMode;
-  onViewModeChange: (mode: TripHistoryViewMode) => void;
+  viewMode?: TripHistoryViewMode;
+  onViewModeChange?: (mode: TripHistoryViewMode) => void;
   pageSize?: number;
   onPageSizeChange?: (size: number) => void;
-  totalCount: number;
+  totalCount?: number;
 }
 
 export const TripHistoryFilterDrawer: React.FC<TripHistoryFilterDrawerProps> = ({
@@ -32,24 +28,19 @@ export const TripHistoryFilterDrawer: React.FC<TripHistoryFilterDrawerProps> = (
   filters,
   onApplyFilters,
   onResetFilters,
-  viewMode,
-  onViewModeChange,
   pageSize = 10,
   onPageSizeChange,
-  totalCount,
 }) => {
   // Local staged draft state
   const [draftFilters, setDraftFilters] = useState<TripHistoryFilters>(filters);
-  const [draftViewMode, setDraftViewMode] = useState<TripHistoryViewMode>(viewMode);
   const [draftPageSize, setDraftPageSize] = useState<number>(pageSize);
 
   useEffect(() => {
     if (isOpen) {
       setDraftFilters(filters);
-      setDraftViewMode(viewMode);
       setDraftPageSize(pageSize);
     }
-  }, [isOpen, filters, viewMode, pageSize]);
+  }, [isOpen, filters, pageSize]);
 
   // Handle ESC key
   useEffect(() => {
@@ -67,16 +58,12 @@ export const TripHistoryFilterDrawer: React.FC<TripHistoryFilterDrawerProps> = (
   const countActiveDrafts = (): number => {
     let count = 0;
     if (draftFilters.period !== 'this_month') count++;
-    if (draftFilters.vehicle !== 'all') count++;
-    if (draftFilters.costCenter !== 'all') count++;
-    if (draftViewMode !== 'ledger') count++;
     if (draftPageSize !== 10) count++;
     return count;
   };
 
   const handleApply = () => {
     onApplyFilters(draftFilters);
-    onViewModeChange(draftViewMode);
     onPageSizeChange?.(draftPageSize);
     onClose();
   };
@@ -89,7 +76,6 @@ export const TripHistoryFilterDrawer: React.FC<TripHistoryFilterDrawerProps> = (
       costCenter: 'all',
     };
     setDraftFilters(cleared);
-    setDraftViewMode('ledger');
     setDraftPageSize(10);
     onResetFilters();
   };
@@ -107,7 +93,7 @@ export const TripHistoryFilterDrawer: React.FC<TripHistoryFilterDrawerProps> = (
       }}
     >
       <div className="fleet-drawer-panel th-filter-drawer-panel">
-        {/* Header */}
+        {/* Header - Subtext removed per specification */}
         <div className="fleet-drawer-header">
           <div className="fleet-drawer-header-left">
             <div className="fleet-drawer-header-icon">
@@ -124,9 +110,6 @@ export const TripHistoryFilterDrawer: React.FC<TripHistoryFilterDrawerProps> = (
                   </span>
                 )}
               </div>
-              <p className="fleet-drawer-subtitle">
-                Reconcile closed trips by period, allocated vehicle, and cost center
-              </p>
             </div>
           </div>
           <button
@@ -139,9 +122,9 @@ export const TripHistoryFilterDrawer: React.FC<TripHistoryFilterDrawerProps> = (
           </button>
         </div>
 
-        {/* Body */}
+        {/* Body - Only Time Period and Pagination retained */}
         <div className="fleet-drawer-body">
-          {/* Section 1: Period Filter */}
+          {/* Section 1: Period Filter - options clearly visible and wrap cleanly */}
           <div className="fleet-filter-section">
             <div className="fleet-filter-section-title">
               <div className="flex items-center gap-1.5">
@@ -158,7 +141,7 @@ export const TripHistoryFilterDrawer: React.FC<TripHistoryFilterDrawerProps> = (
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {[
                 { value: 'this_month', label: 'This Month (Sep 2026)' },
                 { value: 'last_month', label: 'Last Month (Aug 2026)' },
@@ -178,143 +161,18 @@ export const TripHistoryFilterDrawer: React.FC<TripHistoryFilterDrawerProps> = (
                     draftFilters.period === opt.value ? 'active' : ''
                   }`}
                 >
-                  <span className="truncate">{opt.label}</span>
+                  <span className="whitespace-normal leading-tight font-medium text-slate-700">
+                    {opt.label}
+                  </span>
                   {draftFilters.period === opt.value && (
-                    <Check size={14} className="text-[#6F2794] shrink-0" />
+                    <Check size={14} className="text-[#6F2794] shrink-0 ml-1.5" />
                   )}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Section 2: Vehicle Filter */}
-          <div className="fleet-filter-section">
-            <div className="fleet-filter-section-title">
-              <div className="flex items-center gap-1.5">
-                <Car size={14} className="text-[#6F2794]" />
-                <span>Vehicle Model</span>
-              </div>
-              {draftFilters.vehicle !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setDraftFilters((prev) => ({ ...prev, vehicle: 'all' }))}
-                  className="fleet-filter-clear-link"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { value: 'all', label: 'All Vehicles' },
-                { value: 'innova', label: 'Toyota Innova Crysta' },
-                { value: 'camry', label: 'Toyota Camry' },
-                { value: 'dzire', label: 'Maruti Dzire' },
-              ].map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() =>
-                    setDraftFilters((prev) => ({
-                      ...prev,
-                      vehicle: opt.value,
-                    }))
-                  }
-                  className={`fleet-filter-tile ${
-                    draftFilters.vehicle === opt.value ? 'active' : ''
-                  }`}
-                >
-                  <span className="truncate">{opt.label}</span>
-                  {draftFilters.vehicle === opt.value && (
-                    <Check size={14} className="text-[#6F2794] shrink-0" />
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Section 3: Cost Center Filter */}
-          <div className="fleet-filter-section">
-            <div className="fleet-filter-section-title">
-              <div className="flex items-center gap-1.5">
-                <Building2 size={14} className="text-[#6F2794]" />
-                <span>Corporate Cost Center</span>
-              </div>
-              {draftFilters.costCenter !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setDraftFilters((prev) => ({ ...prev, costCenter: 'all' }))}
-                  className="fleet-filter-clear-link"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { value: 'all', label: 'All Cost Centers' },
-                { value: 'sales', label: 'SALES-EXEC-09' },
-                { value: 'client', label: 'SALES-EXEC-01' },
-                { value: 'commute', label: 'CLG-COMMUTE-04' },
-              ].map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() =>
-                    setDraftFilters((prev) => ({
-                      ...prev,
-                      costCenter: opt.value,
-                    }))
-                  }
-                  className={`fleet-filter-tile ${
-                    draftFilters.costCenter === opt.value ? 'active' : ''
-                  }`}
-                >
-                  <span className="truncate">{opt.label}</span>
-                  {draftFilters.costCenter === opt.value && (
-                    <Check size={14} className="text-[#6F2794] shrink-0" />
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Section 4: View Mode Presentation */}
-          <div className="fleet-filter-section">
-            <div className="fleet-filter-section-title">
-              <div className="flex items-center gap-1.5">
-                <Layers size={14} className="text-[#6F2794]" />
-                <span>View Presentation</span>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setDraftViewMode('ledger')}
-                className={`fleet-filter-tile ${draftViewMode === 'ledger' ? 'active' : ''}`}
-              >
-                <div className="flex items-center gap-1.5">
-                  <Layers size={13} className="text-slate-500" />
-                  <span>Audit Ledger</span>
-                </div>
-                {draftViewMode === 'ledger' && <Check size={14} className="text-[#6F2794]" />}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setDraftViewMode('itinerary')}
-                className={`fleet-filter-tile ${draftViewMode === 'itinerary' ? 'active' : ''}`}
-              >
-                <div className="flex items-center gap-1.5">
-                  <Compass size={13} className="text-slate-500" />
-                  <span>Itinerary Pass</span>
-                </div>
-                {draftViewMode === 'itinerary' && <Check size={14} className="text-[#6F2794]" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Section 5: Results Per Page (Pagination Density) */}
+          {/* Section 2: Results Per Page (Pagination Density) */}
           <div className="fleet-filter-section">
             <div className="fleet-filter-section-title">
               <div className="flex items-center gap-1.5">
@@ -340,33 +198,32 @@ export const TripHistoryFilterDrawer: React.FC<TripHistoryFilterDrawerProps> = (
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="fleet-drawer-footer">
-          <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
-            <span>{totalCount} total verified journeys</span>
-            {activeCount > 0 && (
+        {/* Footer - Verified journeys count removed; Cancel & Apply buttons styled */}
+        <div className="fleet-drawer-footer th-filter-drawer-footer">
+          {activeCount > 0 && (
+            <div className="flex items-center justify-end mb-2.5">
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center gap-1 text-slate-500 hover:text-rose-600 font-semibold cursor-pointer transition"
+                className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-600 font-semibold cursor-pointer transition"
               >
                 <RotateCcw size={12} />
                 <span>Reset all</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="fleet-drawer-reset-btn flex-1"
+              className="th-filter-cancel-btn flex-1"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleApply}
-              className="fleet-drawer-apply-btn flex-1"
+              className="th-filter-apply-btn flex-1"
             >
               Apply Filters
             </button>
@@ -378,4 +235,3 @@ export const TripHistoryFilterDrawer: React.FC<TripHistoryFilterDrawerProps> = (
 };
 
 export default TripHistoryFilterDrawer;
-

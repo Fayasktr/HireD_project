@@ -56,21 +56,15 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
     final injected = widget.onlineStatusController;
     _ownsOnlineStatus = injected == null;
     _onlineStatus = injected ?? OnlineStatusInjector.controller();
-    _onlineStatus.addListener(_onOnlineStatusChanged);
     _onlineStatus.load();
   }
 
   @override
   void dispose() {
-    _onlineStatus.removeListener(_onOnlineStatusChanged);
     if (_ownsOnlineStatus) {
       _onlineStatus.dispose();
     }
     super.dispose();
-  }
-
-  void _onOnlineStatusChanged() {
-    if (mounted) setState(() {});
   }
 
   @override
@@ -79,6 +73,13 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
       backgroundColor: AppColors.scaffoldBackground,
       body: SafeArea(
         child: BlocBuilder<AuthUserBloc, AuthUserState>(
+          buildWhen: (previous, next) =>
+              previous.driverOrNull?.status != next.driverOrNull?.status ||
+              previous.driverOrNull?.fullName != next.driverOrNull?.fullName ||
+              previous.driverOrNull?.profileImageUrl !=
+                  next.driverOrNull?.profileImageUrl ||
+              previous.displayName != next.displayName ||
+              previous.displayId != next.displayId,
           builder: (context, state) {
             final driver = state.driverOrNull;
             final asyncOnboarding = ref.watch(onboardingStatusProvider);
@@ -125,7 +126,12 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                         ),
                       ),
                     ),
-                    DriverOnlineStatusChip(isOnline: _onlineStatus.isOnline),
+                    ListenableBuilder(
+                      listenable: _onlineStatus,
+                      builder: (context, _) => DriverOnlineStatusChip(
+                        isOnline: _onlineStatus.isOnline,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: AppDimensions.space16),

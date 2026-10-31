@@ -92,11 +92,11 @@ class _HelpAndSupportScreenState extends ConsumerState<HelpAndSupportScreen> {
           vertical: AppDimensions.space16,
         ),
         children: [
-          _buildUrgentBanner(contact),
+          RepaintBoundary(child: _buildUrgentBanner(contact)),
           const SizedBox(height: AppDimensions.space24),
           _buildSectionHeader('CONTACT US'),
           const SizedBox(height: AppDimensions.space8),
-          _buildContactCards(contact),
+          RepaintBoundary(child: _buildContactCards(contact)),
           const SizedBox(height: AppDimensions.space12),
           _buildSupportHoursNote(),
           const SizedBox(height: AppDimensions.space24),

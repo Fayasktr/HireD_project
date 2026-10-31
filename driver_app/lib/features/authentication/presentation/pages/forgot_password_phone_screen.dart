@@ -54,7 +54,6 @@ class _ForgotPasswordPhoneScreenState extends State<ForgotPasswordPhoneScreen> {
     );
     _sendForgotPasswordOtpUseCase =
         AuthInjector.createSendForgotPasswordOtpUseCase();
-    _mobileController.addListener(() => setState(() {}));
   }
 
   @override
@@ -150,11 +149,14 @@ class _ForgotPasswordPhoneScreenState extends State<ForgotPasswordPhoneScreen> {
               ),
             ),
           ),
-          PrimaryBottomBar(
-            label: 'Send OTP',
-            enabled: _isFormFilled,
-            isLoading: _isSubmitting,
-            onPressed: _onSendOtp,
+          ListenableBuilder(
+            listenable: _mobileController,
+            builder: (context, _) => PrimaryBottomBar(
+              label: 'Send OTP',
+              enabled: _isFormFilled,
+              isLoading: _isSubmitting,
+              onPressed: _onSendOtp,
+            ),
           ),
         ],
       ),

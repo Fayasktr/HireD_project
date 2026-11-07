@@ -53,7 +53,7 @@ export function InvoicesPage() {
     return calculateSummary(statementsData?.statements || [])
   }, [statementsData])
 
-  const { data: companiesData } = useCompanies({ limit: 100 })
+  const { data: companiesData, isLoading: isLoadingCompanies } = useCompanies({ limit: 100 })
 
   // Derive unique partner companies for Filter Drawer and Generate Modal
   const uniqueCompanies = useMemo(() => {
@@ -97,7 +97,6 @@ export function InvoicesPage() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Header Section Matching Visual Reference */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#F3E8FF] text-[#7E22CE] border border-[#E9D5FF] mb-2.5">
@@ -105,80 +104,78 @@ export function InvoicesPage() {
             <span>TWO-PERSON VERIFICATION</span>
             <span className="sr-only">Two-Person Rule: Dual Admin Sign-Off Required</span>
           </div>
-
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Invoices & Statements Desk
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Review monthly partner statements, verify in two stages, and release payments after approval.
-          </p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Invoices & Statements Desk</h1>
+          <p className="text-xs text-slate-500 mt-1">Review monthly partner statements, verify in two stages, and release payments after approval.</p>
         </div>
+      {/* 1. Page Actions Toolbar */}
+      <div className="flex items-center justify-end gap-1.5 sm:gap-3">
+        {/* Export Dropdown */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setIsExportMenuOpen((prev) => !prev)}
+            aria-label="Export Statements"
+            className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-2xs transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
+          >
+            <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 shrink-0" />
+            <span>Export</span>
+          </button>
 
-        {/* Actions */}
-        <div className="flex items-center gap-2.5 self-start md:self-auto">
-          {/* Export Ledger Actions Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setIsExportMenuOpen((prev) => !prev)}
-              aria-label="Export Statements"
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer flex items-center gap-1.5"
+          {isExportMenuOpen && (
+            <div
+              className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-20 text-xs"
+              role="menu"
             >
-              <Download className="w-3.5 h-3.5 text-slate-500" />
-              <span>Export</span>
-            </button>
-
-            {isExportMenuOpen && (
-              <div
-                className="absolute right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-20 text-xs"
-                role="menu"
+              <button
+                type="button"
+                onClick={() => {
+                  exportInvoicesToCsv(statementsData?.statements || [])
+                  setIsExportMenuOpen(false)
+                }}
+                className="w-full text-left px-3.5 py-2 hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium"
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    exportInvoicesToCsv(statementsData?.statements || [])
-                    setIsExportMenuOpen(false)
-                  }}
-                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium"
-                >
-                  <FileText className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Export to CSV (.csv)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    exportInvoicesToExcel(statementsData?.statements || [])
-                    setIsExportMenuOpen(false)
-                  }}
-                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Export to Excel (.xlsx)</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={handleRefresh}
-            aria-label="Refresh statements"
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer flex items-center gap-1.5"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
-            <span>Refresh</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsGenerateModalOpen(true)}
-            aria-label="Generate Statement"
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#6F2794] hover:bg-[#5C1E7D] text-white shadow-2xs transition-colors cursor-pointer flex items-center gap-1.5"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Generate Statement</span>
-          </button>
+                <FileText className="w-3.5 h-3.5 text-slate-500" />
+                <span>Export to CSV (.csv)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  exportInvoicesToExcel(statementsData?.statements || [])
+                  setIsExportMenuOpen(false)
+                }}
+                className="w-full text-left px-3.5 py-2 hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Export to Excel (.xlsx)</span>
+              </button>
+            </div>
+          )}
         </div>
+
+        {/* Refresh */}
+        <button
+          type="button"
+          onClick={handleRefresh}
+          aria-label="Refresh statements"
+          className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-2xs transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
+          <span>Refresh</span>
+        </button>
+
+        {/* Generate Statement Primary Action */}
+        <button
+          type="button"
+          onClick={() => setIsGenerateModalOpen(true)}
+          aria-label="Generate Statement"
+          className="h-9 sm:h-10 px-3 sm:px-5 rounded-xl text-xs font-semibold bg-[#6F2794] hover:bg-[#5C1E7D] active:bg-[#4E1769] text-white shadow-2xs transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
+        >
+          <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="hidden min-[420px]:inline">Generate </span>
+          <span>Statement</span>
+        </button>
+      </div>
+
       </div>
 
       {/* 2. KPI Metrics Summary Cards */}
@@ -224,6 +221,7 @@ export function InvoicesPage() {
         isOpen={isGenerateModalOpen}
         onClose={() => setIsGenerateModalOpen(false)}
         companies={uniqueCompanies.length > 0 ? uniqueCompanies : undefined}
+        isLoadingCompanies={isLoadingCompanies}
       />
 
       {/* 6. Statement Inspection Drawer */}

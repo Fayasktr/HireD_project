@@ -370,6 +370,7 @@ describe('Get my trips', () => {
         startedAt: null,
         completedAt: null,
         walletCreditAmount: null,
+        hasCloseSelfie: false,
       },
     ]);
   });
@@ -750,12 +751,13 @@ describe('Close trip', () => {
       tripId: assignedTrip.id,
       driverId: assignedTrip.driverId,
       otp: otpDto.otp,
+      confirmZeroExpenses: false,
       selfiePath,
       completedAt: serverTime,
       location: otpDto.location,
       outcome: 'COMPLETED',
       closedBy: 'DRIVER',
-      payoutStatus: 'NONE',
+      payoutStatus: 'CREDITED',
     });
     expect(result).toMatchObject({ status: 'closed', completedAt: serverTime.toISOString() });
   });
@@ -778,9 +780,12 @@ describe('Close trip', () => {
   });
 
   it('uses an atomic ongoing-trip update with the supplied OTP', async () => {
-    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, orderId: null });
+    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, expenses: [{ id: 'expense' }], orderId: null, commercial: null, order: { fare: { amount: '100.01' }, company: { driverSplitPercent: '70', companySplitPercent: '30' } } });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const createMany = vi.fn().mockResolvedValue({ count: 1 });
+    const findUnique = vi.fn().mockImplementation(async () => ({ requestHash: createMany.mock.calls[0][0].data[0].requestHash }));
     const update = vi.fn().mockResolvedValue(toPrismaTrip({ ...ongoingTrip, status: 'CLOSED', completedAt: serverTime }));
-    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, update } }));
+    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, update, updateMany }, financialTransaction: { createMany, findUnique } }));
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
     await repository.closeOngoingTrip({
@@ -792,7 +797,7 @@ describe('Close trip', () => {
       location: otpDto.location,
       outcome: 'COMPLETED',
       closedBy: 'DRIVER',
-      payoutStatus: 'NONE',
+      payoutStatus: 'CREDITED',
     });
 
     expect(findFirst).toHaveBeenCalledWith({
@@ -805,8 +810,10 @@ describe('Close trip', () => {
           closeSelfiePath: selfiePath,
         },
       },
-      select: { id: true, orderId: true },
+      select: { id: true, orderId: true, commercial: true, expenses: { select: { id: true }, take: 1 }, order: { select: { fare: { select: { amount: true } }, company: { select: { driverSplitPercent: true, companySplitPercent: true } } } } },
     });
+    expect(updateMany.mock.calls[0][0].where.expenses).toEqual({ some: {} });
+    expect(createMany.mock.calls[0][0].data[0]).toMatchObject({ partyId: assignedTrip.driverId, amount: '70.01', category: 'TRIP_EARNING', referenceId: assignedTrip.id });
     expect(update).toHaveBeenCalledWith({
       where: { id: assignedTrip.id },
       data: {
@@ -837,8 +844,8 @@ describe('Close trip', () => {
         },
         commercial: {
           upsert: {
-            create: { payoutStatus: 'NONE' },
-            update: { payoutStatus: 'NONE' },
+            create: expect.objectContaining({ payoutStatus: 'CREDITED', walletCreditAmount: expect.anything(), payoutCreditedAt: serverTime }),
+            update: expect.objectContaining({ payoutStatus: 'CREDITED', walletCreditAmount: expect.anything(), payoutCreditedAt: serverTime }),
           },
         },
       },
@@ -846,8 +853,137 @@ describe('Close trip', () => {
     });
   });
 
+  it('successfully closes a manual trip with pre-existing commercial record and credits driver wallet', async () => {
+    const manualCommercial = {
+      tripAmount: '10000',
+      driverSplitPercent: '30',
+      companySplitPercent: '70',
+      companyShareAmount: '7000',
+      walletCreditAmount: '3000',
+      payoutStatus: 'NONE',
+      payoutBatchId: null,
+    };
+    const findFirst = vi.fn().mockResolvedValue({
+      id: assignedTrip.id,
+      expenses: [{ id: 'expense' }],
+      orderId: null,
+      commercial: manualCommercial,
+      order: null,
+    });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const createMany = vi.fn().mockResolvedValue({ count: 1 });
+    const findUnique = vi.fn().mockImplementation(async () => ({ requestHash: createMany.mock.calls[0][0].data[0].requestHash }));
+    const update = vi.fn().mockResolvedValue(toPrismaTrip({ ...ongoingTrip, status: 'CLOSED', completedAt: serverTime }));
+    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, update, updateMany }, financialTransaction: { createMany, findUnique } }));
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+
+    await repository.closeOngoingTrip({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      otp: otpDto.otp,
+      selfiePath,
+      completedAt: serverTime,
+      location: otpDto.location,
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'CREDITED',
+    });
+
+    expect(createMany.mock.calls[0][0].data[0]).toMatchObject({
+      partyId: assignedTrip.driverId,
+      amount: '3000.00',
+      category: 'TRIP_EARNING',
+      referenceId: assignedTrip.id,
+    });
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: assignedTrip.id },
+      data: expect.objectContaining({
+        status: 'CLOSED',
+        commercial: {
+          upsert: {
+            create: expect.objectContaining({ payoutStatus: 'CREDITED', walletCreditAmount: expect.anything(), payoutCreditedAt: serverTime }),
+            update: expect.objectContaining({ payoutStatus: 'CREDITED', walletCreditAmount: expect.anything(), payoutCreditedAt: serverTime }),
+          },
+        },
+      }),
+    }));
+  });
+
+  it('rejects closing a trip when payout has already been credited or batched', async () => {
+    const alreadyCreditedCommercial = {
+      tripAmount: '10000',
+      driverSplitPercent: '30',
+      companySplitPercent: '70',
+      companyShareAmount: '7000',
+      walletCreditAmount: '3000',
+      payoutStatus: 'CREDITED',
+      payoutBatchId: null,
+    };
+    const findFirst = vi.fn().mockResolvedValue({
+      id: assignedTrip.id,
+      expenses: [{ id: 'expense' }],
+      orderId: null,
+      commercial: alreadyCreditedCommercial,
+      order: null,
+    });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, updateMany } }));
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+
+    await expect(repository.closeOngoingTrip({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      otp: otpDto.otp,
+      selfiePath,
+      completedAt: serverTime,
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'CREDITED',
+    })).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'Trip payout has already been processed',
+    });
+  });
+
+  it('does not post an earning when another close has claimed the trip', async () => {
+    const update = vi.fn();
+    const createMany = vi.fn();
+    const repository = new PrismaDriverTripsRepository({
+      $transaction: async (operation: any) => operation({
+        trip: { findFirst: vi.fn().mockResolvedValue({ id: assignedTrip.id, expenses: [{ id: 'expense' }] }), updateMany: vi.fn().mockResolvedValue({ count: 0 }), update },
+        financialTransaction: { createMany },
+      }),
+    } as any);
+    const result = await repository.closeOngoingTrip({
+      tripId: assignedTrip.id, driverId: assignedTrip.driverId, otp: otpDto.otp, selfiePath,
+      completedAt: serverTime, outcome: 'COMPLETED', closedBy: 'DRIVER', payoutStatus: 'CREDITED',
+    });
+    expect(result).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it('requires explicit zero-expense confirmation when no expenses exist', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 0 });
+    const repository = new PrismaDriverTripsRepository({
+      $transaction: async (operation: any) => operation({
+        trip: { findFirst: vi.fn().mockResolvedValue({ id: assignedTrip.id, expenses: [] }), updateMany },
+      }),
+    } as any);
+    const input = {
+      tripId: assignedTrip.id, driverId: assignedTrip.driverId, otp: otpDto.otp, selfiePath,
+      completedAt: serverTime, outcome: 'COMPLETED' as const, closedBy: 'DRIVER' as const, payoutStatus: 'CREDITED' as const,
+    };
+    await expect(repository.closeOngoingTrip(input)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(repository.closeOngoingTrip({ ...input, confirmZeroExpenses: false })).rejects.toMatchObject({ statusCode: 400 });
+    expect(updateMany).not.toHaveBeenCalled();
+    await expect(repository.closeOngoingTrip({ ...input, confirmZeroExpenses: true })).resolves.toBeNull();
+    expect(updateMany.mock.calls[0][0].where).not.toHaveProperty('expenses');
+  });
+
   it('synchronizes order status to COMPLETED when closing a trip with an orderId', async () => {
-    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, orderId: 'order-123-uuid' });
+    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, expenses: [{ id: 'expense' }], orderId: 'order-123-uuid', commercial: null, order: null });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const update = vi.fn().mockResolvedValue(toPrismaTrip({
       ...ongoingTrip,
       orderId: 'order-123-uuid',
@@ -856,7 +992,7 @@ describe('Close trip', () => {
     }));
     const orderUpdate = vi.fn().mockResolvedValue({ id: 'order-123-uuid', status: 'COMPLETED' });
     const transaction = vi.fn(async (operation) =>
-      operation({ trip: { findFirst, update }, order: { update: orderUpdate } })
+      operation({ trip: { findFirst, update, updateMany }, order: { update: orderUpdate } })
     );
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
@@ -869,9 +1005,10 @@ describe('Close trip', () => {
       location: otpDto.location,
       outcome: 'COMPLETED',
       closedBy: 'DRIVER',
-      payoutStatus: 'NONE',
+      payoutStatus: 'CREDITED',
     });
 
+    expect(update.mock.calls[0][0].data.commercial.upsert).toEqual({ create: { payoutStatus: 'NONE' }, update: { payoutStatus: 'NONE' } });
     expect(orderUpdate).toHaveBeenCalledWith({
       where: { id: 'order-123-uuid' },
       data: { status: 'COMPLETED' },
@@ -969,6 +1106,8 @@ describe('Close trip', () => {
   });
 
   it('validates the separate end-selfie and OTP requests, then returns the closed trip response', async () => {
+    expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '482193', confirmZeroExpenses: 'true' })).toThrowError();
+    expect(parseCloseTripRequest(assignedTrip.id, { otp: '482193', confirmZeroExpenses: true }).dto.confirmZeroExpenses).toBe(true);
     expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '48219' })).toThrowError();
     expect(() => parseCloseTripRequest(assignedTrip.id, { selfiePath, otp: '482193' })).toThrowError();
     expect(() => parseCloseTripRequest(assignedTrip.id, {

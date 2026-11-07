@@ -96,7 +96,7 @@ export const DeleteTripRequestModal: React.FC<DeleteTripRequestModalProps> = ({
                 <span className="text-xs font-bold text-slate-900 tracking-tight font-mono">
                   {request.refCode}
                 </span>
-                <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">
+                <span className="text-[11px] font-semibold text-[#6F2794] bg-[#F3E8FA] border border-[#6F2794]/20 px-2 py-0.5 rounded-md">
                   {request.tripTypeDisplay}
                 </span>
               </div>

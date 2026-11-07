@@ -9,7 +9,7 @@ export function PageLoader() {
     >
       <Spinner size="lg" className="text-primary mb-3" />
       <span className="text-xs font-semibold tracking-wide uppercase text-text-muted">
-        Loading module...
+        Loading ...
       </span>
     </div>
   )

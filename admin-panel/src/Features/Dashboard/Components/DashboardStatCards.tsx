@@ -77,7 +77,7 @@ export const DashboardStatCards: React.FC<DashboardStatCardsProps> = ({ stats, i
   return (
     <div className="space-y-4">
       {/* 4 Main View Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-4 gap-2.5 sm:gap-3.5">
         {cards.map((card) => {
           const Icon = card.icon
           return (
@@ -85,21 +85,21 @@ export const DashboardStatCards: React.FC<DashboardStatCardsProps> = ({ stats, i
               key={card.id}
               to={card.link}
               data-testid={card.dataTestId}
-              className="p-4 rounded-2xl bg-surface border border-border flex items-center justify-between shadow-2xs hover:border-primary/40 hover:shadow-xs transition-all cursor-pointer group"
+              className="p-4 rounded-xl bg-surface border border-border flex items-center justify-between shadow-2xs hover:border-primary/40 hover:shadow-xs transition-all cursor-pointer group"
             >
               <div>
-                <p className="text-xs font-semibold text-text-muted uppercase tracking-wider group-hover:text-primary transition-colors">
+                <p className="text-[10px] sm:text-xs font-semibold text-text-muted uppercase tracking-wider group-hover:text-primary transition-colors">
                   {card.title}
                 </p>
-                <p className="text-2xl font-bold text-text mt-1">
+                <p className="text-xl font-bold text-text mt-0.5 sm:mt-1">
                   {card.value}
                 </p>
-                <p className="text-[11px] text-text-muted mt-0.5">{card.subtext}</p>
+                <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5">{card.subtext}</p>
               </div>
               <div
-                className={`w-10 h-10 rounded-xl ${card.bgColor} ${card.borderColor} border flex items-center justify-center shrink-0 ${card.color} group-hover:scale-105 transition-transform`}
+                className={`w-8 h-8 rounded-lg ${card.bgColor} ${card.borderColor} border flex items-center justify-center shrink-0 ${card.color} group-hover:scale-105 transition-transform`}
               >
-                <Icon className="w-5 h-5" />
+                <Icon className="w-4 h-4" />
               </div>
             </Link>
           )

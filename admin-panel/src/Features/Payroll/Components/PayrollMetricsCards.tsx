@@ -40,38 +40,38 @@ export function PayrollMetricsCards({ metrics, isLoading }: PayrollMetricsCardsP
 
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-4 gap-2 sm:gap-2.5 animate-pulse">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-28 bg-surface rounded-xl border border-border" />
+          <div key={i} className="h-24 bg-surface rounded-xl border border-border" />
         ))}
       </div>
     )
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 min-[527px]:grid-cols-4 gap-2 sm:gap-2.5">
       {cards.map((c) => {
         const Icon = c.icon
         return (
           <div
             key={c.title}
-            className="bg-surface rounded-2xl border border-border p-5 flex flex-col justify-between shadow-2xs hover:shadow-xs transition-shadow"
+            className="bg-surface rounded-xl border border-border p-2.5 sm:p-3 flex flex-col justify-between shadow-2xs hover:shadow-xs transition-shadow"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-foreground-muted uppercase tracking-wider">
+              <span className="text-[10px] sm:text-xs font-medium text-foreground-muted uppercase tracking-wider truncate">
                 {c.title}
               </span>
-              <div className={`p-2 rounded-lg ${c.color}`}>
-                <Icon className="w-4 h-4" />
+              <div className={`p-1.5 rounded-lg shrink-0 ${c.color}`}>
+                <Icon className="w-3.5 h-3.5" />
               </div>
             </div>
-            <div className="mt-3">
-              <div className="text-2xl font-bold text-foreground font-mono">
+            <div className="mt-1.5 sm:mt-2">
+              <div className="text-base sm:text-lg font-bold text-foreground font-mono truncate">
                 {c.value}
               </div>
-              <div className="text-xs text-foreground-muted mt-1 flex items-center gap-1">
-                {c.subtitle.includes('pending') && <AlertCircle className="w-3 h-3 text-amber-500" />}
-                {c.subtitle}
+              <div className="text-[10px] sm:text-xs text-foreground-muted mt-0.5 flex items-center gap-1 truncate">
+                {c.subtitle.includes('pending') && <AlertCircle className="w-3 h-3 text-amber-500 shrink-0" />}
+                <span className="truncate">{c.subtitle}</span>
               </div>
             </div>
           </div>

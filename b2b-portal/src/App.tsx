@@ -1,10 +1,42 @@
-import React, { useState } from 'react';
-import { BrowserRouter } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppRoutes } from './routes';
 import { ErrorBoundary } from './components/error';
 import { ToastContainer } from './components/ui/ToastContainer';
+import { useSessionRestore } from './hooks/useSessionRestore';
+import {
+  registerQueryClient,
+  setSessionExpirationNavigateHandler,
+} from './services/sessionExpirationManager';
+import { SessionExpirationBanner } from './components/SessionExpirationBanner';
 import './App.css';
+
+const AppInitializer: React.FC<{ queryClient: QueryClient }> = ({ queryClient }) => {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    registerQueryClient(queryClient);
+    setSessionExpirationNavigateHandler((targetPath) => {
+      navigate(targetPath, { replace: true });
+    });
+
+    return () => {
+      registerQueryClient(null);
+      setSessionExpirationNavigateHandler(null);
+    };
+  }, [queryClient, navigate]);
+
+  useSessionRestore();
+
+  return (
+    <>
+      <SessionExpirationBanner />
+      <AppRoutes />
+      <ToastContainer />
+    </>
+  );
+};
 
 export const App: React.FC = () => {
   const [queryClient] = useState(
@@ -26,8 +58,7 @@ export const App: React.FC = () => {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
-          <AppRoutes />
-          <ToastContainer />
+          <AppInitializer queryClient={queryClient} />
         </BrowserRouter>
       </QueryClientProvider>
     </ErrorBoundary>

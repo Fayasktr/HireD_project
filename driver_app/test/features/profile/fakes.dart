@@ -27,13 +27,19 @@ import 'package:fpdart/fpdart.dart';
 import 'fixtures.dart';
 
 class FakeTokenManager extends TokenManager {
-  FakeTokenManager({this.accessToken = 'test-access-token'})
-      : super(SecureStorageService());
+  FakeTokenManager({
+    this.accessToken = 'test-access-token',
+    this.onboardingToken,
+  }) : super(SecureStorageService());
 
   String? accessToken;
+  String? onboardingToken;
 
   @override
   Future<String?> readAccessToken() async => accessToken;
+
+  @override
+  Future<String?> readOnboardingToken() async => onboardingToken;
 }
 
 class FakeDriverProfileRepository implements DriverProfileRepository {

@@ -77,3 +77,18 @@ export function useCancelTrip() {
     },
   })
 }
+
+export function useReassignTrip() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (params: { tripId: string; driverId: string; reason?: string }) =>
+      tripsApi.reassignTrip(params),
+    onSuccess: (updatedTrip) => {
+      queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
+      queryClient.invalidateQueries({ queryKey: ['drivers'] })
+      queryClient.invalidateQueries({ queryKey: ['telemetry'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-driver-concerns'] })
+      queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
+    },
+  })
+}

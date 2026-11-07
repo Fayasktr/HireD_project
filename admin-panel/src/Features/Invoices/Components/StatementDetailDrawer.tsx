@@ -102,8 +102,8 @@ export function StatementDetailDrawer({
         onClick={onClose}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
-        <div className="w-screen max-w-2xl bg-surface border-l border-border shadow-xl flex flex-col justify-between">
+      <div className="fixed inset-y-0 right-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] flex">
+        <div className="w-full bg-surface border-l border-border shadow-xl flex flex-col justify-between">
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-border flex items-center justify-between">
             <div>
@@ -179,48 +179,54 @@ export function StatementDetailDrawer({
             )}
 
             {/* Financial Overview Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              <div className="p-3 bg-page/70 border border-border rounded-xl">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
-                  Total Amount
-                </span>
-                <span className="text-sm sm:text-base font-bold text-text mt-0.5 block">
-                  ₹{statement.totalTripAmount.toLocaleString('en-IN')}
-                </span>
-              </div>
-              <div className="p-3 bg-page/70 border border-border rounded-xl">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 block">
-                  Driver Net Payout
-                </span>
-                <span className="text-sm sm:text-base font-bold text-emerald-900 mt-0.5 block">
-                  ₹{statement.totalDriverShare.toLocaleString('en-IN')}
-                </span>
-              </div>
-              <div className="p-3 bg-page/70 border border-border rounded-xl">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-800 block">
-                  HireD Margin
-                </span>
-                <span className="text-sm sm:text-base font-bold text-indigo-900 mt-0.5 block">
-                  ₹{statement.totalCompanyShare.toLocaleString('en-IN')}
-                </span>
-              </div>
-              <div className="p-3 bg-page/70 border border-border rounded-xl">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 block">
-                  Approved Expenses
-                </span>
-                <span className="text-sm sm:text-base font-bold text-amber-900 mt-0.5 block">
-                  ₹{(statement.totalExpenses || 0).toLocaleString('en-IN')}
-                </span>
-              </div>
-              <div className="p-3 bg-page/70 border border-border rounded-xl col-span-2 sm:col-span-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
-                  Closed Trips
-                </span>
-                <span className="text-sm sm:text-base font-bold text-text mt-0.5 block font-mono">
-                  {statement.tripsCount}
-                </span>
-              </div>
-            </div>
+            {(() => {
+              const expensesAmount = Number(statement.submittedExpenses ?? statement.totalExpenses ?? 0)
+              const totalBillAmount = Number(statement.totalTripAmount || 0) + expensesAmount
+              return (
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  <div className="p-3 bg-page/70 border border-border rounded-xl">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
+                      Total Amount
+                    </span>
+                    <span className="text-sm sm:text-base font-bold text-text mt-0.5 block">
+                      ₹{totalBillAmount.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-page/70 border border-border rounded-xl">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 block">
+                      Driver Net Payout
+                    </span>
+                    <span className="text-sm sm:text-base font-bold text-emerald-900 mt-0.5 block">
+                      ₹{statement.totalDriverShare.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-page/70 border border-border rounded-xl">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-800 block">
+                      HireD Margin
+                    </span>
+                    <span className="text-sm sm:text-base font-bold text-indigo-900 mt-0.5 block">
+                      ₹{statement.totalCompanyShare.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-page/70 border border-border rounded-xl">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 block">
+                      Approved Expenses
+                    </span>
+                    <span className="text-sm sm:text-base font-bold text-amber-900 mt-0.5 block">
+                      ₹{expensesAmount.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-page/70 border border-border rounded-xl col-span-2 sm:col-span-1">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
+                      Closed Trips
+                    </span>
+                    <span className="text-sm sm:text-base font-bold text-text mt-0.5 block font-mono">
+                      {statement.tripsCount}
+                    </span>
+                  </div>
+                </div>
+              )
+            })()}
 
             {/* Partner Details */}
             <div className="p-4 bg-page/50 border border-border rounded-xl">

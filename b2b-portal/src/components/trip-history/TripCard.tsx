@@ -18,8 +18,6 @@ import type { HistoryTrip, TripCardData } from './tripHistoryTypes';
 import {
   formatINR,
   getApproxKilometers,
-  getStartTime,
-  getEndTime,
   calculateIncidentalExpenses,
 } from './tripHistoryUtils';
 
@@ -43,6 +41,22 @@ export const TripCard: React.FC<Props> = ({
     trip.fareBase
   );
 
+  const isDriverAssigned = Boolean(
+    trip.driver?.name &&
+    !trip.driver.name.toLowerCase().includes('unassigned') &&
+    !trip.driver.name.toLowerCase().includes('chauffeur')
+  );
+
+  const vehicleTitle =
+    trip.vehicle?.name && trip.vehicle.name !== 'Company Vehicle'
+      ? trip.vehicle.name
+      : trip.vehicle?.category
+      ? trip.vehicle.category
+      : 'Company Vehicle';
+
+  const hasValidPlate =
+    trip.vehicle?.plate && !trip.vehicle.plate.toLowerCase().includes('unassigned');
+
   return (
     <div
       className={`th-trip-card ${isSelected ? 'selected' : ''}`}
@@ -51,7 +65,7 @@ export const TripCard: React.FC<Props> = ({
       <div className="th-trip-card-inner">
         {/* Extended Main Section: Header (Trip ID & Status), Route Timeline & Driver/Vehicle */}
         <div className="th-trip-details extended">
-          {/* Top Header: Trip ID, Status, Category & Date */}
+          {/* Top Header: Trip ID, Status, & Date (Point to point removed per user request) */}
           <div className="th-card-top-header">
             <div className="th-card-top-left">
               <span className="th-trip-ref">{trip.refCode}</span>
@@ -59,13 +73,11 @@ export const TripCard: React.FC<Props> = ({
                 <span className="th-status-dot" />
                 <span>Completed</span>
               </span>
-              <span className="th-card-meta-sep">•</span>
-              <span className="th-card-category-name">{trip.categoryDisplay}</span>
             </div>
             <span className="th-card-date">{trip.dateLabel}</span>
           </div>
 
-          {/* Route Timeline with Pickup, Destination, Times, Distance & Duration */}
+          {/* Route Timeline with Pickup, Destination, Distance & Duration */}
           <div className="th-route-timeline">
             {/* Pickup Point / Origin */}
             <div className="th-route-point">
@@ -73,10 +85,6 @@ export const TripCard: React.FC<Props> = ({
               <div className="th-route-text">
                 <div className="th-route-header-line">
                   <span className="th-route-label">Pickup Point</span>
-                  <span className="th-time-pill start">
-                    <Clock size={10} />
-                    <span>Start: {getStartTime(trip.origin)}</span>
-                  </span>
                 </div>
                 <span className="th-route-address">{trip.origin.address}</span>
               </div>
@@ -109,42 +117,58 @@ export const TripCard: React.FC<Props> = ({
               <div className="th-route-text">
                 <div className="th-route-header-line">
                   <span className="th-route-label">Destination</span>
-                  <span className="th-time-pill end">
-                    <Clock size={10} />
-                    <span>End: {getEndTime(trip.destination)}</span>
-                  </span>
                 </div>
                 <span className="th-route-address">{trip.destination.address}</span>
               </div>
             </div>
           </div>
 
-          {/* Footer Meta: Driver & Vehicle Details (No DL badge, No middle expenses row) */}
+          {/* Footer Meta: Vehicle & Driver Details */}
           <div className="th-trip-footer-meta clean">
             <div className="th-driver-vehicle-row">
               <div className="th-driver-info">
-                <div className="th-driver-badge-icon">
+                <div className="th-driver-badge-icon" title="Vehicle & Driver Info">
                   <Car size={13} />
                 </div>
-                <span className="th-meta-text">
-                  <strong className="th-driver-name">{trip.driver.name}</strong>
-                  {trip.driver.rating && (
-                    <span className="th-driver-rating">
-                      <Star size={10} className="fill-amber-400 text-amber-400" />
-                      <span>{trip.driver.rating.replace('★', '')}</span>
-                    </span>
+                <div className="th-meta-text">
+                  {isDriverAssigned ? (
+                    <>
+                      <strong className="th-driver-name">{trip.driver.name}</strong>
+                      {trip.driver.rating && (
+                        <span className="th-driver-rating">
+                          <Star size={10} className="fill-amber-400 text-amber-400" />
+                          <span>{trip.driver.rating.replace('★', '')}</span>
+                        </span>
+                      )}
+                      <span className="th-meta-sep">•</span>
+                      <span className="th-vehicle-details">
+                        {vehicleTitle}{' '}
+                        {hasValidPlate && (
+                          <span className="th-vehicle-plate">[{trip.vehicle.plate}]</span>
+                        )}
+                      </span>
+                      {trip.vehicle.category && trip.vehicle.category !== vehicleTitle && (
+                        <span className="th-vehicle-category-pill">
+                          {trip.vehicle.category}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <strong className="th-vehicle-primary-name">{vehicleTitle}</strong>
+                      {hasValidPlate ? (
+                        <span className="th-vehicle-plate">[{trip.vehicle.plate}]</span>
+                      ) : (
+                        <>
+                          <span className="th-meta-sep">•</span>
+                          <span className="th-vehicle-details">Company Fleet</span>
+                        </>
+                      )}
+                      <span className="th-meta-sep">•</span>
+                      <span className="th-driver-status-pill">Driver: Unassigned</span>
+                    </>
                   )}
-                  <span className="th-meta-sep">•</span>
-                  <span className="th-vehicle-details">
-                    {trip.vehicle.name}{' '}
-                    <span className="th-vehicle-plate">[{trip.vehicle.plate}]</span>
-                  </span>
-                  {trip.vehicle.category && (
-                    <span className="th-vehicle-category-pill">
-                      {trip.vehicle.category}
-                    </span>
-                  )}
-                </span>
+                </div>
               </div>
             </div>
           </div>

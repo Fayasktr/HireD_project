@@ -28,6 +28,8 @@ function makeRepository(existing = false): IDriverAuthRepository {
     findById: vi.fn().mockResolvedValue(null),
     findProfileById: vi.fn().mockResolvedValue(null),
     createDriver: vi.fn().mockResolvedValue(driver),
+    upsertDriverDevice: vi.fn().mockResolvedValue(undefined),
+    deactivateDriverDevice: vi.fn().mockResolvedValue(undefined),
     createRefreshToken: vi.fn().mockResolvedValue(undefined),
     findRefreshToken: vi.fn().mockResolvedValue(null),
     revokeRefreshToken: vi.fn().mockResolvedValue(true),
@@ -46,6 +48,8 @@ function makeSessionRepository(driver: DriverRecord): IDriverAuthRepository {
     findById: vi.fn().mockResolvedValue(driver),
     findProfileById: vi.fn().mockResolvedValue(null),
     createDriver: vi.fn().mockResolvedValue(driver),
+    upsertDriverDevice: vi.fn().mockResolvedValue(undefined),
+    deactivateDriverDevice: vi.fn().mockResolvedValue(undefined),
     createRefreshToken: vi.fn(async (driverId, tokenHash, expiresAt) => {
       refreshTokens.set(tokenHash, { driverId, tokenHash, expiresAt, isRevoked: false, driver: { id: driverId, email: driver.email, phone: driver.phone, status: driver.status } });
     }),
@@ -153,6 +157,59 @@ describe('Driver authentication', () => {
     expect(Boolean(session.onboardingToken)).toBe(status !== 'ACTIVE');
   });
 
+  it('persists FCM token with platform on successful login', async () => {
+    const passwordHash = await argon2.hash('password123', { type: argon2.argon2id });
+    const repo = makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash, status: 'ACTIVE' });
+    const service = new DriverAuthService(repo);
+
+    await service.login({
+      email: 'driver@example.com',
+      password: 'password123',
+      fcmToken: 'fcm-valid-device-token-12345',
+      platform: 'ios',
+    });
+
+    expect(repo.upsertDriverDevice).toHaveBeenCalledWith(
+      'driver-1',
+      'fcm-valid-device-token-12345',
+      'IOS',
+    );
+  });
+
+  it('persists FCM token with default ANDROID platform on registration', async () => {
+    const repo = makeRepository();
+    const service = new DriverAuthService(repo);
+
+    await service.register({
+      name: 'Driver Name',
+      email: 'newdriver@example.com',
+      phone: '+919999999999',
+      password: 'password123',
+      otp: '123456',
+      fcmToken: 'fcm-registration-token-67890',
+      platform: 'android',
+    });
+
+    expect(repo.upsertDriverDevice).toHaveBeenCalledWith(
+      'driver-1',
+      'fcm-registration-token-67890',
+      'ANDROID',
+    );
+  });
+
+  it('skips device upsert when fcmToken is not supplied', async () => {
+    const passwordHash = await argon2.hash('password123', { type: argon2.argon2id });
+    const repo = makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash, status: 'ACTIVE' });
+    const service = new DriverAuthService(repo);
+
+    await service.login({
+      email: 'driver@example.com',
+      password: 'password123',
+    });
+
+    expect(repo.upsertDriverDevice).not.toHaveBeenCalled();
+  });
+
   it('uses a generic error for an unknown email or incorrect password', async () => {
     const service = new DriverAuthService(makeRepository());
     await expect(service.login({ email: 'driver@example.com', password: 'wrong' })).rejects.toMatchObject({
@@ -187,12 +244,21 @@ describe('Driver authentication', () => {
     expect(refreshed.refreshToken).not.toBe(session.refreshToken);
   });
 
-  it('revokes refresh tokens on logout', async () => {
+  it('revokes refresh tokens on logout and deactivates device if fcmToken is provided', async () => {
     const passwordHash = await argon2.hash('password123', { type: argon2.argon2id });
-    const service = new DriverAuthService(makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash, status: 'ACTIVE' }));
+    const repo = makeSessionRepository({ id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash, status: 'ACTIVE' });
+    const service = new DriverAuthService(repo);
     const session = await service.login({ email: 'driver@example.com', password: 'password123' });
-    await service.logout({ refreshToken: session.refreshToken });
+    await service.logout({ refreshToken: session.refreshToken, fcmToken: 'fcm-device-token-12345' });
     await expect(service.refresh({ refreshToken: session.refreshToken })).rejects.toBeInstanceOf(UnauthorizedError);
+    expect(repo.deactivateDriverDevice).toHaveBeenCalledWith('fcm-device-token-12345');
+  });
+
+  it('registers rotated device token via registerDeviceToken', async () => {
+    const repo = makeRepository();
+    const service = new DriverAuthService(repo);
+    await service.registerDeviceToken('driver-1', { fcmToken: 'new-rotated-fcm-token-12345', platform: 'android' });
+    expect(repo.upsertDriverDevice).toHaveBeenCalledWith('driver-1', 'new-rotated-fcm-token-12345', 'ANDROID');
   });
 
   it('returns the authenticated driver profile without authentication secrets', async () => {

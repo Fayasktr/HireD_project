@@ -5,7 +5,6 @@ import {
   MapPin,
   Phone,
   MessageSquare,
-  Star,
   Building2,
   ArrowRight,
 } from 'lucide-react';
@@ -98,7 +97,7 @@ export const LiveMapDrawer: React.FC<LiveMapDrawerProps> = ({
                   width: 7,
                   height: 7,
                   borderRadius: '50%',
-                  backgroundColor: isTransit ? '#10B981' : '#0284C7',
+                  backgroundColor: isTransit ? '#10B981' : '#6F2794',
                   display: 'inline-block',
                 }}
               />
@@ -132,10 +131,6 @@ export const LiveMapDrawer: React.FC<LiveMapDrawerProps> = ({
                   <div className="flex items-center gap-1.5">
                     <span className="text-sm font-bold text-slate-900 leading-tight">
                       {activeTrip.driver.name}
-                    </span>
-                    <span className="flex items-center gap-0.5 text-xs font-bold text-amber-600">
-                      <Star size={11} fill="#F59E0B" color="#F59E0B" />
-                      {activeTrip.driver.rating.toFixed(1)}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500">

@@ -9,6 +9,7 @@
  */
 
 import { z } from 'zod';
+import { phoneSchema } from '../../../shared/validation/phone.js';
 import { OrderSource, OrderStatus } from '../types/admin-orders.types.js';
 
 /**
@@ -66,11 +67,7 @@ export const createAdminOrderSchema = z
       .trim()
       .min(2, 'contactName must be at least 2 characters')
       .max(150, 'contactName must not exceed 150 characters'),
-    contactPhone: z
-      .string({ required_error: 'contactPhone is required' })
-      .trim()
-      .min(7, 'contactPhone must be at least 7 characters')
-      .max(30, 'contactPhone must not exceed 30 characters'),
+    contactPhone: phoneSchema,
     notes: z
       .string()
       .trim()
@@ -322,6 +319,90 @@ export const reassignTripSchema = z
 
 export type ReassignTripInput = z.infer<typeof reassignTripSchema>;
 
+/**
+ * Zod validation schema for POST /api/v1/admin/trips (Direct Trip Dispatch)
+ * Allows direct trip initialization and immediate driver dispatch from admin panel.
+ */
+export const createDirectTripSchema = z
+  .object({
+    clientName: z
+      .string({ required_error: 'clientName is required' })
+      .trim()
+      .min(2, 'clientName must be at least 2 characters')
+      .max(200, 'clientName must not exceed 200 characters'),
+    contactPersonName: z
+      .string({ required_error: 'contactPersonName is required' })
+      .trim()
+      .min(2, 'contactPersonName must be at least 2 characters')
+      .max(150, 'contactPersonName must not exceed 150 characters'),
+    contactPersonPhone: phoneSchema,
+    billingReference: z
+      .string()
+      .trim()
+      .max(100, 'billingReference must not exceed 100 characters')
+      .optional()
+      .nullable(),
+    pickupAddress: z
+      .string({ required_error: 'pickupAddress is required' })
+      .trim()
+      .min(5, 'pickupAddress must be at least 5 characters')
+      .max(500, 'pickupAddress must not exceed 500 characters'),
+    pickupLatitude: z
+      .number({ required_error: 'pickupLatitude is required' })
+      .min(-90, 'pickupLatitude must be >= -90')
+      .max(90, 'pickupLatitude must be <= 90'),
+    pickupLongitude: z
+      .number({ required_error: 'pickupLongitude is required' })
+      .min(-180, 'pickupLongitude must be >= -180')
+      .max(180, 'pickupLongitude must be <= 180'),
+    dropAddress: z
+      .string({ required_error: 'dropAddress is required' })
+      .trim()
+      .min(5, 'dropAddress must be at least 5 characters')
+      .max(500, 'dropAddress must not exceed 500 characters'),
+    dropLatitude: z
+      .number({ required_error: 'dropLatitude is required' })
+      .min(-90, 'dropLatitude must be >= -90')
+      .max(90, 'dropLatitude must be <= 90'),
+    dropLongitude: z
+      .number({ required_error: 'dropLongitude is required' })
+      .min(-180, 'dropLongitude must be >= -180')
+      .max(180, 'dropLongitude must be <= 180'),
+    scheduledDatetime: z.coerce
+      .date({ required_error: 'scheduledDatetime is required' })
+      .refine((d) => !isNaN(d.getTime()), {
+        message: 'Invalid scheduledDatetime ISO datetime',
+      }),
+    vehicleType: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .optional()
+      .default('Car'),
+    vehicleName: z.string().trim().max(100).optional().nullable(),
+    vehicleNumber: z.string().trim().max(50).optional().nullable(),
+    transmission: z.string().trim().max(50).optional().nullable(),
+    tripAmount: z
+      .number({ required_error: 'tripAmount is required' })
+      .min(0, 'tripAmount must be non-negative')
+      .optional()
+      .default(0),
+    driverSplitPercent: z
+      .number()
+      .min(0, 'driverSplitPercent must be >= 0')
+      .max(100, 'driverSplitPercent must be <= 100')
+      .optional()
+      .default(70),
+    driverId: z
+      .string({ required_error: 'driverId is required for direct trip dispatch' })
+      .uuid('driverId must be a valid UUID'),
+    companyId: z.string().uuid().optional().nullable(),
+  })
+  .strict();
+
+export type CreateDirectTripInput = z.infer<typeof createDirectTripSchema>;
+
 
 
 
@@ -357,15 +438,7 @@ export const overrideOtpLockoutSchema = z
     telephoneVerified: z.literal(true, {
       errorMap: () => ({ message: 'telephoneVerified must be explicitly true to perform an emergency override' }),
     }),
-    receiverPhone: z
-      .string({
-        required_error: 'receiverPhone is required',
-        invalid_type_error: 'receiverPhone must be a string',
-      })
-      .trim()
-      .min(10, 'receiverPhone must be at least 10 characters')
-      .max(20, 'receiverPhone must not exceed 20 characters')
-      .regex(/^\+?[1-9]\d{1,14}$|^[0-9]{10}$/, 'Invalid phone number format'),
+    receiverPhone: phoneSchema,
     ticketReference: z
       .string({ invalid_type_error: 'ticketReference must be a string' })
       .trim()

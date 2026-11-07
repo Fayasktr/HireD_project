@@ -39,6 +39,7 @@ class WalletTransactionModel {
 
 int _requireInt(Object? value, String field) {
   if (value is int) return value;
-  if (value is num && value == value.roundToDouble()) return value.toInt();
+  if (value is num) return value.round();
   throw FormatException('Invalid $field');
 }
+

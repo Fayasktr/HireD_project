@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { Modal, Button, Alert } from '@/Components/Ui'
 import { toast } from '@/Store/UseToastStore'
@@ -8,25 +8,32 @@ interface GenerateStatementModalProps {
   isOpen: boolean
   onClose: () => void
   companies?: { id: string; name: string }[]
+  isLoadingCompanies?: boolean
 }
 
 export function GenerateStatementModal({
   isOpen,
   onClose,
   companies = [],
+  isLoadingCompanies = false,
 }: GenerateStatementModalProps) {
   const currentMonthStr = new Date().toISOString().slice(0, 7) // YYYY-MM
-  const [companyId, setCompanyId] = useState(companies[0]?.id || '')
+  const [selectedCompanyId, setSelectedCompanyId] = useState('')
   const [month, setMonth] = useState(currentMonthStr)
   const [notes, setNotes] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<{ companyId?: string; month?: string }>({})
 
-  useEffect(() => {
-    if (companies.length > 0 && (!companyId || !companies.some((c) => c.id === companyId))) {
-      setCompanyId(companies[0].id)
-    }
-  }, [companies, companyId])
+  const activeCompanyId =
+    selectedCompanyId && companies.some((c) => c.id === selectedCompanyId)
+      ? selectedCompanyId
+      : (companies[0]?.id || '')
+
+  const handleModalClose = () => {
+    setErrorMessage(null)
+    setFieldErrors({})
+    onClose()
+  }
 
   const generateMutation = useGenerateStatement()
 
@@ -35,7 +42,7 @@ export function GenerateStatementModal({
     setErrorMessage(null)
     const errors: { companyId?: string; month?: string } = {}
 
-    if (!companyId) {
+    if (!activeCompanyId) {
       errors.companyId = 'Please select a partner company.'
     }
 
@@ -52,23 +59,21 @@ export function GenerateStatementModal({
     setFieldErrors({})
 
     generateMutation.mutate(
-      { companyId, month, notes: notes.trim() || undefined },
+      { companyId: activeCompanyId, month, notes: notes.trim() || undefined },
       {
         onSuccess: () => {
           toast.success(`Statement draft for ${month} generated successfully`)
-          onClose()
+          handleModalClose()
         },
         onError: (err: Error) => {
-          const msg = err.message || 'Failed to generate statement batch.'
-          setErrorMessage(msg)
-          toast.error(msg)
+          setErrorMessage(err.message || 'Failed to generate monthly statement draft')
         },
       }
     )
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Generate Monthly Statement Draft">
+    <Modal isOpen={isOpen} onClose={handleModalClose} title="Generate Monthly Statement Draft">
       <form onSubmit={handleSubmit} className="space-y-4">
         {errorMessage && (
           <Alert variant="danger">
@@ -91,16 +96,19 @@ export function GenerateStatementModal({
           <div className="relative">
             <select
               id="partner-company-select"
-              value={companyId}
+              value={activeCompanyId}
               onChange={(e) => {
-                setCompanyId(e.target.value)
+                setSelectedCompanyId(e.target.value)
                 if (fieldErrors.companyId) setFieldErrors((prev) => ({ ...prev, companyId: undefined }))
               }}
+              disabled={isLoadingCompanies && (!companies || companies.length === 0)}
               className={`w-full bg-page border rounded-xl px-3 py-2 text-xs text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer ${
                 fieldErrors.companyId ? 'border-danger' : 'border-border'
               }`}
             >
-              {companies.length === 0 ? (
+              {isLoadingCompanies && companies.length === 0 ? (
+                <option value="" disabled>Loading partner companies...</option>
+              ) : companies.length === 0 ? (
                 <option value="" disabled>No partner companies available</option>
               ) : (
                 companies.map((c) => (

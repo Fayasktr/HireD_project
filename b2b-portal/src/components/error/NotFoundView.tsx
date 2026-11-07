@@ -17,20 +17,20 @@ export const NotFoundView: React.FC = () => {
     <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 bg-slate-50 font-sans">
       <div className="max-w-[420px] w-full bg-white rounded-2xl shadow-xl border border-slate-200/90 p-6 sm:p-7 text-center">
         {/* Navigation / Route Icon */}
-        <div className="mx-auto w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center mb-4 shadow-sm">
+        <div className="mx-auto w-12 h-12 rounded-xl bg-[#F3E8FA] border border-[#6F2794]/20 text-[#6F2794] flex items-center justify-center mb-4 shadow-sm">
           <Route className="w-6 h-6" />
         </div>
 
         {/* Status Code & Headings */}
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 border border-indigo-200/60 px-2.5 py-1 rounded-full mb-2.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
-          404 &bull; Off Route
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6F2794] bg-[#F3E8FA] border border-[#6F2794]/25 px-2.5 py-1 rounded-full mb-2.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#6F2794] animate-pulse" />
+          404 &bull; Page Not Found
         </span>
-        <h1 className="text-xl sm:text-[22px] font-extrabold text-slate-900 tracking-tight mb-2">
-          You've Taken a Wrong Turn
+        <h1 className="text-xl sm:text-[22px] font-bold text-slate-900 tracking-tight mb-2">
+          Page Not Found
         </h1>
         <p className="text-[13px] text-slate-600 leading-relaxed max-w-xs mx-auto mb-6">
-          This route isn't on our roadmap. The dispatch page or destination you are navigating to doesn't exist, was moved, or you may have entered an outdated URL.
+          The operations page or destination you are navigating to does not exist, was moved, or you may have entered an outdated URL.
         </p>
 
         {/* Action Buttons */}
@@ -48,7 +48,7 @@ export const NotFoundView: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate(ROUTES.DASHBOARD)}
-              className="btn-primary-indigo w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs sm:text-[13px] font-bold bg-[#6F2794] hover:bg-[#5B1F7A] shadow-md hover:shadow-lg transition cursor-pointer"
             >
               <LayoutDashboard className="w-3.5 h-3.5" />
               <span>Operations Dashboard</span>
@@ -57,7 +57,7 @@ export const NotFoundView: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate(ROUTES.LOGIN)}
-              className="btn-primary-indigo w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg transition cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs sm:text-[13px] font-bold bg-[#6F2794] hover:bg-[#5B1F7A] shadow-md hover:shadow-lg transition cursor-pointer"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>Partner Login</span>

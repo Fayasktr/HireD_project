@@ -6,7 +6,7 @@ import {
   Eye,
   EyeOff,
   ShieldCheck,
-  Radio,
+  Truck,
   FileSpreadsheet,
   ArrowRight,
   Shield,
@@ -192,7 +192,7 @@ export function LoginPage() {
               </h1>
 
               <p className="text-base text-slate-600 mt-4 max-w-xl leading-relaxed">
-                Track active trips in real time, help drivers with road issues, and handle company invoices easily.
+                Schedule and dispatch trips, help drivers with road issues, and handle company invoices easily.
               </p>
             </div>
 
@@ -200,11 +200,11 @@ export function LoginPage() {
             <div className="space-y-4 pt-1 max-w-lg">
               <div className="flex items-center gap-4 group">
                 <div className="w-11 h-11 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-primary flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">
-                  <Radio className="w-5 h-5" />
+                  <Truck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Live Trip Tracking</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">See active trips on the road and help drivers when issues arise.</p>
+                  <h3 className="text-sm font-bold text-slate-900">Trip Dispatch & Scheduling</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Assign drivers to bookings, coordinate routes, and manage daily schedules.</p>
                 </div>
               </div>
 

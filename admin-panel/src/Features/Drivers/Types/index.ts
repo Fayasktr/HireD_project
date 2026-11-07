@@ -69,6 +69,13 @@ export interface DriverBankAccount {
   bankName?: string | null
 }
 
+export interface DriverAvailabilityData {
+  driverId: string
+  driverCode?: string
+  unavailableDates: string[]
+  tripAssignedDates: string[]
+}
+
 export interface Driver {
   id: string
   driverCode: string

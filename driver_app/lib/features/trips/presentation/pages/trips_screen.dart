@@ -289,6 +289,7 @@ class _TripsScreenState extends State<TripsScreen> {
     return TripCard(
       trip: trip,
       canCloseTrip: _actions.canCloseTrip(trip),
+      hasCloseSelfie: _actions.hasCloseSelfie(trip),
       onTap: () => _flows.openDetails(context, trip),
       onRaiseConcern: () => _flows.raiseConcern(context, trip),
       onAddExpense: () => _flows.addExpense(context, trip),

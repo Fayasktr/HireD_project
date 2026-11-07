@@ -468,12 +468,16 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
   }
 
   Future<String> _requireAccessToken() async {
-    final token = await tokens.readAccessToken();
-    if (token == null || token.isEmpty) {
-      throw const UnauthorizedException(
-        'Session missing. Please sign in again',
-      );
+    final accessToken = await tokens.readAccessToken();
+    if (accessToken != null && accessToken.isNotEmpty) {
+      return accessToken;
     }
-    return token;
+    final onboardingToken = await tokens.readOnboardingToken();
+    if (onboardingToken != null && onboardingToken.isNotEmpty) {
+      return onboardingToken;
+    }
+    throw const UnauthorizedException(
+      'Session missing. Please sign in again',
+    );
   }
 }

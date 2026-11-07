@@ -233,7 +233,7 @@
 
 .badge-title {
   font-family: var(--font-heading);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #0F172A;
   margin: 0 0 1px;
@@ -241,7 +241,7 @@
 }
 
 .badge-subtitle {
-  font-size: 12px;
+  font-size: 11px;
   color: #475569;
   margin: 0;
   line-height: 1.35;
@@ -321,6 +321,19 @@
   background: var(--color-error-bg);
   border: 1px solid #FECACA;
   color: var(--color-error);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  margin-bottom: 14px;
+}
+
+.form-alert-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  color: #B45309;
   padding: 8px 12px;
   border-radius: var(--radius-sm);
   font-size: 12.5px;
@@ -856,13 +869,13 @@
   }
 
   .badge-title {
-    font-size: 12.5px;
+    font-size: 11.5px;
     margin-bottom: 1px;
     line-height: 1.2;
   }
 
   .badge-subtitle {
-    font-size: 11px;
+    font-size: 10px;
     line-height: 1.3;
   }
 
@@ -1113,13 +1126,13 @@
   }
 
   .badge-title {
-    font-size: 13px;
+    font-size: 12px;
     margin-bottom: 1px;
     line-height: 1.2;
   }
 
   .badge-subtitle {
-    font-size: 11.5px;
+    font-size: 10.5px;
     line-height: 1.3;
   }
 
@@ -1419,8 +1432,8 @@
     align-items: stretch;
     width: 100%;
     max-width: 440px;
-    margin: 0 auto 6px auto;
-    gap: 8px;
+    margin: 0 auto 8px auto;
+    gap: 5px;
   }
 
   .feature-badge-row {
@@ -1429,21 +1442,22 @@
     min-width: 0;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     text-align: center;
-    gap: 6px;
-    padding: 10px 6px;
-    background: rgba(255, 255, 255, 0.45);
+    gap: 4px;
+    padding: 7px 4px;
+    background: rgba(255, 255, 255, 0.55);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.65);
-    border-radius: 14px;
-    box-shadow: 0 4px 16px -2px rgba(111, 39, 148, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 12px;
+    box-shadow: 0 2px 10px -2px rgba(111, 39, 148, 0.05);
   }
 
   .badge-icon-circle {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
     border-radius: 50%;
     background: rgba(243, 232, 250, 0.85);
     color: #6F2794;
@@ -1453,24 +1467,35 @@
     flex-shrink: 0;
   }
 
+  .badge-icon-circle svg {
+    width: 13px !important;
+    height: 13px !important;
+  }
+
   .badge-text-box {
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     text-align: center;
     width: 100%;
     min-width: 0;
   }
 
   .badge-title {
-    font-size: 11px;
-    font-weight: 700;
+    font-size: clamp(10.5px, 2.7vw, 11.5px);
+    font-weight: 600;
     color: #0F172A;
     margin: 0;
     line-height: 1.25;
     text-align: center;
-    white-space: normal;
-    word-break: break-word;
+    white-space: nowrap !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+    letter-spacing: -0.015em;
+    min-height: unset;
+    display: block;
   }
 
   .badge-subtitle {
@@ -1741,6 +1766,92 @@
 }
 
 /* ==========================================================================
+   SCREENS LESS THAN 640PX: STATS CARDS & "WELCOME HIRED PARTNER" TEXT RATIO
+   Enforces a balanced 1:2 (0.50) typography ratio between stats card titles
+   and the "Welcome, HireD Partner" heading, matching the reference design.
+   ========================================================================== */
+@media (max-width: 639px) {
+  .hero-feature-badges {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    max-width: 440px !important;
+    margin: 0 auto 10px auto !important;
+    gap: 6px !important;
+  }
+
+  .feature-badge-row {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    gap: 5px !important;
+    padding: 8px 4px !important;
+    background: rgba(255, 255, 255, 0.7) !important;
+    border: 1px solid rgba(255, 255, 255, 0.85) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 4px 14px -3px rgba(111, 39, 148, 0.07) !important;
+  }
+
+  .badge-icon-circle {
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    border-radius: 50% !important;
+    background: #F3E8FA !important;
+    color: #6F2794 !important;
+  }
+
+  .badge-icon-circle svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
+
+  /* Stats Card text size: ~11px-11.5px (maintains ~0.50 ratio with 21px-23px card title) */
+  .badge-title {
+    font-size: clamp(10.5px, 2.5vw, 11.5px) !important;
+    font-weight: 600 !important;
+    color: #0F172A !important;
+    margin: 0 !important;
+    line-height: 1.25 !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    letter-spacing: -0.015em !important;
+    width: 100% !important;
+    min-height: unset !important;
+    display: block !important;
+  }
+
+  .badge-subtitle {
+    display: none !important;
+  }
+
+  /* "Welcome, HireD Partner" heading: ~21px-23px */
+  .card-title {
+    font-family: var(--font-heading) !important;
+    font-size: clamp(20px, 5vw, 23px) !important;
+    font-weight: 800 !important;
+    color: #0F172A !important;
+    letter-spacing: -0.025em !important;
+    margin: 0 0 4px 0 !important;
+    line-height: 1.2 !important;
+  }
+
+  .card-subtitle {
+    font-size: clamp(12px, 3vw, 13px) !important;
+    color: #64748B !important;
+    line-height: 1.45 !important;
+  }
+}
+
+/* ==========================================================================
    EXTRA NARROW MOBILE DEVICES (<= 360px: iPhone SE, Galaxy Fold, etc.)
    ========================================================================== */
 @media (max-width: 360px) {
@@ -1764,22 +1875,35 @@
   }
 
   .hero-feature-badges {
-    gap: 5px;
+    gap: 4px;
   }
 
   .feature-badge-row {
-    padding: 6px 2px;
+    padding: 6px 3px !important;
     border-radius: 10px;
+    gap: 3px;
   }
 
   .badge-icon-circle {
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
+    width: 22px !important;
+    height: 22px !important;
+    min-width: 22px !important;
   }
 
+  .badge-icon-circle svg {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  /* 10px / 20px = exact 0.50 (1:2) ratio on ultra-narrow 360px viewports */
   .badge-title {
-    font-size: 10.5px;
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    min-height: unset !important;
+    display: block !important;
   }
 
   .activation-card {
@@ -1788,7 +1912,7 @@
   }
 
   .card-title {
-    font-size: 19px;
+    font-size: 20px !important;
   }
 
   .card-subtitle {
@@ -1832,7 +1956,99 @@
    ========================================================================== */
 .setup-password-card {
   max-height: 92vh;
-  overflow-y: auto;
+  padding: 24px 28px 20px !important;
+}
+
+.setup-password-card .card-header {
+  margin-bottom: 12px;
+}
+
+.setup-password-card .card-title {
+  font-size: 22px;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.setup-step-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.setup-step-meter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  max-width: 110px;
+}
+
+.setup-step-segment {
+  height: 4px;
+  border-radius: 9999px;
+  flex: 1;
+}
+
+.setup-step-segment.completed {
+  background: #10B981;
+}
+
+.setup-step-segment.active {
+  background: #6F2794;
+}
+
+.setup-step-indicator {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6F2794;
+  letter-spacing: 0.02em;
+  background: #F3E8FA;
+  border: 1px solid rgba(111, 39, 148, 0.2);
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+.setup-password-card .company-context-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11.5px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  margin-top: 6px;
+}
+
+.setup-password-card .activation-form {
+  gap: 11px;
+}
+
+.setup-password-card .form-group {
+  margin-bottom: 0;
+}
+
+.setup-password-card .form-label-row {
+  margin-bottom: 3px;
+}
+
+.setup-password-card .form-label {
+  font-size: 11.5px;
+}
+
+.setup-password-card .input-wrapper {
+  height: 42px;
+}
+
+.setup-password-card .card-back-row {
+  margin-top: 10px;
+}
+
+.setup-password-card .partner-security-notice {
+  margin-top: 8px;
+  padding: 6px 10px;
+  font-size: 11px;
 }
 
 .setup-badge-row {
@@ -1986,6 +2202,116 @@
 .reset-password-card {
   max-height: 94vh;
   overflow-y: auto;
+  padding: 38px 36px 32px;
+}
+
+.forgot-password-card .card-header,
+.reset-password-card .card-header {
+  margin-bottom: 24px;
+}
+
+.forgot-password-card .card-title,
+.reset-password-card .card-title {
+  font-size: 24px;
+  font-weight: 800;
+  margin-bottom: 8px;
+  letter-spacing: -0.025em;
+  color: #0F172A;
+}
+
+.forgot-password-card .card-subtitle,
+.reset-password-card .card-subtitle {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #64748B;
+  margin-bottom: 0;
+}
+
+.forgot-password-card .activation-form,
+.reset-password-card .activation-form {
+  gap: 20px;
+}
+
+.forgot-password-card .card-back-row,
+.reset-password-card .card-back-row {
+  margin-top: 22px;
+  display: flex;
+  justify-content: center;
+}
+
+.forgot-password-card .card-back-row .btn-link-subtle,
+.reset-password-card .card-back-row .btn-link-subtle {
+  font-size: 13px;
+  font-weight: 500;
+  color: #64748B;
+  padding: 6px 12px;
+  border-radius: 8px;
+  transition: all 0.15s ease;
+}
+
+.forgot-password-card .card-back-row .btn-link-subtle:hover,
+.reset-password-card .card-back-row .btn-link-subtle:hover {
+  color: #5B1F7A;
+  background-color: #F8F5FB;
+}
+
+@media (max-width: 1023px) {
+
+  .forgot-password-card,
+  .reset-password-card {
+    padding: clamp(26px, 5.5vw, 34px) clamp(20px, 4.8vw, 28px) clamp(24px, 5vw, 30px);
+  }
+
+  .forgot-password-card .card-header,
+  .reset-password-card .card-header {
+    margin-bottom: 20px;
+  }
+
+  .forgot-password-card .activation-form,
+  .reset-password-card .activation-form {
+    gap: 18px;
+  }
+
+  .forgot-password-card .card-back-row,
+  .reset-password-card .card-back-row {
+    margin-top: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+
+  .forgot-password-card,
+  .reset-password-card {
+    padding: 26px 20px 22px !important;
+    border-radius: 18px !important;
+  }
+
+  .forgot-password-card .card-header,
+  .reset-password-card .card-header {
+    margin-bottom: 18px;
+  }
+
+  .forgot-password-card .card-title,
+  .reset-password-card .card-title {
+    font-size: 21px;
+    margin-bottom: 6px;
+  }
+
+  .forgot-password-card .card-subtitle,
+  .reset-password-card .card-subtitle {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .forgot-password-card .activation-form,
+  .reset-password-card .activation-form {
+    gap: 16px;
+  }
+
+  .forgot-password-card .card-back-row,
+  .reset-password-card .card-back-row {
+    margin-top: 16px;
+  }
 }
 
 /* ==========================================================================
@@ -2084,4 +2410,91 @@
   text-align: center;
   margin: 0;
   line-height: 1.45;
+}
+
+/* ==========================================================================
+   FORGOT PASSWORD SUCCESS CARD (COMPACT & MINIMAL)
+   ========================================================================== */
+.forgot-password-card.forgot-password-success-card,
+.forgot-password-card:has(.activation-success-state) {
+  max-width: 370px !important;
+  padding: 24px 22px 20px !important;
+  border-radius: 18px !important;
+}
+
+.forgot-password-card.forgot-password-success-card .activation-success-state,
+.forgot-password-card:has(.activation-success-state) .activation-success-state {
+  padding: 0 !important;
+  gap: 8px !important;
+}
+
+.forgot-password-card.forgot-password-success-card .success-icon-wrapper,
+.forgot-password-card:has(.activation-success-state) .success-icon-wrapper {
+  width: 48px !important;
+  height: 48px !important;
+  margin-bottom: 2px !important;
+}
+
+.forgot-password-card.forgot-password-success-card .success-title,
+.forgot-password-card:has(.activation-success-state) .success-title {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  margin-bottom: 0 !important;
+}
+
+.forgot-password-card.forgot-password-success-card .success-desc,
+.forgot-password-card:has(.activation-success-state) .success-desc {
+  font-size: 12.5px !important;
+  line-height: 1.4 !important;
+  margin-bottom: 4px !important;
+  max-width: 290px;
+}
+
+.forgot-password-card.forgot-password-success-card .btn-primary,
+.forgot-password-card:has(.activation-success-state) .btn-primary {
+  height: 38px !important;
+  font-size: 13px !important;
+  border-radius: 8px !important;
+  margin-top: 2px !important;
+}
+
+.resend-action-row {
+  font-size: 12px;
+  color: #64748B;
+  text-align: center;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+.btn-inline-resend {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--color-primary, #6F2794);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  transition: color 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-inline-resend:hover:not(:disabled) {
+  color: var(--color-primary-hover, #5B1F7A);
+}
+
+.btn-inline-resend:disabled {
+  color: #94A3B8;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+.forgot-password-card.forgot-password-success-card .btn-link-subtle,
+.forgot-password-card:has(.activation-success-state) .btn-link-subtle {
+  font-size: 12px !important;
+  padding: 2px 6px !important;
 }

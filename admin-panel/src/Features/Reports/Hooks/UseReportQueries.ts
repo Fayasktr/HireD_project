@@ -20,58 +20,84 @@ export const reportKeys = {
   driverWorkActivity: (params?: DriverWorkActivityQueryParams) => [...reportKeys.all, 'driver-work-activity', params] as const,
 }
 
-export function useBillingIssuesReport(params?: BillingIssuesQueryParams) {
+export function useBillingIssuesReport(
+  params?: BillingIssuesQueryParams,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: reportKeys.billingIssues(params),
     queryFn: () => reportsApi.getBillingIssues(params),
     staleTime: 60 * 1000,
+    enabled: options?.enabled ?? true,
   })
 }
 
-export function useDriverDelaysReport(params?: DriverDelaysQueryParams) {
+export function useDriverDelaysReport(
+  params?: DriverDelaysQueryParams,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: reportKeys.driverDelays(params),
     queryFn: () => reportsApi.getDriverDelays(params),
     staleTime: 60 * 1000,
+    enabled: options?.enabled ?? true,
   })
 }
 
-export function useClientPerformanceReport(params?: ClientPerformanceQueryParams) {
+export function useClientPerformanceReport(
+  params?: ClientPerformanceQueryParams,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: reportKeys.clientPerformance(params),
     queryFn: () => reportsApi.getClientPerformance(params),
     staleTime: 60 * 1000,
+    enabled: options?.enabled ?? true,
   })
 }
 
-export function useDriverPayoutsReport(params?: DriverPayoutQueryParams) {
+export function useDriverPayoutsReport(
+  params?: DriverPayoutQueryParams,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: reportKeys.driverPayouts(params),
     queryFn: () => reportsApi.getDriverPayouts(params),
     staleTime: 60 * 1000,
+    enabled: options?.enabled ?? true,
   })
 }
 
-export function useTripsSummaryReport(date?: string) {
+export function useTripsSummaryReport(date?: string, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: reportKeys.tripsSummary(date),
     queryFn: () => reportsApi.getTripsSummary(date),
     staleTime: 60 * 1000,
+    enabled: options?.enabled ?? true,
   })
 }
 
-export function useOrdersSummaryReport(params?: OrdersSummaryQueryParams) {
+export function useOrdersSummaryReport(
+  params?: OrdersSummaryQueryParams,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: reportKeys.ordersSummary(params),
     queryFn: () => reportsApi.getOrdersSummary(params),
     staleTime: 60 * 1000,
+    enabled: options?.enabled ?? true,
   })
 }
 
-export function useDriverWorkActivityReport(params?: DriverWorkActivityQueryParams) {
+export function useDriverWorkActivityReport(
+  params?: DriverWorkActivityQueryParams,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: reportKeys.driverWorkActivity(params),
     queryFn: () => reportsApi.getDriverWorkActivity(params),
     staleTime: 60 * 1000,
+    enabled: options?.enabled ?? true,
   })
 }
+

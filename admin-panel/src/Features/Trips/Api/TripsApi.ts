@@ -69,6 +69,9 @@ export function normalizeTrip(raw: unknown): Trip {
   }
 }
 
+const inFlightTripRequests = new Map<string, Promise<{ data: Trip[]; total: number; page: number; limit: number }>>()
+let inFlightSummaryPromise: Promise<TripsSummary> | null = null
+
 export const tripsApi = {
   async getTrips(params?: {
     search?: string
@@ -76,40 +79,63 @@ export const tripsApi = {
     page?: number
     limit?: number
   }): Promise<{ data: Trip[]; total: number; page: number; limit: number }> {
-    try {
-      const queryParams = {
-        limit: 25,
-        ...params,
-      }
-      const res = await httpClient.get(TRIP_ENDPOINTS.TRIPS, { params: queryParams })
-      const raw = res.data?.data || res.data
-      const rawItems = raw?.trips || raw?.items || raw?.data || (Array.isArray(raw) ? raw : [])
-      const data: Trip[] = rawItems.map(normalizeTrip)
-      return {
-        data,
-        total: Number(raw?.pagination?.total ?? raw?.total ?? data.length),
-        page: Number(raw?.pagination?.page ?? raw?.page ?? params?.page ?? 1),
-        limit: Number(raw?.pagination?.limit ?? raw?.limit ?? queryParams.limit),
-      }
-    } catch (err) {
-      throw toApiError(err)
+    const key = JSON.stringify(params || {})
+    const existing = inFlightTripRequests.get(key)
+    if (existing) {
+      return existing
     }
+
+    const promise = (async () => {
+      try {
+        const queryParams = {
+          limit: 25,
+          ...params,
+        }
+        const res = await httpClient.get(TRIP_ENDPOINTS.TRIPS, { params: queryParams })
+        const raw = res.data?.data || res.data
+        const rawItems = raw?.trips || raw?.items || raw?.data || (Array.isArray(raw) ? raw : [])
+        const data: Trip[] = rawItems.map(normalizeTrip)
+        return {
+          data,
+          total: Number(raw?.pagination?.total ?? raw?.total ?? data.length),
+          page: Number(raw?.pagination?.page ?? raw?.page ?? params?.page ?? 1),
+          limit: Number(raw?.pagination?.limit ?? raw?.limit ?? queryParams.limit),
+        }
+      } catch (err) {
+        throw toApiError(err)
+      } finally {
+        inFlightTripRequests.delete(key)
+      }
+    })()
+
+    inFlightTripRequests.set(key, promise)
+    return promise
   },
 
   async getTripsSummary(): Promise<TripsSummary> {
-    try {
-      const res = await httpClient.get(TRIP_ENDPOINTS.SUMMARY)
-      const data = res.data?.data || res.data
-      const overview = data?.overview || data?.summary || data
-      return {
-        totalTrips: Number(data?.totalTrips ?? overview?.todayOrders ?? overview?.totalOngoing ?? 0),
-        unassignedCount: Number(data?.unassignedCount ?? overview?.unassignedCount ?? 0),
-        inTransitCount: Number(data?.inTransitCount ?? overview?.inTransitCount ?? overview?.totalOngoing ?? 0),
-        completedTodayCount: Number(data?.completedTodayCount ?? overview?.completedToday ?? 0),
-      }
-    } catch (err) {
-      throw toApiError(err)
+    if (inFlightSummaryPromise) {
+      return inFlightSummaryPromise
     }
+
+    inFlightSummaryPromise = (async () => {
+      try {
+        const res = await httpClient.get(TRIP_ENDPOINTS.SUMMARY)
+        const data = res.data?.data || res.data
+        const overview = data?.overview || data?.summary || data
+        return {
+          totalTrips: Number(data?.totalTrips ?? overview?.todayOrders ?? overview?.totalOngoing ?? 0),
+          unassignedCount: Number(data?.unassignedCount ?? overview?.unassignedCount ?? 0),
+          inTransitCount: Number(data?.inTransitCount ?? overview?.inTransitCount ?? overview?.totalOngoing ?? 0),
+          completedTodayCount: Number(data?.completedTodayCount ?? overview?.completedToday ?? 0),
+        }
+      } catch (err) {
+        throw toApiError(err)
+      } finally {
+        inFlightSummaryPromise = null
+      }
+    })()
+
+    return inFlightSummaryPromise
   },
 
   async getTripById(id: string): Promise<Trip | null> {

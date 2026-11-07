@@ -21,7 +21,7 @@ export const ProtocolBanner: React.FC = () => {
           <Clock size={16} className="text-slate-400" />
           <div className="protocol-stat-item">
             <span className="protocol-stat-label">SLA Target:</span>
-            <span className="protocol-stat-val text-indigo-950 font-bold">15 Min Allocation</span>
+            <span className="protocol-stat-val text-slate-900 font-bold">15 Min Allocation</span>
           </div>
         </div>
 
@@ -48,9 +48,9 @@ export const ProtocolBanner: React.FC = () => {
           aria-hidden="true"
         >
           {/* Subtle radar ripple */}
-          <circle cx="95" cy="18" r="14" stroke="#818CF8" strokeWidth="1" strokeDasharray="2 2" opacity="0.4" />
-          <circle cx="95" cy="18" r="6" fill="#3B50F0" fillOpacity="0.15" />
-          <circle cx="95" cy="18" r="2.5" fill="#3B50F0" />
+          <circle cx="95" cy="18" r="14" stroke="#D8B4FE" strokeWidth="1" strokeDasharray="2 2" opacity="0.4" />
+          <circle cx="95" cy="18" r="6" fill="#6F2794" fillOpacity="0.15" />
+          <circle cx="95" cy="18" r="2.5" fill="#6F2794" />
 
           {/* Car silhouette */}
           <path

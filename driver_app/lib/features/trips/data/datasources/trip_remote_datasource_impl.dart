@@ -192,6 +192,7 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
     required String otp,
     required DateTime timestamp,
     TripLocation? location,
+    bool confirmZeroExpenses = false,
   }) async {
     final decoded = await _sendJson(
       method: 'POST',
@@ -199,6 +200,7 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       body: {
         'otp': otp,
         'location': _locationJson(location),
+        if (confirmZeroExpenses) 'confirmZeroExpenses': true,
       },
       fallbackMessage: 'Unable to verify trip closure',
       mapBadRequestToWrongOtp: true,

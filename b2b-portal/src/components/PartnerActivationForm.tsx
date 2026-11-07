@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -12,11 +12,13 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { InputField, Button } from './ui';
 import { useAuthStore } from '../store/useAuthStore';
 import { loginCompanyApi, AuthApiError } from '../services/authService';
 import { resolveCompanyName } from '../utils/companyName';
+import { getSafeRedirectUrl } from '../utils/redirectUrl';
 
 // Strict RFC-compliant email regex: requires valid local-part, @, domain, and top-level domain (.com, .org, etc.)
 const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
@@ -37,13 +39,26 @@ export type LoginFormValues = z.infer<typeof loginSchema>;
 
 export const PartnerActivationForm: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const setAuthUser = useAuthStore((state) => state.login);
   const setSetupSession = useAuthStore((state) => state.setSetupSession);
+  const sessionExpired = useAuthStore((state) => state.sessionExpired);
+  const setSessionExpired = useAuthStore((state) => state.setSessionExpired);
+  const accountSuspendedMessage = useAuthStore((state) => state.accountSuspendedMessage);
+  const setAccountSuspended = useAuthStore((state) => state.setAccountSuspended);
+
   const [showPassword, setShowPassword] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState('');
   const [successMessage, setSuccessMessage] = useState('Login Successful!');
   const [isFirstTimeSetup, setIsFirstTimeSetup] = useState(false);
+  const [showFallbackCta, setShowFallbackCta] = useState(false);
+
+  const searchParams = new URLSearchParams(location.search);
+  const fromQuery = searchParams.get('from');
+  const fromState = (location.state as { from?: { pathname?: string; search?: string } })?.from;
+  const statePath = fromState ? `${fromState.pathname || ''}${fromState.search || ''}` : undefined;
+  const targetUrl = getSafeRedirectUrl(fromQuery || statePath);
 
   const {
     register,
@@ -65,6 +80,7 @@ export const PartnerActivationForm: React.FC = () => {
   const loginMutation = useMutation({
     mutationFn: (credentials: LoginFormValues) => loginCompanyApi(credentials),
     onSuccess: (data, variables) => {
+      setSessionExpired(false);
       const responseData = data.data;
       const accessToken = data.accessToken || responseData?.accessToken;
 
@@ -120,13 +136,7 @@ export const PartnerActivationForm: React.FC = () => {
             isActive: true,
           },
         });
-
         setIsSuccess(true);
-        // Smooth auto-navigation to password setup
-        const timer = setTimeout(() => {
-          navigate('/setup-password');
-        }, 1200);
-        return () => clearTimeout(timer);
       } else {
         setAuthUser(
           {
@@ -145,12 +155,7 @@ export const PartnerActivationForm: React.FC = () => {
             isActive: true,
           }
         );
-
         setIsSuccess(true);
-        const timer = setTimeout(() => {
-          navigate('/dashboard');
-        }, 1200);
-        return () => clearTimeout(timer);
       }
     },
     onError: (error: unknown) => {
@@ -176,10 +181,39 @@ export const PartnerActivationForm: React.FC = () => {
 
   const onSubmit = (data: LoginFormValues) => {
     clearErrors('root');
+    if (sessionExpired) setSessionExpired(false);
+    if (accountSuspendedMessage) setAccountSuspended(false);
     console.log('[Company Login] Submitting credentials to login endpoint for:', data.email);
 
     loginMutation.mutate(data);
   };
+
+  // Automated redirect timer with fallback CTA display if navigation stalls
+  useEffect(() => {
+    if (!isSuccess) {
+      setShowFallbackCta(false);
+      return;
+    }
+
+    // 1. Smooth auto-navigation
+    const redirectTimer = setTimeout(() => {
+      if (isFirstTimeSetup) {
+        navigate('/setup-password');
+      } else {
+        navigate(targetUrl, { replace: true });
+      }
+    }, 1200);
+
+    // 2. Fallback timer: only show the manual button after delay if not redirected
+    const fallbackTimer = setTimeout(() => {
+      setShowFallbackCta(true);
+    }, 3000);
+
+    return () => {
+      clearTimeout(redirectTimer);
+      clearTimeout(fallbackTimer);
+    };
+  }, [isSuccess, isFirstTimeSetup, navigate, targetUrl]);
 
   return (
     <div className="activation-card-container">
@@ -203,22 +237,35 @@ export const PartnerActivationForm: React.FC = () => {
                 </>
               )}
             </p>
-            <Button
-              type="button"
-              variant="primary"
-              rightIcon={<ArrowRight size={16} />}
-              onClick={() => {
-                setIsSuccess(false);
-                reset();
-                if (isFirstTimeSetup) {
-                  navigate('/setup-password');
-                } else {
-                  navigate('/dashboard');
-                }
-              }}
-            >
-              {isFirstTimeSetup ? 'Proceed to Password Setup' : 'Go to Dashboard'}
-            </Button>
+
+            {/* Visual spinner shown while automatic redirection is taking place */}
+            {!showFallbackCta ? (
+              <div
+                className="flex items-center justify-center gap-2 mt-4 text-xs font-semibold text-slate-500"
+                style={{ minHeight: '40px' }}
+              >
+                <Loader2 size={16} className="animate-spin text-[#6F2794]" />
+                <span>Redirecting...</span>
+              </div>
+            ) : (
+              /* Fallback CTA: only shown after timeout if automatic redirect has not occurred */
+              <Button
+                type="button"
+                variant="primary"
+                rightIcon={<ArrowRight size={16} />}
+                onClick={() => {
+                  setIsSuccess(false);
+                  reset();
+                  if (isFirstTimeSetup) {
+                    navigate('/setup-password');
+                  } else {
+                    navigate(targetUrl, { replace: true });
+                  }
+                }}
+              >
+                {isFirstTimeSetup ? 'Proceed to Password Setup' : 'Go to Dashboard'}
+              </Button>
+            )}
           </div>
         ) : (
           <>
@@ -230,6 +277,20 @@ export const PartnerActivationForm: React.FC = () => {
                 Enter your credentials to access your HireD partner portal operations.
               </p>
             </header>
+
+            {accountSuspendedMessage && !errors.root?.message && (
+              <div className="form-alert-warning" role="alert" data-testid="account-suspended-alert">
+                <AlertCircle size={16} className="alert-icon" />
+                <span>{accountSuspendedMessage}</span>
+              </div>
+            )}
+
+            {sessionExpired && !accountSuspendedMessage && !errors.root?.message && (
+              <div className="form-alert-warning" role="alert" data-testid="session-expired-alert">
+                <AlertCircle size={16} className="alert-icon" />
+                <span>Your session expired. Please sign in again.</span>
+              </div>
+            )}
 
             {errors.root?.message && (
               <div className="form-alert-error" role="alert">
@@ -248,7 +309,12 @@ export const PartnerActivationForm: React.FC = () => {
                 prefixIcon={<Mail size={18} />}
                 autoComplete="email"
                 error={errors.email?.message}
-                {...register('email')}
+                {...register('email', {
+                  onChange: () => {
+                    if (sessionExpired) setSessionExpired(false);
+                    if (accountSuspendedMessage) setAccountSuspended(false);
+                  },
+                })}
               />
 
               {/* Field 2: Password with inline Forgot Password in label row */}
@@ -279,7 +345,12 @@ export const PartnerActivationForm: React.FC = () => {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 }
-                {...register('password')}
+                {...register('password', {
+                  onChange: () => {
+                    if (sessionExpired) setSessionExpired(false);
+                    if (accountSuspendedMessage) setAccountSuspended(false);
+                  },
+                })}
               />
 
               {/* Action Button: Sign In / Log In */}

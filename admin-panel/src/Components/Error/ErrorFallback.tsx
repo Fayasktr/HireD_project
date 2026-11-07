@@ -35,41 +35,44 @@ export function ErrorFallback({
 
   return (
     <div
-      className="min-h-[400px] flex items-center justify-center p-6 bg-page text-foreground font-sans"
+      className="min-h-[460px] flex items-center justify-center p-6 bg-page text-text font-sans"
       role="alert"
       aria-live="assertive"
     >
-      <div className="w-full max-w-lg bg-surface border border-border rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
-        {/* Header with Icon and Badge */}
-        <div className="flex items-center justify-between gap-4">
-          <div className="w-12 h-12 rounded-xl bg-destructive/10 text-destructive flex items-center justify-center shrink-0 border border-destructive/20">
-            <AlertTriangle className="w-6 h-6" />
-          </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-destructive/10 text-destructive border border-destructive/20 uppercase tracking-wider">
+      <div className="w-full max-w-[460px] bg-surface border border-border rounded-2xl p-7 sm:p-9 shadow-card text-center transition-all">
+        {/* Soft Violet Icon Badge */}
+        <div className="w-12 h-12 rounded-2xl bg-purple-50 border border-purple-200/80 text-primary flex items-center justify-center mx-auto mb-3 shadow-2xs">
+          <AlertTriangle className="w-5 h-5 text-primary" />
+        </div>
+
+        {/* Minimal Category Pill */}
+        <div className="mb-3">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-50 text-primary border border-purple-200/70 tracking-wide uppercase">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary" />
             Application Error
           </span>
         </div>
 
         {/* Title and Message */}
-        <div className="space-y-2">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+        <div className="space-y-2 mb-6">
+          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-text">
             {title}
           </h2>
-          <p className="text-sm text-foreground-muted leading-relaxed">
+          <p className="text-xs sm:text-[13px] text-text-muted leading-relaxed max-w-sm mx-auto">
             {message}
           </p>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
           {resetErrorBoundary ? (
             <Button
               type="button"
               variant="primary"
               onClick={resetErrorBoundary}
-              className="flex items-center justify-center gap-2"
+              className="w-full sm:w-auto px-4 py-2 text-xs font-semibold gap-1.5 shadow-2xs"
             >
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className="w-3.5 h-3.5" />
               <span>Try Again</span>
             </Button>
           ) : (
@@ -77,9 +80,9 @@ export function ErrorFallback({
               type="button"
               variant="primary"
               onClick={handleReload}
-              className="flex items-center justify-center gap-2"
+              className="w-full sm:w-auto px-4 py-2 text-xs font-semibold gap-1.5 shadow-2xs"
             >
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className="w-3.5 h-3.5" />
               <span>Reload Page</span>
             </Button>
           )}
@@ -88,9 +91,9 @@ export function ErrorFallback({
             type="button"
             variant="secondary"
             onClick={handleGoDashboard}
-            className="flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-4 py-2 text-xs font-semibold gap-1.5 shadow-2xs border-slate-200 hover:bg-slate-50 text-slate-700"
           >
-            <Home className="w-4 h-4" />
+            <Home className="w-3.5 h-3.5 text-slate-500" />
             <span>Go to Dashboard</span>
           </Button>
 
@@ -98,27 +101,27 @@ export function ErrorFallback({
         </div>
 
         {/* Subtle Reload link */}
-        <div className="pt-2 border-t border-border/60">
+        <div className="pt-5 mt-6 border-t border-border flex items-center justify-center">
           <button
             type="button"
             onClick={handleReload}
-            className="text-xs text-foreground-muted hover:text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="text-xs text-text-muted hover:text-text flex items-center gap-1.5 transition-colors cursor-pointer select-none"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Page still unresponsive? Hard reload the application</span>
+            <RotateCcw className="w-3 h-3 text-text-muted" />
+            <span>Page still unresponsive? Hard reload</span>
           </button>
         </div>
 
         {/* Dev details */}
         {isDev && error && (
-          <details className="mt-4 pt-4 border-t border-border text-xs text-foreground-muted">
-            <summary className="cursor-pointer font-medium hover:text-foreground">
-              Error Details (Development Only)
+          <details className="mt-5 text-left text-xs border border-border/70 rounded-xl overflow-hidden bg-slate-50">
+            <summary className="px-3 py-2 cursor-pointer font-medium text-text-muted hover:text-text select-none">
+              Technical Details (Development Only)
             </summary>
-            <div className="mt-2 p-3 bg-surface-muted rounded-lg font-mono text-[11px] overflow-x-auto space-y-1">
-              <p className="text-destructive font-bold">{error.toString()}</p>
+            <div className="p-3 border-t border-border/70 font-mono text-[11px] overflow-x-auto text-slate-800 space-y-1">
+              <p className="text-danger font-bold">{error.toString()}</p>
               {errorInfo?.componentStack && (
-                <pre className="whitespace-pre-wrap text-foreground-muted">
+                <pre className="whitespace-pre-wrap text-text-muted text-[10.5px]">
                   {errorInfo.componentStack}
                 </pre>
               )}

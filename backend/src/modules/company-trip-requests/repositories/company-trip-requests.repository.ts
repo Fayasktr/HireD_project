@@ -117,6 +117,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         : null,
       cancellationFee: num(cancellation?.cancellationFee),
       cancellationReason: cancellation?.cancellationReason ?? null,
+      rejectionReason: record.rejection?.rejectionReason ?? null,
       cancelledAt: cancellation?.cancelledAt ?? null,
       cancelledBy: cancellation?.cancelledBy ?? null,
       createdAt: record.createdAt,

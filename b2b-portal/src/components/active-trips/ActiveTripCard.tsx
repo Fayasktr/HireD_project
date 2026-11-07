@@ -7,9 +7,9 @@ import {
   MapPin,
   ArrowRight,
   Phone,
-  Star,
 } from 'lucide-react';
 import type { ActiveTripItem } from './activeTripsTypes';
+import { formatINR } from './activeTripsData';
 
 interface ActiveTripCardProps {
   trip: ActiveTripItem;
@@ -24,8 +24,6 @@ export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
   onSelect,
   onCallDriver,
 }) => {
-  const isTransit = trip.status === 'IN_TRANSIT';
-
   return (
     <div
       onClick={onSelect}
@@ -35,29 +33,29 @@ export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
       <div className="trip-card-top-row">
         <div className="trip-card-tags">
           <span className="trip-id-pill">{trip.tripCode}</span>
-          <span className="trip-type-pill">{trip.tripName}</span>
-          <span
-            className={`trip-status-pill ${
-              isTransit ? 'in-transit' : 'driver-arriving'
-            }`}
-          >
-            <span
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                backgroundColor: isTransit ? '#10B981' : '#0284C7',
-                display: 'inline-block',
-              }}
-            />
-            {trip.statusLabel}
-          </span>
+
+          {/* Additional Notes styled with character truncation */}
+          {trip.notes ? (
+            <div
+              className="trip-type-pill trip-notes-pill"
+              title={trip.notes}
+            >
+              <span className="trip-notes-text">{trip.notes}</span>
+            </div>
+          ) : null}
+
+          {/* Accepted Trip Amount */}
+          {trip.tripAmount != null && (
+            <span className="trip-amount-pill">
+              Accepted: {formatINR(trip.tripAmount)}
+            </span>
+          )}
         </div>
 
-        {/* ETA & Distance Left */}
+        {/* ETA & Distance */}
         <div className="trip-card-eta">
           <div className="trip-eta-main">{trip.etaDisplay}</div>
-          <div className="trip-eta-sub">{trip.distanceLeftDisplay}</div>
+          <div className="trip-eta-sub">{trip.distanceDisplay || trip.distanceLeftDisplay}</div>
         </div>
       </div>
 
@@ -107,13 +105,15 @@ export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
                   >
                     {step.time}
                   </div>
-                  <div
-                    className={`stepper-label ${
-                      isCurrent ? 'current-label' : ''
-                    }`}
-                  >
-                    {step.label}
-                  </div>
+                  {step.label ? (
+                    <div
+                      className={`stepper-label ${
+                        isCurrent ? 'current-label' : ''
+                      }`}
+                    >
+                      {step.label}
+                    </div>
+                  ) : null}
                 </div>
               </div>
 
@@ -174,13 +174,24 @@ export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
           <div>
             <div className="driver-name-row">
               <span className="driver-name">{trip.driver.name}</span>
-              <span className="driver-rating">
-                <Star size={12} fill="#F59E0B" color="#F59E0B" />
-                {trip.driver.rating.toFixed(1)}
-              </span>
             </div>
-            <div className="driver-details">
-              {trip.driver.role} &bull; {trip.driver.completedTrips.toLocaleString()} Completed Trips
+            <div className="driver-phone-container">
+              {trip.driver.phone ? (
+                <a
+                  href={`tel:${trip.driver.phone}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCallDriver?.(trip);
+                  }}
+                  className="driver-phone-link"
+                  title={`Call ${trip.driver.name} (${trip.driver.phone})`}
+                >
+                  <Phone size={11} className="driver-phone-icon" />
+                  <span>{trip.driver.phone}</span>
+                </a>
+              ) : (
+                <span className="text-xs text-slate-400">No contact number</span>
+              )}
             </div>
           </div>
         </div>

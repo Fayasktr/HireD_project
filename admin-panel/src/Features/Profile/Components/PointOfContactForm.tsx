@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
+import { PhoneInput, SUPPORTED_COUNTRIES } from '@/Components/Ui/PhoneInput'
 import { toast } from '@/Store/UseToastStore'
 import { cn } from '@/Lib/Utils'
 import {
@@ -21,6 +22,30 @@ interface PointOfContactFormContentProps {
   contact: PointOfContactConfig
 }
 
+function parsePhoneAndCountry(rawPhone?: string | null): { countryCode: string; phone: string } {
+  if (!rawPhone) return { countryCode: '+91', phone: '' }
+  const trimmed = rawPhone.trim()
+  if (!trimmed) return { countryCode: '+91', phone: '' }
+
+  const sorted = [...SUPPORTED_COUNTRIES].sort((a, b) => b.dialCode.length - a.dialCode.length)
+  for (const c of sorted) {
+    if (trimmed.startsWith(c.dialCode)) {
+      return { countryCode: c.dialCode, phone: trimmed.slice(c.dialCode.length).trim() }
+    }
+  }
+
+  return { countryCode: '+91', phone: trimmed }
+}
+
+function formatWithCountry(countryCode: string, phone: string): string {
+  const trimmed = phone.trim()
+  if (!trimmed) return ''
+  if (trimmed.startsWith('+')) {
+    return trimmed
+  }
+  return `${countryCode}${trimmed.replace(/\s+/g, '')}`
+}
+
 const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ contact }) => {
   const updateMutation = useUpdatePointOfContactMutation()
 
@@ -28,19 +53,43 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
   const [isEditing, setIsEditing] = useState(false)
 
   const [email, setEmail] = useState(contact.email || '')
-  const [primaryPhone, setPrimaryPhone] = useState(contact.primaryPhone || '')
-  const [secondaryPhone, setSecondaryPhone] = useState(contact.secondaryPhone || '')
-  const [whatsappNumber, setWhatsappNumber] = useState(contact.whatsappNumber || '')
-  const [emergencyHotline, setEmergencyHotline] = useState(contact.emergencyHotline || '')
+
+  const initPrimary = parsePhoneAndCountry(contact.primaryPhone)
+  const [primaryCountry, setPrimaryCountry] = useState(initPrimary.countryCode)
+  const [primaryPhone, setPrimaryPhone] = useState(initPrimary.phone)
+
+  const initSecondary = parsePhoneAndCountry(contact.secondaryPhone)
+  const [secondaryCountry, setSecondaryCountry] = useState(initSecondary.countryCode)
+  const [secondaryPhone, setSecondaryPhone] = useState(initSecondary.phone)
+
+  const initWhatsapp = parsePhoneAndCountry(contact.whatsappNumber)
+  const [whatsappCountry, setWhatsappCountry] = useState(initWhatsapp.countryCode)
+  const [whatsappNumber, setWhatsappNumber] = useState(initWhatsapp.phone)
+
+  const initEmergency = parsePhoneAndCountry(contact.emergencyHotline)
+  const [emergencyCountry, setEmergencyCountry] = useState(initEmergency.countryCode)
+  const [emergencyHotline, setEmergencyHotline] = useState(initEmergency.phone)
 
   const [errors, setErrors] = useState<Record<string, string>>({})
 
   const handleStartEdit = () => {
     setEmail(contact.email || '')
-    setPrimaryPhone(contact.primaryPhone || '')
-    setSecondaryPhone(contact.secondaryPhone || '')
-    setWhatsappNumber(contact.whatsappNumber || '')
-    setEmergencyHotline(contact.emergencyHotline || '')
+    const p = parsePhoneAndCountry(contact.primaryPhone)
+    setPrimaryCountry(p.countryCode)
+    setPrimaryPhone(p.phone)
+
+    const s = parsePhoneAndCountry(contact.secondaryPhone)
+    setSecondaryCountry(s.countryCode)
+    setSecondaryPhone(s.phone)
+
+    const w = parsePhoneAndCountry(contact.whatsappNumber)
+    setWhatsappCountry(w.countryCode)
+    setWhatsappNumber(w.phone)
+
+    const e = parsePhoneAndCountry(contact.emergencyHotline)
+    setEmergencyCountry(e.countryCode)
+    setEmergencyHotline(e.phone)
+
     setErrors({})
     setIsEditing(true)
   }
@@ -91,10 +140,22 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
 
   const handleCancel = () => {
     setEmail(contact.email || '')
-    setPrimaryPhone(contact.primaryPhone || '')
-    setSecondaryPhone(contact.secondaryPhone || '')
-    setWhatsappNumber(contact.whatsappNumber || '')
-    setEmergencyHotline(contact.emergencyHotline || '')
+    const p = parsePhoneAndCountry(contact.primaryPhone)
+    setPrimaryCountry(p.countryCode)
+    setPrimaryPhone(p.phone)
+
+    const s = parsePhoneAndCountry(contact.secondaryPhone)
+    setSecondaryCountry(s.countryCode)
+    setSecondaryPhone(s.phone)
+
+    const w = parsePhoneAndCountry(contact.whatsappNumber)
+    setWhatsappCountry(w.countryCode)
+    setWhatsappNumber(w.phone)
+
+    const e = parsePhoneAndCountry(contact.emergencyHotline)
+    setEmergencyCountry(e.countryCode)
+    setEmergencyHotline(e.phone)
+
     setErrors({})
     setIsEditing(false)
   }
@@ -105,12 +166,17 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
     if (!validate()) return
 
     try {
+      const finalPrimary = formatWithCountry(primaryCountry, primaryPhone)
+      const finalSecondary = secondaryPhone.trim() ? formatWithCountry(secondaryCountry, secondaryPhone) : undefined
+      const finalWhatsapp = formatWithCountry(whatsappCountry, whatsappNumber)
+      const finalEmergency = emergencyHotline.trim() ? formatWithCountry(emergencyCountry, emergencyHotline) : undefined
+
       await updateMutation.mutateAsync({
         email: email.trim(),
-        primaryPhone: primaryPhone.trim(),
-        secondaryPhone: secondaryPhone.trim() || undefined,
-        whatsappNumber: whatsappNumber.trim(),
-        emergencyHotline: emergencyHotline.trim() || undefined,
+        primaryPhone: finalPrimary,
+        secondaryPhone: finalSecondary,
+        whatsappNumber: finalWhatsapp,
+        emergencyHotline: finalEmergency,
       })
       setIsEditing(false)
       toast.success('HireD Point of Contact configuration saved successfully')
@@ -274,7 +340,7 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
             {/* Support Email */}
             <div>
-              <label htmlFor="poc-email" className="block text-[11px] font-semibold text-foreground mb-1">
+              <label htmlFor="poc-email" className="block text-xs font-semibold text-text mb-1.5">
                 Support Email <span className="text-red-500">*</span>
               </label>
               <div className="relative">
@@ -297,100 +363,80 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
 
             {/* Primary Phone */}
             <div>
-              <label htmlFor="poc-primary-phone" className="block text-[11px] font-semibold text-foreground mb-1">
-                Primary Phone <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <Phone className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
-                <Input
-                  id="poc-primary-phone"
-                  type="tel"
-                  placeholder="e.g. +91 98470 12345"
-                  value={primaryPhone}
-                  onChange={(e) => {
-                    setPrimaryPhone(e.target.value)
-                    if (errors.primaryPhone) setErrors((prev) => ({ ...prev, primaryPhone: '' }))
-                  }}
-                  disabled={updateMutation.isPending}
-                  className={inputClass}
-                />
-              </div>
-              {errors.primaryPhone && <p className="text-[11px] text-red-500 mt-0.5">{errors.primaryPhone}</p>}
+              <PhoneInput
+                id="poc-primary-phone"
+                label="Primary Phone"
+                required
+                placeholder="e.g. 98470 12345"
+                countryCode={primaryCountry}
+                countryCodeWidth="w-28"
+                onCountryCodeChange={setPrimaryCountry}
+                value={primaryPhone}
+                onChange={(e) => {
+                  setPrimaryPhone(e.target.value)
+                  if (errors.primaryPhone) setErrors((prev) => ({ ...prev, primaryPhone: '' }))
+                }}
+                disabled={updateMutation.isPending}
+                error={errors.primaryPhone}
+              />
             </div>
 
             {/* Secondary Phone */}
             <div>
-              <label htmlFor="poc-secondary-phone" className="block text-[11px] font-semibold text-foreground mb-1">
-                Secondary Phone
-              </label>
-              <div className="relative">
-                <Phone className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
-                <Input
-                  id="poc-secondary-phone"
-                  type="tel"
-                  placeholder="e.g. +91 484 298 7654"
-                  value={secondaryPhone}
-                  onChange={(e) => {
-                    setSecondaryPhone(e.target.value)
-                    if (errors.secondaryPhone) setErrors((prev) => ({ ...prev, secondaryPhone: '' }))
-                  }}
-                  disabled={updateMutation.isPending}
-                  className={inputClass}
-                />
-              </div>
-              {errors.secondaryPhone && (
-                <p className="text-[11px] text-red-500 mt-0.5">{errors.secondaryPhone}</p>
-              )}
+              <PhoneInput
+                id="poc-secondary-phone"
+                label="Secondary Phone"
+                placeholder="e.g. 484 298 7654"
+                countryCode={secondaryCountry}
+                countryCodeWidth="w-28"
+                onCountryCodeChange={setSecondaryCountry}
+                value={secondaryPhone}
+                onChange={(e) => {
+                  setSecondaryPhone(e.target.value)
+                  if (errors.secondaryPhone) setErrors((prev) => ({ ...prev, secondaryPhone: '' }))
+                }}
+                disabled={updateMutation.isPending}
+                error={errors.secondaryPhone}
+              />
             </div>
 
             {/* WhatsApp Number */}
             <div>
-              <label htmlFor="poc-whatsapp" className="block text-[11px] font-semibold text-foreground mb-1">
-                WhatsApp Number <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <MessageSquare className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
-                <Input
-                  id="poc-whatsapp"
-                  type="tel"
-                  placeholder="e.g. +91 98470 12345"
-                  value={whatsappNumber}
-                  onChange={(e) => {
-                    setWhatsappNumber(e.target.value)
-                    if (errors.whatsappNumber) setErrors((prev) => ({ ...prev, whatsappNumber: '' }))
-                  }}
-                  disabled={updateMutation.isPending}
-                  className={inputClass}
-                />
-              </div>
-              {errors.whatsappNumber && (
-                <p className="text-[11px] text-red-500 mt-0.5">{errors.whatsappNumber}</p>
-              )}
+              <PhoneInput
+                id="poc-whatsapp"
+                label="WhatsApp Number"
+                required
+                placeholder="e.g. 98470 12345"
+                countryCode={whatsappCountry}
+                countryCodeWidth="w-28"
+                onCountryCodeChange={setWhatsappCountry}
+                value={whatsappNumber}
+                onChange={(e) => {
+                  setWhatsappNumber(e.target.value)
+                  if (errors.whatsappNumber) setErrors((prev) => ({ ...prev, whatsappNumber: '' }))
+                }}
+                disabled={updateMutation.isPending}
+                error={errors.whatsappNumber}
+              />
             </div>
 
             {/* Emergency Hotline */}
             <div>
-              <label htmlFor="poc-emergency" className="block text-[11px] font-semibold text-foreground mb-1">
-                Emergency Hotline
-              </label>
-              <div className="relative">
-                <ShieldAlert className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
-                <Input
-                  id="poc-emergency"
-                  type="tel"
-                  placeholder="e.g. +91 98470 99999"
-                  value={emergencyHotline}
-                  onChange={(e) => {
-                    setEmergencyHotline(e.target.value)
-                    if (errors.emergencyHotline) setErrors((prev) => ({ ...prev, emergencyHotline: '' }))
-                  }}
-                  disabled={updateMutation.isPending}
-                  className={inputClass}
-                />
-              </div>
-              {errors.emergencyHotline && (
-                <p className="text-[11px] text-red-500 mt-0.5">{errors.emergencyHotline}</p>
-              )}
+              <PhoneInput
+                id="poc-emergency"
+                label="Emergency Hotline"
+                placeholder="e.g. 98470 99999"
+                countryCode={emergencyCountry}
+                countryCodeWidth="w-28"
+                onCountryCodeChange={setEmergencyCountry}
+                value={emergencyHotline}
+                onChange={(e) => {
+                  setEmergencyHotline(e.target.value)
+                  if (errors.emergencyHotline) setErrors((prev) => ({ ...prev, emergencyHotline: '' }))
+                }}
+                disabled={updateMutation.isPending}
+                error={errors.emergencyHotline}
+              />
             </div>
           </div>
 

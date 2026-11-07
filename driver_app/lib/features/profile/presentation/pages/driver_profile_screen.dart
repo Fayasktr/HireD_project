@@ -4,6 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
+import 'package:driver_app/features/home/domain/entities/onboarding_driver_status.dart';
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
 import 'package:driver_app/features/online_status/di/online_status_injector.dart';
 import 'package:driver_app/features/online_status/presentation/controllers/online_status_controller.dart';
@@ -21,6 +22,10 @@ import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
+import 'package:driver_app/features/privacy/presentation/pages/privacy_and_consent_screen.dart';
+import 'package:driver_app/features/profile/presentation/pages/about_hired_screen.dart';
+import 'package:driver_app/features/profile/presentation/widgets/logout_confirmation_dialog.dart';
+import 'package:driver_app/features/support/presentation/pages/help_and_support_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -76,7 +81,25 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
         child: BlocBuilder<AuthUserBloc, AuthUserState>(
           builder: (context, state) {
             final driver = state.driverOrNull;
-            final accountStatus = DriverAccountStatus.fromApi(driver?.status);
+            final asyncOnboarding = ref.watch(onboardingStatusProvider);
+            final onboardingData = asyncOnboarding.asData?.value;
+
+            final accountStatus = driver != null
+                ? DriverAccountStatus.fromApi(driver.status)
+                : (onboardingData != null
+                    ? _mapOnboardingStatus(onboardingData.status)
+                    : DriverAccountStatus.unknown);
+
+            final displayName = driver?.fullName ??
+                (onboardingData != null && onboardingData.displayName != 'Driver'
+                    ? onboardingData.displayName
+                    : state.displayName);
+
+            final displayId = driver?.displayId ??
+                (onboardingData != null && onboardingData.driverId.isNotEmpty
+                    ? onboardingData.driverId
+                    : state.displayId);
+
             // Onboarding /status requires an onboarding JWT. Active drivers use
             // access-token document APIs only — never poll onboarding status.
             final documentsTrailing = driver != null && driver.isActive
@@ -107,8 +130,8 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                 ),
                 const SizedBox(height: AppDimensions.space16),
                 ProfileHeaderCard(
-                  driverName: state.displayName,
-                  driverId: state.displayId,
+                  driverName: displayName,
+                  driverId: displayId,
                   accountStatus: accountStatus,
                   profileImageUrl: driver?.profileImageUrl,
                 ),
@@ -187,21 +210,39 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                     ProfileMenuItem(
                       icon: Icons.headset_mic_outlined,
                       label: ProfileStrings.helpSupport,
-                      onTap: () =>
-                          AppSnackBar.info(context, ProfileStrings.comingSoon),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const HelpAndSupportScreen(),
+                          ),
+                        );
+                      },
                     ),
                     ProfileMenuItem(
                       icon: Icons.verified_user_outlined,
                       label: ProfileStrings.privacyConsent,
-                      onTap: () =>
-                          AppSnackBar.info(context, ProfileStrings.comingSoon),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const PrivacyAndConsentScreen(),
+                          ),
+                        );
+                      },
                     ),
                     ProfileMenuItem(
                       icon: Icons.info_outline_rounded,
                       label: ProfileStrings.aboutHired,
                       trailing: ProfileStrings.aboutVersion,
-                      onTap: () =>
-                          AppSnackBar.info(context, ProfileStrings.comingSoon),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AboutHireDScreen(),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -238,7 +279,27 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
     );
   }
 
+  static DriverAccountStatus _mapOnboardingStatus(
+      OnboardingDriverStatus status) {
+    switch (status) {
+      case OnboardingDriverStatus.pendingOnboarding:
+        return DriverAccountStatus.pendingOnboarding;
+      case OnboardingDriverStatus.pendingReview:
+        return DriverAccountStatus.pendingReview;
+      case OnboardingDriverStatus.approved:
+        return DriverAccountStatus.active;
+      case OnboardingDriverStatus.suspended:
+        return DriverAccountStatus.suspended;
+      case OnboardingDriverStatus.rejected:
+      case OnboardingDriverStatus.unknown:
+        return DriverAccountStatus.unknown;
+    }
+  }
+
   Future<void> _logOut(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showLogoutConfirmationDialog(context);
+    if (!confirmed || !context.mounted) return;
+
     final outcome = await AuthInjector.createLogoutDriverUseCase()();
     if (!context.mounted) return;
 

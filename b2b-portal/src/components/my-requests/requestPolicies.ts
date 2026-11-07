@@ -36,18 +36,24 @@ export function isReceivedStatus(status?: string, rawApiStatus?: string): boolea
  */
 export function isAcceptedStatus(status?: string, rawApiStatus?: string): boolean {
   const norm = normalizeTripStatus(status, rawApiStatus);
-  return norm === 'ACCEPTED' || norm === 'IN_PROGRESS' || norm === 'DRIVER_ASSIGNED' || norm === 'ONGOING';
+  return (
+    norm === 'ACCEPTED' ||
+    norm === 'IN_PROGRESS' ||
+    norm === 'DRIVER_ASSIGNED' ||
+    norm === 'ONGOING' ||
+    norm === 'COMPLETED'
+  );
 }
 
 /**
  * Determines whether the "Show Details" action should be displayed.
- * Permitted ONLY for:
+ * Permitted for:
  * - RECEIVED
  * - ACCEPTED
  * - DRIVER_ASSIGNED
+ * - COMPLETED
  * - REJECTED
  * - CANCELLED
- * (NOT displayed for ONGOING or COMPLETED)
  */
 export function canShowDetails(status?: string, rawApiStatus?: string): boolean {
   const norm = normalizeTripStatus(status, rawApiStatus);
@@ -55,6 +61,7 @@ export function canShowDetails(status?: string, rawApiStatus?: string): boolean 
     norm === 'RECEIVED' ||
     norm === 'ACCEPTED' ||
     norm === 'DRIVER_ASSIGNED' ||
+    norm === 'COMPLETED' ||
     norm === 'REJECTED' ||
     norm === 'CANCELLED'
   );

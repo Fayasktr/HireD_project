@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { phoneSchema } from '../../../shared/validation/phone.js';
 import { OrderStatus } from '../types/company-trip-requests.types.js';
 
 export const tripRequestIdParamSchema = z.object({
@@ -42,7 +43,7 @@ export const createCompanyTripRequestSchema = z
     isElectric: z.boolean().optional(),
     draft: z.boolean().optional(),
     contactName: z.string().max(150).optional(),
-    contactPhone: z.string().max(30).optional(),
+    contactPhone: phoneSchema.optional(),
   })
   .superRefine((data, ctx) => {
     if (!data.vehicleId && (!data.vehicleType || data.automatic === undefined || data.isElectric === undefined)) {
@@ -124,7 +125,7 @@ export const saveCompanyTripRequestDraftSchema = z
     automatic: z.boolean().optional().nullable(),
     isElectric: z.boolean().optional().nullable(),
     contactName: z.string().max(150).optional().nullable(),
-    contactPhone: z.string().max(30).optional().nullable(),
+    contactPhone: phoneSchema.optional().nullable(),
   })
   .superRefine((data, ctx) => {
     // validate note if provided
@@ -177,7 +178,7 @@ export const updateCompanyTripRequestSchema = z
     automatic: z.boolean().optional(),
     isElectric: z.boolean().optional(),
     contactName: z.string().max(150).optional(),
-    contactPhone: z.string().max(30).optional(),
+    contactPhone: phoneSchema.optional(),
   })
   .superRefine((data, ctx) => {
     if (data.date) {

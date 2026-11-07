@@ -89,6 +89,7 @@ export interface Statement {
   totalDriverShare: number
   totalCompanyShare: number
   totalExpenses?: number
+  submittedExpenses?: number
   tripsCount: number
   creatorAdminId: string | null
   creatorAdminEmail?: string

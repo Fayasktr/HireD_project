@@ -23,6 +23,7 @@ Trip sampleTrip({
   TripLatestConcern? latestConcern,
   DateTime? scheduledAt,
   double? walletCreditAmount,
+  bool hasCloseSelfie = false,
 }) {
   return Trip(
     id: id,
@@ -36,6 +37,7 @@ Trip sampleTrip({
         latestConcern ??
         (concernPending ? TripLatestConcern.pendingReview() : null),
     walletCreditAmount: walletCreditAmount,
+    hasCloseSelfie: hasCloseSelfie,
   );
 }
 
@@ -147,6 +149,7 @@ class FakeTripRepository implements TripRepository {
     required String otp,
     required DateTime timestamp,
     TripLocation? location,
+    bool confirmZeroExpenses = false,
   }) async {
     verifyCallCount++;
     lastOtp = otp;
@@ -236,6 +239,7 @@ class FakeTripRemoteDataSource implements TripRemoteDataSource {
     required String otp,
     required DateTime timestamp,
     TripLocation? location,
+    bool confirmZeroExpenses = false,
   }) async {
     throw UnimplementedError();
   }

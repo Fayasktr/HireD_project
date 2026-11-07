@@ -57,7 +57,7 @@ export const HeroFeaturesList: React.FC = () => {
             {feature.icon}
           </div>
           <div className="badge-text-box">
-            <h2 className="badge-title">{feature.title}</h2>
+            <h2 className="badge-title" title={feature.title}>{feature.title}</h2>
             <p className="badge-subtitle">{feature.description}</p>
           </div>
         </div>

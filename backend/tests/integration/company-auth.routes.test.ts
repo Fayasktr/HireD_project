@@ -360,5 +360,21 @@ describe('Company Auth API Routes Integration Tests', () => {
     expect(newLoginRes.body.success).toBe(true);
     expect(newLoginRes.body.data.mustChangePassword).toBe(false);
     expect(newLoginRes.body.data.accessToken).toBeDefined();
+    const changedPassword = 'ChangedSecurePassword@2027!';
+    const payload = { currentPassword: freshPassword, newPassword: changedPassword, confirmPassword: changedPassword };
+    await request(app).post('/api/v1/company/auth/change-password').send(payload).expect(401);
+    await request(app).post('/api/v1/company/auth/change-password')
+      .set('Authorization', `Bearer ${newLoginRes.body.data.accessToken}`)
+      .send({ ...payload, currentPassword: 'incorrect' }).expect(401);
+    const emailSpy = vi.spyOn(emailUtil, 'sendEmail');
+    const change = await request(app).post('/api/v1/company/auth/change-password')
+      .set('Authorization', `Bearer ${newLoginRes.body.data.accessToken}`).send(payload).expect(200);
+    expect(change.body.success).toBe(true);
+    expect(emailSpy).not.toHaveBeenCalled();
+    emailSpy.mockRestore();
+    await request(app).post('/api/v1/company/auth/login')
+      .send({ email: testCompanyPayload.contactEmail, password: freshPassword }).expect(401);
+    await request(app).post('/api/v1/company/auth/login')
+      .send({ email: testCompanyPayload.contactEmail, password: changedPassword }).expect(200);
   });
 });

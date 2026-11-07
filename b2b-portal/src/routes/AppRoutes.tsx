@@ -4,7 +4,6 @@ import { ROUTES } from './paths';
 import { PrivateRoute, PublicRoute } from './guards';
 import { ErrorBoundary } from '../components/error';
 import { useAuthStore } from '../store/useAuthStore';
-import { tokenStorage } from '../services/tokenStorage';
 
 import { PageLoader } from '../components/common/PageLoader';
 import { defaultLoaderCoordinator } from '../components/common/loaderStateCoordinator';
@@ -78,6 +77,11 @@ const FleetVehiclesPage = React.lazy(() =>
     import('../pages/FleetVehiclesPage').then((m) => ({ default: m.FleetVehiclesPage }))
   )
 );
+const InvoicesPage = React.lazy(() =>
+  loadWithLoaderTransition(() =>
+    import('../pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage }))
+  )
+);
 const NotFoundPage = React.lazy(() =>
   loadWithLoaderTransition(() =>
     import('../pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
@@ -90,10 +94,14 @@ const NotFoundPage = React.lazy(() =>
  * - Otherwise -> /login
  */
 const RootRedirect: React.FC = () => {
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const hasActiveToken = tokenStorage.hasValidActiveToken();
+  const status = useAuthStore((state) => state.status);
+  const accessToken = useAuthStore((state) => state.accessToken);
 
-  if (isAuthenticated && hasActiveToken) {
+  if (status === 'checking') {
+    return <PageLoader />;
+  }
+
+  if (status === 'authenticated' && accessToken) {
     return <Navigate to={ROUTES.DASHBOARD} replace />;
   }
 
@@ -172,6 +180,11 @@ export const AppRoutes: React.FC = () => {
           <Route path="/history" element={<Navigate to={ROUTES.TRIP_HISTORY} replace />} />
           <Route path="/trip-history/*" element={<TripHistoryPage />} />
           <Route path="/dashboard/history" element={<Navigate to={ROUTES.TRIP_HISTORY} replace />} />
+          {/* Invoices & Settlement Statements */}
+          <Route path={ROUTES.INVOICES} element={<InvoicesPage />} />
+          <Route path="/invoices/*" element={<InvoicesPage />} />
+          <Route path="/statements" element={<Navigate to={ROUTES.INVOICES} replace />} />
+          <Route path="/dashboard/invoices" element={<Navigate to={ROUTES.INVOICES} replace />} />
           {/* Wildcard nested support for future dashboard sub-views */}
           <Route path={`${ROUTES.DASHBOARD}/*`} element={<CompanyDashboardPage />} />
           <Route path={ROUTES.ACTIVE_TRIPS} element={<ActiveTripsPage />} />

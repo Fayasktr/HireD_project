@@ -193,6 +193,7 @@ export const PageLoader: React.FC<PageLoaderProps> = ({
   return (
     <div
       role="status"
+      data-testid="page-loader-spinner"
       aria-label="Loading HireD Fleet Portal..."
       aria-live="polite"
       className={`hire-d-loader-container ${phaseClass} ${isFailed ? 'has-error' : ''}`}
@@ -249,113 +250,103 @@ export const PageLoader: React.FC<PageLoaderProps> = ({
                 {/* Xenon Headlight Beam Projecting Forward */}
                 <div className="hire-d-headlight-cone" />
 
-                {/* Executive Sedan SVG */}
+                {/* Executive Sedan SVG — Moving Forward Left-to-Right with Guaranteed Solid Brand Violet Fill */}
                 <svg
                   viewBox="0 0 100 36"
                   className="hire-d-car-svg"
                   aria-hidden="true"
                 >
-                  <defs>
-                    {/* Metallic Glossy Body Gradient */}
-                    <linearGradient id="loaderCarBodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#8A38B8" />
-                      <stop offset="45%" stopColor="#6F2794" />
-                      <stop offset="100%" stopColor="#4A1566" />
-                    </linearGradient>
-
-                    {/* Windshield Reflection */}
-                    <linearGradient id="loaderGlassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#E0E7FF" stopOpacity="0.85" />
-                      <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.4" />
-                      <stop offset="100%" stopColor="#0F172A" stopOpacity="0.9" />
-                    </linearGradient>
-
-                    {/* Rim Gradient */}
-                    <linearGradient id="loaderRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#F8FAFC" />
-                      <stop offset="100%" stopColor="#94A3B8" />
-                    </linearGradient>
-
-                    {/* Taillight Glow */}
-                    <filter id="loaderTaillightGlow" x="-50%" y="-50%" width="200%" height="200%">
-                      <feGaussianBlur in="SourceGraphic" stdDeviation="1.5" />
-                    </filter>
-                  </defs>
-
                   {/* Underbody Ground Shadow */}
-                  <ellipse cx="48" cy="33" rx="42" ry="2.2" fill="rgba(15, 23, 42, 0.45)" />
+                  <ellipse cx="48" cy="33" rx="43" ry="2.2" fill="rgba(15, 23, 42, 0.45)" />
 
-                  {/* Main Sedan Chassis Silhouette */}
+                  {/* Main Chassis Silhouette — Aggressive Forward Wedge Stance (Low nose on right, elevated spoiler on left) */}
                   <path
-                    d="M 5 24 L 3 21 C 3 18.5 5 17.5 9 17.5 L 20 17.5 L 32 8.5 C 34.5 7 38 6.5 41 6.5 L 56 6.5 C 60 6.5 63 8 66 11.5 L 74 17.5 L 86 18.5 C 89 19 91.5 21 91.5 23.5 L 91.5 25.5 C 91.5 27 90 28.2 88 28.2 L 78.5 28.2 C 77.5 24 73 20.8 68 20.8 C 63 20.8 58.5 24 57.5 28.2 L 31.5 28.2 C 30.5 24 26 20.8 21 20.8 C 16 20.8 11.5 24 10.5 28.2 L 5 28.2 C 3.5 28.2 2 27 2 25.5 Z"
-                    fill="url(#loaderCarBodyGrad)"
-                    stroke="#581C87"
+                    d="M 4 26.5 L 2.8 24.5 C 2.2 22 2.5 19 4 17 L 4.5 15.5 L 18 15.5 C 23 15.5 28 11.5 34 8.5 L 52 7.8 C 58 8.5 66 12.5 72 17.5 C 78 18.2 86 19.8 94 21.5 C 96 22 96.5 23.5 95.5 25 L 94 26.5 L 80 27 C 79 22 65 22 64 27 L 29 27 C 28 22 14 22 13 27 L 4 26.5 Z"
+                    fill="#6F2794"
+                    stroke="#4A1566"
                     strokeWidth="0.8"
+                    className="hire-d-car-chassis-base"
                   />
 
-                  {/* Chrome Shoulder Accent */}
+                  {/* Metallic Gloss Upper Highlight (Layered vector sheen — immune to SVG defs/URL bugs) */}
                   <path
-                    d="M 9 17.5 L 87 18.5"
+                    d="M 18 15.5 C 23 15.5 28 11.5 34 8.5 L 52 7.8 C 58 8.5 66 12.5 72 17.5 L 94 21.5 C 86 20.2 78 19 72 18.5 C 66 14 58 9.5 52 9 L 34 9.5 C 28 12.5 23 16 18 16 Z"
+                    fill="#9D4EDD"
+                    opacity="0.55"
+                  />
+
+                  {/* Deep Lower Underbody & Rocker Shadow */}
+                  <path
+                    d="M 13 26.5 L 29 26.5 L 29 27.2 L 13 27.2 Z M 64 26.5 L 80 26.5 L 80 27.2 L 64 27.2 Z"
+                    fill="#4A1566"
+                  />
+
+                  {/* Speed-Wedge Shoulder Crease (Sloping forward from rear tail to front nose) */}
+                  <path
+                    d="M 4.5 16.5 L 94 22"
                     stroke="#E9D5FF"
                     strokeWidth="0.6"
                     strokeLinecap="round"
-                    opacity="0.75"
+                    opacity="0.8"
                   />
 
-                  {/* Rear Window & Quarter Glass */}
+                  {/* Cabin Window Opening (Privacy Tint + Aerodynamic Fastback Glass) */}
                   <path
-                    d="M 23 16.5 L 32.5 9 L 41 9 L 41 16.5 Z"
-                    fill="url(#loaderGlassGrad)"
+                    d="M 20 16 L 35 9.2 L 51 8.8 L 70 17 L 20 16 Z"
+                    fill="#0F172A"
                   />
 
-                  {/* Front Windshield & Passenger Window */}
-                  <path
-                    d="M 43.5 9 L 55.5 9 C 58.5 9 61 10.5 63.5 13.5 L 67 16.5 L 43.5 16.5 Z"
-                    fill="url(#loaderGlassGrad)"
-                  />
+                  {/* Windshield Reflection Glare (Forward Windshield) */}
+                  <polygon points="52,9 68,16.8 61,16.8 47,9" fill="#38BDF8" opacity="0.45" />
+                  <polygon points="36,9.5 44,15.8 39,15.8 32,10" fill="#38BDF8" opacity="0.35" />
+                  <line x1="53" y1="9.2" x2="69" y2="17" stroke="#FFFFFF" strokeWidth="0.8" opacity="0.5" />
 
-                  {/* B-Pillar Divider */}
-                  <rect x="41" y="8" width="2.5" height="9" fill="#1E293B" rx="0.5" />
+                  {/* Slanted B-Pillar Divider (Raked forward to enhance velocity vector) */}
+                  <polygon points="46,8.6 48.5,8.6 47,16.5 44.5,16.5" fill="#1E293B" />
 
-                  {/* Door Handles */}
-                  <rect x="44.5" y="19" width="4.5" height="1" rx="0.5" fill="#F8FAFC" />
-                  <rect x="31" y="19" width="4.5" height="1" rx="0.5" fill="#F8FAFC" />
+                  {/* Aerodynamic Side View Mirror (Pointed rearward) */}
+                  <path d="M 69 17.5 L 66 16.5 L 66 18.5 Z" fill="#4A1566" />
+                  <circle cx="68" cy="17.5" r="0.8" fill="#F8FAFC" />
 
-                  {/* Xenon Headlight Assembly */}
-                  <polygon points="86,19 91,20.5 89.5,23.5 85,22" fill="#FEF08A" />
-                  <circle cx="88" cy="21.5" r="1.2" fill="#FFFFFF" />
+                  {/* Flush Door Handles */}
+                  <rect x="54" y="19" width="4.5" height="1" rx="0.5" fill="#F8FAFC" />
+                  <rect x="36" y="18.5" width="4.5" height="1" rx="0.5" fill="#F8FAFC" />
 
-                  {/* Radiant LED Taillight */}
-                  <rect x="2" y="19" width="3.5" height="3" rx="1" fill="#EF4444" />
-                  <circle
-                    cx="3.5"
-                    cy="20.5"
-                    r="2.2"
-                    fill="#DC2626"
-                    filter="url(#loaderTaillightGlow)"
-                    opacity={isFailed ? 1 : 0.8}
-                  />
+                  {/* Front LED Matrix Headlight Assembly (Right / Forward) */}
+                  <polygon points="90,21 95,22 93.5,24 89,23" fill="#FEF08A" />
+                  <polygon points="90,21 95,22 94,22.8 89.5,22" fill="#67E8F9" opacity="0.8" />
+                  <circle cx="92.5" cy="22.5" r="1.1" fill="#FFFFFF" />
 
-                  {/* Wheel Assembly 1 (Rear) */}
+                  {/* Rear LED Taillight Bar & Diffuser (Left / Rear) */}
+                  <rect x="2.5" y="15.8" width="4" height="2.2" rx="0.8" fill="#EF4444" />
+                  <line x1="2.5" y1="16.8" x2="6.5" y2="16.8" stroke="#FCA5A5" strokeWidth="0.6" />
+                  <circle cx="3" cy="16.8" r="2.2" fill="#DC2626" opacity="0.85" />
+
+                  {/* Dual Exhaust Tip (Left / Rear) */}
+                  <rect x="2" y="25" width="2" height="1.5" rx="0.4" fill="#94A3B8" />
+
+                  {/* Wheel Assembly 1 (Rear Wheel at 21, 28) */}
                   <g className="hire-d-wheel-rotator" style={{ transformOrigin: '21px 28px' }}>
-                    <circle cx="21" cy="28" r="6.8" fill="#0F172A" stroke="#334155" strokeWidth="1" />
-                    <circle cx="21" cy="28" r="4.4" fill="url(#loaderRimGrad)" />
-                    <line x1="21" y1="24" x2="21" y2="32" stroke="#475569" strokeWidth="0.9" />
-                    <line x1="17" y1="28" x2="25" y2="28" stroke="#475569" strokeWidth="0.9" />
-                    <line x1="18.2" y1="25.2" x2="23.8" y2="30.8" stroke="#475569" strokeWidth="0.9" />
-                    <line x1="18.2" y1="30.8" x2="23.8" y2="25.2" stroke="#475569" strokeWidth="0.9" />
+                    <circle cx="21" cy="28" r="6.8" fill="#0F172A" stroke="#1E293B" strokeWidth="1" />
+                    <circle cx="21" cy="28" r="4.5" fill="#E2E8F0" />
+                    <circle cx="21" cy="28" r="3.2" fill="#0F172A" />
+                    <line x1="21" y1="23.8" x2="21" y2="32.2" stroke="#94A3B8" strokeWidth="0.9" />
+                    <line x1="16.8" y1="28" x2="25.2" y2="28" stroke="#94A3B8" strokeWidth="0.9" />
+                    <line x1="18" y1="25" x2="24" y2="31" stroke="#94A3B8" strokeWidth="0.9" />
+                    <line x1="18" y1="31" x2="24" y2="25" stroke="#94A3B8" strokeWidth="0.9" />
                     <circle cx="21" cy="28" r="1.5" fill="#6F2794" />
                   </g>
 
-                  {/* Wheel Assembly 2 (Front) */}
-                  <g className="hire-d-wheel-rotator" style={{ transformOrigin: '68px 28px' }}>
-                    <circle cx="68" cy="28" r="6.8" fill="#0F172A" stroke="#334155" strokeWidth="1" />
-                    <circle cx="68" cy="28" r="4.4" fill="url(#loaderRimGrad)" />
-                    <line x1="68" y1="24" x2="68" y2="32" stroke="#475569" strokeWidth="0.9" />
-                    <line x1="64" y1="28" x2="72" y2="28" stroke="#475569" strokeWidth="0.9" />
-                    <line x1="65.2" y1="25.2" x2="70.8" y2="30.8" stroke="#475569" strokeWidth="0.9" />
-                    <line x1="65.2" y1="30.8" x2="70.8" y2="25.2" stroke="#475569" strokeWidth="0.9" />
-                    <circle cx="68" cy="28" r="1.5" fill="#6F2794" />
+                  {/* Wheel Assembly 2 (Front Wheel at 72, 28) */}
+                  <g className="hire-d-wheel-rotator" style={{ transformOrigin: '72px 28px' }}>
+                    <circle cx="72" cy="28" r="6.8" fill="#0F172A" stroke="#1E293B" strokeWidth="1" />
+                    <circle cx="72" cy="28" r="4.5" fill="#E2E8F0" />
+                    <circle cx="72" cy="28" r="3.2" fill="#0F172A" />
+                    <line x1="72" y1="23.8" x2="72" y2="32.2" stroke="#94A3B8" strokeWidth="0.9" />
+                    <line x1="67.8" y1="28" x2="76.2" y2="28" stroke="#94A3B8" strokeWidth="0.9" />
+                    <line x1="69" y1="25" x2="75" y2="31" stroke="#94A3B8" strokeWidth="0.9" />
+                    <line x1="69" y1="31" x2="75" y2="25" stroke="#94A3B8" strokeWidth="0.9" />
+                    <circle cx="72" cy="28" r="1.5" fill="#6F2794" />
                   </g>
                 </svg>
               </div>
@@ -633,6 +624,10 @@ export const PageLoader: React.FC<PageLoaderProps> = ({
           height: 100%;
           animation: carSuspensionBounce 0.48s ease-in-out infinite alternate;
           filter: drop-shadow(0 8px 12px rgba(111, 39, 148, 0.22));
+        }
+
+        .hire-d-car-chassis-base {
+          fill: #6F2794 !important;
         }
 
         @keyframes carSuspensionBounce {

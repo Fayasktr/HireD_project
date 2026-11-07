@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CarFront,
   Car,
@@ -41,6 +42,7 @@ import {
   type VehiclesPagination,
 } from '../../services/vehicleService';
 import { useDebounce } from '../../hooks/useDebounce';
+import { useDashboardCounts } from '../../hooks/useDashboardCounts';
 import { QUERY_KEYS } from '../../config/queryKeys';
 
 export interface FleetManagementSectionProps {
@@ -61,12 +63,24 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
   onDeleteVehicle,
 }) => {
   const accessToken = useAuthStore((state) => state.accessToken);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<CompanyVehicle | null>(null);
   const [vehicleToDelete, setVehicleToDelete] = useState<CompanyVehicle | null>(null);
   const [isDeletingVehicle, setIsDeletingVehicle] = useState(false);
+
+  // Auto-open Add Vehicle modal if redirected with ?openAdd=true (e.g. from empty fleet prompt on booking page)
+  useEffect(() => {
+    if (searchParams.get('openAdd') === 'true') {
+      setEditingVehicle(null);
+      setIsModalOpen(true);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('openAdd');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   // Search State with 400ms Debounce
   const [searchQuery, setSearchQuery] = useState('');
@@ -163,7 +177,8 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
     queryFn: () => getCompanyVehiclesApi(queryParams, accessToken || undefined),
     enabled: Boolean(accessToken),
     placeholderData: (previousData) => previousData,
-    staleTime: 2 * 60 * 1000,
+    staleTime: 0,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   });
 
@@ -211,6 +226,26 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
 
     return { total, available, onTrip };
   }, [totalMatching, fullFleetList]);
+
+  // Single source of truth for fleet count to govern UI action hierarchy
+  const { data: dashboardCounts } = useDashboardCounts();
+
+  const totalFleetCount =
+    dashboardCounts?.fleetCount ??
+    (initialVehicles.length > 0 ? initialVehicles.length : null);
+
+  const hasAnyRegisteredVehicles =
+    (totalFleetCount !== null ? totalFleetCount > 0 : false) ||
+    displayedVehicles.length > 0 ||
+    initialVehicles.length > 0;
+
+  // Only show the "Add New Vehicle" toolbar button when vehicles are listed on screen,
+  // or when active filters are narrowing an existing fleet.
+  // When the fleet is empty (0 vehicles), only the central empty state CTA ("Add Your First Vehicle")
+  // is shown to prevent duplicate buttons in the same view.
+  const showToolbarAddButton =
+    displayedVehicles.length > 0 ||
+    (hasActiveFilters && hasAnyRegisteredVehicles);
 
   const handleOpenAdd = () => {
     setEditingVehicle(null);
@@ -365,7 +400,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
       <section className="kpi-cards-grid kpi-3-cols" aria-label="Fleet Key Performance Indicators">
         {/* Total Registered Vehicles */}
         <div className="fleet-stat-card">
-          <div className="fleet-stat-icon-wrap bg-indigo-50 text-[#3B50F0]">
+          <div className="fleet-stat-icon-wrap bg-purple-50 text-[#6F2794]">
             <CarFront size={16} />
           </div>
           <div className="fleet-stat-content">
@@ -401,39 +436,39 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
       <div className="fleet-card">
         {/* Search & Filter Toolbar */}
         <div className="fleet-toolbar">
-          {/* Search Box with Debounce and Live Spinner */}
-          <div className="fleet-search-box">
-            {isSearching ? (
-              <div className="absolute left-3 top-3 text-[#3B50F0] animate-spin" aria-hidden="true">
-                <Loader2 size={15} />
-              </div>
-            ) : (
-              <Search size={15} className="absolute left-3 top-3 text-slate-400 pointer-events-none" aria-hidden="true" />
-            )}
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search by vehicle make, model, or plate number..."
-              className="fleet-search-input"
-              aria-label="Search corporate fleet"
-              id="vehicle-backend-search-input"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => handleSearchChange('')}
-                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-                title="Clear search"
-                aria-label="Clear search query"
-              >
-                <X size={14} />
-              </button>
-            )}
-          </div>
+          {/* Search Box & Filters Group (aligned in a single row on <=503px, and unified with CTA on >503px) */}
+          <div className="fleet-search-filter-group">
+            {/* Search Box with Debounce and Live Spinner */}
+            <div className="fleet-search-box">
+              {isSearching ? (
+                <div className="absolute left-3 top-3 text-[#6F2794] animate-spin" aria-hidden="true">
+                  <Loader2 size={15} />
+                </div>
+              ) : (
+                <Search size={15} className="absolute left-3 top-3 text-slate-400 pointer-events-none" aria-hidden="true" />
+              )}
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                placeholder="Search by vehicle make, model, or plate number..."
+                className="fleet-search-input"
+                aria-label="Search corporate fleet"
+                id="vehicle-backend-search-input"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => handleSearchChange('')}
+                  className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                  title="Clear search"
+                  aria-label="Clear search query"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
 
-          {/* Right-aligned Toolbar Actions: Filters, Reset & Add New Vehicle */}
-          <div className="fleet-toolbar-actions">
             {/* Filter Trigger Button */}
             <button
               type="button"
@@ -462,8 +497,10 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                 <span>Reset</span>
               </button>
             )}
+          </div>
 
-            {/* Add New Vehicle Button */}
+          {/* Add New Vehicle Button (Conditional: only shown when vehicles are listed or fleet has registered vehicles) */}
+          {showToolbarAddButton && (
             <button
               type="button"
               onClick={handleOpenAdd}
@@ -476,7 +513,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
               </span>
               <span>Add New Vehicle</span>
             </button>
-          </div>
+          )}
         </div>
 
         {/* Active Filter Chips Bar */}
@@ -593,7 +630,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
             <button
               type="button"
               onClick={() => refetch()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#6F2794] hover:bg-[#5B1F7A] rounded-xl transition cursor-pointer"
             >
               <RefreshCw size={13} />
               <span>Retry</span>
@@ -609,7 +646,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                   {/* Top Row: Category Pill & Status Badge */}
                   <div className="fleet-vcard-header">
                     <div className="fleet-vcard-category">
-                      <CategoryIcon size={13} className="text-[#3B50F0] shrink-0" />
+                      <CategoryIcon size={13} className="text-[#6F2794] shrink-0" />
                       <span>{getCategoryLabel(vehicle.vehicleType)}</span>
                     </div>
                     {getStatusBadge(vehicle.status)}
@@ -650,7 +687,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(vehicle)}
-                        className="fleet-action-btn hover:text-indigo-600 hover:bg-indigo-50"
+                        className="fleet-action-btn hover:text-[#6F2794] hover:bg-[#F3E8FA]"
                         title="Edit vehicle details"
                         aria-label={`Edit ${vehicle.makeAndModel}`}
                       >
@@ -715,7 +752,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
                   <span className="fleet-add-btn-icon" aria-hidden="true">
                     <Plus size={15} strokeWidth={2.8} />
                   </span>
-                  <span>Add First Vehicle</span>
+                  <span>Add Your First Vehicle</span>
                 </button>
               )}
             </div>
@@ -768,6 +805,11 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
         onApplyFilters={handleApplyFilters}
         onResetFilters={resetFilters}
         totalFilteredCount={totalMatching}
+        pageSize={pageSize}
+        onPageSizeChange={(newSize) => {
+          setPageSize(newSize);
+          setCurrentPage(1);
+        }}
       />
     </div>
   );

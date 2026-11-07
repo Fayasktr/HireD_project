@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { routes } from '@/App/Router'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { resetLocalStatements } from '../Api/StatementApi'
+import { server } from '@/Test/Setup'
 
 function renderApp(initialPath = '/invoices') {
   const testQueryClient = new QueryClient({
@@ -54,9 +55,9 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
   it('renders Invoices & Statements dashboard with KPI metrics and data table', async () => {
     renderApp('/invoices')
 
-    // 1. Verify Page Header
+    // 1. Verify Page Navigation and absence of removed banner texts
     expect((await screen.findAllByText('Invoices & Statements Desk'))[0]).toBeInTheDocument()
-    expect(screen.getByText(/TWO-PERSON VERIFICATION/i)).toBeInTheDocument()
+    expect(screen.queryByText(/TWO-PERSON VERIFICATION/i)).not.toBeInTheDocument()
 
     // 2. Verify 4 KPI Summary Cards matching the redesign
     expect(screen.getByText('TOTAL STATEMENTS')).toBeInTheDocument()
@@ -475,5 +476,41 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
 
     // Error message should appear
     expect(await screen.findByText(/Please provide an audit rejection reason/i)).toBeInTheDocument()
+  })
+
+  it('does NOT fetch companies when admin opens invoice page, and ONLY calls when admin clicks generate statement button', async () => {
+    let companiesApiCallCount = 0
+    const listener = ({ request }: { request: Request }) => {
+      const url = new URL(request.url)
+      if (url.pathname === '/api/v1/admin/companies') {
+        companiesApiCallCount++
+      }
+    }
+    server.events.on('request:start', listener)
+
+    try {
+      const user = userEvent.setup()
+      renderApp('/invoices')
+
+      // Wait for statements to load on initial invoice page load
+      await screen.findByTestId('statement-row-stmt-hdp-001')
+
+      // Verify companies endpoint was NEVER called on page load
+      expect(companiesApiCallCount).toBe(0)
+
+      // Click the "Generate Statement" button
+      const generateBtn = screen.getByRole('button', { name: /^generate statement$/i })
+      await user.click(generateBtn)
+
+      // Modal opens
+      expect(await screen.findByText('Generate Monthly Statement Draft')).toBeInTheDocument()
+
+      // Verify companies endpoint was called after clicking Generate Statement
+      await waitFor(() => {
+        expect(companiesApiCallCount).toBeGreaterThanOrEqual(1)
+      })
+    } finally {
+      server.events.removeListener('request:start', listener)
+    }
   })
 })

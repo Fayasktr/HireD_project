@@ -307,6 +307,28 @@ export class AdminDriversController implements IAdminDriversController {
   }
 
   /**
+   * GET /api/v1/admin/drivers/:id/availability
+   * Driver Availability Schedule Desk
+   */
+  public async getDriverAvailability(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await this.service.getDriverAvailability(id);
+      sendSuccess(res, result, 'Driver availability schedule fetched successfully.', 200);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) {
+        next(error);
+      } else {
+        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      }
+    }
+  }
+
+  /**
    * GET /api/v1/admin/drivers
    * Driver Directory Search, Multi-Filter & Pagination Desk (ADM-011)
    */

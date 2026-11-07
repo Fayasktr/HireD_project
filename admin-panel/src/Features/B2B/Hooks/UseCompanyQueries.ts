@@ -17,11 +17,12 @@ export const COMPANY_QUERY_KEYS = {
   overviewDetails: (id: string) => [...COMPANY_QUERY_KEYS.all, 'overview-details', id] as const,
 }
 
-export function useCompanies(params?: CompanyListParams) {
+export function useCompanies(params?: CompanyListParams, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: COMPANY_QUERY_KEYS.list(params),
     queryFn: () => companyApi.getCompanies(params),
     placeholderData: (previousData) => previousData,
+    enabled: options?.enabled ?? true,
   })
 }
 

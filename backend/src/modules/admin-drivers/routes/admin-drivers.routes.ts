@@ -39,6 +39,7 @@ export function createAdminDriversRouter(
 ): Router {
   const router = Router();
   const adminAuth = authMiddleware ?? authenticateAdmin();
+  router.use(adminAuth);
 
   // ADM-007 Walk-in Registration
   router.post(
@@ -54,7 +55,6 @@ export function createAdminDriversRouter(
   // ============================================================================
   router.get(
     '/',
-    adminAuth,
     validateQuery(driverDirectoryQuerySchema),
     (req, res, next) => controller.getDriversDirectory(req, res, next)
   );
@@ -65,7 +65,6 @@ export function createAdminDriversRouter(
   // ============================================================================
   router.post(
     '/payouts/settle',
-    adminAuth,
     honeypotTrap,
     validateBody(settleDriverPayoutsSchema),
     (req, res, next) => controller.settleDriverPayouts(req, res, next)
@@ -136,6 +135,13 @@ export function createAdminDriversRouter(
     honeypotTrap,
     validateBody(activateDriverSchema),
     (req, res, next) => controller.reactivateDriver(req, res, next)
+  );
+
+  // Driver Availability Schedule Desk
+  router.get(
+    '/:id/availability',
+    validateParams(driverIdParamSchema),
+    (req, res, next) => controller.getDriverAvailability(req, res, next)
   );
 
   // ADM-010: Driver Profile & Fleet Audit Inspector

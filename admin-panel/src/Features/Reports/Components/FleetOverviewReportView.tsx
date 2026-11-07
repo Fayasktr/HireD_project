@@ -88,24 +88,24 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
   return (
     <div className="space-y-6">
       {/* Overview Metric Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-6 gap-2 sm:gap-2.5">
         {kpis.map((kpi) => {
           const Icon = kpi.icon
           return (
             <div
               key={kpi.label}
-              className="p-4 rounded-2xl bg-surface border border-border shadow-2xs flex flex-col justify-between hover:border-border/80 transition-all"
+              className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs flex flex-col justify-between hover:border-border/80 transition-all"
             >
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-xs font-semibold text-text-muted">{kpi.label}</span>
-                <div className={`p-1.5 rounded-xl ${kpi.bg} ${kpi.border} border`}>
-                  <Icon className={`w-3.5 h-3.5 ${kpi.color}`} />
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-[10px] sm:text-xs font-semibold text-text-muted truncate">{kpi.label}</span>
+                <div className={`p-1 sm:p-1.5 rounded-lg ${kpi.bg} ${kpi.border} border shrink-0`}>
+                  <Icon className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${kpi.color}`} />
                 </div>
               </div>
               <div>
-                <span className="text-2xl font-bold text-text tracking-tight">{kpi.value}</span>
+                <span className="text-lg sm:text-xl font-bold text-text tracking-tight">{kpi.value}</span>
                 {kpi.sub && (
-                  <p className="text-[11px] text-text-muted mt-1 leading-snug">{kpi.sub}</p>
+                  <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 leading-snug truncate">{kpi.sub}</p>
                 )}
               </div>
             </div>

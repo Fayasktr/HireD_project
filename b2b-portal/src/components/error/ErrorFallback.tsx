@@ -1,5 +1,5 @@
 import React from 'react';
-import { CarFront, RefreshCw, Home, RotateCcw } from 'lucide-react';
+import { AlertCircle, RefreshCw, LayoutDashboard, RotateCcw } from 'lucide-react';
 import { ROUTES } from '../../routes/paths';
 import '../dashboard/dashboard.css';
 
@@ -13,8 +13,8 @@ export interface ErrorFallbackProps {
 
 export const ErrorFallback: React.FC<ErrorFallbackProps> = ({
   resetErrorBoundary,
-  title = 'An Unexpected Roadblock Occurred',
-  message = 'An unexpected accident occurred within the application while loading this page. Please wait a moment and try again, refresh the page, or return to your operations dashboard.',
+  title = 'Something Went Wrong',
+  message = 'An unexpected error occurred while loading this view. Please try refreshing the page or head back to your operations dashboard.',
 }) => {
   const handleNavigateHome = () => {
     if (resetErrorBoundary) {
@@ -30,15 +30,15 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({
   return (
     <div className="error-fallback-backdrop">
       <div className="error-fallback-card" role="alert" aria-live="assertive">
-        {/* Top Row: Brand Transport Icon + Application Error Badge */}
+        {/* Top Row: Brand Primary Icon + Minimal Notice Badge */}
         <div className="error-fallback-header-row">
           <div className="error-fallback-icon-box" aria-hidden="true">
-            <CarFront size={22} strokeWidth={2.2} />
+            <AlertCircle size={20} strokeWidth={2.2} />
           </div>
 
           <div className="error-fallback-badge">
             <span className="error-fallback-pulse-dot" />
-            <span>Application Error</span>
+            <span>Service Notice</span>
           </div>
         </div>
 
@@ -46,14 +46,14 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({
         <h2 className="error-fallback-title">{title}</h2>
         <p className="error-fallback-desc">{message}</p>
 
-        {/* Action Buttons: Clear Visual Hierarchy */}
+        {/* Action Buttons: Clear Minimal Visual Hierarchy */}
         <div className="error-fallback-actions-row">
           <button
             type="button"
             onClick={handleNavigateHome}
             className="error-fallback-btn-secondary"
           >
-            <Home size={14} />
+            <LayoutDashboard size={14} />
             <span>Go to Dashboard</span>
           </button>
 
@@ -73,7 +73,7 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({
               className="error-fallback-btn-primary"
             >
               <RefreshCw size={14} />
-              <span>Retry</span>
+              <span>Try Again</span>
             </button>
           )}
         </div>

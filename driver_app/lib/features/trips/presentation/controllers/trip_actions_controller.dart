@@ -50,6 +50,7 @@ class TripActionsController {
   final VerifyTripOtpUseCase verifyTripOtpUseCase;
 
   final Map<String, TripExpenseDraft> _expenseDrafts = {};
+  final Set<String> _closeSelfiesVerified = {};
 
   TripExpenseDraft expenseDraftFor(String tripId) {
     return _expenseDrafts[tripId] ?? const TripExpenseDraft();
@@ -57,6 +58,13 @@ class TripActionsController {
 
   void setExpenseDraft(String tripId, TripExpenseDraft draft) {
     _expenseDrafts[tripId] = draft;
+  }
+
+  bool hasCloseSelfie(Trip trip) =>
+      trip.hasCloseSelfie || _closeSelfiesVerified.contains(trip.id);
+
+  void markCloseSelfieVerified(String tripId) {
+    _closeSelfiesVerified.add(tripId);
   }
 
   bool canCloseTrip(Trip trip) {
@@ -119,8 +127,13 @@ class TripActionsController {
   Future<Either<Failure, Unit>> verifyCloseSelfie({
     required Trip trip,
     required String selfiePath,
-  }) {
-    return verifyCloseSelfieUseCase(trip: trip, selfiePath: selfiePath);
+  }) async {
+    final result = await verifyCloseSelfieUseCase(
+      trip: trip,
+      selfiePath: selfiePath,
+    );
+    result.fold((_) {}, (_) => markCloseSelfieVerified(trip.id));
+    return result;
   }
 
   Future<Either<Failure, CloseTripResult>> verifyCloseOtp({
@@ -128,13 +141,23 @@ class TripActionsController {
     required String otp,
     required DateTime timestamp,
     TripLocation? location,
-  }) {
-    return verifyTripOtpUseCase(
+    bool? confirmZeroExpenses,
+  }) async {
+    final draft = expenseDraftFor(trip.id);
+    final zeroExpenses = confirmZeroExpenses ??
+        (draft.hadNoExpenses || draft.expenses.isEmpty);
+    final result = await verifyTripOtpUseCase(
       trip: trip,
       otp: otp,
       timestamp: timestamp,
       location: location,
+      confirmZeroExpenses: zeroExpenses,
     );
+    result.fold((_) {}, (_) {
+      _closeSelfiesVerified.remove(trip.id);
+      _expenseDrafts.remove(trip.id);
+    });
+    return result;
   }
 
   Future<Either<Failure, Unit>> raiseConcern({

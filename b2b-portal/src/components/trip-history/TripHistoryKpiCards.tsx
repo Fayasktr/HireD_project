@@ -14,71 +14,52 @@ export const TripHistoryKpiCards: React.FC<Props> = ({ stats }) => (
     {/* Total Reconciled */}
     <div className="th-kpi-card">
       <div className="th-kpi-body">
-        <span className="th-kpi-label">TOTAL RECONCILED</span>
+        <span className="th-kpi-label">Total Reconciled</span>
         <div className="th-kpi-val-row">
           <span className="th-kpi-value">{stats.totalReconciled}</span>
         </div>
-        <div className="th-kpi-sub">
-          <span className="th-kpi-sub-icon">↗</span>
-          <span>{stats.tripCount} Trips settled this month</span>
-        </div>
       </div>
       <div className="th-kpi-icon blue">
-        <CreditCard size={18} />
+        <CreditCard size={16} />
       </div>
     </div>
 
     {/* Verified via OTP */}
     <div className="th-kpi-card">
       <div className="th-kpi-body">
-        <span className="th-kpi-label">VERIFIED VIA OTP</span>
+        <span className="th-kpi-label">Verified via OTP</span>
         <div className="th-kpi-val-row">
           <span className="th-kpi-value">{stats.otpVerifiedPct}%</span>
-          <span className="th-kpi-badge green">
-            {stats.otpVerifiedCount}/{stats.otpTotalCount} Closed
-          </span>
-        </div>
-        <div className="th-kpi-sub green">
-          <span className="th-kpi-sub-icon">✓</span>
-          <span>Zero security exceptions</span>
         </div>
       </div>
       <div className="th-kpi-icon green">
-        <CheckCircle2 size={18} />
+        <CheckCircle2 size={16} />
       </div>
     </div>
 
     {/* Avg. Trip Duration */}
     <div className="th-kpi-card">
       <div className="th-kpi-body">
-        <span className="th-kpi-label">AVG. TRIP DURATION</span>
+        <span className="th-kpi-label">Avg. Duration</span>
         <div className="th-kpi-val-row">
           <span className="th-kpi-value">{stats.avgDurationMins} mins</span>
         </div>
-        <div className="th-kpi-sub">
-          <span className="th-kpi-sub-icon">⊘</span>
-          <span>Avg. distance {stats.avgDistanceKm} km</span>
-        </div>
       </div>
       <div className="th-kpi-icon cyan">
-        <Clock size={18} />
+        <Clock size={16} />
       </div>
     </div>
 
     {/* Tolls & Out-of-Pocket */}
     <div className="th-kpi-card">
       <div className="th-kpi-body">
-        <span className="th-kpi-label">TOLLS &amp; OUT-OF-POCKET</span>
+        <span className="th-kpi-label">Tolls &amp; Expenses</span>
         <div className="th-kpi-val-row">
           <span className="th-kpi-value">{stats.tollsTotal}</span>
         </div>
-        <div className="th-kpi-sub amber">
-          <span className="th-kpi-sub-icon">■</span>
-          <span>Audited FASTag receipts attached</span>
-        </div>
       </div>
       <div className="th-kpi-icon amber">
-        <Receipt size={18} />
+        <Receipt size={16} />
       </div>
     </div>
   </div>

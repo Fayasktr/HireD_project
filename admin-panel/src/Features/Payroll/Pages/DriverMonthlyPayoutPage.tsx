@@ -20,28 +20,30 @@ import {
   useSettleMonthlyPayout,
   useHoldMonthlyPayout,
 } from '../Hooks/UsePayrollQueries'
+import {
+  formatCurrency,
+  formatPeriodHuman,
+  formatTripCode,
+  formatEarningsSource,
+  formatExpenseType,
+} from '../Utils/Formatters'
 import type { MonthlyPayoutStatus } from '../Types'
 
 function getCurrentUtcMonth(): string {
   return new Date().toISOString().slice(0, 7)
 }
 
-function formatCurrency(amount: string | number): string {
-  const num = typeof amount === 'number' ? amount : parseFloat(amount) || 0
-  return `₹${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
-
 function formatDateTime(isoString: string): string {
   if (!isoString) return '—'
   const date = new Date(isoString)
   if (isNaN(date.getTime())) return isoString
-  return (
-    new Intl.DateTimeFormat('en-IN', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'UTC',
-    }).format(date) + ' (UTC)'
-  )
+  return new Intl.DateTimeFormat('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date)
 }
 
 function getStatusBadge(status: MonthlyPayoutStatus) {
@@ -198,8 +200,8 @@ export function DriverMonthlyPayoutPage() {
             onClick={() => navigate(PAYROLL)}
             className="h-9 px-3 text-xs text-text-muted hover:text-text rounded-xl border-border"
           >
-            <ArrowLeft className="w-4 h-4 mr-1" />
-            Payroll Desk
+            <ArrowLeft className="w-4 h-4 mr-1.5" />
+            Back to Payroll
           </Button>
           <div>
             <div className="flex items-center gap-2.5">
@@ -207,8 +209,10 @@ export function DriverMonthlyPayoutPage() {
               {getStatusBadge(detail.status)}
             </div>
             <div className="flex items-center gap-2 text-[11px] text-text-muted font-mono mt-0.5">
-              <span>Driver ID: {detail.driverId}</span>
-              {detail.driverCode && <span>• Code: {detail.driverCode}</span>}
+              {detail.driverCode && <span>Code: {detail.driverCode} •</span>}
+              <span title={detail.driverId}>
+                ID: {detail.driverId.length > 14 ? `${detail.driverId.slice(0, 10)}...` : detail.driverId}
+              </span>
               {detail.vehicleType && <span>• Vehicle: {detail.vehicleType}</span>}
             </div>
           </div>
@@ -311,47 +315,47 @@ export function DriverMonthlyPayoutPage() {
       )}
 
       {/* Financial KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <div className="bg-surface p-4 rounded-2xl border border-border shadow-card space-y-1">
-          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider">COMPLETED TRIPS</div>
-          <div className="text-xl font-bold text-text flex items-center gap-1.5">
-            <Car className="w-4 h-4 text-primary" />
-            {detail.totalTrips}
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-5 gap-2 sm:gap-2.5">
+        <div className="bg-surface p-2.5 sm:p-3 rounded-xl border border-border shadow-card space-y-1">
+          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider truncate">COMPLETED TRIPS</div>
+          <div className="text-base sm:text-xl font-bold text-text flex items-center gap-1.5">
+            <Car className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span>{detail.totalTrips}</span>
           </div>
-          <div className="text-[11px] text-text-muted font-mono">Period {detail.period}</div>
+          <div className="text-[10px] sm:text-[11px] text-text-muted truncate">{formatPeriodHuman(detail.period)}</div>
         </div>
 
-        <div className="bg-surface p-4 rounded-2xl border border-border shadow-card space-y-1">
-          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider">CREDITED EARNINGS</div>
-          <div className="text-xl font-bold text-text font-mono">
+        <div className="bg-surface p-2.5 sm:p-3 rounded-xl border border-border shadow-card space-y-1">
+          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider truncate">TRIP EARNINGS</div>
+          <div className="text-base sm:text-xl font-bold text-text font-mono truncate">
             {formatCurrency(detail.totalTripEarnings)}
           </div>
-          <div className="text-[11px] text-text-muted">Authoritative credit</div>
+          <div className="text-[10px] sm:text-[11px] text-text-muted truncate">Base earnings credited</div>
         </div>
 
-        <div className="bg-surface p-4 rounded-2xl border border-border shadow-card space-y-1">
-          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider">APPROVED EXPENSES</div>
-          <div className="text-xl font-bold text-text-muted font-mono">
+        <div className="bg-surface p-2.5 sm:p-3 rounded-xl border border-border shadow-card space-y-1">
+          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider truncate">APPROVED EXPENSES</div>
+          <div className="text-base sm:text-xl font-bold text-text-muted font-mono truncate">
             {formatCurrency(detail.totalExpenses)}
           </div>
-          <div className="text-[11px] text-text-muted">Fuel, toll, parking</div>
+          <div className="text-[10px] sm:text-[11px] text-text-muted truncate">Tolls, parking &amp; permits</div>
         </div>
 
-        <div className="bg-surface p-4 rounded-2xl border border-border shadow-card space-y-1">
-          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider">OUTSTANDING DUE</div>
-          <div className="text-xl font-bold text-emerald-600 font-mono">
+        <div className="bg-surface p-2.5 sm:p-3 rounded-xl border border-border shadow-card space-y-1">
+          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider truncate">OUTSTANDING DUE</div>
+          <div className="text-base sm:text-xl font-bold text-emerald-600 font-mono truncate">
             {formatCurrency(detail.outstandingAmount)}
           </div>
-          <div className="text-[11px] text-text-muted">Ready for batch settlement</div>
+          <div className="text-[10px] sm:text-[11px] text-text-muted truncate">Ready for settlement</div>
         </div>
 
-        <div className="bg-surface p-4 rounded-2xl border border-border shadow-card space-y-1">
-          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider">WALLET BALANCE</div>
-          <div className="text-xl font-bold text-text font-mono flex items-center gap-1">
-            <Wallet className="w-4 h-4 text-primary" />
-            {formatCurrency(detail.walletBalance)}
+        <div className="bg-surface p-2.5 sm:p-3 rounded-xl border border-border shadow-card space-y-1">
+          <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider truncate">WALLET BALANCE</div>
+          <div className="text-base sm:text-xl font-bold text-text font-mono flex items-center gap-1">
+            <Wallet className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span className="truncate">{formatCurrency(detail.walletBalance)}</span>
           </div>
-          <div className="text-[11px] text-text-muted">All-time posted balance</div>
+          <div className="text-[10px] sm:text-[11px] text-text-muted truncate">Current driver wallet balance</div>
         </div>
       </div>
 
@@ -360,13 +364,13 @@ export function DriverMonthlyPayoutPage() {
         <div className="p-4 border-b border-border flex items-center justify-between bg-page/40">
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-primary" />
-            <h3 className="text-sm font-bold text-text">Itemized Trips Breakdown</h3>
+            <h3 className="text-sm font-bold text-text">Itemized Trips &amp; Expenses</h3>
             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-page border border-border text-text-muted">
-              {detail.trips?.length || 0} trips
+              {detail.trips?.length || 0} {(detail.trips?.length || 0) === 1 ? 'trip' : 'trips'}
             </span>
           </div>
           <span className="text-[11px] text-text-muted">
-            Includes CLOSED trips with COMPLETED outcome
+            Verified journeys completed in this billing cycle
           </span>
         </div>
 
@@ -374,11 +378,11 @@ export function DriverMonthlyPayoutPage() {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-border bg-page text-[11px] font-bold text-text-muted uppercase tracking-wider">
-                <th className="py-3.5 px-4 font-bold text-text-muted">TRIP ID / ORDER</th>
-                <th className="py-3.5 px-4 font-bold text-text-muted">COMPLETION TIME (UTC)</th>
+                <th className="py-3.5 px-4 font-bold text-text-muted">TRIP &amp; ORDER ID</th>
+                <th className="py-3.5 px-4 font-bold text-text-muted">COMPLETED AT</th>
                 <th className="py-3.5 px-4 font-bold text-text-muted text-right whitespace-nowrap">DRIVER EARNINGS</th>
                 <th className="py-3.5 px-4 font-bold text-text-muted text-right whitespace-nowrap">APPROVED EXPENSES</th>
-                <th className="py-3.5 px-4 font-bold text-text-muted text-right whitespace-nowrap">NET CONTRIBUTION</th>
+                <th className="py-3.5 px-4 font-bold text-text-muted text-right whitespace-nowrap">NET PAYOUT</th>
                 <th className="py-3.5 px-4 font-bold text-text-muted">ITEMIZED EXPENSES</th>
               </tr>
             </thead>
@@ -390,9 +394,9 @@ export function DriverMonthlyPayoutPage() {
                       <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-primary mb-1">
                         <Car className="w-6 h-6" />
                       </div>
-                      <p className="text-sm font-bold text-text">No completed trips for this month</p>
+                      <p className="text-sm font-bold text-text">No completed trips found</p>
                       <p className="text-xs text-text-muted">
-                        Driver had 0 completed trips in period {detail.period}.
+                        Driver had 0 completed trips in {formatPeriodHuman(detail.period)}.
                       </p>
                     </div>
                   </td>
@@ -403,11 +407,11 @@ export function DriverMonthlyPayoutPage() {
                     {/* Trip ID */}
                     <td className="py-3.5 px-4">
                       <div className="font-mono font-bold text-text">
-                        {trip.tripCode || trip.tripId}
+                        {formatTripCode(trip.tripId, trip.tripCode)}
                       </div>
                       {trip.orderId && (
                         <div className="text-[11px] text-text-muted font-mono mt-0.5">
-                          Order: {trip.orderId}
+                          Order: {trip.orderId.length > 20 ? `#ORD-${trip.orderId.slice(0, 8).toUpperCase()}` : trip.orderId}
                         </div>
                       )}
                     </td>
@@ -421,7 +425,9 @@ export function DriverMonthlyPayoutPage() {
                     <td className="py-3.5 px-4 text-right font-semibold text-text whitespace-nowrap">
                       {formatCurrency(trip.driverEarnings)}
                       {trip.earningsSource && (
-                        <div className="text-[10px] text-text-muted">{trip.earningsSource}</div>
+                        <div className="text-[10px] text-text-muted font-normal mt-0.5">
+                          {formatEarningsSource(trip.earningsSource)}
+                        </div>
                       )}
                     </td>
 
@@ -430,7 +436,7 @@ export function DriverMonthlyPayoutPage() {
                       {formatCurrency(trip.totalExpenses)}
                     </td>
 
-                    {/* Net Contribution */}
+                    {/* Net Payout */}
                     <td className="py-3.5 px-4 text-right font-bold text-primary whitespace-nowrap">
                       {formatCurrency(trip.netContribution)}
                     </td>
@@ -441,23 +447,27 @@ export function DriverMonthlyPayoutPage() {
                         <span className="text-xs text-text-muted italic">None</span>
                       ) : (
                         <div className="flex flex-wrap gap-1.5 max-w-sm">
-                          {trip.expenses.map((exp) => (
-                            <span
-                              key={exp.id}
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] border font-medium ${
-                                exp.status === 'APPROVED'
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : exp.status === 'REJECTED'
-                                  ? 'bg-rose-50 text-rose-700 border-rose-200 line-through'
-                                  : 'bg-amber-50 text-amber-700 border-amber-200'
-                              }`}
-                              title={`${exp.expenseType} - ${exp.status}: ${formatCurrency(exp.amount)}`}
-                            >
-                              <Receipt className="w-2.5 h-2.5" />
-                              <span>{exp.expenseType}:</span>
-                              <span className="font-bold">{formatCurrency(exp.amount)}</span>
-                            </span>
-                          ))}
+                          {trip.expenses.map((exp) => {
+                            const expenseTypeName = formatExpenseType(exp.type || exp.expenseType, exp.description)
+                            const amountVal = exp.approvedAmount ?? exp.amount
+                            return (
+                              <span
+                                key={exp.id}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] border font-medium ${
+                                  exp.status === 'APPROVED'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : exp.status === 'REJECTED'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200 line-through'
+                                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                                }`}
+                                title={`${expenseTypeName} - ${exp.status}: ${formatCurrency(amountVal)}`}
+                              >
+                                <Receipt className="w-2.5 h-2.5" />
+                                <span>{expenseTypeName}:</span>
+                                <span className="font-bold">{formatCurrency(amountVal)}</span>
+                              </span>
+                            )
+                          })}
                         </div>
                       )}
                     </td>
@@ -483,30 +493,38 @@ export function DriverMonthlyPayoutPage() {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-text">Put Driver Payout On Hold</h3>
-                <p className="text-xs text-text-muted">{detail.driverName}</p>
+                <p className="text-xs text-text-muted">
+                  Temporarily pause this payout for administrative review.
+                </p>
               </div>
             </div>
+
             <p className="text-xs text-text-muted">
-              Placing <span className="font-semibold text-text">{detail.driverName}</span> on hold
-              blocks settlements for period <span className="font-mono text-text">{currentMonthParam}</span> until
-              resolved.
+              Holding this payout blocks automated or manual disbursements for{' '}
+              <span className="font-semibold text-text">{detail.driverName}</span> for{' '}
+              <span className="font-mono text-text">{currentMonthParam}</span> until reviewed and released.
             </p>
+
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-text">Audit Reason (Optional)</label>
+              <label htmlFor="hold-reason-textarea" className="text-xs font-semibold text-text">
+                Hold Reason (Optional)
+              </label>
               <textarea
+                id="hold-reason-textarea"
+                rows={3}
                 value={holdReason}
                 onChange={(e) => setHoldReason(e.target.value)}
-                placeholder="e.g. Disputed expenses, missing logs, compliance verification"
-                rows={3}
-                className="w-full px-3 py-2 bg-page border border-border rounded-xl text-xs text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                placeholder="e.g., Audit pending dispute on airport parking receipt..."
+                className="w-full text-xs p-3 rounded-xl bg-page border border-border text-text placeholder:text-text-muted/60 focus:outline-none focus:ring-1 focus:ring-primary resize-none"
               />
             </div>
+
             <div className="flex items-center justify-end gap-2 pt-2">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setIsHoldModalOpen(false)}
-                className="text-xs rounded-xl"
+                className="rounded-xl text-xs h-9"
               >
                 Cancel
               </Button>
@@ -514,7 +532,7 @@ export function DriverMonthlyPayoutPage() {
                 size="sm"
                 onClick={handleConfirmHold}
                 disabled={holdMutation.isPending}
-                className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl"
+                className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold h-9"
               >
                 {holdMutation.isPending ? 'Holding...' : 'Confirm Hold'}
               </Button>

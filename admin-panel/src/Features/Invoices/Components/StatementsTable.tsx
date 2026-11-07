@@ -63,7 +63,6 @@ export function StatementsTable({
   onOpenFilterDrawer,
   activeFiltersCount,
 }: StatementsTableProps) {
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState<number>(1)
   const pageSize = 5
@@ -103,8 +102,18 @@ export function StatementsTable({
   ]
 
   // Helpers
-  const formatMonth = (monthStr: string) => {
-    if (!monthStr) return ''
+  const formatMonth = (monthInput: unknown) => {
+    if (!monthInput) return ''
+    if (typeof monthInput === 'object' && monthInput !== null) {
+      const obj = monthInput as { month?: unknown; year?: unknown }
+      const monthVal = typeof obj.month === 'string' ? obj.month : String(obj.month || '')
+      const yearVal = typeof obj.year === 'string' || typeof obj.year === 'number' ? String(obj.year) : ''
+      if (monthVal.includes('-')) {
+        return formatMonth(monthVal)
+      }
+      return `${monthVal} ${yearVal}`.trim()
+    }
+    const monthStr = String(monthInput)
     const parts = monthStr.split('-')
     if (parts.length === 2) {
       const year = parts[0]
@@ -117,20 +126,6 @@ export function StatementsTable({
 
   const formatCurrency = (amt: number) => {
     return `₹${amt.toLocaleString('en-IN')}`
-  }
-
-  const toggleSelectAll = () => {
-    if (selectedIds.length === statements.length) {
-      setSelectedIds([])
-    } else {
-      setSelectedIds(statements.map((s) => s.id))
-    }
-  }
-
-  const toggleSelectRow = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    )
   }
 
   // Determine UI Status representation
@@ -169,9 +164,9 @@ export function StatementsTable({
                     month: 'short',
                     year: 'numeric',
                   })
-                : '08 Oct 2026'
+                : 'Recent'
             }`
-          : 'Rejected by Fathima • 08 Oct 2026',
+          : 'Rejected by Reviewing Admin',
         subtext2: 'View remarks',
       }
     }
@@ -182,23 +177,23 @@ export function StatementsTable({
         badgeClass: 'bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]',
         icon: CheckCircle2,
         subtext1: statement.firstVerifiedAt
-          ? `Verified by ${statement.creatorAdminEmail?.split('@')[0] || 'Akash'} • ${new Date(
+          ? `Verified by ${statement.creatorAdminEmail?.split('@')[0] || 'Admin'} • ${new Date(
               statement.firstVerifiedAt
             ).toLocaleDateString('en-GB', {
               day: '2-digit',
               month: 'short',
               year: 'numeric',
             })}`
-          : 'Verified by Akash • 12 Oct 2026',
+          : '1st Verification Completed',
         subtext2: statement.secondVerifiedAt
-          ? `Verified by ${statement.verifierAdminEmail?.split('@')[0] || 'Fathima'} • ${new Date(
+          ? `Verified by ${statement.verifierAdminEmail?.split('@')[0] || 'Auditor'} • ${new Date(
               statement.secondVerifiedAt
             ).toLocaleDateString('en-GB', {
               day: '2-digit',
               month: 'short',
               year: 'numeric',
             })}`
-          : 'Verified by Fathima • 14 Oct 2026',
+          : '2nd Verification Completed',
       }
     }
 
@@ -208,14 +203,14 @@ export function StatementsTable({
         badgeClass: 'bg-[#FFFBEB] text-[#D97706] border-[#FDE68A]',
         icon: Clock,
         subtext1: statement.firstVerifiedAt
-          ? `Verified by ${statement.creatorAdminEmail?.split('@')[0] || 'Akash'} • ${new Date(
+          ? `Verified by ${statement.creatorAdminEmail?.split('@')[0] || 'Admin'} • ${new Date(
               statement.firstVerifiedAt
             ).toLocaleDateString('en-GB', {
               day: '2-digit',
               month: 'short',
               year: 'numeric',
             })}`
-          : 'Verified by Akash • 11 Oct 2026',
+          : '1st Verification Completed',
         subtext2: 'Awaiting another admin',
       }
     }
@@ -260,12 +255,12 @@ export function StatementsTable({
         ))}
       </div>
 
-      {/* 2. Compact Search & Filter Toolbar */}
+      {/* 2. Compact Search & Filter Toolbar (Single Row) */}
       <div className="space-y-2.5">
-        <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="bg-white border border-slate-200 rounded-2xl p-2.5 sm:p-3.5 shadow-2xs flex flex-row items-center justify-between gap-2.5 sm:gap-3">
           {/* Search Input */}
-          <div className="relative flex-1 min-w-[240px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <label htmlFor={searchInputId} className="sr-only">
               Search statements or clients
             </label>
@@ -278,28 +273,28 @@ export function StatementsTable({
                 setCurrentPage(1)
               }}
               placeholder="Search by company, statement ID..."
-              className="w-full pl-9.5 pr-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6F2794]/20 focus:border-[#6F2794] transition-all"
+              className="w-full h-9.5 pl-9.5 pr-3 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6F2794]/20 focus:border-[#6F2794] transition-all"
             />
           </div>
 
           {/* Action Buttons: Filter Button & Clear */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onOpenFilterDrawer}
               aria-label="Filters"
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+              className={`flex items-center gap-2 h-9.5 px-3 sm:px-3.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                 activeFiltersCount && activeFiltersCount > 0
                   ? 'bg-[#FAF5FF] border-[#6F2794] text-[#6F2794] shadow-2xs'
                   : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
               }`}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#6F2794]" />
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#6F2794] shrink-0" />
               <span>Filters</span>
               {activeFiltersCount && activeFiltersCount > 0 ? (
                 <span
                   data-testid="active-filter-count-badge"
-                  className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#6F2794] text-white"
+                  className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#6F2794] text-white shrink-0"
                 >
                   {activeFiltersCount}
                 </span>
@@ -310,10 +305,11 @@ export function StatementsTable({
               <button
                 type="button"
                 onClick={onClearFilters}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 h-9.5 px-2.5 sm:px-3 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer shrink-0 whitespace-nowrap"
               >
-                <XCircle className="w-3.5 h-3.5" />
-                <span>Clear Filters</span>
+                <XCircle className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Clear Filters</span>
+                <span className="sm:hidden">Clear</span>
               </button>
             )}
           </div>
@@ -378,269 +374,285 @@ export function StatementsTable({
         )}
       </div>
 
-      {/* 3. High-Fidelity Data Table */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/75 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                <th className="py-3.5 px-4 w-10">
-                  <input
-                    type="checkbox"
-                    checked={statements.length > 0 && selectedIds.length === statements.length}
-                    onChange={toggleSelectAll}
-                    aria-label="Select all statements"
-                    className="w-4 h-4 rounded border-slate-300 text-[#6F2794] focus:ring-[#6F2794] cursor-pointer"
-                  />
-                </th>
-                <th className="py-3.5 px-3 w-10 text-slate-400">#</th>
-                <th className="py-3.5 px-4">COMPANY</th>
-                <th className="py-3.5 px-4">MONTH</th>
-                <th className="py-3.5 px-4">TRIPS</th>
-                <th className="py-3.5 px-4">TOTAL AMOUNT</th>
-                <th className="py-3.5 px-4">PAYOUT AMOUNT</th>
-                <th className="py-3.5 px-4">STATUS & VERIFICATION</th>
-                <th className="py-3.5 px-4 text-right">ACTIONS</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-xs text-slate-800">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={9} className="text-center py-16 text-slate-400">
-                    Loading statements desk...
-                  </td>
-                </tr>
-              ) : displayedStatements.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="text-center py-16 text-slate-400">
-                    No statements found matching your filter criteria.
-                  </td>
-                </tr>
-              ) : (
-                displayedStatements.map((statement, idx) => {
-                  const rowNumber = startIndex + idx + 1
-                  const isChecked = selectedIds.includes(statement.id)
-                  const uiStatus = getUiStatus(statement)
-                  const StatusIcon = uiStatus.icon
+      {/* 3. Statements Cards List (Responsive & Clear across all devices) */}
+      <div role="table" aria-label="Statements list" className="space-y-3">
+        {/* Cards or Empty/Loading State */}
+        {isLoading ? (
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-16 text-center text-slate-400 shadow-2xs">
+            Loading statements desk...
+          </div>
+        ) : displayedStatements.length === 0 ? (
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-16 text-center text-slate-400 shadow-2xs">
+            No statements found matching your filter criteria.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {displayedStatements.map((statement, idx) => {
+              const rowNumber = startIndex + idx + 1
+              const uiStatus = getUiStatus(statement)
+              const StatusIcon = uiStatus.icon
+              const expensesAmount = Number(statement.submittedExpenses ?? statement.totalExpenses ?? 0)
+              const totalBillAmount = Number(statement.totalTripAmount || 0) + expensesAmount
 
-                  return (
-                    <tr
-                      key={statement.id}
-                      data-testid={`statement-row-${statement.id}`}
-                      className="hover:bg-slate-50/70 transition-colors group"
-                    >
-                      {/* Selection Checkbox */}
-                      <td className="py-4 px-4">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleSelectRow(statement.id)}
-                          aria-label={`Select statement ${statement.statementNumber}`}
-                          className="w-4 h-4 rounded border-slate-300 text-[#6F2794] focus:ring-[#6F2794] cursor-pointer"
-                        />
-                      </td>
-
-                      {/* Row Number */}
-                      <td className="py-4 px-3 font-medium text-slate-400">
-                        {rowNumber}
-                      </td>
-
-                      {/* Company Name & Statement Reference */}
-                      <td className="py-4 px-4 min-w-[180px]">
-                        <span className="font-bold text-slate-900 block truncate">
-                          {statement.companyName}
-                        </span>
-                        <span className="text-[11px] font-mono text-slate-400 mt-0.5 block">
-                          {statement.statementNumber}
-                        </span>
-                      </td>
-
-                      {/* Month */}
-                      <td className="py-4 px-4 whitespace-nowrap text-slate-700 font-medium">
-                        {formatMonth(statement.month)}
-                      </td>
-
-                      {/* Trips Count */}
-                      <td className="py-4 px-4 whitespace-nowrap font-medium text-slate-700">
-                        {statement.tripsCount}
-                      </td>
-
-                      {/* Total Amount */}
-                      <td className="py-4 px-4 whitespace-nowrap font-bold text-slate-900">
-                        {formatCurrency(statement.totalTripAmount)}
-                      </td>
-
-                      {/* Payout Amount */}
-                      <td className="py-4 px-4 whitespace-nowrap font-bold text-slate-900">
-                        {formatCurrency(statement.totalDriverShare)}
-                      </td>
-
-                      {/* Status & Verification Details */}
-                      <td className="py-4 px-4 min-w-[240px]">
-                        <div className="flex flex-col items-start gap-1">
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border ${uiStatus.badgeClass}`}
-                          >
-                            <StatusIcon className="w-3.5 h-3.5 shrink-0" />
-                            <span>{uiStatus.label}</span>
+              return (
+                <div
+                  key={statement.id}
+                  role="row"
+                  data-testid={`statement-row-${statement.id}`}
+                  className="bg-white border border-slate-200/90 hover:border-slate-300 rounded-2xl p-4 sm:p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col gap-3.5"
+                >
+                  {/* Card Header: Index, Company Name, Statement Number & Status Badge */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div className="flex items-start sm:items-center gap-3 min-w-0">
+                      <span className="text-xs font-bold text-slate-400 font-mono shrink-0 mt-0.5 sm:mt-0">
+                        #{rowNumber}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-slate-900 text-sm sm:text-base tracking-tight">
+                            {statement.companyName}
                           </span>
-
-                          <div className="text-[11px] text-slate-500 space-y-0.5 mt-0.5">
-                            {uiStatus.subtext1 && (
-                              <p className="truncate">{uiStatus.subtext1}</p>
-                            )}
-                            {uiStatus.subtext2 && (
-                              <p className="truncate text-slate-400">{uiStatus.subtext2}</p>
-                            )}
-                          </div>
+                          <span className="text-[11px] font-mono font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                            {statement.statementNumber}
+                          </span>
                         </div>
-                      </td>
+                      </div>
+                    </div>
 
-                      {/* Context-Sensitive Actions */}
-                      <td className="py-4 px-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
-                          {/* Primary Action Button */}
-                          {statement.status === 'PENDING_VERIFICATION' ? (
-                            <button
-                              type="button"
-                              onClick={() => onVerify(statement)}
-                              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#6F2794] hover:bg-[#5C1E7D] text-white shadow-2xs transition-colors cursor-pointer"
-                            >
-                              Verify & Approve
-                            </button>
-                          ) : statement.status === 'DRAFT' && !statement.rejectionReason ? (
-                            <button
-                              type="button"
-                              onClick={() => onSignOff(statement)}
-                              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer"
-                            >
-                              Verify Statement
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => onViewDetails(statement)}
-                              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer"
-                            >
-                              View Statement
-                            </button>
-                          )}
+                    {/* Status Badge */}
+                    <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto pl-7 sm:pl-0">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${uiStatus.badgeClass}`}
+                      >
+                        <StatusIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span>{uiStatus.label}</span>
+                      </span>
+                    </div>
+                  </div>
 
-                          {/* Overflow Menu ⋮ */}
-                          <div className="relative">
-                            <button
-                              type="button"
-                              aria-label="More actions"
-                              onClick={() =>
-                                setActiveMenuId(activeMenuId === statement.id ? null : statement.id)
-                              }
-                              className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                            >
-                              <MoreVertical className="w-4 h-4" />
-                            </button>
+                  {/* Card Stats Grid: 2 columns on mobile, 4 columns on tablet & desktop */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 py-0.5">
+                    <div className="bg-slate-50/80 rounded-xl p-2.5 sm:p-3 border border-slate-100 min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                        BILLING MONTH
+                      </p>
+                      <p className="text-xs sm:text-sm font-semibold text-slate-800 mt-0.5 truncate">
+                        {formatMonth(statement.month)}
+                      </p>
+                    </div>
 
-                            {/* Dropdown Menu */}
-                            {activeMenuId === statement.id && (
-                              <div
-                                className="absolute right-0 top-full mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30 text-left"
-                                onClick={(e) => e.stopPropagation()}
+                    <div className="bg-slate-50/80 rounded-xl p-2.5 sm:p-3 border border-slate-100 min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                        COMPLETED TRIPS
+                      </p>
+                      <p className="text-xs sm:text-sm font-semibold text-slate-800 mt-0.5 truncate">
+                        {statement.tripsCount} {statement.tripsCount === 1 ? 'trip' : 'trips'}
+                      </p>
+                    </div>
+
+                    <div className="bg-slate-50/80 rounded-xl p-2.5 sm:p-3 border border-slate-100 min-w-0">
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                          TOTAL AMOUNT
+                        </p>
+                        {expensesAmount > 0 && (
+                          <span
+                            title={`Trips: ${formatCurrency(statement.totalTripAmount)} + Expenses: ${formatCurrency(expensesAmount)}`}
+                            className="text-[9px] text-[#6F2794] font-medium bg-[#FAF5FF] px-1.5 py-0.2 rounded border border-[#E9D5FF] shrink-0"
+                          >
+                            +exp
+                          </span>
+                        )}
+                      </div>
+                      <p
+                        className="text-xs sm:text-sm font-extrabold text-slate-900 mt-0.5 truncate"
+                        title={
+                          expensesAmount > 0
+                            ? `Total Bill: ${formatCurrency(totalBillAmount)} (Trips: ${formatCurrency(statement.totalTripAmount)} + Expenses: ${formatCurrency(expensesAmount)})`
+                            : formatCurrency(totalBillAmount)
+                        }
+                      >
+                        {formatCurrency(totalBillAmount)}
+                      </p>
+                    </div>
+
+                    <div className="bg-slate-50/80 rounded-xl p-2.5 sm:p-3 border border-slate-100 min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                        PAYOUT AMOUNT
+                      </p>
+                      <p className="text-xs sm:text-sm font-extrabold text-emerald-600 mt-0.5 truncate">
+                        {formatCurrency(statement.totalDriverShare)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Card Footer: Verification Status Details & Action Buttons */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                    <div className="text-[11px] text-slate-500 space-y-0.5 min-w-0">
+                      {uiStatus.subtext1 && (
+                        <p className="flex items-center gap-1.5 truncate">
+                          <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
+                          <span>{uiStatus.subtext1}</span>
+                        </p>
+                      )}
+                      {uiStatus.subtext2 && (
+                        <p className="text-slate-400 flex items-center gap-1.5 truncate">
+                          <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
+                          <span>{uiStatus.subtext2}</span>
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Actions: Primary Button + Overflow Dropdown */}
+                    <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                      {statement.status === 'PENDING_VERIFICATION' ? (
+                        <button
+                          type="button"
+                          onClick={() => onVerify(statement)}
+                          className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#6F2794] hover:bg-[#5C1E7D] text-white shadow-2xs transition-colors cursor-pointer flex items-center gap-1.5"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>Verify & Approve</span>
+                        </button>
+                      ) : statement.status === 'DRAFT' && !statement.rejectionReason ? (
+                        <button
+                          type="button"
+                          onClick={() => onSignOff(statement)}
+                          className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer flex items-center gap-1.5"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#6F2794]" />
+                          <span>Verify Statement</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onViewDetails(statement)}
+                          className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer flex items-center gap-1.5"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-slate-500" />
+                          <span>View Statement</span>
+                        </button>
+                      )}
+
+                      {/* Overflow Menu ⋮ */}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          aria-label="More actions"
+                          onClick={() =>
+                            setActiveMenuId(activeMenuId === statement.id ? null : statement.id)
+                          }
+                          className="p-2 rounded-xl border border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+
+                        {/* Dropdown Menu */}
+                        {activeMenuId === statement.id && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-20"
+                              onClick={() => setActiveMenuId(null)}
+                            />
+                            <div
+                              className="absolute right-0 bottom-full sm:bottom-auto sm:top-full mb-1 sm:mb-0 sm:mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30 text-left"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveMenuId(null)
+                                  onViewDetails(statement)
+                                }}
+                                className="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
                               >
+                                <FileText className="w-3.5 h-3.5 text-slate-400" />
+                                <span>View Statement Ledger</span>
+                              </button>
+
+                              {(statement.status === 'PUBLISHED' || statement.status === 'VERIFIED') && (
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setActiveMenuId(null)
-                                    onViewDetails(statement)
+                                    onSettle(statement)
                                   }}
-                                  className="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                                  className="w-full px-3 py-1.5 text-xs text-[#059669] hover:bg-[#ECFDF5] flex items-center gap-2 cursor-pointer font-medium"
                                 >
-                                  <FileText className="w-3.5 h-3.5 text-slate-400" />
-                                  <span>View Statement Ledger</span>
+                                  <CreditCard className="w-3.5 h-3.5 text-[#059669]" />
+                                  <span>Record Settlement</span>
                                 </button>
+                              )}
 
-                                {(statement.status === 'PUBLISHED' || statement.status === 'VERIFIED') && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveMenuId(null)
-                                      onSettle(statement)
-                                    }}
-                                    className="w-full px-3 py-1.5 text-xs text-[#059669] hover:bg-[#ECFDF5] flex items-center gap-2 cursor-pointer font-medium"
-                                  >
-                                    <CreditCard className="w-3.5 h-3.5 text-[#059669]" />
-                                    <span>Record Settlement</span>
-                                  </button>
-                                )}
-
-                                {statement.status === 'DRAFT' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveMenuId(null)
-                                      onSignOff(statement)
-                                    }}
-                                    className="w-full px-3 py-1.5 text-xs text-[#6F2794] hover:bg-[#FAF5FF] flex items-center gap-2 cursor-pointer font-medium"
-                                  >
-                                    <ShieldCheck className="w-3.5 h-3.5 text-[#6F2794]" />
-                                    <span>Sign Off Draft</span>
-                                  </button>
-                                )}
-
-                                {statement.status === 'PENDING_VERIFICATION' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveMenuId(null)
-                                      onVerify(statement)
-                                    }}
-                                    className="w-full px-3 py-1.5 text-xs text-[#6F2794] hover:bg-[#FAF5FF] flex items-center gap-2 cursor-pointer font-medium"
-                                  >
-                                    <ShieldCheck className="w-3.5 h-3.5 text-[#6F2794]" />
-                                    <span>2nd Verification Audit</span>
-                                  </button>
-                                )}
-
-                                {statement.status === 'VERIFIED' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveMenuId(null)
-                                      onPublish(statement)
-                                    }}
-                                    className="w-full px-3 py-1.5 text-xs text-blue-700 hover:bg-blue-50 flex items-center gap-2 cursor-pointer font-medium"
-                                  >
-                                    <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
-                                    <span>Publish to Partner Portal</span>
-                                  </button>
-                                )}
-
-                                <div className="border-t border-slate-100 my-1" />
-
+                              {statement.status === 'DRAFT' && (
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    navigator.clipboard.writeText(statement.statementNumber)
                                     setActiveMenuId(null)
+                                    onSignOff(statement)
                                   }}
-                                  className="w-full px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                                  className="w-full px-3 py-1.5 text-xs text-[#6F2794] hover:bg-[#FAF5FF] flex items-center gap-2 cursor-pointer font-medium"
                                 >
-                                  <Copy className="w-3.5 h-3.5 text-slate-400" />
-                                  <span>Copy Statement ID</span>
+                                  <ShieldCheck className="w-3.5 h-3.5 text-[#6F2794]" />
+                                  <span>Sign Off Draft</span>
                                 </button>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                              )}
 
-        {/* 4. Table Pagination Footer */}
-        <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+                              {statement.status === 'PENDING_VERIFICATION' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveMenuId(null)
+                                    onVerify(statement)
+                                  }}
+                                  className="w-full px-3 py-1.5 text-xs text-[#6F2794] hover:bg-[#FAF5FF] flex items-center gap-2 cursor-pointer font-medium"
+                                >
+                                  <ShieldCheck className="w-3.5 h-3.5 text-[#6F2794]" />
+                                  <span>2nd Verification Audit</span>
+                                </button>
+                              )}
+
+                              {statement.status === 'VERIFIED' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveMenuId(null)
+                                    onPublish(statement)
+                                  }}
+                                  className="w-full px-3 py-1.5 text-xs text-blue-700 hover:bg-blue-50 flex items-center gap-2 cursor-pointer font-medium"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
+                                  <span>Publish to Partner Portal</span>
+                                </button>
+                              )}
+
+                              <div className="border-t border-slate-100 my-1" />
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(statement.statementNumber)
+                                  setActiveMenuId(null)
+                                }}
+                                className="w-full px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                              >
+                                <Copy className="w-3.5 h-3.5 text-slate-400" />
+                                <span>Copy Statement ID</span>
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {/* 4. Pagination Footer */}
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-4 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <div>
             Showing <span className="font-semibold text-slate-800">{statements.length > 0 ? startIndex + 1 : 0}</span> to{' '}
             <span className="font-semibold text-slate-800">

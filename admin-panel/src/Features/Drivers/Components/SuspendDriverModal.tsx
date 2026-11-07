@@ -116,7 +116,8 @@ const SuspendDriverForm: React.FC<SuspendDriverFormProps> = ({
         </Button>
         <Button
           type="submit"
-          className="bg-rose-600 hover:bg-rose-700 text-white cursor-pointer font-medium"
+          variant="danger"
+          className="!bg-[#DC2626] hover:!bg-[#B91C1C] active:!bg-[#991B1B] !text-white cursor-pointer font-medium border-transparent"
           disabled={suspendMutation.isPending || reason.trim().length < 10}
         >
           {suspendMutation.isPending ? 'Suspending...' : 'Suspend Driver'}

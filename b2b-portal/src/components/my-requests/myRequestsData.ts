@@ -1017,12 +1017,12 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
         ? `ETA: ${formattedEta}`
         : undefined;
 
-  // Check driver assignment from response
-  const driverData = item.assignment?.driver;
+  // Check driver assignment from item.driver or item.assignment.driver
+  const driverData = item.driver || item.assignment?.driver;
   const assignedDriver: DriverInfo | undefined =
-    driverData && (driverData.fullName || driverData.phone)
+    driverData && (driverData.fullName || (driverData as any).name || driverData.phone)
       ? {
-        name: driverData.fullName || 'Assigned Driver',
+        name: driverData.fullName || (driverData as any).name || 'Assigned Driver',
         phone: driverData.phone || '',
         vehicleText: (item.vehicleNumber || driverData.vehicleNumber)
           ? `${item.vehicleNumber || driverData.vehicleNumber} • ${driverData.vehicleType || vehicleName}`
@@ -1031,6 +1031,21 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
         languages: 'English / Hindi',
       }
       : undefined;
+
+  // Resolve financial amounts and incidental expenses
+  const tripAmount = typeof item.tripAmount === 'number'
+    ? item.tripAmount
+    : typeof (item as any).tripAmount === 'string'
+      ? parseFloat((item as any).tripAmount) || 0
+      : undefined;
+
+  const rawExpenses = Array.isArray(item.expenses) ? item.expenses : [];
+  const totalExpenses = rawExpenses.reduce((sum: number, exp: any) => {
+    const amt = typeof exp.amount === 'number' ? exp.amount : parseFloat(exp.amount) || 0;
+    return sum + amt;
+  }, 0);
+
+  const totalAmount = tripAmount !== undefined ? tripAmount + totalExpenses : undefined;
 
   return {
     id: item.id,
@@ -1103,10 +1118,14 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
       createdAt: item.createdAt,
       scheduledAt: item.scheduledAt,
       notes: item.notes,
-      driverName: item.assignment?.driver?.fullName || undefined,
-      vehicleText: item.assignment?.driver?.vehicleNumber || item.vehicleMakeAndModel || undefined,
+      driverName: driverData?.fullName || item.assignment?.driver?.fullName || undefined,
+      vehicleText: item.assignment?.driver?.vehicleNumber || item.vehicleNumber || item.vehicleMakeAndModel || undefined,
       assignmentStatus: item.assignment?.status,
     }),
     rawApiData: item,
+    tripAmount,
+    totalExpenses,
+    totalAmount,
+    expenses: rawExpenses,
   };
 }

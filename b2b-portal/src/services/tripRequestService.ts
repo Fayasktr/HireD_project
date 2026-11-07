@@ -1,6 +1,7 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
 import { tokenStorage } from './tokenStorage';
 import { notifySessionExpired } from './authService';
+import { triggerAccountSuspension } from './accountSuspensionManager';
 import { apiClient } from './api/apiClient';
 import { calculateDistanceAndEta } from '../utils/distanceUtils';
 
@@ -64,6 +65,26 @@ export interface TripRequestData {
   distanceKm?: number | null;
   etaMinutes?: number | null;
   tripStatus?: string;
+  tripAmount?: number;
+  driver?: {
+    fullName?: string;
+    phone?: string;
+    vehicleType?: string;
+    vehicleNumber?: string;
+    avatarUrl?: string;
+    rating?: number;
+  } | null;
+  expenses?: Array<{
+    id?: string;
+    type?: string;
+    amount: number | string;
+    description?: string | null;
+    status?: string;
+    approvedAmount?: number | null;
+    rejectionReason?: string | null;
+    reviewedAt?: string | null;
+    createdAt?: string;
+  }>;
   assignment?: {
     tripId?: string;
     tripCode?: string;
@@ -249,13 +270,10 @@ export class TripRequestApiError extends AppApiError {
  * Helper to parse backend error responses and construct detailed TripRequestApiError
  */
 function parseApiError(errorData: unknown, statusCode: number, fallbackMsg: string): never {
-  if (statusCode === 401) {
-    notifySessionExpired();
-  }
-
   let message = fallbackMsg;
   let code = 'ERROR';
   let details: ApiValidationErrorDetail[] | null = null;
+  let reason: string | undefined = undefined;
 
   if (errorData && typeof errorData === 'object') {
     const errObj = errorData as Record<string, unknown>;
@@ -267,6 +285,8 @@ function parseApiError(errorData: unknown, statusCode: number, fallbackMsg: stri
       if (typeof nested.code === 'string') code = nested.code;
       if (Array.isArray(nested.details)) {
         details = nested.details as ApiValidationErrorDetail[];
+      } else if (nested.details && typeof nested.details === 'object' && 'reason' in nested.details) {
+        reason = String((nested.details as any).reason);
       }
     }
     // Case 2: Direct message or detail { message: string, details?: [] }
@@ -275,8 +295,16 @@ function parseApiError(errorData: unknown, statusCode: number, fallbackMsg: stri
       if (typeof errObj.code === 'string') code = errObj.code;
       if (Array.isArray(errObj.details)) {
         details = errObj.details as ApiValidationErrorDetail[];
+      } else if (errObj.details && typeof errObj.details === 'object' && 'reason' in errObj.details) {
+        reason = String((errObj.details as any).reason);
       }
     }
+  }
+
+  if (code === 'ACCOUNT_SUSPENDED' || (statusCode === 403 && code === 'ACCOUNT_SUSPENDED')) {
+    triggerAccountSuspension(reason || message);
+  } else if (statusCode === 401) {
+    notifySessionExpired();
   }
 
   throw new TripRequestApiError(message, statusCode, code, details);
@@ -1288,7 +1316,15 @@ export interface ActiveTripApiItem {
   code?: string;
   status?: string;
   tripStatus?: 'ASSIGNED' | 'ONGOING' | string;
+  tripAmount?: number | null;
+  amount?: number | null;
   assignment?: ActiveTripAssignment | null;
+  driver?: {
+    fullName?: string;
+    phone?: string;
+    rating?: number;
+    avatarUrl?: string;
+  } | null;
   pickupAddress?: string;
   dropAddress?: string;
   pickupLatitude?: number;
@@ -1297,6 +1333,8 @@ export interface ActiveTripApiItem {
   dropLongitude?: number;
   scheduledAt?: string;
   vehicleId?: string;
+  vehicleMakeAndModel?: string;
+  vehicleNumber?: string;
   vehicleType?: string;
   transmission?: string;
   fuelType?: string;

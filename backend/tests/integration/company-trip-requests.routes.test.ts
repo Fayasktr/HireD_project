@@ -115,6 +115,46 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.error.message).toBe('Invalid credntials.');
   });
 
+  it('requires the country code for a draft contact phone and stores the trimmed value', async () => {
+    const invalid = await request(app)
+      .post('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ contactPhone: '9876543210' });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.error.details).toEqual(expect.arrayContaining([
+      expect.objectContaining({ field: 'contactPhone' }),
+    ]));
+
+    const valid = await request(app)
+      .post('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ contactPhone: ' +919876543210 ' });
+    expect(valid.status).toBe(201);
+    expect(valid.body.data.tripRequest.contactPhone).toBe('+919876543210');
+  });
+
+  it.each([
+    { status: OrderStatus.REJECTED, reason: 'No driver available', expected: 'No driver available' },
+    { status: OrderStatus.REJECTED, reason: null, expected: null },
+    { status: OrderStatus.RECEIVED, reason: 'Old reason', expected: undefined },
+  ])('returns the rejection reason only for rejected request details: $status', async ({ status, reason, expected }) => {
+    const order = await repository.create({
+      code: 'ORD-REJECTION-TEST', companyId, status, source: OrderSource.B2B_PORTAL, tripType: 'POINT_TO_POINT',
+    });
+    repository.store.get(order.id)!.rejectionReason = reason;
+
+    const res = await request(app)
+      .get(`/api/v1/company/trip-requests/${order.id}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    if (status === OrderStatus.REJECTED) {
+      expect(res.body.data.tripRequest).toHaveProperty('rejectionReason', expected);
+    } else {
+      expect(res.body.data.tripRequest).not.toHaveProperty('rejectionReason');
+    }
+  });
+
   it('rejects malformed payload with 400 validation error', async () => {
     const res = await request(app)
       .post('/api/v1/company/trip-requests')

@@ -3,6 +3,7 @@ import { UserCheck, Percent, ArrowRight, ArrowLeft } from 'lucide-react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
+import { PhoneInput } from '@/Components/Ui/PhoneInput'
 import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
 import { createCompanySchema, type CreateCompanyFormValues } from '@/Features/B2B/Schemas/CompanySchemas'
@@ -261,7 +262,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
                   required
                 />
 
-                <Input
+                <PhoneInput
                   label="Phone Number"
                   placeholder="e.g. 9876543201"
                   value={formData.spocPhone}

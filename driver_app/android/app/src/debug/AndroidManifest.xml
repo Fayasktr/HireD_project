@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Same as main: runtime prompt only on Android 13+. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 </manifest>

@@ -40,6 +40,7 @@ export class CompanyTripRequestsController {
       code: item.code,
       status: item.status,
       companyName: item.companyName,
+      ...(item.status === OrderStatus.REJECTED ? { rejectionReason: item.rejectionReason } : {}),
       tripType: item.tripType,
       pickupAddress: item.pickupAddress,
       pickupLatitude: item.pickupLatitude,

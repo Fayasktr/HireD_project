@@ -13,6 +13,7 @@ class DriverBankDetailsModel {
     this.rejectedFields = const [],
     this.rejectionReason,
     this.fieldRejectionReasons = const {},
+    this.passbookStatus,
   });
 
   final String accountHolderName;
@@ -23,6 +24,7 @@ class DriverBankDetailsModel {
   final List<BankRejectedField> rejectedFields;
   final String? rejectionReason;
   final Map<BankRejectedField, String> fieldRejectionReasons;
+  final String? passbookStatus;
 
   factory DriverBankDetailsModel.fromJson(Map<String, dynamic> json) {
     final data = _payload(json);
@@ -37,6 +39,8 @@ class DriverBankDetailsModel {
       rejectedFields: _parseRejectedFields(data['rejectedFields']),
       rejectionReason: data['rejectionReason'] as String?,
       fieldRejectionReasons: _parseFieldReasons(data['fieldRejectionReasons']),
+      passbookStatus: (data['passbookStatus'] ?? data['passbookDocumentStatus'])
+          as String?,
     );
   }
 
@@ -50,6 +54,7 @@ class DriverBankDetailsModel {
       rejectedFields: rejectedFields,
       rejectionReason: rejectionReason,
       fieldRejectionReasons: fieldRejectionReasons,
+      passbookStatus: passbookStatus,
     );
   }
 

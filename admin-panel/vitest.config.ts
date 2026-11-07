@@ -23,5 +23,6 @@ export default defineConfig({
     testTimeout: 30000,
     css: false,
     fileParallelism: false,
+    pool: 'threads',
   },
 })

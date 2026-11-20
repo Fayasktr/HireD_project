@@ -8,6 +8,7 @@ This directory houses the comprehensive API specifications for the **HireD Platf
 | :--- | :--- | :--- | :--- |
 | [**Authentication & Session API**](./auth.md) | `Platform Admin - Authentication` | 11 | Handles administrative authentication, dual JWT token rotation, secure cookie se... |
 | [**Governance & Role-Based Access Control API**](./governance.md) | `Platform Admin - Governance` | 4 | Provides operational governance, role assignment, superadmin multi-tenant author... |
+| [**Regions Management API**](./regions.md) | `Platform Admin - Regions` | 5 | Allows Super Admins to create, list, fetch, and edit operational regions (`name`, `code`, `isActive`). |
 | [**B2B Corporate Partner Accounts API**](./companies.md) | `Platform Admin - Companies` | 7 | Manages enterprise freight client accounts, contract billing splits, company sus... |
 | [**Orders & Triage Desk API**](./orders-triage.md) | `Platform Admin - Orders & Triage` | 14 | Facilitates order triage inbox processing, algorithmic driver-to-load matching, ... |
 | [**Dispatch & Incident Recovery API**](./dispatch-recovery.md) | `Platform Admin - Dispatch & Recovery` | 10 | Coordinates real-time operational trip rosters, driver reassignment, trip failur... |

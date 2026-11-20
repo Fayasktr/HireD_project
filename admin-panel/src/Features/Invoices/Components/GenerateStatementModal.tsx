@@ -11,17 +11,10 @@ interface GenerateStatementModalProps {
   isLoadingCompanies?: boolean
 }
 
-const DEFAULT_COMPANIES = [
-  { id: 'comp-delta-001', name: 'Delta Freight Logistics' },
-  { id: 'comp-venkitesh-002', name: 'Venkitesh Logistics' },
-  { id: 'comp-apex-003', name: 'Apex Trans Cargo' },
-  { id: 'comp-zenith-004', name: 'Zenith Retail Services' },
-]
-
 export function GenerateStatementModal({
   isOpen,
   onClose,
-  companies = DEFAULT_COMPANIES,
+  companies = [],
   isLoadingCompanies = false,
 }: GenerateStatementModalProps) {
   const currentMonthStr = new Date().toISOString().slice(0, 7) // YYYY-MM
@@ -113,8 +106,10 @@ export function GenerateStatementModal({
                 fieldErrors.companyId ? 'border-danger' : 'border-border'
               }`}
             >
-              {isLoadingCompanies && (!companies || companies.length === 0) ? (
+              {isLoadingCompanies && companies.length === 0 ? (
                 <option value="" disabled>Loading partner companies...</option>
+              ) : companies.length === 0 ? (
+                <option value="" disabled>No partner companies available</option>
               ) : (
                 companies.map((c) => (
                   <option key={c.id} value={c.id}>

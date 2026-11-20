@@ -2,8 +2,18 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { DriverDevicePlatform } from '@prisma/client';
 import type { Messaging, BatchResponse } from 'firebase-admin/messaging';
 import { NotificationService } from '../../src/modules/notifications/services/notification.service.js';
-import type { IDriverDeviceRepository, ActiveDriverDeviceRecord } from '../../src/modules/notifications/repositories/driver-device.repository.js';
+import { PrismaNotificationRepository } from '../../src/modules/notifications/repositories/notification.repository.js';
+import {
+  PrismaDriverDeviceRepository,
+  type IDriverDeviceRepository,
+  type ActiveDriverDeviceRecord,
+} from '../../src/modules/notifications/repositories/driver-device.repository.js';
 import { InMemoryNotificationRepository } from '../helpers/in-memory-notification.repository.js';
+import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
+import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
+import { AdminDriverEntity, DriverStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 
 describe('NotificationService Unit Tests', () => {
   let mockDeviceRepo: IDriverDeviceRepository;
@@ -182,6 +192,109 @@ describe('NotificationService Unit Tests', () => {
           tokens: ['tok-1', 'tok-2'],
         }),
       );
+    });
+  });
+
+  describe('non-Prisma repository isolation (no FK violation against defaultPrisma)', () => {
+    it('does not invoke PrismaNotificationRepository or PrismaDriverDeviceRepository when AdminDriversService uses an in-memory repository', async () => {
+      const createSpy = vi.spyOn(PrismaNotificationRepository.prototype, 'create');
+      const findDevicesSpy = vi.spyOn(PrismaDriverDeviceRepository.prototype, 'findActiveDevicesByDriverId');
+
+      const repo = new InMemoryAdminDriversRepository();
+      const driver = new AdminDriverEntity({
+        id: '11111111-2222-3333-4444-555555555555',
+        driverCode: 'DRV-ISOLATION-01',
+        fullName: 'Test Driver',
+        email: 'isolation@example.com',
+        phone: '+919876543210',
+        status: DriverStatus.ACTIVE,
+        passwordHash: 'hash',
+        zone: 'North',
+        pincode: '110001',
+        locality: 'Central',
+        vehicleType: 'SEDAN',
+        vehicleNumber: 'DL01AA1111',
+        vehicleModel: 'Sedan',
+        profileImageUrl: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      repo.seedDriver(driver);
+
+      const driversService = new AdminDriversService(repo);
+      await driversService.suspendDriver(driver.id, {
+        reason: 'Safety check failure during unit test isolation check',
+      });
+
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(findDevicesSpy).not.toHaveBeenCalled();
+
+      createSpy.mockRestore();
+      findDevicesSpy.mockRestore();
+    });
+
+    it('does not invoke PrismaNotificationRepository when NotificationService is constructed with 2-arg (mockDeviceRepo, mockMessaging) overload', async () => {
+      const createSpy = vi.spyOn(PrismaNotificationRepository.prototype, 'create');
+      vi.mocked(mockDeviceRepo.findActiveDevicesByDriverId).mockResolvedValue([]);
+
+      const twoArgService = new NotificationService(mockDeviceRepo, mockMessaging);
+      const sent = await twoArgService.sendToDriver({
+        driverId: 'non-db-driver-id',
+        title: 'Test Title',
+        body: 'Test Body',
+      });
+
+      expect(sent).toBe(false);
+      expect(createSpy).not.toHaveBeenCalled();
+      createSpy.mockRestore();
+    });
+
+    it('does not invoke PrismaNotificationRepository when AdminOrdersService uses an in-memory repository', async () => {
+      const createSpy = vi.spyOn(PrismaNotificationRepository.prototype, 'create');
+      const findDevicesSpy = vi.spyOn(PrismaDriverDeviceRepository.prototype, 'findActiveDevicesByDriverId');
+
+      const ordersRepo = new InMemoryAdminOrdersRepository();
+      const driverId = '22222222-3333-4444-5555-666666666666';
+      ordersRepo.seedDriver({
+        id: driverId,
+        driverCode: 'DRV-ORD-01',
+        fullName: 'Order Driver',
+        phone: '+919876543211',
+        vehicleNumber: 'KL-07-CD-1234',
+        vehicleType: 'Tata Ace (1.5T)',
+        status: 'ACTIVE',
+        unavailableDates: [],
+        trips: [],
+      });
+
+      const ordersService = new AdminOrdersService(ordersRepo);
+      const created = await ordersService.createDirectTrip({
+        clientName: 'Test Corp',
+        contactPersonName: 'Alice',
+        contactPersonPhone: '+919876543212',
+        billingReference: 'PO-2026-001',
+        pickupAddress: 'Pickup A',
+        pickupLatitude: 12.91,
+        pickupLongitude: 77.64,
+        dropAddress: 'Drop B',
+        dropLatitude: 12.95,
+        dropLongitude: 77.68,
+        scheduledDatetime: new Date('2026-10-30T10:00:00.000Z'),
+        vehicleType: 'Tata Ace (1.5T)',
+        vehicleName: 'Tata Ace Gold',
+        vehicleNumber: 'KL-07-CD-1234',
+        transmission: 'MANUAL',
+        tripAmount: 500,
+        driverSplitPercent: 70,
+        driverId,
+      });
+
+      expect(created.driver.id).toBe(driverId);
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(findDevicesSpy).not.toHaveBeenCalled();
+
+      createSpy.mockRestore();
+      findDevicesSpy.mockRestore();
     });
   });
 });

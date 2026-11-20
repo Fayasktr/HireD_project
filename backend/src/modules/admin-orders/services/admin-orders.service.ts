@@ -56,14 +56,16 @@ import {
   RejectedOrderResponseDto,
   TriageOrdersResponseDto,
 } from '../types/admin-orders.types.js';
-import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
-import { estimateTransit } from '../../../shared/utils/distance.util.js';
-import { emailUtil, IEmailService } from '../../../shared/utils/email.util.js';
-import { logger } from '../../../shared/utils/logger.util.js';
+import { NotFoundError, BadRequestError } from '@shared/errors/app.error.js';
+import { estimateTransit } from '@shared/utils/distance.util.js';
+import { emailUtil, IEmailService } from '@shared/utils/email.util.js';
+import { logger } from '@shared/utils/logger.util.js';
 import {
   INotificationService,
   notificationService as defaultNotificationService,
-} from '../../notifications/index.js';
+  noopNotificationService,
+} from '@modules/notifications/index.js';
+import { PrismaAdminOrdersRepository } from '../repositories/admin-orders.repository.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -108,11 +110,19 @@ function analyticsLabel(date: Date, timeframe: OrderAnalyticsTimeframe): string 
  * Service orchestrating manual order intake, pricing desk assignments, and validation
  */
 export class AdminOrdersService implements IAdminOrdersService {
+  private readonly notificationService: INotificationService;
+
   constructor(
     private readonly repo: IAdminOrdersRepository,
     private readonly emailService: IEmailService = emailUtil,
-    private readonly notificationService: INotificationService = defaultNotificationService,
-  ) {}
+    notificationService?: INotificationService,
+  ) {
+    this.notificationService =
+      notificationService ??
+      (repo instanceof PrismaAdminOrdersRepository
+        ? defaultNotificationService
+        : noopNotificationService);
+  }
 
   public async getOrderAnalytics(
     query: OrderAnalyticsQueryDto,

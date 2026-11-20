@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { env } from '../../src/config/env.config.js';
 import { createRegionsModule } from '../../src/modules/regions/index.js';
 import {
   IRegionRepository,
@@ -10,10 +11,7 @@ import {
   RegionRecord,
   UpdateRegionDto,
 } from '../../src/modules/regions/types/region.types.js';
-import { authenticateAdmin } from '../../src/shared/middleware/authenticate-admin.middleware.js';
 import { NotFoundError } from '../../src/shared/errors/app.error.js';
-
-const TEST_SECRET = 'test-region-jwt-secret';
 
 class InMemoryRegionRepository implements IRegionRepository {
   private readonly store = new Map<string, RegionRecord>();
@@ -83,7 +81,7 @@ class InMemoryRegionRepository implements IRegionRepository {
 }
 
 function signToken(role: string): string {
-  return jwt.sign({ sub: randomUUID(), role }, TEST_SECRET, { expiresIn: '1h' });
+  return jwt.sign({ sub: randomUUID(), role }, env.JWT_ACCESS_SECRET, { expiresIn: '1h' });
 }
 
 describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
@@ -93,28 +91,53 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
 
   beforeEach(() => {
     const repository = new InMemoryRegionRepository();
-    const regionsModule = createRegionsModule(
-      repository,
-      authenticateAdmin({ secret: TEST_SECRET, allowedRoles: ['SUPER_ADMIN'] })
-    );
+    // use default router auth guard
+    const regionsModule = createRegionsModule(repository);
     app = createApp({ customRegionsModule: regionsModule });
   });
 
-  it('rejects unauthenticated requests with 401', async () => {
-    const res = await request(app).post('/api/v1/admin/regions').send({ name: 'Kochi', code: 'KCH' });
-    expect(res.status).toBe(401);
+  it('rejects unauthenticated requests with 401 on all region routes', async () => {
+    const id = randomUUID();
+    const responses = await Promise.all([
+      request(app).get('/api/v1/admin/regions'),
+      request(app).get(`/api/v1/admin/regions/${id}`),
+      request(app).post('/api/v1/admin/regions').send({ name: 'Kochi', code: 'KCH' }),
+      request(app).put(`/api/v1/admin/regions/${id}`).send({ name: 'Kochi' }),
+      request(app).patch(`/api/v1/admin/regions/${id}`).send({ isActive: false }),
+    ]);
+
+    for (const res of responses) {
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+    }
   });
 
-  it('rejects non-super-admin roles with 403', async () => {
-    const res = await request(app)
-      .post('/api/v1/admin/regions')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ name: 'Kochi', code: 'KCH' });
+  it('rejects non-super-admin roles with 403 on all region routes', async () => {
+    const id = randomUUID();
+    const responses = await Promise.all([
+      request(app).get('/api/v1/admin/regions').set('Authorization', `Bearer ${adminToken}`),
+      request(app).get(`/api/v1/admin/regions/${id}`).set('Authorization', `Bearer ${adminToken}`),
+      request(app)
+        .post('/api/v1/admin/regions')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Kochi', code: 'KCH' }),
+      request(app)
+        .put(`/api/v1/admin/regions/${id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Kochi' }),
+      request(app)
+        .patch(`/api/v1/admin/regions/${id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ isActive: false }),
+    ]);
 
-    expect(res.status).toBe(403);
+    for (const res of responses) {
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+    }
   });
 
-  it('allows SUPER_ADMIN to create, list, fetch, and edit regions', async () => {
+  it('allows SUPER_ADMIN to create, list, filter, fetch, and edit regions', async () => {
     const createRes = await request(app)
       .post('/api/v1/admin/regions')
       .set('Authorization', `Bearer ${superAdminToken}`)
@@ -128,13 +151,20 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
 
     const regionId = createRes.body.data.id;
 
-    const listRes = await request(app)
-      .get('/api/v1/admin/regions?search=ekm')
+    const listActiveRes = await request(app)
+      .get('/api/v1/admin/regions?search=ekm&isActive=true')
       .set('Authorization', `Bearer ${superAdminToken}`);
 
-    expect(listRes.status).toBe(200);
-    expect(listRes.body.data.total).toBe(1);
-    expect(listRes.body.data.items[0].id).toBe(regionId);
+    expect(listActiveRes.status).toBe(200);
+    expect(listActiveRes.body.data.total).toBe(1);
+    expect(listActiveRes.body.data.items[0].id).toBe(regionId);
+
+    const listInactiveRes = await request(app)
+      .get('/api/v1/admin/regions?isActive=false')
+      .set('Authorization', `Bearer ${superAdminToken}`);
+
+    expect(listInactiveRes.status).toBe(200);
+    expect(listInactiveRes.body.data.total).toBe(0);
 
     const getRes = await request(app)
       .get(`/api/v1/admin/regions/${regionId}`)
@@ -162,35 +192,99 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
     expect(patchRes.body.data.isActive).toBe(true);
   });
 
-  it('rejects unknown fields and invalid payloads with 400', async () => {
-    const res = await request(app)
+  it('rejects unknown fields, invalid code, invalid UUID param, and empty edit payload with 400', async () => {
+    const unknownFieldRes = await request(app)
       .post('/api/v1/admin/regions')
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Thrissur', code: 'TSR', extraField: 'nope' });
 
-    expect(res.status).toBe(400);
+    expect(unknownFieldRes.status).toBe(400);
+    expect(unknownFieldRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    const badCodeRes = await request(app)
+      .post('/api/v1/admin/regions')
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({ name: 'Thrissur', code: 'TSR 01!' });
+
+    expect(badCodeRes.status).toBe(400);
+    expect(badCodeRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    const badIdRes = await request(app)
+      .put('/api/v1/admin/regions/not-a-uuid')
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({ name: 'Thrissur' });
+
+    expect(badIdRes.status).toBe(400);
+    expect(badIdRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    const createRes = await request(app)
+      .post('/api/v1/admin/regions')
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({ name: 'Thrissur', code: 'TSR' });
+
+    const emptyEditRes = await request(app)
+      .put(`/api/v1/admin/regions/${createRes.body.data.id}`)
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({});
+
+    expect(emptyEditRes.status).toBe(400);
+    expect(emptyEditRes.body.error.code).toBe('BAD_REQUEST');
   });
 
-  it('returns 409 on duplicate region code or name', async () => {
-    await request(app)
+  it('returns 409 DUPLICATE_ENTITY on duplicate code or name during create and edit', async () => {
+    const first = await request(app)
       .post('/api/v1/admin/regions')
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Trivandrum', code: 'TVM' });
 
-    const dupRes = await request(app)
+    const dupCodeRes = await request(app)
       .post('/api/v1/admin/regions')
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Trivandrum City', code: 'tvm' });
 
-    expect(dupRes.status).toBe(409);
+    expect(dupCodeRes.status).toBe(409);
+    expect(dupCodeRes.body.error.code).toBe('DUPLICATE_ENTITY');
+
+    const dupNameRes = await request(app)
+      .post('/api/v1/admin/regions')
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({ name: 'trivandrum', code: 'TVM_2' });
+
+    expect(dupNameRes.status).toBe(409);
+    expect(dupNameRes.body.error.code).toBe('DUPLICATE_ENTITY');
+
+    const second = await request(app)
+      .post('/api/v1/admin/regions')
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({ name: 'Kollam', code: 'KLM' });
+
+    const editConflictRes = await request(app)
+      .put(`/api/v1/admin/regions/${second.body.data.id}`)
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({ name: first.body.data.name });
+
+    expect(editConflictRes.status).toBe(409);
+    expect(editConflictRes.body.error.code).toBe('DUPLICATE_ENTITY');
   });
 
-  it('returns 404 when editing a non-existent region', async () => {
-    const res = await request(app)
-      .put(`/api/v1/admin/regions/${randomUUID()}`)
+  it('returns 404 NOT_FOUND domain error when editing or fetching a non-existent region', async () => {
+    const missingId = randomUUID();
+
+    const putRes = await request(app)
+      .put(`/api/v1/admin/regions/${missingId}`)
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Updated Name' });
 
-    expect(res.status).toBe(404);
+    expect(putRes.status).toBe(404);
+    expect(putRes.body.error.code).toBe('NOT_FOUND');
+    expect(putRes.body.error.message).toContain(missingId);
+
+    const getRes = await request(app)
+      .get(`/api/v1/admin/regions/${missingId}`)
+      .set('Authorization', `Bearer ${superAdminToken}`);
+
+    expect(getRes.status).toBe(404);
+    expect(getRes.body.error.code).toBe('NOT_FOUND');
+    expect(getRes.body.error.message).toContain(missingId);
   });
 });

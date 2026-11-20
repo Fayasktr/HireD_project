@@ -134,6 +134,8 @@ describe('RegionService', () => {
       isActive: false,
     });
 
+    expect(updated.name).toBe('West Zone');
+    expect(updated.code).toBe('WZ_01');
     expect(updated.isActive).toBe(false);
   });
 

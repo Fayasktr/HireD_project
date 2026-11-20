@@ -1,16 +1,20 @@
 import { BadRequestError, DuplicateError, NotFoundError } from '../../../shared/errors/app.error.js';
 import {
   CreateRegionDto,
+  IPublicRegionService,
   IRegionRepository,
   IRegionService,
+  ListPublicRegionsQuery,
   ListRegionsQuery,
+  PublicRegionListResponse,
+  PublicRegionResponse,
   RegionListResponse,
   RegionRecord,
   RegionResponse,
   UpdateRegionDto,
 } from '../types/region.types.js';
 
-export class RegionService implements IRegionService {
+export class RegionService implements IRegionService, IPublicRegionService {
   constructor(private readonly repository: IRegionRepository) {}
 
   private present(region: RegionRecord): RegionResponse {
@@ -24,10 +28,32 @@ export class RegionService implements IRegionService {
     };
   }
 
+  private presentPublic(region: RegionRecord): PublicRegionResponse {
+    return {
+      id: region.id,
+      name: region.name,
+      code: region.code,
+    };
+  }
+
   async listRegions(query: ListRegionsQuery): Promise<RegionListResponse> {
     const { items, total } = await this.repository.findAndCount(query);
     return {
       items: items.map((item) => this.present(item)),
+      page: query.page,
+      limit: query.limit,
+      total,
+    };
+  }
+
+  async listPublicRegions(query: ListPublicRegionsQuery): Promise<PublicRegionListResponse> {
+    // restrict public listings to active regions
+    const { items, total } = await this.repository.findAndCount({
+      ...query,
+      isActive: true,
+    });
+    return {
+      items: items.map((item) => this.presentPublic(item)),
       page: query.page,
       limit: query.limit,
       total,
@@ -40,6 +66,14 @@ export class RegionService implements IRegionService {
       throw new NotFoundError('Region', id);
     }
     return this.present(region);
+  }
+
+  async getPublicRegionById(id: string): Promise<PublicRegionResponse> {
+    const region = await this.repository.findById(id);
+    if (!region || !region.isActive) {
+      throw new NotFoundError('Region', id);
+    }
+    return this.presentPublic(region);
   }
 
   async createRegion(input: CreateRegionDto): Promise<RegionResponse> {

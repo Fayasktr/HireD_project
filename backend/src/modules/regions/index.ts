@@ -3,17 +3,18 @@ import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import { RegionController } from './controllers/region.controller.js';
 import { PrismaRegionRepository } from './repositories/region.repository.js';
-import { createRegionsRouter } from './routes/region.routes.js';
+import { createPublicRegionsRouter, createRegionsRouter } from './routes/region.routes.js';
 import { RegionService } from './services/region.service.js';
-import { IRegionRepository, IRegionService } from './types/region.types.js';
+import { IPublicRegionService, IRegionRepository, IRegionService } from './types/region.types.js';
 
 export * from './types/region.types.js';
 
 export interface RegionsModule {
   repository: IRegionRepository;
-  service: IRegionService;
+  service: IRegionService & IPublicRegionService;
   controller: RegionController;
   router: Router;
+  publicRouter: Router;
 }
 
 export function createRegionsModule(
@@ -28,5 +29,6 @@ export function createRegionsModule(
     service,
     controller,
     router: createRegionsRouter(controller, auth),
+    publicRouter: createPublicRegionsRouter(controller),
   };
 }

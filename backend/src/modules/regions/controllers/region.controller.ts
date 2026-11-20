@@ -1,10 +1,10 @@
 import { NextFunction, Request, Response } from 'express';
 import { AppError } from '../../../shared/errors/app.error.js';
 import { sendError, sendSuccess } from '../../../shared/utils/response.util.js';
-import { IRegionService } from '../types/region.types.js';
+import { IPublicRegionService, IRegionService } from '../types/region.types.js';
 
 export class RegionController {
-  constructor(private readonly service: IRegionService) {}
+  constructor(private readonly service: IRegionService & IPublicRegionService) {}
 
   private async execute(
     res: Response,
@@ -27,8 +27,14 @@ export class RegionController {
   listRegions = (req: Request, res: Response, next: NextFunction) =>
     this.execute(res, next, () => this.service.listRegions(req.query as any), 'Regions retrieved successfully.');
 
+  listPublicRegions = (req: Request, res: Response, next: NextFunction) =>
+    this.execute(res, next, () => this.service.listPublicRegions(req.query as any), 'Regions retrieved successfully.');
+
   getRegionById = (req: Request, res: Response, next: NextFunction) =>
     this.execute(res, next, () => this.service.getRegionById(req.params.id), 'Region retrieved successfully.');
+
+  getPublicRegionById = (req: Request, res: Response, next: NextFunction) =>
+    this.execute(res, next, () => this.service.getPublicRegionById(req.params.id), 'Region retrieved successfully.');
 
   createRegion = (req: Request, res: Response, next: NextFunction) =>
     this.execute(res, next, () => this.service.createRegion(req.body), 'Region created successfully.', 201);

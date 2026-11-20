@@ -31,6 +31,14 @@ export const listRegionsQuerySchema = z.object({
   isActive: booleanQuerySchema.optional(),
 });
 
+export const listPublicRegionsQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    search: z.string().trim().min(1).max(120).optional(),
+  })
+  .strict();
+
 export const createRegionSchema = z
   .object({
     name: regionNameSchema,

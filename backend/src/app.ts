@@ -187,10 +187,9 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     '/api/v1/admin/admins',
     customModules.customSuperAdminManagementModule?.router ?? createSuperAdminManagementModule().router
   );
-  app.use(
-    '/api/v1/admin/regions',
-    customModules.customRegionsModule?.router ?? createRegionsModule().router
-  );
+  const regionsModule = customModules.customRegionsModule ?? createRegionsModule();
+  app.use('/api/v1/regions', regionsModule.publicRouter);
+  app.use('/api/v1/admin/regions', regionsModule.router);
   app.use('/api/v1/admin/support-contact', supportContactsModule.adminRouter);
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)

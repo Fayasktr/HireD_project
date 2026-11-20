@@ -6,7 +6,7 @@
  * ==============================================================================
  */
 
-import { randomBytes, randomUUID, createHash } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
 import { IAuthRepository } from '../repositories/auth.repository.js';
 import { IPasswordHasher } from '../../../shared/security/password-hasher.js';
 import { Argon2PasswordHasher } from './argon2-password-hasher.js';
@@ -144,7 +144,7 @@ export class AuthService implements IAuthService {
     const accessToken = this.tokenIssuer.issue(tokenPayload, this.jwtExpirySeconds);
 
     // 7. Refresh Token Generation & Storage
-    const rawRefreshToken = randomUUID();
+    const rawRefreshToken = randomBytes(32).toString('hex');
     const tokenHash = this.hashToken(rawRefreshToken);
     const expiresAt = new Date(Date.now() + this.refreshExpiryDays * 24 * 60 * 60 * 1000);
 
@@ -248,7 +248,7 @@ export class AuthService implements IAuthService {
 
     const newAccessToken = this.tokenIssuer.issue(tokenPayload, this.jwtExpirySeconds);
 
-    const newRawRefreshToken = randomUUID();
+    const newRawRefreshToken = randomBytes(32).toString('hex');
     const newTokenHash = this.hashToken(newRawRefreshToken);
     const expiresAt = new Date(Date.now() + this.refreshExpiryDays * 24 * 60 * 60 * 1000);
 

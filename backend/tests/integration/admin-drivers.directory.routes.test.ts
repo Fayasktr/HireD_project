@@ -23,12 +23,7 @@ import { createAdminDriversModule } from '../../src/modules/admin-drivers/index.
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
 import {
   AdminDriverEntity,
-  AdminDriverDocumentEntity,
   DriverStatus,
-  DriverDocumentType,
-  DriverDocumentSide,
-  DriverDocumentStatus,
-  REQUIRED_KYC_SLOTS,
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 
 describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/staff/drivers)', () => {
@@ -56,32 +51,6 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/staff/dr
     });
     repository.seedDriver(driver);
     return driver;
-  };
-
-  const seedAllSixDocuments = (
-    driverId: string,
-    status: DriverDocumentStatus = DriverDocumentStatus.APPROVED
-  ): AdminDriverDocumentEntity[] => {
-    return REQUIRED_KYC_SLOTS.map((slot) => {
-      const doc = new AdminDriverDocumentEntity({
-        id: randomUUID(),
-        driverId,
-        documentType: slot.documentType,
-        side: slot.side,
-        objectKey: `kyc/${driverId}/${slot.documentType}_${slot.side}.jpg`,
-        originalFileName: `${slot.documentType}_${slot.side}.jpg`,
-        contentType: 'image/jpeg',
-        sizeBytes: 102400,
-        status,
-        submittedAt: new Date(),
-        reviewedAt: status === DriverDocumentStatus.APPROVED ? new Date() : null,
-        rejectionReason: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      repository.seedDocument(doc);
-      return doc;
-    });
   };
 
   beforeEach(() => {

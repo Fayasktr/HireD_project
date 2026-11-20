@@ -5,7 +5,7 @@
  * ==============================================================================
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import type { RequestHandler } from 'express';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';

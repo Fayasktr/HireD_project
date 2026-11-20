@@ -15,7 +15,7 @@ import { emailUtil } from '../../src/shared/utils/email.util.js';
 import { createInMemoryCompanyTestHarness } from '../helpers/in-memory-company.repository.js';
 
 describe('Company Auth API Routes Integration Tests', () => {
-  const { store, companiesRepo, companyAuthRepo, prismaMock } = createInMemoryCompanyTestHarness();
+  const { companiesRepo, companyAuthRepo, prismaMock } = createInMemoryCompanyTestHarness();
   const prisma = prismaMock;
   const allowTestAdmin: RequestHandler = (_req, _res, next) => next();
   const companyManagementModule = createAdminCompanyManagementModule(

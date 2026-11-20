@@ -13,7 +13,6 @@ import { createApp } from '../../src/app.js';
 import { createAdminReportsModule } from '../../src/modules/admin-reports/index.js';
 import { InMemoryAdminReportsRepository } from '../helpers/in-memory-admin-reports.repository.js';
 import { env } from '../../src/config/env.config.js';
-import { TripStatus, TripOutcome, DriverStatus, OrderStatus, OrderSource } from '@prisma/client';
 
 describe('Admin Reports API Routes Integration Tests (EPIC-17: ADM-040 to ADM-046)', () => {
   let repository: InMemoryAdminReportsRepository;

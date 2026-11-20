@@ -20,7 +20,7 @@ import {
   EligibleTripEntity,
   CompanyBillingInfoEntity,
 } from '../../src/modules/admin-statements/types/admin-statements.types.js';
-import { IEmailService, SendEmailOptions, SendEmailResult } from '../../src/shared/utils/email.util.js';
+import { IEmailService } from '../../src/shared/utils/email.util.js';
 
 describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () => {
   let repository: InMemoryAdminStatementsRepository;
@@ -65,6 +65,7 @@ describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () =
       sendEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-mock-123' }),
       sendCompanyWelcomeEmail: vi.fn().mockResolvedValue({ success: true }),
       sendCompanyPasswordResetEmail: vi.fn().mockResolvedValue({ success: true }),
+      sendOrderRejectionEmail: vi.fn().mockResolvedValue({ success: true }),
     };
 
     service = new AdminStatementsService(repository, mockEmailService);

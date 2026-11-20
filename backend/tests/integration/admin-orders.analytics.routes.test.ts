@@ -71,6 +71,8 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       etaMinutes: 28,
       amount: 1250,
       fareConfirmedAt: props.createdAt,
+      fareConfirmedBy: null,
+      fareAdjustmentNote: null,
       deliveryOtp: '5678',
       createdAt: props.createdAt,
       updatedAt: props.createdAt,
@@ -161,7 +163,6 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
   describe('DAY Horizon Analytics (24 Hourly Buckets with Completed, Rejected, Cancelled)', () => {
     it('should aggregate completed, rejected, and cancelled orders into 24 continuous hourly buckets', async () => {
       const token = createAdminToken('ADMIN');
-      const testDate = new Date(Date.UTC(2026, 9, 29, 0, 0, 0)); // 2026-10-29
 
       // Seed 10:00 orders: 2 completed, 1 rejected
       const at10 = new Date(Date.UTC(2026, 9, 29, 10, 15, 0));
@@ -233,7 +234,6 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
   describe('WEEK Horizon Analytics', () => {
     it('should return rolling 7 daily buckets with completed, rejected, cancelled aggregates', async () => {
       const token = createAdminToken('ADMIN');
-      const now = new Date(Date.UTC(2026, 9, 29, 12, 0, 0));
 
       // Seed yesterday: 1 completed, 1 cancelled
       const yesterday = new Date(Date.UTC(2026, 9, 28, 11, 0, 0));

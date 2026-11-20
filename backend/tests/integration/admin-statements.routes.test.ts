@@ -89,6 +89,7 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
       sendEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-brevo-999' }),
       sendCompanyWelcomeEmail: vi.fn().mockResolvedValue({ success: true }),
       sendCompanyPasswordResetEmail: vi.fn().mockResolvedValue({ success: true }),
+      sendOrderRejectionEmail: vi.fn().mockResolvedValue({ success: true }),
     };
 
     const statementsModule = createAdminStatementsModule(repository, mockEmailService);

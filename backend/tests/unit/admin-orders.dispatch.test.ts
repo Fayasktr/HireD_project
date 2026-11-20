@@ -321,10 +321,10 @@ describe('AdminOrdersService - Direct Driver Dispatch Unit Tests (ADM-018 / US-0
     });
 
     it('triggers driver push notification upon successful order dispatch', async () => {
-      const mockNotifService: INotificationService = {
+      const mockNotifService = {
         sendToDriver: vi.fn().mockResolvedValue(true),
         sendToDrivers: vi.fn().mockResolvedValue(1),
-      };
+      } as unknown as INotificationService;
 
       const customService = new AdminOrdersService(
         repo,
@@ -351,10 +351,10 @@ describe('AdminOrdersService - Direct Driver Dispatch Unit Tests (ADM-018 / US-0
     });
 
     it('succeeds with dispatch response even when push notification fails', async () => {
-      const mockNotifService: INotificationService = {
+      const mockNotifService = {
         sendToDriver: vi.fn().mockRejectedValue(new Error('FCM network failure')),
         sendToDrivers: vi.fn().mockResolvedValue(0),
-      };
+      } as unknown as INotificationService;
 
       const customService = new AdminOrdersService(
         repo,

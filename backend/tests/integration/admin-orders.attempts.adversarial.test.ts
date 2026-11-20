@@ -33,7 +33,6 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
   const emptyAcceptedOrderId = 'b3333333-3333-4333-a333-333333333333';
   const nonExistentOrderId = '00000000-0000-4000-a000-000000000404';
   const multiAttemptOrderId = 'c4444444-4444-4444-a444-444444444444';
-  const corruptedNotesOrderId = 'c5555555-5555-4555-a555-555555555555';
   const sequencingOrderId = 'c6666666-6666-4666-a666-666666666666';
   const poisonedSecretsOrderId = 'c7777777-7777-4777-a777-777777777777';
 

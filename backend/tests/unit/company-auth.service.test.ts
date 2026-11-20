@@ -49,6 +49,9 @@ class MockEmailService implements IEmailService {
     this.sentResetEmails.push(input);
     return { success: true, messageId: 'mock-reset-id' };
   }
+  public async sendOrderRejectionEmail(): Promise<SendEmailResult> {
+    return { success: true, messageId: 'mock-reject-id' };
+  }
 }
 
 class InMemoryCompanyAuthRepository implements ICompanyAuthRepository {
@@ -60,6 +63,13 @@ class InMemoryCompanyAuthRepository implements ICompanyAuthRepository {
     { companyId: string; isRevoked: boolean; expiresAt: Date; ip?: string; ua?: string }
   >();
   public loginLogs: CreateCompanyLoginLogRepoInput[] = [];
+
+  public async changePassword(companyId: string, oldHash: string, newHash: string): Promise<boolean> {
+    const existing = this.companies.get(companyId);
+    if (!existing || existing.passwordHash !== oldHash) return false;
+    await this.updatePasswordAndActivate(companyId, newHash);
+    return true;
+  }
 
 
   public async findCompanyByEmail(email: string): Promise<CompanyEntity | null> {
@@ -582,6 +592,10 @@ describe('CompanyAuthService Unit Tests', () => {
           passwordHash: company.passwordHash,
           isActive: false,
           mustChangePassword: false,
+          currentChallenge: null,
+          challengeExpiresAt: null,
+          createdAt: company.createdAt,
+          updatedAt: company.updatedAt,
         })
       );
 

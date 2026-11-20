@@ -121,6 +121,7 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
 function makeStorage(overrides: Partial<PrivateObjectStorage> = {}): PrivateObjectStorage {
   return {
     createUploadUrl: vi.fn().mockResolvedValue({ uploadUrl: 'https://s3.example.test/upload', expiresAt: '2026-10-12T05:15:00.000Z' }),
+    createDownloadUrl: vi.fn().mockResolvedValue({ viewUrl: 'https://s3.example.test/view', expiresAt: '2026-10-12T05:15:00.000Z' }),
     getObjectMetadata: vi.fn().mockResolvedValue({ contentType: 'image/jpeg', sizeBytes: 1024 }),
     ...overrides,
   };
@@ -387,7 +388,7 @@ describe('Get my trips', () => {
       getMyTrips: vi.fn().mockResolvedValue({ trips: [] }),
       requestStartSelfieUpload: vi.fn(),
       startTrip: vi.fn(),
-    } as IDriverTripsService;
+    } as unknown as IDriverTripsService;
     const response = {
       locals: { driverId: assignedTrip.driverId },
       status: vi.fn().mockReturnThis(),

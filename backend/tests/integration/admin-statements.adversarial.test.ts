@@ -103,6 +103,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       sendEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-brevo-adv-001' }),
       sendCompanyWelcomeEmail: vi.fn().mockResolvedValue({ success: true }),
       sendCompanyPasswordResetEmail: vi.fn().mockResolvedValue({ success: true }),
+      sendOrderRejectionEmail: vi.fn().mockResolvedValue({ success: true }),
     };
 
     const statementsModule = createAdminStatementsModule(repository, mockEmailService);

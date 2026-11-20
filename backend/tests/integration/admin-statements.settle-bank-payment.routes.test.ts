@@ -90,6 +90,7 @@ describe('Integration Tests: POST /api/v1/staff/statements/:id/settle-bank-payme
       sendEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-brevo-999' }),
       sendCompanyWelcomeEmail: vi.fn().mockResolvedValue({ success: true }),
       sendCompanyPasswordResetEmail: vi.fn().mockResolvedValue({ success: true }),
+      sendOrderRejectionEmail: vi.fn().mockResolvedValue({ success: true }),
     };
 
     const statementsModule = createAdminStatementsModule(repository, mockEmailService);

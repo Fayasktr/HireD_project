@@ -444,7 +444,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/staff/drivers', () 
       [{ updatedAt: '2020-01-01T00:00:00.000Z' }, 'updatedAt timestamp tampering'],
       [{ permissions: ['ALL'] }, 'permissions array injection'],
       [{ walletBalance: 999999 }, 'wallet balance tampering'],
-    ])('should reject mass assignment attack injecting: %s (%s) with 400 VALIDATION_ERROR', async (injectedField) => {
+    ])('should reject mass assignment attack injecting: %s (%s) with 400 VALIDATION_ERROR', async (injectedField, _description) => {
       const payload = {
         ...validBase,
         ...injectedField,

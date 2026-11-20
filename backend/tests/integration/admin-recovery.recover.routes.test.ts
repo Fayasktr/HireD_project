@@ -97,6 +97,8 @@ describe('Admin Recovery — POST /api/v1/staff/trips/:id/recover Routes (ADM-02
     cargoStatus: null,
     parentTripId: null,
     notes: '[2026-10-23T09:15:00Z] Trip marked INTERRUPTED by dispatcher.',
+    dropOtp: null,
+    closureNote: null,
     createdAt: new Date('2026-10-23T07:45:00Z'),
     updatedAt: new Date('2026-10-23T09:15:00Z'),
   };

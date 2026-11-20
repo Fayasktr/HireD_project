@@ -23,9 +23,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 import {
-  AdminOrderEntity,
   OrderStatus,
-  OrderSource,
   OrderSplitPayoutDbRecord,
   OrderSplitPayoutTripDbRecord,
   SplitPayoutDto,

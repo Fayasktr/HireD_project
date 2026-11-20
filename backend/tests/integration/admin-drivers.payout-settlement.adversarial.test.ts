@@ -35,7 +35,6 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
 
   const superAdminId = 'a1111111-1111-4111-a111-111111111111';
   const financeAdminId = 'a2222222-2222-4222-a222-222222222222';
-  const dispatcherId = 'a3333333-3333-4333-a333-333333333333';
 
   const driver1Id = 'd1111111-1111-4111-d111-111111111111';
   const driver2Id = 'd2222222-2222-4222-d222-222222222222';

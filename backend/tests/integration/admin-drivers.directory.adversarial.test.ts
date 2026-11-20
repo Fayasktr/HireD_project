@@ -29,8 +29,6 @@ import {
   AdminDriverEntity,
   AdminDriverDocumentEntity,
   DriverStatus,
-  DriverDocumentType,
-  DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';

@@ -28,7 +28,6 @@ import {
   AdminDriverDocumentEntity,
   DriverStatus,
   DriverDocumentType,
-  DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
@@ -259,7 +258,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       [true, 'Boolean true'],
       [false, 'Boolean false'],
       [null, 'Literal null'],
-    ])('should reject invalid status value: %s (%s) with 400 VALIDATION_ERROR', async (invalidStatus) => {
+    ])('should reject invalid status value: %s (%s) with 400 VALIDATION_ERROR', async (invalidStatus, _description) => {
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)

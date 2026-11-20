@@ -30,7 +30,6 @@ import {
   DriverDocumentType,
   DriverDocumentSide,
   DriverDocumentStatus,
-  REQUIRED_KYC_SLOTS,
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 
 describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification Desk', () => {
@@ -89,13 +88,6 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
     });
     repository.seedDocument(doc);
     return doc;
-  };
-
-  const seedAllSixDocuments = (
-    driverId: string,
-    status: DriverDocumentStatus = DriverDocumentStatus.PENDING_REVIEW
-  ): AdminDriverDocumentEntity[] => {
-    return REQUIRED_KYC_SLOTS.map((slot) => seedDocument(driverId, slot.documentType, slot.side, status));
   };
 
   beforeEach(() => {
@@ -283,7 +275,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       [{ passwordHash: 'injected-argon2-hash' }, 'Mass assignment: passwordHash injection'],
       [{ status_admin: 'SUPER_APPROVED' }, 'Mass assignment: status_admin parameter injection'],
       [{ isFullyCompliant: true }, 'Mass assignment: isFullyCompliant computed flag spoofing'],
-    ])('should reject unauthorized field injection: %s (%s) with 400 due to .strict()', async (extraField) => {
+    ])('should reject unauthorized field injection: %s (%s) with 400 due to .strict()', async (extraField, _description) => {
       const driver = createTestDriver();
       seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
@@ -368,7 +360,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       [{ rejectionReason: 'a' }, '1 character string (under min 3)'],
       [{ rejectionReason: 'ab' }, '2 character string (under min 3)'],
       [{ rejectionReason: '  ab  ' }, '2 characters padded with whitespace'],
-    ])('should reject invalid or missing rejectionReason on REJECTED status: %j (%s) with 400', async (reasonPayload) => {
+    ])('should reject invalid or missing rejectionReason on REJECTED status: %j (%s) with 400', async (reasonPayload, _description) => {
       const driver = createTestDriver();
       seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 

@@ -37,15 +37,12 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
   const defaultAdminId = 'a1111111-1111-4111-a111-111111111111';
   const dispatcherAdminId = 'a2222222-2222-4222-a222-222222222222';
-  const financeAdminId = 'a3333333-3333-4333-a333-333333333333';
-  const customAdminId = 'a4444444-4444-4444-a444-444444444444';
   const driverId = 'd1111111-1111-4111-a111-111111111111';
   const tripId = 't1111111-1111-4111-a111-111111111111';
   const validExpenseId = 'e1111111-1111-4111-a111-111111111111';
   const alreadyApprovedExpenseId = 'e2222222-2222-4222-a222-222222222222';
   const alreadyRejectedExpenseId = 'e3333333-3333-4333-a333-333333333333';
   const nonExistentExpenseId = '00000000-0000-4000-a000-000000000404';
-  const poisonedExpenseId = 'e9999999-9999-4999-a999-999999999999';
 
   const generateToken = (
     payloadOverrides: Record<string, unknown> = {},

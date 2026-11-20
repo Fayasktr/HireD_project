@@ -151,7 +151,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
   describe('GET /api/v1/staff/driver-onboarding', () => {
     it('should retrieve onboarding desk queue with pagination and KPI metrics', async () => {
       const d1 = createDriverFixture({ status: DriverStatus.PENDING_REVIEW });
-      const d2 = createDriverFixture({ status: DriverStatus.PENDING_ONBOARDING });
+      createDriverFixture({ status: DriverStatus.PENDING_ONBOARDING });
       createDriverFixture({ status: DriverStatus.ACTIVE, fullName: 'Already Active' });
       seedAllSixDocuments(d1.id, DriverDocumentStatus.PENDING_REVIEW);
 

@@ -118,6 +118,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       sendEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-brevo-999' }),
       sendCompanyWelcomeEmail: vi.fn().mockResolvedValue({ success: true }),
       sendCompanyPasswordResetEmail: vi.fn().mockResolvedValue({ success: true }),
+      sendOrderRejectionEmail: vi.fn().mockResolvedValue({ success: true }),
     };
 
     const statementsModule = createAdminStatementsModule(repository, mockEmailService);
@@ -733,7 +734,6 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
     it('rejects settling statements in non-PUBLISHED states (DRAFT, PENDING_VERIFICATION, VERIFIED) with 400 BAD_REQUEST', async () => {
       const admin1Token = generateAdminToken(admin1Id);
-      const admin2Token = generateAdminToken(admin2Id);
 
       const trip: EligibleTripEntity = {
         id: randomUUID(),

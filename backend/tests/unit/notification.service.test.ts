@@ -117,7 +117,7 @@ describe('NotificationService Unit Tests', () => {
               code: 'messaging/registration-token-not-registered',
               message: 'Token unregistered',
               toJSON: () => ({}),
-            },
+            } as any,
           },
         ],
         successCount: 0,

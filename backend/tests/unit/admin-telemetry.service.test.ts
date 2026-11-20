@@ -52,7 +52,6 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
       concernReason: null,
       concernDescription: null,
       concernRaisedAt: null,
-      pendingStartSelfiePath: 'selfies/start/pending-123.jpg',
       startSelfiePath: 'selfies/start/verified-123.jpg',
       dropOtp: '4892',
       startLatitude: mockPrismaDecimal(9.9400),

@@ -6,7 +6,6 @@ import {
   CreateOrderRepoInput,
   ListCompanyTripRequestsQuery,
   OrderStatus,
-  OrderSource,
   CompanyTripRequestProps,
   OrderTrackingDetails,
   OrderTrackingStep,
@@ -269,7 +268,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     const isPlaced = true;
     const isDispatched = !!trip;
     const isInTransit = !!trip && (trip.status === 'ONGOING' || !!trip.startedAt || trip.status === 'CLOSED');
-    const isDelivered = record.status === 'DELIVERED' || record.status === 'COMPLETED' || trip?.status === 'CLOSED';
+    const isDelivered = (record.status as string) === 'DELIVERED' || record.status === 'COMPLETED' || trip?.status === 'CLOSED';
 
     let currentStep = 'ORDER_PLACED';
     if (record.status === 'CANCELLED') {

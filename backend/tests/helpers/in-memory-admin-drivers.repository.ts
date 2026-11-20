@@ -131,7 +131,7 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
       vehicleType: data.vehicleType,
       vehicleNumber: data.vehicleNumber,
       vehicleModel: data.vehicleModel,
-      profileImageUrl: data.profileImageUrl,
+      profileImageUrl: (data as { profileImageUrl?: string | null }).profileImageUrl ?? null,
       createdAt: new Date(),
       updatedAt: new Date(),
     });

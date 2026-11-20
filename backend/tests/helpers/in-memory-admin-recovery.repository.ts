@@ -60,6 +60,8 @@ export class InMemoryAdminRecoveryRepository implements IAdminRecoveryRepository
       cargoStatus: null,
       parentTripId: null,
       notes: 'Driver engaged in ongoing trip',
+      dropOtp: null,
+      closureNote: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     });

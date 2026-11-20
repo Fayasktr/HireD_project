@@ -69,7 +69,7 @@ describe('AdminDriversService Push Notification Integration Tests', () => {
     mockNotificationService = {
       sendToDriver: vi.fn().mockResolvedValue(true),
       sendToDrivers: vi.fn().mockResolvedValue(1),
-    };
+    } as unknown as INotificationService;
     service = new AdminDriversService(repository, undefined, mockNotificationService);
   });
 
@@ -264,7 +264,7 @@ describe('AdminDriversService Push Notification Integration Tests', () => {
     );
 
     await service.reviewBankDocument(driver.id, {
-      status: 'REJECTED',
+      status: DriverDocumentStatus.REJECTED,
       rejectionReason: 'Account number on passbook does not match submitted details',
     });
 
@@ -284,22 +284,20 @@ describe('AdminDriversService Push Notification Integration Tests', () => {
   it('sends BANK_REJECTED push notification when bank account verification is rejected', async () => {
     const driver = createDriver(DriverStatus.ACTIVE);
     repository.seedBankAccount({
-      id: randomUUID(),
       driverId: driver.id,
       accountHolderName: 'Vikram Singh',
       accountNumber: '123456789012',
       ifscCode: 'HDFC0001234',
-      verificationStatus: 'PENDING',
+      verificationStatus: 'PENDING_REVIEW',
       rejectedFields: [],
       rejectionReason: null,
       fieldRejectionReasons: null,
       reviewedAt: null,
-      createdAt: new Date(),
       updatedAt: new Date(),
     });
 
     await service.reviewDriverBank(driver.id, {
-      verificationStatus: 'REJECTED',
+      status: 'REJECTED',
       rejectionReason: 'IFSC code is invalid for this branch',
       rejectedFields: ['IFSC_CODE'],
     });

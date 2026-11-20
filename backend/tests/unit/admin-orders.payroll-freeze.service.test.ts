@@ -20,10 +20,11 @@ import { AdminOrdersService } from '../../src/modules/admin-orders/services/admi
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 import {
   AdminOrderEntity,
+  AdminOrderProps,
   OrderStatus,
   OrderSource,
 } from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+import { NotFoundError } from '../../src/shared/errors/app.error.js';
 
 describe('AdminOrdersService.freezeOrderPayroll Unit Tests (ADM-031 / US-068)', () => {
   let repository: InMemoryAdminOrdersRepository;
@@ -45,7 +46,7 @@ describe('AdminOrdersService.freezeOrderPayroll Unit Tests (ADM-031 / US-068)', 
     companySplitPercent: 30,
   };
 
-  const createDeliveredOrder = (overrides?: Partial<Parameters<typeof AdminOrderEntity['prototype']['toJSON']>[0]>) => {
+  const createDeliveredOrder = (overrides?: Partial<AdminOrderProps>) => {
     return new AdminOrderEntity({
       id: validOrderId,
       code: 'ORD-20261023-1001',

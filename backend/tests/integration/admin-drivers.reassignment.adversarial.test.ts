@@ -802,7 +802,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
         driverId: driver.id,
         documentType: DriverDocumentType.PCC,
         side: DriverDocumentSide.SINGLE,
-        objectKey: null,
+        objectKey: '',
         originalFileName: null,
         contentType: null,
         sizeBytes: null,

@@ -77,7 +77,6 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
       concernReason: null,
       concernDescription: null,
       concernRaisedAt: null,
-      pendingStartSelfiePath: 'selfies/start.jpg',
       startSelfiePath: 'selfies/start.jpg',
       dropOtp: '7412',
       startLatitude: 9.9400,

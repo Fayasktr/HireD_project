@@ -69,8 +69,6 @@ export async function ensureDriverProfile(
       data: {
         status: input.status,
         zone: input.zone,
-        pincode: input.pincode,
-        locality: input.locality,
         vehicleTypes: input.vehicleTypes,
         fuelTypes: input.fuelTypes,
         gearTypes: input.gearTypes,
@@ -84,8 +82,6 @@ export async function ensureDriverProfile(
       userId: user.id,
       driverCode: input.driverCode,
       zone: input.zone,
-      pincode: input.pincode,
-      locality: input.locality,
       vehicleTypes: input.vehicleTypes,
       fuelTypes: input.fuelTypes,
       gearTypes: input.gearTypes,

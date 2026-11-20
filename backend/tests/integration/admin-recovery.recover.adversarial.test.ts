@@ -76,18 +76,19 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-029)', () => {
     cargoStatus: null,
     parentTripId: null,
     notes: '[2026-10-23T09:15:00Z] Trip marked INTERRUPTED.',
+    dropOtp: null,
+    closureNote: null,
     createdAt: new Date('2026-10-23T07:45:00Z'),
     updatedAt: new Date('2026-10-23T09:15:00Z'),
   };
 
   const validRescueDriver: RescueDriverSummaryDto = {
     id: validRescueDriverId,
+    driverCode: 'DRV-1002',
     fullName: 'Rescue Specialist',
     phone: '+919876543210',
+    status: 'ACTIVE',
     vehicleNumber: 'KA-01-AB-9999',
-    isActive: true,
-    isSuspended: false,
-    verificationStatus: 'VERIFIED',
   };
 
   beforeEach(() => {

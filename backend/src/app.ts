@@ -35,6 +35,7 @@ import { createAdminDriversModule, AdminDriversModule } from './modules/admin-dr
 import { createAdminExpensesModule, AdminExpensesModule } from './modules/admin-expenses/index.js';
 import { createAdminRecoveryModule, AdminRecoveryModule } from './modules/admin-recovery/index.js';
 import { createSuperAdminManagementModule, SuperAdminManagementModule } from './modules/super-admin-management/index.js';
+import { createRegionsModule, RegionsModule } from './modules/regions/index.js';
 import { createNotificationModule, NotificationModule } from './modules/notifications/index.js';
 
 export interface AppCustomModules {
@@ -52,6 +53,7 @@ export interface AppCustomModules {
   customAdminExpensesModule?: AdminExpensesModule;
   customAdminRecoveryModule?: AdminRecoveryModule;
   customSuperAdminManagementModule?: SuperAdminManagementModule;
+  customRegionsModule?: RegionsModule;
   customNotificationModule?: NotificationModule;
 }
 
@@ -184,6 +186,10 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use(
     '/api/v1/admin/admins',
     customModules.customSuperAdminManagementModule?.router ?? createSuperAdminManagementModule().router
+  );
+  app.use(
+    '/api/v1/admin/regions',
+    customModules.customRegionsModule?.router ?? createRegionsModule().router
   );
   app.use('/api/v1/admin/support-contact', supportContactsModule.adminRouter);
 

@@ -57,6 +57,10 @@ enum DriverBankVerificationStatus {
 enum AdminRole {
   SUPER_ADMIN
   ADMIN
+  OPERATIONS_EXECUTIVE
+  HR
+  ACCOUNTS
+  LEAD_HEAD
 }
 
 enum UserStatus {
@@ -252,6 +256,7 @@ enum AdminZoneStatus {
 model Admin {
   userId    String    @id @map("user_id") @db.Uuid
   role      AdminRole @default(ADMIN)
+  canViewPrices Boolean @default(false) @map("can_view_prices")
   contactEmail String? @map("contact_email") @db.VarChar(255)
   contactPhone String? @map("contact_phone") @db.VarChar(30)
   whatsappOperationsNumber String? @map("whatsapp_operations_number") @db.VarChar(30)
@@ -260,6 +265,7 @@ model Admin {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   zones                   AdminZone[]
+  regions                 AdminRegion[]
   user                    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   firstApprovedStatements Statement[]         @relation("StatementFirstApprover")
   createdStatements       Statement[]         @relation("StatementCreator")
@@ -1148,15 +1154,30 @@ model Notification {
 
 // regions
 model Region {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String   @unique @db.VarChar(120)
-  code      String   @unique @db.VarChar(32)
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id        String        @id @default(uuid()) @db.Uuid
+  name      String        @unique @db.VarChar(120)
+  code      String        @unique @db.VarChar(32)
+  isActive  Boolean       @default(true) @map("is_active")
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  admins    AdminRegion[]
 
   @@index([isActive])
   @@map("regions")
+}
+
+model AdminRegion {
+  adminId    String   @map("admin_id") @db.Uuid
+  regionId   String   @map("region_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
+
+  admin  Admin  @relation(fields: [adminId], references: [userId], onDelete: Cascade)
+  region Region @relation(fields: [regionId], references: [id], onDelete: Cascade)
+
+  @@id([adminId, regionId])
+  @@index([regionId])
+  @@map("admin_regions")
 }
 
 

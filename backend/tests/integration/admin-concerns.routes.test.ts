@@ -2,8 +2,8 @@
  * ==============================================================================
  * Integration Tests: Admin Concerns Routes (ADM-CONCERNS)
  * File: tests/integration/admin-concerns.routes.test.ts (Full Dot Notation per agent.md)
- * Validates GET /api/v1/admin/trips/concerns (query filters, search, pagination),
- * PATCH /api/v1/admin/trips/concerns/:id/approve, and PATCH /api/v1/admin/trips/concerns/:id/reject.
+ * Validates GET /api/v1/staff/trips/concerns (query filters, search, pagination),
+ * PATCH /api/v1/staff/trips/concerns/:id/approve, and PATCH /api/v1/staff/trips/concerns/:id/reject.
  * Tests route precedence ensuring /concerns is NOT shadowed by /:id.
  * ==============================================================================
  */
@@ -210,7 +210,7 @@ describe('Admin Concerns Routes Integration Tests (ADM-CONCERNS)', () => {
       .mockImplementation((query) => concernsRepo.findConcerns(query));
 
     const response = await request(createApp())
-      .get('/api/v1/admin/trips/concerns')
+      .get('/api/v1/staff/trips/concerns')
       .set('Authorization', `Bearer ${generateAdminToken()}`);
 
     expect(response.status).toBe(200);
@@ -220,7 +220,7 @@ describe('Admin Concerns Routes Integration Tests (ADM-CONCERNS)', () => {
   });
 
   it('requires authentication for the concerns collection', async () => {
-    const response = await request(app).get('/api/v1/admin/trips/concerns');
+    const response = await request(app).get('/api/v1/staff/trips/concerns');
 
     expect(response.status).toBe(401);
     expect(response.body.success).toBe(false);
@@ -228,7 +228,7 @@ describe('Admin Concerns Routes Integration Tests (ADM-CONCERNS)', () => {
 
   it('validates concerns query parameters instead of treating concerns as a trip ID', async () => {
     const response = await request(app)
-      .get('/api/v1/admin/trips/concerns?status=INVALID')
+      .get('/api/v1/staff/trips/concerns?status=INVALID')
       .set('Authorization', `Bearer ${generateAdminToken()}`);
 
     expect(response.status).toBe(400);
@@ -238,11 +238,11 @@ describe('Admin Concerns Routes Integration Tests (ADM-CONCERNS)', () => {
     ]);
   });
 
-  it('GET /api/v1/admin/trips/concerns should return concerns without UUID error', async () => {
+  it('GET /api/v1/staff/trips/concerns should return concerns without UUID error', async () => {
     const token = generateAdminToken();
 
     const response = await request(app)
-      .get('/api/v1/admin/trips/concerns')
+      .get('/api/v1/staff/trips/concerns')
       .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(200);
@@ -255,11 +255,11 @@ describe('Admin Concerns Routes Integration Tests (ADM-CONCERNS)', () => {
     expect(response.body.data.pagination.total).toBe(2);
   });
 
-  it('GET /api/v1/admin/trips/concerns?page=1&limit=10 should paginate correctly', async () => {
+  it('GET /api/v1/staff/trips/concerns?page=1&limit=10 should paginate correctly', async () => {
     const token = generateAdminToken();
 
     const response = await request(app)
-      .get('/api/v1/admin/trips/concerns?page=1&limit=10')
+      .get('/api/v1/staff/trips/concerns?page=1&limit=10')
       .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(200);
@@ -267,11 +267,11 @@ describe('Admin Concerns Routes Integration Tests (ADM-CONCERNS)', () => {
     expect(response.body.data.concerns).toHaveLength(2);
   });
 
-  it('GET /api/v1/admin/trips/concerns?status=PENDING_REVIEW&page=1&limit=10 should filter by status', async () => {
+  it('GET /api/v1/staff/trips/concerns?status=PENDING_REVIEW&page=1&limit=10 should filter by status', async () => {
     const token = generateAdminToken();
 
     const response = await request(app)
-      .get('/api/v1/admin/trips/concerns?status=PENDING_REVIEW&page=1&limit=10')
+      .get('/api/v1/staff/trips/concerns?status=PENDING_REVIEW&page=1&limit=10')
       .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(200);
@@ -279,11 +279,11 @@ describe('Admin Concerns Routes Integration Tests (ADM-CONCERNS)', () => {
     expect(response.body.data.concerns).toHaveLength(2);
   });
 
-  it('GET /api/v1/admin/trips/concerns?type=EMERGENCY should filter by concern type', async () => {
+  it('GET /api/v1/staff/trips/concerns?type=EMERGENCY should filter by concern type', async () => {
     const token = generateAdminToken();
 
     const response = await request(app)
-      .get('/api/v1/admin/trips/concerns?type=EMERGENCY')
+      .get('/api/v1/staff/trips/concerns?type=EMERGENCY')
       .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(200);
@@ -292,11 +292,11 @@ describe('Admin Concerns Routes Integration Tests (ADM-CONCERNS)', () => {
     expect(response.body.data.concerns[0].type).toBe('EMERGENCY');
   });
 
-  it('GET /api/v1/admin/trips/concerns?search=Edapally should search across address/description', async () => {
+  it('GET /api/v1/staff/trips/concerns?search=Edapally should search across address/description', async () => {
     const token = generateAdminToken();
 
     const response = await request(app)
-      .get('/api/v1/admin/trips/concerns?search=Edapally')
+      .get('/api/v1/staff/trips/concerns?search=Edapally')
       .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(200);
@@ -304,11 +304,11 @@ describe('Admin Concerns Routes Integration Tests (ADM-CONCERNS)', () => {
     expect(response.body.data.concerns).toHaveLength(2);
   });
 
-  it('PATCH /api/v1/admin/trips/concerns/:id/approve should approve concern', async () => {
+  it('PATCH /api/v1/staff/trips/concerns/:id/approve should approve concern', async () => {
     const token = generateAdminToken();
 
     const response = await request(app)
-      .patch(`/api/v1/admin/trips/concerns/${sampleConcern1.id}/approve`)
+      .patch(`/api/v1/staff/trips/concerns/${sampleConcern1.id}/approve`)
       .set('Authorization', `Bearer ${token}`)
       .send({ remark: 'Approved by admin' });
 
@@ -318,11 +318,11 @@ describe('Admin Concerns Routes Integration Tests (ADM-CONCERNS)', () => {
     expect(response.body.data.remark).toBe('Approved by admin');
   });
 
-  it('PATCH /api/v1/admin/trips/concerns/:id/reject should reject concern with reason', async () => {
+  it('PATCH /api/v1/staff/trips/concerns/:id/reject should reject concern with reason', async () => {
     const token = generateAdminToken();
 
     const response = await request(app)
-      .patch(`/api/v1/admin/trips/concerns/${sampleConcern2.id}/reject`)
+      .patch(`/api/v1/staff/trips/concerns/${sampleConcern2.id}/reject`)
       .set('Authorization', `Bearer ${token}`)
       .send({ reason: 'Trip must be completed as scheduled' });
 
@@ -332,11 +332,11 @@ describe('Admin Concerns Routes Integration Tests (ADM-CONCERNS)', () => {
     expect(response.body.data.remark).toBe('Trip must be completed as scheduled');
   });
 
-  it('PATCH /api/v1/admin/trips/concerns/:id/reject should fail validation if reason is missing', async () => {
+  it('PATCH /api/v1/staff/trips/concerns/:id/reject should fail validation if reason is missing', async () => {
     const token = generateAdminToken();
 
     const response = await request(app)
-      .patch(`/api/v1/admin/trips/concerns/${sampleConcern2.id}/reject`)
+      .patch(`/api/v1/staff/trips/concerns/${sampleConcern2.id}/reject`)
       .set('Authorization', `Bearer ${token}`)
       .send({});
 

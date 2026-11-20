@@ -108,11 +108,11 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       { name: 'Extreme buffer length 5000 chars', vector: 'A'.repeat(5000) },
     ];
 
-    describe('POST /api/v1/admin/drivers/:id/suspend Parameter Attacks', () => {
+    describe('POST /api/v1/staff/drivers/:id/suspend Parameter Attacks', () => {
       for (const { name, vector } of fuzzingVectors) {
         it(`rejects ${name} with 400 VALIDATION_ERROR`, async () => {
           const res = await request(app)
-            .post(`/api/v1/admin/drivers/${vector}/suspend`)
+            .post(`/api/v1/staff/drivers/${vector}/suspend`)
             .send({
               reason: 'Valid suspension reason that exceeds 10 characters',
             });
@@ -125,11 +125,11 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       }
     });
 
-    describe('POST /api/v1/admin/drivers/:id/activate Parameter Attacks', () => {
+    describe('POST /api/v1/staff/drivers/:id/activate Parameter Attacks', () => {
       for (const { name, vector } of fuzzingVectors) {
         it(`rejects ${name} with 400 VALIDATION_ERROR`, async () => {
           const res = await request(app)
-            .post(`/api/v1/admin/drivers/${vector}/activate`)
+            .post(`/api/v1/staff/drivers/${vector}/activate`)
             .send({});
 
           expect(res.status).toBe(400);
@@ -140,11 +140,11 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       }
     });
 
-    describe('GET /api/v1/admin/drivers/:id Parameter Attacks', () => {
+    describe('GET /api/v1/staff/drivers/:id Parameter Attacks', () => {
       for (const { name, vector } of fuzzingVectors) {
         it(`rejects ${name} with 400 VALIDATION_ERROR`, async () => {
           const res = await request(app)
-            .get(`/api/v1/admin/drivers/${vector}`);
+            .get(`/api/v1/staff/drivers/${vector}`);
 
           expect(res.status).toBe(400);
           expect(res.body.success).toBe(false);
@@ -159,12 +159,12 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
   // Suite 2: Payload Tampering, Prototype Pollution & Strict Boundary Violations
   // ============================================================================
   describe('Suite 2: Payload Tampering, Prototype Pollution & Strict Boundary Violations', () => {
-    describe('POST /api/v1/admin/drivers/:id/suspend Payload Tampering', () => {
+    describe('POST /api/v1/staff/drivers/:id/suspend Payload Tampering', () => {
       it('rejects payload with prototype pollution __proto__ with 400 VALIDATION_ERROR', async () => {
         const driver = createTestDriver(DriverStatus.ACTIVE);
 
         const res = await request(app)
-          .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+          .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
           .set('Content-Type', 'application/json')
           .send('{"reason": "Valid reason exceeding 10 chars", "__proto__": {"isAdmin": true}}');
 
@@ -177,7 +177,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
         const driver = createTestDriver(DriverStatus.ACTIVE);
 
         const res = await request(app)
-          .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+          .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
           .set('Content-Type', 'application/json')
           .send('{"reason": "Valid reason exceeding 10 chars", "constructor": {"prototype": {"isAdmin": true}}}');
 
@@ -190,7 +190,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
         const driver = createTestDriver(DriverStatus.ACTIVE);
 
         const res = await request(app)
-          .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+          .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
           .send({
             reason: 'Legitimate reason for driver suspension',
             role: 'SUPER_ADMIN',
@@ -205,7 +205,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
         const driver = createTestDriver(DriverStatus.ACTIVE);
 
         const res = await request(app)
-          .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+          .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
           .send({
             reason: 'Legitimate reason for driver suspension',
             status: 'ACTIVE',
@@ -220,7 +220,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
         const driver = createTestDriver(DriverStatus.ACTIVE);
 
         const res = await request(app)
-          .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+          .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
           .send({
             reason: 'Legitimate reason for driver suspension',
             bypassImmunityGuard: true,
@@ -235,7 +235,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
         const driver = createTestDriver(DriverStatus.ACTIVE);
 
         const res = await request(app)
-          .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+          .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
           .send({
             reason: 'Legitimate reason for driver suspension',
             reassignmentRequired: false,
@@ -247,12 +247,12 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       });
     });
 
-    describe('POST /api/v1/admin/drivers/:id/activate Strict Empty Payload Violations', () => {
+    describe('POST /api/v1/staff/drivers/:id/activate Strict Empty Payload Violations', () => {
       it('rejects non-empty payload containing bypassKycCheck with 400 VALIDATION_ERROR', async () => {
         const driver = createTestDriver(DriverStatus.SUSPENDED);
 
         const res = await request(app)
-          .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+          .post(`/api/v1/staff/drivers/${driver.id}/activate`)
           .send({
             bypassKycCheck: true,
           });
@@ -266,7 +266,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
         const driver = createTestDriver(DriverStatus.SUSPENDED);
 
         const res = await request(app)
-          .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+          .post(`/api/v1/staff/drivers/${driver.id}/activate`)
           .send({
             reason: 'Reactivating driver account immediately',
           });
@@ -280,7 +280,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
         const driver = createTestDriver(DriverStatus.SUSPENDED);
 
         const res = await request(app)
-          .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+          .post(`/api/v1/staff/drivers/${driver.id}/activate`)
           .set('Content-Type', 'application/json')
           .send('{"__proto__": {"isAdmin": true}}');
 
@@ -299,7 +299,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: '123456789',
         });
@@ -314,7 +314,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: '1234567890',
         });
@@ -330,7 +330,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       const exact1000Chars = 'A'.repeat(1000);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: exact1000Chars,
         });
@@ -345,7 +345,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       const exact1001Chars = 'A'.repeat(1001);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: exact1001Chars,
         });
@@ -360,7 +360,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: '',
         });
@@ -374,7 +374,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: '          ',
         });
@@ -389,7 +389,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: '   \t\r\n   ',
         });
@@ -403,7 +403,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: '   Driver failed verification   ',
         });
@@ -418,7 +418,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       const sqlInjectionReason = "SELECT * FROM drivers WHERE '1'='1'; DROP TABLE trips; --";
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: sqlInjectionReason,
         });
@@ -433,7 +433,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       const xssReason = "<script>alert('xss_attack')</script><img src=x onerror=alert(1)>";
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: xssReason,
         });
@@ -448,7 +448,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       const unicodeReason = '🚨 Driver flagged for safety protocol breach 🛑 - Case ID #1093 🚗';
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: unicodeReason,
         });
@@ -510,7 +510,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       });
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: 'Dispatcher emergency suspension trigger while trip is active',
         });
@@ -590,7 +590,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       });
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: 'Customer complaint regarding aggressive behavior',
         });
@@ -612,7 +612,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: 'Regulatory vehicle permit expired without renewal',
         });
@@ -642,7 +642,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       // Dispatch 5 concurrent requests simultaneously
       const parallelRequests = Array.from({ length: 5 }, () =>
         request(app)
-          .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+          .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
           .send(suspensionPayload)
       );
 
@@ -676,12 +676,12 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       // Fire parallel activate and suspend requests simultaneously
       const activateReq = () =>
         request(app)
-          .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+          .post(`/api/v1/staff/drivers/${driver.id}/activate`)
           .send({});
 
       const suspendReq = () =>
         request(app)
-          .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+          .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
           .send({
             reason: 'Concurrent race suspend request execution',
           });
@@ -717,7 +717,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       repository.documents.delete(`${driver.id}_${removedDoc.documentType}_${removedDoc.side}`);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+        .post(`/api/v1/staff/drivers/${driver.id}/activate`)
         .send({});
 
       expect(res.status).toBe(400);
@@ -752,7 +752,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       repository.seedDocument(rejectedDoc);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+        .post(`/api/v1/staff/drivers/${driver.id}/activate`)
         .send({});
 
       expect(res.status).toBe(400);
@@ -784,7 +784,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       repository.seedDocument(pendingDoc);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+        .post(`/api/v1/staff/drivers/${driver.id}/activate`)
         .send({});
 
       expect(res.status).toBe(400);
@@ -816,7 +816,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       repository.seedDocument(unUploadedDoc);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+        .post(`/api/v1/staff/drivers/${driver.id}/activate`)
         .send({});
 
       expect(res.status).toBe(400);
@@ -829,7 +829,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+        .post(`/api/v1/staff/drivers/${driver.id}/activate`)
         .send({});
 
       expect(res.status).toBe(200);
@@ -848,7 +848,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+        .post(`/api/v1/staff/drivers/${driver.id}/activate`)
         .send({});
 
       expect(res.status).toBe(400);
@@ -869,7 +869,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
 
           const startTime = Date.now();
           const res = await request(app)
-            .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+            .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
             .send({
               reason: 'Suspension reason provided by bot script',
               _hp_company_url: 'https://malicious-spam-crawler.org',
@@ -892,7 +892,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
 
           const startTime = Date.now();
           const res = await request(app)
-            .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+            .post(`/api/v1/staff/drivers/${driver.id}/activate`)
             .send({
               _hp_company_url: 'https://malicious-spam-crawler.org',
             });
@@ -911,7 +911,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
 
         const startTime = Date.now();
         const res = await request(app)
-          .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+          .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
           .send({
             reason: 'Legitimate suspension reason exceeding ten chars',
             _hp_company_url: '',
@@ -924,12 +924,12 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
       });
     });
 
-    describe('Fleet Audit Inspector Edge Cases (GET /api/v1/admin/drivers/:id)', () => {
+    describe('Fleet Audit Inspector Edge Cases (GET /api/v1/staff/drivers/:id)', () => {
       it('QA-INS-01: returns isAvailableForDispatch: false when driver is SUSPENDED (even with 0 ongoing trips and full KYC)', async () => {
         const driver = createTestDriver(DriverStatus.SUSPENDED);
         seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
 
-        const res = await request(app).get(`/api/v1/admin/drivers/${driver.id}`);
+        const res = await request(app).get(`/api/v1/staff/drivers/${driver.id}`);
 
         expect(res.status).toBe(200);
         expect(res.body.success).toBe(true);
@@ -960,7 +960,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
           contactPhone: '+919876599887',
         });
 
-        const res = await request(app).get(`/api/v1/admin/drivers/${driver.id}`);
+        const res = await request(app).get(`/api/v1/staff/drivers/${driver.id}`);
 
         expect(res.status).toBe(200);
         expect(res.body.success).toBe(true);
@@ -980,7 +980,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
         repository.documents.delete(`${driver.id}_${docs[0].documentType}_${docs[0].side}`);
         repository.documents.delete(`${driver.id}_${docs[1].documentType}_${docs[1].side}`);
 
-        const res = await request(app).get(`/api/v1/admin/drivers/${driver.id}`);
+        const res = await request(app).get(`/api/v1/staff/drivers/${driver.id}`);
 
         expect(res.status).toBe(200);
         expect(res.body.success).toBe(true);
@@ -1009,7 +1009,7 @@ describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
           });
         }
 
-        const res = await request(app).get(`/api/v1/admin/drivers/${driver.id}`);
+        const res = await request(app).get(`/api/v1/staff/drivers/${driver.id}`);
 
         expect(res.status).toBe(200);
         expect(res.body.success).toBe(true);

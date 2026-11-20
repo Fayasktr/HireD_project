@@ -109,14 +109,14 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
 
   describe('Authentication, RBAC & Security Defenses', () => {
     it('returns 401 Unauthorized when Authorization header is missing', async () => {
-      const res = await request(app).get('/api/v1/admin/expenses');
+      const res = await request(app).get('/api/v1/staff/expenses');
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
     });
 
     it('returns 401 Unauthorized when token is invalid or malformed', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/expenses')
+        .get('/api/v1/staff/expenses')
         .set('Authorization', 'Bearer invalid-token-signature');
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
@@ -125,7 +125,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
     it('returns 403 Forbidden when accessed by non-admin role (e.g. DRIVER)', async () => {
       const driverToken = generateDriverToken();
       const res = await request(app)
-        .get('/api/v1/admin/expenses')
+        .get('/api/v1/staff/expenses')
         .set('Authorization', `Bearer ${driverToken}`);
       expect(res.status).toBe(403);
       expect(res.body.success).toBe(false);
@@ -134,19 +134,19 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
     it('allows access for SUPER_ADMIN and ADMIN', async () => {
       const superToken = generateAdminToken(superAdminId, 'SUPER_ADMIN');
       const resSuper = await request(app)
-        .get('/api/v1/admin/expenses')
+        .get('/api/v1/staff/expenses')
         .set('Authorization', `Bearer ${superToken}`);
       expect(resSuper.status).toBe(200);
 
       const dispatcherToken = generateAdminToken(dispatcherId, 'ADMIN', false);
       const resDispatcher = await request(app)
-        .get('/api/v1/admin/expenses')
+        .get('/api/v1/staff/expenses')
         .set('Authorization', `Bearer ${dispatcherToken}`);
       expect(resDispatcher.status).toBe(200);
 
       const financeToken = generateAdminToken(financeAdminId, 'ADMIN', false);
       const resFinance = await request(app)
-        .get('/api/v1/admin/expenses')
+        .get('/api/v1/staff/expenses')
         .set('Authorization', `Bearer ${financeToken}`);
       expect(resFinance.status).toBe(200);
     });
@@ -154,7 +154,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
     it('blocks bot traffic when honeypot field is filled', async () => {
       const token = generateAdminToken(superAdminId);
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${expenseId1}/review`)
+        .post(`/api/v1/staff/expenses/${expenseId1}/review`)
         .set('Authorization', `Bearer ${token}`)
         .send({
           website: 'http://spam-bot.com', // Honeypot field
@@ -169,7 +169,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
     it('returns 400 Bad Request when expense ID is not a valid UUID', async () => {
       const token = generateAdminToken(superAdminId);
       const res = await request(app)
-        .get('/api/v1/admin/expenses/not-a-valid-uuid')
+        .get('/api/v1/staff/expenses/not-a-valid-uuid')
         .set('Authorization', `Bearer ${token}`);
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
@@ -178,7 +178,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
     it('returns 400 Bad Request when query parameters violate schema', async () => {
       const token = generateAdminToken(superAdminId);
       const res = await request(app)
-        .get('/api/v1/admin/expenses?status=INVALID_STATUS')
+        .get('/api/v1/staff/expenses?status=INVALID_STATUS')
         .set('Authorization', `Bearer ${token}`);
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
@@ -187,7 +187,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
     it('returns 400 Bad Request when review payload contains unexpected fields (.strict())', async () => {
       const token = generateAdminToken(superAdminId);
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${expenseId1}/review`)
+        .post(`/api/v1/staff/expenses/${expenseId1}/review`)
         .set('Authorization', `Bearer ${token}`)
         .send({
           decision: 'APPROVED',
@@ -213,7 +213,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
 
       const token = generateAdminToken(superAdminId);
       const res = await request(app)
-        .get('/api/v1/admin/expenses?status=SUBMITTED&page=1&limit=10')
+        .get('/api/v1/staff/expenses?status=SUBMITTED&page=1&limit=10')
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -231,7 +231,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
 
       const token = generateAdminToken(superAdminId);
       const res = await request(app)
-        .get(`/api/v1/admin/expenses/${expenseId1}`)
+        .get(`/api/v1/staff/expenses/${expenseId1}`)
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -244,7 +244,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
     it('returns 404 when single expense is not found', async () => {
       const token = generateAdminToken(superAdminId);
       const res = await request(app)
-        .get('/api/v1/admin/expenses/00000000-0000-4000-a000-000000000000')
+        .get('/api/v1/staff/expenses/00000000-0000-4000-a000-000000000000')
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(404);
@@ -257,7 +257,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
 
       const token = generateAdminToken(superAdminId);
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${expenseId1}/review`)
+        .post(`/api/v1/staff/expenses/${expenseId1}/review`)
         .set('Authorization', `Bearer ${token}`)
         .send({
           decision: 'APPROVED',
@@ -280,7 +280,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
 
       const token = generateAdminToken(superAdminId);
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${expenseId1}/review`)
+        .post(`/api/v1/staff/expenses/${expenseId1}/review`)
         .set('Authorization', `Bearer ${token}`)
         .send({
           decision: 'APPROVED',
@@ -299,7 +299,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
 
       const token = generateAdminToken(superAdminId);
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${expenseId1}/review`)
+        .post(`/api/v1/staff/expenses/${expenseId1}/review`)
         .set('Authorization', `Bearer ${token}`)
         .send({
           decision: 'APPROVED',
@@ -319,7 +319,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
 
       const token = generateAdminToken(superAdminId);
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${expenseId1}/review`)
+        .post(`/api/v1/staff/expenses/${expenseId1}/review`)
         .set('Authorization', `Bearer ${token}`)
         .send({
           decision: 'REJECTED',
@@ -336,7 +336,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
 
       const token = generateAdminToken(superAdminId);
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${expenseId1}/review`)
+        .post(`/api/v1/staff/expenses/${expenseId1}/review`)
         .set('Authorization', `Bearer ${token}`)
         .send({
           decision: 'REJECTED',
@@ -358,7 +358,7 @@ describe('Admin Expenses API Routes Integration Tests (ADM-023 / US-055)', () =>
 
       const token = generateAdminToken(superAdminId);
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${expenseId1}/review`)
+        .post(`/api/v1/staff/expenses/${expenseId1}/review`)
         .set('Authorization', `Bearer ${token}`)
         .send({
           decision: 'REJECTED',

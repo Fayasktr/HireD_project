@@ -2,7 +2,7 @@
  * ==============================================================================
  * Adversarial QA & Bug Bounty Penetration Test Suite
  * Domain: Mid-Transit Vehicle Replacement Desk (ADM-021 / US-051)
- * Endpoint: PATCH /api/v1/admin/trips/:id/replace-vehicle
+ * Endpoint: PATCH /api/v1/staff/trips/:id/replace-vehicle
  * File: tests/integration/admin-vehicle-replacement.adversarial.test.ts
  *
  * Exhaustive attack vector testing covering 4 penetration test suites:
@@ -189,7 +189,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
       for (const tripId of malformedTripIds) {
         const res = await request(app)
-          .patch(`/api/v1/admin/trips/${tripId}/replace-vehicle`)
+          .patch(`/api/v1/staff/trips/${tripId}/replace-vehicle`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send(validPayload);
 
@@ -202,7 +202,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
     it('rejects URL-encoded whitespace route param with 400 VALIDATION_ERROR', async () => {
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/%20%20%20/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/%20%20%20/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send(validPayload);
 
@@ -223,7 +223,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
       for (const newVehicleId of malformedVehicleIds) {
         const res = await request(app)
-          .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+          .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             ...validPayload,
@@ -250,7 +250,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
       for (const reason of invalidReasons) {
         const res = await request(app)
-          .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+          .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             ...validPayload,
@@ -277,7 +277,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
       for (const coords of invalidCoordinates) {
         const res = await request(app)
-          .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+          .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             ...validPayload,
@@ -302,7 +302,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
       for (const payload of massAssignmentPayloads) {
         const res = await request(app)
-          .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+          .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send(payload);
 
@@ -319,7 +319,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
       }).replace('"extraPollute":"polluted"', '"__proto__":{"polluted":true}');
 
       const resProto = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawProtoPayload);
@@ -335,7 +335,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
       }).replace('"extraPollute":"polluted"', '"constructor":{"prototype":{"polluted":true}}');
 
       const resConstructor = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawConstructorPayload);
@@ -353,7 +353,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
   describe('Suite 2: Authentication, Authorization & RBAC Attack Vectors', () => {
     it('rejects request with missing Authorization header with 401 UNAUTHORIZED', async () => {
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .send(validPayload);
 
       expect(res.status).toBe(401);
@@ -375,7 +375,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
       for (const header of malformedHeaders) {
         const res = await request(app)
-          .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+          .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
           .set('Authorization', header)
           .send(validPayload);
 
@@ -389,7 +389,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
       // 1. Expired JWT
       const expiredToken = generateToken({}, { expiresIn: '-1s' });
       const resExpired = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${expiredToken}`)
         .send(validPayload);
 
@@ -399,7 +399,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
       // 2. Forged signature (signed with attacker secret)
       const forgedToken = generateToken({}, { expiresIn: '15m' }, 'attacker-forged-secret-key-999');
       const resForged = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${forgedToken}`)
         .send(validPayload);
 
@@ -410,7 +410,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
       const parts = adminToken.split('.');
       const tamperedToken = `${parts[0]}.${parts[1]}.tamperedSignature12345`;
       const resTampered = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${tamperedToken}`)
         .send(validPayload);
 
@@ -424,7 +424,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
       for (const role of nonAdminRoles) {
         const token = generateToken({ role, isSuperAdmin: false });
         const res = await request(app)
-          .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+          .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
           .set('Authorization', `Bearer ${token}`)
           .send(validPayload);
 
@@ -455,7 +455,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
         );
 
         const res = await request(app)
-          .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+          .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
           .set('Authorization', `Bearer ${token}`)
           .send({
             ...validPayload,
@@ -477,7 +477,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
     it('returns 404 NOT_FOUND when the target trip does not exist', async () => {
       const nonExistentTripId = 'a0000000-0000-4000-a000-000000000099';
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${nonExistentTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${nonExistentTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send(validPayload);
 
@@ -501,7 +501,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
         );
 
         const res = await request(app)
-          .patch(`/api/v1/admin/trips/${testTripId}/replace-vehicle`)
+          .patch(`/api/v1/staff/trips/${testTripId}/replace-vehicle`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send(validPayload);
 
@@ -523,7 +523,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
       );
 
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${noOrderTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${noOrderTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send(validPayload);
 
@@ -537,7 +537,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
       // 1. Non-existent vehicle
       const nonExistentVehicleId = 'e9999999-9999-4999-a999-999999999999';
       const resNonExistent = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           ...validPayload,
@@ -550,7 +550,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
       // 2. Soft-deleted vehicle
       const resDeleted = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           ...validPayload,
@@ -564,7 +564,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
     it('blocks Cross-Tenant IDOR attack when replacement vehicle belongs to a different company with 400 BAD_REQUEST', async () => {
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           ...validPayload,
@@ -579,7 +579,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
     it('rejects identity collision when replacement vehicle is identical to current vehicle with 400 BAD_REQUEST', async () => {
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           ...validPayload,
@@ -594,7 +594,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
     it('rejects fleet availability concurrency collision when candidate vehicle is engaged on another active trip with 400 BAD_REQUEST', async () => {
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           ...validPayload,
@@ -609,7 +609,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
     it('correctly resolves stranded coordinates fallback to trip coordinates when coordinates are omitted from payload', async () => {
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: replacementVehicleId,
@@ -626,7 +626,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
     it('appends an immutable, structured audit trail log entry into trip notes preserving history', async () => {
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send(validPayload);
 
@@ -643,7 +643,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
     it('ensures zero credential leakage across response payload JSON tree', async () => {
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send(validPayload);
 
@@ -691,7 +691,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
 
       for (const method of httpMethods) {
         const res = await (request(app) as any)
-          [method](`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+          [method](`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send(validPayload);
 
@@ -707,7 +707,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
       const sqlInjectionReason = "Engine failure'; DROP TABLE trips; SELECT * FROM users WHERE '1'='1";
 
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           ...validPayload,
@@ -726,7 +726,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
       const xssReason = '<script>alert("XSS")</script><img src=x onerror=alert(1)> Engine breakdown';
 
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           ...validPayload,
@@ -742,7 +742,7 @@ describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Repla
       const unicodeReason = 'Engine breakdown 🚨 overheating radiator ⚠️ urgent replacement: 故障 (broken) 🚒 വണ്ടി ബ്രേക്ക് ഡൗൺ ആയി';
 
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${validTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${validTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           ...validPayload,

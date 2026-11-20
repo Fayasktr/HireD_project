@@ -1,31 +1,25 @@
-/**
- * Shared Admin JWT + RBAC guard.
- * Single source for admin authentication across admin modules (SOLID O/D).
- */
-
+// Shared Staff JWT + RBAC guard
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { UnauthorizedError, ForbiddenError } from '../errors/app.error.js';
 import { env } from '../../config/env.config.js';
+import { ALL_STAFF_ROLES } from '../constants/staff-roles.js';
 
-export const DEFAULT_ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'DISPATCHER', 'FINANCE_ADMIN'] as const;
+export const DEFAULT_STAFF_ROLES = ALL_STAFF_ROLES;
+export const DEFAULT_ADMIN_ROLES = ALL_STAFF_ROLES;
 
-export type AuthenticateAdminOptions = {
-  /** JWT secret override (tests). Defaults to env.JWT_ACCESS_SECRET. */
+export type AuthenticateStaffOptions = {
   secret?: string;
-  /** Roles allowed through. Defaults to SUPER_ADMIN / ADMIN. */
   allowedRoles?: readonly string[];
 };
 
-/**
- * Admin Authentication & RBAC Guard.
- * Enforces Bearer JWT and an administrative role.
- */
-export function authenticateAdmin(secretOrOptions?: string | AuthenticateAdminOptions) {
-  const options: AuthenticateAdminOptions =
+export type AuthenticateAdminOptions = AuthenticateStaffOptions;
+
+export function authenticateStaff(secretOrOptions?: string | AuthenticateStaffOptions) {
+  const options: AuthenticateStaffOptions =
     typeof secretOrOptions === 'string' ? { secret: secretOrOptions } : secretOrOptions ?? {};
 
-  const allowedRoles = options.allowedRoles ?? DEFAULT_ADMIN_ROLES;
+  const allowedRoles = options.allowedRoles ?? DEFAULT_STAFF_ROLES;
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -49,8 +43,8 @@ export function authenticateAdmin(secretOrOptions?: string | AuthenticateAdminOp
         throw new UnauthorizedError('Please sign in to continue.');
       }
 
-      const hasAdminRole = allowedRoles.includes(decoded.role);
-      if (!hasAdminRole) {
+      const hasAllowedRole = allowedRoles.includes(decoded.role);
+      if (!hasAllowedRole) {
         throw new ForbiddenError('You do not have permission to do that.');
       }
 
@@ -62,3 +56,5 @@ export function authenticateAdmin(secretOrOptions?: string | AuthenticateAdminOp
     }
   };
 }
+
+export const authenticateAdmin = authenticateStaff;

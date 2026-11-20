@@ -108,7 +108,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
   // Suite 1: URL & Path Parameter Fuzzing & Injection Attacks
   // ============================================================================
   describe('Suite 1: URL & Path Parameter Fuzzing & Injection Attacks', () => {
-    describe('GET /api/v1/admin/drivers/:id/documents - :id Fuzzing', () => {
+    describe('GET /api/v1/staff/drivers/:id/documents - :id Fuzzing', () => {
       it.each([
         ['not-a-valid-uuid', 'Non-UUID alphanumeric string'],
         ['12345', 'Integer ID attempt'],
@@ -121,7 +121,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         ['%20', 'URL-encoded whitespace string'],
       ])('should reject malformed UUID in GET :id: %s (%s) with 400 VALIDATION_ERROR', async (malformedId) => {
         const res = await request(app)
-          .get(`/api/v1/admin/drivers/${malformedId}/documents`)
+          .get(`/api/v1/staff/drivers/${malformedId}/documents`)
           .expect(400);
 
         expect(res.body.success).toBe(false);
@@ -139,7 +139,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         ['<script>alert(1)</script>', 'Reflected XSS injection in path'],
       ])('should block SQLi and hostile attack strings in GET :id: %s (%s) with 400', async (attackId) => {
         const res = await request(app)
-          .get(`/api/v1/admin/drivers/${encodeURIComponent(attackId)}/documents`)
+          .get(`/api/v1/staff/drivers/${encodeURIComponent(attackId)}/documents`)
           .expect(400);
 
         expect(res.body.success).toBe(false);
@@ -147,7 +147,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       });
     });
 
-    describe('PATCH /api/v1/admin/drivers/:id/documents/:docType - :id & :docType Fuzzing', () => {
+    describe('PATCH /api/v1/staff/drivers/:id/documents/:docType - :id & :docType Fuzzing', () => {
       it.each([
         ['invalid-uuid-1', 'Invalid UUID format'],
         ['00000000-0000-0000-0000-00000000000Z', 'Invalid UUID hex'],
@@ -155,7 +155,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         ['; DROP TABLE "DriverDocument"; --', 'Stacked SQL injection in driver ID'],
       ])('should reject invalid UUID in PATCH :id: %s (%s) with 400 VALIDATION_ERROR', async (malformedId) => {
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${encodeURIComponent(malformedId)}/documents/PCC`)
+          .patch(`/api/v1/staff/drivers/${encodeURIComponent(malformedId)}/documents/PCC`)
           .send({ status: 'APPROVED' })
           .expect(400);
 
@@ -175,7 +175,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       ])('should reject non-whitelisted document type in PATCH :docType: %s (%s) with 400', async (invalidDocType) => {
         const driver = createTestDriver();
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/${invalidDocType}`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/${invalidDocType}`)
           .send({ status: 'APPROVED' })
           .expect(400);
 
@@ -197,7 +197,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       ])('should reject lowercase and mixed-case enum variants in PATCH :docType: %s (%s) with 400', async (invalidCaseDoc) => {
         const driver = createTestDriver();
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/${invalidCaseDoc}`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/${invalidCaseDoc}`)
           .send({ status: 'APPROVED' })
           .expect(400);
 
@@ -215,7 +215,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       ])('should reject injection attack strings in PATCH :docType: %s (%s) with 400', async (attackDocType) => {
         const driver = createTestDriver();
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/${encodeURIComponent(attackDocType)}`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/${encodeURIComponent(attackDocType)}`)
           .send({ status: 'APPROVED' })
           .expect(400);
 
@@ -237,7 +237,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       const pollutedPayload = JSON.parse('{"status": "APPROVED", "__proto__": {"polluted": true, "isAdmin": true}}');
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send(pollutedPayload)
         .expect(400);
 
@@ -254,7 +254,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'APPROVED',
           constructor: {
@@ -288,7 +288,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'APPROVED',
           ...extraField,
@@ -317,7 +317,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: illegalStatus,
         })
@@ -342,7 +342,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       seedDocument(driver.id, DriverDocumentType.AADHAAR, DriverDocumentSide.FRONT);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/AADHAAR`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/AADHAAR`)
         .send({
           status: 'APPROVED',
           side: illegalSide,
@@ -373,7 +373,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'REJECTED',
           ...reasonPayload,
@@ -393,7 +393,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
           .send({
             status: 'REJECTED',
             rejectionReason: 'Bad',
@@ -411,7 +411,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
 
         const maxReason = 'R'.repeat(1000);
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
           .send({
             status: 'REJECTED',
             rejectionReason: maxReason,
@@ -428,7 +428,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
           .send({
             status: 'REJECTED',
             rejectionReason: 'R'.repeat(1001),
@@ -447,7 +447,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
           .send({
             status: 'REJECTED',
             rejectionReason: 'M'.repeat(10000),
@@ -474,7 +474,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
           .send({
             status: 'REJECTED',
             rejectionReason: xssPayload,
@@ -505,7 +505,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
           .send({
             status: 'REJECTED',
             rejectionReason: sqliPayload,
@@ -537,7 +537,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         );
 
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
           .send({
             status: 'APPROVED',
           })
@@ -569,7 +569,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
 
       // Admin reviews 6th slot with REJECTED
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/DRIVING_LICENCE`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/DRIVING_LICENCE`)
         .send({
           status: 'REJECTED',
           side: 'BACK',
@@ -590,7 +590,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
 
       // Verify GET KYC overview reflects compliance state
       const overviewRes = await request(app)
-        .get(`/api/v1/admin/drivers/${driver.id}/documents`)
+        .get(`/api/v1/staff/drivers/${driver.id}/documents`)
         .expect(200);
 
       expect(overviewRes.body.data.compliance).toEqual({
@@ -620,7 +620,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
 
       // Admin approves the 6th slot
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/DRIVING_LICENCE`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/DRIVING_LICENCE`)
         .send({
           status: 'APPROVED',
           side: 'BACK',
@@ -654,7 +654,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       );
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'APPROVED',
         })
@@ -670,7 +670,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       // No documents seeded at all for this driver
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'APPROVED',
         })
@@ -686,7 +686,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       const nonExistentId = randomUUID();
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${nonExistentId}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${nonExistentId}/documents/PCC`)
         .send({
           status: 'APPROVED',
         })
@@ -703,7 +703,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
 
       // 1. Re-review APPROVED -> APPROVED (Idempotent success)
       const res1 = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({ status: 'APPROVED' })
         .expect(200);
 
@@ -711,7 +711,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
 
       // 2. Re-review APPROVED -> REJECTED (Downgrade on audit discovery)
       const res2 = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'REJECTED',
           rejectionReason: 'PCC document is expired upon closer forensic review',
@@ -723,7 +723,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
 
       // 3. Re-review REJECTED -> APPROVED (Approval upon appeal submission)
       const res3 = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({ status: 'APPROVED' })
         .expect(200);
 
@@ -737,7 +737,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
           .send({
             status: 'APPROVED',
             side: 'FRONT',
@@ -754,7 +754,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         seedDocument(driver.id, DriverDocumentType.PAN, DriverDocumentSide.SINGLE);
 
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/PAN`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/PAN`)
           .send({
             status: 'APPROVED',
             side: 'BACK',
@@ -771,7 +771,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         seedDocument(driver.id, DriverDocumentType.AADHAAR, DriverDocumentSide.FRONT);
 
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/AADHAAR`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/AADHAAR`)
           .send({
             status: 'APPROVED',
           })
@@ -787,7 +787,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         seedDocument(driver.id, DriverDocumentType.AADHAAR, DriverDocumentSide.FRONT);
 
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/AADHAAR`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/AADHAAR`)
           .send({
             status: 'APPROVED',
             side: 'SINGLE',
@@ -804,7 +804,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         seedDocument(driver.id, DriverDocumentType.DRIVING_LICENCE, DriverDocumentSide.FRONT);
 
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/DRIVING_LICENCE`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/DRIVING_LICENCE`)
           .send({
             status: 'APPROVED',
           })
@@ -820,7 +820,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         seedDocument(driver.id, DriverDocumentType.DRIVING_LICENCE, DriverDocumentSide.FRONT);
 
         const res = await request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/DRIVING_LICENCE`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/DRIVING_LICENCE`)
           .send({
             status: 'APPROVED',
             side: 'SINGLE',
@@ -854,7 +854,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
       // Fire 5 simultaneous concurrent PATCH requests to approve the 6th slot
       const concurrentRequests = Array.from({ length: 5 }, () =>
         request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/documents/DRIVING_LICENCE`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/documents/DRIVING_LICENCE`)
           .send({
             status: 'APPROVED',
             side: 'BACK',
@@ -889,7 +889,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
 
       // 5. GET overview endpoint confirms 6/6 approved slots
       const overviewRes = await request(app)
-        .get(`/api/v1/admin/drivers/${driver.id}/documents`)
+        .get(`/api/v1/staff/drivers/${driver.id}/documents`)
         .expect(200);
 
       expect(overviewRes.body.data.compliance).toEqual({
@@ -924,7 +924,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
         // Execute concurrently to overlap the 2,500ms tarpit delay efficiently
         const requests = botFields.map((bot) =>
           request(app)
-            .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+            .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
             .send({
               status: 'APPROVED',
               [bot.field]: bot.value,
@@ -961,7 +961,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-008 Driver KYC Verification 
 
       const startTime = Date.now();
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'APPROVED',
           _hp_company_url: '',

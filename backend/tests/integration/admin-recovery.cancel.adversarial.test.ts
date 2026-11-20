@@ -103,7 +103,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-028)', () => {
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send('{"dispositionCode": "WEATHER", "__proto__": {"isAdmin": true, "polluted": true}}');
@@ -116,7 +116,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-028)', () => {
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           dispositionCode: 'WEATHER',
@@ -131,7 +131,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-028)', () => {
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           dispositionCode: 'ACCIDENT',
@@ -152,7 +152,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-028)', () => {
       const sqliPayload = "'; DROP TABLE trips; SELECT * FROM users WHERE '1'='1";
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           dispositionCode: 'OPERATIONAL_HALT',
@@ -173,7 +173,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-028)', () => {
       const xssPayload = "<script>alert('XSS-CANCEL-TRIP');</script><img src=x onerror=alert(1)>";
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           dispositionCode: 'OPERATIONAL_HALT',
@@ -195,7 +195,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-028)', () => {
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${expiredToken}`)
         .send({ dispositionCode: 'WEATHER' });
 
@@ -211,7 +211,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-028)', () => {
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${forgedToken}`)
         .send({ dispositionCode: 'WEATHER' });
 
@@ -224,7 +224,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-028)', () => {
       const tamperedToken = `${parts[0]}.${parts[1]}.tamperedSignature`;
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${tamperedToken}`)
         .send({ dispositionCode: 'WEATHER' });
 
@@ -236,18 +236,18 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-028)', () => {
   describe('Suite 4: HTTP Method Invariants & Zero Credential Leakage', () => {
     it('rejects unsupported HTTP methods (GET, PUT, DELETE, PATCH) on /cancel endpoint', async () => {
       const getRes = await request(app)
-        .get(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .get(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`);
       expect([404, 405]).toContain(getRes.status);
 
       const putRes = await request(app)
-        .put(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .put(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ dispositionCode: 'WEATHER' });
       expect([404, 405]).toContain(putRes.status);
 
       const deleteRes = await request(app)
-        .delete(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .delete(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`);
       expect([404, 405]).toContain(deleteRes.status);
     });
@@ -256,7 +256,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-028)', () => {
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           dispositionCode: 'CLIENT_REQUEST',

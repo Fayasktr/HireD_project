@@ -4,10 +4,10 @@
  * File: tests/integration/admin-orders.analytics.routes.test.ts
  *
  * Exhaustive integration test suite for:
- * - GET /api/v1/admin/orders/analytics
- * - GET /api/v1/admin/dashboard/analytics
- * - GET /api/v1/admin/dashboard/order-analytics
- * - GET /api/v1/admin/dashboard/order-trends
+ * - GET /api/v1/staff/orders/analytics
+ * - GET /api/v1/staff/dashboard/analytics
+ * - GET /api/v1/staff/dashboard/order-analytics
+ * - GET /api/v1/staff/dashboard/order-trends
  *
  * Verifies day/week/month/year granularities, completed/rejected/cancelled status metrics,
  * rate calculations, continuous zero-filled buckets, RBAC, and boundary validation.
@@ -88,7 +88,7 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
   describe('Security & Authentication Envelopes', () => {
     it('should reject unauthenticated requests with 401 Unauthorized', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/orders/analytics')
+        .get('/api/v1/staff/orders/analytics')
         .expect(401);
 
       expect(res.body.success).toBe(false);
@@ -99,7 +99,7 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       const unauthorizedToken = createAdminToken('DRIVER');
 
       const res = await request(app)
-        .get('/api/v1/admin/orders/analytics')
+        .get('/api/v1/staff/orders/analytics')
         .set('Authorization', `Bearer ${unauthorizedToken}`)
         .expect(403);
 
@@ -111,7 +111,7 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       const token = createAdminToken('ADMIN');
 
       const res = await request(app)
-        .get('/api/v1/admin/orders/analytics?timeframe=WEEK')
+        .get('/api/v1/staff/orders/analytics?timeframe=WEEK')
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -125,7 +125,7 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       const token = createAdminToken('ADMIN');
 
       const res = await request(app)
-        .get('/api/v1/admin/orders/analytics?timeframe=CENTURY')
+        .get('/api/v1/staff/orders/analytics?timeframe=CENTURY')
         .set('Authorization', `Bearer ${token}`)
         .expect(400);
 
@@ -137,7 +137,7 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       const token = createAdminToken('ADMIN');
 
       const res = await request(app)
-        .get('/api/v1/admin/orders/analytics?startDate=not-a-date')
+        .get('/api/v1/staff/orders/analytics?startDate=not-a-date')
         .set('Authorization', `Bearer ${token}`)
         .expect(400);
 
@@ -149,7 +149,7 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       const token = createAdminToken('ADMIN');
 
       const res = await request(app)
-        .get('/api/v1/admin/orders/analytics?startDate=2026-10-30&endDate=2026-10-25')
+        .get('/api/v1/staff/orders/analytics?startDate=2026-10-30&endDate=2026-10-25')
         .set('Authorization', `Bearer ${token}`)
         .expect(400);
 
@@ -175,7 +175,7 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       seedOrderFixture({ status: OrderStatus.COMPLETED, createdAt: at14 });
 
       const res = await request(app)
-        .get(`/api/v1/admin/orders/analytics?timeframe=DAY&startDate=2026-10-29`)
+        .get(`/api/v1/staff/orders/analytics?timeframe=DAY&startDate=2026-10-29`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -220,7 +220,7 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       const token = createAdminToken('ADMIN');
 
       const res = await request(app)
-        .get(`/api/v1/admin/orders/analytics?timeframe=day&startDate=2026-10-29`)
+        .get(`/api/v1/staff/orders/analytics?timeframe=day&startDate=2026-10-29`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -246,7 +246,7 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       seedOrderFixture({ status: OrderStatus.REJECTED, createdAt: twoDaysAgo });
 
       const res = await request(app)
-        .get(`/api/v1/admin/orders/analytics?timeframe=WEEK&endDate=2026-10-29T12:00:00.000Z`)
+        .get(`/api/v1/staff/orders/analytics?timeframe=WEEK&endDate=2026-10-29T12:00:00.000Z`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -273,7 +273,7 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       seedOrderFixture({ status: OrderStatus.REJECTED, createdAt: august });
 
       const res = await request(app)
-        .get(`/api/v1/admin/orders/analytics?timeframe=YEAR&startDate=2026-01-01T00:00:00.000Z&endDate=2026-12-31T23:59:59.999Z`)
+        .get(`/api/v1/staff/orders/analytics?timeframe=YEAR&startDate=2026-01-01T00:00:00.000Z&endDate=2026-12-31T23:59:59.999Z`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -301,7 +301,7 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       seedOrderFixture({ status: OrderStatus.REJECTED, createdAt: date, companyId: companyB });
 
       const res = await request(app)
-        .get(`/api/v1/admin/orders/analytics?timeframe=DAY&startDate=2026-10-29&companyId=${companyA}`)
+        .get(`/api/v1/staff/orders/analytics?timeframe=DAY&startDate=2026-10-29&companyId=${companyA}`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -313,11 +313,11 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
   });
 
   describe('Dedicated Dashboard Alias Routes', () => {
-    it('should serve analytics identically from /api/v1/admin/dashboard/analytics', async () => {
+    it('should serve analytics identically from /api/v1/staff/dashboard/analytics', async () => {
       const token = createAdminToken('ADMIN');
 
       const res = await request(app)
-        .get('/api/v1/admin/dashboard/analytics?timeframe=WEEK')
+        .get('/api/v1/staff/dashboard/analytics?timeframe=WEEK')
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -326,11 +326,11 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       expect(res.body.data.points).toBeDefined();
     });
 
-    it('should serve analytics identically from /api/v1/admin/dashboard/order-analytics', async () => {
+    it('should serve analytics identically from /api/v1/staff/dashboard/order-analytics', async () => {
       const token = createAdminToken('ADMIN');
 
       const res = await request(app)
-        .get('/api/v1/admin/dashboard/order-analytics?timeframe=DAY')
+        .get('/api/v1/staff/dashboard/order-analytics?timeframe=DAY')
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -338,11 +338,11 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       expect(res.body.data.timeframe).toBe('DAY');
     });
 
-    it('should serve analytics identically from /api/v1/admin/dashboard/order-trends', async () => {
+    it('should serve analytics identically from /api/v1/staff/dashboard/order-trends', async () => {
       const token = createAdminToken('ADMIN');
 
       const res = await request(app)
-        .get('/api/v1/admin/dashboard/order-trends?timeframe=MONTH')
+        .get('/api/v1/staff/dashboard/order-trends?timeframe=MONTH')
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 

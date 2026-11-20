@@ -3,7 +3,7 @@
  * Admin Drivers Directory Routes Integration Tests (ADM-011 / US-023)
  * File: tests/integration/admin-drivers.directory.routes.test.ts
  *
- * Full integration tests for GET /api/v1/admin/drivers:
+ * Full integration tests for GET /api/v1/staff/drivers:
  * 1. Happy path directory fetch & pagination defaults
  * 2. Status, vehicleType, and zone multi-filtering
  * 3. Keyword search across 5 attributes (fullName, phone, email, driverCode, vehicleNumber)
@@ -31,7 +31,7 @@ import {
   REQUIRED_KYC_SLOTS,
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 
-describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/drivers)', () => {
+describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/staff/drivers)', () => {
   let repository: InMemoryAdminDriversRepository;
   let app: ReturnType<typeof createApp>;
   const allowTestAdmin: RequestHandler = (_req, _res, next) => next();
@@ -94,7 +94,7 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
     const protectedModule = createAdminDriversModule(new InMemoryAdminDriversRepository());
     const protectedApp = createApp({ customAdminDriversModule: protectedModule });
 
-    await request(protectedApp).get('/api/v1/admin/drivers').expect(401);
+    await request(protectedApp).get('/api/v1/staff/drivers').expect(401);
   });
 
   describe('IT-DIR-01: Happy Path Directory Fetch (No Filters)', () => {
@@ -103,7 +103,7 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
       createDriverFixture({ fullName: 'Driver Beta' });
 
       const res = await request(app)
-        .get('/api/v1/admin/drivers')
+        .get('/api/v1/staff/drivers')
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -130,7 +130,7 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
       createDriverFixture({ fullName: 'Pending Driver', status: DriverStatus.PENDING_ONBOARDING });
 
       const res = await request(app)
-        .get('/api/v1/admin/drivers?status=ACTIVE')
+        .get('/api/v1/staff/drivers?status=ACTIVE')
         .expect(200);
 
       expect(res.body.data.drivers.length).toBe(1);
@@ -168,7 +168,7 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
       });
 
       const res = await request(app)
-        .get('/api/v1/admin/drivers?status=ACTIVE&vehicleType=Tata%20Ace&zone=Ernakulam')
+        .get('/api/v1/staff/drivers?status=ACTIVE&vehicleType=Tata%20Ace&zone=Ernakulam')
         .expect(200);
 
       expect(res.body.data.drivers.length).toBe(1);
@@ -182,7 +182,7 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
       createDriverFixture({ driverCode: 'DRV-20261022-1111', fullName: 'Driver One' });
 
       const res = await request(app)
-        .get('/api/v1/admin/drivers?search=9999')
+        .get('/api/v1/staff/drivers?search=9999')
         .expect(200);
 
       expect(res.body.data.drivers.length).toBe(1);
@@ -194,7 +194,7 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
       createDriverFixture({ fullName: 'Suresh Babu' });
 
       const res = await request(app)
-        .get('/api/v1/admin/drivers?search=kumar')
+        .get('/api/v1/staff/drivers?search=kumar')
         .expect(200);
 
       expect(res.body.data.drivers.length).toBe(1);
@@ -206,7 +206,7 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
       createDriverFixture({ fullName: 'Other Driver', phone: '+919123456789' });
 
       const res = await request(app)
-        .get('/api/v1/admin/drivers?search=543210')
+        .get('/api/v1/staff/drivers?search=543210')
         .expect(200);
 
       expect(res.body.data.drivers.length).toBe(1);
@@ -218,7 +218,7 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
       createDriverFixture({ fullName: 'Other Plate Driver', vehicleNumber: 'KL01XY5678' });
 
       const res = await request(app)
-        .get('/api/v1/admin/drivers?search=CD1234')
+        .get('/api/v1/staff/drivers?search=CD1234')
         .expect(200);
 
       expect(res.body.data.drivers.length).toBe(1);
@@ -233,14 +233,14 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
       createDriverFixture({ fullName: 'Manish' });
 
       const ascRes = await request(app)
-        .get('/api/v1/admin/drivers?sortBy=fullName&sortOrder=asc')
+        .get('/api/v1/staff/drivers?sortBy=fullName&sortOrder=asc')
         .expect(200);
 
       const ascNames = ascRes.body.data.drivers.map((d: any) => d.fullName);
       expect(ascNames).toEqual(['Abhishek', 'Manish', 'Vikram']);
 
       const descRes = await request(app)
-        .get('/api/v1/admin/drivers?sortBy=fullName&sortOrder=desc')
+        .get('/api/v1/staff/drivers?sortBy=fullName&sortOrder=desc')
         .expect(200);
 
       const descNames = descRes.body.data.drivers.map((d: any) => d.fullName);
@@ -249,11 +249,11 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
   });
 
   describe('IT-DIR-09: Express Route Collision Guard', () => {
-    it('should ensure GET /api/v1/admin/drivers resolves to directory and not /:id profile inspector', async () => {
+    it('should ensure GET /api/v1/staff/drivers resolves to directory and not /:id profile inspector', async () => {
       createDriverFixture({ fullName: 'Collision Test Driver' });
 
       const res = await request(app)
-        .get('/api/v1/admin/drivers')
+        .get('/api/v1/staff/drivers')
         .expect(200);
 
       // In directory desk, response contains "drivers" array and "pagination" block
@@ -267,7 +267,7 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
   describe('IT-DIR-10: Security - Strict Validation on Unknown Query Params', () => {
     it('should reject unknown query parameters with 400 VALIDATION_ERROR due to .strict() schema', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/drivers?maliciousParam=attack')
+        .get('/api/v1/staff/drivers?maliciousParam=attack')
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -282,7 +282,7 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
       createDriverFixture({ fullName: 'Sensitive Driver' });
 
       const res = await request(app)
-        .get('/api/v1/admin/drivers')
+        .get('/api/v1/staff/drivers')
         .expect(200);
 
       const rawJson = JSON.stringify(res.body);
@@ -300,7 +300,7 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/admin/dr
       }
 
       const res = await request(app)
-        .get('/api/v1/admin/drivers?page=1&limit=2')
+        .get('/api/v1/staff/drivers?page=1&limit=2')
         .expect(200);
 
       expect(res.body.data.drivers.length).toBe(2);

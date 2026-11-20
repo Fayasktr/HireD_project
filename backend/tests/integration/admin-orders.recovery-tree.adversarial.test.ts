@@ -2,7 +2,7 @@
  * ==============================================================================
  * Adversarial QA & Bug Bounty Penetration Test Suite
  * Feature: Commercial Order Recovery Lifecycle Audit Roster & Tree Visualizer (ADM-030 / US-067)
- * Endpoint: GET /api/v1/admin/orders/:id/recovery-tree
+ * Endpoint: GET /api/v1/staff/orders/:id/recovery-tree
  * File: tests/integration/admin-orders.recovery-tree.adversarial.test.ts
  *
  * Exhaustive attack vector testing covering 4 penetration test suites:
@@ -510,7 +510,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
 
       for (const malformedId of malformedUuids) {
         const res = await request(app)
-          .get(`/api/v1/admin/orders/${encodeURIComponent(malformedId)}/recovery-tree`)
+          .get(`/api/v1/staff/orders/${encodeURIComponent(malformedId)}/recovery-tree`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(400);
@@ -529,12 +529,12 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
 
     it('safely handles whitespace and path traversal attempts without 500 errors', async () => {
       const dangerousPaths = [
-        '/api/v1/admin/orders/%20%20%20/recovery-tree',
-        `/api/v1/admin/orders/${validOrderId}%20/recovery-tree`,
-        `/api/v1/admin/orders/%20${validOrderId}/recovery-tree`,
-        '/api/v1/admin/orders/..%2F..%2Fetc%2Fpasswd/recovery-tree',
-        '/api/v1/admin/orders/%2e%2e%2f..%2frecovery-tree',
-        `/api/v1/admin/orders/..%2F..%2Fadmin%2Forders%2F${validOrderId}%2Frecovery-tree`,
+        '/api/v1/staff/orders/%20%20%20/recovery-tree',
+        `/api/v1/staff/orders/${validOrderId}%20/recovery-tree`,
+        `/api/v1/staff/orders/%20${validOrderId}/recovery-tree`,
+        '/api/v1/staff/orders/..%2F..%2Fetc%2Fpasswd/recovery-tree',
+        '/api/v1/staff/orders/%2e%2e%2f..%2frecovery-tree',
+        `/api/v1/staff/orders/..%2F..%2Fadmin%2Forders%2F${validOrderId}%2Frecovery-tree`,
       ];
 
       for (const path of dangerousPaths) {
@@ -562,7 +562,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
 
       for (const query of prototypeAttacks) {
         const res = await request(app)
-          .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree${query}`)
+          .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree${query}`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(200);
@@ -579,7 +579,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
         '?includeSecret=true&role=SUPER_ADMIN&bypassAuth=1&__internal=true&dropTable=true&admin=1&sql=SELECT%20*%20FROM%20users&filter[isDeleted]=false';
 
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree${maliciousQueryParams}`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree${maliciousQueryParams}`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -599,7 +599,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
   // ============================================================================
   describe('Suite 2: Authentication, Authorization & RBAC Attack Vectors', () => {
     it('returns 401 UNAUTHORIZED when Authorization header is completely absent', async () => {
-      const res = await request(app).get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`);
+      const res = await request(app).get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`);
 
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
@@ -621,7 +621,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
 
       for (const authHeader of malformedHeaders) {
         const res = await request(app)
-          .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+          .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
           .set('Authorization', authHeader);
 
         expect(res.status).toBe(401);
@@ -635,7 +635,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
       // 1. Expired token (-1s)
       const expiredToken = generateToken({}, { expiresIn: '-1s' });
       const resExpired = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${expiredToken}`);
 
       expect(resExpired.status).toBe(401);
@@ -644,7 +644,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
       // 2. Forged signature (signed with untrusted secret key)
       const forgedToken = generateToken({}, { expiresIn: '15m' }, 'attacker-forged-untrusted-secret-key-999');
       const resForged = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${forgedToken}`);
 
       expect(resForged.status).toBe(401);
@@ -654,7 +654,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
       const tokenParts = adminToken.split('.');
       const tamperedToken = `${tokenParts[0]}.${tokenParts[1]}.tamperedSignatureByte123`;
       const resTampered = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${tamperedToken}`);
 
       expect(resTampered.status).toBe(401);
@@ -667,7 +667,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
       for (const role of unauthorizedRoles) {
         const token = generateToken({ role, isSuperAdmin: false });
         const res = await request(app)
-          .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+          .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
           .set('Authorization', `Bearer ${token}`);
 
         expect(res.status).toBe(403);
@@ -686,7 +686,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
       for (const authConfig of authorizedConfigs) {
         const token = generateToken(authConfig);
         const res = await request(app)
-          .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+          .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
           .set('Authorization', `Bearer ${token}`);
 
         expect(res.status).toBe(200);
@@ -702,7 +702,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
   describe('Suite 3: Domain Invariants, Recovery Tree Edge Cases & Hierarchy Stress', () => {
     it('returns 404 NOT_FOUND when valid UUID order does not exist in repository', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${nonExistentOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${nonExistentOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(404);
@@ -713,7 +713,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
 
     it('returns 200 OK with clean empty recovery tree for orders with 0 dispatched execution trips', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${emptyOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${emptyOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -741,7 +741,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
 
     it('reconstructs arbitrary depth multi-hop rescue chain (4-tier deep: Root -> Rescue 1 -> Rescue 2 -> Rescue 3) with RECOVERED status', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${fourTierOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${fourTierOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -816,7 +816,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
 
     it('correctly classifies ongoing rescue operations with IN_RESCUE resolution status', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${activeRescueOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${activeRescueOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -835,7 +835,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
 
     it('correctly classifies unrecoverable cargo failure with FAILED resolution status', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${failedOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${failedOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -852,7 +852,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
 
     it('correctly classifies cancelled orders with CANCELLED resolution status', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${cancelledOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${cancelledOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -867,7 +867,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
     it('demonstrates cycle prevention resilience: defensive cycle guard prevents infinite recursion on circular links', async () => {
       // Order with circular parentTripId links (Trip A <-> Trip B)
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${cyclicOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${cyclicOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -880,7 +880,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
 
     it('demonstrates cycle prevention resilience: handles self-referencing parentTripId gracefully', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${selfReferencingOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${selfReferencingOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -904,7 +904,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
       repository.seedRecoveryTreeRecord(poisonedRecord);
 
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${poisonedSecretsOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${poisonedSecretsOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -982,7 +982,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
 
       for (const method of disallowedMethods) {
         const res = await (request(app) as any)
-          [method](`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+          [method](`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({ maliciousPayload: true });
 
@@ -999,15 +999,15 @@ describe('Adversarial QA & Security Penetration Suite: Order Recovery Lifecycle 
 
       // 2. Perform multiple repeated GET requests with various headers and params
       await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree?cacheBust=12345`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree?cacheBust=12345`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree?__proto__[polluted]=true`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree?__proto__[polluted]=true`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       // 3. Re-fetch from repository and assert exact deep equality

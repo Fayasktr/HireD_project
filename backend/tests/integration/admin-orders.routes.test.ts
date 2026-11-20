@@ -72,11 +72,11 @@ describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
     amount: 3500.0,
   });
 
-  it('POST /api/v1/admin/orders - creates order with upfront amount, returns 201 with ACCEPTED and OTP', async () => {
+  it('POST /api/v1/staff/orders - creates order with upfront amount, returns 201 with ACCEPTED and OTP', async () => {
     const payload = getValidOrderPayload();
 
     const res = await request(app)
-      .post('/api/v1/admin/orders')
+      .post('/api/v1/staff/orders')
       .send(payload)
       .expect(201);
 
@@ -98,14 +98,14 @@ describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
     expect(order.etaMinutes).toBeGreaterThan(15);
   });
 
-  it('POST /api/v1/admin/orders - creates order without amount, returns 201 with RECEIVED and null OTP', async () => {
+  it('POST /api/v1/staff/orders - creates order without amount, returns 201 with RECEIVED and null OTP', async () => {
     const payload = {
       ...getValidOrderPayload(),
       amount: null,
     };
 
     const res = await request(app)
-      .post('/api/v1/admin/orders')
+      .post('/api/v1/staff/orders')
       .send(payload)
       .expect(201);
 
@@ -119,14 +119,14 @@ describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
     expect(order.fareConfirmedAt).toBeNull();
   });
 
-  it('POST /api/v1/admin/orders - returns 400 Bad Request when company is inactive', async () => {
+  it('POST /api/v1/staff/orders - returns 400 Bad Request when company is inactive', async () => {
     const payload = {
       ...getValidOrderPayload(),
       companyId: inactiveCompanyId,
     };
 
     const res = await request(app)
-      .post('/api/v1/admin/orders')
+      .post('/api/v1/staff/orders')
       .send(payload)
       .expect(400);
 
@@ -135,14 +135,14 @@ describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
     expect(res.body.error.message).toContain('inactive');
   });
 
-  it('POST /api/v1/admin/orders - returns 404 Not Found when company does not exist', async () => {
+  it('POST /api/v1/staff/orders - returns 404 Not Found when company does not exist', async () => {
     const payload = {
       ...getValidOrderPayload(),
       companyId: '00000000-0000-0000-0000-000000000000',
     };
 
     const res = await request(app)
-      .post('/api/v1/admin/orders')
+      .post('/api/v1/staff/orders')
       .send(payload)
       .expect(404);
 
@@ -151,12 +151,12 @@ describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
     expect(res.body.error.message).toContain('Corporate company not found');
   });
 
-  it('POST /api/v1/admin/orders - returns 400 Bad Request on invalid payload (missing pickupAddress)', async () => {
+  it('POST /api/v1/staff/orders - returns 400 Bad Request on invalid payload (missing pickupAddress)', async () => {
     const payload = getValidOrderPayload();
     delete (payload as any).pickupAddress;
 
     const res = await request(app)
-      .post('/api/v1/admin/orders')
+      .post('/api/v1/staff/orders')
       .send(payload)
       .expect(400);
 
@@ -165,14 +165,14 @@ describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
     expect(res.body.error.details).toBeDefined();
   });
 
-  it('POST /api/v1/admin/orders - returns 400 Bad Request on unknown extra fields (strict schema)', async () => {
+  it('POST /api/v1/staff/orders - returns 400 Bad Request on unknown extra fields (strict schema)', async () => {
     const payload = {
       ...getValidOrderPayload(),
       unauthorizedField: 'injected_content',
     };
 
     const res = await request(app)
-      .post('/api/v1/admin/orders')
+      .post('/api/v1/staff/orders')
       .send(payload)
       .expect(400);
 
@@ -180,14 +180,14 @@ describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/v1/admin/orders - triggers honeypot bot trap with 401 when bot fields are present', async () => {
+  it('POST /api/v1/staff/orders - triggers honeypot bot trap with 401 when bot fields are present', async () => {
     const payload = {
       ...getValidOrderPayload(),
       _hp_website: 'http://malicious-bot-crawler.com',
     };
 
     const res = await request(app)
-      .post('/api/v1/admin/orders')
+      .post('/api/v1/staff/orders')
       .send(payload)
       .expect(401);
 
@@ -478,8 +478,8 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
     );
   });
 
-  it('GET /api/v1/admin/orders/triage - returns newest created orders first with SLA badges', async () => {
-    const res = await request(app).get('/api/v1/admin/orders/triage').expect(200);
+  it('GET /api/v1/staff/orders/triage - returns newest created orders first with SLA badges', async () => {
+    const res = await request(app).get('/api/v1/staff/orders/triage').expect(200);
     expect(res.body.status).toBe('success');
     const { items, pagination } = res.body.data;
     expect(pagination).toMatchObject({ page: 1, limit: 20, total: 6, totalPages: 1 });
@@ -494,9 +494,9 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
     expect(items[5].company.companyName).toBe('Acme Fleet Solutions');
   });
 
-  it('GET /api/v1/admin/orders/triage - includes active assigned and cancelled orders', async () => {
+  it('GET /api/v1/staff/orders/triage - includes active assigned and cancelled orders', async () => {
     const res = await request(app)
-      .get('/api/v1/admin/orders/triage')
+      .get('/api/v1/staff/orders/triage')
       .expect(200);
 
     const ids = res.body.data.items.map((i: any) => i.id);
@@ -505,30 +505,30 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
     expect(ids).toContain(orderCancelledStatusId);
   });
 
-  it('GET /api/v1/admin/orders/triage - paginates across all statuses', async () => {
-    const res = await request(app).get('/api/v1/admin/orders/triage?page=2&limit=2').expect(200);
+  it('GET /api/v1/staff/orders/triage - paginates across all statuses', async () => {
+    const res = await request(app).get('/api/v1/staff/orders/triage?page=2&limit=2').expect(200);
     expect(res.body.data.pagination).toMatchObject({ page: 2, limit: 2, total: 6, totalPages: 3 });
     expect(res.body.data.items.map((item: any) => item.id)).toEqual([orderAssignedId, orderAdvanceId]);
   });
 
-  it('GET /api/v1/admin/orders/triage - filters by status', async () => {
+  it('GET /api/v1/staff/orders/triage - filters by status', async () => {
     // 1. Filter status=ACCEPTED
     const acceptedRes = await request(app)
-      .get('/api/v1/admin/orders/triage?status=ACCEPTED')
+      .get('/api/v1/staff/orders/triage?status=ACCEPTED')
       .expect(200);
 
     expect(acceptedRes.body.data.pagination.total).toBe(1);
     expect(acceptedRes.body.data.items[0].id).toBe(orderNormalId);
 
     const assignedRes = await request(app)
-      .get('/api/v1/admin/orders/triage?status=ASSIGNED')
+      .get('/api/v1/staff/orders/triage?status=ASSIGNED')
       .expect(200);
     expect(assignedRes.body.data.pagination.total).toBe(1);
     expect(assignedRes.body.data.items[0].id).toBe(orderAssignedId);
 
     // 2. Filter status=RECEIVED
     const receivedRes = await request(app)
-      .get('/api/v1/admin/orders/triage?status=RECEIVED')
+      .get('/api/v1/staff/orders/triage?status=RECEIVED')
       .expect(200);
 
     expect(receivedRes.body.data.pagination.total).toBe(3);
@@ -538,9 +538,9 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
     expect(receivedIds).toContain(orderCancelledTripId);
   });
 
-  it('GET /api/v1/admin/orders/triage - filters by companyId', async () => {
+  it('GET /api/v1/staff/orders/triage - filters by companyId', async () => {
     const res = await request(app)
-      .get(`/api/v1/admin/orders/triage?companyId=${companyBId}`)
+      .get(`/api/v1/staff/orders/triage?companyId=${companyBId}`)
       .expect(200);
 
     expect(res.body.data.pagination.total).toBe(1);
@@ -548,9 +548,9 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
     expect(res.body.data.items[0].companyId).toBe(companyBId);
   });
 
-  it('GET /api/v1/admin/orders/triage - filters by vehicleNeeded', async () => {
+  it('GET /api/v1/staff/orders/triage - filters by vehicleNeeded', async () => {
     const res = await request(app)
-      .get('/api/v1/admin/orders/triage?vehicleNeeded=BharatBenz')
+      .get('/api/v1/staff/orders/triage?vehicleNeeded=BharatBenz')
       .expect(200);
 
     expect(res.body.data.pagination.total).toBe(1);
@@ -558,10 +558,10 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
     expect(res.body.data.items[0].vehicleNeeded).toBe('BharatBenz 16T');
   });
 
-  it('GET /api/v1/admin/orders/triage - filters by search term across code, contact, address, or company', async () => {
+  it('GET /api/v1/staff/orders/triage - filters by search term across code, contact, address, or company', async () => {
     // Search by contact name
     const contactRes = await request(app)
-      .get('/api/v1/admin/orders/triage?search=Suresh')
+      .get('/api/v1/staff/orders/triage?search=Suresh')
       .expect(200);
 
     expect(contactRes.body.data.pagination.total).toBe(1);
@@ -569,7 +569,7 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
 
     // Search by order code
     const codeRes = await request(app)
-      .get('/api/v1/admin/orders/triage?search=ORD-20261021-0003')
+      .get('/api/v1/staff/orders/triage?search=ORD-20261021-0003')
       .expect(200);
 
     expect(codeRes.body.data.pagination.total).toBe(1);
@@ -577,16 +577,16 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
 
     // Search by company name
     const companyRes = await request(app)
-      .get('/api/v1/admin/orders/triage?search=Apex')
+      .get('/api/v1/staff/orders/triage?search=Apex')
       .expect(200);
 
     expect(companyRes.body.data.pagination.total).toBe(1);
     expect(companyRes.body.data.items[0].id).toBe(orderAdvanceId);
   });
 
-  it('GET /api/v1/admin/orders/triage - supports sort=asc for ascending creation time', async () => {
+  it('GET /api/v1/staff/orders/triage - supports sort=asc for ascending creation time', async () => {
     const res = await request(app)
-      .get('/api/v1/admin/orders/triage?sort=asc')
+      .get('/api/v1/staff/orders/triage?sort=asc')
       .expect(200);
 
     const items = res.body.data.items;
@@ -594,10 +594,10 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
     expect(items[items.length - 1].id).toBe(orderCancelledStatusId);
   });
 
-  it('GET /api/v1/admin/orders/triage - returns 400 VALIDATION_ERROR on invalid query parameters', async () => {
+  it('GET /api/v1/staff/orders/triage - returns 400 VALIDATION_ERROR on invalid query parameters', async () => {
     // 1. page = 0
     const resPage = await request(app)
-      .get('/api/v1/admin/orders/triage?page=0')
+      .get('/api/v1/staff/orders/triage?page=0')
       .expect(400);
 
     expect(resPage.body.success).toBe(false);
@@ -605,7 +605,7 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
 
     // 2. limit = 150 (exceeds max 100)
     const resLimit = await request(app)
-      .get('/api/v1/admin/orders/triage?limit=150')
+      .get('/api/v1/staff/orders/triage?limit=150')
       .expect(400);
 
     expect(resLimit.body.success).toBe(false);
@@ -613,7 +613,7 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
 
     // 3. invalid companyId format
     const resCompany = await request(app)
-      .get('/api/v1/admin/orders/triage?companyId=not-a-uuid')
+      .get('/api/v1/staff/orders/triage?companyId=not-a-uuid')
       .expect(400);
 
     expect(resCompany.body.success).toBe(false);
@@ -621,7 +621,7 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
 
     // 4. invalid date format
     const resDate = await request(app)
-      .get('/api/v1/admin/orders/triage?date=not-a-date')
+      .get('/api/v1/staff/orders/triage?date=not-a-date')
       .expect(400);
 
     expect(resDate.body.success).toBe(false);
@@ -629,7 +629,7 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
 
     // 5. invalid sort
     const resSort = await request(app)
-      .get('/api/v1/admin/orders/triage?sort=random')
+      .get('/api/v1/staff/orders/triage?sort=random')
       .expect(400);
 
     expect(resSort.body.success).toBe(false);
@@ -637,7 +637,7 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
 
     // 6. unexpected query parameter rejected by .strict()
     const resStrict = await request(app)
-      .get('/api/v1/admin/orders/triage?injectedParam=malicious')
+      .get('/api/v1/staff/orders/triage?injectedParam=malicious')
       .expect(400);
 
     expect(resStrict.body.success).toBe(false);
@@ -703,7 +703,7 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
     );
   };
 
-  it('GET /api/v1/admin/orders/:id - 200 with complete order details + suggested matching active drivers', async () => {
+  it('GET /api/v1/staff/orders/:id - 200 with complete order details + suggested matching active drivers', async () => {
     seedStandardOrder(OrderStatus.RECEIVED);
 
     repo.seedDriver({
@@ -721,7 +721,7 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
     });
 
     const res = await request(app)
-      .get(`/api/v1/admin/orders/${orderId}`)
+      .get(`/api/v1/staff/orders/${orderId}`)
       .expect(200);
 
     expect(res.body.status).toBe('success');
@@ -744,7 +744,7 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
     expect(suggestedDrivers[0].activeTripsCount).toBe(0);
   });
 
-  it('GET /api/v1/admin/orders/:id - excludes drivers with conflicting trips or unavailable date', async () => {
+  it('GET /api/v1/staff/orders/:id - excludes drivers with conflicting trips or unavailable date', async () => {
     seedStandardOrder(OrderStatus.RECEIVED);
 
     // Driver 1: Available & compatible
@@ -783,7 +783,7 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
     });
 
     const res = await request(app)
-      .get(`/api/v1/admin/orders/${orderId}`)
+      .get(`/api/v1/staff/orders/${orderId}`)
       .expect(200);
 
     const { suggestedDrivers } = res.body.data;
@@ -791,7 +791,7 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
     expect(suggestedDrivers[0].driverCode).toBe('DRV-OK');
   });
 
-  it('GET /api/v1/admin/orders/:id - returns empty suggestions for terminal/cancelled/already assigned orders', async () => {
+  it('GET /api/v1/staff/orders/:id - returns empty suggestions for terminal/cancelled/already assigned orders', async () => {
     // 1. Cancelled order
     seedStandardOrder(OrderStatus.CANCELLED);
 
@@ -805,7 +805,7 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
     });
 
     const resCancelled = await request(app)
-      .get(`/api/v1/admin/orders/${orderId}`)
+      .get(`/api/v1/staff/orders/${orderId}`)
       .expect(200);
 
     expect(resCancelled.body.data.order.status).toBe(OrderStatus.CANCELLED);
@@ -857,16 +857,16 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
     });
 
     const resAssigned = await request(app)
-      .get(`/api/v1/admin/orders/${assignedOrderId}`)
+      .get(`/api/v1/staff/orders/${assignedOrderId}`)
       .expect(200);
 
     expect(resAssigned.body.data.suggestedDrivers).toEqual([]);
     expect(resAssigned.body.data.order.trip?.status).toBe('ASSIGNED');
   });
 
-  it('GET /api/v1/admin/orders/:id - returns 400 for invalid UUID param', async () => {
+  it('GET /api/v1/staff/orders/:id - returns 400 for invalid UUID param', async () => {
     const res = await request(app)
-      .get('/api/v1/admin/orders/not-a-valid-uuid')
+      .get('/api/v1/staff/orders/not-a-valid-uuid')
       .expect(400);
 
     expect(res.body.success).toBe(false);
@@ -874,10 +874,10 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
     expect(res.body.error.message).toContain('Request path parameters validation failed');
   });
 
-  it('GET /api/v1/admin/orders/:id - returns 404 for non-existent order UUID', async () => {
+  it('GET /api/v1/staff/orders/:id - returns 404 for non-existent order UUID', async () => {
     const nonExistentId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
-      .get(`/api/v1/admin/orders/${nonExistentId}`)
+      .get(`/api/v1/staff/orders/${nonExistentId}`)
       .expect(404);
 
     expect(res.body.success).toBe(false);
@@ -1009,9 +1009,9 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
     );
   });
 
-  it('POST /api/v1/admin/orders/:id/accept - returns 200 with ACCEPTED status, OTP, and fare details (happy path)', async () => {
+  it('POST /api/v1/staff/orders/:id/accept - returns 200 with ACCEPTED status, OTP, and fare details (happy path)', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${receivedOrderId}/accept`)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/accept`)
       .send({
         amount: 3200.5,
         note: 'Special corporate agreed rate',
@@ -1031,9 +1031,9 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
     expect(data.fareAdjustmentNote).toBe('Special corporate agreed rate');
   });
 
-  it('POST /api/v1/admin/orders/:id/accept - returns 400 validation error when amount is missing', async () => {
+  it('POST /api/v1/staff/orders/:id/accept - returns 400 validation error when amount is missing', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${receivedOrderId}/accept`)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/accept`)
       .send({
         note: 'Missing amount',
       })
@@ -1044,9 +1044,9 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
     expect(res.body.error.details).toBeDefined();
   });
 
-  it('POST /api/v1/admin/orders/:id/accept - returns 400 validation error when amount is below 100', async () => {
+  it('POST /api/v1/staff/orders/:id/accept - returns 400 validation error when amount is below 100', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${receivedOrderId}/accept`)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/accept`)
       .send({
         amount: 99.99,
       })
@@ -1056,9 +1056,9 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/v1/admin/orders/:id/accept - returns 400 validation error when amount exceeds 1,000,000', async () => {
+  it('POST /api/v1/staff/orders/:id/accept - returns 400 validation error when amount exceeds 1,000,000', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${receivedOrderId}/accept`)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/accept`)
       .send({
         amount: 1000000.01,
       })
@@ -1068,9 +1068,9 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/v1/admin/orders/:id/accept - returns 400 validation error on unexpected extra fields (strict schema)', async () => {
+  it('POST /api/v1/staff/orders/:id/accept - returns 400 validation error on unexpected extra fields (strict schema)', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${receivedOrderId}/accept`)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/accept`)
       .send({
         amount: 2500.0,
         extraUnexpectedKey: 'not_allowed',
@@ -1081,9 +1081,9 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/v1/admin/orders/:id/accept - returns 400 when order is already accepted', async () => {
+  it('POST /api/v1/staff/orders/:id/accept - returns 400 when order is already accepted', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${acceptedOrderId}/accept`)
+      .post(`/api/v1/staff/orders/${acceptedOrderId}/accept`)
       .send({
         amount: 2500.0,
       })
@@ -1094,9 +1094,9 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
     expect(res.body.error.message).toContain('Order is already accepted');
   });
 
-  it('POST /api/v1/admin/orders/:id/accept - returns 400 when order is cancelled or in invalid status', async () => {
+  it('POST /api/v1/staff/orders/:id/accept - returns 400 when order is cancelled or in invalid status', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${cancelledOrderId}/accept`)
+      .post(`/api/v1/staff/orders/${cancelledOrderId}/accept`)
       .send({
         amount: 2500.0,
       })
@@ -1107,9 +1107,9 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
     expect(res.body.error.message).toContain('Order cannot be accepted in its current state');
   });
 
-  it('POST /api/v1/admin/orders/:id/accept - returns 400 when id param is not a valid UUID', async () => {
+  it('POST /api/v1/staff/orders/:id/accept - returns 400 when id param is not a valid UUID', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/orders/not-a-valid-uuid/accept')
+      .post('/api/v1/staff/orders/not-a-valid-uuid/accept')
       .send({
         amount: 2500.0,
       })
@@ -1119,10 +1119,10 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/v1/admin/orders/:id/accept - returns 404 when order UUID does not exist', async () => {
+  it('POST /api/v1/staff/orders/:id/accept - returns 404 when order UUID does not exist', async () => {
     const nonExistentId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${nonExistentId}/accept`)
+      .post(`/api/v1/staff/orders/${nonExistentId}/accept`)
       .send({
         amount: 2500.0,
       })
@@ -1336,10 +1336,10 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
     repo.assignTrip(dispatchedOrderId, 'ASSIGNED');
   });
 
-  it('POST /api/v1/admin/orders/:id/reject - returns 200 with REJECTED status, reason, and emailDispatched=true (happy path)', async () => {
+  it('POST /api/v1/staff/orders/:id/reject - returns 200 with REJECTED status, reason, and emailDispatched=true (happy path)', async () => {
     const reason = 'Vehicle type unavailable in required district for scheduled window';
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${receivedOrderId}/reject`)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/reject`)
       .send({ reason })
       .expect(200);
 
@@ -1364,9 +1364,9 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
     });
   });
 
-  it('POST /api/v1/admin/orders/:id/reject - returns 400 validation error when reason is missing', async () => {
+  it('POST /api/v1/staff/orders/:id/reject - returns 400 validation error when reason is missing', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${receivedOrderId}/reject`)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/reject`)
       .send({})
       .expect(400);
 
@@ -1375,9 +1375,9 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
     expect(res.body.error.details).toBeDefined();
   });
 
-  it('POST /api/v1/admin/orders/:id/reject - returns 400 validation error when reason is shorter than 10 characters', async () => {
+  it('POST /api/v1/staff/orders/:id/reject - returns 400 validation error when reason is shorter than 10 characters', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${receivedOrderId}/reject`)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/reject`)
       .send({ reason: 'Too short' })
       .expect(400);
 
@@ -1385,9 +1385,9 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/v1/admin/orders/:id/reject - accepts letters, numbers, and single spaces in the reason', async () => {
+  it('POST /api/v1/staff/orders/:id/reject - accepts letters, numbers, and single spaces in the reason', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${receivedOrderId}/reject`)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/reject`)
       .send({ reason: 'Vehicle 24 unavailable in Zone 7' })
       .expect(200);
 
@@ -1399,9 +1399,9 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
     'Vehicle  24 unavailable',
     ' Vehicle 24 unavailable',
     'Vehicle 24 unavailable ',
-  ])('POST /api/v1/admin/orders/:id/reject - rejects invalid reason format: %s', async (reason) => {
+  ])('POST /api/v1/staff/orders/:id/reject - rejects invalid reason format: %s', async (reason) => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${receivedOrderId}/reject`)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/reject`)
       .send({ reason })
       .expect(400);
 
@@ -1409,9 +1409,9 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/v1/admin/orders/:id/reject - returns 400 validation error on unexpected extra fields (strict schema)', async () => {
+  it('POST /api/v1/staff/orders/:id/reject - returns 400 validation error on unexpected extra fields (strict schema)', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${receivedOrderId}/reject`)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/reject`)
       .send({
         reason: 'Valid rejection reason here that meets min length',
         unknownField: 'disallowed',
@@ -1422,9 +1422,9 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/v1/admin/orders/:id/reject - returns 400 when order is already rejected', async () => {
+  it('POST /api/v1/staff/orders/:id/reject - returns 400 when order is already rejected', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${rejectedOrderId}/reject`)
+      .post(`/api/v1/staff/orders/${rejectedOrderId}/reject`)
       .send({ reason: 'Another rejection attempt with valid length' })
       .expect(400);
 
@@ -1433,9 +1433,9 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
     expect(res.body.error.message).toContain('Order is already rejected');
   });
 
-  it('POST /api/v1/admin/orders/:id/reject - returns 400 when order is already accepted', async () => {
+  it('POST /api/v1/staff/orders/:id/reject - returns 400 when order is already accepted', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${acceptedOrderId}/reject`)
+      .post(`/api/v1/staff/orders/${acceptedOrderId}/reject`)
       .send({ reason: 'Attempting to reject an accepted order' })
       .expect(400);
 
@@ -1446,9 +1446,9 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
     );
   });
 
-  it('POST /api/v1/admin/orders/:id/reject - returns 400 when order has an active trip', async () => {
+  it('POST /api/v1/staff/orders/:id/reject - returns 400 when order has an active trip', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${dispatchedOrderId}/reject`)
+      .post(`/api/v1/staff/orders/${dispatchedOrderId}/reject`)
       .send({ reason: 'Attempting to reject order with active trip' })
       .expect(400);
 
@@ -1459,9 +1459,9 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
     );
   });
 
-  it('POST /api/v1/admin/orders/:id/reject - returns 400 when order is in cancelled state', async () => {
+  it('POST /api/v1/staff/orders/:id/reject - returns 400 when order is in cancelled state', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${cancelledOrderId}/reject`)
+      .post(`/api/v1/staff/orders/${cancelledOrderId}/reject`)
       .send({ reason: 'Attempting to reject cancelled order' })
       .expect(400);
 
@@ -1470,9 +1470,9 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
     expect(res.body.error.message).toContain('Order cannot be rejected in its current state');
   });
 
-  it('POST /api/v1/admin/orders/:id/reject - returns 400 when id param is not a valid UUID', async () => {
+  it('POST /api/v1/staff/orders/:id/reject - returns 400 when id param is not a valid UUID', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/orders/not-a-valid-uuid/reject')
+      .post('/api/v1/staff/orders/not-a-valid-uuid/reject')
       .send({ reason: 'Rejection reason that is long enough' })
       .expect(400);
 
@@ -1480,10 +1480,10 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/v1/admin/orders/:id/reject - returns 404 when order UUID does not exist', async () => {
+  it('POST /api/v1/staff/orders/:id/reject - returns 404 when order UUID does not exist', async () => {
     const nonExistentId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${nonExistentId}/reject`)
+      .post(`/api/v1/staff/orders/${nonExistentId}/reject`)
       .send({ reason: 'Non existent order rejection reason' })
       .expect(404);
 
@@ -1684,9 +1684,9 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
     );
   });
 
-  it('PATCH /api/v1/admin/orders/:id/fare - returns 200 OK with adjusted fare and audit note (happy path)', async () => {
+  it('PATCH /api/v1/staff/orders/:id/fare - returns 200 OK with adjusted fare and audit note (happy path)', async () => {
     const res = await request(app)
-      .patch(`/api/v1/admin/orders/${acceptedOrderId}/fare`)
+      .patch(`/api/v1/staff/orders/${acceptedOrderId}/fare`)
       .send({
         amount: 3200,
         reason: 'Highway toll detour approved by client',
@@ -1703,9 +1703,9 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
     expect(res.body.data.fareAdjustmentNote).toContain('Fare adjusted from ₹2500 to ₹3200. Reason: Highway toll detour approved by client');
   });
 
-  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 validation error when amount is missing', async () => {
+  it('PATCH /api/v1/staff/orders/:id/fare - returns 400 validation error when amount is missing', async () => {
     const res = await request(app)
-      .patch(`/api/v1/admin/orders/${acceptedOrderId}/fare`)
+      .patch(`/api/v1/staff/orders/${acceptedOrderId}/fare`)
       .send({
         reason: 'Missing amount field in payload',
       })
@@ -1716,9 +1716,9 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
     expect(JSON.stringify(res.body.error.details)).toContain('amount');
   });
 
-  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 validation error when amount < 100', async () => {
+  it('PATCH /api/v1/staff/orders/:id/fare - returns 400 validation error when amount < 100', async () => {
     const res = await request(app)
-      .patch(`/api/v1/admin/orders/${acceptedOrderId}/fare`)
+      .patch(`/api/v1/staff/orders/${acceptedOrderId}/fare`)
       .send({
         amount: 99.99,
         reason: 'Fare below minimum allowable boundary',
@@ -1730,9 +1730,9 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
     expect(JSON.stringify(res.body.error.details)).toContain('amount must be at least 100.00');
   });
 
-  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 validation error when amount > 1,000,000', async () => {
+  it('PATCH /api/v1/staff/orders/:id/fare - returns 400 validation error when amount > 1,000,000', async () => {
     const res = await request(app)
-      .patch(`/api/v1/admin/orders/${acceptedOrderId}/fare`)
+      .patch(`/api/v1/staff/orders/${acceptedOrderId}/fare`)
       .send({
         amount: 1000000.01,
         reason: 'Fare above maximum allowable boundary',
@@ -1744,9 +1744,9 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
     expect(JSON.stringify(res.body.error.details)).toContain('amount must not exceed 1,000,000.00');
   });
 
-  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 validation error when reason is shorter than 10 characters', async () => {
+  it('PATCH /api/v1/staff/orders/:id/fare - returns 400 validation error when reason is shorter than 10 characters', async () => {
     const res = await request(app)
-      .patch(`/api/v1/admin/orders/${acceptedOrderId}/fare`)
+      .patch(`/api/v1/staff/orders/${acceptedOrderId}/fare`)
       .send({
         amount: 2800,
         reason: 'Short',
@@ -1758,9 +1758,9 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
     expect(JSON.stringify(res.body.error.details)).toContain('reason must be at least 10 characters');
   });
 
-  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 validation error when unknown fields are included (.strict())', async () => {
+  it('PATCH /api/v1/staff/orders/:id/fare - returns 400 validation error when unknown fields are included (.strict())', async () => {
     const res = await request(app)
-      .patch(`/api/v1/admin/orders/${acceptedOrderId}/fare`)
+      .patch(`/api/v1/staff/orders/${acceptedOrderId}/fare`)
       .send({
         amount: 2800,
         reason: 'Valid adjustment reason exceeding min length',
@@ -1772,9 +1772,9 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 when order is in RECEIVED status', async () => {
+  it('PATCH /api/v1/staff/orders/:id/fare - returns 400 when order is in RECEIVED status', async () => {
     const res = await request(app)
-      .patch(`/api/v1/admin/orders/${receivedOrderId}/fare`)
+      .patch(`/api/v1/staff/orders/${receivedOrderId}/fare`)
       .send({
         amount: 3000,
         reason: 'Attempting to adjust fare on unaccepted order',
@@ -1786,9 +1786,9 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
     expect(res.body.error.message).toContain('Received orders must be accepted before adjusting fare; use accept endpoint instead');
   });
 
-  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 when order is in DRAFT status', async () => {
+  it('PATCH /api/v1/staff/orders/:id/fare - returns 400 when order is in DRAFT status', async () => {
     const res = await request(app)
-      .patch(`/api/v1/admin/orders/${draftOrderId}/fare`)
+      .patch(`/api/v1/staff/orders/${draftOrderId}/fare`)
       .send({
         amount: 3000,
         reason: 'Attempting to adjust fare on draft order',
@@ -1800,9 +1800,9 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
     expect(res.body.error.message).toContain('Draft orders do not have an accepted commercial fare');
   });
 
-  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 when order is in CANCELLED status', async () => {
+  it('PATCH /api/v1/staff/orders/:id/fare - returns 400 when order is in CANCELLED status', async () => {
     const res = await request(app)
-      .patch(`/api/v1/admin/orders/${cancelledOrderId}/fare`)
+      .patch(`/api/v1/staff/orders/${cancelledOrderId}/fare`)
       .send({
         amount: 3000,
         reason: 'Attempting to adjust fare on cancelled order',
@@ -1814,9 +1814,9 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
     expect(res.body.error.message).toContain('Cancelled or rejected orders cannot have their fare adjusted');
   });
 
-  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 when order is in REJECTED status', async () => {
+  it('PATCH /api/v1/staff/orders/:id/fare - returns 400 when order is in REJECTED status', async () => {
     const res = await request(app)
-      .patch(`/api/v1/admin/orders/${rejectedOrderId}/fare`)
+      .patch(`/api/v1/staff/orders/${rejectedOrderId}/fare`)
       .send({
         amount: 3000,
         reason: 'Attempting to adjust fare on rejected order',
@@ -1828,9 +1828,9 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
     expect(res.body.error.message).toContain('Cancelled or rejected orders cannot have their fare adjusted');
   });
 
-  it('PATCH /api/v1/admin/orders/:id/fare - returns 400 when id param is not a valid UUID', async () => {
+  it('PATCH /api/v1/staff/orders/:id/fare - returns 400 when id param is not a valid UUID', async () => {
     const res = await request(app)
-      .patch('/api/v1/admin/orders/not-a-valid-uuid/fare')
+      .patch('/api/v1/staff/orders/not-a-valid-uuid/fare')
       .send({
         amount: 3000,
         reason: 'Adjustment reason exceeding min length',
@@ -1841,10 +1841,10 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('PATCH /api/v1/admin/orders/:id/fare - returns 404 when order UUID does not exist', async () => {
+  it('PATCH /api/v1/staff/orders/:id/fare - returns 404 when order UUID does not exist', async () => {
     const nonExistentId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
-      .patch(`/api/v1/admin/orders/${nonExistentId}/fare`)
+      .patch(`/api/v1/staff/orders/${nonExistentId}/fare`)
       .send({
         amount: 3000,
         reason: 'Adjustment reason exceeding min length',
@@ -2027,9 +2027,9 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     });
   });
 
-  it('POST /api/v1/admin/orders/:id/dispatch - successfully assigns driver and initializes trip with 201 Created', async () => {
+  it('POST /api/v1/staff/orders/:id/dispatch - successfully assigns driver and initializes trip with 201 Created', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .post(`/api/v1/staff/orders/${acceptedOrderId}/dispatch`)
       .send({
         driverId: activeDriverId,
       })
@@ -2055,10 +2055,10 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(trip.dropOtp).toMatch(/^\d{6}$/);
   });
 
-  it('POST /api/v1/admin/orders/:id/dispatch - supports explicit scheduledAt override', async () => {
+  it('POST /api/v1/staff/orders/:id/dispatch - supports explicit scheduledAt override', async () => {
     const newScheduledAt = '2026-10-26T15:00:00.000Z';
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .post(`/api/v1/staff/orders/${acceptedOrderId}/dispatch`)
       .send({
         driverId: activeDriverId,
         scheduledAt: newScheduledAt,
@@ -2069,9 +2069,9 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(res.body.data.trip.scheduledAt).toBe(new Date(newScheduledAt).toISOString());
   });
 
-  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when driverId is missing', async () => {
+  it('POST /api/v1/staff/orders/:id/dispatch - returns 400 when driverId is missing', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .post(`/api/v1/staff/orders/${acceptedOrderId}/dispatch`)
       .send({})
       .expect(400);
 
@@ -2079,9 +2079,9 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when driverId is not a valid UUID', async () => {
+  it('POST /api/v1/staff/orders/:id/dispatch - returns 400 when driverId is not a valid UUID', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .post(`/api/v1/staff/orders/${acceptedOrderId}/dispatch`)
       .send({ driverId: 'invalid-uuid-123' })
       .expect(400);
 
@@ -2089,9 +2089,9 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 on unexpected/unknown properties (.strict())', async () => {
+  it('POST /api/v1/staff/orders/:id/dispatch - returns 400 on unexpected/unknown properties (.strict())', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .post(`/api/v1/staff/orders/${acceptedOrderId}/dispatch`)
       .send({
         driverId: activeDriverId,
         unrecognizedParam: 'malicious-data',
@@ -2102,9 +2102,9 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when order is in RECEIVED status', async () => {
+  it('POST /api/v1/staff/orders/:id/dispatch - returns 400 when order is in RECEIVED status', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${receivedOrderId}/dispatch`)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/dispatch`)
       .send({ driverId: activeDriverId })
       .expect(400);
 
@@ -2113,9 +2113,9 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(res.body.error.message).toContain('Order must be accepted before dispatching; accept order first');
   });
 
-  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when order is in CANCELLED status', async () => {
+  it('POST /api/v1/staff/orders/:id/dispatch - returns 400 when order is in CANCELLED status', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${cancelledOrderId}/dispatch`)
+      .post(`/api/v1/staff/orders/${cancelledOrderId}/dispatch`)
       .send({ driverId: activeDriverId })
       .expect(400);
 
@@ -2124,9 +2124,9 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(res.body.error.message).toContain('Order cannot be dispatched in its current state');
   });
 
-  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when driver is marked unavailable on scheduled date', async () => {
+  it('POST /api/v1/staff/orders/:id/dispatch - returns 400 when driver is marked unavailable on scheduled date', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .post(`/api/v1/staff/orders/${acceptedOrderId}/dispatch`)
       .send({ driverId: unavailableDriverId })
       .expect(400);
 
@@ -2135,9 +2135,9 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(res.body.error.message).toContain('Driver is marked unavailable on the scheduled date');
   });
 
-  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when driver has a conflicting trip within 3 hours', async () => {
+  it('POST /api/v1/staff/orders/:id/dispatch - returns 400 when driver has a conflicting trip within 3 hours', async () => {
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${acceptedOrderId}/dispatch`)
+      .post(`/api/v1/staff/orders/${acceptedOrderId}/dispatch`)
       .send({ driverId: conflictingDriverId })
       .expect(400);
 
@@ -2146,9 +2146,9 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(res.body.error.message).toContain('Driver has a conflicting scheduled trip within the 3-hour window');
   });
 
-  it('POST /api/v1/admin/orders/:id/dispatch - returns 400 when order id param is not a valid UUID', async () => {
+  it('POST /api/v1/staff/orders/:id/dispatch - returns 400 when order id param is not a valid UUID', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/orders/not-a-valid-uuid/dispatch')
+      .post('/api/v1/staff/orders/not-a-valid-uuid/dispatch')
       .send({ driverId: activeDriverId })
       .expect(400);
 
@@ -2156,10 +2156,10 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/v1/admin/orders/:id/dispatch - returns 404 when order does not exist', async () => {
+  it('POST /api/v1/staff/orders/:id/dispatch - returns 404 when order does not exist', async () => {
     const nonExistentId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
-      .post(`/api/v1/admin/orders/${nonExistentId}/dispatch`)
+      .post(`/api/v1/staff/orders/${nonExistentId}/dispatch`)
       .send({ driverId: activeDriverId })
       .expect(404);
 

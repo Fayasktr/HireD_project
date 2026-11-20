@@ -5,7 +5,7 @@ import { createAdminDriversModule } from '../../src/modules/admin-drivers/index.
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
 import { DriverStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 
-describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', () => {
+describe('Admin Drivers Routes Integration Tests (POST /api/v1/staff/drivers)', () => {
   let repository: InMemoryAdminDriversRepository;
   let app: ReturnType<typeof createApp>;
 
@@ -23,7 +23,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send(payload)
         .expect(201);
 
@@ -63,7 +63,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send(payload)
         .expect(201);
 
@@ -91,7 +91,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send(payload)
         .expect(401);
 
@@ -107,7 +107,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send(payload)
         .expect(400);
 
@@ -122,7 +122,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send(payload)
         .expect(400);
 
@@ -138,7 +138,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send(payload)
         .expect(400);
 
@@ -155,7 +155,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send(payload)
         .expect(400);
 
@@ -173,7 +173,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send(payload)
         .expect(400);
 
@@ -186,7 +186,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
     it('should return 409 DUPLICATE_ENTITY when phone already exists', async () => {
       // First registration succeeds
       await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Original Driver',
           phone: '+919876543210',
@@ -195,7 +195,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
 
       // Duplicate registration attempt
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Duplicate Driver',
           phone: '+919876543210',
@@ -210,7 +210,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
     it('should return 409 DUPLICATE_ENTITY when email already exists', async () => {
       // First registration succeeds
       await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'First Driver',
           phone: '+919876543210',
@@ -220,7 +220,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
 
       // Duplicate email with different phone
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Second Driver',
           phone: '+919123456789',
@@ -234,10 +234,10 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
     });
   });
 
-  describe('GET /api/v1/admin/drivers/:id/availability', () => {
+  describe('GET /api/v1/staff/drivers/:id/availability', () => {
     it('should return 200 with unavailable dates and trip assigned dates for valid driver', async () => {
       const regRes = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Kiran Menon',
           phone: '+919876500000',
@@ -248,7 +248,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
       repository.seedDriverAvailability(driverId, ['2026-11-05', '2026-11-06']);
 
       const res = await request(app)
-        .get(`/api/v1/admin/drivers/${driverId}/availability`)
+        .get(`/api/v1/staff/drivers/${driverId}/availability`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -262,7 +262,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
     it('should return 404 NOT_FOUND when driver does not exist', async () => {
       const nonExistentId = '00000000-0000-0000-0000-000000000000';
       const res = await request(app)
-        .get(`/api/v1/admin/drivers/${nonExistentId}/availability`)
+        .get(`/api/v1/staff/drivers/${nonExistentId}/availability`)
         .expect(404);
 
       expect(res.body.success).toBe(false);
@@ -271,7 +271,7 @@ describe('Admin Drivers Routes Integration Tests (POST /api/v1/admin/drivers)', 
 
     it('should return 400 VALIDATION_ERROR when driver id is not a valid UUID', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/drivers/not-a-valid-uuid/availability')
+        .get('/api/v1/staff/drivers/not-a-valid-uuid/availability')
         .expect(400);
 
       expect(res.body.success).toBe(false);

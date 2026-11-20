@@ -40,23 +40,23 @@ describe('Companies API Routes Integration Tests', () => {
     const protectedApp = createApp({ customAdminCompanyModule: protectedModule });
     const companyId = '00000000-0000-0000-0000-000000000000';
 
-    await request(protectedApp).get('/api/v1/admin/companies').expect(401);
-    await request(protectedApp).post('/api/v1/admin/companies').send(validPayload).expect(401);
-    await request(protectedApp).get(`/api/v1/admin/companies/${companyId}`).expect(401);
-    await request(protectedApp).patch(`/api/v1/admin/companies/${companyId}`).send({}).expect(401);
+    await request(protectedApp).get('/api/v1/staff/companies').expect(401);
+    await request(protectedApp).post('/api/v1/staff/companies').send(validPayload).expect(401);
+    await request(protectedApp).get(`/api/v1/staff/companies/${companyId}`).expect(401);
+    await request(protectedApp).patch(`/api/v1/staff/companies/${companyId}`).send({}).expect(401);
     await request(protectedApp)
-      .patch(`/api/v1/admin/companies/${companyId}/status`)
+      .patch(`/api/v1/staff/companies/${companyId}/status`)
       .send({})
       .expect(401);
     await request(protectedApp)
-      .patch(`/api/v1/admin/companies/${companyId}/splits`)
+      .patch(`/api/v1/staff/companies/${companyId}/splits`)
       .send({})
       .expect(401);
   });
 
-  it('POST /api/v1/admin/companies - registers new company, enforces isActive=false, returns standard envelope', async () => {
+  it('POST /api/v1/staff/companies - registers new company, enforces isActive=false, returns standard envelope', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send(validPayload)
       .expect(201);
 
@@ -72,9 +72,9 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.data.generatedPassword).toMatch(/^ApexLogisticsKerala@[1-9]\d{3}$/);
     expect(res.body.meta).toBeDefined();
 
-    // Verify GET /api/v1/admin/companies/:id
+    // Verify GET /api/v1/staff/companies/:id
     const getRes = await request(app)
-      .get(`/api/v1/admin/companies/${res.body.data.company.id}`)
+      .get(`/api/v1/staff/companies/${res.body.data.company.id}`)
       .expect(200);
 
     expect(getRes.body.success).toBe(true);
@@ -82,9 +82,9 @@ describe('Companies API Routes Integration Tests', () => {
     expect(getRes.body.data.company.isActive).toBe(false);
   });
 
-  it('POST /api/v1/admin/companies - rejects payload when splits do not sum to 100 with 400 VALIDATION_ERROR', async () => {
+  it('POST /api/v1/staff/companies - rejects payload when splits do not sum to 100 with 400 VALIDATION_ERROR', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send({
         ...validPayload,
         contactEmail: `mismatch.${Date.now()}@test.com`,
@@ -105,14 +105,14 @@ describe('Companies API Routes Integration Tests', () => {
     );
   });
 
-  it('POST /api/v1/admin/companies - rejects duplicate company email with 409 conflict', async () => {
+  it('POST /api/v1/staff/companies - rejects duplicate company email with 409 conflict', async () => {
     const duplicatePayload = {
       ...validPayload,
       contactEmail: testEmail, // same as first test
     };
 
     const res = await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send(duplicatePayload)
       .expect(409);
 
@@ -121,9 +121,9 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.error.message).toBe('A company with this email address already exists.');
   });
 
-  it('POST /api/v1/admin/companies - rejects duplicate company phone with 409 conflict', async () => {
+  it('POST /api/v1/staff/companies - rejects duplicate company phone with 409 conflict', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send({
         ...validPayload,
         companyName: 'Duplicate Phone Logistics',
@@ -136,9 +136,9 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.error.message).toBe('A company with this phone number already exists.');
   });
 
-  it('POST /api/v1/admin/companies - traps bot filling honeypot field with 401', async () => {
+  it('POST /api/v1/staff/companies - traps bot filling honeypot field with 401', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send({
         ...validPayload,
         contactEmail: `bot.${Date.now()}@test.com`,
@@ -150,28 +150,28 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
   });
 
-  it('GET /api/v1/admin/companies/:id - returns 404 for non-existent UUID', async () => {
+  it('GET /api/v1/staff/companies/:id - returns 404 for non-existent UUID', async () => {
     const fakeId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
-      .get(`/api/v1/admin/companies/${fakeId}`)
+      .get(`/api/v1/staff/companies/${fakeId}`)
       .expect(404);
 
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('NOT_FOUND');
   });
 
-  it('GET /api/v1/admin/companies/:id - returns 400 for non-UUID param', async () => {
+  it('GET /api/v1/staff/companies/:id - returns 400 for non-UUID param', async () => {
     const res = await request(app)
-      .get('/api/v1/admin/companies/invalid-uuid-format')
+      .get('/api/v1/staff/companies/invalid-uuid-format')
       .expect(400);
 
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('GET /api/v1/admin/companies - retrieves paginated companies list with metadata', async () => {
+  it('GET /api/v1/staff/companies - retrieves paginated companies list with metadata', async () => {
     const res = await request(app)
-      .get('/api/v1/admin/companies?page=1&limit=5')
+      .get('/api/v1/staff/companies?page=1&limit=5')
       .expect(200);
 
     expect(res.body.success).toBe(true);
@@ -184,19 +184,19 @@ describe('Companies API Routes Integration Tests', () => {
     expect(typeof res.body.data.pagination.totalPages).toBe('number');
   });
 
-  it('GET /api/v1/admin/companies - supports filtering by isActive and search query', async () => {
+  it('GET /api/v1/staff/companies - supports filtering by isActive and search query', async () => {
     const res = await request(app)
-      .get('/api/v1/admin/companies?isActive=false&search=Apex')
+      .get('/api/v1/staff/companies?isActive=false&search=Apex')
       .expect(200);
 
     expect(res.body.success).toBe(true);
     expect(Array.isArray(res.body.data.items)).toBe(true);
   });
 
-  it('PATCH /api/v1/admin/companies/:id/status (US-014) - activates company and logs status transition', async () => {
+  it('PATCH /api/v1/staff/companies/:id/status (US-014) - activates company and logs status transition', async () => {
     // 1. Create a company first
     const createRes = await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send({
         ...validPayload,
         companyName: 'Status Transition Fleet',
@@ -210,7 +210,7 @@ describe('Companies API Routes Integration Tests', () => {
 
     // 2. Activate company
     const activateRes = await request(app)
-      .patch(`/api/v1/admin/companies/${companyId}/status`)
+      .patch(`/api/v1/staff/companies/${companyId}/status`)
       .send({
         isActive: true,
         reason: 'Enterprise contract signed and verified',
@@ -223,7 +223,7 @@ describe('Companies API Routes Integration Tests', () => {
 
     // 3. Deactivate company
     const deactivateRes = await request(app)
-      .patch(`/api/v1/admin/companies/${companyId}/status`)
+      .patch(`/api/v1/staff/companies/${companyId}/status`)
       .send({
         isActive: false,
         reason: 'Audit pending',
@@ -233,10 +233,10 @@ describe('Companies API Routes Integration Tests', () => {
     expect(deactivateRes.body.data.company.isActive).toBe(false);
   });
 
-  it('PATCH /api/v1/admin/companies/:id/status - rejects request missing isActive or extra fields', async () => {
+  it('PATCH /api/v1/staff/companies/:id/status - rejects request missing isActive or extra fields', async () => {
     const fakeId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
-      .patch(`/api/v1/admin/companies/${fakeId}/status`)
+      .patch(`/api/v1/staff/companies/${fakeId}/status`)
       .send({ unexpectedField: 123 })
       .expect(400);
 
@@ -244,10 +244,10 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('PATCH /api/v1/admin/companies/:id (US-013) - updates company details', async () => {
+  it('PATCH /api/v1/staff/companies/:id (US-013) - updates company details', async () => {
     const timestamp = Date.now();
     const createRes = await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send({
         ...validPayload,
         companyName: `Details Fleet Original ${timestamp}`,
@@ -260,7 +260,7 @@ describe('Companies API Routes Integration Tests', () => {
     const updatedName = `Details Fleet Updated ${timestamp}`;
 
     const patchRes = await request(app)
-      .patch(`/api/v1/admin/companies/${companyId}`)
+      .patch(`/api/v1/staff/companies/${companyId}`)
       .send({
         companyName: updatedName,
         contactPerson: 'Arun Varma',
@@ -278,10 +278,10 @@ describe('Companies API Routes Integration Tests', () => {
     expect(patchRes.body.data.company.notes).toBe('Priority vendor account');
   });
 
-  it('PATCH /api/v1/admin/companies/:id - rejects empty payload with 400 VALIDATION_ERROR', async () => {
+  it('PATCH /api/v1/staff/companies/:id - rejects empty payload with 400 VALIDATION_ERROR', async () => {
     const fakeId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
-      .patch(`/api/v1/admin/companies/${fakeId}`)
+      .patch(`/api/v1/staff/companies/${fakeId}`)
       .send({})
       .expect(400);
 
@@ -289,9 +289,9 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('PATCH /api/v1/admin/companies/:id/splits (US-016 / US-ADM-12) - updates splits summing to 100', async () => {
+  it('PATCH /api/v1/staff/companies/:id/splits (US-016 / US-ADM-12) - updates splits summing to 100', async () => {
     const createRes = await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send({
         ...validPayload,
         companyName: 'Splits Partner Co',
@@ -303,7 +303,7 @@ describe('Companies API Routes Integration Tests', () => {
     const companyId = createRes.body.data.company.id;
 
     const patchRes = await request(app)
-      .patch(`/api/v1/admin/companies/${companyId}/splits`)
+      .patch(`/api/v1/staff/companies/${companyId}/splits`)
       .send({
         driverSplitPercent: 85,
         companySplitPercent: 15,
@@ -315,10 +315,10 @@ describe('Companies API Routes Integration Tests', () => {
     expect(patchRes.body.data.company.companySplitPercent).toBe(15);
   });
 
-  it('PATCH /api/v1/admin/companies/:id/splits - rejects splits not summing to 100 with 400 VALIDATION_ERROR', async () => {
+  it('PATCH /api/v1/staff/companies/:id/splits - rejects splits not summing to 100 with 400 VALIDATION_ERROR', async () => {
     const fakeId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
-      .patch(`/api/v1/admin/companies/${fakeId}/splits`)
+      .patch(`/api/v1/staff/companies/${fakeId}/splits`)
       .send({
         driverSplitPercent: 50,
         companySplitPercent: 40,
@@ -329,10 +329,10 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('PATCH /api/v1/admin/companies/:id/status - rejects invalid non-boolean isActive type with 400 VALIDATION_ERROR', async () => {
+  it('PATCH /api/v1/staff/companies/:id/status - rejects invalid non-boolean isActive type with 400 VALIDATION_ERROR', async () => {
     const fakeId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
-      .patch(`/api/v1/admin/companies/${fakeId}/status`)
+      .patch(`/api/v1/staff/companies/${fakeId}/status`)
       .send({ isActive: 'invalid-boolean-string' })
       .expect(400);
 
@@ -340,10 +340,10 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('PATCH /api/v1/admin/companies/:id/status - returns 404 NOT_FOUND for non-existent UUID', async () => {
+  it('PATCH /api/v1/staff/companies/:id/status - returns 404 NOT_FOUND for non-existent UUID', async () => {
     const fakeId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
-      .patch(`/api/v1/admin/companies/${fakeId}/status`)
+      .patch(`/api/v1/staff/companies/${fakeId}/status`)
       .send({ isActive: true })
       .expect(404);
 
@@ -351,9 +351,9 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.error.code).toBe('NOT_FOUND');
   });
 
-  it('PATCH /api/v1/admin/companies/:id - supports partial update of a single field (notes)', async () => {
+  it('PATCH /api/v1/staff/companies/:id - supports partial update of a single field (notes)', async () => {
     const createRes = await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send({
         ...validPayload,
         companyName: `Partial Update Fleet ${Date.now()}`,
@@ -366,7 +366,7 @@ describe('Companies API Routes Integration Tests', () => {
     const originalName = createRes.body.data.company.companyName;
 
     const res = await request(app)
-      .patch(`/api/v1/admin/companies/${companyId}`)
+      .patch(`/api/v1/staff/companies/${companyId}`)
       .send({ notes: 'Updated notes only via partial update' })
       .expect(200);
 
@@ -375,14 +375,14 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.data.company.companyName).toBe(originalName);
   });
 
-  it('PATCH /api/v1/admin/companies/:id - rejects duplicate companyName with 409 conflict', async () => {
+  it('PATCH /api/v1/staff/companies/:id - rejects duplicate companyName with 409 conflict', async () => {
     const timestamp = Date.now();
     const company1Name = `Unique Company One ${timestamp}`;
     const company2Name = `Unique Company Two ${timestamp}`;
 
     // Create Company 1
     await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send({
         ...validPayload,
         companyName: company1Name,
@@ -393,7 +393,7 @@ describe('Companies API Routes Integration Tests', () => {
 
     // Create Company 2
     const res2 = await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send({
         ...validPayload,
         companyName: company2Name,
@@ -406,7 +406,7 @@ describe('Companies API Routes Integration Tests', () => {
 
     // Attempt to rename Company 2 to Company 1's name -> should trigger 409
     const conflictRes = await request(app)
-      .patch(`/api/v1/admin/companies/${company2Id}`)
+      .patch(`/api/v1/staff/companies/${company2Id}`)
       .send({ companyName: company1Name })
       .expect(409);
 
@@ -415,13 +415,13 @@ describe('Companies API Routes Integration Tests', () => {
   });
 
   // Two Argon2 hashes under parallel vitest forks can exceed the default 15s budget.
-  it('PATCH /api/v1/admin/companies/:id - rejects a phone number already used by another company', async () => {
+  it('PATCH /api/v1/staff/companies/:id - rejects a phone number already used by another company', async () => {
     const timestamp = Date.now();
     const firstPhone = `+919447${String(timestamp).slice(-6)}`;
     const secondPhone = `+919448${String(timestamp).slice(-6)}`;
 
     await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send({
         ...validPayload,
         companyName: `Phone Owner ${timestamp}`,
@@ -431,7 +431,7 @@ describe('Companies API Routes Integration Tests', () => {
       .expect(201);
 
     const secondCompany = await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send({
         ...validPayload,
         companyName: `Phone Target ${timestamp}`,
@@ -441,7 +441,7 @@ describe('Companies API Routes Integration Tests', () => {
       .expect(201);
 
     const res = await request(app)
-      .patch(`/api/v1/admin/companies/${secondCompany.body.data.company.id}`)
+      .patch(`/api/v1/staff/companies/${secondCompany.body.data.company.id}`)
       .send({ contactPhone: firstPhone })
       .expect(409);
 
@@ -449,10 +449,10 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.error.message).toBe('A company with this phone number already exists.');
   }, 30000);
 
-  it('PATCH /api/v1/admin/companies/:id - returns 404 NOT_FOUND for non-existent UUID', async () => {
+  it('PATCH /api/v1/staff/companies/:id - returns 404 NOT_FOUND for non-existent UUID', async () => {
     const fakeId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
-      .patch(`/api/v1/admin/companies/${fakeId}`)
+      .patch(`/api/v1/staff/companies/${fakeId}`)
       .send({ companyName: 'Non Existent Brand' })
       .expect(404);
 
@@ -460,10 +460,10 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.error.code).toBe('NOT_FOUND');
   });
 
-  it('PATCH /api/v1/admin/companies/:id/splits - returns 404 NOT_FOUND for non-existent UUID', async () => {
+  it('PATCH /api/v1/staff/companies/:id/splits - returns 404 NOT_FOUND for non-existent UUID', async () => {
     const fakeId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
-      .patch(`/api/v1/admin/companies/${fakeId}/splits`)
+      .patch(`/api/v1/staff/companies/${fakeId}/splits`)
       .send({
         driverSplitPercent: 80,
         companySplitPercent: 20,
@@ -474,9 +474,9 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.error.code).toBe('NOT_FOUND');
   });
 
-  it('PATCH /api/v1/admin/companies/:id/splits - returns 400 VALIDATION_ERROR for invalid UUID route param', async () => {
+  it('PATCH /api/v1/staff/companies/:id/splits - returns 400 VALIDATION_ERROR for invalid UUID route param', async () => {
     const res = await request(app)
-      .patch('/api/v1/admin/companies/invalid-uuid-id/splits')
+      .patch('/api/v1/staff/companies/invalid-uuid-id/splits')
       .send({
         driverSplitPercent: 80,
         companySplitPercent: 20,
@@ -487,16 +487,16 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('GET /api/v1/admin/companies - returns 400 VALIDATION_ERROR for invalid query parameters (e.g. invalid isActive or page=0)', async () => {
+  it('GET /api/v1/staff/companies - returns 400 VALIDATION_ERROR for invalid query parameters (e.g. invalid isActive or page=0)', async () => {
     const invalidQueryRes = await request(app)
-      .get('/api/v1/admin/companies?page=0')
+      .get('/api/v1/staff/companies?page=0')
       .expect(400);
 
     expect(invalidQueryRes.body.success).toBe(false);
     expect(invalidQueryRes.body.error.code).toBe('VALIDATION_ERROR');
 
     const invalidActiveRes = await request(app)
-      .get('/api/v1/admin/companies?isActive=not-a-bool')
+      .get('/api/v1/staff/companies?isActive=not-a-bool')
       .expect(400);
 
     expect(invalidActiveRes.body.success).toBe(false);

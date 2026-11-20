@@ -32,9 +32,9 @@ Clients (such as the Flutter Driver App) can query their persistent inbox, filte
 
 ---
 
-## 2. Authentication & Headers
+## 2. Authentication, RBAC & Tenant Isolation
 
-All endpoints require authentication:
+All endpoints require a valid JWT Bearer token:
 
 ```http
 Authorization: Bearer <ACCESS_TOKEN>
@@ -42,9 +42,17 @@ Content-Type: application/json
 Accept: application/json
 ```
 
-- **Driver App:** Use the Driver Access Token received from `POST /api/v1/driver-auth/login` or token refresh.
-- **Company Portal:** Use the Company Access Token from `POST /api/v1/company/auth/login`.
-- **Admin Panel:** Use the Admin Session Token / Cookie.
+### Role-Based Access Control (RBAC) Matrix
+
+| Route Prefix | Guard Middleware | Allowed Roles | Tenant / Actor Scoping |
+|---|---|---|---|
+| `/api/v1/driver/notifications/*` | `createDriverAccessTokenMiddleware()` | `DRIVER` | Scoped strictly to `res.locals.driverId` from the driver JWT (`where: { id, driverId }`) |
+| `/api/v1/company/notifications/*` | `createCompanyAuthMiddleware()` | `COMPANY` (B2B Partner) | Scoped strictly to `res.locals.companyId` from the company JWT (`where: { id, companyId }`) |
+| `/api/v1/staff/notifications/*` | `authenticateAdmin()` (`authenticateStaff()`) | All 6 internal staff roles (`SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `HR`, `ACCOUNTS`, `LEAD_HEAD`) | Defaults to personal inbox (`res.locals.user.sub`); supports global inspection via `?all=true`, `?driverId=<UUID>`, or `?companyId=<UUID>` |
+
+- **Unauthenticated requests** (missing or invalid JWT) return `401 Unauthorized`.
+- **Unauthorized role requests** (e.g., a token without one of the 6 staff roles calling `/api/v1/staff/notifications/*`) return `403 Forbidden`.
+- **Cross-tenant / cross-actor mutations** (e.g., Driver A or Company A calling `PATCH /:id/read` on another actor's notification) return `404 Not Found` to prevent IDOR enumeration.
 
 ---
 

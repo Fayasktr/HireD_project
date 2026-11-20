@@ -10,6 +10,22 @@ The unified notifications module (`backend/src/modules/notifications/`) manages 
 
 ---
 
+## Role-Based Access Control (RBAC) & Tenant Isolation
+
+Each surface is mounted with its dedicated authentication and RBAC guard in `notification.routes.ts`:
+
+| Surface | Base Path | Middleware Guard | Permitted Roles | Scope Enforcement |
+|---|---|---|---|---|
+| **Driver App** | `/api/v1/driver/notifications` | `createDriverAccessTokenMiddleware()` | `DRIVER` | Scoped to `res.locals.driverId` |
+| **B2B Portal** | `/api/v1/company/notifications` | `createCompanyAuthMiddleware()` | `COMPANY` | Scoped to `res.locals.companyId` |
+| **Staff Panel** | `/api/v1/staff/notifications` | `authenticateAdmin()` (`STAFF_ROLE_GROUPS.ALL`) | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `HR`, `ACCOUNTS`, `LEAD_HEAD` | Scoped to `res.locals.user.sub` by default; global filters via `?all=true`, `?driverId=`, `?companyId=` |
+
+- Unauthenticated calls return `401 Unauthorized`.
+- Calls to `/api/v1/staff/notifications` with a role outside `ALL_STAFF_ROLES` return `403 Forbidden`.
+- Cross-actor `PATCH /:id/read` requests fail closed with `404 Not Found`.
+
+---
+
 ## Module Structure
 
 ```text

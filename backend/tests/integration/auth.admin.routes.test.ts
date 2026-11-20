@@ -65,16 +65,19 @@ class InMemoryAuthTestRepository implements IAuthRepository {
   }
 
   public async create(item: Partial<UserEntity> | CreateUserDto): Promise<UserEntity> {
-    const id = item.id || randomUUID();
+    const partial = item as Partial<UserEntity>;
+    const id = partial.id || randomUUID();
     const user = new UserEntity({
       id,
       email: item.email || 'test@example.com',
       phone: item.phone || null,
-      fullName: item.fullName || (item as any).name || null,
-      name: (item as any).name || item.fullName || null,
+      fullName: partial.fullName || (item as any).name || null,
+      name: (item as any).name || partial.fullName || null,
       passwordHash: item.passwordHash || 'hash',
       role: item.role || UserRole.SUPER_ADMIN,
       status: item.status || UserStatus.ACTIVE,
+      regionIds: partial.regionIds ?? [],
+      canViewPrices: partial.canViewPrices ?? false,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -92,6 +95,8 @@ class InMemoryAuthTestRepository implements IAuthRepository {
       passwordHash: item.passwordHash ?? existing.passwordHash,
       role: item.role ?? existing.role,
       status: item.status ?? existing.status,
+      regionIds: item.regionIds ?? existing.regionIds,
+      canViewPrices: item.canViewPrices ?? existing.canViewPrices,
       createdAt: existing.createdAt,
       updatedAt: new Date(),
     });
@@ -256,7 +261,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     // Verify Set-Cookie header
     const cookies = res.headers['set-cookie'];
     expect(cookies).toBeDefined();
-    const refreshCookie = (cookies as string[]).find((c) => c.startsWith('staff_refresh='));
+    const refreshCookie = (cookies as unknown as string[]).find((c) => c.startsWith('staff_refresh='));
     expect(refreshCookie).toBeDefined();
     expect(refreshCookie).toContain('HttpOnly');
     expect(refreshCookie).toContain('Path=/api/v1/staff/auth');
@@ -279,7 +284,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
       });
-      await repo.create(staffUser);
+      await inMemoryRepo.create(staffUser);
 
       const res = await request(app)
         .post('/api/v1/staff/auth/login')
@@ -306,13 +311,13 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
       .post('/api/v1/staff/auth/login')
       .send({ email: 'ops@hired.com', password: testPassword })
       .expect(200);
-    const loginCookie = (login.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('staff_refresh='));
+    const loginCookie = (login.headers['set-cookie'] as unknown as string[]).find((cookie) => cookie.startsWith('staff_refresh='));
 
     const refresh = await request(app)
       .post('/api/v1/staff/auth/refresh')
       .set('Cookie', loginCookie!.split(';')[0])
       .expect(200);
-    const rotatedCookie = (refresh.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('staff_refresh='));
+    const rotatedCookie = (refresh.headers['set-cookie'] as unknown as string[]).find((cookie) => cookie.startsWith('staff_refresh='));
 
     expect(refresh.body.data.accessToken).toEqual(expect.any(String));
     expect(refresh.body.data).not.toHaveProperty('refreshToken');
@@ -327,7 +332,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
       .post('/api/v1/staff/auth/login')
       .send({ email: 'ops@hired.com', password: testPassword })
       .expect(200);
-    const refreshCookie = (login.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('staff_refresh='));
+    const refreshCookie = (login.headers['set-cookie'] as unknown as string[]).find((cookie) => cookie.startsWith('staff_refresh='));
     const refreshToken = refreshCookie!.split(';')[0].slice('staff_refresh='.length);
 
     const refresh = await request(app)
@@ -364,7 +369,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
       .send({ email: 'ops@hired.com', password: testPassword })
       .expect(200);
 
-    const refreshCookie = (res.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('staff_refresh='));
+    const refreshCookie = (res.headers['set-cookie'] as unknown as string[]).find((cookie) => cookie.startsWith('staff_refresh='));
     expect(refreshCookie).toContain('SameSite=None');
     expect(refreshCookie).toContain('Secure');
   });
@@ -377,7 +382,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
       .send({ email: 'ops@hired.com', password: testPassword })
       .expect(200);
 
-    const refreshCookie = (res.headers['set-cookie'] as string[]).find((cookie) =>
+    const refreshCookie = (res.headers['set-cookie'] as unknown as string[]).find((cookie) =>
       cookie.startsWith('staff_refresh=')
     );
     expect(refreshCookie).toContain('SameSite=None');

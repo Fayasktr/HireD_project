@@ -232,17 +232,17 @@ Base route: `/api/v1/company/notifications`
 
 ---
 
-## 5. Admin Panel Endpoints
+## 5. Staff / Admin Panel Endpoints
 
-Base route: `/api/v1/admin/notifications`
+Base route: `/api/v1/staff/notifications`
 
 | Endpoint | Method | Description |
 |---|---|---|
-| `/` | `GET` | List admin notifications (supports `?all=true`, `?driverId=<UUID>`, `?companyId=<UUID>`) |
-| `/unread` | `GET` | List unread admin notifications |
-| `/read` | `GET` | List read admin notifications |
+| `/` | `GET` | List staff/admin notifications (supports `?all=true`, `?driverId=<UUID>`, `?companyId=<UUID>`) |
+| `/unread` | `GET` | List unread staff/admin notifications |
+| `/read` | `GET` | List read staff/admin notifications |
 | `/:id/read` | `PATCH` | Mark notification as read |
-| `/mark-all-read` | `PATCH` | Mark all unread admin notifications as read |
+| `/mark-all-read` | `PATCH` | Mark all unread staff/admin notifications as read |
 
 ---
 
@@ -251,19 +251,42 @@ Base route: `/api/v1/admin/notifications`
 | Type Code | Target Actor | Description |
 |---|---|---|
 | `TRIP_ASSIGNED` | Driver | A new trip was assigned to the driver by the dispatch desk |
-| `TRIP_REASSIGNED` | Driver | An assigned trip was reassigned to another driver |
+| `TRIP_REASSIGNED` | Driver | An assigned trip was reassigned to this driver |
+| `TRIP_UNASSIGNED` | Driver | A previously assigned trip was reassigned to another driver |
+| `ACCOUNT_ACTIVATED` | Driver | Driver account status transitioned to `ACTIVE` |
+| `ACCOUNT_SUSPENDED` | Driver | Driver account suspended by staff with reason |
 | `DOCUMENT_APPROVED` | Driver | Onboarding or renewal document was approved |
-| `DOCUMENT_REJECTED` | Driver | Document verification failed, resubmission requested |
+| `DOCUMENT_REJECTED` | Driver | Single KYC document verification failed, resubmission requested |
+| `DOCUMENTS_REJECTED` | Driver | Batch onboarding review rejected one or more KYC document slots |
 | `BANK_VERIFIED` | Driver | Bank account details approved by finance desk |
+| `BANK_REJECTED` | Driver | Bank account verification rejected with field reasons |
+| `BANK_DOCUMENT_REJECTED` | Driver | Bank passbook document rejected by reviewer |
 | `PAYOUT_CREDITED` | Driver | Payout or wallet settlement credit completed |
-| `ORDER_ACCEPTED` | Company | Company order was accepted by admin |
+| `ORDER_ACCEPTED` | Company | Company order was accepted by operations desk |
 | `TRIP_STARTED` | Company | Driver reached pickup and started trip |
 | `TRIP_COMPLETED` | Company | Trip delivery confirmed with drop OTP |
-| `SYSTEM_ALERT` | Admin | Emergency, SOS, or critical operational alert |
+| `SYSTEM_ALERT` | Admin / Staff | Emergency, SOS, or critical operational alert |
 
 ---
 
-## 7. Flutter Dart Model & Service Reference
+## 7. Service Wiring, Dependency Injection & Test Isolation
+
+The notifications module (`backend/src/modules/notifications/`) exposes both a production singleton and a zero-IO fallback for deterministic testing:
+
+- **`notificationService` (`NotificationService`)**: Default production service wired with `PrismaDriverDeviceRepository`, `PrismaNotificationRepository`, and Firebase Cloud Messaging (`defaultMessaging`).
+- **`noopNotificationService` (`INotificationService`)**: Pure in-memory no-op implementation backed by `noopDriverDeviceRepository` and `noopNotificationRepository` that never issues PostgreSQL queries or Firebase network calls.
+
+### Cross-Module Consumer Wiring (`AdminDriversService` & `AdminOrdersService`)
+
+Both `AdminDriversService` (`createAdminDriversModule`) and `AdminOrdersService` (`createAdminOrdersModule`) accept an optional `notificationService?: INotificationService`:
+
+1. **Explicit Injection**: When a caller or test passes a custom `INotificationService` (such as a spy/mock in `admin-drivers.notifications.test.ts` or `admin-trips.create.test.ts`), the injected instance is used directly.
+2. **Production Prisma Repository**: When `notificationService` is omitted and the primary domain repository is an instance of `PrismaAdminDriversRepository` or `PrismaAdminOrdersRepository`, the service defaults to `notificationService` (persisting notifications in PostgreSQL and dispatching FCM push messages).
+3. **In-Memory / Non-Prisma Repository Isolation**: When `notificationService` is omitted and the primary repository is an in-memory test double (`InMemoryAdminDriversRepository` or `InMemoryAdminOrdersRepository`), the service defaults to `noopNotificationService`. Similarly, constructing `new NotificationService(mockDeviceRepo, mockMessaging)` with a non-Prisma `IDriverDeviceRepository` defaults to `noopNotificationRepository`. This prevents background notification hooks (`void this.notificationService.sendToDriver(...)`) from inserting synthetic in-memory driver UUIDs into PostgreSQL and violating `notifications_driver_id_fkey`.
+
+---
+
+## 8. Flutter Dart Model & Service Reference
 
 ### Dart Data Model
 

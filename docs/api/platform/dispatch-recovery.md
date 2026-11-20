@@ -13,22 +13,22 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 
 | Method | Path | Summary | Operation ID |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/admin/trips` | List Operational Trips Roster | `N/A` |
-| `GET` | `/api/v1/admin/trips/{id}` | Get Operational Trip Execution Record | `N/A` |
-| `POST` | `/api/v1/admin/trips/{id}/reassign` | Reassign Driver Before Departure | `N/A` |
-| `POST` | `/api/v1/admin/trips/{id}/interrupt` | Mark Ongoing Trip as Interrupted | `N/A` |
-| `POST` | `/api/v1/admin/trips/{id}/fail` | Mark Unrecoverable Trip as Failed | `N/A` |
-| `POST` | `/api/v1/admin/trips/{id}/cancel` | Cancel Active Trip | `N/A` |
-| `POST` | `/api/v1/admin/trips/{id}/recover` | Spawn Replacement Rescue Trip | `N/A` |
-| `GET` | `/api/v1/admin/trips/live` | Live Operational Trips Telemetry Monitor | `N/A` |
-| `GET` | `/api/v1/admin/trips/live/{id}` | Live Driver Coordinate Stream | `N/A` |
-| `PATCH` | `/api/v1/admin/trips/{id}/replace-vehicle` | Substitute Trip Vehicle | `N/A` |
+| `GET` | `/api/v1/staff/trips` | List Operational Trips Roster | `N/A` |
+| `GET` | `/api/v1/staff/trips/{id}` | Get Operational Trip Execution Record | `N/A` |
+| `POST` | `/api/v1/staff/trips/{id}/reassign` | Reassign Driver Before Departure | `N/A` |
+| `POST` | `/api/v1/staff/trips/{id}/interrupt` | Mark Ongoing Trip as Interrupted | `N/A` |
+| `POST` | `/api/v1/staff/trips/{id}/fail` | Mark Unrecoverable Trip as Failed | `N/A` |
+| `POST` | `/api/v1/staff/trips/{id}/cancel` | Cancel Active Trip | `N/A` |
+| `POST` | `/api/v1/staff/trips/{id}/recover` | Spawn Replacement Rescue Trip | `N/A` |
+| `GET` | `/api/v1/staff/trips/live` | Live Operational Trips Telemetry Monitor | `N/A` |
+| `GET` | `/api/v1/staff/trips/live/{id}` | Live Driver Coordinate Stream | `N/A` |
+| `PATCH` | `/api/v1/staff/trips/{id}/replace-vehicle` | Substitute Trip Vehicle | `N/A` |
 
 ---
 
 ## Endpoint Specifications
 
-### GET `/api/v1/admin/trips`
+### GET `/api/v1/staff/trips`
 
 **Operation ID:** `N/A`  
 **Summary:** List Operational Trips Roster  
@@ -60,7 +60,7 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 
 ---
 
-### GET `/api/v1/admin/trips/{id}`
+### GET `/api/v1/staff/trips/{id}`
 
 **Operation ID:** `N/A`  
 **Summary:** Get Operational Trip Execution Record  
@@ -98,7 +98,7 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 
 ---
 
-### POST `/api/v1/admin/trips/{id}/reassign`
+### POST `/api/v1/staff/trips/{id}/reassign`
 
 **Operation ID:** `N/A`  
 **Summary:** Reassign Driver Before Departure  
@@ -136,7 +136,7 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 
 ---
 
-### POST `/api/v1/admin/trips/{id}/interrupt`
+### POST `/api/v1/staff/trips/{id}/interrupt`
 
 **Operation ID:** `N/A`  
 **Summary:** Mark Ongoing Trip as Interrupted  
@@ -174,7 +174,7 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 
 ---
 
-### POST `/api/v1/admin/trips/{id}/fail`
+### POST `/api/v1/staff/trips/{id}/fail`
 
 **Operation ID:** `N/A`  
 **Summary:** Mark Unrecoverable Trip as Failed  
@@ -212,7 +212,7 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 
 ---
 
-### POST `/api/v1/admin/trips/{id}/cancel`
+### POST `/api/v1/staff/trips/{id}/cancel`
 
 **Operation ID:** `N/A`  
 **Summary:** Cancel Active Trip  
@@ -250,7 +250,7 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 
 ---
 
-### POST `/api/v1/admin/trips/{id}/recover`
+### POST `/api/v1/staff/trips/{id}/recover`
 
 **Operation ID:** `N/A`  
 **Summary:** Spawn Replacement Rescue Trip  
@@ -288,7 +288,7 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 
 ---
 
-### GET `/api/v1/admin/trips/live`
+### GET `/api/v1/staff/trips/live`
 
 **Operation ID:** `N/A`  
 **Summary:** Live Operational Trips Telemetry Monitor  
@@ -320,7 +320,7 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 
 ---
 
-### GET `/api/v1/admin/trips/live/{id}`
+### GET `/api/v1/staff/trips/live/{id}`
 
 **Operation ID:** `N/A`  
 **Summary:** Live Driver Coordinate Stream  
@@ -358,7 +358,7 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 
 ---
 
-### PATCH `/api/v1/admin/trips/{id}/replace-vehicle`
+### PATCH `/api/v1/staff/trips/{id}/replace-vehicle`
 
 **Operation ID:** `N/A`  
 **Summary:** Substitute Trip Vehicle  

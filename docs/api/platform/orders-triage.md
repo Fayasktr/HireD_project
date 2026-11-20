@@ -13,26 +13,26 @@ Facilitates order triage inbox processing, algorithmic driver-to-load matching, 
 
 | Method | Path | Summary | Operation ID |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/admin/orders` | Manual Phone / WhatsApp Order Intake | `N/A` |
-| `GET` | `/api/v1/admin/orders/triage` | Central Orders Triage Inbox | `N/A` |
-| `GET` | `/api/v1/admin/orders/analytics` | Get Orders Triage Analytics | `N/A` |
-| `GET` | `/api/v1/admin/orders/{id}` | Inspect Order & Driver Match | `N/A` |
-| `GET` | `/api/v1/admin/orders/{id}/attempts` | Get Order Dispatch Attempts | `N/A` |
-| `POST` | `/api/v1/admin/orders/{id}/accept` | Accept Order, Lock Fare & Generate OTP | `N/A` |
-| `POST` | `/api/v1/admin/orders/{id}/reject` | Reject Order with Reason | `N/A` |
-| `PATCH` | `/api/v1/admin/orders/{id}/fare` | Adjust Pre-Settlement Commercial Fare | `N/A` |
-| `POST` | `/api/v1/admin/orders/{id}/dispatch` | Dispatch Driver to Accepted Order | `N/A` |
-| `POST` | `/api/v1/admin/orders/{id}/otp/regenerate` | Regenerate Compromised Order OTP | `N/A` |
-| `POST` | `/api/v1/admin/orders/{id}/otp/override-lockout` | Emergency Telephone OTP Lockout Override | `N/A` |
-| `POST` | `/api/v1/admin/orders/{id}/payroll-freeze` | Freeze Order Driver Payroll | `N/A` |
-| `POST` | `/api/v1/admin/orders/{id}/split-payout` | Allocate Multi-Driver Recovery Pool | `N/A` |
-| `GET` | `/api/v1/admin/orders/{id}/recovery-tree` | Inspect Order Execution Recovery Tree | `N/A` |
+| `POST` | `/api/v1/staff/orders` | Manual Phone / WhatsApp Order Intake | `N/A` |
+| `GET` | `/api/v1/staff/orders/triage` | Central Orders Triage Inbox | `N/A` |
+| `GET` | `/api/v1/staff/orders/analytics` | Get Orders Triage Analytics | `N/A` |
+| `GET` | `/api/v1/staff/orders/{id}` | Inspect Order & Driver Match | `N/A` |
+| `GET` | `/api/v1/staff/orders/{id}/attempts` | Get Order Dispatch Attempts | `N/A` |
+| `POST` | `/api/v1/staff/orders/{id}/accept` | Accept Order, Lock Fare & Generate OTP | `N/A` |
+| `POST` | `/api/v1/staff/orders/{id}/reject` | Reject Order with Reason | `N/A` |
+| `PATCH` | `/api/v1/staff/orders/{id}/fare` | Adjust Pre-Settlement Commercial Fare | `N/A` |
+| `POST` | `/api/v1/staff/orders/{id}/dispatch` | Dispatch Driver to Accepted Order | `N/A` |
+| `POST` | `/api/v1/staff/orders/{id}/otp/regenerate` | Regenerate Compromised Order OTP | `N/A` |
+| `POST` | `/api/v1/staff/orders/{id}/otp/override-lockout` | Emergency Telephone OTP Lockout Override | `N/A` |
+| `POST` | `/api/v1/staff/orders/{id}/payroll-freeze` | Freeze Order Driver Payroll | `N/A` |
+| `POST` | `/api/v1/staff/orders/{id}/split-payout` | Allocate Multi-Driver Recovery Pool | `N/A` |
+| `GET` | `/api/v1/staff/orders/{id}/recovery-tree` | Inspect Order Execution Recovery Tree | `N/A` |
 
 ---
 
 ## Endpoint Specifications
 
-### POST `/api/v1/admin/orders`
+### POST `/api/v1/staff/orders`
 
 **Operation ID:** `N/A`  
 **Summary:** Manual Phone / WhatsApp Order Intake  
@@ -64,7 +64,7 @@ Facilitates order triage inbox processing, algorithmic driver-to-load matching, 
 
 ---
 
-### GET `/api/v1/admin/orders/triage`
+### GET `/api/v1/staff/orders/triage`
 
 **Operation ID:** `N/A`  
 **Summary:** Central Orders Triage Inbox  
@@ -112,7 +112,7 @@ Facilitates order triage inbox processing, algorithmic driver-to-load matching, 
 
 ---
 
-### GET `/api/v1/admin/orders/analytics`
+### GET `/api/v1/staff/orders/analytics`
 
 **Operation ID:** `N/A`  
 **Summary:** Get Orders Triage Analytics  
@@ -152,7 +152,7 @@ Facilitates order triage inbox processing, algorithmic driver-to-load matching, 
 
 ---
 
-### GET `/api/v1/admin/orders/{id}`
+### GET `/api/v1/staff/orders/{id}`
 
 **Operation ID:** `N/A`  
 **Summary:** Inspect Order & Driver Match  
@@ -190,7 +190,7 @@ Facilitates order triage inbox processing, algorithmic driver-to-load matching, 
 
 ---
 
-### GET `/api/v1/admin/orders/{id}/attempts`
+### GET `/api/v1/staff/orders/{id}/attempts`
 
 **Operation ID:** `N/A`  
 **Summary:** Get Order Dispatch Attempts  
@@ -228,7 +228,7 @@ Facilitates order triage inbox processing, algorithmic driver-to-load matching, 
 
 ---
 
-### POST `/api/v1/admin/orders/{id}/accept`
+### POST `/api/v1/staff/orders/{id}/accept`
 
 **Operation ID:** `N/A`  
 **Summary:** Accept Order, Lock Fare & Generate OTP  
@@ -277,7 +277,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/orders/{id}/reject`
+### POST `/api/v1/staff/orders/{id}/reject`
 
 **Operation ID:** `N/A`  
 **Summary:** Reject Order with Reason  
@@ -315,7 +315,7 @@ Content-Type: `application/json`
 
 ---
 
-### PATCH `/api/v1/admin/orders/{id}/fare`
+### PATCH `/api/v1/staff/orders/{id}/fare`
 
 **Operation ID:** `N/A`  
 **Summary:** Adjust Pre-Settlement Commercial Fare  
@@ -353,7 +353,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/orders/{id}/dispatch`
+### POST `/api/v1/staff/orders/{id}/dispatch`
 
 **Operation ID:** `N/A`  
 **Summary:** Dispatch Driver to Accepted Order  
@@ -402,7 +402,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/orders/{id}/otp/regenerate`
+### POST `/api/v1/staff/orders/{id}/otp/regenerate`
 
 **Operation ID:** `N/A`  
 **Summary:** Regenerate Compromised Order OTP  
@@ -440,7 +440,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/orders/{id}/otp/override-lockout`
+### POST `/api/v1/staff/orders/{id}/otp/override-lockout`
 
 **Operation ID:** `N/A`  
 **Summary:** Emergency Telephone OTP Lockout Override  
@@ -478,7 +478,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/orders/{id}/payroll-freeze`
+### POST `/api/v1/staff/orders/{id}/payroll-freeze`
 
 **Operation ID:** `N/A`  
 **Summary:** Freeze Order Driver Payroll  
@@ -526,7 +526,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/orders/{id}/split-payout`
+### POST `/api/v1/staff/orders/{id}/split-payout`
 
 **Operation ID:** `N/A`  
 **Summary:** Allocate Multi-Driver Recovery Pool  
@@ -564,7 +564,7 @@ Content-Type: `application/json`
 
 ---
 
-### GET `/api/v1/admin/orders/{id}/recovery-tree`
+### GET `/api/v1/staff/orders/{id}/recovery-tree`
 
 **Operation ID:** `N/A`  
 **Summary:** Inspect Order Execution Recovery Tree  

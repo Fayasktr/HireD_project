@@ -4,6 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/online_status_switch.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 /// Avatar + greeting + Online / Offline presence switch (Trips home header).
 class TripsHomeHeader extends StatelessWidget {
@@ -13,15 +14,20 @@ class TripsHomeHeader extends StatelessWidget {
     required this.isOnline,
     required this.onOnlineChanged,
     this.onlineToggleEnabled = true,
+    this.driverProfileUrl,
   });
 
   final String driverName;
   final bool isOnline;
   final ValueChanged<bool> onOnlineChanged;
   final bool onlineToggleEnabled;
+  final String? driverProfileUrl;
 
   @override
   Widget build(BuildContext context) {
+    final url = driverProfileUrl?.trim();
+    final hasUrl = url != null && url.isNotEmpty;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppDimensions.screenPaddingH,
@@ -31,23 +37,47 @@ class TripsHomeHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          DecoratedBox(
+          Container(
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               color: AppColors.brandLight,
               shape: BoxShape.circle,
               border: Border.all(color: AppColors.borderBrand),
             ),
-            child: SizedBox.square(
-              dimension: 44,
-              child: Center(
-                child: Text(
-                  _initials(driverName),
-                  style: AppTextStyles.titleMedium(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+            child: ClipOval(
+              child: hasUrl
+                  ? CachedNetworkImage(
+                      imageUrl: url,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => Center(
+                        child: Text(
+                          _initials(driverName),
+                          style: AppTextStyles.titleMedium(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      errorWidget: (context, url, error) => Center(
+                        child: Text(
+                          _initials(driverName),
+                          style: AppTextStyles.titleMedium(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    )
+                  : Center(
+                      child: Text(
+                        _initials(driverName),
+                        style: AppTextStyles.titleMedium(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
             ),
           ),
           const SizedBox(width: AppDimensions.space12),

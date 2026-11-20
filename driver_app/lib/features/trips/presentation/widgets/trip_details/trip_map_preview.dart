@@ -39,8 +39,9 @@ class TripMapPreview extends StatelessWidget {
       width: double.infinity,
       child: Stack(
         children: [
-          FlutterMap(
-            options: MapOptions(
+          RepaintBoundary(
+            child: FlutterMap(
+              options: MapOptions(
               initialCameraFit: CameraFit.bounds(
                 bounds: bounds,
                 padding: EdgeInsets.fromLTRB(56, 96, 56, 56 + bottomInset),
@@ -88,6 +89,7 @@ class TripMapPreview extends StatelessWidget {
               ),
             ],
           ),
+        ),
           Positioned(
             right: AppDimensions.space12,
             bottom: AppDimensions.space12 + bottomInset,

@@ -78,16 +78,25 @@ class TripDetailsMapHeader extends StatelessWidget {
           return Stack(
             fit: StackFit.expand,
             children: [
-              Opacity(
-                opacity: mapOpacity,
-                child: TripMapPreview(
-                  pickup: trip.pickup,
-                  drop: trip.destination,
-                  onOpenInMaps: onOpenInMaps,
-                  height: double.infinity,
-                  bottomInset: _sheetOverlap,
-                ),
-              ),
+              if (mapOpacity > 0.02)
+                (mapOpacity >= 0.98)
+                    ? TripMapPreview(
+                        pickup: trip.pickup,
+                        drop: trip.destination,
+                        onOpenInMaps: onOpenInMaps,
+                        height: double.infinity,
+                        bottomInset: _sheetOverlap,
+                      )
+                    : Opacity(
+                        opacity: mapOpacity,
+                        child: TripMapPreview(
+                          pickup: trip.pickup,
+                          drop: trip.destination,
+                          onOpenInMaps: onOpenInMaps,
+                          height: double.infinity,
+                          bottomInset: _sheetOverlap,
+                        ),
+                      ),
               // Soft scrim so the floating buttons stay legible on any tiles.
               Positioned(
                 top: 0,

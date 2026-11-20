@@ -1,3 +1,5 @@
+export '../utils/responsive.dart';
+
 /// Centralized spacing, radius, and sizing tokens for HireD UI.
 class AppDimensions {
   AppDimensions._();

@@ -51,7 +51,7 @@ describe('Company Auth API Routes Integration Tests', () => {
 
   it('1. Step 1: Admin creates company - sets isActive=false, mustChangePassword=true', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/companies')
+      .post('/api/v1/staff/companies')
       .send(testCompanyPayload)
       .expect(201);
 

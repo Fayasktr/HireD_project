@@ -103,7 +103,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-026)', () => {
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send('{"reason": "Engine transmission failure", "__proto__": {"isAdmin": true, "polluted": true}}');
@@ -117,7 +117,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-026)', () => {
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           reason: 'Engine transmission failure',
@@ -132,7 +132,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-026)', () => {
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           reason: 'Mechanical failure',
@@ -153,7 +153,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-026)', () => {
       const sqliPayload = "'; DROP TABLE trips; SELECT * FROM users WHERE '1'='1";
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           reason: sqliPayload,
@@ -174,7 +174,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-026)', () => {
       const xssPayload = "<script>alert('XSS-EXPLOIT');</script><img src=x onerror=alert(1)>";
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           reason: xssPayload,
@@ -196,7 +196,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-026)', () => {
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${expiredToken}`)
         .send({ reason: 'Breakdown on expressway' });
 
@@ -212,7 +212,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-026)', () => {
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${forgedToken}`)
         .send({ reason: 'Breakdown on expressway' });
 
@@ -225,7 +225,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-026)', () => {
       const tamperedToken = `${parts[0]}.${parts[1]}.tamperedSignature`;
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${tamperedToken}`)
         .send({ reason: 'Breakdown on expressway' });
 
@@ -237,18 +237,18 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-026)', () => {
   describe('Suite 4: HTTP Method Invariants & Zero Credential Leakage', () => {
     it('rejects unsupported HTTP methods (GET, PUT, DELETE, PATCH) on /interrupt endpoint', async () => {
       const getRes = await request(app)
-        .get(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .get(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`);
       expect([404, 405]).toContain(getRes.status);
 
       const putRes = await request(app)
-        .put(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .put(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'Test' });
       expect([404, 405]).toContain(putRes.status);
 
       const deleteRes = await request(app)
-        .delete(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .delete(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`);
       expect([404, 405]).toContain(deleteRes.status);
     });
@@ -257,7 +257,7 @@ describe('Admin Recovery — Adversarial Penetration Tests (ADM-026)', () => {
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           reason: 'Severe axle fracture on highway bypass',

@@ -8,6 +8,7 @@
 
 import { Router, RequestHandler } from 'express';
 import { IAdminStatementsController } from '../types/admin-statements.types.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import {
   authenticateAdmin,
   honeypotTrap,
@@ -30,7 +31,7 @@ import {
 
 export function createAdminStatementsRouter(
   controller: IAdminStatementsController,
-  authMiddleware: RequestHandler = authenticateAdmin()
+  authMiddleware: RequestHandler = authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE })
 ): Router {
   const router = Router();
 

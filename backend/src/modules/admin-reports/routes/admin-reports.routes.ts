@@ -7,6 +7,7 @@
  */
 
 import { Router, RequestHandler } from 'express';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import { IAdminReportsController } from '../types/admin-reports.types.js';
 import {
   billingIssuesQuerySchema,
@@ -24,108 +25,110 @@ export function createAdminReportsRouter(
   customAuthMiddleware?: RequestHandler
 ): Router {
   const router = Router();
-  const authGuard = customAuthMiddleware ?? authenticateAdmin();
+  const financeGuard = customAuthMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.REPORTS_FINANCIAL });
+  const opsGuard = customAuthMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.REPORTS_OPERATIONAL });
+  const activityGuard = customAuthMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.REPORTS_DRIVER_ACTIVITY });
 
-  // 1. ADM-040 (US-089): Billing Issues & Discrepancies
+  // Billing issues
   router.get(
     '/billing-issues',
-    authGuard,
+    financeGuard,
     validateQuery(billingIssuesQuerySchema),
     (req, res, next) => controller.getBillingIssues(req, res, next)
   );
   router.get(
     '/billing-discrepancies',
-    authGuard,
+    financeGuard,
     validateQuery(billingIssuesQuerySchema),
     (req, res, next) => controller.getBillingIssues(req, res, next)
   );
 
-  // 2. ADM-041 (US-090): Driver Delay & SLA Breaches
+  // Driver delays
   router.get(
     '/driver-delays',
-    authGuard,
+    opsGuard,
     validateQuery(driverDelaysQuerySchema),
     (req, res, next) => controller.getDriverDelays(req, res, next)
   );
 
-  // 3. ADM-042 (US-091): Client Order Volume & Performance
+  // Client performance
   router.get(
     '/client-performance',
-    authGuard,
+    opsGuard,
     validateQuery(clientPerformanceQuerySchema),
     (req, res, next) => controller.getClientPerformance(req, res, next)
   );
   router.get(
     '/client-volumes',
-    authGuard,
+    opsGuard,
     validateQuery(clientPerformanceQuerySchema),
     (req, res, next) => controller.getClientPerformance(req, res, next)
   );
   router.get(
     '/company-order-volume',
-    authGuard,
+    opsGuard,
     validateQuery(clientPerformanceQuerySchema),
     (req, res, next) => controller.getClientPerformance(req, res, next)
   );
 
-  // 4. ADM-043 (US-092): Driver Payout & Earnings
+  // Driver payouts
   router.get(
     '/driver-payouts',
-    authGuard,
+    financeGuard,
     validateQuery(driverPayoutsQuerySchema),
     (req, res, next) => controller.getDriverPayouts(req, res, next)
   );
 
-  // 5. ADM-044 (US-093): Central Operational Trip Dashboard
+  // Trips summary
   router.get(
     '/trips-summary',
-    authGuard,
+    opsGuard,
     validateQuery(tripsSummaryQuerySchema),
     (req, res, next) => controller.getTripsSummary(req, res, next)
   );
   router.get(
     '/fleet-kpis',
-    authGuard,
+    opsGuard,
     validateQuery(tripsSummaryQuerySchema),
     (req, res, next) => controller.getTripsSummary(req, res, next)
   );
 
-  // 6. ADM-045 (US-094): Orders Summary & Intake Source
+  // Orders summary
   router.get(
     '/orders-summary',
-    authGuard,
+    opsGuard,
     validateQuery(ordersSummaryQuerySchema),
     (req, res, next) => controller.getOrdersSummary(req, res, next)
   );
   router.get(
     '/order-channels',
-    authGuard,
+    opsGuard,
     validateQuery(ordersSummaryQuerySchema),
     (req, res, next) => controller.getOrdersSummary(req, res, next)
   );
   router.get(
     '/orders',
-    authGuard,
+    opsGuard,
     validateQuery(ordersSummaryQuerySchema),
     (req, res, next) => controller.getOrdersSummary(req, res, next)
   );
 
-  // 7. ADM-046 (US-095): Driver Work Activity & Shift Report
+  // Driver work activity
   router.get(
     '/driver-work-activity',
-    authGuard,
+    activityGuard,
     validateQuery(driverWorkActivityQuerySchema),
     (req, res, next) => controller.getDriverWorkActivity(req, res, next)
   );
   router.get(
     '/driver-workload',
-    authGuard,
+    activityGuard,
     validateQuery(driverWorkActivityQuerySchema),
     (req, res, next) => controller.getDriverWorkActivity(req, res, next)
   );
   router.get(
     '/driver-work',
-    authGuard,
+    activityGuard,
     validateQuery(driverWorkActivityQuerySchema),
     (req, res, next) => controller.getDriverWorkActivity(req, res, next)
   );

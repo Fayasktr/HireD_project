@@ -26,12 +26,12 @@ export interface IAuthController {
 export class AuthController implements IAuthController {
   constructor(public readonly authService: IAuthService) {}
 
-  private getRefreshCookieName(path: string): 'admin_refresh' | 'hired_refresh' {
-    return path === '/api/v1/admin/auth' ? 'admin_refresh' : 'hired_refresh';
+  private getRefreshCookieName(path: string): 'staff_refresh' | 'hired_refresh' {
+    return path === '/api/v1/staff/auth' ? 'staff_refresh' : 'hired_refresh';
   }
 
   private isAdminAuthRequest(req: Request): boolean {
-    return req.baseUrl === '/api/v1/admin/auth';
+    return req.baseUrl === '/api/v1/staff/auth';
   }
 
   private getAdminRefreshCookieSecurity(req?: Request): { sameSite: 'strict' | 'none'; secure: boolean } {
@@ -73,7 +73,7 @@ export class AuthController implements IAuthController {
     cookieName = this.getRefreshCookieName(path),
     req?: Request
   ): void {
-    const cookieSecurity = path === '/api/v1/admin/auth'
+    const cookieSecurity = path === '/api/v1/staff/auth'
       ? this.getAdminRefreshCookieSecurity(req)
       : { sameSite: 'strict' as const, secure: process.env.NODE_ENV === 'production' };
     res.cookie(cookieName, token, {
@@ -93,7 +93,7 @@ export class AuthController implements IAuthController {
     cookieName = this.getRefreshCookieName(path),
     req?: Request
   ): void {
-    const cookieSecurity = path === '/api/v1/admin/auth'
+    const cookieSecurity = path === '/api/v1/staff/auth'
       ? this.getAdminRefreshCookieSecurity(req)
       : { sameSite: 'strict' as const, secure: process.env.NODE_ENV === 'production' };
     res.clearCookie(cookieName, {
@@ -114,7 +114,7 @@ export class AuthController implements IAuthController {
 
       const result = await this.authService.loginAdmin(req.body, clientIp, userAgent);
 
-      this.setRefreshCookie(res, result.refreshToken, '/api/v1/admin/auth', 'admin_refresh', req);
+      this.setRefreshCookie(res, result.refreshToken, '/api/v1/staff/auth', 'staff_refresh', req);
 
       sendSuccess(
         res,

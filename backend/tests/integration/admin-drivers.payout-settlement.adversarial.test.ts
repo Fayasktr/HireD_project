@@ -2,7 +2,7 @@
  * ==============================================================================
  * Adversarial QA & Security Penetration Test Suite
  * Feature: Driver Wallet Settlement & Payout Dispersal Desk (ADM-034 / US-077)
- * Endpoint: POST /api/v1/admin/drivers/payouts/settle
+ * Endpoint: POST /api/v1/staff/drivers/payouts/settle
  * File: tests/integration/admin-drivers.payout-settlement.adversarial.test.ts
  *
  * Exhaustive attack vector testing covering 4 penetration test suites:
@@ -129,7 +129,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       const rawPayload = `{"idempotencyKey":"IDEMP-POLLUTE-001","__proto__":{"polluted":true}}`;
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawPayload);
@@ -146,7 +146,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       const rawConstructorPayload = `{"idempotencyKey":"IDEMP-CONSTRUCTOR-001","constructor":{"prototype":{"polluted":true}}}`;
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawConstructorPayload);
@@ -170,7 +170,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       seedTrip('t1', 'TRP-101', driver1Id, 500);
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: 'IDEMP-UNKNOWN-KEY-001',
@@ -186,7 +186,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       seedTrip('t1', 'TRP-101', driver1Id, 500);
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: 'IDEMP-HONEYPOT-BOT-01',
@@ -203,7 +203,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       seedTrip('t1', 'TRP-101', driver1Id, 500);
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: 'IDEMP-HONEYPOT-BOT-02',
@@ -219,7 +219,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       seedTrip('t1', 'TRP-101', driver1Id, 500);
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: 'IDEMP-HONEYPOT-CLEAN',
@@ -233,7 +233,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
     describe('Idempotency Key Boundary Testing', () => {
       it('rejects missing idempotencyKey with 400 VALIDATION_ERROR', async () => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({});
 
@@ -244,7 +244,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
 
       it('rejects idempotencyKey below 8 characters boundary (7 chars: "1234567") with 400 VALIDATION_ERROR', async () => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: '1234567',
@@ -259,7 +259,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         seedTrip('t1', 'TRP-101', driver1Id, 250);
 
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: '12345678',
@@ -275,7 +275,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
 
         const maxKey = 'K'.repeat(100);
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: maxKey,
@@ -289,7 +289,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       it('rejects idempotencyKey above upper boundary (101 chars) with 400 VALIDATION_ERROR', async () => {
         const overMaxKey = 'K'.repeat(101);
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: overMaxKey,
@@ -302,7 +302,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
 
       it('rejects whitespace-only idempotencyKey with 400 VALIDATION_ERROR', async () => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: '          ',
@@ -321,7 +321,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         ['null', null],
       ])('rejects type confusion for idempotencyKey (%s) with 400 VALIDATION_ERROR', async (_desc, val) => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: val,
@@ -336,7 +336,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
     describe('DriverIds Array Boundary & Type Confusion', () => {
       it('rejects empty driverIds array [] with 400 VALIDATION_ERROR', async () => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             driverIds: [],
@@ -357,7 +357,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         ['[object Object]'],
       ])('rejects non-UUID element in driverIds (%s) with 400 VALIDATION_ERROR', async (invalidId) => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             driverIds: [invalidId],
@@ -371,7 +371,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
 
       it('rejects mixed array containing valid UUID and non-UUID with 400 VALIDATION_ERROR', async () => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             driverIds: [driver1Id, 'malformed-driver-id'],
@@ -390,7 +390,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         ['object instead of array', { id: driver1Id }],
       ])('rejects type confusion for driverIds (%s) with 400 VALIDATION_ERROR', async (_desc, val) => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             driverIds: val,
@@ -407,7 +407,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         seedTrip('t2', 'TRP-102', driver2Id, 700);
 
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: 'IDEMP-OMITTED-DRIVERS',
@@ -423,7 +423,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         seedTrip('t1', 'TRP-101', driver1Id, 450);
 
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             driverIds: null,
@@ -443,7 +443,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
 
         const boundaryNotes = 'N'.repeat(1000);
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: 'IDEMP-NOTES-1000',
@@ -458,7 +458,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       it('rejects notes exceeding 1000 characters (1001 chars) with 400 VALIDATION_ERROR', async () => {
         const overLimitNotes = 'N'.repeat(1001);
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: 'IDEMP-NOTES-1001',
@@ -474,7 +474,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         seedTrip('t1', 'TRP-101', driver1Id, 500);
 
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: 'IDEMP-NOTES-EMPTY',
@@ -490,7 +490,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         seedTrip('t1', 'TRP-101', driver1Id, 500);
 
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: 'IDEMP-NOTES-WHITESPACE',
@@ -506,7 +506,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         seedTrip('t1', 'TRP-101', driver1Id, 500);
 
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: 'IDEMP-NOTES-NULL',
@@ -525,7 +525,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         ['object', { text: 'my note' }],
       ])('rejects type confusion for notes (%s) with 400 VALIDATION_ERROR', async (_desc, val) => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: 'IDEMP-NOTES-CONFUSION',
@@ -545,7 +545,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
   describe('Suite 2: Authentication, Authorization & RBAC Attack Vectors', () => {
     it('rejects request with missing Authorization header with 401 UNAUTHORIZED', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .send({
           idempotencyKey: 'IDEMP-NO-AUTH-HEADER',
         });
@@ -566,7 +566,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       ['Custom auth scheme', 'CustomAuth secret-key'],
     ])('rejects malformed auth header (%s) with 401 UNAUTHORIZED', async (_desc, headerValue) => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', headerValue)
         .send({
           idempotencyKey: 'IDEMP-MALFORMED-AUTH',
@@ -580,7 +580,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
     it('rejects expired JWT token (-1s) with 401 UNAUTHORIZED', async () => {
       const expiredToken = generateToken(superAdminId, 'SUPER_ADMIN', true, { expiresIn: '-1s' });
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${expiredToken}`)
         .send({
           idempotencyKey: 'IDEMP-EXPIRED-TOKEN',
@@ -601,7 +601,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       );
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${forgedToken}`)
         .send({
           idempotencyKey: 'IDEMP-FORGED-SECRET',
@@ -619,7 +619,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       const tamperedToken = `${parts[0]}.${parts[1]}.${parts[2].slice(0, -4)}XXXX`;
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${tamperedToken}`)
         .send({
           idempotencyKey: 'IDEMP-TAMPERED-SIGNATURE',
@@ -642,7 +642,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         const token = generateToken('u9999999-9999-4999-u999-999999999999', role, false);
 
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${token}`)
           .send({
             idempotencyKey: `IDEMP-FORBIDDEN-${role}`,
@@ -663,7 +663,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       it('allows SUPER_ADMIN (isSuperAdmin: true) to disperse settlements (200 OK)', async () => {
         const token = generateToken(superAdminId, 'SUPER_ADMIN', true);
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${token}`)
           .send({
             idempotencyKey: 'IDEMP-SUPER-ADMIN-01',
@@ -677,7 +677,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       it('allows ADMIN to disperse settlements (200 OK)', async () => {
         const token = generateToken(financeAdminId, 'ADMIN', false);
         const res = await request(app)
-          .post('/api/v1/admin/drivers/payouts/settle')
+          .post('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${token}`)
           .send({
             idempotencyKey: 'IDEMP-ADMIN-01',
@@ -703,7 +703,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
 
       // Call 1
       const res1 = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey,
@@ -720,7 +720,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
 
       // Call 2 (Safe Replay)
       const res2 = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey,
@@ -745,7 +745,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       seedTrip('t1', 'TRP-101', driver1Id, 400);
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           driverIds: [driver1Id, nonExistentDriverId],
@@ -764,7 +764,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       seedTrip('t2', 'TRP-102', driver2Id, 500); // Only driver 2 has a trip
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           driverIds: [driver1Id],
@@ -780,7 +780,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
     it('rejects global settlement when no pending driver earnings are available across all drivers with 400 BAD_REQUEST', async () => {
       // No trips seeded anywhere
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: 'IDEMP-ZERO-GLOBAL-TRIPS',
@@ -799,7 +799,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       seedTrip('t4', 'TRP-104', driver3Id, 300.0);
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: 'IDEMP-GLOBAL-SETTLEMENT-ALL',
@@ -835,7 +835,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       seedTrip('t3', 'TRP-F-3', driver3Id, 30.34);
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: 'IDEMP-PENNY-CONSERVATION-61',
@@ -863,7 +863,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       seedTrip('t3', 'TRP-F-30', driver3Id, 33.34);
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: 'IDEMP-PENNY-CONSERVATION-100',
@@ -879,7 +879,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
 
       // Run 1
       const res1 = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: 'IDEMP-STATE-TRANSITION-RUN-1',
@@ -896,7 +896,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
 
       // Run 2 with NEW idempotency key -> No pending trips remain!
       const res2 = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: 'IDEMP-STATE-TRANSITION-RUN-2',
@@ -912,7 +912,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       seedTrip('t1', 'TRP-101', driver1Id, 500);
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: 'IDEMP-ZERO-LEAKAGE-AUDIT',
@@ -996,7 +996,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
         seedTrip('t1', 'TRP-101', driver1Id, 500);
 
         const res = await (request(app) as any)
-          [method]('/api/v1/admin/drivers/payouts/settle')
+          [method]('/api/v1/staff/drivers/payouts/settle')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             idempotencyKey: 'IDEMP-METHOD-MUTATION-ATTEMPT',
@@ -1016,7 +1016,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       seedTrip('t1', 'TRP-101', driver1Id, 500);
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: 'IDEMP-ROUTE-PRECEDENCE-01',
@@ -1037,7 +1037,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       const combinedMaliciousNotes = `${sqliPayload} | ${xssPayload}`;
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: 'IDEMP-SQLI-XSS-NOTES',
@@ -1059,7 +1059,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
       const sqliKey = "IDEMP-' OR '1'='1'--";
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: sqliKey,
@@ -1071,7 +1071,7 @@ describe('Adversarial QA & Security Penetration Suite: Driver Wallet Settlement 
 
       // Replay with identical key works
       const replayRes = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           idempotencyKey: sqliKey,

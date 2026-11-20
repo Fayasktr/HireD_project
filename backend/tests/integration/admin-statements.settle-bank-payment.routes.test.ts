@@ -2,7 +2,7 @@
  * ==============================================================================
  * Integration Tests: Settle Bank Payment Route (ADM-033 / US-073)
  * File: tests/integration/admin-statements.settle-bank-payment.routes.test.ts
- * Verifies POST /api/v1/admin/statements/:id/settle-bank-payment
+ * Verifies POST /api/v1/staff/statements/:id/settle-bank-payment
  * Transport, RBAC Auth, Zod Validation, Honeypot Bot Trap, and Domain Invariants
  * ==============================================================================
  */
@@ -20,7 +20,7 @@ import {
 import { IEmailService } from '../../src/shared/utils/email.util.js';
 import { env } from '../../src/config/env.config.js';
 
-describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payment (ADM-033 / US-073)', () => {
+describe('Integration Tests: POST /api/v1/staff/statements/:id/settle-bank-payment (ADM-033 / US-073)', () => {
   let repository: InMemoryAdminStatementsRepository;
   let mockEmailService: IEmailService;
   let app: any;
@@ -102,7 +102,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
 
     // 1. Generate Draft
     const genRes = await request(app)
-      .post('/api/v1/admin/statements/generate')
+      .post('/api/v1/staff/statements/generate')
       .set('Authorization', `Bearer ${admin1Token}`)
       .send({
         companyId,
@@ -112,19 +112,19 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
 
     // 2. Sign Off
     await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/sign-off`)
+      .post(`/api/v1/staff/statements/${statementId}/sign-off`)
       .set('Authorization', `Bearer ${admin1Token}`)
       .send({});
 
     // 3. Verify
     await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/verify`)
+      .post(`/api/v1/staff/statements/${statementId}/verify`)
       .set('Authorization', `Bearer ${admin2Token}`)
       .send({ action: 'APPROVE' });
 
     // 4. Publish
     await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/publish`)
+      .post(`/api/v1/staff/statements/${statementId}/publish`)
       .set('Authorization', `Bearer ${admin2Token}`)
       .send({});
 
@@ -138,7 +138,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
     const statementId = await createAndPublishStatement();
 
     const res = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .send({
         utrNumber: 'HDFC202610230001',
         paymentDate: '2026-10-23T10:00:00.000Z',
@@ -153,7 +153,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
     const statementId = await createAndPublishStatement();
 
     const res = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', 'Bearer invalid.token.payload')
       .send({
         utrNumber: 'HDFC202610230001',
@@ -170,7 +170,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
     const driverToken = generateDriverToken();
 
     const res = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${driverToken}`)
       .send({
         utrNumber: 'HDFC202610230001',
@@ -190,7 +190,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
     const adminToken = generateAdminToken(admin1Id);
 
     const res = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'HDFC202610230001',
@@ -216,7 +216,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
     const adminToken = generateAdminToken(admin1Id);
 
     const res = await request(app)
-      .post('/api/v1/admin/statements/not-a-valid-uuid/settle-bank-payment')
+      .post('/api/v1/staff/statements/not-a-valid-uuid/settle-bank-payment')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'HDFC202610230001',
@@ -234,7 +234,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
 
     // Too short (< 12 chars)
     const resShort = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'SHORT123',
@@ -246,7 +246,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
 
     // Special characters
     const resSpecial = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'HDFC-2026-10230001',
@@ -263,7 +263,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
 
     const futureDate = new Date(Date.now() + 86400000 * 30).toISOString();
     const res = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'HDFC202610230001',
@@ -281,7 +281,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
 
     // 3 decimals
     const resDec = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'HDFC202610230001',
@@ -293,7 +293,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
 
     // Zero / negative amount
     const resZero = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'HDFC202610230001',
@@ -309,7 +309,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
     const adminToken = generateAdminToken(admin1Id);
 
     const res = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'HDFC202610230001',
@@ -330,7 +330,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
     const adminToken = generateAdminToken(admin1Id);
 
     const res = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'HDFC202610230001',
@@ -357,7 +357,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
 
     // Create Draft only
     const genRes = await request(app)
-      .post('/api/v1/admin/statements/generate')
+      .post('/api/v1/staff/statements/generate')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         companyId,
@@ -366,7 +366,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
     const draftId = genRes.body.data.id;
 
     const res = await request(app)
-      .post(`/api/v1/admin/statements/${draftId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${draftId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'HDFC202610230001',
@@ -385,7 +385,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
     const adminToken = generateAdminToken(admin1Id);
 
     const res = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'HDFC202610230001',
@@ -405,7 +405,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
 
     // First settlement
     await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'HDFC202610230001',
@@ -416,7 +416,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
 
     // Re-attempt settlement
     const res = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'HDFC202610230002',
@@ -436,7 +436,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
 
     // Settle statement
     await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+      .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         utrNumber: 'HDFC202610230001',
@@ -447,7 +447,7 @@ describe('Integration Tests: POST /api/v1/admin/statements/:id/settle-bank-payme
 
     // Query statements with status=PAID
     const listRes = await request(app)
-      .get('/api/v1/admin/statements?status=PAID')
+      .get('/api/v1/staff/statements?status=PAID')
       .set('Authorization', `Bearer ${adminToken}`);
 
     expect(listRes.status).toBe(200);

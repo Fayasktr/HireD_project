@@ -9,6 +9,7 @@
  */
 
 import { Router } from 'express';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import { IAdminRecoveryController } from '../types/admin-recovery.types.js';
 import {
   authenticateAdmin,
@@ -28,7 +29,7 @@ export function createAdminRecoveryRouter(
   authMiddleware?: any
 ): Router {
   const router = Router();
-  const adminAuth = authMiddleware || authenticateAdmin();
+  const adminAuth = authMiddleware || authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS });
 
   /**
    * ADM-026 (US-062): Mark Ongoing Trip as Interrupted

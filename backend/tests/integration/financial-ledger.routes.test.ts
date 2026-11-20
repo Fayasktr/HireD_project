@@ -17,13 +17,13 @@ function setup() {
   const controller = new FinancialLedgerController(new FinancialLedgerService({ list }));
   const routers = createFinancialLedgerRouters(controller);
   const app = express();
-  app.use('/api/v1/admin/transactions', routers.adminRouter);
+  app.use('/api/v1/staff/transactions', routers.adminRouter);
   app.use('/api/v1/company/transactions', routers.companyRouter);
   app.use('/api/v1/driver/transactions', routers.driverRouter);
   app.use(errorHandlerMiddleware);
   return { app, list };
 }
-const adminToken = (role = 'FINANCE_ADMIN') => jwt.sign({ sub: identity, role }, env.JWT_ACCESS_SECRET, { expiresIn: '15m' });
+const adminToken = (role = 'ACCOUNTS') => jwt.sign({ sub: identity, role }, env.JWT_ACCESS_SECRET, { expiresIn: '15m' });
 
 describe('Financial ledger HTTP access controls', () => {
   it.each(['admin', 'company', 'driver'])('requires authentication on %s routes', async surface => {
@@ -33,10 +33,10 @@ describe('Financial ledger HTTP access controls', () => {
   });
   it('allows admin reconciliation filters and rejects non-admin roles', async () => {
     const { app, list } = setup();
-    const response = await request(app).get('/api/v1/admin/transactions').query({ partyType: 'DRIVER', partyId: identity, category: 'DRIVER_PAYOUT' }).auth(adminToken(), { type: 'bearer' });
+    const response = await request(app).get('/api/v1/staff/transactions').query({ partyType: 'DRIVER', partyId: identity, category: 'DRIVER_PAYOUT' }).auth(adminToken(), { type: 'bearer' });
     expect(response.status).toBe(200);
     expect(list).toHaveBeenCalledWith(expect.objectContaining({ category: 'DRIVER_PAYOUT' }), { partyType: 'DRIVER', partyId: identity }, true);
-    expect((await request(app).get('/api/v1/admin/transactions').auth(adminToken('DRIVER'), { type: 'bearer' })).status).toBe(403);
+    expect((await request(app).get('/api/v1/staff/transactions').auth(adminToken('DRIVER'), { type: 'bearer' })).status).toBe(403);
   });
   it.each(['driver', 'company'] as const)('binds %s scope to its token and rejects tenant overrides', async surface => {
     const { app, list } = setup();
@@ -57,7 +57,7 @@ describe('Financial ledger HTTP access controls', () => {
   });
   it.each([{ limit: 101 }, { fromDate: 'yesterday' }, { currency: 'USD' }, { cursor: 'invalid' }, { extra: 'field' }])('rejects malformed admin filters %j', async query => {
     const { app, list } = setup();
-    expect((await request(app).get('/api/v1/admin/transactions').query(query).auth(adminToken(), { type: 'bearer' })).status).toBe(400);
+    expect((await request(app).get('/api/v1/staff/transactions').query(query).auth(adminToken(), { type: 'bearer' })).status).toBe(400);
     expect(list).not.toHaveBeenCalled();
   });
 });

@@ -100,7 +100,7 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
   // ----------------------------------------------------------------------------
   it('IT-STMT-001: rejects request with 401 Unauthorized when Bearer token is missing', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/statements/generate')
+      .post('/api/v1/staff/statements/generate')
       .send({ companyId, month: '2026-10' });
 
     expect(res.status).toBe(401);
@@ -115,7 +115,7 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
     const driverToken = generateDriverToken();
 
     const res = await request(app)
-      .post('/api/v1/admin/statements/generate')
+      .post('/api/v1/staff/statements/generate')
       .set('Authorization', `Bearer ${driverToken}`)
       .send({ companyId, month: '2026-10' });
 
@@ -131,7 +131,7 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
     const adminToken = generateAdminToken(admin1Id);
 
     const res = await request(app)
-      .post('/api/v1/admin/statements/generate')
+      .post('/api/v1/staff/statements/generate')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ companyId, month: 'invalid-month' });
 
@@ -147,7 +147,7 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
     const adminToken = generateAdminToken(admin1Id);
 
     const res = await request(app)
-      .post('/api/v1/admin/statements/generate')
+      .post('/api/v1/staff/statements/generate')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         companyId,
@@ -167,7 +167,7 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
     const adminToken = generateAdminToken(admin1Id);
 
     const res = await request(app)
-      .post('/api/v1/admin/statements/generate')
+      .post('/api/v1/staff/statements/generate')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ companyId, month: '2026-10', notes: 'October corporate billing' });
 
@@ -190,12 +190,12 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
     const adminToken = generateAdminToken(admin1Id);
 
     const resPage0 = await request(app)
-      .get('/api/v1/admin/statements?page=0')
+      .get('/api/v1/staff/statements?page=0')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(resPage0.status).toBe(400);
 
     const resLimit500 = await request(app)
-      .get('/api/v1/admin/statements?limit=500')
+      .get('/api/v1/staff/statements?limit=500')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(resLimit500.status).toBe(400);
   });
@@ -207,7 +207,7 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
     const adminToken = generateAdminToken(admin1Id);
 
     const res = await request(app)
-      .get('/api/v1/admin/statements/not-a-uuid')
+      .get('/api/v1/staff/statements/not-a-uuid')
       .set('Authorization', `Bearer ${adminToken}`);
 
     expect(res.status).toBe(400);
@@ -223,7 +223,7 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
 
     // 1. Admin 1 generates draft
     const genRes = await request(app)
-      .post('/api/v1/admin/statements/generate')
+      .post('/api/v1/staff/statements/generate')
       .set('Authorization', `Bearer ${admin1Token}`)
       .send({ companyId, month: '2026-10' });
     expect(genRes.status).toBe(201);
@@ -231,20 +231,20 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
 
     // 2. Query statement by ID and line items
     const getRes = await request(app)
-      .get(`/api/v1/admin/statements/${statementId}`)
+      .get(`/api/v1/staff/statements/${statementId}`)
       .set('Authorization', `Bearer ${admin1Token}`);
     expect(getRes.status).toBe(200);
     expect(getRes.body.data.id).toBe(statementId);
 
     const lineItemsRes = await request(app)
-      .get(`/api/v1/admin/statements/${statementId}/line-items?page=1&limit=10`)
+      .get(`/api/v1/staff/statements/${statementId}/line-items?page=1&limit=10`)
       .set('Authorization', `Bearer ${admin1Token}`);
     expect(lineItemsRes.status).toBe(200);
     expect(lineItemsRes.body.data.lineItems.length).toBe(1);
 
     // 3. Admin 1 signs off statement (IT-STMT-008)
     const signOffRes = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/sign-off`)
+      .post(`/api/v1/staff/statements/${statementId}/sign-off`)
       .set('Authorization', `Bearer ${admin1Token}`)
       .send({ notes: 'Admin 1 signed off' });
     expect(signOffRes.status).toBe(200);
@@ -253,7 +253,7 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
 
     // 4. Admin 1 attempts self-approval (IT-STMT-009) -> 403 Forbidden!
     const selfApproveRes = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/verify`)
+      .post(`/api/v1/staff/statements/${statementId}/verify`)
       .set('Authorization', `Bearer ${admin1Token}`)
       .send({ action: 'APPROVE', notes: 'Self approval attempt' });
     expect(selfApproveRes.status).toBe(403);
@@ -261,7 +261,7 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
 
     // 5. Admin 2 approves statement (IT-STMT-010) -> 200 OK
     const approveRes = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/verify`)
+      .post(`/api/v1/staff/statements/${statementId}/verify`)
       .set('Authorization', `Bearer ${admin2Token}`)
       .send({ action: 'APPROVE', notes: 'Admin 2 verified ledger' });
     expect(approveRes.status).toBe(200);
@@ -271,7 +271,7 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
 
     // 6. Publish verified statement (IT-STMT-011) -> 200 OK & Brevo email
     const publishRes = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/publish`)
+      .post(`/api/v1/staff/statements/${statementId}/publish`)
       .set('Authorization', `Bearer ${admin1Token}`)
       .send({ notes: 'Publishing statement to B2B portal' });
     expect(publishRes.status).toBe(200);
@@ -288,19 +288,19 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
 
     // Draft & Sign-off
     const genRes = await request(app)
-      .post('/api/v1/admin/statements/generate')
+      .post('/api/v1/staff/statements/generate')
       .set('Authorization', `Bearer ${admin1Token}`)
       .send({ companyId, month: '2026-10' });
     const statementId = genRes.body.data.id;
 
     await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/sign-off`)
+      .post(`/api/v1/staff/statements/${statementId}/sign-off`)
       .set('Authorization', `Bearer ${admin1Token}`)
       .send({});
 
     // Admin 2 rejects
     const rejectRes = await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/verify`)
+      .post(`/api/v1/staff/statements/${statementId}/verify`)
       .set('Authorization', `Bearer ${admin2Token}`)
       .send({ action: 'REJECT', notes: 'Trip #1 needs fare audit' });
 
@@ -316,7 +316,7 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
     const adminToken = generateAdminToken(admin1Id);
 
     const res = await request(app)
-      .post('/api/v1/admin/statements/generate')
+      .post('/api/v1/staff/statements/generate')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         companyId,

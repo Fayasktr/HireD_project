@@ -4,8 +4,8 @@
  * File: tests/integration/admin-drivers.kyc.routes.test.ts
  *
  * Integration and adversarial HTTP API tests for:
- * 1. GET   /api/v1/admin/drivers/:id/documents
- * 2. PATCH /api/v1/admin/drivers/:id/documents/:docType
+ * 1. GET   /api/v1/staff/drivers/:id/documents
+ * 2. PATCH /api/v1/staff/drivers/:id/documents/:docType
  * ==============================================================================
  */
 
@@ -92,15 +92,15 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
   });
 
   // ============================================================================
-  // 1. GET /api/v1/admin/drivers/:id/documents
+  // 1. GET /api/v1/staff/drivers/:id/documents
   // ============================================================================
-  describe('GET /api/v1/admin/drivers/:id/documents', () => {
+  describe('GET /api/v1/staff/drivers/:id/documents', () => {
     it('should return 200 with complete KYC overview and 6 slot breakdown', async () => {
       const driver = createTestDriver();
       seedAllSixDocuments(driver.id, DriverDocumentStatus.PENDING_REVIEW);
 
       const res = await request(app)
-        .get(`/api/v1/admin/drivers/${driver.id}/documents`)
+        .get(`/api/v1/staff/drivers/${driver.id}/documents`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -126,7 +126,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
 
     it('should reject invalid UUID in :id parameter with 400 VALIDATION_ERROR', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/drivers/not-a-valid-uuid/documents')
+        .get('/api/v1/staff/drivers/not-a-valid-uuid/documents')
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -137,7 +137,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
     it('should return 404 NOT_FOUND when driver does not exist', async () => {
       const nonExistentId = randomUUID();
       const res = await request(app)
-        .get(`/api/v1/admin/drivers/${nonExistentId}/documents`)
+        .get(`/api/v1/staff/drivers/${nonExistentId}/documents`)
         .expect(404);
 
       expect(res.body.success).toBe(false);
@@ -147,15 +147,15 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
   });
 
   // ============================================================================
-  // 2. PATCH /api/v1/admin/drivers/:id/documents/:docType
+  // 2. PATCH /api/v1/staff/drivers/:id/documents/:docType
   // ============================================================================
-  describe('PATCH /api/v1/admin/drivers/:id/documents/:docType', () => {
+  describe('PATCH /api/v1/staff/drivers/:id/documents/:docType', () => {
     it('should successfully approve a single-sided document (PCC) with 200 OK', async () => {
       const driver = createTestDriver();
       seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'APPROVED',
         })
@@ -175,7 +175,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
       seedDocument(driver.id, DriverDocumentType.DRIVING_LICENCE, DriverDocumentSide.FRONT);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/DRIVING_LICENCE`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/DRIVING_LICENCE`)
         .send({
           status: 'APPROVED',
           side: 'FRONT',
@@ -192,7 +192,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
       seedDocument(driver.id, DriverDocumentType.PAN, DriverDocumentSide.SINGLE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PAN`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PAN`)
         .send({
           status: 'REJECTED',
           rejectionReason: 'PAN card image is expired or invalid format',
@@ -223,7 +223,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
       seedDocument(driver.id, DriverDocumentType.DRIVING_LICENCE, DriverDocumentSide.BACK, DriverDocumentStatus.PENDING_REVIEW);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/DRIVING_LICENCE`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/DRIVING_LICENCE`)
         .send({
           status: 'APPROVED',
           side: 'BACK',
@@ -251,7 +251,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
       seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'APPROVED',
           _hp_company_url: 'http://malicious-bot-link.xyz',
@@ -266,7 +266,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
       const driver = createTestDriver();
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PASSPORT`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PASSPORT`)
         .send({
           status: 'APPROVED',
         })
@@ -282,7 +282,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
       seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'APPROVED',
           forceActivate: true,
@@ -299,7 +299,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
       seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'REJECTED',
         })
@@ -317,7 +317,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
       seedDocument(driver.id, DriverDocumentType.PCC, DriverDocumentSide.SINGLE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'APPROVED',
           side: 'FRONT',
@@ -334,7 +334,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
       seedDocument(driver.id, DriverDocumentType.AADHAAR, DriverDocumentSide.FRONT);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/AADHAAR`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/AADHAAR`)
         .send({
           status: 'APPROVED',
         })
@@ -349,7 +349,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
       const driver = createTestDriver();
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'APPROVED',
         })
@@ -381,7 +381,7 @@ describe('Admin Drivers KYC Routes Integration Tests (ADM-008)', () => {
       );
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/documents/PCC`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/documents/PCC`)
         .send({
           status: 'APPROVED',
         })

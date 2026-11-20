@@ -1,5 +1,6 @@
 import { RequestHandler, Router } from 'express';
-import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware.js';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import { validateBody, validateParams, validateQuery } from '../../../shared/middleware/validate-request.middleware.js';
 import { RegionController } from '../controllers/region.controller.js';
 import {
@@ -21,15 +22,17 @@ export function createPublicRegionsRouter(controller: RegionController): Router 
 
 export function createRegionsRouter(
   controller: RegionController,
-  auth: RequestHandler = authenticateAdmin({ allowedRoles: ['SUPER_ADMIN'] })
+  auth?: RequestHandler
 ): Router {
   const router = Router();
+  const readAuth = auth ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.ALL });
+  const writeAuth = auth ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.SUPER_ADMIN_ONLY });
 
-  router.get('/', auth, validateQuery(listRegionsQuerySchema), controller.listRegions);
-  router.get('/:id', auth, validateParams(regionIdParamSchema), controller.getRegionById);
-  router.post('/', auth, validateBody(createRegionSchema), controller.createRegion);
-  router.put('/:id', auth, validateParams(regionIdParamSchema), validateBody(updateRegionSchema), controller.updateRegion);
-  router.patch('/:id', auth, validateParams(regionIdParamSchema), validateBody(updateRegionSchema), controller.updateRegion);
+  router.get('/', readAuth, validateQuery(listRegionsQuerySchema), controller.listRegions);
+  router.get('/:id', readAuth, validateParams(regionIdParamSchema), controller.getRegionById);
+  router.post('/', writeAuth, validateBody(createRegionSchema), controller.createRegion);
+  router.put('/:id', writeAuth, validateParams(regionIdParamSchema), validateBody(updateRegionSchema), controller.updateRegion);
+  router.patch('/:id', writeAuth, validateParams(regionIdParamSchema), validateBody(updateRegionSchema), controller.updateRegion);
 
   return router;
 }

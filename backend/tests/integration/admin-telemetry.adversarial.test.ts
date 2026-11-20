@@ -4,13 +4,13 @@
  * File: tests/integration/admin-telemetry.adversarial.test.ts
  *
  * Exhaustive Adversarial Test Coverage for Live Ongoing Trips Monitor Desk:
- * GET /api/v1/admin/trips/live
- * GET /api/v1/admin/trips/live/:id
+ * GET /api/v1/staff/trips/live
+ * GET /api/v1/staff/trips/live/:id
  *
  * Covers 6 Adversarial Security & Invariant Suites:
  * - Suite 1: Query Parameter Boundary, Type Confusion & Prototype Tampering
  * - Suite 2: SQL Injection, Path Traversal & XSS Fuzzing in Search & Filter Strings
- * - Suite 3: Path Parameter Fuzzing & Injection on GET /api/v1/admin/trips/live/:id
+ * - Suite 3: Path Parameter Fuzzing & Injection on GET /api/v1/staff/trips/live/:id
  * - Suite 4: Authentication, Authorization & RBAC Attack Vectors
  * - Suite 5: Dynamic Delay, Telemetry Fallback & Edge Invariants
  * - Suite 6: Deep Credential Leakage & Information Disclosure Audit
@@ -136,7 +136,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
     it('rejects floating point page parameter (?page=1.5) with 400 VALIDATION_ERROR', async () => {
       const token = generateToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?page=1.5')
+        .get('/api/v1/staff/trips/live?page=1.5')
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(400);
@@ -148,7 +148,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
     it('rejects floating point limit parameter (?limit=25.8) with 400 VALIDATION_ERROR', async () => {
       const token = generateToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?limit=25.8')
+        .get('/api/v1/staff/trips/live?limit=25.8')
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(400);
@@ -161,13 +161,13 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const token = generateToken();
 
       const zeroRes = await request(app)
-        .get('/api/v1/admin/trips/live?page=0')
+        .get('/api/v1/staff/trips/live?page=0')
         .set('Authorization', `Bearer ${token}`);
       expect(zeroRes.status).toBe(400);
       expect(zeroRes.body.error.code).toBe('VALIDATION_ERROR');
 
       const negRes = await request(app)
-        .get('/api/v1/admin/trips/live?page=-1')
+        .get('/api/v1/staff/trips/live?page=-1')
         .set('Authorization', `Bearer ${token}`);
       expect(negRes.status).toBe(400);
       expect(negRes.body.error.code).toBe('VALIDATION_ERROR');
@@ -177,13 +177,13 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const token = generateToken();
 
       const zeroRes = await request(app)
-        .get('/api/v1/admin/trips/live?limit=0')
+        .get('/api/v1/staff/trips/live?limit=0')
         .set('Authorization', `Bearer ${token}`);
       expect(zeroRes.status).toBe(400);
       expect(zeroRes.body.error.code).toBe('VALIDATION_ERROR');
 
       const negRes = await request(app)
-        .get('/api/v1/admin/trips/live?limit=-10')
+        .get('/api/v1/staff/trips/live?limit=-10')
         .set('Authorization', `Bearer ${token}`);
       expect(negRes.status).toBe(400);
       expect(negRes.body.error.code).toBe('VALIDATION_ERROR');
@@ -193,14 +193,14 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const token = generateToken();
 
       const res101 = await request(app)
-        .get('/api/v1/admin/trips/live?limit=101')
+        .get('/api/v1/staff/trips/live?limit=101')
         .set('Authorization', `Bearer ${token}`);
       expect(res101.status).toBe(400);
       expect(res101.body.error.code).toBe('VALIDATION_ERROR');
       expect(res101.body.error.message).toContain('limit cannot exceed 100');
 
       const res9999 = await request(app)
-        .get('/api/v1/admin/trips/live?limit=9999')
+        .get('/api/v1/staff/trips/live?limit=9999')
         .set('Authorization', `Bearer ${token}`);
       expect(res9999.status).toBe(400);
       expect(res9999.body.error.code).toBe('VALIDATION_ERROR');
@@ -210,13 +210,13 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const token = generateToken();
 
       const arrayPageRes = await request(app)
-        .get('/api/v1/admin/trips/live?page[]=1&page[]=2')
+        .get('/api/v1/staff/trips/live?page[]=1&page[]=2')
         .set('Authorization', `Bearer ${token}`);
       expect(arrayPageRes.status).toBe(400);
       expect(arrayPageRes.body.error.code).toBe('VALIDATION_ERROR');
 
       const arrayLimitRes = await request(app)
-        .get('/api/v1/admin/trips/live?limit[]=10&limit[]=20')
+        .get('/api/v1/staff/trips/live?limit[]=10&limit[]=20')
         .set('Authorization', `Bearer ${token}`);
       expect(arrayLimitRes.status).toBe(400);
       expect(arrayLimitRes.body.error.code).toBe('VALIDATION_ERROR');
@@ -226,13 +226,13 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const token = generateToken();
 
       const resAdmin = await request(app)
-        .get('/api/v1/admin/trips/live?isAdmin=true')
+        .get('/api/v1/staff/trips/live?isAdmin=true')
         .set('Authorization', `Bearer ${token}`);
       expect(resAdmin.status).toBe(400);
       expect(resAdmin.body.error.code).toBe('VALIDATION_ERROR');
 
       const resRole = await request(app)
-        .get('/api/v1/admin/trips/live?role=SUPERADMIN')
+        .get('/api/v1/staff/trips/live?role=SUPERADMIN')
         .set('Authorization', `Bearer ${token}`);
       expect(resRole.status).toBe(400);
       expect(resRole.body.error.code).toBe('VALIDATION_ERROR');
@@ -242,7 +242,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const token = generateToken();
 
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?__proto__[polluted]=true')
+        .get('/api/v1/staff/trips/live?__proto__[polluted]=true')
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(400);
@@ -254,7 +254,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const token = generateToken();
 
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?constructor[prototype][polluted]=true')
+        .get('/api/v1/staff/trips/live?constructor[prototype][polluted]=true')
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(400);
@@ -266,7 +266,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const token = generateToken();
 
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?hasConcern=foobar')
+        .get('/api/v1/staff/trips/live?hasConcern=foobar')
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(400);
@@ -280,27 +280,27 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       repository.addTrip(createSampleRecord({ id: 'a2222222-2222-2222-2222-222222222222', concernPending: false }));
 
       const resTrue = await request(app)
-        .get('/api/v1/admin/trips/live?hasConcern=true')
+        .get('/api/v1/staff/trips/live?hasConcern=true')
         .set('Authorization', `Bearer ${token}`);
       expect(resTrue.status).toBe(200);
       expect(resTrue.body.data.trips).toHaveLength(1);
       expect(resTrue.body.data.trips[0].id).toBe('a1111111-1111-1111-1111-111111111111');
 
       const resOne = await request(app)
-        .get('/api/v1/admin/trips/live?hasConcern=1')
+        .get('/api/v1/staff/trips/live?hasConcern=1')
         .set('Authorization', `Bearer ${token}`);
       expect(resOne.status).toBe(200);
       expect(resOne.body.data.trips).toHaveLength(1);
 
       const resFalse = await request(app)
-        .get('/api/v1/admin/trips/live?hasConcern=false')
+        .get('/api/v1/staff/trips/live?hasConcern=false')
         .set('Authorization', `Bearer ${token}`);
       expect(resFalse.status).toBe(200);
       expect(resFalse.body.data.trips).toHaveLength(1);
       expect(resFalse.body.data.trips[0].id).toBe('a2222222-2222-2222-2222-222222222222');
 
       const resZero = await request(app)
-        .get('/api/v1/admin/trips/live?hasConcern=0')
+        .get('/api/v1/staff/trips/live?hasConcern=0')
         .set('Authorization', `Bearer ${token}`);
       expect(resZero.status).toBe(200);
       expect(resZero.body.data.trips).toHaveLength(1);
@@ -316,7 +316,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       repository.addTrip(createSampleRecord());
 
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?search=' + encodeURIComponent("' OR '1'='1"))
+        .get('/api/v1/staff/trips/live?search=' + encodeURIComponent("' OR '1'='1"))
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -329,7 +329,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       repository.addTrip(createSampleRecord());
 
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?search=' + encodeURIComponent('DROP TABLE trips;--'))
+        .get('/api/v1/staff/trips/live?search=' + encodeURIComponent('DROP TABLE trips;--'))
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -342,7 +342,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       repository.addTrip(createSampleRecord());
 
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?search=' + encodeURIComponent('UNION SELECT 1,2,3--'))
+        .get('/api/v1/staff/trips/live?search=' + encodeURIComponent('UNION SELECT 1,2,3--'))
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -354,7 +354,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       repository.addTrip(createSampleRecord());
 
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?search=' + encodeURIComponent('<script>alert("xss")</script>'))
+        .get('/api/v1/staff/trips/live?search=' + encodeURIComponent('<script>alert("xss")</script>'))
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -366,7 +366,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       repository.addTrip(createSampleRecord());
 
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?search=' + encodeURIComponent('../../etc/passwd'))
+        .get('/api/v1/staff/trips/live?search=' + encodeURIComponent('../../etc/passwd'))
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -378,7 +378,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const oversizedSearch = 'A'.repeat(101);
 
       const res = await request(app)
-        .get(`/api/v1/admin/trips/live?search=${oversizedSearch}`)
+        .get(`/api/v1/staff/trips/live?search=${oversizedSearch}`)
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(400);
@@ -391,7 +391,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const exactSearch = 'A'.repeat(100);
 
       const res = await request(app)
-        .get(`/api/v1/admin/trips/live?search=${exactSearch}`)
+        .get(`/api/v1/staff/trips/live?search=${exactSearch}`)
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -400,13 +400,13 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
   });
 
   // ============================================================================
-  // Suite 3: Path Parameter Fuzzing & Injection on GET /api/v1/admin/trips/live/:id
+  // Suite 3: Path Parameter Fuzzing & Injection on GET /api/v1/staff/trips/live/:id
   // ============================================================================
-  describe('Suite 3: Path Parameter Fuzzing & Injection on GET /api/v1/admin/trips/live/:id', () => {
+  describe('Suite 3: Path Parameter Fuzzing & Injection on GET /api/v1/staff/trips/live/:id', () => {
     it('rejects numeric non-UUID strings ("123") with 400 VALIDATION_ERROR', async () => {
       const token = generateToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live/123')
+        .get('/api/v1/staff/trips/live/123')
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(400);
@@ -417,7 +417,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
     it('rejects alphabetic non-UUID strings ("abc") with 400 VALIDATION_ERROR', async () => {
       const token = generateToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live/abc')
+        .get('/api/v1/staff/trips/live/abc')
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(400);
@@ -428,13 +428,13 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const token = generateToken();
 
       const resUndefined = await request(app)
-        .get('/api/v1/admin/trips/live/undefined')
+        .get('/api/v1/staff/trips/live/undefined')
         .set('Authorization', `Bearer ${token}`);
       expect(resUndefined.status).toBe(400);
       expect(resUndefined.body.error.code).toBe('VALIDATION_ERROR');
 
       const resNull = await request(app)
-        .get('/api/v1/admin/trips/live/null')
+        .get('/api/v1/staff/trips/live/null')
         .set('Authorization', `Bearer ${token}`);
       expect(resNull.status).toBe(400);
       expect(resNull.body.error.code).toBe('VALIDATION_ERROR');
@@ -443,7 +443,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
     it('rejects SQL injection in path parameters with 400 VALIDATION_ERROR', async () => {
       const token = generateToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live/' + encodeURIComponent("' OR '1'='1"))
+        .get('/api/v1/staff/trips/live/' + encodeURIComponent("' OR '1'='1"))
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(400);
@@ -455,7 +455,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const bufferPayload = 'a'.repeat(5000);
 
       const res = await request(app)
-        .get(`/api/v1/admin/trips/live/${bufferPayload}`)
+        .get(`/api/v1/staff/trips/live/${bufferPayload}`)
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(400);
@@ -467,7 +467,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
 
       for (const prop of ['__proto__', 'toString', 'valueOf']) {
         const res = await request(app)
-          .get(`/api/v1/admin/trips/live/${prop}`)
+          .get(`/api/v1/staff/trips/live/${prop}`)
           .set('Authorization', `Bearer ${token}`);
 
         expect(res.status).toBe(400);
@@ -480,7 +480,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const nonExistentUuid = '00000000-0000-0000-0000-000000000000';
 
       const res = await request(app)
-        .get(`/api/v1/admin/trips/live/${nonExistentUuid}`)
+        .get(`/api/v1/staff/trips/live/${nonExistentUuid}`)
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(404);
@@ -494,7 +494,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
   // ============================================================================
   describe('Suite 4: Authentication, Authorization & RBAC Attack Vectors', () => {
     it('rejects requests missing Authorization header with 401 UNAUTHORIZED', async () => {
-      const res = await request(app).get('/api/v1/admin/trips/live');
+      const res = await request(app).get('/api/v1/staff/trips/live');
 
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
@@ -504,25 +504,25 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
 
     it('rejects malformed token schemes ("Basic", "Token", empty Bearer) with 401 UNAUTHORIZED', async () => {
       const basicRes = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', 'Basic dXNlcjpwYXNz');
       expect(basicRes.status).toBe(401);
       expect(basicRes.body.error.code).toBe('UNAUTHORIZED');
 
       const tokenRes = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', 'Token custom-token-format');
       expect(tokenRes.status).toBe(401);
       expect(tokenRes.body.error.code).toBe('UNAUTHORIZED');
 
       const emptyBearerRes = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', 'Bearer ');
       expect(emptyBearerRes.status).toBe(401);
       expect(emptyBearerRes.body.error.code).toBe('UNAUTHORIZED');
 
       const bareBearerRes = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', 'Bearer');
       expect(bareBearerRes.status).toBe(401);
       expect(bareBearerRes.body.error.code).toBe('UNAUTHORIZED');
@@ -532,7 +532,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const forgedToken = generateToken({}, { expiresIn: '15m' }, 'malicious-attacker-secret-key-1234');
 
       const res = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', `Bearer ${forgedToken}`);
 
       expect(res.status).toBe(401);
@@ -543,7 +543,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const expiredToken = generateToken({}, { expiresIn: '-1s' });
 
       const res = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', `Bearer ${expiredToken}`);
 
       expect(res.status).toBe(401);
@@ -555,7 +555,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
         const nonAdminToken = generateToken({ role, isSuperAdmin: false });
 
         const res = await request(app)
-          .get('/api/v1/admin/trips/live')
+          .get('/api/v1/staff/trips/live')
           .set('Authorization', `Bearer ${nonAdminToken}`);
 
         expect(res.status).toBe(403);
@@ -570,7 +570,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
         const adminToken = generateToken({ role, isSuperAdmin: false });
 
         const res = await request(app)
-          .get('/api/v1/admin/trips/live')
+          .get('/api/v1/staff/trips/live')
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(200);
@@ -582,7 +582,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       const superAdminToken = generateToken({ role: 'AUDITOR', isSuperAdmin: true });
 
       const res = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(res.status).toBe(403);
@@ -610,7 +610,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
 
       const token = generateToken();
       const res = await request(app)
-        .get(`/api/v1/admin/trips/live/${sample.id}`)
+        .get(`/api/v1/staff/trips/live/${sample.id}`)
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -634,7 +634,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
 
       const token = generateToken();
       const res = await request(app)
-        .get(`/api/v1/admin/trips/live/${sample.id}`)
+        .get(`/api/v1/staff/trips/live/${sample.id}`)
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -655,7 +655,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
 
       const token = generateToken();
       const res = await request(app)
-        .get(`/api/v1/admin/trips/live/${sample.id}`)
+        .get(`/api/v1/staff/trips/live/${sample.id}`)
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -688,7 +688,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
 
       const token = generateToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -706,7 +706,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
 
       const token = generateToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -778,7 +778,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       return leaks;
     };
 
-    it('verifies GET /api/v1/admin/trips/live response is free of password, hash, secret, salt, token, and $argon2', async () => {
+    it('verifies GET /api/v1/staff/trips/live response is free of password, hash, secret, salt, token, and $argon2', async () => {
       // Seed record injected with simulated database credentials
       const poisonedRecord = createSampleRecord();
       (poisonedRecord.driver as any).passwordHash = '$argon2id$v=19$m=65536,t=3,p=4$someSecretHash';
@@ -791,7 +791,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
 
       const token = generateToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -808,7 +808,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       expect(rawBody).not.toMatch(/"salt"/i);
     });
 
-    it('verifies GET /api/v1/admin/trips/live/:id response is free of sensitive credential leaks', async () => {
+    it('verifies GET /api/v1/staff/trips/live/:id response is free of sensitive credential leaks', async () => {
       const poisonedRecord = createSampleRecord({ id: 'f9999999-9999-9999-9999-999999999999' });
       (poisonedRecord.driver as any).passwordHash = '$argon2id$v=19$m=65536,t=3,p=4$driverSecretHash';
       (poisonedRecord.order?.company as any).passwordHash = '$argon2id$v=19$m=65536,t=3,p=4$companySecretHash';
@@ -818,7 +818,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
 
       const token = generateToken();
       const res = await request(app)
-        .get(`/api/v1/admin/trips/live/${poisonedRecord.id}`)
+        .get(`/api/v1/staff/trips/live/${poisonedRecord.id}`)
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);

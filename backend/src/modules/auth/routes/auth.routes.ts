@@ -15,11 +15,8 @@ import { adminForgotPasswordSchema, adminSetPasswordSchema, loginSchema, registe
 export function createAuthRouter(controller: IAuthController): Router {
   const router = Router();
 
-  /**
-   * Admin Forgot Password
-   */
   router.post(
-    '/admin/forgot-password',
+    '/staff/forgot-password',
     honeypotTrap,
     validateBody(adminForgotPasswordSchema),
     (req, res, next) => controller.forgotPassword(req, res, next)

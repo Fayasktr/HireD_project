@@ -12,6 +12,7 @@ import { MonthlyPayoutRepository } from './payouts/monthly-payout.repository.js'
 import { MonthlyPayoutService } from './payouts/monthly-payout.service.js';
 import { monthlyPayoutRouter } from './payouts/monthly-payout.routes.js';
 import { authenticateAdmin } from './middlewares/admin-drivers.middleware.js';
+import { STAFF_ROLE_GROUPS } from '../../shared/constants/staff-roles.js';
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
@@ -59,7 +60,7 @@ export function createAdminDriversModule(
   if (typeof (dbClientOrRepository as PrismaClient).$transaction === 'function') {
     router.use('/payouts/monthly', monthlyPayoutRouter(
       new MonthlyPayoutService(new MonthlyPayoutRepository(dbClientOrRepository as PrismaClient)),
-      authMiddleware ?? authenticateAdmin()
+      authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE })
     ));
   }
   router.use(createAdminDriversRouter(controller, authMiddleware));

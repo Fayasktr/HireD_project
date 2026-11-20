@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware.js';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import { createCompanyAuthMiddleware } from '../../company-auth/middlewares/company-auth.middleware.js';
 import { requireCompanyTenant } from '../../company-trip-requests/middlewares/company-tenant.middleware.js';
 import { createDriverAccessTokenMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware.js';
@@ -12,7 +13,7 @@ export function createFinancialLedgerRouters(controller: FinancialLedgerControll
   const adminRouter = Router();
   const companyRouter = Router();
   const driverRouter = Router();
-  adminRouter.get('/', authenticateAdmin(), validateQuery(adminLedgerQuerySchema), asyncHandler(controller.admin.bind(controller)));
+  adminRouter.get('/', authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE }), validateQuery(adminLedgerQuerySchema), asyncHandler(controller.admin.bind(controller)));
   companyRouter.get('/', createCompanyAuthMiddleware(), requireCompanyTenant(), validateQuery(tenantLedgerQuerySchema), asyncHandler(controller.company.bind(controller)));
   driverRouter.get('/', createDriverAccessTokenMiddleware(), validateQuery(tenantLedgerQuerySchema), asyncHandler(controller.driver.bind(controller)));
   return { adminRouter, companyRouter, driverRouter };

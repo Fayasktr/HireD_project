@@ -20,7 +20,7 @@ import {
 } from '../../src/modules/admin-recovery/types/admin-recovery.types.js';
 import { env } from '../../src/config/env.config.js';
 
-describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-029)', () => {
+describe('Admin Recovery — POST /api/v1/staff/trips/:id/recover Routes (ADM-029)', () => {
   let repository: InMemoryAdminRecoveryRepository;
   let app: any;
 
@@ -145,7 +145,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
   describe('Suite 1: Authentication & RBAC Enforcement', () => {
     it('should return 401 Unauthorized when no Authorization header is present', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
+        .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .send({ rescueDriverId: validRescueDriverId });
 
       expect(response.status).toBe(401);
@@ -154,7 +154,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
     it('should return 403 Forbidden when authenticated as DRIVER', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
+        .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${driverToken}`)
         .send({ rescueDriverId: validRescueDriverId });
 
@@ -164,7 +164,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
     it('should return 403 Forbidden when authenticated as COMPANY_ADMIN', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
+        .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${companyToken}`)
         .send({ rescueDriverId: validRescueDriverId });
 
@@ -174,7 +174,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
     it('should allow ADMIN past RBAC then soft-reject recover (linkage removed)', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
+        .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${dispatcherToken}`)
         .send({ rescueDriverId: validRescueDriverId, notes: 'Dispatched nearby backup driver' });
 
@@ -187,7 +187,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
     it('should allow ADMIN past RBAC then soft-reject recover using a distinct session', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
+        .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${financeToken}`)
         .send({ rescueDriverId: validRescueDriverId });
 
@@ -202,7 +202,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
   describe('Suite 2: Input Validation & Boundary Constraints', () => {
     it('should return 400 VALIDATION_ERROR when trip ID is not a valid UUID', async () => {
       const response = await request(app)
-        .post('/api/v1/admin/trips/invalid-uuid-format/recover')
+        .post('/api/v1/staff/trips/invalid-uuid-format/recover')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ rescueDriverId: validRescueDriverId });
 
@@ -212,7 +212,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
     it('should return 400 VALIDATION_ERROR when rescueDriverId is missing', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
+        .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({});
 
@@ -222,7 +222,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
     it('should return 400 VALIDATION_ERROR when rescueDriverId is not a valid UUID', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
+        .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ rescueDriverId: 'not-a-valid-uuid' });
 
@@ -232,7 +232,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
     it('should return 400 VALIDATION_ERROR when body contains unknown properties (strict check)', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
+        .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           rescueDriverId: validRescueDriverId,
@@ -248,7 +248,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
     it('should return 404 NOT_FOUND when parent trip does not exist', async () => {
       const missingTripId = 'e9999999-9999-9999-9999-999999999999';
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${missingTripId}/recover`)
+        .post(`/api/v1/staff/trips/${missingTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ rescueDriverId: validRescueDriverId });
 
@@ -266,7 +266,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
       });
 
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${ongoingTripId}/recover`)
+        .post(`/api/v1/staff/trips/${ongoingTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ rescueDriverId: validRescueDriverId });
 
@@ -280,7 +280,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
     it('should return 400 BAD_REQUEST (soft-disabled) when rescue driver does not exist', async () => {
       const nonExistentDriverId = 'd9999999-9999-9999-9999-999999999999';
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
+        .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ rescueDriverId: nonExistentDriverId });
 
@@ -302,7 +302,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
       });
 
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
+        .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ rescueDriverId: originalDriverId });
 
@@ -315,7 +315,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
     it('should return 400 BAD_REQUEST (soft-disabled) when rescue driver is suspended or inactive', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
+        .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ rescueDriverId: suspendedRescueDriverId });
 
@@ -328,7 +328,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
     it('should return 400 BAD_REQUEST (soft-disabled) when rescue driver is already assigned to an ongoing trip', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
+        .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ rescueDriverId: busyRescueDriverId });
 
@@ -341,7 +341,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/recover Routes (ADM-02
 
     it('should soft-reject recover with 400 instead of spawning a rescue trip', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/trips/${validParentTripId}/recover`)
+        .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           rescueDriverId: validRescueDriverId,

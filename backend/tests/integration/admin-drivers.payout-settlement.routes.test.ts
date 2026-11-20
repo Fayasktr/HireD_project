@@ -1,7 +1,7 @@
 /**
  * ==============================================================================
  * Integration Tests: Driver Wallet Settlement & Payout Dispersal Desk
- * Endpoint: POST /api/v1/admin/drivers/payouts/settle (ADM-034 / US-077)
+ * Endpoint: POST /api/v1/staff/drivers/payouts/settle (ADM-034 / US-077)
  * File: tests/integration/admin-drivers.payout-settlement.routes.test.ts
  *
  * Verifies HTTP transport, JWT RBAC security, anti-bot honeypot protection,
@@ -21,7 +21,7 @@ import {
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 import { env } from '../../src/config/env.config.js';
 
-describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/admin/drivers/payouts/settle)', () => {
+describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/staff/drivers/payouts/settle)', () => {
   let repository: InMemoryAdminDriversRepository;
   let app: ReturnType<typeof createApp>;
 
@@ -107,7 +107,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
 
       const token = generateToken(superAdminId, 'SUPER_ADMIN', true);
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${token}`)
         .send({
           idempotencyKey: 'IDEMP-SETTLE-ALL-001',
@@ -129,7 +129,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
 
       // Verify idempotency on second call
       const replayRes = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${token}`)
         .send({
           idempotencyKey: 'IDEMP-SETTLE-ALL-001',
@@ -141,12 +141,12 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
       expect(replayRes.body.data.batchNumber).toBe(batch.batchNumber);
     });
 
-    it('should allow FINANCE_ADMIN to disperse driver payouts', async () => {
+    it('should allow ACCOUNTS to disperse driver payouts', async () => {
       seedTrip('t1', 'TRP-101', driverId, 500.0);
 
-      const token = generateToken(financeAdminId, 'FINANCE_ADMIN', false);
+      const token = generateToken(financeAdminId, 'ACCOUNTS', false);
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${token}`)
         .send({
           idempotencyKey: 'IDEMP-FINANCE-001',
@@ -157,15 +157,22 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
       expect(res.body.data.totalAmount).toBe(500.0);
     });
 
-    it('should allow DISPATCHER to disperse driver payouts', async () => {
+    it('should allow LEAD_HEAD to disperse driver payouts and reject OPERATIONS_EXECUTIVE', async () => {
       seedTrip('t1', 'TRP-101', driverId, 420.0);
 
-      const token = generateToken(dispatcherId, 'DISPATCHER', false);
+      const opsToken = generateToken(dispatcherId, 'OPERATIONS_EXECUTIVE', false);
+      await request(app)
+        .post('/api/v1/staff/drivers/payouts/settle')
+        .set('Authorization', `Bearer ${opsToken}`)
+        .send({ idempotencyKey: 'IDEMP-OPS-DENIED-001' })
+        .expect(403);
+
+      const headToken = generateToken(dispatcherId, 'LEAD_HEAD', false);
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
-        .set('Authorization', `Bearer ${token}`)
+        .post('/api/v1/staff/drivers/payouts/settle')
+        .set('Authorization', `Bearer ${headToken}`)
         .send({
-          idempotencyKey: 'IDEMP-DISPATCHER-001',
+          idempotencyKey: 'IDEMP-HEAD-001',
         })
         .expect(200);
 
@@ -179,7 +186,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
 
       const token = generateToken(superAdminId, 'SUPER_ADMIN', true);
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${token}`)
         .send({
           driverIds: [driverId],
@@ -197,7 +204,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
   describe('Authentication & Authorization RBAC Security', () => {
     it('should reject with 401 Unauthorized if no Authorization header provided', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .send({
           idempotencyKey: 'IDEMP-NO-AUTH',
         })
@@ -209,7 +216,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
 
     it('should reject with 401 Unauthorized if token is forged or malformed', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', 'Bearer forged.malformed.signature')
         .send({
           idempotencyKey: 'IDEMP-BAD-TOKEN',
@@ -222,7 +229,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
     it('should reject with 403 Forbidden if non-admin role (DRIVER) attempts access', async () => {
       const driverToken = generateToken('d1111111-1111-4111-d111-111111111111', 'DRIVER', false);
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${driverToken}`)
         .send({
           idempotencyKey: 'IDEMP-DRIVER-ATTEMPT',
@@ -236,7 +243,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
     it('should reject with 403 Forbidden if COMPANY_ADMIN attempts access', async () => {
       const companyAdminToken = generateToken('c1111111-1111-4111-c111-111111111111', 'COMPANY_ADMIN', false);
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${companyAdminToken}`)
         .send({
           idempotencyKey: 'IDEMP-COMPANY-ATTEMPT',
@@ -252,7 +259,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
     it('should trigger tarpit trap (401 INVALID_CREDENTIALS) if honeypot field is populated', async () => {
       const token = generateToken(superAdminId, 'SUPER_ADMIN', true);
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${token}`)
         .send({
           idempotencyKey: 'IDEMP-HONEYPOT-TRAP',
@@ -270,7 +277,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
 
     it('should reject if idempotencyKey is missing', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${token}`)
         .send({})
         .expect(400);
@@ -281,7 +288,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
 
     it('should reject if idempotencyKey is less than 8 characters', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${token}`)
         .send({
           idempotencyKey: 'short',
@@ -294,7 +301,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
 
     it('should reject unexpected attributes (.strict())', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${token}`)
         .send({
           idempotencyKey: 'IDEMP-STRICT-CHECK',
@@ -308,7 +315,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
 
     it('should reject if driverIds is an empty array', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${token}`)
         .send({
           driverIds: [],
@@ -322,7 +329,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
 
     it('should reject if any driverId in driverIds is not a valid UUID', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${token}`)
         .send({
           driverIds: ['invalid-uuid-123'],
@@ -343,7 +350,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
 
       const nonExistentDriverId = 'd9999999-9999-4999-d999-999999999999';
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${token}`)
         .send({
           driverIds: [nonExistentDriverId],
@@ -357,7 +364,7 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/ad
 
     it('should return 400 BAD_REQUEST if no pending trips available', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers/payouts/settle')
+        .post('/api/v1/staff/drivers/payouts/settle')
         .set('Authorization', `Bearer ${token}`)
         .send({
           idempotencyKey: 'IDEMP-NO-PENDING-TRIPS',

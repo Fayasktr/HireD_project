@@ -86,7 +86,6 @@ describe('Prisma Repository Wiring & Scaffolding Validation', () => {
   it('verifies Express app scaffolding initializes without business endpoints and mounts middleware', () => {
     const app = createApp();
     expect(app).toBeDefined();
-    // @ts-expect-error Internal Express router stack inspection
     expect(app._router).toBeDefined();
   });
 });

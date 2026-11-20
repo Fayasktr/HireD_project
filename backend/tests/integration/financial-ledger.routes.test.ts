@@ -26,7 +26,7 @@ function setup() {
 const adminToken = (role = 'ACCOUNTS') => jwt.sign({ sub: identity, role }, env.JWT_ACCESS_SECRET, { expiresIn: '15m' });
 
 describe('Financial ledger HTTP access controls', () => {
-  it.each(['admin', 'company', 'driver'])('requires authentication on %s routes', async surface => {
+  it.each(['staff', 'company', 'driver'])('requires authentication on %s routes', async surface => {
     const { app, list } = setup();
     expect((await request(app).get(`/api/v1/${surface}/transactions`)).status).toBe(401);
     expect(list).not.toHaveBeenCalled();

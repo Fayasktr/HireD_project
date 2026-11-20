@@ -54,7 +54,13 @@ describe('Prisma Repository Wiring & Scaffolding Validation', () => {
     expect(mockPrismaClient.user.findUnique).toHaveBeenCalledWith({
       where: { email: 'pilot@hired.com' },
       include: {
-        admin: { select: { role: true } },
+        admin: {
+          select: {
+            role: true,
+            canViewPrices: true,
+            regions: { select: { regionId: true } },
+          },
+        },
         driver: { select: { id: true } },
         company: { select: { id: true } },
       },

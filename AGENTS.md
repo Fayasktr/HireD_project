@@ -44,7 +44,7 @@ Before inspecting or changing code, ask what the user wants to work on (feature,
 - Type-check / Lint: `npm run lint` (`tsc --noEmit`)
 - Build: `npm run build` (`prisma generate` + `tsc -p tsconfig.build.json`)
 - Tests: `npm test` (`vitest run --pool=forks`)
-- Prisma client: `npm run prisma:generate`
+- Prisma migrations & client: `npm run prisma:migrate`, `npm run prisma:migrate:deploy`, `npm run prisma:generate`
 
 ---
 
@@ -133,6 +133,7 @@ Apply pragmatically to `backend/src/modules/**`:
 - **Atomicity:** Wrap multi-table/multi-entity mutations (e.g., order + trip creation, OTP verification + wallet credit) in `prisma.$transaction`.
 - **Idempotency:** Make financial, dispatch, and state-transition operations idempotent against duplicate/concurrent requests.
 - **State machines:** Explicitly validate allowed lifecycle transitions before persisting state changes.
+- **Prisma & database migrations:** Whenever `backend/prisma/schema.prisma` or database tables/columns change (or when new migrations exist), always create/apply migrations properly (`npm run prisma:migrate` / `npm run prisma:migrate:deploy`) and regenerate the Prisma client (`npm run prisma:generate`). Never leave schema-only edits without a migration, unapplied pending migrations, or empty migration folders in `backend/prisma/migrations/`.
 
 ---
 
@@ -155,6 +156,7 @@ Tests must prove real correctness — **never write false-positive or rubber-sta
 3. **Implement bottom-up:** Schema → Types/Validations → Repository → Service → Controller → Routes → `index.ts` (using `@` path aliases).
 4. **Test:** Add or update rigorous, non-false-positive unit/integration tests covering happy paths, validation, authorization, edge cases, and failure states.
 5. **Verify** inside `backend/`:
+   - If Prisma schema or migrations changed, run `npm run prisma:migrate` / `npm run prisma:migrate:deploy` and `npm run prisma:generate` so the database and generated client are in sync.
    - `npm run lint` passes with 0 errors.
    - `npm run build` passes with 0 errors.
    - `npm test` passes with 0 regressions.

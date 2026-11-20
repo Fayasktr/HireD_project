@@ -169,4 +169,31 @@ describe('RegionService', () => {
     expect(activeKochi.total).toBe(1);
     expect(activeKochi.items[0].code).toBe('KCH_N');
   });
+
+  it('lists only active regions with public fields for listPublicRegions', async () => {
+    const active = await service.createRegion({ name: 'Kochi North', code: 'KCH_N', isActive: true });
+    await service.createRegion({ name: 'Kochi South', code: 'KCH_S', isActive: false });
+    await service.createRegion({ name: 'Calicut', code: 'CLT_01', isActive: true });
+
+    const result = await service.listPublicRegions({ page: 1, limit: 10, search: 'kochi' });
+    expect(result).toEqual({
+      items: [{ id: active.id, name: 'Kochi North', code: 'KCH_N' }],
+      page: 1,
+      limit: 10,
+      total: 1,
+    });
+    expect(Object.keys(result.items[0]).sort()).toEqual(['code', 'id', 'name']);
+  });
+
+  it('returns public region by id when active and throws NotFoundError when inactive or missing', async () => {
+    const active = await service.createRegion({ name: 'Thrissur', code: 'TSR', isActive: true });
+    const inactive = await service.createRegion({ name: 'Idukki', code: 'IDK', isActive: false });
+
+    const fetched = await service.getPublicRegionById(active.id);
+    expect(fetched).toEqual({ id: active.id, name: 'Thrissur', code: 'TSR' });
+    expect(Object.keys(fetched).sort()).toEqual(['code', 'id', 'name']);
+
+    await expect(service.getPublicRegionById(inactive.id)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.getPublicRegionById(randomUUID())).rejects.toBeInstanceOf(NotFoundError);
+  });
 });

@@ -4,10 +4,20 @@ import { validateBody, validateParams, validateQuery } from '../../../shared/mid
 import { RegionController } from '../controllers/region.controller.js';
 import {
   createRegionSchema,
+  listPublicRegionsQuerySchema,
   listRegionsQuerySchema,
   regionIdParamSchema,
   updateRegionSchema,
 } from '../validations/region.validation.js';
+
+export function createPublicRegionsRouter(controller: RegionController): Router {
+  const router = Router();
+
+  router.get('/', validateQuery(listPublicRegionsQuerySchema), controller.listPublicRegions);
+  router.get('/:id', validateParams(regionIdParamSchema), controller.getPublicRegionById);
+
+  return router;
+}
 
 export function createRegionsRouter(
   controller: RegionController,

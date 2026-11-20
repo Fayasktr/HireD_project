@@ -17,13 +17,13 @@ Handles administrative authentication, dual JWT token rotation, secure cookie se
 | `POST` | `/api/v1/auth/refresh` | Admin Session Refresh | `N/A` |
 | `POST` | `/api/v1/auth/logout` | Admin Session Logout | `N/A` |
 | `GET` | `/api/v1/auth/me` | Get Current Admin Profile | `N/A` |
-| `POST` | `/api/v1/auth/admin/forgot-password` | Admin Password Reset Request | `N/A` |
+| `POST` | `/api/v1/auth/staff/forgot-password` | Admin Password Reset Request | `N/A` |
 | `POST` | `/api/v1/auth/set-password` | Confirm Admin Password Reset | `N/A` |
 | `POST` | `/api/v1/auth/register` | Bootstrap Initial Admin | `N/A` |
-| `POST` | `/api/v1/admin/auth/login` | Admin Portal Direct Login | `N/A` |
-| `POST` | `/api/v1/admin/auth/refresh` | Admin Portal Session Refresh | `N/A` |
-| `POST` | `/api/v1/admin/auth/logout` | Admin Portal Session Logout | `N/A` |
-| `GET` | `/api/v1/admin/auth/me` | Admin Portal Profile Info | `N/A` |
+| `POST` | `/api/v1/staff/auth/login` | Admin Portal Direct Login | `N/A` |
+| `POST` | `/api/v1/staff/auth/refresh` | Admin Portal Session Refresh | `N/A` |
+| `POST` | `/api/v1/staff/auth/logout` | Admin Portal Session Logout | `N/A` |
+| `GET` | `/api/v1/staff/auth/me` | Admin Portal Profile Info | `N/A` |
 
 ---
 
@@ -168,7 +168,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/auth/admin/forgot-password`
+### POST `/api/v1/auth/staff/forgot-password`
 
 **Operation ID:** `N/A`  
 **Summary:** Admin Password Reset Request  
@@ -298,7 +298,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/auth/login`
+### POST `/api/v1/staff/auth/login`
 
 **Operation ID:** `N/A`  
 **Summary:** Admin Portal Direct Login  
@@ -341,7 +341,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/auth/refresh`
+### POST `/api/v1/staff/auth/refresh`
 
 **Operation ID:** `N/A`  
 **Summary:** Admin Portal Session Refresh  
@@ -373,7 +373,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/auth/logout`
+### POST `/api/v1/staff/auth/logout`
 
 **Operation ID:** `N/A`  
 **Summary:** Admin Portal Session Logout  
@@ -405,7 +405,7 @@ Content-Type: `application/json`
 
 ---
 
-### GET `/api/v1/admin/auth/me`
+### GET `/api/v1/staff/auth/me`
 
 **Operation ID:** `N/A`  
 **Summary:** Admin Portal Profile Info  

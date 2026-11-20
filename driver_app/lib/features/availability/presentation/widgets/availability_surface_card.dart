@@ -10,11 +10,12 @@ class AvailabilitySurfaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surfaceCard,
-      borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-      clipBehavior: Clip.antiAlias,
-      child: child,
+    return RepaintBoundary(
+      child: Material(
+        color: AppColors.surfaceCard,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
+        child: child,
+      ),
     );
   }
 }

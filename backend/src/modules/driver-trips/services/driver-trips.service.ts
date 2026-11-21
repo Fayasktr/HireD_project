@@ -1,3 +1,4 @@
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
 import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
@@ -62,6 +63,7 @@ export class DriverTripsService implements IDriverTripsService {
     storage: PrivateObjectStorage,
     now: () => Date = () => new Date(),
     notificationService: INotificationService = noopNotificationService,
+    routeDistanceProvider?: IRouteDistanceProvider,
   ) {
     this.selfie = new TripSelfieService(repository, storage);
     this.lifecycle = new DriverTripLifecycleService(
@@ -73,6 +75,7 @@ export class DriverTripsService implements IDriverTripsService {
       new TripCategoryPolicyService(),
       new TripOdometerCrosscheckService(),
       notificationService,
+      routeDistanceProvider,
     );
     this.expense = new TripExpenseService(repository, storage);
     this.concern = new DriverConcernService(repository);

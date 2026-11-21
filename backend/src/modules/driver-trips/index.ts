@@ -1,6 +1,9 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
+import { env } from '@config/env.config.js';
 import { prisma as defaultPrisma } from '@shared/database/prisma.js';
+import { GoogleRoutesProvider } from '@shared/routing/google-routes.provider.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import { asyncHandler } from '@shared/utils/async.handler.util.js';
 import { createDriverAccessTokenMiddleware } from '@modules/driver-auth/middlewares/driver-auth.middleware.js';
@@ -14,6 +17,7 @@ import { DriverTripsService } from './services/driver-trips.service.js';
 export type DriverTripsModuleDeps = {
   storage?: PrivateObjectStorage;
   notificationService?: INotificationService;
+  routeDistanceProvider?: IRouteDistanceProvider;
 };
 
 export function createDriverTripsModule(
@@ -23,7 +27,10 @@ export function createDriverTripsModule(
   const repository = new PrismaDriverTripsRepository(db);
   const storage = deps.storage ?? new S3DriverDocumentStorage();
   const notifier = deps.notificationService ?? defaultNotificationService;
-  const service = new DriverTripsService(repository, storage, undefined, notifier);
+  const routeDistanceProvider =
+    deps.routeDistanceProvider ??
+    (env.GOOGLE_MAPS_API_KEY ? new GoogleRoutesProvider({ apiKey: env.GOOGLE_MAPS_API_KEY }) : undefined);
+  const service = new DriverTripsService(repository, storage, undefined, notifier, routeDistanceProvider);
   const controller = new DriverTripsController(service);
   return {
     repository, service, controller,

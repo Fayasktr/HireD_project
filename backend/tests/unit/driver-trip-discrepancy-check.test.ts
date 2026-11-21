@@ -14,7 +14,7 @@ const TRIP_ID = '1d52b7b5-4595-47b2-a31d-4b53f2503e89';
 const END_ODOMETER_PHOTO = `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee9`;
 const FIXED_NOW = new Date('2026-11-22T06:00:00.000Z');
 
-function buildOngoingTrip(overrides: Partial<TripRecord> = {}): TripRecord {
+function buildTrip(overrides: Partial<TripRecord> = {}): TripRecord {
   return {
     id: TRIP_ID,
     code: 'TRP-20261122-1001',
@@ -61,10 +61,13 @@ function buildOngoingTrip(overrides: Partial<TripRecord> = {}): TripRecord {
   };
 }
 
-function buildTestApp(routeProvider?: IRouteDistanceProvider) {
-  const ongoing = buildOngoingTrip();
+function buildTestApp(
+  trip: TripRecord | null = buildTrip(),
+  routeProvider?: IRouteDistanceProvider,
+  saveExplanationResult = true,
+) {
   const closeOngoingTrip = vi.fn().mockImplementation(async (input) => ({
-    ...ongoing,
+    ...(trip ?? buildTrip()),
     status: 'CLOSED',
     endOdometerReading: String(input.endOdometerReading),
     odometerDistanceKm: String(input.odometerDistanceKm),
@@ -73,10 +76,12 @@ function buildTestApp(routeProvider?: IRouteDistanceProvider) {
     payoutHoldStatus: input.payoutHoldStatus,
     completedAt: FIXED_NOW,
   }));
+  const saveDiscrepancyExplanation = vi.fn().mockResolvedValue(saveExplanationResult);
 
   const repo = {
-    findByIdForDriver: vi.fn().mockResolvedValue(ongoing),
+    findByIdForDriver: vi.fn().mockResolvedValue(trip),
     closeOngoingTrip,
+    saveDiscrepancyExplanation,
   } as unknown as IDriverTripsRepository;
 
   const storage: PrivateObjectStorage = {
@@ -95,11 +100,15 @@ function buildTestApp(routeProvider?: IRouteDistanceProvider) {
     next();
   });
   app.post('/api/v1/driver/trips/:tripId/close', asyncHandler(controller.closeTrip.bind(controller)));
+  app.post(
+    '/api/v1/driver/trips/:tripId/discrepancy-explanation',
+    asyncHandler(controller.submitDiscrepancyExplanation.bind(controller)),
+  );
   app.use(errorHandlerMiddleware);
-  return { app, closeOngoingTrip };
+  return { app, closeOngoingTrip, saveDiscrepancyExplanation };
 }
 
-describe('POST /api/v1/driver/trips/:tripId/close kilometer disparity', () => {
+describe('Driver Trip Kilometer Disparity (/close + /discrepancy-explanation)', () => {
   const routes: IRouteDistanceProvider = {
     getAlternativeRoutes: vi.fn().mockResolvedValue([
       { distanceKm: 34.81, durationMinutes: 52, description: 'Bellary Rd' },
@@ -107,8 +116,8 @@ describe('POST /api/v1/driver/trips/:tripId/close kilometer disparity', () => {
     ]),
   };
 
-  it('closes cleanly with payoutHoldStatus=NONE when odometer is within 10% of an alternative route', async () => {
-    const { app, closeOngoingTrip } = buildTestApp(routes);
+  it('POST /close returns 200 with payoutHoldStatus=NONE and explanationRequired=false when <= 10%', async () => {
+    const { app, closeOngoingTrip } = buildTestApp(buildTrip(), routes);
 
     const res = await request(app)
       .post(`/api/v1/driver/trips/${TRIP_ID}/close`)
@@ -124,6 +133,7 @@ describe('POST /api/v1/driver/trips/:tripId/close kilometer disparity', () => {
       odometerDistanceKm: 37,
       discrepancyPercent: 3.32,
       payoutHoldStatus: 'NONE',
+      explanationRequired: false,
     });
     expect(closeOngoingTrip).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -133,8 +143,8 @@ describe('POST /api/v1/driver/trips/:tripId/close kilometer disparity', () => {
     );
   });
 
-  it('returns 400 with structured discrepancy details when >10% and driverExplanation is missing', async () => {
-    const { app, closeOngoingTrip } = buildTestApp(routes);
+  it('POST /close locks trip with payoutHoldStatus=PENDING_REVIEW and explanationRequired=true when > 10% without inline explanation', async () => {
+    const { app, closeOngoingTrip } = buildTestApp(buildTrip(), routes);
 
     const res = await request(app)
       .post(`/api/v1/driver/trips/${TRIP_ID}/close`)
@@ -143,33 +153,6 @@ describe('POST /api/v1/driver/trips/:tripId/close kilometer disparity', () => {
         endOdometerReading: 10045,
         endOdometerPhotoPath: END_ODOMETER_PHOTO,
         gpsDistanceKm: 35.1,
-      });
-
-    expect(res.status).toBe(400);
-    expect(res.body.error.details).toEqual({
-      explanationRequired: true,
-      odometerDistanceKm: 45,
-      gpsDistanceKm: 35.1,
-      gpsSignalPoor: false,
-      routeDistancesKm: [34.81, 35.81],
-      matchedRouteDistanceKm: 35.81,
-      discrepancyPercent: 25.66,
-      tolerancePercent: 10,
-    });
-    expect(closeOngoingTrip).not.toHaveBeenCalled();
-  });
-
-  it('closes with payoutHoldStatus=PENDING_REVIEW when >10% and driverExplanation is provided', async () => {
-    const { app, closeOngoingTrip } = buildTestApp(routes);
-
-    const res = await request(app)
-      .post(`/api/v1/driver/trips/${TRIP_ID}/close`)
-      .send({
-        otp: '482193',
-        endOdometerReading: 10045,
-        endOdometerPhotoPath: END_ODOMETER_PHOTO,
-        gpsDistanceKm: 35.1,
-        driverExplanation: 'Highway diversion forced a longer detour to the airport.',
       });
 
     expect(res.status).toBe(200);
@@ -177,34 +160,62 @@ describe('POST /api/v1/driver/trips/:tripId/close kilometer disparity', () => {
       odometerDistanceKm: 45,
       discrepancyPercent: 25.66,
       payoutHoldStatus: 'PENDING_REVIEW',
+      explanationRequired: true,
     });
     expect(closeOngoingTrip).toHaveBeenCalledWith(
       expect.objectContaining({
         payoutHoldStatus: 'PENDING_REVIEW',
         payoutStatus: 'DECIDED_BY_ADMIN',
+        driverExplanation: null,
       }),
     );
   });
 
-  it('returns 400 with gpsSignalPoor=true when routes and GPS are both missing', async () => {
-    const { app, closeOngoingTrip } = buildTestApp(undefined);
+  it('POST /discrepancy-explanation saves explanation for a CLOSED PENDING_REVIEW trip without re-sending close fields', async () => {
+    const heldTrip = buildTrip({ status: 'CLOSED', payoutHoldStatus: 'PENDING_REVIEW' });
+    const { app, saveDiscrepancyExplanation } = buildTestApp(heldTrip, routes);
 
     const res = await request(app)
-      .post(`/api/v1/driver/trips/${TRIP_ID}/close`)
-      .send({
-        otp: '482193',
-        endOdometerReading: 10035,
-        endOdometerPhotoPath: END_ODOMETER_PHOTO,
-      });
+      .post(`/api/v1/driver/trips/${TRIP_ID}/discrepancy-explanation`)
+      .send({ driverExplanation: '  Highway diversion forced a longer detour to the airport.  ' });
 
-    expect(res.status).toBe(400);
-    expect(res.body.error.details).toMatchObject({
-      explanationRequired: true,
-      gpsSignalPoor: true,
-      routeDistancesKm: [],
-      matchedRouteDistanceKm: null,
-      tolerancePercent: 10,
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      tripId: TRIP_ID,
+      payoutHoldStatus: 'PENDING_REVIEW',
+      driverExplanation: 'Highway diversion forced a longer detour to the airport.',
     });
-    expect(closeOngoingTrip).not.toHaveBeenCalled();
+    expect(saveDiscrepancyExplanation).toHaveBeenCalledWith(
+      TRIP_ID,
+      DRIVER_ID,
+      'Highway diversion forced a longer detour to the airport.',
+    );
+  });
+
+  it('POST /discrepancy-explanation rejects invalid payloads (400), unknown trips (404), and non-PENDING_REVIEW trips (409)', async () => {
+    const heldTrip = buildTrip({ status: 'CLOSED', payoutHoldStatus: 'PENDING_REVIEW' });
+    const { app } = buildTestApp(heldTrip, routes);
+
+    expect(
+      (await request(app).post(`/api/v1/driver/trips/${TRIP_ID}/discrepancy-explanation`).send({ driverExplanation: 'short' })).status,
+    ).toBe(400);
+    expect(
+      (await request(app).post(`/api/v1/driver/trips/${TRIP_ID}/discrepancy-explanation`).send({ driverExplanation: 'Valid explanation text here', extra: true })).status,
+    ).toBe(400);
+
+    const { app: missingApp } = buildTestApp(null, routes);
+    expect(
+      (await request(missingApp).post(`/api/v1/driver/trips/${TRIP_ID}/discrepancy-explanation`).send({ driverExplanation: 'Valid explanation text here' })).status,
+    ).toBe(404);
+
+    const { app: cleanTripApp } = buildTestApp(buildTrip({ status: 'CLOSED', payoutHoldStatus: 'NONE' }), routes);
+    expect(
+      (await request(cleanTripApp).post(`/api/v1/driver/trips/${TRIP_ID}/discrepancy-explanation`).send({ driverExplanation: 'Valid explanation text here' })).status,
+    ).toBe(409);
+
+    const { app: ongoingTripApp } = buildTestApp(buildTrip({ status: 'ONGOING', payoutHoldStatus: 'NONE' }), routes);
+    expect(
+      (await request(ongoingTripApp).post(`/api/v1/driver/trips/${TRIP_ID}/discrepancy-explanation`).send({ driverExplanation: 'Valid explanation text here' })).status,
+    ).toBe(409);
   });
 });

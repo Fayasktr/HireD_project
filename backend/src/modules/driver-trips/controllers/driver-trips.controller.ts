@@ -11,6 +11,7 @@ import {
   parseRaiseTripConcernRequest,
   parseStartSelfieUploadRequest,
   parseStartTripRequest,
+  parseSubmitDiscrepancyExplanationRequest,
   parseTripEvidenceUploadRequest,
   parseTripHistoryQuery,
   parseVerifyCloseSelfieRequest,
@@ -44,6 +45,12 @@ export class DriverTripsController {
     const { tripId, dto } = parseCloseTripRequest(req.params.tripId, req.body);
     const trip = await this.service.closeTrip(res.locals.driverId as string, tripId, dto);
     sendSuccess(res, trip, 'Trip closed successfully');
+  }
+
+  async submitDiscrepancyExplanation(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseSubmitDiscrepancyExplanationRequest(req.params.tripId, req.body);
+    const result = await this.service.submitDiscrepancyExplanation(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, result, 'Discrepancy explanation submitted successfully');
   }
 
   async raiseConcern(req: Request, res: Response): Promise<void> {

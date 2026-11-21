@@ -18,6 +18,8 @@ import {
   RequestTripEvidenceUploadDto,
   StartSelfieUploadResult,
   StartTripDto,
+  SubmitDiscrepancyExplanationDto,
+  SubmitDiscrepancyExplanationResult,
   TripEvidenceUploadResult,
   TripHistoryDetails,
   TripHistoryPage,
@@ -43,6 +45,11 @@ export interface IDriverTripsService {
   verifyCloseSelfie(driverId: string, tripId: string, dto: VerifyCloseSelfieDto): Promise<void>;
   startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip>;
   closeTrip(driverId: string, tripId: string, dto: CloseTripDto): Promise<DriverTrip>;
+  submitDiscrepancyExplanation(
+    driverId: string,
+    tripId: string,
+    dto: SubmitDiscrepancyExplanationDto,
+  ): Promise<SubmitDiscrepancyExplanationResult>;
   requestExpenseReceiptUpload(driverId: string, tripId: string, dto: RequestExpenseReceiptUploadDto): Promise<ExpenseReceiptUploadResult>;
   addExpense(driverId: string, tripId: string, dto: AddTripExpenseDto): Promise<void>;
   createConcern(driverId: string, tripId: string, dto: CreateDriverConcernDto): Promise<DriverConcern>;
@@ -136,6 +143,14 @@ export class DriverTripsService implements IDriverTripsService {
 
   closeTrip(driverId: string, tripId: string, dto: CloseTripDto): Promise<DriverTrip> {
     return this.lifecycle.closeTrip(driverId, tripId, dto);
+  }
+
+  submitDiscrepancyExplanation(
+    driverId: string,
+    tripId: string,
+    dto: SubmitDiscrepancyExplanationDto,
+  ): Promise<SubmitDiscrepancyExplanationResult> {
+    return this.lifecycle.submitDiscrepancyExplanation(driverId, tripId, dto);
   }
 
   verifyCloseSelfie(driverId: string, tripId: string, dto: VerifyCloseSelfieDto): Promise<void> {

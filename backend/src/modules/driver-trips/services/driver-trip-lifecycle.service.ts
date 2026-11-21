@@ -8,6 +8,8 @@ import {
   DriverTrip,
   DriverTripsResult,
   StartTripDto,
+  SubmitDiscrepancyExplanationDto,
+  SubmitDiscrepancyExplanationResult,
 } from '../types/driver-trips.types.js';
 import { TripCategoryPolicyService, tripCategoryPolicyService } from './trip-category-policy.service.js';
 import { TripOdometerCrosscheckService, tripOdometerCrosscheckService } from './trip-odometer-crosscheck.service.js';
@@ -93,7 +95,7 @@ export class DriverTripLifecycleService {
       routeDistancesKm = await this.fetchAlternativeRouteDistances(trip);
     }
 
-    // evaluate odometer vs route list or GPS discrepancy
+    // evaluate odometer vs route list or GPS discrepancy (allow deferred explanation via separate endpoint)
     const crosscheck = this.odometerCrosscheck.evaluate({
       startOdometerReading: trip.startOdometerReading !== null ? Number(trip.startOdometerReading) : null,
       endOdometerReading: dto.endOdometerReading,
@@ -101,6 +103,7 @@ export class DriverTripLifecycleService {
       routeDistancesKm,
       gpsSignalPoor: dto.gpsSignalPoor,
       driverExplanation: dto.driverExplanation,
+      allowDeferredExplanation: true,
     });
 
     const completedAt = this.now();
@@ -132,7 +135,37 @@ export class DriverTripLifecycleService {
       await this.notifyAccountsForB2cCompletion(closedTrip, crosscheck.odometerDistanceKm, crosscheck.payoutHoldStatus);
     }
 
-    return this.mapper.toDriverTrip(closedTrip, completedAt);
+    const presented = this.mapper.toDriverTrip(closedTrip, completedAt);
+    return {
+      ...presented,
+      explanationRequired: crosscheck.flagged && !crosscheck.driverExplanation,
+    };
+  }
+
+  async submitDiscrepancyExplanation(
+    driverId: string,
+    tripId: string,
+    dto: SubmitDiscrepancyExplanationDto,
+  ): Promise<SubmitDiscrepancyExplanationResult> {
+    if (!UUID_V4_REGEX.test(tripId)) throw new BadRequestError('Invalid trip ID');
+    const trip = await this.repository.findByIdForDriver(tripId, driverId);
+    if (!trip) throw new NotFoundError('Trip', tripId);
+
+    if (trip.status !== 'CLOSED' || trip.payoutHoldStatus !== 'PENDING_REVIEW') {
+      throw new ConflictError('Discrepancy explanation can only be submitted for closed trips in PENDING_REVIEW hold status');
+    }
+
+    const explanation = dto.driverExplanation.trim();
+    const saved = await this.repository.saveDiscrepancyExplanation(tripId, driverId, explanation);
+    if (!saved) {
+      throw new ConflictError('Trip is no longer in PENDING_REVIEW hold status');
+    }
+
+    return {
+      tripId: trip.id,
+      payoutHoldStatus: 'PENDING_REVIEW',
+      driverExplanation: explanation,
+    };
   }
 
   private async fetchAlternativeRouteDistances(trip: {

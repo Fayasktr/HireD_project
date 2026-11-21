@@ -1,4 +1,5 @@
 import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import { logger } from '@shared/utils/logger.util.js';
 import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
 import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
@@ -26,6 +27,7 @@ export class DriverTripLifecycleService {
     private readonly categoryPolicy: TripCategoryPolicyService = tripCategoryPolicyService,
     private readonly odometerCrosscheck: TripOdometerCrosscheckService = tripOdometerCrosscheckService,
     private readonly notificationService: INotificationService = noopNotificationService,
+    private readonly routeDistanceProvider?: IRouteDistanceProvider,
   ) {}
 
   async getMyTrips(driverId: string): Promise<DriverTripsResult> {
@@ -86,11 +88,18 @@ export class DriverTripLifecycleService {
     // verify end odometer photo in S3
     await this.selfieService.verifyEvidenceObject(dto.endOdometerPhotoPath, driverId, tripId);
 
-    // evaluate odometer vs GPS discrepancy
+    // fetch alternative route distances when route provider is configured
+    let routeDistancesKm: number[] | null = null;
+    if (this.routeDistanceProvider) {
+      routeDistancesKm = await this.fetchAlternativeRouteDistances(trip);
+    }
+
+    // evaluate odometer vs route list or GPS discrepancy
     const crosscheck = this.odometerCrosscheck.evaluate({
       startOdometerReading: trip.startOdometerReading !== null ? Number(trip.startOdometerReading) : null,
       endOdometerReading: dto.endOdometerReading,
       gpsDistanceKm: dto.gpsDistanceKm,
+      routeDistancesKm,
       gpsSignalPoor: dto.gpsSignalPoor,
       driverExplanation: dto.driverExplanation,
     });
@@ -125,6 +134,32 @@ export class DriverTripLifecycleService {
     }
 
     return this.mapper.toDriverTrip(closedTrip, completedAt);
+  }
+
+  private async fetchAlternativeRouteDistances(trip: {
+    id: string;
+    pickupLatitude: number | string | { toString(): string };
+    pickupLongitude: number | string | { toString(): string };
+    destinationLatitude: number | string | { toString(): string };
+    destinationLongitude: number | string | { toString(): string };
+  }): Promise<number[] | null> {
+    if (!this.routeDistanceProvider) return null;
+    const origin = {
+      latitude: Number(trip.pickupLatitude),
+      longitude: Number(trip.pickupLongitude),
+    };
+    const destination = {
+      latitude: Number(trip.destinationLatitude),
+      longitude: Number(trip.destinationLongitude),
+    };
+    try {
+      const routes = await this.routeDistanceProvider.getAlternativeRoutes(origin, destination);
+      const distances = routes.map((route) => route.distanceKm);
+      return distances.length > 0 ? distances : null;
+    } catch (err) {
+      logger.warn({ err, tripId: trip.id }, 'Failed to fetch alternative routes for odometer crosscheck');
+      return null;
+    }
   }
 
   private async notifyAccountsForB2cCompletion(

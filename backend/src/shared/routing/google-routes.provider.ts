@@ -67,7 +67,7 @@ export class GoogleRoutesProvider implements IRouteDistanceProvider {
     }
 
     if (!this.apiKey) {
-      logger.warn('GOOGLE_MAPS_API_KEY not configured; falling back to Haversine route estimate');
+      logger.warn('MAP_API not configured; falling back to Haversine route estimate');
       return this.fallback.getAlternativeRoutes(origin, destination);
     }
 

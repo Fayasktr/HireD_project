@@ -27,9 +27,25 @@ export interface OdometerCrosscheckResult {
   driverExplanation: string | null;
 }
 
+export interface OdometerCrosscheckPreviewResult {
+  startOdometerReading: number;
+  endOdometerReading: number;
+  odometerDistanceKm: number;
+  gpsDistanceKm: number | null;
+  gpsSignalPoor: boolean;
+  routeDistancesKm: number[];
+  matchedRouteDistanceKm: number | null;
+  tolerancePercent: number;
+  discrepancyPercent: number | null;
+  withinTolerance: boolean;
+  flagged: boolean;
+  explanationRequired: boolean;
+  expectedPayoutHoldStatus: 'NONE' | 'PENDING_REVIEW';
+}
+
 export class TripOdometerCrosscheckService {
-  // compare odometer delta against possible route distances or tracked GPS distance
-  evaluate(input: OdometerCrosscheckInput): OdometerCrosscheckResult {
+  // preview odometer vs route/GPS discrepancy without requiring driverExplanation
+  preview(input: Omit<OdometerCrosscheckInput, 'driverExplanation'>): OdometerCrosscheckPreviewResult {
     if (input.startOdometerReading === null || input.startOdometerReading === undefined) {
       throw new BadRequestError('Start odometer reading is missing for this trip');
     }
@@ -45,6 +61,7 @@ export class TripOdometerCrosscheckService {
     const hasRouteDistances = validRouteDistances.length > 0;
 
     let discrepancyPercent: number | null = null;
+    let matchedRouteDistanceKm: number | null = null;
     let gpsSignalPoor: boolean;
 
     if (hasRouteDistances) {
@@ -54,6 +71,7 @@ export class TripOdometerCrosscheckService {
         DISCREPANCY_THRESHOLD_PERCENT,
       );
       discrepancyPercent = routeCheck.discrepancyPercent;
+      matchedRouteDistanceKm = routeCheck.matchedRouteDistanceKm;
       gpsSignalPoor = Boolean(input.gpsSignalPoor);
     } else {
       gpsSignalPoor =
@@ -71,21 +89,52 @@ export class TripOdometerCrosscheckService {
     const exceedsThreshold = discrepancyPercent !== null && discrepancyPercent > DISCREPANCY_THRESHOLD_PERCENT;
     const flagged = gpsSignalPoor || exceedsThreshold;
 
+    return {
+      startOdometerReading: input.startOdometerReading,
+      endOdometerReading: input.endOdometerReading,
+      odometerDistanceKm,
+      gpsDistanceKm,
+      gpsSignalPoor,
+      routeDistancesKm: validRouteDistances,
+      matchedRouteDistanceKm,
+      tolerancePercent: DISCREPANCY_THRESHOLD_PERCENT,
+      discrepancyPercent,
+      withinTolerance: !flagged,
+      flagged,
+      explanationRequired: flagged,
+      expectedPayoutHoldStatus: flagged ? 'PENDING_REVIEW' : 'NONE',
+    };
+  }
+
+  // compare odometer delta against possible route distances or tracked GPS distance
+  evaluate(input: OdometerCrosscheckInput): OdometerCrosscheckResult {
+    const check = this.preview(input);
+
     const trimmedExplanation = input.driverExplanation?.trim() || null;
-    if (flagged && (!trimmedExplanation || trimmedExplanation.length < 10)) {
+    if (check.flagged && (!trimmedExplanation || trimmedExplanation.length < 10)) {
       throw new BadRequestError(
         'Driver explanation is required when odometer and GPS distance differ by more than 10% or GPS signal is poor',
+        {
+          explanationRequired: true,
+          odometerDistanceKm: check.odometerDistanceKm,
+          gpsDistanceKm: check.gpsDistanceKm,
+          gpsSignalPoor: check.gpsSignalPoor,
+          routeDistancesKm: check.routeDistancesKm,
+          matchedRouteDistanceKm: check.matchedRouteDistanceKm,
+          discrepancyPercent: check.discrepancyPercent,
+          tolerancePercent: check.tolerancePercent,
+        },
       );
     }
 
     return {
-      odometerDistanceKm,
-      gpsDistanceKm,
-      discrepancyPercent,
-      gpsSignalPoor,
-      flagged,
-      payoutHoldStatus: flagged ? 'PENDING_REVIEW' : 'NONE',
-      payoutStatus: flagged ? 'DECIDED_BY_ADMIN' : 'CREDITED',
+      odometerDistanceKm: check.odometerDistanceKm,
+      gpsDistanceKm: check.gpsDistanceKm,
+      discrepancyPercent: check.discrepancyPercent,
+      gpsSignalPoor: check.gpsSignalPoor,
+      flagged: check.flagged,
+      payoutHoldStatus: check.expectedPayoutHoldStatus,
+      payoutStatus: check.flagged ? 'DECIDED_BY_ADMIN' : 'CREDITED',
       driverExplanation: trimmedExplanation,
     };
   }

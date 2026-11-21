@@ -27,9 +27,10 @@ export function createDriverTripsModule(
   const repository = new PrismaDriverTripsRepository(db);
   const storage = deps.storage ?? new S3DriverDocumentStorage();
   const notifier = deps.notificationService ?? defaultNotificationService;
+  const mapsApiKey = env.MAP_API ?? env.GOOGLE_MAPS_API_KEY;
   const routeDistanceProvider =
     deps.routeDistanceProvider ??
-    (env.GOOGLE_MAPS_API_KEY ? new GoogleRoutesProvider({ apiKey: env.GOOGLE_MAPS_API_KEY }) : undefined);
+    (mapsApiKey ? new GoogleRoutesProvider({ apiKey: mapsApiKey }) : undefined);
   const service = new DriverTripsService(repository, storage, undefined, notifier, routeDistanceProvider);
   const controller = new DriverTripsController(service);
   return {

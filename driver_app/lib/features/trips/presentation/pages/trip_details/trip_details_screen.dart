@@ -15,13 +15,12 @@ import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.da
 import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
+import 'package:driver_app/features/trips/presentation/pages/evidence/trip_start_evidence_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_completed_screen.dart';
-import 'package:driver_app/features/trips/presentation/widgets/common/trip_loader.dart';
-import 'package:driver_app/features/trips/presentation/selfie/trip_selfie_capture.dart';
 import 'package:driver_app/features/trips/presentation/trip_close_flow.dart';
 import 'package:driver_app/features/trips/presentation/trip_launchers.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_loader.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
-import 'package:driver_app/features/trips/presentation/widgets/selfie/trip_selfie_consent_dialog.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_concern_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_concern_entry_tile.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_contact_card.dart';
@@ -34,7 +33,7 @@ import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Trip details â€” map, route, contact, and status-driven actions.
+/// Trip details — map, classification, route, contact, and status actions.
 class TripDetailsScreen extends StatefulWidget {
   const TripDetailsScreen({
     super.key,
@@ -54,6 +53,8 @@ class TripDetailsScreen extends StatefulWidget {
 }
 
 class _TripDetailsScreenState extends State<TripDetailsScreen> {
+  static const double _contentMaxWidth = 720;
+
   late Trip _trip;
   late final TripActionsController _actions;
   late final GetConcernByIdUseCase _getConcernById;
@@ -157,37 +158,19 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       return;
     }
 
-    final file = await captureTripSelfie(
-      context,
-      purpose: TripSelfiePurpose.start,
+    final started = await Navigator.of(context).push<Trip>(
+      MaterialPageRoute(
+        builder: (_) => TripStartEvidenceScreen(
+          trip: _trip,
+          actionsController: _actions,
+        ),
+      ),
     );
-    if (!mounted || file == null) return;
+    if (!mounted || started == null) return;
 
-    showTripProcessingDialog(
-      context,
-      title: TripsStrings.startingTripTitle,
-      subtitle: TripsStrings.startingTripSubtitle,
-    );
-
-    final started = await _actions.startTrip(
-      trip: _trip,
-      selfiePath: file.path,
-      timestamp: DateTime.now().toUtc(),
-      location: _trip.pickup,
-    );
-
-    if (mounted) {
-      Navigator.of(context, rootNavigator: true).pop();
-    }
-    if (!mounted) return;
-
-    started.fold((failure) => AppSnackBar.error(context, failure.message), (
-      trip,
-    ) {
-      TripMotion.success();
-      _emit(trip);
-      AppSnackBar.success(context, TripsStrings.tripStarted);
-    });
+    TripMotion.success();
+    _emit(started);
+    AppSnackBar.success(context, TripsStrings.tripStarted);
   }
 
   Future<void> _onAddExpense() async {
@@ -300,7 +283,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     await _loadConcernDetail();
   }
 
-  /// Raise / emergency entry points â€” hidden while a concern is pending or approved.
+  /// Raise / emergency entry — hidden while a concern is pending or approved.
   Widget? _buildConcernEntry() {
     if (_trip.canRaisePreTripConcern) {
       return TripConcernEntryTile(
@@ -318,15 +301,67 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     return null;
   }
 
+  List<Widget> _buildContentSections({
+    required TripExpenseDraft draft,
+    required Widget? concernEntry,
+  }) {
+    var order = 0;
+    Widget section(Widget child) => TripFadeSlide(index: order++, child: child);
+
+    return [
+      section(TripDetailsHeader(trip: _trip)),
+      AnimatedSize(
+        duration: TripMotion.slow,
+        curve: TripMotion.enter,
+        alignment: Alignment.topCenter,
+        child: _trip.isOngoing
+            ? Padding(
+                padding: const EdgeInsets.only(top: AppDimensions.space16),
+                child: TripProgressStepper(
+                  trip: _trip,
+                  expensesReady: draft.isReady,
+                  expensesTotal: draft.totalAmount,
+                  startedAtLabel: _startedAtLabel,
+                ),
+              )
+            : const SizedBox(width: double.infinity),
+      ),
+      const SizedBox(height: AppDimensions.space16),
+      section(TripRouteCard(trip: _trip)),
+      const SizedBox(height: AppDimensions.space16),
+      section(
+        TripContactCard(
+          name: _trip.contactName,
+          companyLabel: _trip.contactCompanyLabel,
+          initials: _trip.contactInitials,
+          onCall: _callContact,
+        ),
+      ),
+      const SizedBox(height: AppDimensions.space16),
+      section(TripInfoSection(trip: _trip)),
+      if (_trip.latestConcern != null) ...[
+        const SizedBox(height: AppDimensions.space16),
+        TripConcernCard.fromLatest(
+          latest: _trip.latestConcern!,
+          detail: _concernDetail,
+          isLoading: _loadingConcern,
+        ),
+      ],
+      if (concernEntry != null) ...[
+        const SizedBox(height: AppDimensions.space16),
+        section(concernEntry),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final draft = _draft;
     final concernEntry = _buildConcernEntry();
-
-    // Staggered entrance order for the content cards.
-    var order = 0;
-    Widget section(Widget child) =>
-        TripFadeSlide(index: order++, child: child);
+    final sections = _buildContentSections(
+      draft: draft,
+      concernEntry: concernEntry,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
@@ -341,62 +376,26 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                   onHelp: () => callTripContact(context, _trip.contactPhone),
                   onOpenInMaps: _openMaps,
                 ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppDimensions.screenPaddingH,
-                    AppDimensions.space4,
-                    AppDimensions.screenPaddingH,
-                    AppDimensions.space24,
-                  ),
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      section(TripDetailsHeader(trip: _trip)),
-                      // Animates in/out as the trip starts.
-                      AnimatedSize(
-                        duration: TripMotion.slow,
-                        curve: TripMotion.enter,
-                        alignment: Alignment.topCenter,
-                        child: _trip.isOngoing
-                            ? Padding(
-                                padding: const EdgeInsets.only(
-                                  top: AppDimensions.space16,
-                                ),
-                                child: TripProgressStepper(
-                                  trip: _trip,
-                                  expensesReady: draft.isReady,
-                                  expensesTotal: draft.totalAmount,
-                                  startedAtLabel: _startedAtLabel,
-                                ),
-                              )
-                            : const SizedBox(width: double.infinity),
+                SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final horizontal = AppDimensions.screenPaddingH;
+                    final width = constraints.crossAxisExtent;
+                    final sideInset = width > _contentMaxWidth + (horizontal * 2)
+                        ? (width - _contentMaxWidth) / 2
+                        : horizontal;
+
+                    return SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        sideInset,
+                        AppDimensions.space4,
+                        sideInset,
+                        AppDimensions.space24,
                       ),
-                      const SizedBox(height: AppDimensions.space16),
-                      section(TripRouteCard(trip: _trip)),
-                      const SizedBox(height: AppDimensions.space16),
-                      section(
-                        TripContactCard(
-                          name: _trip.contactName,
-                          companyLabel: _trip.contactCompanyLabel,
-                          initials: _trip.contactInitials,
-                          onCall: _callContact,
-                        ),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate(sections),
                       ),
-                      const SizedBox(height: AppDimensions.space16),
-                      section(TripInfoSection(trip: _trip)),
-                      if (_trip.latestConcern != null) ...[
-                        const SizedBox(height: AppDimensions.space16),
-                        TripConcernCard.fromLatest(
-                          latest: _trip.latestConcern!,
-                          detail: _concernDetail,
-                          isLoading: _loadingConcern,
-                        ),
-                      ],
-                      if (concernEntry != null) ...[
-                        const SizedBox(height: AppDimensions.space16),
-                        section(concernEntry),
-                      ],
-                    ]),
-                  ),
+                    );
+                  },
                 ),
               ],
             ),

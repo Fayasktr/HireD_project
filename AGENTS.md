@@ -104,6 +104,17 @@ Apply pragmatically to `backend/src/modules/**`:
 - **I — Interface Segregation:** Prefer small, consumer-focused port interfaces (e.g., `ITripSelfieService`) over fat general-purpose interfaces.
 - **D — Dependency Inversion:** Services depend on port interfaces (`IEmailService`, `PrivateObjectStorage`, `IPasswordHasher`, etc.), not raw SDKs (`twilio`, AWS SDK, `argon2`, `jsonwebtoken`). Wire concrete dependencies in the composition root (`index.ts`), not as default constructor singletons.
 
+### File Size & Cohesion Limits
+Keep files cohesive and focused on a single responsibility (never let new files grow into God classes):
+- **Routes (`*.routes.ts`):** target 30–100 lines (split above ~150 lines)
+- **Controllers (`*.controller.ts`):** target 50–150 lines (split above ~250 lines; keep each handler 5–15 lines)
+- **Services (`*.service.ts`):** target 100–250 lines (split by use case/policy above ~350 lines; keep a thin facade if preserving an existing interface)
+- **Policies / Mappers (`*.policy.ts`, `*.mapper.ts`):** target 50–150 lines (split above ~250 lines)
+- **Repositories (`*.repository.ts`):** target 150–300 lines (split read/write or sub-aggregates above ~450 lines)
+- **Validations & Types (`*.validation.ts`, `*.types.ts`):** target 50–250 lines (split by sub-domain above ~350–400 lines)
+- **Single function / method:** target 15–40 lines; extract cohesive helpers when exceeding ~60 lines.
+- **Hard rule:** Never add new unrelated workflows to an already-oversized file (> 500 lines) — extract a dedicated focused service/helper instead.
+
 ### Anti-Patterns to Reject
 - God services doing unrelated workflows in one class.
 - Domain/billing/transition rules inside repositories.

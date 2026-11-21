@@ -65,16 +65,19 @@ class InMemoryAuthTestRepository implements IAuthRepository {
   }
 
   public async create(item: Partial<UserEntity> | CreateUserDto): Promise<UserEntity> {
-    const id = item.id || randomUUID();
+    const partial = item as Partial<UserEntity>;
+    const id = partial.id || randomUUID();
     const user = new UserEntity({
       id,
       email: item.email || 'test@example.com',
       phone: item.phone || null,
-      fullName: item.fullName || (item as any).name || null,
-      name: (item as any).name || item.fullName || null,
+      fullName: partial.fullName || (item as any).name || null,
+      name: (item as any).name || partial.fullName || null,
       passwordHash: item.passwordHash || 'hash',
       role: item.role || UserRole.SUPER_ADMIN,
       status: item.status || UserStatus.ACTIVE,
+      regionIds: partial.regionIds ?? [],
+      canViewPrices: partial.canViewPrices ?? false,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -92,6 +95,8 @@ class InMemoryAuthTestRepository implements IAuthRepository {
       passwordHash: item.passwordHash ?? existing.passwordHash,
       role: item.role ?? existing.role,
       status: item.status ?? existing.status,
+      regionIds: item.regionIds ?? existing.regionIds,
+      canViewPrices: item.canViewPrices ?? existing.canViewPrices,
       createdAt: existing.createdAt,
       updatedAt: new Date(),
     });
@@ -228,7 +233,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
 
   it('Scenario 1 (Happy Path): Authenticates valid admin, returns standard envelope, JWT, and sets HttpOnly cookie', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/auth/login')
+      .post('/api/v1/staff/auth/login')
       .send({
         email: 'ops@hired.com',
         password: testPassword,
@@ -256,44 +261,82 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     // Verify Set-Cookie header
     const cookies = res.headers['set-cookie'];
     expect(cookies).toBeDefined();
-    const refreshCookie = (cookies as string[]).find((c) => c.startsWith('admin_refresh='));
+    const refreshCookie = (cookies as unknown as string[]).find((c) => c.startsWith('staff_refresh='));
     expect(refreshCookie).toBeDefined();
     expect(refreshCookie).toContain('HttpOnly');
-    expect(refreshCookie).toContain('Path=/api/v1/admin/auth');
+    expect(refreshCookie).toContain('Path=/api/v1/staff/auth');
     expect(refreshCookie).toContain('SameSite=Strict');
   });
 
-  it('rotates the admin_refresh cookie on the admin refresh route', async () => {
+  it('allows Phase 2 staff roles (OPERATIONS_EXECUTIVE, HR, ACCOUNTS, LEAD_HEAD) to log in with regionIds and canViewPrices', async () => {
+    const regionId = 'b1111111-1111-1111-1111-111111111111';
+    for (const role of [UserRole.OPERATIONS_EXECUTIVE, UserRole.HR, UserRole.ACCOUNTS, UserRole.LEAD_HEAD]) {
+      const email = `${role.toLowerCase()}@hired.com`;
+      const staffUser = new UserEntity({
+        id: `usr_${role.toLowerCase()}`,
+        email,
+        fullName: `${role} User`,
+        passwordHash: await argon2.hash(testPassword, { type: argon2.argon2id }),
+        role,
+        status: UserStatus.ACTIVE,
+        regionIds: [regionId],
+        canViewPrices: role === UserRole.ACCOUNTS || role === UserRole.LEAD_HEAD,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      await inMemoryRepo.create(staffUser);
+
+      const res = await request(app)
+        .post('/api/v1/staff/auth/login')
+        .send({ email, password: testPassword })
+        .expect(200);
+
+      expect(res.body.data.user).toMatchObject({
+        email,
+        role,
+        isSuperAdmin: false,
+        regionIds: [regionId],
+        canViewPrices: role === UserRole.ACCOUNTS || role === UserRole.LEAD_HEAD,
+      });
+
+      const decoded = jwt.verify(res.body.data.accessToken, jwtSecret) as any;
+      expect(decoded.role).toBe(role);
+      expect(decoded.regionIds).toEqual([regionId]);
+      expect(decoded.canViewPrices).toBe(role === UserRole.ACCOUNTS || role === UserRole.LEAD_HEAD);
+    }
+  });
+
+  it('rotates the staff_refresh cookie on the staff refresh route', async () => {
     const login = await request(app)
-      .post('/api/v1/admin/auth/login')
+      .post('/api/v1/staff/auth/login')
       .send({ email: 'ops@hired.com', password: testPassword })
       .expect(200);
-    const loginCookie = (login.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('admin_refresh='));
+    const loginCookie = (login.headers['set-cookie'] as unknown as string[]).find((cookie) => cookie.startsWith('staff_refresh='));
 
     const refresh = await request(app)
-      .post('/api/v1/admin/auth/refresh')
+      .post('/api/v1/staff/auth/refresh')
       .set('Cookie', loginCookie!.split(';')[0])
       .expect(200);
-    const rotatedCookie = (refresh.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('admin_refresh='));
+    const rotatedCookie = (refresh.headers['set-cookie'] as unknown as string[]).find((cookie) => cookie.startsWith('staff_refresh='));
 
     expect(refresh.body.data.accessToken).toEqual(expect.any(String));
     expect(refresh.body.data).not.toHaveProperty('refreshToken');
     expect(rotatedCookie).toBeDefined();
     expect(rotatedCookie!.split(';')[0]).not.toBe(loginCookie!.split(';')[0]);
-    expect(rotatedCookie).toContain('Path=/api/v1/admin/auth');
+    expect(rotatedCookie).toContain('Path=/api/v1/staff/auth');
     expect(rotatedCookie).toContain('HttpOnly');
   });
 
-  it('does not accept a refresh token from the admin refresh request body', async () => {
+  it('does not accept a refresh token from the staff refresh request body', async () => {
     const login = await request(app)
-      .post('/api/v1/admin/auth/login')
+      .post('/api/v1/staff/auth/login')
       .send({ email: 'ops@hired.com', password: testPassword })
       .expect(200);
-    const refreshCookie = (login.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('admin_refresh='));
-    const refreshToken = refreshCookie!.split(';')[0].slice('admin_refresh='.length);
+    const refreshCookie = (login.headers['set-cookie'] as unknown as string[]).find((cookie) => cookie.startsWith('staff_refresh='));
+    const refreshToken = refreshCookie!.split(';')[0].slice('staff_refresh='.length);
 
     const refresh = await request(app)
-      .post('/api/v1/admin/auth/refresh')
+      .post('/api/v1/staff/auth/refresh')
       .send({ refreshToken })
       .expect(401);
 
@@ -308,7 +351,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     );
 
     const res = await request(app)
-      .get('/api/v1/admin/auth/me')
+      .get('/api/v1/staff/auth/me')
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(200);
 
@@ -320,13 +363,13 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
 
   it('sets a cross-site compatible admin refresh cookie for HTTPS proxied admin panels', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/auth/login')
+      .post('/api/v1/staff/auth/login')
       .set('Origin', 'http://localhost:5173')
       .set('X-Forwarded-Proto', 'https')
       .send({ email: 'ops@hired.com', password: testPassword })
       .expect(200);
 
-    const refreshCookie = (res.headers['set-cookie'] as string[]).find((cookie) => cookie.startsWith('admin_refresh='));
+    const refreshCookie = (res.headers['set-cookie'] as unknown as string[]).find((cookie) => cookie.startsWith('staff_refresh='));
     expect(refreshCookie).toContain('SameSite=None');
     expect(refreshCookie).toContain('Secure');
   });
@@ -334,13 +377,13 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
   it('sets SameSite=None for cross-host local panels without HTTPS (localhost vs 127.0.0.1)', async () => {
     // Supertest hosts as 127.0.0.1; Origin on localhost is cross-site without HTTPS.
     const res = await request(app)
-      .post('/api/v1/admin/auth/login')
+      .post('/api/v1/staff/auth/login')
       .set('Origin', 'http://localhost:5173')
       .send({ email: 'ops@hired.com', password: testPassword })
       .expect(200);
 
-    const refreshCookie = (res.headers['set-cookie'] as string[]).find((cookie) =>
-      cookie.startsWith('admin_refresh=')
+    const refreshCookie = (res.headers['set-cookie'] as unknown as string[]).find((cookie) =>
+      cookie.startsWith('staff_refresh=')
     );
     expect(refreshCookie).toContain('SameSite=None');
     expect(refreshCookie).toContain('Secure');
@@ -348,7 +391,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
 
   it('Scenario 2: Returns 401 INVALID_CREDENTIALS for incorrect password with standard error envelope', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/auth/login')
+      .post('/api/v1/staff/auth/login')
       .send({
         email: 'ops@hired.com',
         password: 'WrongPassword999!',
@@ -366,7 +409,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
 
   it('Scenario 3: Returns 401 INVALID_CREDENTIALS for non-existent admin (prevents enumeration)', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/auth/login')
+      .post('/api/v1/staff/auth/login')
       .send({
         email: 'nonexistent@hired.com',
         password: 'SomePassword123!',
@@ -381,7 +424,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     // 5 consecutive failed attempts
     for (let i = 0; i < 5; i++) {
       const res = await request(app)
-        .post('/api/v1/admin/auth/login')
+        .post('/api/v1/staff/auth/login')
         .send({
           email: 'ops@hired.com',
           password: 'IncorrectPassword!',
@@ -391,7 +434,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
 
     // 6th attempt should be blocked by lockout guard
     const lockoutRes = await request(app)
-      .post('/api/v1/admin/auth/login')
+      .post('/api/v1/staff/auth/login')
       .send({
         email: 'ops@hired.com',
         password: testPassword, // Even with correct password
@@ -407,7 +450,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
   it('Scenario 5 (Honeypot Bot Trap): Triggers 2500ms tarpit delay and silent 401 when bot fills field', async () => {
     const startTime = Date.now();
     const res = await request(app)
-      .post('/api/v1/admin/auth/login')
+      .post('/api/v1/staff/auth/login')
       .send({
         email: 'ops@hired.com',
         password: testPassword,
@@ -423,7 +466,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
 
   it('Scenario 6: Treats malformed credentials as an invalid login without field-level details', async () => {
     const res = await request(app)
-      .post('/api/v1/admin/auth/login')
+      .post('/api/v1/staff/auth/login')
       .send({
         email: 'not-an-email',
         password: 'short',
@@ -447,7 +490,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     });
 
     const res = await request(app)
-      .post('/api/v1/admin/auth/login')
+      .post('/api/v1/staff/auth/login')
       .send({
         email: 'driver@hired.com',
         password: testPassword,
@@ -468,7 +511,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     });
 
     const res = await request(app)
-      .post('/api/v1/admin/auth/login')
+      .post('/api/v1/staff/auth/login')
       .send({
         email: 'suspended.admin@hired.com',
         password: testPassword,
@@ -491,7 +534,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     });
 
     const res = await request(app)
-      .post('/api/v1/admin/auth/login')
+      .post('/api/v1/staff/auth/login')
       .send({
         email: 'deactivated.admin@hired.com',
         password: testPassword,

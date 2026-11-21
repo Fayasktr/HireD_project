@@ -139,6 +139,8 @@ export class AuthService implements IAuthService {
       email: user.email,
       role: user.role,
       isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
+      regionIds: user.regionIds,
+      canViewPrices: user.canViewPrices,
     };
 
     const accessToken = this.tokenIssuer.issue(tokenPayload, this.jwtExpirySeconds);
@@ -166,6 +168,8 @@ export class AuthService implements IAuthService {
         name: user.fullName || user.email.split('@')[0],
         role: user.role,
         isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
+        regionIds: user.regionIds,
+        canViewPrices: user.canViewPrices,
       },
     };
   }
@@ -244,6 +248,8 @@ export class AuthService implements IAuthService {
       email: user.email,
       role: user.role,
       isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
+      regionIds: user.regionIds,
+      canViewPrices: user.canViewPrices,
     };
 
     const newAccessToken = this.tokenIssuer.issue(tokenPayload, this.jwtExpirySeconds);

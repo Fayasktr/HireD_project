@@ -12,7 +12,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
 import type { INotificationService } from '../../src/modules/notifications/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+import { BadRequestError } from '../../src/shared/errors/app.error.js';
 import type { CreateDirectTripDto } from '../../src/modules/admin-orders/types/admin-orders.types.js';
 
 describe('AdminOrdersService - Direct Trip Dispatch Unit Tests', () => {
@@ -55,7 +55,7 @@ describe('AdminOrdersService - Direct Trip Dispatch Unit Tests', () => {
       sendToDriver: vi.fn().mockResolvedValue(true),
       sendToAdmins: vi.fn().mockResolvedValue(true),
       sendToUser: vi.fn().mockResolvedValue(true),
-    };
+    } as unknown as INotificationService;
     service = new AdminOrdersService(repo, undefined as any, mockNotificationService);
 
     // Active Driver

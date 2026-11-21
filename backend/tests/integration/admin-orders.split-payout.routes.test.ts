@@ -4,7 +4,7 @@
  * (ADM-032 / US-071)
  * File: tests/integration/admin-orders.split-payout.routes.test.ts
  *
- * Validates HTTP transport for POST /api/v1/admin/orders/:id/split-payout:
+ * Validates HTTP transport for POST /api/v1/staff/orders/:id/split-payout:
  * 1. RBAC authentication (401) and role authorization (403/200)
  * 2. RFC 4122 UUID path parameter validation (400)
  * 3. Strict Zod body schema validation with .strict() (400)
@@ -129,7 +129,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
   describe('1. RBAC Authentication & Authorization', () => {
     it('returns 401 Unauthorized when Authorization header is missing', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .send({
           allocations: [
             { driverId: driver1Id, tripId: trip1Id, amount: 1050.0 },
@@ -144,7 +144,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('returns 403 Forbidden when authenticated as DRIVER', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${driverToken}`)
         .send({
           allocations: [
@@ -160,7 +160,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('returns 403 Forbidden when authenticated as COMPANY_ADMIN', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${companyAdminToken}`)
         .send({
           allocations: [
@@ -176,7 +176,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('allows SUPER_ADMIN to allocate split payout', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -192,7 +192,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('allows ADMIN to allocate split payout', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -211,7 +211,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
   describe('2. Path Parameter Validation', () => {
     it('returns 400 Bad Request when orderId is not a valid RFC 4122 UUID', async () => {
       const response = await request(app)
-        .post('/api/v1/admin/orders/invalid-uuid-format/split-payout')
+        .post('/api/v1/staff/orders/invalid-uuid-format/split-payout')
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -230,7 +230,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
   describe('3. Strict Body Validation with .strict()', () => {
     it('returns 400 Bad Request when unrecognized extra keys are sent in root payload', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -248,7 +248,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('returns 400 Bad Request when unrecognized extra keys are sent in an allocation item', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -270,7 +270,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('returns 400 Bad Request when allocations is missing or empty array', async () => {
       const emptyResponse = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [],
@@ -281,7 +281,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
       expect(emptyResponse.body.error.code).toBe('VALIDATION_ERROR');
 
       const missingResponse = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({});
 
@@ -292,7 +292,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('returns 400 Bad Request when allocation driverId is not a valid UUID', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -309,7 +309,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('returns 400 Bad Request when allocation amount has more than 2 decimal places', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -326,7 +326,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('returns 400 Bad Request when allocation amount is negative or zero', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -343,7 +343,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('returns 400 Bad Request when notes exceed 1000 characters', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           notes: 'A'.repeat(1001),
@@ -363,7 +363,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
   describe('4. Domain Error Mapping', () => {
     it('returns 404 Not Found when order does not exist', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${nonExistentOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${nonExistentOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -381,7 +381,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
       repository.seedOrderSplitPayout(createSeededRecord({ isPayrollFrozen: false }));
 
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -399,7 +399,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
       repository.seedOrderSplitPayout(createSeededRecord({ splitPayoutAllocated: true }));
 
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -415,7 +415,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('returns 400 Bad Request when total allocated does not match frozen driver share', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -433,7 +433,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('returns 400 Bad Request when duplicate tripId is sent', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -449,7 +449,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('returns 400 Bad Request when duplicate driverId is sent', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -466,7 +466,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
     it('returns 400 Bad Request when trip does not belong to recovery tree', async () => {
       const foreignTripId = 'c9999999-9999-9999-9999-999999999999';
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -482,7 +482,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
 
     it('returns 400 Bad Request when driver is not assigned to the trip', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           allocations: [
@@ -500,7 +500,7 @@ describe('Admin Orders Split Payout Routes Integration Tests (ADM-032 / US-071)'
   describe('5. Successful Pool Allocation & Standardized Response Envelope', () => {
     it('successfully allocates split payout and returns 200 with standard envelope', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/split-payout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           notes: 'Payout allocation settled for multi-driver recovery mission',

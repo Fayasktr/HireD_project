@@ -67,21 +67,29 @@ import {
   ConflictError,
   NotFoundError,
   BadRequestError,
-} from '../../../shared/errors/app.error.js';
-import { logger } from '../../../shared/utils/logger.util.js';
+} from '@shared/errors/app.error.js';
+import { logger } from '@shared/utils/logger.util.js';
 import {
   INotificationService,
   notificationService as defaultNotificationService,
-} from '../../notifications/index.js';
+  noopNotificationService,
+} from '@modules/notifications/index.js';
+import { PrismaAdminDriversRepository } from '../repositories/admin-drivers.repository.js';
 
 export class AdminDriversService implements IAdminDriversService {
   private readonly storage: DriverDocumentStorage;
+  private readonly notificationService: INotificationService;
 
   constructor(
     private readonly repository: IAdminDriversRepository,
     storage?: DriverDocumentStorage,
-    private readonly notificationService: INotificationService = defaultNotificationService
+    notificationService?: INotificationService
   ) {
+    this.notificationService =
+      notificationService ??
+      (repository instanceof PrismaAdminDriversRepository
+        ? defaultNotificationService
+        : noopNotificationService);
     try {
       this.storage = storage ?? new S3DriverDocumentStorage();
     } catch {

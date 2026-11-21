@@ -7,6 +7,7 @@
  */
 
 import { Router, RequestHandler } from 'express';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import { IAdminTelemetryController } from '../types/admin-telemetry.types.js';
 import { IAdminVehicleReplacementController } from '../types/admin-vehicle-replacement.types.js';
 import { IAdminConcernsController } from '../types/admin-concerns.types.js';
@@ -55,7 +56,7 @@ export function createAdminTelemetryRouter(
       concernsController = undefined;
     } else {
       concernsController = concernsControllerOrAuth;
-      auth = authMiddleware ?? authenticateAdmin();
+      auth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS });
     }
   }
 

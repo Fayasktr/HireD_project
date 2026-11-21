@@ -17,7 +17,6 @@ import {
   buildMultiStreams,
   ensureLogsDirectory,
   flushLogs,
-  closeLogger,
   flushStreamsSync,
   handleUncaughtException,
   handleUnhandledRejection,
@@ -29,11 +28,9 @@ import {
   combinedStream,
   errorStream,
   rejectionsStream,
-  exceptionsLogPath,
 } from '../../src/shared/logging/index.js';
 
 import {
-  AppError,
   NotFoundError,
   BadRequestError,
   VehicleAlreadyRequestedError,

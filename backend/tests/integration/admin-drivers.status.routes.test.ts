@@ -4,7 +4,7 @@
  * File: tests/integration/admin-drivers.status.routes.test.ts
  *
  * Integration and adversarial HTTP API tests for:
- * PATCH /api/v1/admin/drivers/:id/status
+ * PATCH /api/v1/staff/drivers/:id/status
  * ==============================================================================
  */
 
@@ -18,8 +18,6 @@ import {
   AdminDriverEntity,
   AdminDriverDocumentEntity,
   DriverStatus,
-  DriverDocumentType,
-  DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
@@ -85,7 +83,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
   // ============================================================================
   // 1. Happy Path Status Transitions
   // ============================================================================
-  describe('PATCH /api/v1/admin/drivers/:id/status - Happy Paths', () => {
+  describe('PATCH /api/v1/staff/drivers/:id/status - Happy Paths', () => {
     it('should successfully suspend an active driver and revoke their sessions', async () => {
       const driver = createTestDriver(DriverStatus.ACTIVE);
       repository.seedActiveTrips(driver.id, 0);
@@ -93,7 +91,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
       repository.seedRefreshToken(driver.id, false);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Severe traffic violation pending investigation',
@@ -115,7 +113,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
       seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'ACTIVE',
           reason: 'Disciplinary suspension cleared upon review',
@@ -133,7 +131,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
       seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'ACTIVE',
         })
@@ -148,12 +146,12 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
   // ============================================================================
   // 2. Business Invariant Rejections (400 / 404)
   // ============================================================================
-  describe('PATCH /api/v1/admin/drivers/:id/status - Business Invariant Rejections', () => {
+  describe('PATCH /api/v1/staff/drivers/:id/status - Business Invariant Rejections', () => {
     it('should return 404 when driver does not exist', async () => {
       const nonExistentId = randomUUID();
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${nonExistentId}/status`)
+        .patch(`/api/v1/staff/drivers/${nonExistentId}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Attempting suspension on missing record',
@@ -168,7 +166,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'ACTIVE',
         })
@@ -183,7 +181,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
       repository.seedActiveTrips(driver.id, 2);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Reckless driving report received from customer',
@@ -198,7 +196,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
       const driver = createTestDriver(DriverStatus.PENDING_ONBOARDING);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'ACTIVE',
         })
@@ -212,7 +210,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'PENDING_ONBOARDING',
         })
@@ -226,7 +224,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'PENDING_REVIEW',
         })
@@ -242,10 +240,10 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
   // ============================================================================
   // 3. Validation & Adversarial Security
   // ============================================================================
-  describe('PATCH /api/v1/admin/drivers/:id/status - Security & Validation', () => {
+  describe('PATCH /api/v1/staff/drivers/:id/status - Security & Validation', () => {
     it('should return 400 when id is not a valid UUID', async () => {
       const res = await request(app)
-        .patch('/api/v1/admin/drivers/not-a-valid-uuid/status')
+        .patch('/api/v1/staff/drivers/not-a-valid-uuid/status')
         .send({
           status: 'SUSPENDED',
           reason: 'Invalid UUID path test rationale',
@@ -260,7 +258,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
         })
@@ -274,7 +272,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Too brief',
@@ -289,7 +287,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'ACTIVE',
           isAdminOverride: true,
@@ -304,7 +302,7 @@ describe('Admin Drivers Status Transition Routes Integration Tests (ADM-009)', (
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Legitimate reason but bot trap filled',

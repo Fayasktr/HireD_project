@@ -5,31 +5,125 @@ import { createApp } from '../../src/app.js';
 import { env } from '../../src/config/env.config.js';
 import { createSuperAdminManagementModule } from '../../src/modules/super-admin-management/index.js';
 import { UserStatus } from '../../src/modules/auth/types/auth.types.js';
-import type { IAdminManagementRepository, AdminListQuery, AdminRecord } from '../../src/modules/super-admin-management/types/super-admin-management.types.js';
+import type {
+  IAdminManagementRepository,
+  AdminListQuery,
+  AdminRecord,
+  ManageableAdminRole,
+  StaffRegionSummary,
+  UpdateAdminDto,
+} from '../../src/modules/super-admin-management/types/super-admin-management.types.js';
 
 const superAdminId = 'a1111111-1111-1111-1111-111111111111';
-const dispatcherId = 'a2222222-2222-2222-2222-222222222222';
+const adminId = 'a2222222-2222-2222-2222-222222222222';
+const kochiRegionId = 'b1111111-1111-1111-1111-111111111111';
+const bengaluruRegionId = 'b2222222-2222-2222-2222-222222222222';
+const missingRegionId = 'b9999999-9999-9999-9999-999999999999';
+
+const availableRegions: Record<string, StaffRegionSummary> = {
+  [kochiRegionId]: { id: kochiRegionId, name: 'Kochi', code: 'COK' },
+  [bengaluruRegionId]: { id: bengaluruRegionId, name: 'Bengaluru', code: 'BLR' },
+};
 
 class InMemoryAdminRepository implements IAdminManagementRepository {
   records = new Map<string, AdminRecord>();
   revoked: string[] = [];
+  private seq = 3;
+
   constructor() {
     const now = new Date('2026-10-26T00:00:00.000Z');
-    this.records.set(superAdminId, { id: superAdminId, fullName: 'Owner Admin', email: 'owner@example.com', phone: null, role: 'SUPER_ADMIN', status: UserStatus.ACTIVE, createdAt: now, updatedAt: now });
-    this.records.set(dispatcherId, { id: dispatcherId, fullName: 'Operations Admin', email: 'ops@example.com', phone: '+919999999999', role: 'ADMIN', status: UserStatus.ACTIVE, createdAt: now, updatedAt: now });
+    this.records.set(superAdminId, {
+      id: superAdminId,
+      fullName: 'Owner Admin',
+      email: 'owner@example.com',
+      phone: null,
+      role: 'SUPER_ADMIN',
+      canViewPrices: true,
+      regionIds: [],
+      regions: [],
+      status: UserStatus.ACTIVE,
+      createdAt: now,
+      updatedAt: now,
+    });
+    this.records.set(adminId, {
+      id: adminId,
+      fullName: 'Operations Admin',
+      email: 'ops@example.com',
+      phone: '+919999999999',
+      role: 'ADMIN',
+      canViewPrices: true,
+      regionIds: [kochiRegionId],
+      regions: [availableRegions[kochiRegionId]],
+      status: UserStatus.ACTIVE,
+      createdAt: now,
+      updatedAt: now,
+    });
   }
+
   async findById(id: string) { return this.records.get(id) ?? null; }
   async findByEmail(email: string) { return [...this.records.values()].find((item) => item.email === email) ?? null; }
   async emailExists(email: string) { return [...this.records.values()].some((item) => item.email === email); }
+  async findExistingRegionIds(regionIds: string[]) {
+    return regionIds.filter((id) => Boolean(availableRegions[id]));
+  }
+
   async findAndCount(query: AdminListQuery) {
-    const matching = [...this.records.values()].filter((item) => item.role !== 'SUPER_ADMIN' && (!query.status || (query.status === 'INACTIVE' ? item.status !== UserStatus.ACTIVE : item.status === query.status)) && (!query.search || item.email.includes(query.search) || item.phone?.includes(query.search)));
+    const matching = [...this.records.values()].filter((item) =>
+      item.role !== 'SUPER_ADMIN' &&
+      (!query.role || item.role === query.role) &&
+      (!query.regionId || item.regionIds.includes(query.regionId)) &&
+      (!query.status || (query.status === 'INACTIVE' ? item.status !== UserStatus.ACTIVE : item.status === query.status)) &&
+      (!query.search || item.email.includes(query.search) || item.phone?.includes(query.search) || item.fullName?.toLowerCase().includes(query.search.toLowerCase()))
+    );
     return { items: matching.slice((query.page - 1) * query.limit, query.page * query.limit), total: matching.length };
   }
-  async create(input: { fullName?: string; email: string; phone?: string | null; passwordHash: string; role: 'ADMIN' }) {
-    const now = new Date(); const item: AdminRecord = { id: 'a3333333-3333-3333-3333-333333333333', fullName: input.fullName ?? null, email: input.email, phone: input.phone ?? null, role: input.role, status: UserStatus.ACTIVE, createdAt: now, updatedAt: now };
-    this.records.set(item.id, item); return item;
+
+  async create(input: {
+    fullName?: string;
+    email: string;
+    phone?: string | null;
+    passwordHash: string;
+    role: ManageableAdminRole;
+    regionIds?: string[];
+    canViewPrices?: boolean;
+  }) {
+    const now = new Date();
+    const id = `a${this.seq++}333333-3333-3333-3333-333333333333`;
+    const regionIds = input.regionIds ?? [];
+    const item: AdminRecord = {
+      id,
+      fullName: input.fullName ?? null,
+      email: input.email,
+      phone: input.phone ?? null,
+      role: input.role,
+      canViewPrices: Boolean(input.canViewPrices),
+      regionIds,
+      regions: regionIds.map((rid) => availableRegions[rid]).filter(Boolean),
+      status: UserStatus.ACTIVE,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.records.set(item.id, item);
+    return item;
   }
-  async update(id: string, input: { fullName?: string; phone?: string | null }) { const item = this.records.get(id)!; const updated = { ...item, ...input, updatedAt: new Date() }; this.records.set(id, updated); return updated; }
+
+  async update(id: string, input: UpdateAdminDto) {
+    const item = this.records.get(id)!;
+    const regionIds = input.regionIds ?? item.regionIds;
+    const updated: AdminRecord = {
+      ...item,
+      ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
+      ...(input.phone !== undefined ? { phone: input.phone } : {}),
+      ...(input.role !== undefined ? { role: input.role } : {}),
+      ...(input.canViewPrices !== undefined ? { canViewPrices: input.canViewPrices } : {}),
+      regionIds,
+      regions: regionIds.map((rid) => availableRegions[rid]).filter(Boolean),
+      updatedAt: new Date(),
+    };
+    this.records.set(id, updated);
+    return updated;
+  }
+
   audits: Array<{ adminId: string; changedByAdminId: string; previousStatus: UserStatus; newStatus: UserStatus; deactivationReason?: string }> = [];
   async updateStatus(input: { adminId: string; changedByAdminId: string; status: UserStatus; deactivationReason?: string }) {
     const item = this.records.get(input.adminId)!;
@@ -41,97 +135,177 @@ class InMemoryAdminRepository implements IAdminManagementRepository {
   }
 }
 
-describe('Super-admin admin management routes', () => {
+describe('Super-admin staff management routes (/api/v1/staff/members)', () => {
   let repository: InMemoryAdminRepository;
   let app: ReturnType<typeof createApp>;
   const token = (role: string, sub = superAdminId) => jwt.sign({ sub, role, isSuperAdmin: role === 'SUPER_ADMIN' }, env.JWT_ACCESS_SECRET, { expiresIn: '1h' });
 
   beforeEach(() => {
     repository = new InMemoryAdminRepository();
-    const module = createSuperAdminManagementModule(repository, undefined, { hash: async () => 'argon-hash', verify: async () => true }, { sendEmail: async () => ({ success: true }), sendCompanyWelcomeEmail: async () => ({ success: true }), sendCompanyPasswordResetEmail: async () => ({ success: true }), sendOrderRejectionEmail: async () => ({ success: true }) });
+    const module = createSuperAdminManagementModule(
+      repository,
+      undefined,
+      { hash: async () => 'argon-hash', verify: async () => true },
+      { sendEmail: async () => ({ success: true }), sendCompanyWelcomeEmail: async () => ({ success: true }), sendCompanyPasswordResetEmail: async () => ({ success: true }), sendOrderRejectionEmail: async () => ({ success: true }) }
+    );
     app = createApp({ customSuperAdminManagementModule: module });
   });
 
-  it('permits only super admins to list administrators', async () => {
-    const denied = await request(app).get('/api/v1/admin/admins').set('Authorization', `Bearer ${token('ADMIN')}`);
-    expect(denied.status).toBe(403);
-    const allowed = await request(app).get('/api/v1/admin/admins?status=ACTIVE').set('Authorization', `Bearer ${token('SUPER_ADMIN')}`);
+  it('permits only super admins to list staff members', async () => {
+    for (const role of ['ADMIN', 'OPERATIONS_EXECUTIVE', 'HR', 'ACCOUNTS', 'LEAD_HEAD']) {
+      const denied = await request(app).get('/api/v1/staff/members').set('Authorization', `Bearer ${token(role)}`);
+      expect(denied.status).toBe(403);
+    }
+
+    const allowed = await request(app).get('/api/v1/staff/members?status=ACTIVE').set('Authorization', `Bearer ${token('SUPER_ADMIN')}`);
     expect(allowed.status).toBe(200);
     expect(allowed.body.data).toMatchObject({ page: 1, limit: 10, total: 1 });
     expect(allowed.body.data.items).toEqual([
-      expect.objectContaining({ id: dispatcherId, role: 'ADMIN', isSuperAdmin: false }),
+      expect.objectContaining({ id: adminId, role: 'ADMIN', isSuperAdmin: false, regionIds: [kochiRegionId] }),
     ]);
   });
 
-  it('creates a dispatcher without returning its temporary password', async () => {
-    const response = await request(app).post('/api/v1/admin/admins').set('Authorization', `Bearer ${token('SUPER_ADMIN')}`).send({ fullName: 'Operations One', email: 'new.ops@example.com', role: 'ADMIN' });
-    expect(response.status).toBe(201);
-    expect(response.body.data).toMatchObject({ emailDispatched: true, admin: { email: 'new.ops@example.com', role: 'ADMIN', isActive: true } });
-    expect(JSON.stringify(response.body)).not.toContain('argon-hash');
+  it('creates all Phase 2 manageable staff roles with regions and price visibility rules', async () => {
+    const opsDefault = await request(app)
+      .post('/api/v1/staff/members')
+      .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
+      .send({
+        fullName: 'Ops Executive',
+        email: 'ops.exec@example.com',
+        role: 'OPERATIONS_EXECUTIVE',
+        regionIds: [kochiRegionId, bengaluruRegionId],
+      });
+    expect(opsDefault.status).toBe(201);
+    expect(opsDefault.body.data.admin).toMatchObject({
+      email: 'ops.exec@example.com',
+      role: 'OPERATIONS_EXECUTIVE',
+      canViewPrices: false,
+      regionIds: [kochiRegionId, bengaluruRegionId],
+    });
+    expect(JSON.stringify(opsDefault.body)).not.toContain('argon-hash');
+
+    const hrMember = await request(app)
+      .post('/api/v1/staff/members')
+      .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
+      .send({
+        fullName: 'HR Recruiter',
+        email: 'hr@example.com',
+        role: 'HR',
+        regionIds: [kochiRegionId],
+        canViewPrices: true,
+      });
+    expect(hrMember.status).toBe(201);
+    expect(hrMember.body.data.admin).toMatchObject({ role: 'HR', canViewPrices: false });
+
+    const accountsMember = await request(app)
+      .post('/api/v1/staff/members')
+      .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
+      .send({ fullName: 'Accounts Lead', email: 'accounts@example.com', role: 'ACCOUNTS', regionIds: [bengaluruRegionId] });
+    expect(accountsMember.status).toBe(201);
+    expect(accountsMember.body.data.admin).toMatchObject({ role: 'ACCOUNTS', canViewPrices: true });
+
+    const leadHead = await request(app)
+      .post('/api/v1/staff/members')
+      .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
+      .send({ fullName: 'Regional Head', email: 'head@example.com', role: 'LEAD_HEAD', regionIds: [kochiRegionId] });
+    expect(leadHead.status).toBe(201);
+    expect(leadHead.body.data.admin).toMatchObject({ role: 'LEAD_HEAD', canViewPrices: true });
+
+    const byRole = await request(app)
+      .get('/api/v1/staff/members?role=HR')
+      .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`);
+    expect(byRole.status).toBe(200);
+    expect(byRole.body.data.total).toBe(1);
+    expect(byRole.body.data.items[0].role).toBe('HR');
+
+    const byRegion = await request(app)
+      .get(`/api/v1/staff/members?regionId=${bengaluruRegionId}`)
+      .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`);
+    expect(byRegion.status).toBe(200);
+    expect(byRegion.body.data.total).toBe(2);
   });
 
-  it('creates an admin successfully when phone is null or empty string', async () => {
+  it('rejects non-existent regionIds and SUPER_ADMIN role creation', async () => {
+    const badRegion = await request(app)
+      .post('/api/v1/staff/members')
+      .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
+      .send({ fullName: 'Bad Region', email: 'bad.region@example.com', role: 'ADMIN', regionIds: [missingRegionId] });
+    expect(badRegion.status).toBe(400);
+
+    const badRole = await request(app)
+      .post('/api/v1/staff/members')
+      .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
+      .send({ fullName: 'Another Super', email: 'super2@example.com', role: 'SUPER_ADMIN' });
+    expect(badRole.status).toBe(400);
+  });
+
+  it('creates a staff member successfully when phone is null or empty string', async () => {
     const resWithNull = await request(app)
-      .post('/api/v1/admin/admins')
+      .post('/api/v1/staff/members')
       .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
       .send({ fullName: 'Phone Null Admin', email: 'null.phone@example.com', phone: null });
     expect(resWithNull.status).toBe(201);
     expect(resWithNull.body.data.admin.email).toBe('null.phone@example.com');
 
     const resWithEmpty = await request(app)
-      .post('/api/v1/admin/admins')
+      .post('/api/v1/staff/members')
       .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
       .send({ fullName: 'Phone Empty Admin', email: 'empty.phone@example.com', phone: '' });
     expect(resWithEmpty.status).toBe(201);
     expect(resWithEmpty.body.data.admin.email).toBe('empty.phone@example.com');
   });
 
-  it('persists an administrator name and rejects invalid names', async () => {
-    const valid = await request(app).put(`/api/v1/admin/admins/${dispatcherId}`).set('Authorization', `Bearer ${token('SUPER_ADMIN')}`).send({ fullName: 'Brito Reji' });
+  it('updates staff role, regions, price visibility, and rejects invalid names', async () => {
+    const valid = await request(app)
+      .put(`/api/v1/staff/members/${adminId}`)
+      .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
+      .send({
+        fullName: 'Brito Reji',
+        role: 'OPERATIONS_EXECUTIVE',
+        regionIds: [bengaluruRegionId],
+        canViewPrices: true,
+      });
     expect(valid.status).toBe(200);
-    expect(valid.body.data.fullName).toBe('Brito Reji');
-    expect(repository.records.get(dispatcherId)?.fullName).toBe('Brito Reji');
+    expect(valid.body.data).toMatchObject({
+      fullName: 'Brito Reji',
+      role: 'OPERATIONS_EXECUTIVE',
+      regionIds: [bengaluruRegionId],
+      canViewPrices: true,
+    });
 
     for (const fullName of ['Brito  Reji', 'Brito-Reji', 'Brito2', 'A'.repeat(51)]) {
-      const invalid = await request(app).put(`/api/v1/admin/admins/${dispatcherId}`).set('Authorization', `Bearer ${token('SUPER_ADMIN')}`).send({ fullName });
+      const invalid = await request(app).put(`/api/v1/staff/members/${adminId}`).set('Authorization', `Bearer ${token('SUPER_ADMIN')}`).send({ fullName });
       expect(invalid.status).toBe(400);
     }
   });
 
-  it('deactivates a dispatcher and revokes their sessions', async () => {
-    const response = await request(app).patch(`/api/v1/admin/admins/${dispatcherId}/status`).set('Authorization', `Bearer ${token('SUPER_ADMIN')}`).send({ isActive: false, deactivationReason: 'Repeated policy violations' });
+  it('deactivates a staff member and revokes their sessions', async () => {
+    const response = await request(app).patch(`/api/v1/staff/members/${adminId}/status`).set('Authorization', `Bearer ${token('SUPER_ADMIN')}`).send({ isActive: false, deactivationReason: 'Repeated policy violations' });
     expect(response.status).toBe(200);
     expect(response.body.data.status).toBe('DEACTIVATED');
-    expect(repository.revoked).toEqual([dispatcherId]);
-    expect(repository.audits).toEqual([expect.objectContaining({ adminId: dispatcherId, newStatus: UserStatus.DEACTIVATED, deactivationReason: 'Repeated policy violations' })]);
+    expect(repository.revoked).toEqual([adminId]);
+    expect(repository.audits).toEqual([expect.objectContaining({ adminId, newStatus: UserStatus.DEACTIVATED, deactivationReason: 'Repeated policy violations' })]);
   });
 
-  it('requires a well-formed deactivation reason when disabling an administrator', async () => {
-    const invalidReasons = [
-      undefined,
-      '   ',
-      'Ab12',
-      '12345',
-      'Policy!',
-      'Policy  reason',
-    ];
+  it('requires a well-formed deactivation reason when disabling a staff member', async () => {
+    const invalidReasons = [undefined, '   ', 'Ab12', '12345', 'Policy!', 'Policy  reason'];
 
     for (const deactivationReason of invalidReasons) {
-      const response = await request(app).patch(`/api/v1/admin/admins/${dispatcherId}/status`).set('Authorization', `Bearer ${token('SUPER_ADMIN')}`).send({ isActive: false, ...(deactivationReason === undefined ? {} : { deactivationReason }) });
+      const response = await request(app).patch(`/api/v1/staff/members/${adminId}/status`).set('Authorization', `Bearer ${token('SUPER_ADMIN')}`).send({ isActive: false, ...(deactivationReason === undefined ? {} : { deactivationReason }) });
       expect(response.status).toBe(400);
       expect(response.body.error.details).toHaveLength(1);
       expect(response.body.error.details[0].field).toBe('deactivationReason');
-      expect(repository.records.get(dispatcherId)?.status).toBe(UserStatus.ACTIVE);
+      expect(repository.records.get(adminId)?.status).toBe(UserStatus.ACTIVE);
     }
 
-    const valid = await request(app).patch(`/api/v1/admin/admins/${dispatcherId}/status`).set('Authorization', `Bearer ${token('SUPER_ADMIN')}`).send({ isActive: false, deactivationReason: 'Policy 2026' });
+    const valid = await request(app).patch(`/api/v1/staff/members/${adminId}/status`).set('Authorization', `Bearer ${token('SUPER_ADMIN')}`).send({ isActive: false, deactivationReason: 'Policy 2026' });
     expect(valid.status).toBe(200);
   });
 
   it('does not allow modifying super-admin accounts or self-deactivation', async () => {
-    const protectedTarget = await request(app).patch(`/api/v1/admin/admins/${superAdminId}/status`).set('Authorization', `Bearer ${token('SUPER_ADMIN', 'a4444444-4444-4444-4444-444444444444')}`).send({ isActive: false, deactivationReason: 'Role change' });
+    const protectedTarget = await request(app).patch(`/api/v1/staff/members/${superAdminId}/status`).set('Authorization', `Bearer ${token('SUPER_ADMIN', 'a4444444-4444-4444-4444-444444444444')}`).send({ isActive: false, deactivationReason: 'Role change' });
     expect(protectedTarget.status).toBe(403);
-    const self = await request(app).patch(`/api/v1/admin/admins/${superAdminId}/status`).set('Authorization', `Bearer ${token('SUPER_ADMIN')}`).send({ isActive: false, deactivationReason: 'Role change' });
+    const self = await request(app).patch(`/api/v1/staff/members/${superAdminId}/status`).set('Authorization', `Bearer ${token('SUPER_ADMIN')}`).send({ isActive: false, deactivationReason: 'Role change' });
     expect(self.status).toBe(403);
   });
 });

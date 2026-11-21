@@ -14,7 +14,7 @@ Exposes infrastructure liveness/readiness probes and administrative support cont
 | Method | Path | Summary | Operation ID |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/support` | Publicly load official support contacts (Phone, WhatsApp, Email) | `getPublicSupportContacts` |
-| `PUT` | `/api/v1/admin/support-contact` | Replace global support contact values (Admin / Super Admin) | `replaceSupportContacts` |
+| `PUT` | `/api/v1/staff/support-contact` | Replace global support contact values (Admin / Super Admin) | `replaceSupportContacts` |
 | `GET` | `/health` | Platform Health & Database Liveness Probe | `getHealthCheck` |
 
 ---
@@ -51,7 +51,7 @@ Exposes infrastructure liveness/readiness probes and administrative support cont
 
 ---
 
-### PUT `/api/v1/admin/support-contact`
+### PUT `/api/v1/staff/support-contact`
 
 **Operation ID:** `replaceSupportContacts`  
 **Summary:** Replace global support contact values (Admin / Super Admin)  

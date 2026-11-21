@@ -10,7 +10,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AdminStatementsService } from '../../src/modules/admin-statements/services/admin-statements.service.js';
 import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository.js';
 import {
-  BadRequestError,
   ConflictError,
   NotFoundError,
 } from '../../src/shared/errors/app.error.js';
@@ -79,6 +78,7 @@ describe('AdminStatementsService.settleBankPayment Unit Tests (ADM-033 / US-073)
       sendEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-mock-123' }),
       sendCompanyWelcomeEmail: vi.fn().mockResolvedValue({ success: true }),
       sendCompanyPasswordResetEmail: vi.fn().mockResolvedValue({ success: true }),
+      sendOrderRejectionEmail: vi.fn().mockResolvedValue({ success: true }),
     };
 
     service = new AdminStatementsService(repository, mockEmailService);

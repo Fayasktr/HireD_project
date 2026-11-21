@@ -3,7 +3,7 @@
  * Admin Drivers Status Validation Unit Tests (ADM-009 / US-020)
  * File: tests/unit/admin-drivers.status.validation.test.ts
  *
- * Strict Zod validation tests for PATCH /api/v1/admin/drivers/:id/status
+ * Strict Zod validation tests for PATCH /api/v1/staff/drivers/:id/status
  * Verifies .strict() enforcement, UUID checking, and superRefine reason logic.
  * ==============================================================================
  */

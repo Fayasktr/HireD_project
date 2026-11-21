@@ -9,9 +9,9 @@
  */
 
 import { Messaging, MulticastMessage } from 'firebase-admin/messaging';
-import { logger } from '../../../shared/utils/logger.util.js';
-import { firebaseMessaging as defaultMessaging } from '../../../config/firebase.config.js';
-import { NotFoundError } from '../../../shared/errors/app.error.js';
+import { logger } from '@shared/utils/logger.util.js';
+import { firebaseMessaging as defaultMessaging } from '@config/firebase.config.js';
+import { NotFoundError } from '@shared/errors/app.error.js';
 import {
   IDriverDeviceRepository,
   PrismaDriverDeviceRepository,
@@ -20,16 +20,72 @@ import {
   PrismaNotificationRepository,
 } from '../repositories/notification.repository.js';
 import {
+  CreateNotificationInput,
   INotificationRepository,
   INotificationService,
   ListNotificationsQuery,
   MarkAllNotificationsReadResult,
   MarkNotificationReadResult,
+  NotificationDto,
   NotificationListResponse,
   SendAdminNotificationPayload,
   SendCompanyNotificationPayload,
   SendDriverNotificationPayload,
 } from '../types/notification.types.js';
+
+// no-op repository for non-db test contexts
+const noopNotificationRepository: INotificationRepository = {
+  async create(data: CreateNotificationInput): Promise<NotificationDto> {
+    const now = new Date().toISOString();
+    return {
+      id: '00000000-0000-0000-0000-000000000000',
+      userId: data.userId ?? null,
+      driverId: data.driverId ?? null,
+      companyId: data.companyId ?? null,
+      title: data.title,
+      body: data.body,
+      type: data.type ?? 'GENERAL',
+      data: data.data ?? {},
+      isMarkAsRead: false,
+      isRead: false,
+      readAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+  },
+  async findById(): Promise<NotificationDto | null> {
+    return null;
+  },
+  async findByDriverId(): Promise<{ notifications: NotificationDto[]; totalCount: number; unreadCount: number }> {
+    return { notifications: [], totalCount: 0, unreadCount: 0 };
+  },
+  async findByCompanyId(): Promise<{ notifications: NotificationDto[]; totalCount: number; unreadCount: number }> {
+    return { notifications: [], totalCount: 0, unreadCount: 0 };
+  },
+  async findByUserId(): Promise<{ notifications: NotificationDto[]; totalCount: number; unreadCount: number }> {
+    return { notifications: [], totalCount: 0, unreadCount: 0 };
+  },
+  async findAllAdmin(): Promise<{ notifications: NotificationDto[]; totalCount: number; unreadCount: number }> {
+    return { notifications: [], totalCount: 0, unreadCount: 0 };
+  },
+  async markAsRead(): Promise<NotificationDto | null> {
+    return null;
+  },
+  async markAllAsRead(): Promise<number> {
+    return 0;
+  },
+};
+
+const noopDriverDeviceRepository: IDriverDeviceRepository = {
+  async findActiveDevicesByDriverId() {
+    return [];
+  },
+  async findActiveDevicesByDriverIds() {
+    return [];
+  },
+  async deactivateDevice() {},
+  async deactivateByTokens() {},
+};
 
 export class NotificationService implements INotificationService {
   private readonly notificationRepo: INotificationRepository;
@@ -40,13 +96,17 @@ export class NotificationService implements INotificationService {
     notificationRepoOrMessaging?: INotificationRepository | Messaging,
     messaging?: Messaging,
   ) {
+    const defaultRepo =
+      deviceRepo instanceof PrismaDriverDeviceRepository
+        ? new PrismaNotificationRepository()
+        : noopNotificationRepository;
+
     if (notificationRepoOrMessaging && 'sendEachForMulticast' in notificationRepoOrMessaging) {
       this.messaging = notificationRepoOrMessaging as Messaging;
-      this.notificationRepo = new PrismaNotificationRepository();
+      this.notificationRepo = defaultRepo;
     } else {
       this.notificationRepo =
-        (notificationRepoOrMessaging as INotificationRepository) ??
-        new PrismaNotificationRepository();
+        (notificationRepoOrMessaging as INotificationRepository) ?? defaultRepo;
       this.messaging = messaging ?? defaultMessaging;
     }
   }
@@ -471,3 +531,8 @@ export class NotificationService implements INotificationService {
 }
 
 export const notificationService = new NotificationService();
+export const noopNotificationService: INotificationService = new NotificationService(
+  noopDriverDeviceRepository,
+  noopNotificationRepository,
+  undefined as unknown as Messaging,
+);

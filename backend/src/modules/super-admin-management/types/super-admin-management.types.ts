@@ -1,7 +1,14 @@
 import { UserStatus } from '../../auth/types/auth.types.js';
+import { ManageableStaffRole, StaffRole } from '../../../shared/constants/staff-roles.js';
 
-export type ManageableAdminRole = 'ADMIN';
-export type AdminRole = 'SUPER_ADMIN' | 'ADMIN';
+export type ManageableAdminRole = ManageableStaffRole;
+export type AdminRole = StaffRole;
+
+export interface StaffRegionSummary {
+  id: string;
+  name: string;
+  code: string;
+}
 
 export interface AdminRecord {
   id: string;
@@ -9,6 +16,9 @@ export interface AdminRecord {
   email: string;
   phone: string | null;
   role: AdminRole;
+  canViewPrices: boolean;
+  regionIds: string[];
+  regions: StaffRegionSummary[];
   status: UserStatus;
   createdAt: Date;
   updatedAt: Date;
@@ -19,6 +29,8 @@ export interface AdminListQuery {
   limit: number;
   search?: string;
   status?: UserStatus | 'INACTIVE';
+  role?: ManageableAdminRole;
+  regionId?: string;
 }
 
 export interface CreateAdminDto {
@@ -26,11 +38,16 @@ export interface CreateAdminDto {
   email: string;
   phone?: string | null;
   role?: ManageableAdminRole;
+  regionIds?: string[];
+  canViewPrices?: boolean;
 }
 
 export interface UpdateAdminDto {
   fullName?: string;
   phone?: string | null;
+  role?: ManageableAdminRole;
+  regionIds?: string[];
+  canViewPrices?: boolean;
 }
 
 export interface UpdateAdminStatusDto {
@@ -52,6 +69,9 @@ export interface AdminResponse {
   phone?: string;
   role: AdminRole;
   isSuperAdmin: boolean;
+  canViewPrices: boolean;
+  regionIds: string[];
+  regions: StaffRegionSummary[];
   isActive: boolean;
   status: UserStatus;
   createdAt: string;
@@ -62,8 +82,17 @@ export interface IAdminManagementRepository {
   findById(id: string): Promise<AdminRecord | null>;
   findByEmail(email: string): Promise<AdminRecord | null>;
   emailExists(email: string): Promise<boolean>;
+  findExistingRegionIds?(regionIds: string[]): Promise<string[]>;
   findAndCount(query: AdminListQuery): Promise<{ items: AdminRecord[]; total: number }>;
-  create(input: { fullName?: string; email: string; phone?: string | null; passwordHash: string; role: ManageableAdminRole }): Promise<AdminRecord>;
+  create(input: {
+    fullName?: string;
+    email: string;
+    phone?: string | null;
+    passwordHash: string;
+    role: ManageableAdminRole;
+    regionIds?: string[];
+    canViewPrices?: boolean;
+  }): Promise<AdminRecord>;
   update(id: string, input: UpdateAdminDto): Promise<AdminRecord>;
   updateStatus(input: UpdateAdminStatusInput): Promise<AdminRecord>;
 }

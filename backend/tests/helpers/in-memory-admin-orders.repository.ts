@@ -41,7 +41,6 @@ import {
   FreezeOrderPayrollRepoInput,
   FreezeOrderPayrollResult,
   OrderSplitPayoutDbRecord,
-  OrderSplitPayoutTripDbRecord,
   SplitPayoutRepoInput,
   SplitPayoutResponseDto,
   SplitPayoutAllocationResultItemDto,
@@ -57,7 +56,7 @@ import {
 export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   private companies = new Map<string, AdminCompanySummaryDto>();
   private orders = new Map<string, AdminOrderEntity>();
-  private orderTrips = new Map<string, { status: string }>();
+  private orderTrips = new Map<string, { id?: string; code?: string; status: string; driverId?: string; driverName?: string }>();
   private trips = new Map<string, AdminTripEntity>();
   private attemptTreeRecords = new Map<string, OrderAttemptTreeDbRecord>();
   private recoveryTreeRecords = new Map<string, OrderRecoveryTreeDbRecord>();
@@ -88,6 +87,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     scheduledAt: Date;
     startedAt?: Date | null;
     completedAt?: Date | null;
+    notes?: string | null;
+    dropOtp?: string | null;
   }>();
 
   public seedCompany(company: AdminCompanySummaryDto): void {
@@ -375,7 +376,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         source: order.source,
         companyId: order.companyId,
         company: companySummary,
-        vehicle: order.vehicle,
+        vehicle: 'vehicle' in order ? (order as unknown as TriageOrderEntity).vehicle : null,
         tripType: order.tripType,
         pickupAddress: order.pickupAddress,
         pickupLatitude: order.pickupLatitude,
@@ -1637,6 +1638,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         companyShareAmount,
       },
       dropOtp,
+      billingReference: dto.billingReference ?? null,
+      notes: dto.billingReference ? `Billing: ${dto.billingReference}` : null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };

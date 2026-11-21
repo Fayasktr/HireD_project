@@ -93,7 +93,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   // Request Correlation & Logging
   app.use(requestLoggerMiddleware);
   const ledger = createFinancialLedgerModule();
-  app.use('/api/v1/admin/transactions', ledger.adminRouter);
+  app.use('/api/v1/staff/transactions', ledger.adminRouter);
   app.use('/api/v1/company/transactions', ledger.companyRouter);
   app.use('/api/v1/driver/transactions', ledger.driverRouter);
 
@@ -101,7 +101,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     customModules.customNotificationModule ?? createNotificationModule();
   app.use('/api/v1/driver/notifications', notificationModule.driverRouter);
   app.use('/api/v1/company/notifications', notificationModule.companyRouter);
-  app.use('/api/v1/admin/notifications', notificationModule.adminRouter);
+  app.use('/api/v1/staff/notifications', notificationModule.adminRouter);
   const driverDetailsModule = createDriverDetailsModule();
   const supportContactsModule = createSupportContactsModule();
   const driverOnboardingModule = createDriverOnboardingModule(undefined, {
@@ -110,18 +110,18 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/driver-auth', createDriverAuthModule().router);
   app.use('/api/v1/driver-onboarding', driverOnboardingModule.router);
   app.use(
-    '/api/v1/admin/companies',
+    '/api/v1/staff/companies',
     customModules.customAdminCompanyModule?.router ?? createAdminCompanyManagementModule().router
   );
   const adminOrdersModule =
     customModules.customAdminOrdersModule ?? createAdminOrdersModule();
-  app.use('/api/v1/admin/orders', adminOrdersModule.router);
-  app.use('/api/v1/admin/dashboard', adminOrdersModule.dashboardRouter);
+  app.use('/api/v1/staff/orders', adminOrdersModule.router);
+  app.use('/api/v1/staff/dashboard', adminOrdersModule.dashboardRouter);
 
   const adminDriversModule =
     customModules.customAdminDriversModule ?? createAdminDriversModule();
-  app.use('/api/v1/admin/drivers', adminDriversModule.router);
-  app.use('/api/v1/admin/driver-onboarding', adminDriversModule.onboardingRouter);
+  app.use('/api/v1/staff/drivers', adminDriversModule.router);
+  app.use('/api/v1/staff/driver-onboarding', adminDriversModule.onboardingRouter);
 
   app.use(
     '/api/v1/company/auth',
@@ -160,37 +160,37 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/driver/wallet', createDriverWalletModule().router);
   app.use('/api/v1/driver', driverDetailsModule.router);
 
-  // Administrative Telemetry and Operations (Mount telemetry first so /live takes precedence over :id)
+  // Staff Telemetry and Operations (Mount telemetry first so /live takes precedence over :id)
   app.use(
-    '/api/v1/admin/trips',
+    '/api/v1/staff/trips',
     customModules.customAdminTelemetryModule?.router ?? createAdminTelemetryModule().router
   );
-  app.use('/api/v1/admin/trips', adminOrdersModule.tripsRouter);
+  app.use('/api/v1/staff/trips', adminOrdersModule.tripsRouter);
   app.use(
-    '/api/v1/admin/trips',
+    '/api/v1/staff/trips',
     customModules.customAdminRecoveryModule?.router ?? createAdminRecoveryModule().router
   );
 
   app.use(
-    '/api/v1/admin/statements',
+    '/api/v1/staff/statements',
     customModules.customAdminStatementsModule?.router ?? createAdminStatementsModule().router
   );
   app.use(
-    '/api/v1/admin/reports',
+    '/api/v1/staff/reports',
     customModules.customAdminReportsModule?.router ?? createAdminReportsModule().router
   );
   app.use(
-    '/api/v1/admin/expenses',
+    '/api/v1/staff/expenses',
     customModules.customAdminExpensesModule?.router ?? createAdminExpensesModule().router
   );
   app.use(
-    '/api/v1/admin/admins',
+    '/api/v1/staff/members',
     customModules.customSuperAdminManagementModule?.router ?? createSuperAdminManagementModule().router
   );
   const regionsModule = customModules.customRegionsModule ?? createRegionsModule();
   app.use('/api/v1/regions', regionsModule.publicRouter);
-  app.use('/api/v1/admin/regions', regionsModule.router);
-  app.use('/api/v1/admin/support-contact', supportContactsModule.adminRouter);
+  app.use('/api/v1/staff/regions', regionsModule.router);
+  app.use('/api/v1/staff/support-contact', supportContactsModule.adminRouter);
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)
   app.get('/health', async (_req: Request, res: Response) => {
@@ -211,8 +211,8 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   // Mount Auth Module Routes (EPIC-01: US-001)
   const authModule = customModules.customAuthModule ?? createAuthModule();
   app.use('/api/v1/auth', authModule.router);
-  app.use('/api/v1/admin/auth', authModule.adminRouter);
-  app.use('/api/v1/admin/profile', createAdminProfileRouter(prismaService.client));
+  app.use('/api/v1/staff/auth', authModule.adminRouter);
+  app.use('/api/v1/staff/profile', createAdminProfileRouter(prismaService.client));
 
   // Fallback 404 Handler for Unmounted Routes
   app.use((req: Request, res: Response) => {

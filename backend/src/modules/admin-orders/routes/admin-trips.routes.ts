@@ -10,6 +10,7 @@
 
 import { RequestHandler, Router } from 'express';
 import { IAdminOrdersController } from '../types/admin-orders.types.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import {
   createDirectTripSchema,
   reassignTripSchema,
@@ -21,10 +22,10 @@ import {
   validateParams,
 } from '../middlewares/admin-orders.middleware.js';
 
-/**
- * Creates and configures the Express router for Admin Trips
- */
-export function createAdminTripsRouter(controller: IAdminOrdersController, authMiddleware: RequestHandler = authenticateAdmin()): Router {
+export function createAdminTripsRouter(
+  controller: IAdminOrdersController,
+  authMiddleware: RequestHandler = authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS })
+): Router {
   const router = Router();
   router.use(authMiddleware);
 

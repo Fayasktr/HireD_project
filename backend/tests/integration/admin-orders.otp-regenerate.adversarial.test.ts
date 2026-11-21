@@ -2,7 +2,7 @@
  * ==============================================================================
  * Adversarial QA & Bug Bounty Penetration Test Suite
  * Feature: Compromised Order Delivery OTP Invalidation & Re-issuance (ADM-024 / US-059)
- * Endpoint: POST /api/v1/admin/orders/:id/otp/regenerate
+ * Endpoint: POST /api/v1/staff/orders/:id/otp/regenerate
  * File: tests/integration/admin-orders.otp-regenerate.adversarial.test.ts
  *
  * Exhaustive attack vector testing covering 4 penetration test suites:
@@ -73,9 +73,25 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
         source: OrderSource.B2B_PORTAL,
         companyId,
         tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Pickup A',
+        pickupLatitude: 10,
+        pickupLongitude: 76,
+        dropAddress: 'Drop B',
+        dropLatitude: 10.1,
+        dropLongitude: 76.1,
+        scheduledAt: new Date('2026-10-23T06:00:00.000Z'),
         vehicleNeeded: 'HATCHBACK',
         automatic: false,
         isElectric: false,
+        contactName: 'Client A',
+        contactPhone: '+919876543210',
+        notes: null,
+        distanceKm: 10,
+        etaMinutes: 20,
+        amount: 500,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
         deliveryOtp: '2468',
         createdAt: new Date('2026-10-23T06:00:00.000Z'),
         updatedAt: new Date('2026-10-23T06:00:00.000Z'),
@@ -91,9 +107,25 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
         source: OrderSource.B2B_PORTAL,
         companyId,
         tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Pickup A',
+        pickupLatitude: 10,
+        pickupLongitude: 76,
+        dropAddress: 'Drop B',
+        dropLatitude: 10.1,
+        dropLongitude: 76.1,
+        scheduledAt: new Date('2026-10-23T07:00:00.000Z'),
         vehicleNeeded: 'SEDAN',
         automatic: false,
         isElectric: false,
+        contactName: 'Client B',
+        contactPhone: '+919876543211',
+        notes: null,
+        distanceKm: 12,
+        etaMinutes: 25,
+        amount: 600,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
         deliveryOtp: '1357',
         createdAt: new Date('2026-10-23T07:00:00.000Z'),
         updatedAt: new Date('2026-10-23T07:00:00.000Z'),
@@ -123,7 +155,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
       ['00000000-0000-0000-0000-00000000000Z'], // invalid hex
     ])('rejects malformed route param UUID %s with 400 VALIDATION_ERROR', async (malformedId) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${malformedId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${malformedId}/otp/regenerate`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'Consignee phone compromised' });
 
@@ -139,7 +171,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
       }).replace('"extraPollute":"polluted"', '"constructor":{"prototype":{"polluted":true}}');
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawConstructorPayload);
@@ -152,7 +184,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
 
     it('rejects mass-assignment injection of custom deliveryOtp or adminId via request body', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           reason: 'Attempting to inject custom OTP',
@@ -168,7 +200,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
     it('rejects reason exceeding 1000 characters', async () => {
       const longReason = 'A'.repeat(1001);
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: longReason });
 
@@ -180,7 +212,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
     it('rejects notes exceeding 2000 characters', async () => {
       const longNotes = 'N'.repeat(2001);
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           reason: 'Valid reason exceeding notes length',
@@ -196,7 +228,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
   describe('Suite 2: Authentication, Authorization & RBAC Attack Vectors', () => {
     it('rejects request with missing Authorization header with 401', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .send({ reason: 'Consignee phone compromised' });
 
       expect(res.status).toBe(401);
@@ -208,7 +240,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
       const expiredToken = generateToken({}, { expiresIn: '-5s' });
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${expiredToken}`)
         .send({ reason: 'Consignee phone compromised' });
 
@@ -221,7 +253,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
       const forgedToken = generateToken({}, { expiresIn: '15m' }, 'malicious-fake-secret');
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${forgedToken}`)
         .send({ reason: 'Consignee phone compromised' });
 
@@ -240,7 +272,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
       const token = generateToken({ role, isSuperAdmin: false });
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${token}`)
         .send({ reason: 'Consignee phone compromised' });
 
@@ -253,7 +285,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
   describe('Suite 3: Domain Invariants, State Subversion & Cryptographic Integrity', () => {
     it('returns 404 NOT_FOUND when order does not exist in the database', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${nonExistentOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${nonExistentOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'Consignee phone compromised' });
 
@@ -267,7 +299,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
       const xssNotes = "<script>alert('pwned')</script>";
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${ongoingOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${ongoingOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           reason: sqliReason,
@@ -287,7 +319,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
     it('guarantees cryptographic non-identity: new OTP never matches the previous OTP', async () => {
       const initialOtp = '2468';
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'Testing non-identity invariant' });
 
@@ -299,7 +331,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
 
     it('adheres to Commandment 5: Zero Credential & Token Leakage in response envelope', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${ongoingOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${ongoingOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'Security audit credential verification' });
 
@@ -319,7 +351,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Delivery OTP Re-iss
       'rejects invalid HTTP method %s on /otp/regenerate without state mutation',
       async (method) => {
         const res = await (request(app) as any)[method](
-          `/api/v1/admin/orders/${validOrderId}/otp/regenerate`
+          `/api/v1/staff/orders/${validOrderId}/otp/regenerate`
         ).set('Authorization', `Bearer ${adminToken}`);
 
         expect([404, 405]).toContain(res.status);

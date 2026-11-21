@@ -1,25 +1,25 @@
-# Platform Admin - Regions Management API
+# Platform Staff - Regions Management API
 
 > [!NOTE]
-> **Domain:** Platform Administration & Operations  
-> **OpenAPI Reference Tags:** `Platform Admin - Regions`  
-> **Base Path:** `/api/v1/admin/regions`  
-> **Role Requirement:** `SUPER_ADMIN` only  
+> **Domain:** Platform Staff & Operations  
+> **OpenAPI Reference Tags:** `Platform Staff - Regions`  
+> **Base Path:** `/api/v1/staff/regions`  
+> **Role Requirement:** All 6 staff roles (`GET`), `SUPER_ADMIN` only (`POST` / `PUT` / `PATCH`)  
 > **Endpoints Documented:** 5
 
 ## Overview
 
-Allows Super Administrators to create, inspect, list, and edit operational regions. All routes require a valid `Authorization: Bearer <token>` JWT with role `SUPER_ADMIN`. Non-`SUPER_ADMIN` roles receive `403 Forbidden`, and unauthenticated requests receive `401 Unauthorized`.
+Allows all authenticated staff roles to list and inspect operational regions, while restricting creation and editing to `SUPER_ADMIN`. Unauthenticated requests receive `401 Unauthorized`, and non-`SUPER_ADMIN` write attempts receive `403 Forbidden`.
 
 ## Endpoints Matrix
 
 | Method | Path | Summary | Auth Role |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/admin/regions` | List regions with optional search, status filter, and pagination | `SUPER_ADMIN` |
-| `GET` | `/api/v1/admin/regions/{id}` | Get a single region by UUID | `SUPER_ADMIN` |
-| `POST` | `/api/v1/admin/regions` | Create a new region | `SUPER_ADMIN` |
-| `PUT` | `/api/v1/admin/regions/{id}` | Edit an existing region | `SUPER_ADMIN` |
-| `PATCH` | `/api/v1/admin/regions/{id}` | Partially edit an existing region | `SUPER_ADMIN` |
+| `GET` | `/api/v1/staff/regions` | List regions with optional search, status filter, and pagination | All 6 staff roles |
+| `GET` | `/api/v1/staff/regions/{id}` | Get a single region by UUID | All 6 staff roles |
+| `POST` | `/api/v1/staff/regions` | Create a new region | `SUPER_ADMIN` |
+| `PUT` | `/api/v1/staff/regions/{id}` | Edit an existing region | `SUPER_ADMIN` |
+| `PATCH` | `/api/v1/staff/regions/{id}` | Partially edit an existing region | `SUPER_ADMIN` |
 
 ---
 
@@ -47,7 +47,7 @@ Allows Super Administrators to create, inspect, list, and edit operational regio
 
 ## Endpoint Specifications
 
-### GET `/api/v1/admin/regions`
+### GET `/api/v1/staff/regions`
 
 **Summary:** List Regions  
 **Authentication:** `AdminBearerAuth` (`SUPER_ADMIN`)
@@ -100,7 +100,7 @@ Allows Super Administrators to create, inspect, list, and edit operational regio
 
 ---
 
-### GET `/api/v1/admin/regions/{id}`
+### GET `/api/v1/staff/regions/{id}`
 
 **Summary:** Get Region by ID  
 **Authentication:** `AdminBearerAuth` (`SUPER_ADMIN`)
@@ -144,7 +144,7 @@ Allows Super Administrators to create, inspect, list, and edit operational regio
 
 ---
 
-### POST `/api/v1/admin/regions`
+### POST `/api/v1/staff/regions`
 
 **Summary:** Create Region  
 **Authentication:** `AdminBearerAuth` (`SUPER_ADMIN`)
@@ -194,7 +194,7 @@ Content-Type: `application/json`
 
 ---
 
-### PUT `/api/v1/admin/regions/{id}` & PATCH `/api/v1/admin/regions/{id}`
+### PUT `/api/v1/staff/regions/{id}` & PATCH `/api/v1/staff/regions/{id}`
 
 **Summary:** Edit Region  
 **Authentication:** `AdminBearerAuth` (`SUPER_ADMIN`)

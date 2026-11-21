@@ -17,7 +17,7 @@ import { createAdminRecoveryModule } from '../../src/modules/admin-recovery/inde
 import { AdminTripRecoveryEntity } from '../../src/modules/admin-recovery/types/admin-recovery.types.js';
 import { env } from '../../src/config/env.config.js';
 
-describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028)', () => {
+describe('Admin Recovery — POST /api/v1/staff/trips/:id/cancel Routes (ADM-028)', () => {
   let repository: InMemoryAdminRecoveryRepository;
   let app: any;
 
@@ -120,7 +120,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
   describe('Authentication & RBAC', () => {
     it('returns 401 UNAUTHORIZED if Authorization header is missing', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .send({ dispositionCode: 'CLIENT_REQUEST' });
 
       expect(res.status).toBe(401);
@@ -129,7 +129,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
 
     it('returns 403 FORBIDDEN if token belongs to a DRIVER', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${driverToken}`)
         .send({ dispositionCode: 'CLIENT_REQUEST' });
 
@@ -139,7 +139,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
 
     it('returns 403 FORBIDDEN if token belongs to a COMPANY_ADMIN', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${companyToken}`)
         .send({ dispositionCode: 'CLIENT_REQUEST' });
 
@@ -151,7 +151,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${dispatcherToken}`)
         .send({ dispositionCode: 'ACCIDENT', notes: 'Expressway blocked by police' });
 
@@ -165,7 +165,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${financeToken}`)
         .send({ dispositionCode: 'CLIENT_REQUEST', notes: 'Corporate contract terminated' });
 
@@ -179,7 +179,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
   describe('Validation & Payload Boundaries', () => {
     it('returns 400 VALIDATION_ERROR if :id is not a valid UUID', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/trips/bad-uuid/cancel')
+        .post('/api/v1/staff/trips/bad-uuid/cancel')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ dispositionCode: 'WEATHER' });
 
@@ -190,7 +190,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
 
     it('returns 400 VALIDATION_ERROR if dispositionCode is missing', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({});
 
@@ -200,7 +200,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
 
     it('returns 400 VALIDATION_ERROR if dispositionCode is invalid enum', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ dispositionCode: 'UNKNOWN_CODE' });
 
@@ -210,7 +210,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
 
     it('returns 400 VALIDATION_ERROR if unknown fields are supplied (.strict())', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           dispositionCode: 'WEATHER',
@@ -225,7 +225,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
   describe('Domain Invariants & Happy Paths', () => {
     it('returns 404 NOT_FOUND if trip does not exist', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ dispositionCode: 'WEATHER' });
 
@@ -241,7 +241,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
       });
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ dispositionCode: 'CLIENT_REQUEST' });
 
@@ -254,7 +254,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/cancel Routes (ADM-028
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/cancel`)
+        .post(`/api/v1/staff/trips/${validTripId}/cancel`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           dispositionCode: 'DRIVER_UNAVAILABLE',

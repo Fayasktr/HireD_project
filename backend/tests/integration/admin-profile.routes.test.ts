@@ -1,3 +1,4 @@
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
@@ -33,9 +34,9 @@ describe('admin profile focused updates', () => {
     findUnique.mockResolvedValue(admin);
     expect((await request(app).get('/profile').set('Authorization', token('ADMIN'))).status).toBe(200);
     for (const [method, path, body] of [
-      ['post', '/profile/zones', { name: 'Central', phone: '123', status: 'ACTIVE' }],
+      ['post', '/profile/zones', { name: 'Central', phone: '+919876543210', status: 'ACTIVE' }],
       ['patch', `/profile/zones/${zoneId}/status`, { status: 'ACTIVE' }],
-      ['patch', '/profile/contact', { supportPhone: '123' }],
+      ['patch', '/profile/contact', { supportPhone: '+919876543210' }],
     ] as const) {
       const response = await request(app)[method](path).set('Authorization', token('ADMIN')).send(body);
       expect(response.status).toBe(403);
@@ -43,13 +44,14 @@ describe('admin profile focused updates', () => {
     expect(update).not.toHaveBeenCalled();
   });
   it('adds a named zone for the authenticated admin', async () => {
-    createZone.mockResolvedValue({ id: zoneId, name: 'Central', address: null, phone: '123', status: 'ACTIVE' });
-    const response = await request(app).post('/profile/zones').send({ name: ' Central ', phone: '123', status: 'ACTIVE' });
+    createZone.mockResolvedValue({ id: zoneId, name: 'Central', address: null, phone: '+919876543210', status: 'ACTIVE' });
+    const response = await request(app).post('/profile/zones').send({ name: ' Central ', phone: '+919876543210', status: 'ACTIVE' });
     expect(response.status).toBe(201);
-    expect(createZone).toHaveBeenCalledWith({ data: { adminId: 'admin-1', name: 'Central', address: null, phone: '123', status: 'ACTIVE' } });
+    expect(createZone).toHaveBeenCalledWith({ data: { adminId: 'admin-1', name: 'Central', address: null, phone: '+919876543210', status: 'ACTIVE' } });
   });
-  it('rejects incomplete zones', async () => {
+  it('rejects incomplete zones or invalid phone numbers', async () => {
     expect((await request(app).post('/profile/zones').send({ name: 'Central' })).status).toBe(400);
+    expect((await request(app).post('/profile/zones').send({ name: 'Central', phone: '123', status: 'ACTIVE' })).status).toBe(400);
     expect(createZone).not.toHaveBeenCalled();
   });
   it('updates status only for a zone owned by the authenticated admin', async () => {
@@ -65,13 +67,14 @@ describe('admin profile focused updates', () => {
     expect((await request(app).patch(`/profile/zones/${zoneId}/status`).send({ status: 'UNKNOWN' })).status).toBe(400);
   });
   it('updates a partial contact and permits clearing a value', async () => {
-    const response = await request(app).patch('/profile/contact').send({ supportEmail: null, whatsappOperationsNumber: '123', emergencyNumber: '456' });
+    const response = await request(app).patch('/profile/contact').send({ supportEmail: null, whatsappOperationsNumber: '+919876543210', emergencyNumber: '+919876543211' });
     expect(response.status).toBe(200);
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'admin-1' }, data: { contactEmail: null, contactPhone: undefined, whatsappOperationsNumber: '123', emergencyNumber: '456' } }));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'admin-1' }, data: { contactEmail: null, contactPhone: undefined, whatsappOperationsNumber: '+919876543210', emergencyNumber: '+919876543211' } }));
   });
   it('rejects empty or invalid contact updates', async () => {
     expect((await request(app).patch('/profile/contact').send({})).status).toBe(400);
     expect((await request(app).patch('/profile/contact').send({ supportEmail: 'bad' })).status).toBe(400);
+    expect((await request(app).patch('/profile/contact').send({ emergencyNumber: '456' })).status).toBe(400);
     expect(update).not.toHaveBeenCalled();
   });
 });

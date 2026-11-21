@@ -13,20 +13,20 @@ Executes monthly corporate statement draft generation, creator sign-off, seconda
 
 | Method | Path | Summary | Operation ID |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/admin/statements/generate` | Generate Monthly Billing Statement | `N/A` |
-| `GET` | `/api/v1/admin/statements` | List Monthly Billing Statements | `N/A` |
-| `GET` | `/api/v1/admin/statements/{id}` | Inspect Statement Totals | `N/A` |
-| `GET` | `/api/v1/admin/statements/{id}/line-items` | Inspect Statement Line Items | `N/A` |
-| `POST` | `/api/v1/admin/statements/{id}/sign-off` | First Admin Statement Sign-Off | `N/A` |
-| `POST` | `/api/v1/admin/statements/{id}/verify` | Second Admin Dual Verification | `N/A` |
-| `POST` | `/api/v1/admin/statements/{id}/publish` | Publish Verified Statement to B2B Portal | `N/A` |
-| `POST` | `/api/v1/admin/statements/{id}/settle-bank-payment` | Record External Bank Settlement (UTR) | `N/A` |
+| `POST` | `/api/v1/staff/statements/generate` | Generate Monthly Billing Statement | `N/A` |
+| `GET` | `/api/v1/staff/statements` | List Monthly Billing Statements | `N/A` |
+| `GET` | `/api/v1/staff/statements/{id}` | Inspect Statement Totals | `N/A` |
+| `GET` | `/api/v1/staff/statements/{id}/line-items` | Inspect Statement Line Items | `N/A` |
+| `POST` | `/api/v1/staff/statements/{id}/sign-off` | First Admin Statement Sign-Off | `N/A` |
+| `POST` | `/api/v1/staff/statements/{id}/verify` | Second Admin Dual Verification | `N/A` |
+| `POST` | `/api/v1/staff/statements/{id}/publish` | Publish Verified Statement to B2B Portal | `N/A` |
+| `POST` | `/api/v1/staff/statements/{id}/settle-bank-payment` | Record External Bank Settlement (UTR) | `N/A` |
 
 ---
 
 ## Endpoint Specifications
 
-### POST `/api/v1/admin/statements/generate`
+### POST `/api/v1/staff/statements/generate`
 
 **Operation ID:** `N/A`  
 **Summary:** Generate Monthly Billing Statement  
@@ -69,7 +69,7 @@ Content-Type: `application/json`
 
 ---
 
-### GET `/api/v1/admin/statements`
+### GET `/api/v1/staff/statements`
 
 **Operation ID:** `N/A`  
 **Summary:** List Monthly Billing Statements  
@@ -101,7 +101,7 @@ Content-Type: `application/json`
 
 ---
 
-### GET `/api/v1/admin/statements/{id}`
+### GET `/api/v1/staff/statements/{id}`
 
 **Operation ID:** `N/A`  
 **Summary:** Inspect Statement Totals  
@@ -139,7 +139,7 @@ Content-Type: `application/json`
 
 ---
 
-### GET `/api/v1/admin/statements/{id}/line-items`
+### GET `/api/v1/staff/statements/{id}/line-items`
 
 **Operation ID:** `N/A`  
 **Summary:** Inspect Statement Line Items  
@@ -177,7 +177,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/statements/{id}/sign-off`
+### POST `/api/v1/staff/statements/{id}/sign-off`
 
 **Operation ID:** `N/A`  
 **Summary:** First Admin Statement Sign-Off  
@@ -215,7 +215,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/statements/{id}/verify`
+### POST `/api/v1/staff/statements/{id}/verify`
 
 **Operation ID:** `N/A`  
 **Summary:** Second Admin Dual Verification  
@@ -253,7 +253,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/statements/{id}/publish`
+### POST `/api/v1/staff/statements/{id}/publish`
 
 **Operation ID:** `N/A`  
 **Summary:** Publish Verified Statement to B2B Portal  
@@ -291,7 +291,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/statements/{id}/settle-bank-payment`
+### POST `/api/v1/staff/statements/{id}/settle-bank-payment`
 
 **Operation ID:** `N/A`  
 **Summary:** Record External Bank Settlement (UTR)  

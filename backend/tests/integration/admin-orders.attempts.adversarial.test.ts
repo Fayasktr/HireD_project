@@ -2,7 +2,7 @@
  * ==============================================================================
  * Adversarial QA & Bug Bounty Penetration Test Suite
  * Feature: Order Execution Attempt Tree & Multi-Attempt Visualizer (ADM-022 / US-052)
- * Endpoint: GET /api/v1/admin/orders/:id/attempts
+ * Endpoint: GET /api/v1/staff/orders/:id/attempts
  * File: tests/integration/admin-orders.attempts.adversarial.test.ts
  *
  * Exhaustive attack vector testing covering 4 penetration test suites:
@@ -33,7 +33,6 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
   const emptyAcceptedOrderId = 'b3333333-3333-4333-a333-333333333333';
   const nonExistentOrderId = '00000000-0000-4000-a000-000000000404';
   const multiAttemptOrderId = 'c4444444-4444-4444-a444-444444444444';
-  const corruptedNotesOrderId = 'c5555555-5555-4555-a555-555555555555';
   const sequencingOrderId = 'c6666666-6666-4666-a666-666666666666';
   const poisonedSecretsOrderId = 'c7777777-7777-4777-a777-777777777777';
 
@@ -253,7 +252,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
 
       for (const malformedId of malformedUuids) {
         const res = await request(app)
-          .get(`/api/v1/admin/orders/${malformedId}/attempts`)
+          .get(`/api/v1/staff/orders/${malformedId}/attempts`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(400);
@@ -272,12 +271,12 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
 
     it('safely handles whitespace and path traversal attempts without 500 errors', async () => {
       const dangerousPaths = [
-        '/api/v1/admin/orders/%20%20%20/attempts',
-        `/api/v1/admin/orders/${validOrderId}%20/attempts`,
-        `/api/v1/admin/orders/%20${validOrderId}/attempts`,
-        '/api/v1/admin/orders/..%2F..%2Fetc%2Fpasswd/attempts',
-        '/api/v1/admin/orders/%2e%2e%2f..%2fattempts',
-        `/api/v1/admin/orders/..%2F..%2Fadmin%2Forders%2F${validOrderId}%2Fattempts`,
+        '/api/v1/staff/orders/%20%20%20/attempts',
+        `/api/v1/staff/orders/${validOrderId}%20/attempts`,
+        `/api/v1/staff/orders/%20${validOrderId}/attempts`,
+        '/api/v1/staff/orders/..%2F..%2Fetc%2Fpasswd/attempts',
+        '/api/v1/staff/orders/%2e%2e%2f..%2fattempts',
+        `/api/v1/staff/orders/..%2F..%2Fadmin%2Forders%2F${validOrderId}%2Fattempts`,
       ];
 
       for (const path of dangerousPaths) {
@@ -305,7 +304,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
 
       for (const query of prototypeAttacks) {
         const res = await request(app)
-          .get(`/api/v1/admin/orders/${validOrderId}/attempts${query}`)
+          .get(`/api/v1/staff/orders/${validOrderId}/attempts${query}`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(200);
@@ -322,7 +321,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
         '?includeSecret=true&role=SUPER_ADMIN&bypassAuth=1&__internal=true&dropTable=true&admin=1&sql=SELECT%20*%20FROM%20users&filter[isDeleted]=false';
 
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts${maliciousQueryParams}`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts${maliciousQueryParams}`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -342,7 +341,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
   // ============================================================================
   describe('Suite 2: Authentication, Authorization & RBAC Attack Vectors', () => {
     it('returns 401 UNAUTHORIZED when Authorization header is completely absent', async () => {
-      const res = await request(app).get(`/api/v1/admin/orders/${validOrderId}/attempts`);
+      const res = await request(app).get(`/api/v1/staff/orders/${validOrderId}/attempts`);
 
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
@@ -364,7 +363,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
 
       for (const authHeader of malformedHeaders) {
         const res = await request(app)
-          .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+          .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
           .set('Authorization', authHeader);
 
         expect(res.status).toBe(401);
@@ -378,7 +377,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
       // 1. Expired token (-1s)
       const expiredToken = generateToken({}, { expiresIn: '-1s' });
       const resExpired = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
         .set('Authorization', `Bearer ${expiredToken}`);
 
       expect(resExpired.status).toBe(401);
@@ -387,7 +386,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
       // 2. Forged signature (signed with untrusted secret key)
       const forgedToken = generateToken({}, { expiresIn: '15m' }, 'attacker-forged-untrusted-secret-key-999');
       const resForged = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
         .set('Authorization', `Bearer ${forgedToken}`);
 
       expect(resForged.status).toBe(401);
@@ -397,7 +396,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
       const tokenParts = adminToken.split('.');
       const tamperedToken = `${tokenParts[0]}.${tokenParts[1]}.tamperedSignatureByte123`;
       const resTampered = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
         .set('Authorization', `Bearer ${tamperedToken}`);
 
       expect(resTampered.status).toBe(401);
@@ -410,7 +409,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
       for (const role of unauthorizedRoles) {
         const token = generateToken({ role, isSuperAdmin: false });
         const res = await request(app)
-          .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+          .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
           .set('Authorization', `Bearer ${token}`);
 
         expect(res.status).toBe(403);
@@ -429,7 +428,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
       for (const authConfig of authorizedConfigs) {
         const token = generateToken(authConfig);
         const res = await request(app)
-          .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+          .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
           .set('Authorization', `Bearer ${token}`);
 
         expect(res.status).toBe(200);
@@ -445,7 +444,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
   describe('Suite 3: Domain Invariants, State Subversion & Edge Cases', () => {
     it('returns 404 NOT_FOUND when valid UUID order does not exist in repository', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${nonExistentOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${nonExistentOrderId}/attempts`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(404);
@@ -457,7 +456,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
     it('returns 200 OK with clean empty tree for orders in RECEIVED or ACCEPTED state with 0 execution attempts', async () => {
       // 1. Order in RECEIVED with 0 trips
       const resReceived = await request(app)
-        .get(`/api/v1/admin/orders/${emptyReceivedOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${emptyReceivedOrderId}/attempts`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(resReceived.status).toBe(200);
@@ -474,7 +473,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
 
       // 2. Order in ACCEPTED with 0 trips
       const resAccepted = await request(app)
-        .get(`/api/v1/admin/orders/${emptyAcceptedOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${emptyAcceptedOrderId}/attempts`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(resAccepted.status).toBe(200);
@@ -536,7 +535,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
         });
 
         const res = await request(app)
-          .get(`/api/v1/admin/orders/${corruptOrderId}/attempts`)
+          .get(`/api/v1/staff/orders/${corruptOrderId}/attempts`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(200);
@@ -608,7 +607,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
       });
 
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${sequencingOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${sequencingOrderId}/attempts`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -643,7 +642,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
 
     it('accurately reconstructs multi-attempt execution history and chains progression with " -> "', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${multiAttemptOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${multiAttemptOrderId}/attempts`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -688,7 +687,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
       repository.seedAttemptTreeRecord(poisonedRecord);
 
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${poisonedSecretsOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${poisonedSecretsOrderId}/attempts`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -766,7 +765,7 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
 
       for (const method of disallowedMethods) {
         const res = await (request(app) as any)
-          [method](`/api/v1/admin/orders/${validOrderId}/attempts`)
+          [method](`/api/v1/staff/orders/${validOrderId}/attempts`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({ maliciousPayload: true });
 
@@ -783,11 +782,11 @@ describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt T
 
       // 2. Perform multiple repeated GET requests with various headers and params
       await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts?cacheBust=12345`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts?cacheBust=12345`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       // 3. Re-fetch from repository and assert exact deep equality

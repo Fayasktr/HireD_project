@@ -145,6 +145,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       scheduledAt: now,
       vehicleId: null,
       vehicleMakeAndModel: 'Toyota Innova Crysta',
+      vehicleRegistrationNumber: null,
       vehicleNeeded: 'car',
       transmission: 'AUTOMATIC',
       fuelType: 'PETROL',
@@ -214,6 +215,19 @@ describe('CompanyTripRequestsService Unit Tests', () => {
           updatedAt: new Date(),
           deletedAt: null,
         }),
+        findById: async () => ({
+          id: vehicleId,
+          vehicleType: 'car',
+          transmission: 'automatic',
+          fuelType: 'petrol',
+          makeAndModel: 'Test vehicle',
+          registrationNumber: 'KA-01-AB-1234',
+          isAvailable: true,
+          companyId,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          deletedAt: null,
+        }),
       },
       new TripRequestScheduleService(repository),
       new OrderCodeService(repository)
@@ -228,6 +242,9 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       date: schedule.date,
       time: schedule.time,
       vehicleId,
+      vehicleType: 'car' as const,
+      automatic: true,
+      isElectric: false,
     };
 
     await vehicleService.createTripRequest(companyId, payload);
@@ -576,8 +593,9 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         id: 'driver-1',
         fullName: 'John Driver',
         phone: '+919876543210',
-        vehicleType: 'car',
-        vehicleNumber: 'KA-01-AB-1234',
+        vehicleTypes: ['CAR'],
+        fuelTypes: ['FUEL'],
+        gearTypes: ['MANUAL'],
       },
     };
 
@@ -684,6 +702,9 @@ describe('CompanyTripRequestsService Unit Tests', () => {
           date: today,
           time: timeStr,
           vehicleId: runningVehicleId,
+          vehicleType: 'car',
+          automatic: true,
+          isElectric: false,
         })
       ).rejects.toThrow(VehicleUnavailableTodayError);
     });
@@ -702,6 +723,9 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         date: tomorrow.date,
         time: tomorrow.time,
         vehicleId: runningVehicleId,
+        vehicleType: 'car',
+        automatic: true,
+        isElectric: false,
       });
 
       expect(created.id).toBeDefined();
@@ -726,6 +750,9 @@ describe('CompanyTripRequestsService Unit Tests', () => {
           date: tomorrow.date,
           time: tomorrow.time,
           vehicleId: 'non-existent-vehicle-id',
+          vehicleType: 'car',
+          automatic: true,
+          isElectric: false,
         })
       ).rejects.toThrow(VehicleNotFoundError);
     });

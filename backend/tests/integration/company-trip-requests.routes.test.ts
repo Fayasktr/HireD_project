@@ -326,8 +326,9 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
           id: `driver-${code}`,
           fullName: 'Alex Driver',
           phone: '+919876543210',
-          vehicleType: 'car',
-          vehicleNumber: 'KL-01-AB-1234',
+          vehicleTypes: ['CAR'],
+          fuelTypes: ['FUEL'],
+          gearTypes: ['MANUAL'],
         },
       };
       return request;
@@ -775,7 +776,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         isElectric: true,
       });
     const orderId = orderRes.body.data.tripRequest.id;
-    const stored = repository.store.get(orderId);
+    const stored = repository.store.get(orderId)!;
     stored.status = OrderStatus.ACCEPTED;
 
     const putAcceptedRes = await request(app)
@@ -850,8 +851,9 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         id: 'driver-internal-id',
         fullName: 'Alex Driver',
         phone: '+919876543210',
-        vehicleType: 'car',
-        vehicleNumber: 'KL-01-AB-1234',
+        vehicleTypes: ['CAR'],
+        fuelTypes: ['FUEL'],
+        gearTypes: ['MANUAL'],
       },
     };
 
@@ -900,7 +902,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         isElectric: true,
       });
     const orderId = orderRes.body.data.tripRequest.id;
-    const stored = repository.store.get(orderId);
+    const stored = repository.store.get(orderId)!;
     stored.status = OrderStatus.ACCEPTED;
 
     const deleteAcceptedRes = await request(app)

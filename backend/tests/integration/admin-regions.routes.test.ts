@@ -84,7 +84,7 @@ function signToken(role: string): string {
   return jwt.sign({ sub: randomUUID(), role }, env.JWT_ACCESS_SECRET, { expiresIn: '1h' });
 }
 
-describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
+describe('Admin Regions Routes (/api/v1/staff/regions)', () => {
   let app: ReturnType<typeof createApp>;
   const superAdminToken = signToken('SUPER_ADMIN');
   const adminToken = signToken('ADMIN');
@@ -99,11 +99,11 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
   it('rejects unauthenticated requests with 401 on all region routes', async () => {
     const id = randomUUID();
     const responses = await Promise.all([
-      request(app).get('/api/v1/admin/regions'),
-      request(app).get(`/api/v1/admin/regions/${id}`),
-      request(app).post('/api/v1/admin/regions').send({ name: 'Kochi', code: 'KCH' }),
-      request(app).put(`/api/v1/admin/regions/${id}`).send({ name: 'Kochi' }),
-      request(app).patch(`/api/v1/admin/regions/${id}`).send({ isActive: false }),
+      request(app).get('/api/v1/staff/regions'),
+      request(app).get(`/api/v1/staff/regions/${id}`),
+      request(app).post('/api/v1/staff/regions').send({ name: 'Kochi', code: 'KCH' }),
+      request(app).put(`/api/v1/staff/regions/${id}`).send({ name: 'Kochi' }),
+      request(app).patch(`/api/v1/staff/regions/${id}`).send({ isActive: false }),
     ]);
 
     for (const res of responses) {
@@ -112,26 +112,27 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
     }
   });
 
-  it('rejects non-super-admin roles with 403 on all region routes', async () => {
+  it('allows any staff role to read regions and restricts write routes to SUPER_ADMIN', async () => {
     const id = randomUUID();
-    const responses = await Promise.all([
-      request(app).get('/api/v1/admin/regions').set('Authorization', `Bearer ${adminToken}`),
-      request(app).get(`/api/v1/admin/regions/${id}`).set('Authorization', `Bearer ${adminToken}`),
+    const readRes = await request(app).get('/api/v1/staff/regions').set('Authorization', `Bearer ${adminToken}`);
+    expect(readRes.status).toBe(200);
+
+    const writeResponses = await Promise.all([
       request(app)
-        .post('/api/v1/admin/regions')
+        .post('/api/v1/staff/regions')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ name: 'Kochi', code: 'KCH' }),
       request(app)
-        .put(`/api/v1/admin/regions/${id}`)
+        .put(`/api/v1/staff/regions/${id}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ name: 'Kochi' }),
       request(app)
-        .patch(`/api/v1/admin/regions/${id}`)
+        .patch(`/api/v1/staff/regions/${id}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ isActive: false }),
     ]);
 
-    for (const res of responses) {
+    for (const res of writeResponses) {
       expect(res.status).toBe(403);
       expect(res.body.success).toBe(false);
     }
@@ -139,7 +140,7 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
 
   it('allows SUPER_ADMIN to create, list, filter, fetch, and edit regions', async () => {
     const createRes = await request(app)
-      .post('/api/v1/admin/regions')
+      .post('/api/v1/staff/regions')
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Ernakulam', code: 'ekm_01' });
 
@@ -152,7 +153,7 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
     const regionId = createRes.body.data.id;
 
     const listActiveRes = await request(app)
-      .get('/api/v1/admin/regions?search=ekm&isActive=true')
+      .get('/api/v1/staff/regions?search=ekm&isActive=true')
       .set('Authorization', `Bearer ${superAdminToken}`);
 
     expect(listActiveRes.status).toBe(200);
@@ -160,21 +161,21 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
     expect(listActiveRes.body.data.items[0].id).toBe(regionId);
 
     const listInactiveRes = await request(app)
-      .get('/api/v1/admin/regions?isActive=false')
+      .get('/api/v1/staff/regions?isActive=false')
       .set('Authorization', `Bearer ${superAdminToken}`);
 
     expect(listInactiveRes.status).toBe(200);
     expect(listInactiveRes.body.data.total).toBe(0);
 
     const getRes = await request(app)
-      .get(`/api/v1/admin/regions/${regionId}`)
+      .get(`/api/v1/staff/regions/${regionId}`)
       .set('Authorization', `Bearer ${superAdminToken}`);
 
     expect(getRes.status).toBe(200);
     expect(getRes.body.data.id).toBe(regionId);
 
     const editRes = await request(app)
-      .put(`/api/v1/admin/regions/${regionId}`)
+      .put(`/api/v1/staff/regions/${regionId}`)
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Ernakulam Metro', code: 'ekm_metro', isActive: false });
 
@@ -184,7 +185,7 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
     expect(editRes.body.data.isActive).toBe(false);
 
     const patchRes = await request(app)
-      .patch(`/api/v1/admin/regions/${regionId}`)
+      .patch(`/api/v1/staff/regions/${regionId}`)
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ isActive: true });
 
@@ -194,7 +195,7 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
 
   it('rejects unknown fields, invalid code, invalid UUID param, and empty edit payload with 400', async () => {
     const unknownFieldRes = await request(app)
-      .post('/api/v1/admin/regions')
+      .post('/api/v1/staff/regions')
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Thrissur', code: 'TSR', extraField: 'nope' });
 
@@ -202,7 +203,7 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
     expect(unknownFieldRes.body.error.code).toBe('VALIDATION_ERROR');
 
     const badCodeRes = await request(app)
-      .post('/api/v1/admin/regions')
+      .post('/api/v1/staff/regions')
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Thrissur', code: 'TSR 01!' });
 
@@ -210,7 +211,7 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
     expect(badCodeRes.body.error.code).toBe('VALIDATION_ERROR');
 
     const badIdRes = await request(app)
-      .put('/api/v1/admin/regions/not-a-uuid')
+      .put('/api/v1/staff/regions/not-a-uuid')
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Thrissur' });
 
@@ -218,12 +219,12 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
     expect(badIdRes.body.error.code).toBe('VALIDATION_ERROR');
 
     const createRes = await request(app)
-      .post('/api/v1/admin/regions')
+      .post('/api/v1/staff/regions')
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Thrissur', code: 'TSR' });
 
     const emptyEditRes = await request(app)
-      .put(`/api/v1/admin/regions/${createRes.body.data.id}`)
+      .put(`/api/v1/staff/regions/${createRes.body.data.id}`)
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({});
 
@@ -233,12 +234,12 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
 
   it('returns 409 DUPLICATE_ENTITY on duplicate code or name during create and edit', async () => {
     const first = await request(app)
-      .post('/api/v1/admin/regions')
+      .post('/api/v1/staff/regions')
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Trivandrum', code: 'TVM' });
 
     const dupCodeRes = await request(app)
-      .post('/api/v1/admin/regions')
+      .post('/api/v1/staff/regions')
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Trivandrum City', code: 'tvm' });
 
@@ -246,7 +247,7 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
     expect(dupCodeRes.body.error.code).toBe('DUPLICATE_ENTITY');
 
     const dupNameRes = await request(app)
-      .post('/api/v1/admin/regions')
+      .post('/api/v1/staff/regions')
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'trivandrum', code: 'TVM_2' });
 
@@ -254,12 +255,12 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
     expect(dupNameRes.body.error.code).toBe('DUPLICATE_ENTITY');
 
     const second = await request(app)
-      .post('/api/v1/admin/regions')
+      .post('/api/v1/staff/regions')
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Kollam', code: 'KLM' });
 
     const editConflictRes = await request(app)
-      .put(`/api/v1/admin/regions/${second.body.data.id}`)
+      .put(`/api/v1/staff/regions/${second.body.data.id}`)
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: first.body.data.name });
 
@@ -271,7 +272,7 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
     const missingId = randomUUID();
 
     const putRes = await request(app)
-      .put(`/api/v1/admin/regions/${missingId}`)
+      .put(`/api/v1/staff/regions/${missingId}`)
       .set('Authorization', `Bearer ${superAdminToken}`)
       .send({ name: 'Updated Name' });
 
@@ -280,7 +281,7 @@ describe('Admin Regions Routes (/api/v1/admin/regions)', () => {
     expect(putRes.body.error.message).toContain(missingId);
 
     const getRes = await request(app)
-      .get(`/api/v1/admin/regions/${missingId}`)
+      .get(`/api/v1/staff/regions/${missingId}`)
       .set('Authorization', `Bearer ${superAdminToken}`);
 
     expect(getRes.status).toBe(404);

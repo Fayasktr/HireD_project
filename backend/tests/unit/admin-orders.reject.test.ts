@@ -16,7 +16,7 @@ import {
   OrderSource,
   OrderStatus,
 } from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { IEmailService, SendOrderRejectionEmailInput, SendEmailResult } from '../../src/shared/utils/email.util.js';
+import { IEmailService, SendEmailResult } from '../../src/shared/utils/email.util.js';
 import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
 
 describe('AdminOrdersService - Reject Order Unit Tests (ADM-016 / US-036)', () => {

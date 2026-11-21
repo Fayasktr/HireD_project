@@ -60,10 +60,10 @@ describe('Driver onboarding', () => {
 
   it('saves vehicle capabilities while onboarding is pending', async () => {
     const repository = makeRepository();
-    const capabilities = {
-      vehicleTypes: ['CAR', 'TRAVELLER'] as const,
-      fuelTypes: ['ELECTRIC', 'FUEL'] as const,
-      gearTypes: ['MANUAL', 'AUTOMATIC'] as const,
+    const capabilities: Parameters<DriverOnboardingService['updateVehicle']>[1] = {
+      vehicleTypes: ['CAR', 'TRAVELLER'],
+      fuelTypes: ['ELECTRIC', 'FUEL'],
+      gearTypes: ['MANUAL', 'AUTOMATIC'],
     };
 
     await new DriverOnboardingService(repository, makeStorage()).updateVehicle('driver-1', capabilities);
@@ -94,11 +94,11 @@ describe('Driver onboarding', () => {
 
   it('saves combined operational details (location and vehicle capabilities) in a single call', async () => {
     const repository = makeRepository();
-    const payload = {
+    const payload: Parameters<DriverOnboardingService['updateOperationalDetails']>[1] = {
       zone: 'Ernakulam',
-      vehicleTypes: ['CAR', 'TRAVELLER'] as const,
-      fuelTypes: ['ELECTRIC'] as const,
-      gearTypes: ['AUTOMATIC'] as const,
+      vehicleTypes: ['CAR', 'TRAVELLER'],
+      fuelTypes: ['ELECTRIC'],
+      gearTypes: ['AUTOMATIC'],
     };
 
     await new DriverOnboardingService(repository, makeStorage()).updateOperationalDetails('driver-1', payload);
@@ -107,9 +107,9 @@ describe('Driver onboarding', () => {
 
   it('partially patches operational details fields', async () => {
     const repository = makeRepository();
-    const patchPayload = {
+    const patchPayload: Parameters<DriverOnboardingService['patchOperationalDetails']>[1] = {
       zone: 'Aluva',
-      gearTypes: ['AUTOMATIC'] as const,
+      gearTypes: ['AUTOMATIC'],
     };
 
     await new DriverOnboardingService(repository, makeStorage()).patchOperationalDetails('driver-1', patchPayload);

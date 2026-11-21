@@ -11,8 +11,8 @@ export class SuperAdminManagementController {
       next(error);
     }
   }
-  listAdmins = (req: Request, res: Response, next: NextFunction) => this.execute(res, next, () => this.service.listAdmins(req.query as any), 'Admins retrieved successfully.');
-  createAdmin = (req: Request, res: Response, next: NextFunction) => this.execute(res, next, () => this.service.createAdmin(req.body), 'Admin created successfully.', 201);
-  updateAdmin = (req: Request, res: Response, next: NextFunction) => this.execute(res, next, () => this.service.updateAdmin(req.params.id, req.body), 'Admin updated successfully.');
-  updateAdminStatus = (req: Request, res: Response, next: NextFunction) => this.execute(res, next, () => this.service.updateAdminStatus((req as any).user.sub, req.params.id, req.body), 'Admin status updated successfully.');
+  listAdmins = (req: Request, res: Response, next: NextFunction) => this.execute(res, next, () => this.service.listAdmins(req.query as any), 'Staff members retrieved successfully.');
+  createAdmin = (req: Request, res: Response, next: NextFunction) => this.execute(res, next, () => this.service.createAdmin(req.body), 'Staff member created successfully.', 201);
+  updateAdmin = (req: Request, res: Response, next: NextFunction) => this.execute(res, next, () => this.service.updateAdmin(req.params.id, req.body), 'Staff member updated successfully.');
+  updateAdminStatus = (req: Request, res: Response, next: NextFunction) => this.execute(res, next, () => this.service.updateAdminStatus((req as any).user.sub, req.params.id, req.body), 'Staff member status updated successfully.');
 }

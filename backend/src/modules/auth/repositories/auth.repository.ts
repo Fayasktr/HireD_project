@@ -20,13 +20,23 @@ import { UserEntity, RefreshTokenEntity, UserRole, UserStatus, CreateUserDto } f
 export type { LockoutStatus } from '../services/login-lockout-store.js';
 
 type UserWithRoleProfiles = PrismaUser & {
-  admin: { role: PrismaAdminRole } | null;
+  admin: {
+    role: PrismaAdminRole;
+    canViewPrices: boolean;
+    regions: Array<{ regionId: string }>;
+  } | null;
   driver: { id: string } | null;
   company: { id: string } | null;
 };
 
 const userRoleInclude = {
-  admin: { select: { role: true } },
+  admin: {
+    select: {
+      role: true,
+      canViewPrices: true,
+      regions: { select: { regionId: true } },
+    },
+  },
   driver: { select: { id: true } },
   company: { select: { id: true } },
 } as const;
@@ -62,17 +72,26 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
   }
 
   private resolveRole(raw: UserWithRoleProfiles, fallback?: UserRole): UserRole {
-    if (raw.admin?.role === 'SUPER_ADMIN') return UserRole.SUPER_ADMIN;
-    if (raw.admin?.role === 'ADMIN') return UserRole.ADMIN;
+    if (raw.admin?.role) {
+      return raw.admin.role as unknown as UserRole;
+    }
     if (raw.company) return UserRole.COMPANY_ADMIN;
     if (raw.driver) return UserRole.DRIVER;
     return fallback ?? UserRole.DRIVER;
   }
 
   private toAdminRole(role: UserRole): PrismaAdminRole | null {
-    if (role === UserRole.SUPER_ADMIN) return 'SUPER_ADMIN';
-    if (role === UserRole.ADMIN) return 'ADMIN';
-    return null;
+    switch (role) {
+      case UserRole.SUPER_ADMIN:
+      case UserRole.ADMIN:
+      case UserRole.OPERATIONS_EXECUTIVE:
+      case UserRole.HR:
+      case UserRole.ACCOUNTS:
+      case UserRole.LEAD_HEAD:
+        return role as unknown as PrismaAdminRole;
+      default:
+        return null;
+    }
   }
 
   protected toDomain(raw: UserWithRoleProfiles, roleOverride?: UserRole): UserEntity {
@@ -84,6 +103,8 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
       passwordHash: raw.passwordHash,
       role: roleOverride ?? this.resolveRole(raw),
       status: raw.status as unknown as UserStatus,
+      regionIds: raw.admin?.regions?.map((r) => r.regionId) ?? [],
+      canViewPrices: raw.admin?.canViewPrices ?? false,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
     });

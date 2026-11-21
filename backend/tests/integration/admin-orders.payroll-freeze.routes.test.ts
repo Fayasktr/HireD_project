@@ -3,7 +3,7 @@
  * Integration Tests: Admin Commercial Order Payroll Freeze API (ADM-031 / US-068)
  * File: tests/integration/admin-orders.payroll-freeze.routes.test.ts
  *
- * Validates HTTP transport for POST /api/v1/admin/orders/:id/payroll-freeze:
+ * Validates HTTP transport for POST /api/v1/staff/orders/:id/payroll-freeze:
  * RBAC authentication (401/403), RFC 4122 UUID parameter validation (400),
  * strict payload boundary validation (400), lifecycle state guards (400),
  * 404 entity handling, successful payroll freeze, and standard JSON envelopes.
@@ -341,7 +341,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
   describe('1. Authentication & RBAC Authorization Guards', () => {
     it('returns 401 Unauthorized when Authorization header is absent', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${validOrderId}/payroll-freeze`)
         .send({ notes: 'Review passed' });
 
       expect(res.status).toBe(401);
@@ -351,7 +351,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
 
     it('returns 401 Unauthorized when bearer token is malformed', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${validOrderId}/payroll-freeze`)
         .set('Authorization', 'Bearer invalid-token-sig')
         .send({ notes: 'Review passed' });
 
@@ -362,7 +362,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
 
     it('returns 403 Forbidden for non-admin roles (DRIVER)', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${validOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${driverToken}`)
         .send({ notes: 'Review passed' });
 
@@ -373,7 +373,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
 
     it('returns 403 Forbidden for non-admin roles (COMPANY_ADMIN)', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${validOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${companyAdminToken}`)
         .send({ notes: 'Review passed' });
 
@@ -384,7 +384,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
 
     it('allows SUPER_ADMIN to execute payroll freeze', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${validOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({ notes: 'Super admin approval' });
 
@@ -394,7 +394,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
 
     it('allows ADMIN to execute payroll freeze', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${closedOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${closedOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${dispatcherToken}`)
         .send({ notes: 'Admin approval' });
 
@@ -447,7 +447,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${finOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${finOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${financeAdminToken}`)
         .send({ notes: 'Finance audit completed' });
 
@@ -459,7 +459,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
   describe('2. Parameter & Request Body Validation Guards', () => {
     it('returns 400 Bad Request when order id param is not a valid UUID', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/orders/not-a-valid-uuid/payroll-freeze')
+        .post('/api/v1/staff/orders/not-a-valid-uuid/payroll-freeze')
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({ notes: 'Test' });
 
@@ -470,7 +470,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
 
     it('returns 400 Bad Request when unknown extra properties are supplied in body (.strict() guard)', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${validOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           notes: 'Valid note',
@@ -484,7 +484,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
 
     it('returns 400 Bad Request when notes exceeds 1000 characters', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${validOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           notes: 'x'.repeat(1001),
@@ -497,7 +497,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
 
     it('accepts an empty payload {} and freezes successfully', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${validOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({});
 
@@ -510,7 +510,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
   describe('3. Domain Error Mapping Guards', () => {
     it('returns 404 Not Found when order does not exist', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${nonExistentOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${nonExistentOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({ notes: 'Non existent' });
 
@@ -521,7 +521,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
 
     it('returns 400 Bad Request when freezing a CANCELLED order', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${cancelledOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${cancelledOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({});
 
@@ -532,7 +532,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
 
     it('returns 400 Bad Request when freezing an in-flight ONGOING order', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${ongoingOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${ongoingOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({});
 
@@ -543,7 +543,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
 
     it('returns 400 Bad Request when order payroll amount is already frozen (idempotency guard)', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${alreadyFrozenOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${alreadyFrozenOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({});
 
@@ -554,7 +554,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
 
     it('returns 400 Bad Request when order does not have a confirmed fare amount', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${zeroFareOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${zeroFareOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({});
 
@@ -567,7 +567,7 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
   describe('4. Successful Payroll Freeze Execution & Response Envelope', () => {
     it('successfully freezes delivered order and returns sanitized JSON envelope with message and snapshot', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${validOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({ notes: 'POD approved and signature verified' });
 

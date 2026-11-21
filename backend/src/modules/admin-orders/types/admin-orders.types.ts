@@ -991,6 +991,8 @@ export interface AdminTripProps {
   scheduledAt: Date;
   notes?: string | null;
   closureNote?: string | null;
+  startedAt?: Date | null;
+  endedAt?: Date | null;
 }
 
 /**
@@ -1007,6 +1009,8 @@ export class AdminTripEntity {
   public get scheduledAt(): Date { return this.tripProps.scheduledAt; }
   public get notes(): string | null { return this.tripProps.notes ?? null; }
   public get closureNote(): string | null { return this.tripProps.closureNote ?? null; }
+  public get startedAt(): Date | null { return this.tripProps.startedAt ?? null; }
+  public get endedAt(): Date | null { return this.tripProps.endedAt ?? null; }
 }
 
 /**

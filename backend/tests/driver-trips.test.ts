@@ -365,7 +365,7 @@ describe('Get my trips', () => {
     const service = new DriverTripsService(
       repository,
       makeStorage(),
-      () => new Date('2026-10-12T04:00:00.000Z'),
+      () => new Date('2026-10-12T03:59:59.999Z'),
     );
 
     const result = await service.getMyTrips(assignedTrip.driverId);
@@ -548,6 +548,7 @@ describe('Start trip', () => {
       handoverChecklist: null,
       customChecklistItems: null,
       startedAt: serverTime,
+      maxScheduledAt: new Date(serverTime.getTime() + 60 * 60 * 1000),
       location: dto.location,
     });
     expect(result).toMatchObject({
@@ -639,13 +640,36 @@ describe('Start trip', () => {
     expect(repository.startAssignedTrip).not.toHaveBeenCalled();
   });
 
-  it('rejects a trip scheduled in the future', async () => {
+  it('allows starting a trip up to 1 hour before its scheduled time', async () => {
+    const withinWindow = new Date('2026-10-12T04:00:00.000Z');
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
+      startAssignedTrip: vi.fn().mockResolvedValue({
+        ...assignedTrip,
+        status: 'ONGOING',
+        startedAt: withinWindow,
+        startOdometerReading: dto.startOdometerReading,
+      }),
+    });
+
+    const result = await new DriverTripsService(repository, makeStorage(), () => withinWindow)
+      .startTrip(assignedTrip.driverId, assignedTrip.id, dto);
+
+    expect(result.status).toBe('ongoing');
+    expect(result.startLocked).toBe(false);
+    expect(repository.startAssignedTrip).toHaveBeenCalledWith(expect.objectContaining({
+      startedAt: withinWindow,
+      maxScheduledAt: new Date('2026-10-12T05:00:00.000Z'),
+    }));
+  });
+
+  it('rejects a trip scheduled more than 1 hour in the future', async () => {
     const repository = makeRepository({
       findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
     });
-    const beforeSchedule = new Date('2026-10-12T04:59:59.999Z');
+    const beforeWindow = new Date('2026-10-12T03:59:59.999Z');
 
-    await expect(new DriverTripsService(repository, makeStorage(), () => beforeSchedule)
+    await expect(new DriverTripsService(repository, makeStorage(), () => beforeWindow)
       .startTrip(assignedTrip.driverId, assignedTrip.id, dto))
       .rejects.toMatchObject({ statusCode: 409, message: 'Trip cannot be started before its scheduled time' });
     expect(repository.startAssignedTrip).not.toHaveBeenCalled();

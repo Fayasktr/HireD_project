@@ -9,6 +9,7 @@ import {
   TripHistoryItem,
   TripStatus,
 } from '../types/driver-trips.types.js';
+import { tripStatePolicy } from './trip-state.policy.js';
 
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
 
@@ -28,7 +29,7 @@ export class TripPresentationMapper {
       scheduledAt: record.scheduledAt.toISOString(),
       scheduledLabel: this.scheduledLabel(record.scheduledAt, now),
       isToday,
-      startLocked: record.status === 'ASSIGNED' && record.scheduledAt.getTime() > now.getTime(),
+      startLocked: record.status === 'ASSIGNED' && tripStatePolicy.isStartLocked(record.scheduledAt, now),
       latestConcern: record.latestConcern,
       pickup: {
         latitude: Number(record.pickupLatitude),

@@ -99,6 +99,7 @@ export interface StartAssignedTripInput {
   handoverChecklist?: HandoverChecklistDto | null;
   customChecklistItems?: CustomChecklistItemDto[] | null;
   startedAt: Date;
+  maxScheduledAt?: Date;
   location?: { latitude: number; longitude: number } | null;
 }
 
@@ -289,7 +290,12 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
   async startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null> {
     return this.prisma.$transaction(async (tx) => {
       const trip = await tx.trip.findFirst({
-        where: { id: input.tripId, driverId: input.driverId, status: 'ASSIGNED', scheduledAt: { lte: input.startedAt } },
+        where: {
+          id: input.tripId,
+          driverId: input.driverId,
+          status: 'ASSIGNED',
+          scheduledAt: { lte: input.maxScheduledAt ?? input.startedAt },
+        },
         select: { id: true, orderId: true },
       });
       if (!trip) return null;

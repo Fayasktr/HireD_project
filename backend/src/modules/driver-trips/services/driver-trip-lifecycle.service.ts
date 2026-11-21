@@ -42,9 +42,7 @@ export class DriverTripLifecycleService {
     this.policy.requireAssigned(trip.status, 'Only an assigned trip can be started');
 
     const startedAt = this.now();
-    if (trip.scheduledAt.getTime() > startedAt.getTime()) {
-      throw new ConflictError('Trip cannot be started before its scheduled time');
-    }
+    this.policy.requireWithinStartWindow(trip.scheduledAt, startedAt);
 
     // validate category-specific start evidence
     const evidenceKeys = this.categoryPolicy.validateStartEvidence(trip, dto);
@@ -71,6 +69,7 @@ export class DriverTripLifecycleService {
       handoverChecklist: dto.handoverChecklist ?? null,
       customChecklistItems: dto.customChecklistItems ?? null,
       startedAt,
+      maxScheduledAt: this.policy.latestStartableScheduledAt(startedAt),
       location: dto.location,
     });
     if (!startedTrip) throw new ConflictError('Trip is no longer available to start');

@@ -1,6 +1,19 @@
 import { z } from 'zod';
 import { phoneSchema } from '@shared/validation/phone.js';
-import { tripClassificationFields } from './admin-orders.validation.js';
+
+export const customChecklistConfigItemSchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  label: z.string().trim().min(1).max(255),
+  required: z.boolean().default(true),
+}).strict();
+
+export const tripClassificationFields = {
+  entityType: z.enum(['B2B', 'B2C']).optional().default('B2B'),
+  category: z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS']).optional().default('DELIVERY'),
+  b2cType: z.enum(['ONE_WAY', 'ROUND_TRIP']).optional().nullable(),
+  otpRequired: z.boolean().optional().default(true),
+  customChecklistConfig: z.array(customChecklistConfigItemSchema).max(50).optional().nullable(),
+};
 
 export const dispatchAdminOrderSchema = z
   .object({

@@ -3,12 +3,14 @@ import {
   DriverDocumentStatus,
   DriverDocumentType,
   DriverStatus,
-  KYCSlotDefinition,
   REQUIRED_KYC_SLOTS,
   ONBOARDING_DOCUMENT_SLOTS,
   ONBOARDING_QUEUE_STATUSES,
-  OnboardingDirectoryStatusFilter,
   PASSBOOK_DOCUMENT_SLOT,
+} from './admin-drivers.kyc-bank.types.js';
+import type {
+  KYCSlotDefinition,
+  OnboardingDirectoryStatusFilter,
 } from './admin-drivers.kyc-bank.types.js';
 
 export {
@@ -16,12 +18,14 @@ export {
   DriverDocumentStatus,
   DriverDocumentType,
   DriverStatus,
-  KYCSlotDefinition,
   REQUIRED_KYC_SLOTS,
   ONBOARDING_DOCUMENT_SLOTS,
   ONBOARDING_QUEUE_STATUSES,
-  OnboardingDirectoryStatusFilter,
   PASSBOOK_DOCUMENT_SLOT,
+};
+export type {
+  KYCSlotDefinition,
+  OnboardingDirectoryStatusFilter,
 };
 
 // driver domain entity properties

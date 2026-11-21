@@ -101,6 +101,7 @@ export interface DriverTrip {
   gpsDistanceKm: number | null;
   discrepancyPercent: number | null;
   payoutHoldStatus: TripPayoutHoldStatus;
+  explanationRequired?: boolean;
   walletCreditAmount: number | null;
   hasCloseSelfie: boolean;
 }
@@ -197,6 +198,16 @@ export interface CloseSelfieUploadResult {
 
 export interface VerifyCloseSelfieDto {
   selfiePath: string;
+}
+
+export interface SubmitDiscrepancyExplanationDto {
+  driverExplanation: string;
+}
+
+export interface SubmitDiscrepancyExplanationResult {
+  tripId: string;
+  payoutHoldStatus: TripPayoutHoldStatus;
+  driverExplanation: string;
 }
 
 export type TripExpenseType = 'fuel' | 'toll' | 'parking' | 'food' | 'accommodation';

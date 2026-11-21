@@ -68,6 +68,7 @@ export interface IDriverTripsRepository {
   setCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
   closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null>;
+  saveDiscrepancyExplanation(tripId: string, driverId: string, explanation: string): Promise<boolean>;
   createTripExpense(input: CreateTripExpenseInput): Promise<boolean>;
   findById(tripId: string): Promise<Pick<TripRecord, 'id' | 'driverId' | 'status'> | null>;
   createDriverConcern(tripId: string, driverId: string, concern: CreateDriverConcernDto): Promise<DriverConcern>;
@@ -405,6 +406,28 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         await tx.order.update({ where: { id: trip.orderId }, data: { status: 'COMPLETED' } });
       }
       return toTripRecord(closedTrip);
+    });
+  }
+
+  async saveDiscrepancyExplanation(tripId: string, driverId: string, explanation: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const trip = await tx.trip.findFirst({
+        where: {
+          id: tripId,
+          driverId,
+          status: 'CLOSED',
+          commercial: { is: { payoutHoldStatus: 'PENDING_REVIEW' } },
+        },
+        select: { id: true },
+      });
+      if (!trip) return false;
+
+      await tx.tripExecution.upsert({
+        where: { tripId },
+        create: { tripId, driverExplanation: explanation },
+        update: { driverExplanation: explanation },
+      });
+      return true;
     });
   }
 

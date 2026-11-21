@@ -14,6 +14,7 @@ export interface OdometerCrosscheckInput {
   routeDistancesKm?: number[] | null;
   gpsSignalPoor?: boolean;
   driverExplanation?: string | null;
+  allowDeferredExplanation?: boolean;
 }
 
 export interface OdometerCrosscheckResult {
@@ -111,7 +112,7 @@ export class TripOdometerCrosscheckService {
     const check = this.preview(input);
 
     const trimmedExplanation = input.driverExplanation?.trim() || null;
-    if (check.flagged && (!trimmedExplanation || trimmedExplanation.length < 10)) {
+    if (!input.allowDeferredExplanation && check.flagged && (!trimmedExplanation || trimmedExplanation.length < 10)) {
       throw new BadRequestError(
         'Driver explanation is required when odometer and GPS distance differ by more than 10% or GPS signal is poor',
         {

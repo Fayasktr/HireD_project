@@ -10,6 +10,7 @@ import {
   RequestStartSelfieUploadDto,
   RequestTripEvidenceUploadDto,
   StartTripDto,
+  SubmitDiscrepancyExplanationDto,
   TripHistoryQuery,
   VerifyCloseSelfieDto,
 } from '../types/driver-trips.types.js';
@@ -62,6 +63,14 @@ const closeTripSchema = z.object({
   driverExplanation: z.string().trim().min(10).max(1000).nullish(),
   confirmZeroExpenses: z.boolean().optional(),
   location: coordinatesSchema.nullish(),
+}).strict();
+
+const submitDiscrepancyExplanationSchema = z.object({
+  driverExplanation: z
+    .string()
+    .trim()
+    .min(10, 'Driver explanation must be at least 10 characters')
+    .max(1000, 'Driver explanation must be at most 1000 characters'),
 }).strict();
 
 const requestTripEvidenceUploadSchema = z.object({
@@ -144,6 +153,13 @@ export function parseStartTripRequest(tripId: string, body: unknown): { tripId: 
 
 export function parseCloseTripRequest(tripId: string, body: unknown): { tripId: string; dto: CloseTripDto } {
   return parseTripRequest(tripId, body, closeTripSchema);
+}
+
+export function parseSubmitDiscrepancyExplanationRequest(
+  tripId: string,
+  body: unknown,
+): { tripId: string; dto: SubmitDiscrepancyExplanationDto } {
+  return parseTripRequest(tripId, body, submitDiscrepancyExplanationSchema);
 }
 
 export function parseTripEvidenceUploadRequest(

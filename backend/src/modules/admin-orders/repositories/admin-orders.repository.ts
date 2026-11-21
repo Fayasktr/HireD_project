@@ -382,8 +382,17 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         source: data.source,
         companyId: data.companyId,
         tripType: data.tripType,
+        entityType: data.entityType ?? 'B2B',
+        category: data.category ?? 'DELIVERY',
+        b2cType: data.b2cType ?? null,
+        otpRequired: data.otpRequired ?? true,
+        customChecklistConfig: data.customChecklistConfig
+          ? (data.customChecklistConfig as unknown as Prisma.InputJsonValue)
+          : Prisma.DbNull,
         notes: data.notes,
         deliveryOtp: data.deliveryOtp,
+        yardReceiverOtp: (data.category ?? 'DELIVERY') === 'RETURN' ? data.deliveryOtp : null,
+        b2cLinkOtp: (data.entityType ?? 'B2B') === 'B2C' ? data.deliveryOtp : null,
         route: {
           create: {
             pickupAddress: data.pickupAddress,
@@ -855,6 +864,11 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
           orderId: order.id,
           driverId: input.driverId,
           status: TripStatus.ASSIGNED,
+          entityType: order.entityType,
+          category: order.category,
+          b2cType: order.b2cType,
+          otpRequired: order.otpRequired,
+          customChecklistConfig: order.customChecklistConfig ?? Prisma.DbNull,
           scheduledAt: input.scheduledAt,
           company: companyLabel,
           notes: order.notes,
@@ -882,6 +896,8 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
           execution: {
             create: {
               dropOtp: input.deliveryOtp,
+              yardReceiverOtp: order.category === 'RETURN' ? (order.yardReceiverOtp ?? input.deliveryOtp) : null,
+              b2cLinkOtp: order.entityType === 'B2C' ? (order.b2cLinkOtp ?? input.deliveryOtp) : null,
             },
           },
         },
@@ -991,11 +1007,20 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     const vehicleNumber = dto.vehicleNumber || driver.vehicleNumber || null;
     const notes = dto.billingReference ? `Billing: ${dto.billingReference}` : null;
 
+    const entityType = dto.entityType ?? 'B2B';
+    const category = dto.category ?? 'DELIVERY';
     const createdTrip = await this.prisma.trip.create({
       data: {
         code: tripCode,
         driverId: dto.driverId,
         status: TripStatus.ASSIGNED,
+        entityType,
+        category,
+        b2cType: dto.b2cType ?? null,
+        otpRequired: dto.otpRequired ?? true,
+        customChecklistConfig: dto.customChecklistConfig
+          ? (dto.customChecklistConfig as unknown as Prisma.InputJsonValue)
+          : Prisma.DbNull,
         scheduledAt,
         company: dto.clientName,
         notes,
@@ -1023,6 +1048,8 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         execution: {
           create: {
             dropOtp,
+            yardReceiverOtp: category === 'RETURN' ? dropOtp : null,
+            b2cLinkOtp: entityType === 'B2C' ? dropOtp : null,
           },
         },
         commercial: {

@@ -39,6 +39,7 @@ const envSchema = z.object({
   WEBAUTHN_ORIGIN: z.string().default('http://localhost:5173'),
   FRONTEND_URL: z.string().default('http://localhost:5173'),
   COMPANY_STATEMENT_VIEW_URL: z.string().url().refine((value) => /^https?:\/\//i.test(value), 'Must be an HTTP or HTTPS URL').default('https://portal.hiredlogistics.com/statements'),
+  MAP_API: z.string().min(1).optional(),
   GOOGLE_MAPS_API_KEY: z.string().min(1).optional(),
 }).superRefine((value, context) => {
   if (value.NODE_ENV !== 'production') return;

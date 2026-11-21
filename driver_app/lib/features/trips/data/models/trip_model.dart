@@ -1,8 +1,13 @@
 import 'package:driver_app/features/concern/domain/entities/concern_status.dart';
 import 'package:driver_app/features/concern/domain/entities/concern_type.dart';
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 
 /// Data-layer trip DTO (API / dummy JSON shape).
@@ -35,6 +40,17 @@ class TripModel {
     this.completedAt,
     this.walletCreditAmount,
     this.hasCloseSelfie = false,
+    this.entityType = TripEntityType.apiDefault,
+    this.category = TripCategory.apiDefault,
+    this.b2cType,
+    this.otpRequired = true,
+    this.customChecklistConfig,
+    this.startOdometerReading,
+    this.endOdometerReading,
+    this.odometerDistanceKm,
+    this.gpsDistanceKm,
+    this.discrepancyPercent,
+    this.payoutHoldStatus = TripPayoutHoldStatus.apiDefault,
   });
 
   final String id;
@@ -64,6 +80,17 @@ class TripModel {
   final DateTime? completedAt;
   final double? walletCreditAmount;
   final bool hasCloseSelfie;
+  final TripEntityType entityType;
+  final TripCategory category;
+  final TripB2cType? b2cType;
+  final bool otpRequired;
+  final List<CustomChecklistConfigItem>? customChecklistConfig;
+  final double? startOdometerReading;
+  final double? endOdometerReading;
+  final double? odometerDistanceKm;
+  final double? gpsDistanceKm;
+  final double? discrepancyPercent;
+  final TripPayoutHoldStatus payoutHoldStatus;
 
   bool get concernPending => latestConcern?.isPendingReview ?? false;
 
@@ -99,6 +126,19 @@ class TripModel {
       completedAt: _parseDate(json['completedAt']),
       walletCreditAmount: _asDouble(json['walletCreditAmount']),
       hasCloseSelfie: json['hasCloseSelfie'] as bool? ?? false,
+      entityType: TripEntityType.fromApi(json['entityType'] as String?),
+      category: TripCategory.fromApi(json['category'] as String?),
+      b2cType: TripB2cType.fromApi(json['b2cType'] as String?),
+      otpRequired: json['otpRequired'] as bool? ?? true,
+      customChecklistConfig: _checklistConfig(json['customChecklistConfig']),
+      startOdometerReading: _asDouble(json['startOdometerReading']),
+      endOdometerReading: _asDouble(json['endOdometerReading']),
+      odometerDistanceKm: _asDouble(json['odometerDistanceKm']),
+      gpsDistanceKm: _asDouble(json['gpsDistanceKm']),
+      discrepancyPercent: _asDouble(json['discrepancyPercent']),
+      payoutHoldStatus: TripPayoutHoldStatus.fromApi(
+        json['payoutHoldStatus'] as String?,
+      ),
     );
   }
 
@@ -122,6 +162,17 @@ class TripModel {
       return TripLatestConcern.pendingReview();
     }
     return null;
+  }
+
+  static List<CustomChecklistConfigItem>? _checklistConfig(Object? raw) {
+    if (raw == null) return null;
+    if (raw is! List) return null;
+    return raw
+        .whereType<Map>()
+        .map((e) => CustomChecklistConfigItem.fromJson(
+              Map<String, dynamic>.from(e),
+            ))
+        .toList(growable: false);
   }
 
   Trip toEntity() {
@@ -151,6 +202,17 @@ class TripModel {
       notes: notes,
       routeShortLabel: routeShortLabel,
       hasCloseSelfie: hasCloseSelfie,
+      entityType: entityType,
+      category: category,
+      b2cType: b2cType,
+      otpRequired: otpRequired,
+      customChecklistConfig: customChecklistConfig,
+      startOdometerReading: startOdometerReading,
+      endOdometerReading: endOdometerReading,
+      odometerDistanceKm: odometerDistanceKm,
+      gpsDistanceKm: gpsDistanceKm,
+      discrepancyPercent: discrepancyPercent,
+      payoutHoldStatus: payoutHoldStatus,
     );
   }
 
@@ -162,6 +224,12 @@ class TripModel {
     DateTime? completedAt,
     double? walletCreditAmount,
     bool? hasCloseSelfie,
+    double? startOdometerReading,
+    double? endOdometerReading,
+    double? odometerDistanceKm,
+    double? gpsDistanceKm,
+    double? discrepancyPercent,
+    TripPayoutHoldStatus? payoutHoldStatus,
   }) {
     return TripModel(
       id: id,
@@ -193,6 +261,17 @@ class TripModel {
       completedAt: completedAt ?? this.completedAt,
       walletCreditAmount: walletCreditAmount ?? this.walletCreditAmount,
       hasCloseSelfie: hasCloseSelfie ?? this.hasCloseSelfie,
+      entityType: entityType,
+      category: category,
+      b2cType: b2cType,
+      otpRequired: otpRequired,
+      customChecklistConfig: customChecklistConfig,
+      startOdometerReading: startOdometerReading ?? this.startOdometerReading,
+      endOdometerReading: endOdometerReading ?? this.endOdometerReading,
+      odometerDistanceKm: odometerDistanceKm ?? this.odometerDistanceKm,
+      gpsDistanceKm: gpsDistanceKm ?? this.gpsDistanceKm,
+      discrepancyPercent: discrepancyPercent ?? this.discrepancyPercent,
+      payoutHoldStatus: payoutHoldStatus ?? this.payoutHoldStatus,
     );
   }
 

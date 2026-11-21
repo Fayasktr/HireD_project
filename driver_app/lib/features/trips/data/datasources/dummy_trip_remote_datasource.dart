@@ -2,13 +2,19 @@ import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/features/trips/data/datasources/trip_remote_datasource.dart';
 import 'package:driver_app/features/trips/data/exceptions/trip_remote_exceptions.dart';
 import 'package:driver_app/features/trips/data/models/trip_model.dart';
+import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
 import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
+import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
+import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_evidence_type.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_evidence_upload_url.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 
 /// In-memory trip API (dummy responses until the real backend is wired).
@@ -132,9 +138,7 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
   @override
   Future<Trip> startTrip({
     required String tripId,
-    required String selfiePath,
-    required DateTime timestamp,
-    TripLocation? location,
+    required StartTripRequest request,
   }) async {
     _ensureNetwork();
     final index = _indexOf(tripId);
@@ -145,13 +149,34 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
     if (current.status != TripStatus.assigned) {
       throw Exception('Trip is not Assigned');
     }
-    _selfiesByTripId[tripId] = selfiePath;
+    final selfie = request.selfiePath?.trim();
+    if (selfie != null && selfie.isNotEmpty) {
+      _selfiesByTripId[tripId] = selfie;
+    }
     final updated = current.copyWith(
       status: TripStatus.ongoing,
-      startedAt: timestamp,
+      startedAt: DateTime.now().toUtc(),
+      startOdometerReading: request.startOdometerReading,
     );
     _trips[index] = updated;
     return updated.toEntity();
+  }
+
+  @override
+  Future<TripEvidenceUploadUrl> requestEvidenceUploadUrl({
+    required String tripId,
+    required TripEvidenceType evidenceType,
+    required String contentType,
+  }) async {
+    _ensureNetwork();
+    final index = _indexOf(tripId);
+    if (index < 0) throw Exception('Trip not found');
+    return TripEvidenceUploadUrl(
+      objectKey:
+          'trips/$tripId/evidence/${evidenceType.apiValue.toLowerCase()}.jpg',
+      uploadUrl: 'https://example.test/upload/${evidenceType.apiValue}',
+      expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 15)),
+    );
   }
 
   @override
@@ -220,12 +245,9 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
   }
 
   @override
-  Future<CloseTripResult> verifyTripOtp({
+  Future<CloseTripResult> closeTrip({
     required String tripId,
-    required String otp,
-    required DateTime timestamp,
-    TripLocation? location,
-    bool confirmZeroExpenses = false,
+    required CloseTripRequest request,
   }) async {
     _ensureNetwork();
     final index = _indexOf(tripId);
@@ -234,17 +256,25 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
     if (current.status != TripStatus.ongoing) {
       throw Exception('Trip is not Ongoing');
     }
-    if (!_closeSelfieVerifiedTripIds.contains(tripId)) {
-      throw const ServerException('Close selfie must be verified before OTP');
-    }
-    if (otp != validOtp) {
+    // Phase 1: OTP-only legacy path still works when photo path empty.
+    final otp = request.otp;
+    if (otp != null && otp.isNotEmpty && otp != validOtp) {
       throw const WrongOtpException();
     }
-    _closeSelfieVerifiedTripIds.remove(tripId);
+    // Simulate backend flag when GPS is missing/poor or client already explained.
+    final flagged = request.gpsSignalPoor ||
+        request.gpsDistanceKm == null ||
+        (request.gpsDistanceKm == 0 &&
+            request.endOdometerReading >
+                (current.startOdometerReading ?? 0));
+    final hold =
+        flagged ? TripPayoutHoldStatus.held : TripPayoutHoldStatus.none;
     final updated = current.copyWith(
       status: TripStatus.closed,
-      completedAt: timestamp,
+      completedAt: DateTime.now().toUtc(),
       walletCreditAmount: walletCreditOnClose,
+      endOdometerReading: request.endOdometerReading,
+      payoutHoldStatus: hold,
     );
     _trips[index] = updated;
     return CloseTripResult(
@@ -252,6 +282,30 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
       walletCreditAmount: walletCreditOnClose,
       newWalletBalance: newWalletBalanceOnClose,
       durationLabel: durationLabelOnClose,
+      payoutHoldStatus: hold,
+      explanationRequired: flagged,
+    );
+  }
+
+  @override
+  Future<DiscrepancyExplanationResult> submitDiscrepancyExplanation({
+    required String tripId,
+    required String driverExplanation,
+  }) async {
+    _ensureNetwork();
+    final index = _indexOf(tripId);
+    if (index < 0) throw Exception('Trip not found');
+    final current = _trips[index];
+    if (current.status != TripStatus.closed) {
+      throw Exception('Trip must be closed before submitting explanation');
+    }
+    if (current.payoutHoldStatus != TripPayoutHoldStatus.held) {
+      throw Exception('Trip is not pending review');
+    }
+    return DiscrepancyExplanationResult(
+      tripId: tripId,
+      driverExplanation: driverExplanation.trim(),
+      payoutHoldStatus: TripPayoutHoldStatus.held,
     );
   }
 }

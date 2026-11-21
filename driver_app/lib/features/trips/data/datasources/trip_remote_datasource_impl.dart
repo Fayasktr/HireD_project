@@ -9,12 +9,19 @@ import 'package:driver_app/features/trips/data/exceptions/trip_remote_exceptions
 import 'package:driver_app/features/trips/data/models/trip_model.dart';
 import 'package:driver_app/features/trips/data/models/trip_upload_url_model.dart';
 import 'package:driver_app/features/trips/data/trip_management_endpoint_manager.dart';
+import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
 import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
+import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
+import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_evidence_type.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_evidence_upload_url.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
+import 'package:driver_app/features/trips/domain/entities/vehicle_photo_set.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -53,37 +60,103 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
   @override
   Future<Trip> startTrip({
     required String tripId,
-    required String selfiePath,
-    required DateTime timestamp,
-    TripLocation? location,
+    required StartTripRequest request,
   }) async {
-    final contentType = _contentTypeForPath(selfiePath);
-    final upload = await _requestUploadUrl(
-      path: TripManagementEndpointManager.tripStartSelfieUploadUrlApiEndpoint(
-        tripId,
-      ),
-      contentType: contentType,
-      fallbackMessage: 'Failed to create selfie upload URL',
+    final startOdoKey = await _uploadEvidenceFile(
+      tripId: tripId,
+      evidenceType: TripEvidenceType.startOdometer,
+      localPath: request.startOdometerPhotoPath,
     );
 
-    await _uploadFileToS3(
-      uploadUrl: upload.uploadUrl,
-      file: File(selfiePath),
-      contentType: contentType,
-    );
+    String? selfieKey;
+    final selfie = request.selfiePath?.trim();
+    if (selfie != null && selfie.isNotEmpty) {
+      final contentType = _contentTypeForPath(selfie);
+      final upload = await _requestUploadUrl(
+        path: TripManagementEndpointManager.tripStartSelfieUploadUrlApiEndpoint(
+          tripId,
+        ),
+        contentType: contentType,
+        fallbackMessage: 'Failed to create selfie upload URL',
+      );
+      await _uploadFileToS3(
+        uploadUrl: upload.uploadUrl,
+        file: File(selfie),
+        contentType: contentType,
+      );
+      selfieKey = upload.objectKey;
+    }
 
-    // API accepts only selfiePath + location (no timestamp).
+    final vehicleKeys = request.vehiclePhotos == null
+        ? null
+        : await _uploadVehiclePhotoSet(
+            tripId: tripId,
+            photos: request.vehiclePhotos!,
+            front: TripEvidenceType.vehicleFront,
+            back: TripEvidenceType.vehicleBack,
+            left: TripEvidenceType.vehicleLeft,
+            right: TripEvidenceType.vehicleRight,
+          );
+    final secondaryKeys = request.secondaryVehiclePhotos == null
+        ? null
+        : await _uploadVehiclePhotoSet(
+            tripId: tripId,
+            photos: request.secondaryVehiclePhotos!,
+            front: TripEvidenceType.secondaryVehicleFront,
+            back: TripEvidenceType.secondaryVehicleBack,
+            left: TripEvidenceType.secondaryVehicleLeft,
+            right: TripEvidenceType.secondaryVehicleRight,
+          );
+
+    final body = StartTripRequest(
+      startOdometerReading: request.startOdometerReading,
+      startOdometerPhotoPath: startOdoKey,
+      selfiePath: selfieKey,
+      vehiclePhotos: vehicleKeys,
+      secondaryVehiclePhotos: secondaryKeys,
+      handoverChecklist: request.handoverChecklist,
+      customChecklistItems: request.customChecklistItems,
+      location: request.location,
+    ).toJson();
+
     final decoded = await _sendJson(
       method: 'POST',
       path: TripManagementEndpointManager.tripStartingApiEndpoint(tripId),
-      body: {
-        'selfiePath': upload.objectKey,
-        'location': _locationJson(location),
-      },
+      body: body,
       fallbackMessage: 'Failed to start trip',
     );
 
     return TripModel.fromJson(_dataMap(decoded)).toEntity();
+  }
+
+  @override
+  Future<TripEvidenceUploadUrl> requestEvidenceUploadUrl({
+    required String tripId,
+    required TripEvidenceType evidenceType,
+    required String contentType,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: TripManagementEndpointManager.tripEvidenceUploadUrlApiEndpoint(
+        tripId,
+      ),
+      body: {
+        'evidenceType': evidenceType.apiValue,
+        'contentType': contentType,
+      },
+      fallbackMessage: 'Failed to create evidence upload URL',
+    );
+    final model = TripUploadUrlModel.fromJson(_dataMap(decoded));
+    if (model.objectKey.isEmpty || model.uploadUrl.isEmpty) {
+      throw const ServerException('Invalid evidence upload URL response');
+    }
+    return TripEvidenceUploadUrl(
+      objectKey: model.objectKey,
+      uploadUrl: model.uploadUrl,
+      expiresAt: model.expiresAt == null
+          ? null
+          : DateTime.tryParse(model.expiresAt!)?.toUtc(),
+    );
   }
 
   @override
@@ -187,22 +260,31 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
   }
 
   @override
-  Future<CloseTripResult> verifyTripOtp({
+  Future<CloseTripResult> closeTrip({
     required String tripId,
-    required String otp,
-    required DateTime timestamp,
-    TripLocation? location,
-    bool confirmZeroExpenses = false,
+    required CloseTripRequest request,
   }) async {
+    final endOdoKey = await _uploadEvidenceFile(
+      tripId: tripId,
+      evidenceType: TripEvidenceType.endOdometer,
+      localPath: request.endOdometerPhotoPath,
+    );
+    final body = CloseTripRequest(
+      endOdometerReading: request.endOdometerReading,
+      endOdometerPhotoPath: endOdoKey,
+      otp: request.otp,
+      gpsDistanceKm: request.gpsDistanceKm,
+      gpsSignalPoor: request.gpsSignalPoor,
+      driverExplanation: request.driverExplanation,
+      confirmZeroExpenses: request.confirmZeroExpenses,
+      location: request.location,
+    ).toJson();
+
     final decoded = await _sendJson(
       method: 'POST',
       path: TripManagementEndpointManager.tripClosingApiEndpoint(tripId),
-      body: {
-        'otp': otp,
-        'location': _locationJson(location),
-        if (confirmZeroExpenses) 'confirmZeroExpenses': true,
-      },
-      fallbackMessage: 'Unable to verify trip closure',
+      body: body,
+      fallbackMessage: 'Unable to close trip',
       mapBadRequestToWrongOtp: true,
     );
 
@@ -226,12 +308,113 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
     final credit = _asDouble(data['walletCreditAmount']) ??
         trip.walletCreditAmount ??
         0;
+    final hold = TripPayoutHoldStatus.fromApi(
+      data['payoutHoldStatus'] as String? ?? trip.payoutHoldStatus.apiValue,
+    );
+    final explanationRequired = data['explanationRequired'] as bool? ??
+        hold == TripPayoutHoldStatus.held;
 
     return CloseTripResult(
       trip: trip,
       walletCreditAmount: credit,
       newWalletBalance: _asDouble(data['newWalletBalance']),
       durationLabel: data['durationLabel'] as String?,
+      payoutHoldStatus: hold,
+      explanationRequired: explanationRequired,
+      odometerDistanceKm: _asDouble(data['odometerDistanceKm']),
+      gpsDistanceKm: _asDouble(data['gpsDistanceKm']),
+      discrepancyPercent: _asDouble(data['discrepancyPercent']),
+    );
+  }
+
+  @override
+  Future<DiscrepancyExplanationResult> submitDiscrepancyExplanation({
+    required String tripId,
+    required String driverExplanation,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: TripManagementEndpointManager.tripDiscrepancyExplanationApiEndpoint(
+        tripId,
+      ),
+      body: {'driverExplanation': driverExplanation},
+      fallbackMessage: 'Unable to submit discrepancy explanation',
+    );
+
+    final data = _dataMap(decoded);
+    return DiscrepancyExplanationResult(
+      tripId: data['tripId'] as String? ?? tripId,
+      driverExplanation:
+          data['driverExplanation'] as String? ?? driverExplanation,
+      payoutHoldStatus: TripPayoutHoldStatus.fromApi(
+        data['payoutHoldStatus'] as String?,
+      ),
+    );
+  }
+
+  Future<String> _uploadEvidenceFile({
+    required String tripId,
+    required TripEvidenceType evidenceType,
+    required String localPath,
+  }) async {
+    final path = localPath.trim();
+    if (path.isEmpty) {
+      throw const ServerException('Evidence photo path is required');
+    }
+    // Already an S3 object key from a prior evidence upload-url.
+    if (path.startsWith('trip-evidence/')) return path;
+    if (path.startsWith('trip-start-selfies/') ||
+        path.startsWith('trip-end-selfies/')) {
+      return path;
+    }
+    // Legacy / UUID-only keys without path separators.
+    if (!path.contains('/') && !path.contains('\\') && !path.contains('.')) {
+      return path;
+    }
+
+    final contentType = _contentTypeForPath(path);
+    final upload = await requestEvidenceUploadUrl(
+      tripId: tripId,
+      evidenceType: evidenceType,
+      contentType: contentType,
+    );
+    await _uploadFileToS3(
+      uploadUrl: upload.uploadUrl,
+      file: File(path),
+      contentType: contentType,
+    );
+    return upload.objectKey;
+  }
+
+  Future<VehiclePhotoSet> _uploadVehiclePhotoSet({
+    required String tripId,
+    required VehiclePhotoSet photos,
+    required TripEvidenceType front,
+    required TripEvidenceType back,
+    required TripEvidenceType left,
+    required TripEvidenceType right,
+  }) async {
+    return VehiclePhotoSet(
+      front: await _uploadEvidenceFile(
+        tripId: tripId,
+        evidenceType: front,
+        localPath: photos.front,
+      ),
+      back: await _uploadEvidenceFile(
+        tripId: tripId,
+        evidenceType: back,
+        localPath: photos.back,
+      ),
+      left: await _uploadEvidenceFile(
+        tripId: tripId,
+        evidenceType: left,
+        localPath: photos.left,
+      ),
+      right: await _uploadEvidenceFile(
+        tripId: tripId,
+        evidenceType: right,
+        localPath: photos.right,
+      ),
     );
   }
 

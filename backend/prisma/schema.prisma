@@ -107,6 +107,36 @@ enum TripPayoutStatus {
   SETTLED
 }
 
+enum TripEntityType {
+  B2B
+  B2C
+}
+
+enum TripCategory {
+  DELIVERY
+  RETURN
+  VEHICLE_CHANGE
+  OTHER_WORKS
+}
+
+enum B2cTripType {
+  ONE_WAY
+  ROUND_TRIP
+}
+
+enum DriverType {
+  SALARIED
+  COMMISSION
+  OUTSOURCED
+}
+
+enum TripPayoutHoldStatus {
+  NONE
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
 enum OrderStatus {
   DRAFT
   RECEIVED
@@ -370,6 +400,8 @@ model Driver {
   isOnline              Boolean                   @default(false) @map("is_online")
   lastSeenAt            DateTime?                 @map("last_seen_at") @db.Timestamptz(6)
   status                DriverStatus              @default(PENDING_ONBOARDING)
+  driverType            DriverType                @default(COMMISSION) @map("driver_type")
+  payoutRateConfig      Json?                     @default("{}") @map("payout_rate_config")
   createdAt             DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -514,17 +546,22 @@ model DriverDocument {
 // ------------------------------------------------------------------------------
 
 model Trip {
-  id          String     @id @default(uuid()) @db.Uuid
-  code        String     @unique @db.VarChar(30)
-  orderId     String?    @unique @map("order_id") @db.Uuid
-  driverId    String     @map("driver_id") @db.Uuid
-  status      TripStatus @default(ASSIGNED)
-  scheduledAt DateTime   @map("scheduled_at") @db.Timestamptz(6)
+  id                    String         @id @default(uuid()) @db.Uuid
+  code                  String         @unique @db.VarChar(30)
+  orderId               String?        @unique @map("order_id") @db.Uuid
+  driverId              String         @map("driver_id") @db.Uuid
+  status                TripStatus     @default(ASSIGNED)
+  entityType            TripEntityType @default(B2B) @map("entity_type")
+  category              TripCategory   @default(DELIVERY)
+  b2cType               B2cTripType?   @map("b2c_type")
+  otpRequired           Boolean        @default(true) @map("otp_required")
+  customChecklistConfig Json?          @map("custom_checklist_config")
+  scheduledAt           DateTime       @map("scheduled_at") @db.Timestamptz(6)
   /// Display / guest label for registered or one-time requesters (not a company_id FK)
-  company     String     @db.VarChar(200)
-  notes       String?    @db.VarChar(2000)
-  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  company               String         @db.VarChar(200)
+  notes                 String?        @db.VarChar(2000)
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   driver                Driver                     @relation(fields: [driverId], references: [id], onDelete: Restrict)
   order                 Order?                     @relation(fields: [orderId], references: [id], onDelete: SetNull)
@@ -573,18 +610,33 @@ model TripContact {
 }
 
 model TripExecution {
-  tripId               String    @id @map("trip_id") @db.Uuid
-  startSelfiePath      String?   @map("start_selfie_path") @db.VarChar(512)
-  closeSelfiePath      String?   @map("close_selfie_path") @db.VarChar(512)
-  dropOtp              String?   @map("drop_otp") @db.VarChar(6)
-  startClientTimestamp DateTime? @map("start_client_timestamp") @db.Timestamptz(6)
-  startLatitude        Decimal?  @map("start_latitude") @db.Decimal(9, 6)
-  startLongitude       Decimal?  @map("start_longitude") @db.Decimal(9, 6)
-  endLatitude          Decimal?  @map("end_latitude") @db.Decimal(9, 6)
-  endLongitude         Decimal?  @map("end_longitude") @db.Decimal(9, 6)
-  startedAt            DateTime? @map("started_at") @db.Timestamptz(6)
-  completedAt          DateTime? @map("completed_at") @db.Timestamptz(6)
-  endedAt              DateTime? @map("ended_at") @db.Timestamptz(6)
+  tripId                 String    @id @map("trip_id") @db.Uuid
+  startSelfiePath        String?   @map("start_selfie_path") @db.VarChar(512)
+  closeSelfiePath        String?   @map("close_selfie_path") @db.VarChar(512)
+  dropOtp                String?   @map("drop_otp") @db.VarChar(6)
+  yardReceiverOtp        String?   @map("yard_receiver_otp") @db.VarChar(6)
+  b2cLinkOtp             String?   @map("b2c_link_otp") @db.VarChar(6)
+  startOdometerReading   Decimal?  @map("start_odometer_reading") @db.Decimal(10, 2)
+  startOdometerPhotoPath String?   @map("start_odometer_photo_path") @db.VarChar(512)
+  endOdometerReading     Decimal?  @map("end_odometer_reading") @db.Decimal(10, 2)
+  endOdometerPhotoPath   String?   @map("end_odometer_photo_path") @db.VarChar(512)
+  odometerDistanceKm     Decimal?  @map("odometer_distance_km") @db.Decimal(10, 2)
+  gpsDistanceKm          Decimal?  @map("gps_distance_km") @db.Decimal(10, 2)
+  discrepancyPercent     Decimal?  @map("discrepancy_percent") @db.Decimal(6, 2)
+  gpsSignalPoor          Boolean   @default(false) @map("gps_signal_poor")
+  driverExplanation      String?   @map("driver_explanation") @db.VarChar(1000)
+  vehiclePhotos          Json?     @map("vehicle_photos")
+  secondaryVehiclePhotos Json?     @map("secondary_vehicle_photos")
+  handoverChecklist      Json?     @map("handover_checklist")
+  customChecklistItems   Json?     @map("custom_checklist_items")
+  startClientTimestamp   DateTime? @map("start_client_timestamp") @db.Timestamptz(6)
+  startLatitude          Decimal?  @map("start_latitude") @db.Decimal(9, 6)
+  startLongitude         Decimal?  @map("start_longitude") @db.Decimal(9, 6)
+  endLatitude            Decimal?  @map("end_latitude") @db.Decimal(9, 6)
+  endLongitude           Decimal?  @map("end_longitude") @db.Decimal(9, 6)
+  startedAt              DateTime? @map("started_at") @db.Timestamptz(6)
+  completedAt            DateTime? @map("completed_at") @db.Timestamptz(6)
+  endedAt                DateTime? @map("ended_at") @db.Timestamptz(6)
 
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
@@ -605,16 +657,19 @@ model TripClosure {
 }
 
 model TripCommercial {
-  tripId              String            @id @map("trip_id") @db.Uuid
-  tripAmount          Decimal?          @map("trip_amount") @db.Decimal(12, 2)
-  driverSplitPercent  Decimal?          @map("driver_split_percent") @db.Decimal(5, 2)
-  companySplitPercent Decimal?          @map("company_split_percent") @db.Decimal(5, 2)
-  companyShareAmount  Decimal?          @map("company_share_amount") @db.Decimal(12, 2)
-  walletCreditAmount  Decimal?          @map("wallet_credit_amount") @db.Decimal(12, 2)
-  payoutStatus        TripPayoutStatus? @map("payout_status")
-  payoutCreditedAt    DateTime?         @map("payout_credited_at") @db.Timestamptz(6)
-  settledPayoutAt     DateTime?         @map("settled_payout_at") @db.Timestamptz(6)
-  payoutBatchId       String?           @map("payout_batch_id") @db.Uuid
+  tripId              String               @id @map("trip_id") @db.Uuid
+  tripAmount          Decimal?             @map("trip_amount") @db.Decimal(12, 2)
+  driverSplitPercent  Decimal?             @map("driver_split_percent") @db.Decimal(5, 2)
+  companySplitPercent Decimal?             @map("company_split_percent") @db.Decimal(5, 2)
+  companyShareAmount  Decimal?             @map("company_share_amount") @db.Decimal(12, 2)
+  walletCreditAmount  Decimal?             @map("wallet_credit_amount") @db.Decimal(12, 2)
+  payoutStatus        TripPayoutStatus?    @map("payout_status")
+  payoutHoldStatus    TripPayoutHoldStatus @default(NONE) @map("payout_hold_status")
+  appliedDriverType   DriverType?          @map("applied_driver_type")
+  payoutSnapshot      Json?                @map("payout_snapshot")
+  payoutCreditedAt    DateTime?            @map("payout_credited_at") @db.Timestamptz(6)
+  settledPayoutAt     DateTime?            @map("settled_payout_at") @db.Timestamptz(6)
+  payoutBatchId       String?              @map("payout_batch_id") @db.Uuid
 
   trip        Trip               @relation(fields: [tripId], references: [id], onDelete: Cascade)
   payoutBatch DriverPayoutBatch? @relation(fields: [payoutBatchId], references: [id], onDelete: SetNull)
@@ -650,16 +705,23 @@ model Concern {
 // ------------------------------------------------------------------------------
 
 model Order {
-  id          String      @id @default(uuid()) @db.Uuid
-  code        String      @unique @db.VarChar(30)
-  status      OrderStatus @default(RECEIVED)
-  source      OrderSource @default(B2B_PORTAL)
-  companyId   String?     @map("company_id") @db.Uuid
-  tripType    String      @default("POINT_TO_POINT") @map("trip_type") @db.VarChar(50)
-  notes       String?     @db.VarChar(2000)
-  deliveryOtp String?     @map("delivery_otp") @db.VarChar(6)
-  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                    String         @id @default(uuid()) @db.Uuid
+  code                  String         @unique @db.VarChar(30)
+  status                OrderStatus    @default(RECEIVED)
+  source                OrderSource    @default(B2B_PORTAL)
+  companyId             String?        @map("company_id") @db.Uuid
+  tripType              String         @default("POINT_TO_POINT") @map("trip_type") @db.VarChar(50)
+  entityType            TripEntityType @default(B2B) @map("entity_type")
+  category              TripCategory   @default(DELIVERY)
+  b2cType               B2cTripType?   @map("b2c_type")
+  otpRequired           Boolean        @default(true) @map("otp_required")
+  customChecklistConfig Json?          @map("custom_checklist_config")
+  notes                 String?        @db.VarChar(2000)
+  deliveryOtp           String?        @map("delivery_otp") @db.VarChar(6)
+  yardReceiverOtp       String?        @map("yard_receiver_otp") @db.VarChar(6)
+  b2cLinkOtp            String?        @map("b2c_link_otp") @db.VarChar(6)
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   company            Company?                 @relation(fields: [companyId], references: [id], onDelete: SetNull)
   route              OrderRoute?

@@ -69,6 +69,11 @@ export interface CreateAdminOrderDto {
   contactPhone: string;
   notes?: string | null;
   tripType?: string;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
   amount?: number | null;
 }
 
@@ -143,6 +148,11 @@ export interface AdminOrderResponseDto {
   source: OrderSource;
   companyId: string;
   tripType: string;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
   pickupAddress: string;
   pickupLatitude: number;
   pickupLongitude: number;
@@ -177,6 +187,11 @@ export interface AdminOrderProps {
   source: OrderSource;
   companyId: string;
   tripType: string;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
   pickupAddress: string;
   pickupLatitude: number;
   pickupLongitude: number;
@@ -506,6 +521,11 @@ export interface CreateAdminOrderRepoInput {
   source: OrderSource;
   companyId: string;
   tripType: string;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
   pickupAddress: string;
   pickupLatitude: number;
   pickupLongitude: number;
@@ -572,6 +592,11 @@ export interface TriageOrderItemDto {
   company: TriageCompanySummaryDto | null;
   vehicle: TriageVehicleSummaryDto | null;
   tripType: string;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
   pickupAddress: string;
   pickupLatitude: number;
   pickupLongitude: number;
@@ -1082,6 +1107,11 @@ export interface CreateDirectTripDto {
   driverSplitPercent: number;
   driverId: string;
   companyId?: string | null;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
 }
 
 export interface DirectTripResponseDto {

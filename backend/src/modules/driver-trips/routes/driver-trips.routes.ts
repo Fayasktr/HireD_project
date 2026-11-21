@@ -9,6 +9,7 @@ export function createDriverTripsRouter(controller: DriverTripsController): Rout
   router.get('/', asyncHandler(controller.getMyTrips.bind(controller)));
   router.post('/:tripId/concerns', asyncHandler(controller.createConcern.bind(controller)));
   router.post('/:tripId/start-selfie/upload-url', asyncHandler(controller.requestStartSelfieUpload.bind(controller)));
+  router.post('/:tripId/evidence/upload-url', asyncHandler(controller.requestEvidenceUpload.bind(controller)));
   router.post('/:tripId/start', asyncHandler(controller.startTrip.bind(controller)));
   router.post('/:tripId/end-selfie/upload-url', asyncHandler(controller.requestCloseSelfieUpload.bind(controller)));
   router.post('/:tripId/close-selfie/upload-url', asyncHandler(controller.requestCloseSelfieUpload.bind(controller)));

@@ -1,5 +1,10 @@
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 
 /// Domain trip owned by a single driver.
@@ -33,6 +38,17 @@ class Trip {
     this.notes,
     this.routeShortLabel,
     this.hasCloseSelfie = false,
+    this.entityType = TripEntityType.apiDefault,
+    this.category = TripCategory.apiDefault,
+    this.b2cType,
+    this.otpRequired = true,
+    this.customChecklistConfig,
+    this.startOdometerReading,
+    this.endOdometerReading,
+    this.odometerDistanceKm,
+    this.gpsDistanceKm,
+    this.discrepancyPercent,
+    this.payoutHoldStatus = TripPayoutHoldStatus.apiDefault,
   });
 
   /// Start is unlocked this long before [scheduledAt] (client-side UX only).
@@ -68,9 +84,23 @@ class Trip {
   final String? routeShortLabel;
   final bool hasCloseSelfie;
 
+  /// Phase 2 classification.
+  final TripEntityType entityType;
+  final TripCategory category;
+  final TripB2cType? b2cType;
+  final bool otpRequired;
+  final List<CustomChecklistConfigItem>? customChecklistConfig;
+  final double? startOdometerReading;
+  final double? endOdometerReading;
+  final double? odometerDistanceKm;
+  final double? gpsDistanceKm;
+  final double? discrepancyPercent;
+  final TripPayoutHoldStatus payoutHoldStatus;
+
   bool get isAssigned => status == TripStatus.assigned;
   bool get isOngoing => status == TripStatus.ongoing;
   bool get isClosed => status == TripStatus.closed;
+  bool get isB2c => entityType == TripEntityType.b2c;
 
   /// UTC instant when the Start button becomes available.
   DateTime get startUnlockAt =>
@@ -128,6 +158,19 @@ class Trip {
     String? notes,
     String? routeShortLabel,
     bool? hasCloseSelfie,
+    TripEntityType? entityType,
+    TripCategory? category,
+    TripB2cType? b2cType,
+    bool clearB2cType = false,
+    bool? otpRequired,
+    List<CustomChecklistConfigItem>? customChecklistConfig,
+    bool clearCustomChecklistConfig = false,
+    double? startOdometerReading,
+    double? endOdometerReading,
+    double? odometerDistanceKm,
+    double? gpsDistanceKm,
+    double? discrepancyPercent,
+    TripPayoutHoldStatus? payoutHoldStatus,
   }) {
     return Trip(
       id: id,
@@ -157,6 +200,19 @@ class Trip {
       notes: notes ?? this.notes,
       routeShortLabel: routeShortLabel ?? this.routeShortLabel,
       hasCloseSelfie: hasCloseSelfie ?? this.hasCloseSelfie,
+      entityType: entityType ?? this.entityType,
+      category: category ?? this.category,
+      b2cType: clearB2cType ? null : (b2cType ?? this.b2cType),
+      otpRequired: otpRequired ?? this.otpRequired,
+      customChecklistConfig: clearCustomChecklistConfig
+          ? null
+          : (customChecklistConfig ?? this.customChecklistConfig),
+      startOdometerReading: startOdometerReading ?? this.startOdometerReading,
+      endOdometerReading: endOdometerReading ?? this.endOdometerReading,
+      odometerDistanceKm: odometerDistanceKm ?? this.odometerDistanceKm,
+      gpsDistanceKm: gpsDistanceKm ?? this.gpsDistanceKm,
+      discrepancyPercent: discrepancyPercent ?? this.discrepancyPercent,
+      payoutHoldStatus: payoutHoldStatus ?? this.payoutHoldStatus,
     );
   }
 }

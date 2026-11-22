@@ -1,5 +1,6 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/availability/domain/entities/driver_availability.dart';
+import 'package:driver_app/features/availability/domain/entities/tomorrow_availability.dart';
 import 'package:driver_app/features/availability/domain/usecases/get_availability_usecase.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -22,24 +23,28 @@ void main() {
     final snapshot = result.getOrElse(
       (l) => throw StateError(l.message),
     );
-    expect(snapshot.availability.driverId, 'DRV-001');
-    expect(snapshot.availability.unavailableDates, [
-      day(2026, 10, 14),
-      day(2026, 10, 15),
-    ]);
-    expect(snapshot.tripAssignedDates, [day(2026, 10, 3), day(2026, 10, 5)]);
+    expect(snapshot.availability.driverCode, 'DRV-101');
+    expect(snapshot.availability.unavailableDates, [day(2026, 11, 26)]);
+    expect(snapshot.availability.pendingLeaveDates, [day(2026, 11, 25)]);
+    expect(snapshot.tripAssignedDates, [day(2026, 11, 24)]);
+    expect(snapshot.tomorrow?.status, TomorrowAvailabilityStatus.notMarked);
     expect(repository.getCallCount, 1);
   });
 
-  test('should return empty unavailable dates when driver has none saved',
-      () async {
+  test('should return empty lists when driver has none saved', () async {
     repository.getResult = Right(
       AvailabilityCalendarSnapshot(
         availability: const DriverAvailability(
           driverId: 'DRV-001',
           unavailableDates: [],
+          pendingLeaveDates: [],
+          rejectedLeaveDates: [],
         ),
         tripAssignedDates: const [],
+        tomorrow: TomorrowAvailability(
+          forDate: day(2026, 11, 24),
+          status: TomorrowAvailabilityStatus.notMarked,
+        ),
       ),
     );
 
@@ -47,7 +52,9 @@ void main() {
 
     expect(result.isRight(), isTrue);
     expect(
-      result.getOrElse((l) => throw StateError(l.message)).availability
+      result
+          .getOrElse((l) => throw StateError(l.message))
+          .availability
           .unavailableDates,
       isEmpty,
     );

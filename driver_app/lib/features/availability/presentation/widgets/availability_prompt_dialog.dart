@@ -19,6 +19,8 @@ class AvailabilityPromptResult {
 }
 
 /// Yes / No daily availability prompt with optional leave reason.
+///
+/// Layout matches [AppAlertDialog]: icon, copy stack, equal-width action row.
 class AvailabilityPromptDialog extends StatefulWidget {
   const AvailabilityPromptDialog({
     super.key,
@@ -63,96 +65,316 @@ class _AvailabilityPromptDialogState extends State<AvailabilityPromptDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AppColors.surfaceCard,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.screenPaddingH,
       ),
-      title: Text(
-        _askingReason
-            ? AvailabilityStrings.leaveReasonLabel
-            : AvailabilityStrings.promptTitle,
-        style: AppTextStyles.titleMedium(
+      child: Material(
+        color: AppColors.surfaceCard,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
+          side: const BorderSide(color: AppColors.borderDefault),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.space20,
+            AppDimensions.space12,
+            AppDimensions.space12,
+            AppDimensions.space16,
+          ),
+          child: _askingReason ? _buildLeaveReason() : _buildPrompt(),
+        ),
+      ),
+    );
+  }
+
+  void _close() => Navigator.of(context).pop();
+
+  Widget _buildHeader({
+    required Color iconBackground,
+    required IconData icon,
+    required Color iconColor,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _PromptIcon(
+          background: iconBackground,
+          icon: icon,
+          iconColor: iconColor,
+        ),
+        const Spacer(),
+        IconButton(
+          key: const Key('availability-prompt-close'),
+          tooltip: AvailabilityStrings.closePrompt,
+          onPressed: _close,
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          icon: const Icon(Icons.close_rounded, color: AppColors.textSecondary),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPrompt() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildHeader(
+          iconBackground: AppColors.brandLight,
+          icon: Icons.event_available_rounded,
+          iconColor: AppColors.primary,
+        ),
+        const SizedBox(height: AppDimensions.space12),
+        Padding(
+          padding: const EdgeInsets.only(right: AppDimensions.space8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                AvailabilityStrings.promptTitle,
+                style: AppTextStyles.titleMedium(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppDimensions.space4),
+              Text(
+                AvailabilityStrings.promptForDate(widget.tomorrow.forDate),
+                style: AppTextStyles.bodySmall(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: AppDimensions.space8),
+              Text(
+                AvailabilityStrings.promptBody,
+                style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppDimensions.space24),
+        Padding(
+          padding: const EdgeInsets.only(right: AppDimensions.space8),
+          child: Row(
+            children: [
+              Expanded(
+                child: _SecondaryActionButton(
+                  label: AvailabilityStrings.promptNo,
+                  onPressed: () => setState(() => _askingReason = true),
+                ),
+              ),
+              const SizedBox(width: AppDimensions.space12),
+              Expanded(
+                child: _PrimaryActionButton(
+                  label: AvailabilityStrings.promptYes,
+                  onPressed: () {
+                    Navigator.of(context).pop(
+                      const AvailabilityPromptResult(
+                        decision: AvailabilityPromptDecision.available,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLeaveReason() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildHeader(
+          iconBackground: AppColors.warningLight,
+          icon: Icons.event_busy_rounded,
+          iconColor: AppColors.warningDark,
+        ),
+        const SizedBox(height: AppDimensions.space12),
+        Padding(
+          padding: const EdgeInsets.only(right: AppDimensions.space8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                AvailabilityStrings.leaveReasonLabel,
+                style: AppTextStyles.titleMedium(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppDimensions.space4),
+              Text(
+                AvailabilityStrings.promptForDate(widget.tomorrow.forDate),
+                style: AppTextStyles.bodySmall(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: AppDimensions.space12),
+              TextField(
+                controller: _reasonController,
+                maxLength: SubmitLeaveRequestUseCase.maxReasonLength,
+                maxLines: 3,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  hintText: AvailabilityStrings.leaveReasonHint,
+                  filled: true,
+                  fillColor: AppColors.surfaceContainerLow,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+                    borderSide: const BorderSide(color: AppColors.borderDefault),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+                    borderSide: const BorderSide(color: AppColors.borderDefault),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+                    borderSide:
+                        const BorderSide(color: AppColors.primary, width: 1.5),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppDimensions.space16),
+        Padding(
+          padding: const EdgeInsets.only(right: AppDimensions.space8),
+          child: Row(
+            children: [
+              Expanded(
+                child: _SecondaryActionButton(
+                  label: AvailabilityStrings.cancel,
+                  onPressed: () {
+                    if (widget.startWithLeaveReason) {
+                      _close();
+                    } else {
+                      setState(() => _askingReason = false);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: AppDimensions.space12),
+              Expanded(
+                child: _PrimaryActionButton(
+                  label: AvailabilityStrings.submitLeave,
+                  onPressed: () {
+                    final reason = _reasonController.text.trim();
+                    Navigator.of(context).pop(
+                      AvailabilityPromptResult(
+                        decision: AvailabilityPromptDecision.leave,
+                        reason: reason.isEmpty ? null : reason,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PromptIcon extends StatelessWidget {
+  const _PromptIcon({
+    required this.background,
+    required this.icon,
+    required this.iconColor,
+  });
+
+  final Color background;
+  final IconData icon;
+  final Color iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+      ),
+      child: SizedBox.square(
+        dimension: 44,
+        child: Icon(
+          icon,
+          color: iconColor,
+          size: AppDimensions.iconMd,
+        ),
+      ),
+    );
+  }
+}
+
+class _SecondaryActionButton extends StatelessWidget {
+  const _SecondaryActionButton({
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.textPrimary,
+        side: const BorderSide(color: AppColors.borderStrong),
+        padding: const EdgeInsets.symmetric(vertical: AppDimensions.space12),
+        minimumSize: const Size.fromHeight(48),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+        ),
+      ),
+      child: Text(
+        label,
+        style: AppTextStyles.buttonMedium(
           color: AppColors.textPrimary,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _PrimaryActionButton extends StatelessWidget {
+  const _PrimaryActionButton({
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.onPrimary,
+        padding: const EdgeInsets.symmetric(vertical: AppDimensions.space12),
+        minimumSize: const Size.fromHeight(48),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+        ),
+      ),
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: AppTextStyles.buttonMedium(
+          color: AppColors.onPrimary,
           fontWeight: FontWeight.w700,
         ),
       ),
-      content: _askingReason
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  AvailabilityStrings.promptForDate(widget.tomorrow.forDate),
-                  style: AppTextStyles.bodySmall(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.space12),
-                TextField(
-                  controller: _reasonController,
-                  maxLength: SubmitLeaveRequestUseCase.maxReasonLength,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    hintText: AvailabilityStrings.leaveReasonHint,
-                  ),
-                ),
-              ],
-            )
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AvailabilityStrings.promptForDate(widget.tomorrow.forDate),
-                  style: AppTextStyles.bodySmall(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.space8),
-                Text(
-                  AvailabilityStrings.promptBody,
-                  style: AppTextStyles.bodyMedium(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-      actions: _askingReason
-          ? [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text(AvailabilityStrings.cancel),
-              ),
-              FilledButton(
-                onPressed: () {
-                  final reason = _reasonController.text.trim();
-                  Navigator.of(context).pop(
-                    AvailabilityPromptResult(
-                      decision: AvailabilityPromptDecision.leave,
-                      reason: reason.isEmpty ? null : reason,
-                    ),
-                  );
-                },
-                child: const Text(AvailabilityStrings.submitLeave),
-              ),
-            ]
-          : [
-              TextButton(
-                onPressed: () => setState(() => _askingReason = true),
-                child: const Text(AvailabilityStrings.promptNo),
-              ),
-              FilledButton(
-                onPressed: () {
-                  Navigator.of(context).pop(
-                    const AvailabilityPromptResult(
-                      decision: AvailabilityPromptDecision.available,
-                    ),
-                  );
-                },
-                child: const Text(AvailabilityStrings.promptYes),
-              ),
-            ],
     );
   }
 }

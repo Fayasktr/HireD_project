@@ -2,6 +2,7 @@
 
 import 'package:driver_app/features/availability/domain/entities/tomorrow_availability.dart';
 import 'package:driver_app/features/availability/domain/usecases/get_availability_usecase.dart';
+import 'package:driver_app/features/availability/presentation/prompt/availability_action_store.dart';
 import 'package:driver_app/features/availability/presentation/prompt/availability_notification_router.dart';
 import 'package:flutter/foundation.dart';
 
@@ -15,13 +16,16 @@ class AvailabilityPromptCoordinator {
     required GetAvailabilityUseCase getAvailability,
     required AvailabilityPromptShower showPrompt,
     required VoidCallback onCalendarShouldRefresh,
+    AvailabilityActionStore? actionStore,
   })  : _getAvailability = getAvailability,
         _showPrompt = showPrompt,
-        _onCalendarShouldRefresh = onCalendarShouldRefresh;
+        _onCalendarShouldRefresh = onCalendarShouldRefresh,
+        _actionStore = actionStore;
 
   final GetAvailabilityUseCase _getAvailability;
   final AvailabilityPromptShower _showPrompt;
   final VoidCallback _onCalendarShouldRefresh;
+  final AvailabilityActionStore? _actionStore;
 
   bool _promptVisible = false;
   bool _disposed = false;
@@ -35,7 +39,13 @@ class AvailabilityPromptCoordinator {
     final snapshot = result.fold((_) => null, (value) => value);
     final tomorrow = snapshot?.tomorrow;
     if (tomorrow == null) return;
+
+    _actionStore?.syncFromTomorrow(tomorrow);
+
     if (tomorrow.status != TomorrowAvailabilityStatus.notMarked) return;
+    if (_actionStore?.isAutoPromptSnoozed(tomorrow.forDate) ?? false) {
+      return;
+    }
 
     _promptVisible = true;
     try {

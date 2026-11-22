@@ -1,4 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import { env } from '@config/env.config.js';
+import { toLocalIsoDate } from '@shared/utils/operating-hours.util.js';
 import {
   AdminOrderDetailCompanyDto,
   AdminOrderDetailEntity,
@@ -307,7 +309,13 @@ export async function findMatchingDriversForOrder(
     where: { status: 'ACTIVE' },
     include: {
       user: { select: { fullName: true, phone: true } },
-      unavailableDates: true,
+      leaveRequests: {
+        select: {
+          forDate: true,
+          responseStatus: true,
+          requestStatus: true,
+        },
+      },
       trips: {
         where: { status: { in: ['ASSIGNED', 'ONGOING'] } },
         select: { id: true, status: true, scheduledAt: true },
@@ -316,7 +324,9 @@ export async function findMatchingDriversForOrder(
   });
 
   const orderScheduledAt = params.scheduledAt;
-  const orderDateStr = orderScheduledAt ? orderScheduledAt.toISOString().slice(0, 10) : null;
+  const orderDateStr = orderScheduledAt
+    ? toLocalIsoDate(orderScheduledAt, env.AVAILABILITY_TIMEZONE)
+    : null;
   const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
   const matchedDrivers: SuggestedDriverDto[] = [];
 
@@ -334,15 +344,26 @@ export async function findMatchingDriversForOrder(
 
     if (!vehicleMatches) continue;
 
-    if (orderDateStr && driver.unavailableDates.length > 0) {
-      const isUnavailable = driver.unavailableDates.some((item) => {
+    let availabilityStatus: 'AVAILABLE' | 'LEAVE_PENDING' | 'NOT_MARKED' = 'AVAILABLE';
+    if (orderDateStr && driver.leaveRequests.length > 0) {
+      const record = driver.leaveRequests.find((item) => {
         const dStr =
-          item.unavailableDate instanceof Date
-            ? item.unavailableDate.toISOString().slice(0, 10)
-            : String(item.unavailableDate).slice(0, 10);
+          item.forDate instanceof Date
+            ? item.forDate.toISOString().slice(0, 10)
+            : String(item.forDate).slice(0, 10);
         return dStr === orderDateStr;
       });
-      if (isUnavailable) continue;
+
+      if (record) {
+        if (record.responseStatus === 'NO' && record.requestStatus === 'APPROVED') {
+          continue;
+        }
+        if (record.responseStatus === 'NO' && record.requestStatus === 'PENDING') {
+          availabilityStatus = 'LEAVE_PENDING';
+        } else if (record.responseStatus === 'NOT_MARKED') {
+          availabilityStatus = 'NOT_MARKED';
+        }
+      }
     }
 
     if (orderScheduledAt && driver.trips.length > 0) {
@@ -364,6 +385,7 @@ export async function findMatchingDriversForOrder(
       vehicleNumber: null,
       vehicleModel: null,
       activeTripsCount: driver.trips.length,
+      availabilityStatus,
     });
   }
 

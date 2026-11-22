@@ -4,10 +4,23 @@ import {
   OrderStatus,
 } from './admin-orders.analytics.types.js';
 
+export interface AvailabilityWarningDto {
+  code: 'DRIVER_LEAVE_PENDING' | 'DRIVER_AVAILABILITY_OVERRIDDEN';
+  message: string;
+  leaveRequestId?: string;
+}
+
+export interface DispatchDriverLeaveRecordDto {
+  id: string;
+  forDate: Date | string;
+  responseStatus: 'NOT_MARKED' | 'YES' | 'NO';
+  requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+}
+
 export interface DispatchAdminOrderDto {
   driverId: string;
   scheduledAt?: string | Date;
-  unconfirmedOverrideReason?: string;
+  opsOverrideConfirm?: boolean;
 }
 
 export interface DispatchedTripDetailsDto {
@@ -27,6 +40,7 @@ export interface DispatchOrderResponseDto {
   orderCode: string;
   orderStatus: OrderStatus;
   trip: DispatchedTripDetailsDto;
+  availabilityWarning?: AvailabilityWarningDto;
 }
 
 export interface DispatchCandidateDriverDto {
@@ -36,8 +50,8 @@ export interface DispatchCandidateDriverDto {
   phone: string;
   vehicleNumber: string | null;
   status: string;
-  unavailableDates: Array<{ unavailableDate: Date | string }>;
-  leaveRequests?: Array<{ date: Date | string; status: string }>;
+  unavailableDates?: Array<{ unavailableDate: Date | string }>;
+  leaveRequests?: DispatchDriverLeaveRecordDto[];
   activeTrips: Array<{ id: string; status: string; scheduledAt: Date }>;
 }
 
@@ -61,6 +75,7 @@ export interface DispatchedOrderResult {
 export interface ReassignTripDto {
   newDriverId: string;
   reason: string;
+  opsOverrideConfirm?: boolean;
 }
 
 export interface ReassignedTripDriverDto {
@@ -80,6 +95,7 @@ export interface ReassignedTripResponseDto {
   newDriver: ReassignedTripDriverDto;
   reassignmentReason: string;
   reassignedAt: string;
+  availabilityWarning?: AvailabilityWarningDto;
 }
 
 export interface ReassignTripRepoInput {
@@ -141,8 +157,8 @@ export interface CreateDirectTripDto {
   driverSplitPercent: number;
   driverId: string;
   companyId?: string | null;
+  opsOverrideConfirm?: boolean;
   creatorAdminId?: string;
-  unconfirmedOverrideReason?: string;
   manualEvidence?: boolean;
   isBackdated?: boolean;
   entityType?: 'B2B' | 'B2C';
@@ -200,6 +216,7 @@ export interface DirectTripResponseDto {
   dropOtp: string;
   billingReference: string | null;
   notes: string | null;
+  availabilityWarning?: AvailabilityWarningDto;
   createdAt: string;
   updatedAt: string;
 }

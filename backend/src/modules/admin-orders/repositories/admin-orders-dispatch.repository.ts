@@ -33,10 +33,13 @@ export async function findDriverForDispatch(
     where: { id: driverId },
     select: {
       ...driverUserSelect,
-      unavailableDates: { select: { unavailableDate: true } },
       leaveRequests: {
-        where: { status: 'PENDING' },
-        select: { date: true, status: true },
+        select: {
+          id: true,
+          forDate: true,
+          responseStatus: true,
+          requestStatus: true,
+        },
       },
       trips: {
         where: { status: { in: ['ASSIGNED', 'ONGOING'] } },
@@ -55,7 +58,6 @@ export async function findDriverForDispatch(
     phone: flat.phone,
     vehicleNumber: null,
     status: flat.status ?? '',
-    unavailableDates: driver.unavailableDates,
     leaveRequests: driver.leaveRequests,
     activeTrips: driver.trips,
   };

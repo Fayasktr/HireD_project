@@ -5,15 +5,15 @@ import 'package:driver_app/features/availability/di/availability_injector.dart';
 import 'package:driver_app/features/availability/presentation/controllers/availability_controller.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_calendar.dart';
-import 'package:driver_app/features/availability/presentation/widgets/availability_footer.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_header.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_legend.dart';
-import 'package:driver_app/features/availability/presentation/widgets/availability_marked_section.dart';
+import 'package:driver_app/features/availability/presentation/widgets/availability_prompt_dialog.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_status_views.dart';
+import 'package:driver_app/features/availability/presentation/widgets/availability_tomorrow_banner.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Availability tab. Loads via [AvailabilityController] and forwards taps.
+/// Availability tab. Read-only calendar + tomorrow check-in CTA.
 class AvailabilityScreen extends StatefulWidget {
   const AvailabilityScreen({super.key, this.controller});
 
@@ -67,17 +67,35 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     AppSnackBar.error(context, message);
   }
 
-  Future<void> _save() async {
-    await _controller.save();
+  Future<void> _onYes() async {
+    final ok = await _controller.confirmYes();
     if (!mounted) return;
-    if (_controller.hasUnsavedChanges) {
-      final message = _controller.errorMessage;
-      if (message != null && message.isNotEmpty) {
-        AppSnackBar.error(context, message);
-      }
-      return;
+    if (ok) {
+      AppSnackBar.success(context, AvailabilityStrings.availabilityConfirmed);
+    } else {
+      _showLoadErrorIfAny();
     }
-    AppSnackBar.success(context, AvailabilityStrings.changesSaved);
+  }
+
+  Future<void> _onNo() async {
+    final tomorrow = _controller.tomorrow;
+    if (tomorrow == null) return;
+
+    final result = await AvailabilityPromptDialog.show(
+      context,
+      tomorrow: tomorrow,
+      startWithLeaveReason: true,
+    );
+    if (!mounted || result == null) return;
+    if (result.decision != AvailabilityPromptDecision.leave) return;
+
+    final ok = await _controller.submitLeave(reason: result.reason);
+    if (!mounted) return;
+    if (ok) {
+      AppSnackBar.success(context, AvailabilityStrings.leaveSubmitted);
+    } else {
+      _showLoadErrorIfAny();
+    }
   }
 
   @override
@@ -90,8 +108,9 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
           AvailabilityLoadStatus.loading => const AvailabilityLoadingView(),
           AvailabilityLoadStatus.ready => _AvailabilityContent(
               controller: _controller,
-              onSave: _save,
               onRefresh: _onRefresh,
+              onYes: _onYes,
+              onNo: _onNo,
             ),
         },
       ),
@@ -102,58 +121,48 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
 class _AvailabilityContent extends StatelessWidget {
   const _AvailabilityContent({
     required this.controller,
-    required this.onSave,
     required this.onRefresh,
+    required this.onYes,
+    required this.onNo,
   });
 
   final AvailabilityController controller;
-  final VoidCallback onSave;
   final Future<void> Function() onRefresh;
+  final VoidCallback onYes;
+  final VoidCallback onNo;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          child: AppRefreshView(
-            onRefresh: onRefresh,
-            padding: const EdgeInsets.fromLTRB(
-              AppDimensions.space12,
-              AppDimensions.space16,
-              AppDimensions.space12,
-              AppDimensions.space16,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const AvailabilityHeader(),
-                const SizedBox(height: AppDimensions.space16),
-                AvailabilityCalendar(
-                  monthLabel: controller.monthLabel,
-                  cells: controller.monthCells,
-                  onPreviousMonth: controller.showPreviousMonth,
-                  onNextMonth: controller.showNextMonth,
-                  onDayTapped: controller.toggleDay,
-                ),
-                const SizedBox(height: AppDimensions.space12),
-                const AvailabilityLegend(),
-                const SizedBox(height: AppDimensions.space16),
-                AvailabilityMarkedSection(
-                  dates: controller.pendingDates,
-                  onRemove: controller.removeDate,
-                ),
-              ],
-            ),
+    return AppRefreshView(
+      onRefresh: onRefresh,
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.space12,
+        AppDimensions.space16,
+        AppDimensions.space12,
+        AppDimensions.space16,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AvailabilityHeader(),
+          const SizedBox(height: AppDimensions.space16),
+          AvailabilityTomorrowBanner(
+            tomorrow: controller.tomorrow,
+            isSubmitting: controller.isSubmitting,
+            onYes: onYes,
+            onNo: onNo,
           ),
-        ),
-        if (controller.hasUnsavedChanges)
-          AvailabilityFooter(
-            selectedCount: controller.pendingDates.length,
-            hasUnsavedChanges: controller.hasUnsavedChanges,
-            onDiscard: controller.discard,
-            onSave: onSave,
+          const SizedBox(height: AppDimensions.space16),
+          AvailabilityCalendar(
+            monthLabel: controller.monthLabel,
+            cells: controller.monthCells,
+            onPreviousMonth: controller.showPreviousMonth,
+            onNextMonth: controller.showNextMonth,
           ),
-      ],
+          const SizedBox(height: AppDimensions.space12),
+          const AvailabilityLegend(),
+        ],
+      ),
     );
   }
 }

@@ -78,7 +78,14 @@ export class RegionService implements IRegionService, IPublicRegionService {
 
   async createRegion(input: CreateRegionDto): Promise<RegionResponse> {
     const name = input.name.trim();
-    const code = input.code.trim().toUpperCase();
+    const code =
+      input.code && input.code.trim().length > 0
+        ? input.code.trim().toUpperCase()
+        : name
+            .toUpperCase()
+            .replace(/[^A-Z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '')
+            .slice(0, 32);
 
     const existingByName = await this.repository.findByName(name);
     if (existingByName) {

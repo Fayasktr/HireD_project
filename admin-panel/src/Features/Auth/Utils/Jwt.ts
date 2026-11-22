@@ -31,6 +31,10 @@ export function decodeJwtAdmin(token: string): AuthAdmin | undefined {
     const id = String(parsed.sub || parsed.id || '')
     if (!id && !email) return undefined
 
+    const regionIds = Array.isArray(parsed.regionIds) ? parsed.regionIds : undefined
+    const regions = Array.isArray(parsed.regions) ? parsed.regions : undefined
+    const canViewPrices = typeof parsed.canViewPrices === 'boolean' ? parsed.canViewPrices : undefined
+
     return {
       id,
       email,
@@ -42,6 +46,9 @@ export function decodeJwtAdmin(token: string): AuthAdmin | undefined {
           role === 'superadmin'
       ),
       role,
+      regionIds,
+      regions,
+      canViewPrices,
     }
   } catch {
     return undefined

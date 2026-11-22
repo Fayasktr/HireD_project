@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
-import { PhoneInput, SUPPORTED_COUNTRIES } from '@/Components/Ui/PhoneInput'
+import { PhoneInput, SUPPORTED_COUNTRIES } from '@/Components/Ui'
 import { CheckCircle2, XCircle } from 'lucide-react'
 import type { OperatingLocation, CreateLocationPayload, LocationStatus } from '../Types'
 

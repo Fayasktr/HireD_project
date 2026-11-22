@@ -1,5 +1,13 @@
-export type AdminRole = 'SUPER_ADMIN' | 'ADMIN' | string
+import type { AdminRole } from '@/Features/Auth/Utils/Permissions'
+
+export type { AdminRole }
 export type AdminStatus = 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED' | 'INACTIVE' | string
+
+export interface StaffRegionSummary {
+  id: string
+  name: string
+  code: string
+}
 
 export interface AdminUser {
   id: string
@@ -7,6 +15,9 @@ export interface AdminUser {
   fullName: string
   phone?: string | null
   role?: AdminRole
+  regionIds?: string[]
+  regions?: Array<StaffRegionSummary | string>
+  canViewPrices?: boolean
   isSuperAdmin: boolean
   isActive: boolean
   status?: AdminStatus
@@ -18,6 +29,7 @@ export interface AdminUser {
 export interface AdminListParams {
   search?: string
   status?: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
+  regionId?: string
   page?: number
   limit?: number
 }
@@ -33,7 +45,10 @@ export interface CreateAdminPayload {
   fullName?: string
   email: string
   phone?: string | null
-  role?: 'ADMIN'
+  role?: AdminRole | string
+  regionIds?: string[]
+  regions?: string[]
+  canViewPrices?: boolean
 }
 
 export interface CreateAdminResult {
@@ -44,6 +59,10 @@ export interface CreateAdminResult {
 export interface UpdateAdminPayload {
   fullName?: string
   phone?: string | null
+  role?: AdminRole | string
+  regionIds?: string[]
+  regions?: string[]
+  canViewPrices?: boolean
 }
 
 export interface UpdateAdminStatusPayload {

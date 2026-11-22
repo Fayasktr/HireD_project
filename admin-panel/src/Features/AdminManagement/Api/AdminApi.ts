@@ -3,6 +3,7 @@ import { toApiError } from '@/Lib/Http/Errors'
 import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
 import type {
   AdminUser,
+  AdminRole,
   AdminListParams,
   AdminListResponse,
   CreateAdminPayload,
@@ -10,6 +11,7 @@ import type {
   UpdateAdminPayload,
   UpdateAdminStatusPayload,
 } from '@/Features/AdminManagement/Types'
+import { normalizeRole } from '@/Features/Auth/Utils/Permissions'
 
 interface RawAdminItem {
   id?: string
@@ -20,6 +22,9 @@ interface RawAdminItem {
   phone?: string | null
   isSuperAdmin?: boolean
   role?: string
+  regions?: Array<string | { id?: string; name?: string; code?: string }>
+  regionIds?: string[]
+  zones?: Array<{ name?: string }>
   isActive?: boolean
   status?: string
   createdAt?: string
@@ -43,7 +48,23 @@ function mapRawAdminItem(raw: RawAdminItem): AdminUser {
       raw.fullName || raw.name || (raw.email ? raw.email.split('@')[0] : '')
     ),
     phone: raw.phone ?? null,
-    role: raw.role || (isSuperAdmin ? 'SUPER_ADMIN' : 'ADMIN'),
+    role: raw.role ? normalizeRole(raw.role) : (isSuperAdmin ? 'SUPER_ADMIN' : 'ADMIN'),
+    regions: Array.isArray(raw.regions)
+      ? raw.regions.map((r) =>
+          typeof r === 'string'
+            ? r
+            : {
+                id: String(r.id || ''),
+                name: String(r.name || ''),
+                code: String(r.code || ''),
+              }
+        )
+      : (raw.zones?.map((z: { name?: string }) => z.name).filter((name: unknown): name is string => Boolean(name)) ?? []),
+    regionIds: Array.isArray(raw.regionIds)
+      ? raw.regionIds
+      : Array.isArray(raw.regions)
+        ? raw.regions.map((r) => (typeof r === 'string' ? r : r.id)).filter((id): id is string => Boolean(id))
+        : undefined,
     isSuperAdmin,
     isActive,
     status: raw.status || (isActive ? 'ACTIVE' : 'DEACTIVATED'),
@@ -91,7 +112,9 @@ export const adminApi = {
         fullName?: string
         email: string
         phone?: string
-        role?: 'ADMIN'
+        role?: AdminRole | string
+        regionIds?: string[]
+        canViewPrices?: boolean
       } = {
         email: payload.email.trim().toLowerCase(),
       }
@@ -103,6 +126,12 @@ export const adminApi = {
       }
       if (payload.role) {
         sanitizedBody.role = payload.role
+      }
+      if (payload.regionIds && payload.regionIds.length > 0) {
+        sanitizedBody.regionIds = payload.regionIds
+      }
+      if (payload.canViewPrices !== undefined) {
+        sanitizedBody.canViewPrices = payload.canViewPrices
       }
       const res = await httpClient.post(ADMIN_ENDPOINTS.ADMINS, sanitizedBody)
       const data = res.data?.data || res.data
@@ -118,12 +147,27 @@ export const adminApi = {
 
   async updateAdmin(id: string, payload: UpdateAdminPayload): Promise<AdminUser> {
     try {
-      const sanitizedBody: { phone?: string | null; fullName?: string } = {}
+      const sanitizedBody: {
+        phone?: string | null
+        fullName?: string
+        role?: AdminRole | string
+        regionIds?: string[]
+        canViewPrices?: boolean
+      } = {}
       if (payload.fullName && payload.fullName.trim()) {
         sanitizedBody.fullName = payload.fullName.trim()
       }
       if (payload.phone !== undefined) {
         sanitizedBody.phone = payload.phone && payload.phone.trim() ? payload.phone.trim() : null
+      }
+      if (payload.role) {
+        sanitizedBody.role = payload.role
+      }
+      if (payload.regionIds !== undefined) {
+        sanitizedBody.regionIds = payload.regionIds
+      }
+      if (payload.canViewPrices !== undefined) {
+        sanitizedBody.canViewPrices = payload.canViewPrices
       }
       const res = await httpClient.put(ADMIN_ENDPOINTS.ADMIN(id), sanitizedBody)
       const data = res.data?.data || res.data

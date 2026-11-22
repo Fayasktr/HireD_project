@@ -7,6 +7,7 @@ import 'package:driver_app/features/availability/domain/usecases/get_availabilit
 import 'package:driver_app/features/availability/domain/usecases/submit_leave_request_usecase.dart';
 import 'package:driver_app/features/availability/presentation/availability_day.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
+import 'package:driver_app/features/availability/presentation/prompt/availability_action_store.dart';
 import 'package:flutter/foundation.dart';
 
 /// Screen status for the Availability tab.
@@ -19,15 +20,18 @@ class AvailabilityController extends ChangeNotifier {
     required ConfirmAvailabilityUseCase confirmAvailability,
     required SubmitLeaveRequestUseCase submitLeaveRequest,
     required DateTime Function() now,
+    AvailabilityActionStore? actionStore,
   })  : _getAvailability = getAvailability,
         _confirmAvailability = confirmAvailability,
         _submitLeaveRequest = submitLeaveRequest,
-        _now = now;
+        _now = now,
+        _actionStore = actionStore;
 
   final GetAvailabilityUseCase _getAvailability;
   final ConfirmAvailabilityUseCase _confirmAvailability;
   final SubmitLeaveRequestUseCase _submitLeaveRequest;
   final DateTime Function() _now;
+  final AvailabilityActionStore? _actionStore;
 
   AvailabilityLoadStatus _status = AvailabilityLoadStatus.ready;
   String? _errorMessage;
@@ -119,6 +123,7 @@ class AvailabilityController extends ChangeNotifier {
         _visibleMonth = DateTime(today.year, today.month);
         _status = AvailabilityLoadStatus.ready;
         _errorMessage = null;
+        _actionStore?.syncFromTomorrow(snapshot.tomorrow);
       },
     );
     notifyListeners();
@@ -155,6 +160,7 @@ class AvailabilityController extends ChangeNotifier {
       },
       (_) async {
         ok = true;
+        _actionStore?.markAnswered();
         await refresh();
       },
     );
@@ -184,6 +190,7 @@ class AvailabilityController extends ChangeNotifier {
       },
       (_) async {
         ok = true;
+        _actionStore?.markAnswered();
         await refresh();
       },
     );
@@ -201,6 +208,7 @@ class AvailabilityController extends ChangeNotifier {
     _rejectedLeaveDates = {};
     _tomorrow = null;
     _visibleMonth = DateTime(today.year, today.month);
+    _actionStore?.syncFromTomorrow(null);
   }
 
   AvailabilityDay _viewFor(DateTime date, DateTime today) {

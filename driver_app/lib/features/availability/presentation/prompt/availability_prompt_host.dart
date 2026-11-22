@@ -37,12 +37,12 @@ class _AvailabilityPromptHostState extends State<AvailabilityPromptHost>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final repo = AvailabilityInjector.repository();
+    final actionStore = AvailabilityInjector.actionStore();
     _coordinator = AvailabilityPromptCoordinator(
       getAvailability: GetAvailabilityUseCase(repo),
       showPrompt: _showAndApplyPrompt,
-      onCalendarShouldRefresh: () {
-        // Controllers reload on next open / pull-to-refresh.
-      },
+      actionStore: actionStore,
+      onCalendarShouldRefresh: actionStore.requestCalendarRefresh,
     );
     _push = widget.pushService ?? PushNotificationService.instance;
     _unsubscribePush = _push.addDataHandler(_onPushData);
@@ -77,12 +77,18 @@ class _AvailabilityPromptHostState extends State<AvailabilityPromptHost>
     final navContext = appNavigatorKey.currentContext;
     if (navContext == null) return;
 
+    final actionStore = AvailabilityInjector.actionStore();
     final result = await AvailabilityPromptDialog.show(
       navContext,
       tomorrow: tomorrow,
-      barrierDismissible: false,
+      barrierDismissible: true,
     );
-    if (result == null) return;
+
+    // Closed without answering — snooze auto dialog; keep tab badge/CTA.
+    if (result == null) {
+      actionStore.snoozeAutoPrompt(tomorrow.forDate);
+      return;
+    }
 
     final repo = AvailabilityInjector.repository();
     if (result.decision == AvailabilityPromptDecision.available) {
@@ -92,6 +98,7 @@ class _AvailabilityPromptHostState extends State<AvailabilityPromptHost>
       outcome.fold(
         (_) {},
         (_) {
+          actionStore.markAnswered();
           final ctx = appNavigatorKey.currentContext;
           if (ctx != null) {
             AppSnackBar.success(ctx, AvailabilityStrings.availabilityConfirmed);
@@ -108,6 +115,7 @@ class _AvailabilityPromptHostState extends State<AvailabilityPromptHost>
     outcome.fold(
       (_) {},
       (_) {
+        actionStore.markAnswered();
         final ctx = appNavigatorKey.currentContext;
         if (ctx != null) {
           AppSnackBar.success(ctx, AvailabilityStrings.leaveSubmitted);

@@ -1,5 +1,6 @@
 import 'package:driver_app/features/availability/domain/entities/tomorrow_availability.dart';
 import 'package:driver_app/features/availability/domain/usecases/get_availability_usecase.dart';
+import 'package:driver_app/features/availability/presentation/prompt/availability_action_store.dart';
 import 'package:driver_app/features/availability/presentation/prompt/availability_prompt_coordinator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -8,16 +9,19 @@ import '../../fakes.dart';
 
 void main() {
   late FakeAvailabilityRepository repository;
+  late AvailabilityActionStore actionStore;
   late AvailabilityPromptCoordinator coordinator;
   late List<TomorrowAvailability> shownPrompts;
   late int refreshCalls;
 
   setUp(() {
     repository = FakeAvailabilityRepository();
+    actionStore = AvailabilityActionStore();
     shownPrompts = [];
     refreshCalls = 0;
     coordinator = AvailabilityPromptCoordinator(
       getAvailability: GetAvailabilityUseCase(repository),
+      actionStore: actionStore,
       showPrompt: (tomorrow) async {
         shownPrompts.add(tomorrow);
       },
@@ -37,6 +41,16 @@ void main() {
     expect(shownPrompts, hasLength(1));
     expect(shownPrompts.first.status, TomorrowAvailabilityStatus.notMarked);
     expect(shownPrompts.first.forDate, day(2026, 11, 24));
+    expect(actionStore.needsAction, isTrue);
+  });
+
+  test('should skip auto prompt when snoozed for that date', () async {
+    actionStore.snoozeAutoPrompt(day(2026, 11, 24));
+
+    await coordinator.considerShowingPrompt();
+
+    expect(shownPrompts, isEmpty);
+    expect(actionStore.needsAction, isTrue);
   });
 
   test('should not show prompt when tomorrow is already YES', () async {

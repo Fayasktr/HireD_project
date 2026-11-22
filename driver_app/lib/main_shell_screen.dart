@@ -1,7 +1,10 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/navigation/open_profile_tab_notification.dart';
+import 'package:driver_app/features/availability/di/availability_injector.dart';
+import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
 import 'package:driver_app/features/availability/presentation/pages/availability_screen.dart';
+import 'package:driver_app/features/availability/presentation/prompt/availability_action_store.dart';
 import 'package:driver_app/features/availability/presentation/prompt/availability_prompt_host.dart';
 import 'package:driver_app/features/earnings/presentation/pages/earnings_screen.dart';
 import 'package:driver_app/features/history/presentation/pages/pages/history_screen.dart';
@@ -44,6 +47,25 @@ class MainShellScreen extends StatefulWidget {
 
 class _MainShellScreenState extends State<MainShellScreen> {
   late int _index = widget.initialIndex;
+  late final AvailabilityActionStore _availabilityActions =
+      AvailabilityInjector.actionStore();
+
+  @override
+  void initState() {
+    super.initState();
+    _availabilityActions.addListener(_onAvailabilityActionChanged);
+  }
+
+  @override
+  void dispose() {
+    _availabilityActions.removeListener(_onAvailabilityActionChanged);
+    super.dispose();
+  }
+
+  void _onAvailabilityActionChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -111,6 +133,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                                 selectedIcon: Icons.calendar_today_rounded,
                                 label: _ShellTabLabels.availability,
                                 selected: safeIndex == 1,
+                                showActionDot: _availabilityActions.needsAction,
                                 onTap: () => setState(() => _index = 1),
                               ),
                             ),
@@ -184,6 +207,7 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.showActionDot = false,
   });
 
   final IconData icon;
@@ -191,6 +215,7 @@ class _NavItem extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final bool showActionDot;
 
   @override
   Widget build(BuildContext context) {
@@ -201,10 +226,31 @@ class _NavItem extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            selected ? selectedIcon : icon,
-            color: color,
-            size: AppDimensions.iconMd,
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(
+                selected ? selectedIcon : icon,
+                color: color,
+                size: AppDimensions.iconMd,
+              ),
+              if (showActionDot)
+                Positioned(
+                  right: -2,
+                  top: -2,
+                  child: Semantics(
+                    label: AvailabilityStrings.availabilityTabBadge,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: AppColors.error,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: AppDimensions.space4),
           Text(

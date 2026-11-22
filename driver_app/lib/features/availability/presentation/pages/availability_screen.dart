@@ -4,6 +4,7 @@ import 'package:driver_app/core/widgets/app_refresh_view.dart';
 import 'package:driver_app/features/availability/di/availability_injector.dart';
 import 'package:driver_app/features/availability/presentation/controllers/availability_controller.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
+import 'package:driver_app/features/availability/presentation/prompt/availability_action_store.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_calendar.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_header.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_legend.dart';
@@ -15,9 +16,10 @@ import 'package:flutter/material.dart';
 
 /// Availability tab. Read-only calendar + tomorrow check-in CTA.
 class AvailabilityScreen extends StatefulWidget {
-  const AvailabilityScreen({super.key, this.controller});
+  const AvailabilityScreen({super.key, this.controller, this.actionStore});
 
   final AvailabilityController? controller;
+  final AvailabilityActionStore? actionStore;
 
   @override
   State<AvailabilityScreen> createState() => _AvailabilityScreenState();
@@ -25,20 +27,26 @@ class AvailabilityScreen extends StatefulWidget {
 
 class _AvailabilityScreenState extends State<AvailabilityScreen> {
   late final AvailabilityController _controller;
+  late final AvailabilityActionStore _actionStore;
   late final bool _ownsController;
+  int _seenRevision = 0;
 
   @override
   void initState() {
     super.initState();
     _ownsController = widget.controller == null;
+    _actionStore = widget.actionStore ?? AvailabilityInjector.actionStore();
     _controller = widget.controller ?? AvailabilityInjector.controller();
     _controller.addListener(_onChanged);
+    _actionStore.addListener(_onActionStoreChanged);
+    _seenRevision = _actionStore.calendarRevision;
     _loadInitial();
   }
 
   @override
   void dispose() {
     _controller.removeListener(_onChanged);
+    _actionStore.removeListener(_onActionStoreChanged);
     if (_ownsController) {
       _controller.dispose();
     }
@@ -48,6 +56,13 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
   void _onChanged() {
     if (!mounted) return;
     setState(() {});
+  }
+
+  void _onActionStoreChanged() {
+    if (!mounted) return;
+    if (_actionStore.calendarRevision == _seenRevision) return;
+    _seenRevision = _actionStore.calendarRevision;
+    _controller.refresh();
   }
 
   Future<void> _loadInitial() async {

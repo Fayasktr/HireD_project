@@ -42,5 +42,11 @@ export function createAdminTripsRouter(
     (req, res, next) => controller.reassignTrip(req, res, next)
   );
 
+  router.post(
+    '/:id/backdated-approval',
+    validateParams(tripIdParamSchema),
+    (req, res, next) => controller.approveBackdatedTrip(req, res, next)
+  );
+
   return router;
 }

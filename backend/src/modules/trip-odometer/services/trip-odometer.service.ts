@@ -1,0 +1,238 @@
+import { TripOdometerVerification, TripPayoutStatus } from '@prisma/client';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '../../../shared/errors/app.error.js';
+import { ITripOdometerRepository } from '../repositories/trip-odometer.repository.js';
+import {
+  DiscrepancyQueryDto,
+  EndOdometerDto,
+  OdometerExplanationDto,
+  OdometerVerificationResponse,
+  ResolveOdometerDiscrepancyDto,
+  StartOdometerDto,
+} from '../types/trip-odometer.types.js';
+
+export const ODOMETER_DISCREPANCY_THRESHOLD_PERCENT = 10.0;
+
+export interface ITripOdometerService {
+  recordStartOdometer(
+    driverId: string,
+    tripId: string,
+    dto: StartOdometerDto
+  ): Promise<OdometerVerificationResponse>;
+  recordEndOdometer(
+    driverId: string,
+    tripId: string,
+    dto: EndOdometerDto
+  ): Promise<OdometerVerificationResponse>;
+  submitExplanation(
+    driverId: string,
+    tripId: string,
+    dto: OdometerExplanationDto
+  ): Promise<OdometerVerificationResponse>;
+  getVerification(tripId: string): Promise<OdometerVerificationResponse>;
+  listDiscrepancies(query: DiscrepancyQueryDto): Promise<{
+    items: (OdometerVerificationResponse & {
+      trip: {
+        id: string;
+        code: string;
+        company: string;
+        driver: { id: string; driverCode: string; user: { fullName: string | null; phone: string | null } };
+      };
+    })[];
+    total: number;
+    page: number;
+    limit: number;
+  }>;
+  resolveDiscrepancy(
+    staffAdminId: string,
+    tripId: string,
+    dto: ResolveOdometerDiscrepancyDto
+  ): Promise<OdometerVerificationResponse>;
+}
+
+export class TripOdometerService implements ITripOdometerService {
+  constructor(private readonly repository: ITripOdometerRepository) {}
+
+  private mapEntityToResponse(entity: TripOdometerVerification): OdometerVerificationResponse {
+    return {
+      id: entity.id,
+      tripId: entity.tripId,
+      startOdometerReading: Number(entity.startOdometerReading),
+      startOdometerPhotoKey: entity.startOdometerPhotoKey,
+      endOdometerReading: entity.endOdometerReading ? Number(entity.endOdometerReading) : null,
+      endOdometerPhotoKey: entity.endOdometerPhotoKey,
+      odometerDistanceKm: entity.odometerDistanceKm ? Number(entity.odometerDistanceKm) : null,
+      gpsDistanceKm: entity.gpsDistanceKm ? Number(entity.gpsDistanceKm) : null,
+      discrepancyPercent: entity.discrepancyPercent ? Number(entity.discrepancyPercent) : null,
+      isDiscrepancyHeld: entity.isDiscrepancyHeld,
+      driverExplanation: entity.driverExplanation,
+      resolvedById: entity.resolvedById,
+      resolutionNote: entity.resolutionNote,
+      resolvedAt: entity.resolvedAt,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
+    };
+  }
+
+  async recordStartOdometer(
+    driverId: string,
+    tripId: string,
+    dto: StartOdometerDto
+  ): Promise<OdometerVerificationResponse> {
+    const trip = await this.repository.findTripById(tripId);
+    if (!trip) {
+      throw new NotFoundError('Trip', tripId);
+    }
+    if (trip.driverId !== driverId) {
+      throw new ForbiddenError('Trip is assigned to another driver');
+    }
+    if (trip.status !== 'ASSIGNED' && trip.status !== 'ONGOING') {
+      throw new ConflictError(`Cannot capture start odometer for trip in status '${trip.status}'`);
+    }
+
+    const verification = await this.repository.upsertStartOdometer(
+      tripId,
+      dto.readingKm,
+      dto.photoKey
+    );
+    return this.mapEntityToResponse(verification);
+  }
+
+  async recordEndOdometer(
+    driverId: string,
+    tripId: string,
+    dto: EndOdometerDto
+  ): Promise<OdometerVerificationResponse> {
+    const trip = await this.repository.findTripById(tripId);
+    if (!trip) {
+      throw new NotFoundError('Trip', tripId);
+    }
+    if (trip.driverId !== driverId) {
+      throw new ForbiddenError('Trip is assigned to another driver');
+    }
+
+    const existing = await this.repository.findVerificationByTripId(tripId);
+    if (!existing || !existing.startOdometerReading) {
+      throw new BadRequestError('Start odometer reading must be captured before capturing end odometer');
+    }
+
+    const startReading = Number(existing.startOdometerReading);
+    if (dto.readingKm <= startReading) {
+      throw new BadRequestError('End odometer reading must be strictly greater than start odometer reading');
+    }
+
+    const odometerDistanceKm = Number((dto.readingKm - startReading).toFixed(2));
+    let discrepancyPercent: number | undefined;
+    let isDiscrepancyHeld = false;
+
+    if (dto.gpsDistanceKm !== undefined && dto.gpsDistanceKm >= 0) {
+      const diff = Math.abs(odometerDistanceKm - dto.gpsDistanceKm);
+      discrepancyPercent = Number(((diff / odometerDistanceKm) * 100).toFixed(2));
+
+      // 10% Discrepancy SLA rule
+      if (discrepancyPercent > ODOMETER_DISCREPANCY_THRESHOLD_PERCENT) {
+        isDiscrepancyHeld = true;
+      }
+    }
+
+    const updated = await this.repository.updateEndOdometer(tripId, {
+      endReadingKm: dto.readingKm,
+      photoKey: dto.photoKey,
+      odometerDistanceKm,
+      gpsDistanceKm: dto.gpsDistanceKm,
+      discrepancyPercent,
+      isDiscrepancyHeld,
+    });
+
+    if (isDiscrepancyHeld) {
+      await this.repository.updateTripCommercialPayoutStatus(tripId, TripPayoutStatus.HELD_FOR_REVIEW);
+    }
+
+    return this.mapEntityToResponse(updated);
+  }
+
+  async submitExplanation(
+    driverId: string,
+    tripId: string,
+    dto: OdometerExplanationDto
+  ): Promise<OdometerVerificationResponse> {
+    const trip = await this.repository.findTripById(tripId);
+    if (!trip) {
+      throw new NotFoundError('Trip', tripId);
+    }
+    if (trip.driverId !== driverId) {
+      throw new ForbiddenError('Trip is assigned to another driver');
+    }
+
+    const existing = await this.repository.findVerificationByTripId(tripId);
+    if (!existing) {
+      throw new NotFoundError('TripOdometerVerification', tripId);
+    }
+    if (!existing.isDiscrepancyHeld) {
+      throw new ConflictError('No active discrepancy hold on this trip odometer');
+    }
+
+    const updated = await this.repository.saveDriverExplanation(tripId, dto.explanation);
+    return this.mapEntityToResponse(updated);
+  }
+
+  async getVerification(tripId: string): Promise<OdometerVerificationResponse> {
+    const existing = await this.repository.findVerificationByTripId(tripId);
+    if (!existing) {
+      throw new NotFoundError('TripOdometerVerification', tripId);
+    }
+    return this.mapEntityToResponse(existing);
+  }
+
+  async listDiscrepancies(query: DiscrepancyQueryDto): Promise<{
+    items: (OdometerVerificationResponse & {
+      trip: {
+        id: string;
+        code: string;
+        company: string;
+        driver: { id: string; driverCode: string; user: { fullName: string | null; phone: string | null } };
+      };
+    })[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
+    const result = await this.repository.listDiscrepancies(query);
+    return {
+      items: result.items.map((item) => ({
+        ...this.mapEntityToResponse(item),
+        trip: item.trip,
+      })),
+      total: result.total,
+      page: query.page ?? 1,
+      limit: query.limit ?? 20,
+    };
+  }
+
+  async resolveDiscrepancy(
+    staffAdminId: string,
+    tripId: string,
+    dto: ResolveOdometerDiscrepancyDto
+  ): Promise<OdometerVerificationResponse> {
+    const existing = await this.repository.findVerificationByTripId(tripId);
+    if (!existing) {
+      throw new NotFoundError('TripOdometerVerification', tripId);
+    }
+
+    const resolved = await this.repository.resolveDiscrepancy(tripId, {
+      resolvedById: staffAdminId,
+      resolutionNote: dto.resolutionNotes,
+      resolvedAt: new Date(),
+      adjustedDistanceKm: dto.action === 'ADJUST' ? dto.adjustedDistanceKm : undefined,
+    });
+
+    // Release payout from review to CREDITED
+    await this.repository.updateTripCommercialPayoutStatus(tripId, TripPayoutStatus.CREDITED);
+
+    return this.mapEntityToResponse(resolved);
+  }
+}

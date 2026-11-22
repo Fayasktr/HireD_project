@@ -7,6 +7,7 @@ import {
 export interface DispatchAdminOrderDto {
   driverId: string;
   scheduledAt?: string | Date;
+  unconfirmedOverrideReason?: string;
 }
 
 export interface DispatchedTripDetailsDto {
@@ -36,6 +37,7 @@ export interface DispatchCandidateDriverDto {
   vehicleNumber: string | null;
   status: string;
   unavailableDates: Array<{ unavailableDate: Date | string }>;
+  leaveRequests?: Array<{ date: Date | string; status: string }>;
   activeTrips: Array<{ id: string; status: string; scheduledAt: Date }>;
 }
 
@@ -96,6 +98,9 @@ export interface AdminTripProps {
   closureNote?: string | null;
   startedAt?: Date | null;
   endedAt?: Date | null;
+  isBackdated?: boolean;
+  creatorAdminId?: string | null;
+  backdatedApprovedById?: string | null;
 }
 
 export class AdminTripEntity {
@@ -111,6 +116,9 @@ export class AdminTripEntity {
   public get closureNote(): string | null { return this.tripProps.closureNote ?? null; }
   public get startedAt(): Date | null { return this.tripProps.startedAt ?? null; }
   public get endedAt(): Date | null { return this.tripProps.endedAt ?? null; }
+  public get isBackdated(): boolean { return this.tripProps.isBackdated ?? false; }
+  public get creatorAdminId(): string | null { return this.tripProps.creatorAdminId ?? null; }
+  public get backdatedApprovedById(): string | null { return this.tripProps.backdatedApprovedById ?? null; }
 }
 
 export interface CreateDirectTripDto {
@@ -133,6 +141,10 @@ export interface CreateDirectTripDto {
   driverSplitPercent: number;
   driverId: string;
   companyId?: string | null;
+  creatorAdminId?: string;
+  unconfirmedOverrideReason?: string;
+  manualEvidence?: boolean;
+  isBackdated?: boolean;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
@@ -146,6 +158,8 @@ export interface DirectTripResponseDto {
   status: 'ASSIGNED';
   orderId: string | null;
   orderCode: string | null;
+  isBackdated?: boolean;
+  backdatedStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
   company: {
     id: string | null;
     name: string;
@@ -188,4 +202,12 @@ export interface DirectTripResponseDto {
   notes: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface BackdatedTripRecord {
+  id: string;
+  code: string;
+  isBackdated: boolean;
+  creatorAdminId?: string | null;
+  backdatedApprovedById: string | null;
 }

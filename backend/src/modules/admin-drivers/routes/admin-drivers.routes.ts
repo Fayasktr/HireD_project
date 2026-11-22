@@ -33,6 +33,8 @@ export function createAdminDriversRouter(
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_DIRECTORY_READ });
   const manageAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_MANAGEMENT });
+  const adminLevelAuth =
+    authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.ADMIN_LEVEL });
   const financeAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE });
   const idParams = validateParams(driverIdParamSchema);
@@ -79,10 +81,10 @@ export function createAdminDriversRouter(
   router.post('/:id/suspend', manageAuth, idParams, honeypotTrap, validateBody(suspendDriverSchema), (req, res, next) =>
     controller.suspendDriver(req, res, next)
   );
-  router.post('/:id/activate', manageAuth, idParams, honeypotTrap, validateBody(activateDriverSchema), (req, res, next) =>
+  router.post('/:id/activate', adminLevelAuth, idParams, honeypotTrap, validateBody(activateDriverSchema), (req, res, next) =>
     controller.activateDriver(req, res, next)
   );
-  router.post('/:id/reactivate', manageAuth, idParams, honeypotTrap, validateBody(activateDriverSchema), (req, res, next) =>
+  router.post('/:id/reactivate', adminLevelAuth, idParams, honeypotTrap, validateBody(activateDriverSchema), (req, res, next) =>
     controller.reactivateDriver(req, res, next)
   );
   router.get('/:id/availability', readAuth, idParams, (req, res, next) =>

@@ -182,6 +182,8 @@ export const driverDirectoryQuerySchema = z
       .or(z.literal(''))
       .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
 
+    regionId: z.string().uuid('Invalid region ID format').optional(),
+
     search: z
       .string()
       .trim()
@@ -259,6 +261,8 @@ export const onboardingDirectoryQuerySchema = z
       .nullable()
       .or(z.literal(''))
       .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+
+    regionId: z.string().uuid('Invalid region ID format').optional(),
   })
   .strict();
 

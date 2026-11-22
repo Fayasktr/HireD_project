@@ -2,6 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/navigation/open_profile_tab_notification.dart';
 import 'package:driver_app/features/availability/presentation/pages/availability_screen.dart';
+import 'package:driver_app/features/availability/presentation/prompt/availability_prompt_host.dart';
 import 'package:driver_app/features/earnings/presentation/pages/earnings_screen.dart';
 import 'package:driver_app/features/history/presentation/pages/pages/history_screen.dart';
 import 'package:driver_app/features/home/presentation/content/home_strings.dart';
@@ -72,7 +73,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
           });
         }
 
-        return NotificationListener<OpenProfileTabNotification>(
+        final shell = NotificationListener<OpenProfileTabNotification>(
           onNotification: (_) {
             final profileIndex =
                 MainShellScreen.profileTabIndex(isActiveDriver: isActive);
@@ -168,6 +169,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
             ),
           ),
         );
+
+        if (!isActive) return shell;
+        return AvailabilityPromptHost(child: shell);
       },
     );
   }

@@ -1,3 +1,4 @@
+import 'package:driver_app/core/navigation/app_navigator.dart';
 import 'package:driver_app/core/notifications/push_notification_service.dart';
 import 'package:driver_app/features/splash/presentation/pages/splash_screen.dart';
 import 'package:driver_app/shared/auth/auth_injector.dart';
@@ -13,7 +14,7 @@ import 'config/theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
-  await PushNotificationService().initialize();
+  await PushNotificationService.instance.initialize();
   await dotenv.load(fileName: '.env');
   runApp(
     ProviderScope(
@@ -36,6 +37,7 @@ class MyApp extends StatelessWidget {
       splitScreenMode: true,
       builder: (context, child) {
         return MaterialApp(
+          navigatorKey: appNavigatorKey,
           debugShowCheckedModeBanner: false,
           title: 'HireD Driver',
           theme: AppTheme.lightTheme,

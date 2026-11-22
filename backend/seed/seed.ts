@@ -884,10 +884,16 @@ async function main() {
   const driver4 = await prisma.driver.findUniqueOrThrow({ where: { driverCode: driverCode(4) } });
   const driver5 = await prisma.driver.findUniqueOrThrow({ where: { driverCode: driverCode(5) } });
   const unavailableDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-  await prisma.driverAvailability.upsert({
-    where: { driverId_unavailableDate: { driverId: driver4.id, unavailableDate } },
-    update: {},
-    create: { driverId: driver4.id, unavailableDate },
+  await prisma.leaveRequest.upsert({
+    where: { driverId_forDate: { driverId: driver4.id, forDate: unavailableDate } },
+    update: { responseStatus: 'NO', requestStatus: 'APPROVED', promptSentAt: now },
+    create: {
+      driverId: driver4.id,
+      forDate: unavailableDate,
+      responseStatus: 'NO',
+      requestStatus: 'APPROVED',
+      promptSentAt: now,
+    },
   });
 
   const pendingDocuments: Array<{ type: DriverDocumentType; side: DriverDocumentSide }> = [

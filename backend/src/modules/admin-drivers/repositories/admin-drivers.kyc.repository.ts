@@ -255,10 +255,10 @@ export class AdminDriversKycRepository {
       throw new NotFoundError('Driver', driverId);
     }
     const [unavailableRows, trips] = await Promise.all([
-      this.db.driverAvailability.findMany({
-        where: { driverId },
-        orderBy: { unavailableDate: 'asc' },
-        select: { unavailableDate: true },
+      this.db.leaveRequest.findMany({
+        where: { driverId, responseStatus: 'NO', requestStatus: 'APPROVED' },
+        orderBy: { forDate: 'asc' },
+        select: { forDate: true },
       }),
       this.db.trip.findMany({
         where: { driverId, status: 'ASSIGNED' },
@@ -268,9 +268,9 @@ export class AdminDriversKycRepository {
     ]);
 
     const unavailableDates: string[] = unavailableRows.map((row: any) =>
-      row.unavailableDate instanceof Date
-        ? row.unavailableDate.toISOString().slice(0, 10)
-        : String(row.unavailableDate).slice(0, 10)
+      row.forDate instanceof Date
+        ? row.forDate.toISOString().slice(0, 10)
+        : String(row.forDate).slice(0, 10)
     );
 
     const tripAssignedDates: string[] = Array.from(

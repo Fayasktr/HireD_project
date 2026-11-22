@@ -19,6 +19,7 @@ import { createDriverOnboardingModule } from './modules/driver-onboarding/index.
 import { createAdminCompanyManagementModule, AdminCompanyManagementModule } from './modules/admin-company-management/index.js';
 import { createCompanyAuthModule, CompanyAuthModule } from './modules/company-auth/index.js';
 import { createDriverAvailabilityModule } from './modules/driver-availability/index.js';
+import { createLeaveRequestsModule, LeaveRequestsModule } from './modules/leave-requests/index.js';
 import { createDriverOnlineStatusModule } from './modules/driver-online-status/index.js';
 import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
@@ -59,6 +60,7 @@ export interface AppCustomModules {
   customSuperAdminManagementModule?: SuperAdminManagementModule;
   customRegionsModule?: RegionsModule;
   customNotificationModule?: NotificationModule;
+  customLeaveRequestsModule?: LeaveRequestsModule;
 }
 
 export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
@@ -154,10 +156,11 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     customModules.customCompanyDashboardModule?.analyticsRouter ?? createCompanyDashboardModule().analyticsRouter
   );
 
-  const driverAvailabilityModule = createDriverAvailabilityModule();
-  app.use('/api/v1/driver', driverAvailabilityModule.router);
-  app.use('/api/v1/staff/driver-leave-requests', driverAvailabilityModule.staffLeaveRouter);
-  app.use('/api/v1/admin/driver-leave-requests', driverAvailabilityModule.staffLeaveRouter);
+  const leaveRequestsModule =
+    customModules.customLeaveRequestsModule ??
+    createLeaveRequestsModule(prismaService.client, notificationModule.service);
+  app.use('/api/v1/driver', createDriverAvailabilityModule(prismaService.client, leaveRequestsModule.service).router);
+  app.use('/api/v1/staff/leave-requests', leaveRequestsModule.staffRouter);
   app.use('/api/v1/driver', createDriverOnlineStatusModule().router);
   app.use('/api/v1', supportContactsModule.publicRouter);
   const tripOdometerModule = createTripOdometerModule(prismaService.client);

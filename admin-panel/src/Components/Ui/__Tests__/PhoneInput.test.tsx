@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
-import { PhoneInput, formatPhoneNumber } from '../PhoneInput'
+import { PhoneInput } from '../PhoneInput'
+import { formatPhoneNumber } from '../PhoneInput.constants'
 
 describe('PhoneInput UI Component', () => {
   it('renders with label and defaults to India (+91) dial code', () => {

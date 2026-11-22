@@ -232,6 +232,67 @@ let inMemoryRosterDrivers: Driver[] = JSON.parse(JSON.stringify(REFERENCE_ROSTER
 let inMemoryOrders: Order[] = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
 let inMemoryTrips: Trip[] = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
 let inMemoryStatements: Statement[] = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
+export interface MockRegionRecord {
+  id: string
+  name: string
+  code: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export const INITIAL_REGIONS: MockRegionRecord[] = [
+  {
+    id: '11111111-1111-4111-8111-111111111111',
+    name: 'NCR',
+    code: 'NCR',
+    isActive: true,
+    createdAt: '2026-11-20T08:00:00.000Z',
+    updatedAt: '2026-11-20T08:00:00.000Z',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222222',
+    name: 'Mumbai',
+    code: 'MUM_01',
+    isActive: true,
+    createdAt: '2026-11-20T08:00:00.000Z',
+    updatedAt: '2026-11-20T08:00:00.000Z',
+  },
+  {
+    id: '33333333-3333-4333-8333-333333333333',
+    name: 'Bengaluru',
+    code: 'BLR_01',
+    isActive: true,
+    createdAt: '2026-11-20T08:00:00.000Z',
+    updatedAt: '2026-11-20T08:00:00.000Z',
+  },
+  {
+    id: '44444444-4444-4444-8444-444444444444',
+    name: 'Chennai',
+    code: 'MAA_01',
+    isActive: true,
+    createdAt: '2026-11-20T08:00:00.000Z',
+    updatedAt: '2026-11-20T08:00:00.000Z',
+  },
+  {
+    id: '55555555-5555-4555-8555-555555555555',
+    name: 'Hyderabad',
+    code: 'HYD_01',
+    isActive: true,
+    createdAt: '2026-11-20T08:00:00.000Z',
+    updatedAt: '2026-11-20T08:00:00.000Z',
+  },
+  {
+    id: '66666666-6666-4666-8666-666666666666',
+    name: 'Kolkata',
+    code: 'CCU_01',
+    isActive: true,
+    createdAt: '2026-11-20T08:00:00.000Z',
+    updatedAt: '2026-11-20T08:00:00.000Z',
+  },
+]
+
+let inMemoryRegions: MockRegionRecord[] = JSON.parse(JSON.stringify(INITIAL_REGIONS))
 let inMemoryLocations: OperatingLocation[] = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
 let inMemoryPointOfContact: PointOfContactConfig = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
 let inMemoryAdminProfile: AdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
@@ -247,6 +308,7 @@ export function resetTestDatabase(): void {
   inMemoryTrips = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
   inMemoryStatements = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
   inMemoryLocations = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
+  inMemoryRegions = JSON.parse(JSON.stringify(INITIAL_REGIONS))
   inMemoryPointOfContact = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
   inMemoryAdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
   inMemoryConcerns = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
@@ -375,7 +437,7 @@ export const handlers = [
   }),
 
 
-  http.get('/api/v1/admin/trips/concerns', ({ request }) => {
+  http.get('/api/v1/staff/trips/concerns', ({ request }) => {
     const url = new URL(request.url)
     const type = url.searchParams.get('type')
     const status = url.searchParams.get('status')
@@ -438,7 +500,7 @@ export const handlers = [
     })
   }),
 
-  http.patch('/api/v1/admin/trips/concerns/:id/approve', async ({ params, request }) => {
+  http.patch('/api/v1/staff/trips/concerns/:id/approve', async ({ params, request }) => {
     const { id } = params
     let body: { remark?: string } = {}
     try {
@@ -487,7 +549,7 @@ export const handlers = [
     })
   }),
 
-  http.patch('/api/v1/admin/trips/concerns/:id/reject', async ({ params, request }) => {
+  http.patch('/api/v1/staff/trips/concerns/:id/reject', async ({ params, request }) => {
     const { id } = params
     let body: { reason?: string } = {}
     try {
@@ -530,7 +592,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/trips/live/:id', ({ params }) => {
+  http.get('/api/v1/staff/trips/live/:id', ({ params }) => {
     const { id } = params
     const trip = REFERENCE_LIVE_TRIPS.find((t) => t.id === id)
     if (!trip) {
@@ -551,7 +613,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/trips/:id/close-without-otp', async ({ params, request }) => {
+  http.post('/api/v1/staff/trips/:id/close-without-otp', async ({ params, request }) => {
     const { id } = params
     const body = (await request.json().catch(() => ({}))) as { reason?: string; notes?: string }
 
@@ -590,7 +652,7 @@ export const handlers = [
 
 
   // --- ORDERS DESK ---
-  http.get('/api/v1/admin/orders/triage', ({ request }) => {
+  http.get('/api/v1/staff/orders/triage', ({ request }) => {
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
     const status = url.searchParams.get('status')?.trim() || ''
@@ -676,7 +738,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/orders', ({ request }) => {
+  http.get('/api/v1/staff/orders', ({ request }) => {
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
     const status = url.searchParams.get('status')?.trim() || ''
@@ -711,7 +773,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/orders/analytics', ({ request }) => {
+  http.get('/api/v1/staff/orders/analytics', ({ request }) => {
     const url = new URL(request.url)
     const timeframeParam = (url.searchParams.get('timeframe') || 'WEEK').toUpperCase() as OrderAnalyticsTimeframe
     const validTimeframes: OrderAnalyticsTimeframe[] = ['DAY', 'WEEK', 'MONTH', 'YEAR']
@@ -723,7 +785,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/orders/:id', ({ params }) => {
+  http.get('/api/v1/staff/orders/:id', ({ params }) => {
     const order = inMemoryOrders.find((o) => o.id === params.id || o.orderCode === params.id)
     if (!order) {
       return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
@@ -737,7 +799,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/orders', async ({ request }) => {
+  http.post('/api/v1/staff/orders', async ({ request }) => {
     const body = (await request.json()) as Partial<Order> & {
       fare?: number
       amount?: number
@@ -780,7 +842,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: { order: newOrder } }, { status: 201 })
   }),
 
-  http.post('/api/v1/admin/orders/:id/accept', async ({ params, request }) => {
+  http.post('/api/v1/staff/orders/:id/accept', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as {
       deliveryOtp?: string
       amount?: number
@@ -881,7 +943,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/orders/:id/reject', async ({ params, request }) => {
+  http.post('/api/v1/staff/orders/:id/reject', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { rejectionReason?: string; reason?: string }
     const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
     if (orderIndex === -1) {
@@ -903,7 +965,7 @@ export const handlers = [
     })
   }),
 
-  http.patch('/api/v1/admin/orders/:id/fare', async ({ params, request }) => {
+  http.patch('/api/v1/staff/orders/:id/fare', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { amount?: number; reason?: string; notes?: string }
     const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
     if (orderIndex === -1) {
@@ -926,7 +988,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/orders/:id/dispatch', async ({ params, request }) => {
+  http.post('/api/v1/staff/orders/:id/dispatch', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { driverId?: string }
     const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
     if (orderIndex === -1) {
@@ -1089,7 +1151,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/trips/live/:id', ({ params }) => {
+  http.get('/api/v1/staff/trips/live/:id', ({ params }) => {
     const { id } = params
     const trip = REFERENCE_LIVE_TRIPS.find((t) => t.id === id)
     if (!trip) {
@@ -1110,7 +1172,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/trips', ({ request }) => {
+  http.get('/api/v1/staff/trips', ({ request }) => {
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
     const status = url.searchParams.get('status')?.trim() || ''
@@ -1152,7 +1214,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/trips/:id', ({ params }) => {
+  http.get('/api/v1/staff/trips/:id', ({ params }) => {
     const trip = inMemoryTrips.find((t) => t.id === params.id)
     if (!trip) {
       return HttpResponse.json({ status: 'error', message: 'Trip not found' }, { status: 404 })
@@ -1160,7 +1222,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: { trip } })
   }),
 
-  http.post('/api/v1/admin/trips', async ({ request }) => {
+  http.post('/api/v1/staff/trips', async ({ request }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as Partial<Trip> & {
       driverSplitPercent: number
@@ -1218,7 +1280,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: { trip: newTrip } }, { status: 201 })
   }),
 
-  http.post('/api/v1/admin/trips/:id/assign', async ({ params, request }) => {
+  http.post('/api/v1/staff/trips/:id/assign', async ({ params, request }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as {
       driverId?: string
@@ -1243,7 +1305,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: { trip: inMemoryTrips[tripIndex] } })
   }),
 
-  http.post('/api/v1/admin/trips/:id/reassign', async ({ params, request }) => {
+  http.post('/api/v1/staff/trips/:id/reassign', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { newDriverId?: string; driverId?: string }
     const tripIndex = inMemoryTrips.findIndex((t) => t.id === params.id)
     if (tripIndex !== -1) {
@@ -1270,7 +1332,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/trips/:id/cancel', ({ params }) => {
+  http.post('/api/v1/staff/trips/:id/cancel', ({ params }) => {
     const tripIndex = inMemoryTrips.findIndex((t) => t.id === params.id)
     if (tripIndex === -1) {
       return HttpResponse.json({ status: 'error', message: 'Trip not found' }, { status: 404 })
@@ -1417,7 +1479,7 @@ export const handlers = [
   }),
 
   // --- DRIVER BY ID ---
-  http.get('/api/v1/admin/drivers/:id', ({ params }) => {
+  http.get('/api/v1/staff/drivers/:id', ({ params }) => {
     const { id } = params
     const driver =
       inMemoryRosterDrivers.find((d) => d.id === id) ||
@@ -1429,7 +1491,7 @@ export const handlers = [
   }),
 
   // --- DRIVER AVAILABILITY ---
-  http.get('/api/v1/admin/drivers/:id/availability', ({ params }) => {
+  http.get('/api/v1/staff/drivers/:id/availability', ({ params }) => {
     const { id } = params
     const driver =
       inMemoryRosterDrivers.find((d) => d.id === id) ||
@@ -1449,7 +1511,7 @@ export const handlers = [
   }),
 
   // --- ONBOARDING DOCUMENTS (DESK) ---
-  http.get('/api/v1/admin/driver-onboarding/:driverId/documents', ({ params }) => {
+  http.get('/api/v1/staff/driver-onboarding/:driverId/documents', ({ params }) => {
     const { driverId } = params
     const driver =
       inMemoryOnboardingDrivers.find((d) => d.id === driverId) ||
@@ -1529,7 +1591,7 @@ export const handlers = [
   }),
 
   // --- DRIVER BANK DETAILS (payout verificationStatus) ---
-  http.get('/api/v1/admin/drivers/:id/bank', ({ params }) => {
+  http.get('/api/v1/staff/drivers/:id/bank', ({ params }) => {
     const { id } = params
     const driver =
       inMemoryRosterDrivers.find((d) => d.id === id) ||
@@ -1561,7 +1623,7 @@ export const handlers = [
     })
   }),
 
-  http.patch('/api/v1/admin/drivers/:id/bank', async ({ params, request }) => {
+  http.patch('/api/v1/staff/drivers/:id/bank', async ({ params, request }) => {
     const { id } = params
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as {
@@ -1612,7 +1674,7 @@ export const handlers = [
   }),
 
   // --- SUBMIT BATCH REVIEW ---
-  http.post('/api/v1/admin/driver-onboarding/:driverId/submit', async ({ params, request }) => {
+  http.post('/api/v1/staff/driver-onboarding/:driverId/submit', async ({ params, request }) => {
     const { driverId } = params
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any
@@ -1709,7 +1771,7 @@ export const handlers = [
   }),
 
   // --- APPROVE DOCUMENT ---
-  http.post('/api/v1/admin/driver-onboarding/:driverId/documents/approve', async ({ params, request }) => {
+  http.post('/api/v1/staff/driver-onboarding/:driverId/documents/approve', async ({ params, request }) => {
     const { driverId } = params
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as { documentId?: string; documentType?: string; side?: string }
@@ -1730,7 +1792,7 @@ export const handlers = [
   }),
 
   // --- REJECT DOCUMENT ---
-  http.post('/api/v1/admin/driver-onboarding/:driverId/documents/reject', async ({ params, request }) => {
+  http.post('/api/v1/staff/driver-onboarding/:driverId/documents/reject', async ({ params, request }) => {
     const { driverId } = params
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as { documentId?: string; documentType?: string; side?: string; rejectionReason?: string }
@@ -1756,7 +1818,7 @@ export const handlers = [
   }),
 
   // --- ACTIVATE DRIVER ---
-  http.post('/api/v1/admin/driver-onboarding/:driverId/activate', ({ params }) => {
+  http.post('/api/v1/staff/driver-onboarding/:driverId/activate', ({ params }) => {
     const { driverId } = params
     const driverIndex = inMemoryOnboardingDrivers.findIndex((d) => d.id === driverId)
     if (driverIndex === -1) {
@@ -1773,7 +1835,7 @@ export const handlers = [
   }),
 
   // --- SUSPEND DRIVER ---
-  http.post('/api/v1/admin/drivers/:id/suspend', async ({ params, request }) => {
+  http.post('/api/v1/staff/drivers/:id/suspend', async ({ params, request }) => {
     const { id } = params
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as { reason?: string }
@@ -1793,7 +1855,7 @@ export const handlers = [
   }),
 
   // --- REACTIVATE DRIVER ---
-  http.post('/api/v1/admin/drivers/:id/reactivate', ({ params }) => {
+  http.post('/api/v1/staff/drivers/:id/reactivate', ({ params }) => {
     const { id } = params
     const driverIndex = inMemoryRosterDrivers.findIndex((d) => d.id === id)
     if (driverIndex === -1) {
@@ -2567,7 +2629,13 @@ export const handlers = [
 
   http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id`, async ({ params, request }) => {
     const { id } = params as { id: string }
-    const body = (await request.clone().json()) as UpdateCompanyPayload
+    type ExtendedUpdateCompanyPayload = UpdateCompanyPayload & {
+      companyName?: string
+      address?: string
+      contactPerson?: string
+      contactPhone?: string
+    }
+    const body = (await request.clone().json()) as ExtendedUpdateCompanyPayload
     const companyIndex = inMemoryCompanies.findIndex((c) => c.id === id)
 
     if (companyIndex === -1) {
@@ -2582,11 +2650,11 @@ export const handlers = [
     }
 
     const current = inMemoryCompanies[companyIndex]
-    const updatedName = (body as any).companyName !== undefined ? (body as any).companyName.trim() : (body.name !== undefined ? body.name.trim() : current.name)
+    const updatedName = body.companyName !== undefined ? body.companyName.trim() : (body.name !== undefined ? body.name.trim() : current.name)
     const updatedGstin = body.gstin !== undefined ? body.gstin.trim().toUpperCase() : current.gstin
-    const updatedAddress = (body as any).address !== undefined ? (body as any).address.trim() : (body.billingAddress !== undefined ? body.billingAddress.trim() : current.billingAddress)
-    const updatedContactPerson = (body as any).contactPerson !== undefined ? (body as any).contactPerson.trim() : (body.spocName !== undefined ? body.spocName.trim() : current.spoc.name)
-    const updatedContactPhone = (body as any).contactPhone !== undefined ? (body as any).contactPhone.trim() : (body.spocPhone !== undefined ? body.spocPhone.trim() : current.spoc.phone)
+    const updatedAddress = body.address !== undefined ? body.address.trim() : (body.billingAddress !== undefined ? body.billingAddress.trim() : current.billingAddress)
+    const updatedContactPerson = body.contactPerson !== undefined ? body.contactPerson.trim() : (body.spocName !== undefined ? body.spocName.trim() : current.spoc.name)
+    const updatedContactPhone = body.contactPhone !== undefined ? body.contactPhone.trim() : (body.spocPhone !== undefined ? body.spocPhone.trim() : current.spoc.phone)
     const updatedNotes = body.notes !== undefined ? (body.notes ? body.notes.trim() : undefined) : current.notes
 
     const legalChanged =
@@ -2829,7 +2897,7 @@ export const handlers = [
     })
   }),
   // --- STATEMENTS & INVOICES DESK ---
-  http.get('/api/v1/admin/statements', ({ request }) => {
+  http.get('/api/v1/staff/statements', ({ request }) => {
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
     const status = url.searchParams.get('status')?.trim() || ''
@@ -2887,7 +2955,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/:id/line-items', ({ params }) => {
+  http.get('/api/v1/staff/statements/:id/line-items', ({ params }) => {
     const stmt = inMemoryStatements.find((s) => s.id === params.id)
     const lineItems = stmt?.lineItems || []
     return HttpResponse.json({
@@ -2899,7 +2967,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/export', ({ request }) => {
+  http.get('/api/v1/staff/statements/export', ({ request }) => {
     const url = new URL(request.url)
     const format = url.searchParams.get('format') || 'csv'
     if (format === 'excel' || format === 'xlsx') {
@@ -2918,7 +2986,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/:id/export/pdf', ({ params }) => {
+  http.get('/api/v1/staff/statements/:id/export/pdf', ({ params }) => {
     const stmt = inMemoryStatements.find((s) => s.id === params.id)
     if (!stmt) {
       return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
@@ -2931,7 +2999,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/:id/export/csv', ({ params }) => {
+  http.get('/api/v1/staff/statements/:id/export/csv', ({ params }) => {
     const stmt = inMemoryStatements.find((s) => s.id === params.id)
     if (!stmt) {
       return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
@@ -2944,7 +3012,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/:id/export/excel', ({ params }) => {
+  http.get('/api/v1/staff/statements/:id/export/excel', ({ params }) => {
     const stmt = inMemoryStatements.find((s) => s.id === params.id)
     if (!stmt) {
       return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
@@ -2957,7 +3025,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/:id/export', ({ params, request }) => {
+  http.get('/api/v1/staff/statements/:id/export', ({ params, request }) => {
     const stmt = inMemoryStatements.find((s) => s.id === params.id)
     if (!stmt) {
       return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
@@ -2979,7 +3047,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/:id', ({ params }) => {
+  http.get('/api/v1/staff/statements/:id', ({ params }) => {
     const stmt = inMemoryStatements.find((s) => s.id === params.id)
     if (!stmt) {
       return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
@@ -2987,7 +3055,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: stmt })
   }),
 
-  http.post('/api/v1/admin/statements/generate', async ({ request }) => {
+  http.post('/api/v1/staff/statements/generate', async ({ request }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as { companyId: string; month: string; notes?: string }
     const duplicate = inMemoryStatements.find(
@@ -3033,7 +3101,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: newStatement }, { status: 201 })
   }),
 
-  http.post('/api/v1/admin/statements/:id/sign-off', async ({ params, request }) => {
+  http.post('/api/v1/staff/statements/:id/sign-off', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { notes?: string }
     const stmtIndex = inMemoryStatements.findIndex((s) => s.id === params.id)
     if (stmtIndex === -1) {
@@ -3050,7 +3118,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })
   }),
 
-  http.post('/api/v1/admin/statements/:id/verify', async ({ params, request }) => {
+  http.post('/api/v1/staff/statements/:id/verify', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { action?: string; notes?: string }
     const stmtIndex = inMemoryStatements.findIndex((s) => s.id === params.id)
     if (stmtIndex === -1) {
@@ -3087,7 +3155,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })
   }),
 
-  http.post('/api/v1/admin/statements/:id/publish', async ({ params, request }) => {
+  http.post('/api/v1/staff/statements/:id/publish', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { notes?: string }
     const stmtIndex = inMemoryStatements.findIndex((s) => s.id === params.id)
     if (stmtIndex === -1) {
@@ -3102,7 +3170,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })
   }),
 
-  http.post('/api/v1/admin/statements/:id/settle-bank-payment', async ({ params, request }) => {
+  http.post('/api/v1/staff/statements/:id/settle-bank-payment', async ({ params, request }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json().catch(() => ({}))) as any as {
       utrNumber: string
@@ -3131,19 +3199,19 @@ export const handlers = [
   }),
 
   // --- OPERATIONAL REPORTS DESK ---
-  http.get('/api/v1/admin/reports/trips-summary', () => {
+  http.get('/api/v1/staff/reports/trips-summary', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_TRIPS_SUMMARY })
   }),
-  http.get('/api/v1/admin/reports/fleet-kpis', () => {
+  http.get('/api/v1/staff/reports/fleet-kpis', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_TRIPS_SUMMARY })
   }),
-  http.get('/api/v1/admin/reports/orders-summary', () => {
+  http.get('/api/v1/staff/reports/orders-summary', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_ORDERS_SUMMARY })
   }),
-  http.get('/api/v1/admin/reports/order-channels', () => {
+  http.get('/api/v1/staff/reports/order-channels', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_ORDERS_SUMMARY })
   }),
-  http.get('/api/v1/admin/reports/billing-issues', ({ request }) => {
+  http.get('/api/v1/staff/reports/billing-issues', ({ request }) => {
     const url = new URL(request.url)
     const issueType = url.searchParams.get('issueType')
     let items = [...REFERENCE_BILLING_ISSUES.items]
@@ -3159,10 +3227,10 @@ export const handlers = [
       },
     })
   }),
-  http.get('/api/v1/admin/reports/billing-discrepancies', () => {
+  http.get('/api/v1/staff/reports/billing-discrepancies', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_BILLING_ISSUES })
   }),
-  http.get('/api/v1/admin/reports/driver-delays', ({ request }) => {
+  http.get('/api/v1/staff/reports/driver-delays', ({ request }) => {
     const url = new URL(request.url)
     const severity = url.searchParams.get('severity')
     let items = [...REFERENCE_DRIVER_DELAYS.items]
@@ -3178,13 +3246,13 @@ export const handlers = [
       },
     })
   }),
-  http.get('/api/v1/admin/reports/client-performance', () => {
+  http.get('/api/v1/staff/reports/client-performance', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_CLIENT_PERFORMANCE })
   }),
-  http.get('/api/v1/admin/reports/client-volumes', () => {
+  http.get('/api/v1/staff/reports/client-volumes', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_CLIENT_PERFORMANCE })
   }),
-  http.get('/api/v1/admin/reports/driver-payouts', ({ request }) => {
+  http.get('/api/v1/staff/reports/driver-payouts', ({ request }) => {
     const url = new URL(request.url)
     const payoutStatus = url.searchParams.get('payoutStatus')
     let items = [...REFERENCE_DRIVER_PAYOUTS.items]
@@ -3259,7 +3327,7 @@ export const handlers = [
     )
   }),
 
-  http.patch('/api/v1/admin/profile/zones/:zoneId/status', async ({ params, request }) => {
+  http.patch('/api/v1/staff/profile/zones/:zoneId/status', async ({ params, request }) => {
     const { zoneId } = params as { zoneId: string }
     const body = (await request.json()) as UpdateZoneStatusPayload
     const zoneIndex = inMemoryAdminProfile.zones.findIndex((z) => z.id === zoneId)
@@ -3449,7 +3517,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/reports/driver-work-activity', ({ request }) => {
+  http.get('/api/v1/staff/reports/driver-work-activity', ({ request }) => {
     const url = new URL(request.url)
     const vehicleType = url.searchParams.get('vehicleType')?.toLowerCase()
     let items = REFERENCE_DRIVER_WORK_ACTIVITY.items
@@ -3466,7 +3534,7 @@ export const handlers = [
   }),
 
   // Monthly Driver Payouts
-  http.get('/api/v1/admin/drivers/payouts/monthly', ({ request }) => {
+  http.get('/api/v1/staff/drivers/payouts/monthly', ({ request }) => {
     const url = new URL(request.url)
     const month = url.searchParams.get('month') || '2026-10'
     const search = url.searchParams.get('search')?.toLowerCase()
@@ -3562,7 +3630,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/drivers/payouts/monthly/:driverId', ({ params, request }) => {
+  http.get('/api/v1/staff/drivers/payouts/monthly/:driverId', ({ params, request }) => {
     const url = new URL(request.url)
     const month = url.searchParams.get('month') || '2026-10'
     const driverId = params.driverId as string
@@ -3633,7 +3701,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/drivers/payouts/monthly/:driverId/settle', async ({ params, request }) => {
+  http.post('/api/v1/staff/drivers/payouts/monthly/:driverId/settle', async ({ params, request }) => {
     const body = (await request.json()) as { month: string }
     return HttpResponse.json({
       status: 'success',
@@ -3651,7 +3719,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/drivers/payouts/monthly/:driverId/hold', async ({ params, request }) => {
+  http.post('/api/v1/staff/drivers/payouts/monthly/:driverId/hold', async ({ params, request }) => {
     const body = (await request.json()) as { month: string; reason?: string }
     return HttpResponse.json({
       status: 'success',
@@ -3667,6 +3735,316 @@ export const handlers = [
           reason: body.reason,
         },
       },
+    })
+  }),
+
+  // Platform Staff - Regions Management API (docs/api/platform/regions.md & roles-and-rbac.md)
+  http.get('/api/v1/staff/regions', ({ request }) => {
+    const url = new URL(request.url)
+    const search = url.searchParams.get('search')?.toLowerCase()
+    const isActiveParam = url.searchParams.get('isActive')
+    const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10))
+    const limit = Math.max(1, parseInt(url.searchParams.get('limit') || '20', 10))
+
+    let filtered = [...inMemoryRegions]
+    if (search) {
+      filtered = filtered.filter(
+        (r) => r.name.toLowerCase().includes(search) || r.code.toLowerCase().includes(search)
+      )
+    }
+    if (isActiveParam !== null && isActiveParam !== undefined) {
+      const boolVal = isActiveParam === 'true'
+      filtered = filtered.filter((r) => r.isActive === boolVal)
+    }
+
+    const start = (page - 1) * limit
+    const items = filtered.slice(start, start + limit)
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Regions retrieved successfully.',
+      data: {
+        items,
+        page,
+        limit,
+        total: filtered.length,
+      },
+    })
+  }),
+
+  // Backward compatibility alias for /api/v1/admin/regions
+  http.get('/api/v1/staff/regions', ({ request }) => {
+    const url = new URL(request.url)
+    const search = url.searchParams.get('search')?.toLowerCase()
+    const isActiveParam = url.searchParams.get('isActive')
+    const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10))
+    const limit = Math.max(1, parseInt(url.searchParams.get('limit') || '20', 10))
+
+    let filtered = [...inMemoryRegions]
+    if (search) {
+      filtered = filtered.filter(
+        (r) => r.name.toLowerCase().includes(search) || r.code.toLowerCase().includes(search)
+      )
+    }
+    if (isActiveParam !== null && isActiveParam !== undefined) {
+      const boolVal = isActiveParam === 'true'
+      filtered = filtered.filter((r) => r.isActive === boolVal)
+    }
+
+    const start = (page - 1) * limit
+    const items = filtered.slice(start, start + limit)
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Regions retrieved successfully.',
+      data: {
+        items,
+        page,
+        limit,
+        total: filtered.length,
+      },
+    })
+  }),
+
+  http.get('/api/v1/staff/regions/:id', ({ params }) => {
+    const region = inMemoryRegions.find((r) => r.id === params.id)
+    if (!region) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Region not found' },
+        },
+        { status: 404 }
+      )
+    }
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Region retrieved successfully.',
+      data: region,
+    })
+  }),
+
+  http.get('/api/v1/staff/regions/:id', ({ params }) => {
+    const region = inMemoryRegions.find((r) => r.id === params.id)
+    if (!region) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Region not found' },
+        },
+        { status: 404 }
+      )
+    }
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Region retrieved successfully.',
+      data: region,
+    })
+  }),
+
+  http.post('/api/v1/staff/regions', async ({ request }) => {
+    const body = (await request.json()) as { name?: string; code?: string; isActive?: boolean }
+    const name = body.name?.trim() || ''
+    const code = body.code?.trim().toUpperCase() || ''
+
+    if (inMemoryRegions.some((r) => r.name.toLowerCase() === name.toLowerCase())) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 409,
+          error: { code: 'DUPLICATE_ENTITY', message: `Region with name '${name}' already exists` },
+        },
+        { status: 409 }
+      )
+    }
+
+    if (inMemoryRegions.some((r) => r.code.toLowerCase() === code.toLowerCase())) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 409,
+          error: { code: 'DUPLICATE_ENTITY', message: `Region with code '${code}' already exists` },
+        },
+        { status: 409 }
+      )
+    }
+
+    const newRegion: MockRegionRecord = {
+      id: `reg-${Date.now()}`,
+      name,
+      code,
+      isActive: body.isActive ?? true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryRegions.unshift(newRegion)
+
+    return HttpResponse.json(
+      {
+        success: true,
+        statusCode: 201,
+        message: 'Region created successfully.',
+        data: newRegion,
+      },
+      { status: 201 }
+    )
+  }),
+
+  http.post('/api/v1/staff/regions', async ({ request }) => {
+    const body = (await request.json()) as { name?: string; code?: string; isActive?: boolean }
+    const name = body.name?.trim() || ''
+    const code = body.code?.trim().toUpperCase() || ''
+
+    if (inMemoryRegions.some((r) => r.name.toLowerCase() === name.toLowerCase())) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 409,
+          error: { code: 'DUPLICATE_ENTITY', message: `Region with name '${name}' already exists` },
+        },
+        { status: 409 }
+      )
+    }
+
+    if (inMemoryRegions.some((r) => r.code.toLowerCase() === code.toLowerCase())) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 409,
+          error: { code: 'DUPLICATE_ENTITY', message: `Region with code '${code}' already exists` },
+        },
+        { status: 409 }
+      )
+    }
+
+    const newRegion: MockRegionRecord = {
+      id: `reg-${Date.now()}`,
+      name,
+      code,
+      isActive: body.isActive ?? true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryRegions.unshift(newRegion)
+
+    return HttpResponse.json(
+      {
+        success: true,
+        statusCode: 201,
+        message: 'Region created successfully.',
+        data: newRegion,
+      },
+      { status: 201 }
+    )
+  }),
+
+  http.patch('/api/v1/staff/regions/:id', async ({ params, request }) => {
+    const region = inMemoryRegions.find((r) => r.id === params.id)
+    if (!region) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Region not found' },
+        },
+        { status: 404 }
+      )
+    }
+    const body = (await request.json()) as { name?: string; code?: string; isActive?: boolean }
+    if (body.name !== undefined) region.name = body.name.trim()
+    if (body.code !== undefined) region.code = body.code.trim().toUpperCase()
+    if (body.isActive !== undefined) region.isActive = body.isActive
+    region.updatedAt = new Date().toISOString()
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Region updated successfully.',
+      data: region,
+    })
+  }),
+
+  http.patch('/api/v1/staff/regions/:id', async ({ params, request }) => {
+    const region = inMemoryRegions.find((r) => r.id === params.id)
+    if (!region) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Region not found' },
+        },
+        { status: 404 }
+      )
+    }
+    const body = (await request.json()) as { name?: string; code?: string; isActive?: boolean }
+    if (body.name !== undefined) region.name = body.name.trim()
+    if (body.code !== undefined) region.code = body.code.trim().toUpperCase()
+    if (body.isActive !== undefined) region.isActive = body.isActive
+    region.updatedAt = new Date().toISOString()
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Region updated successfully.',
+      data: region,
+    })
+  }),
+
+  http.put('/api/v1/staff/regions/:id', async ({ params, request }) => {
+    const region = inMemoryRegions.find((r) => r.id === params.id)
+    if (!region) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Region not found' },
+        },
+        { status: 404 }
+      )
+    }
+    const body = (await request.json()) as { name?: string; code?: string; isActive?: boolean }
+    if (body.name !== undefined) region.name = body.name.trim()
+    if (body.code !== undefined) region.code = body.code.trim().toUpperCase()
+    if (body.isActive !== undefined) region.isActive = body.isActive
+    region.updatedAt = new Date().toISOString()
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Region updated successfully.',
+      data: region,
+    })
+  }),
+
+  http.put('/api/v1/staff/regions/:id', async ({ params, request }) => {
+    const region = inMemoryRegions.find((r) => r.id === params.id)
+    if (!region) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Region not found' },
+        },
+        { status: 404 }
+      )
+    }
+    const body = (await request.json()) as { name?: string; code?: string; isActive?: boolean }
+    if (body.name !== undefined) region.name = body.name.trim()
+    if (body.code !== undefined) region.code = body.code.trim().toUpperCase()
+    if (body.isActive !== undefined) region.isActive = body.isActive
+    region.updatedAt = new Date().toISOString()
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Region updated successfully.',
+      data: region,
     })
   }),
 ]

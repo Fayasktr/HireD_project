@@ -1,5 +1,7 @@
+import { useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { orderApi } from '@/Features/Orders/Api/OrderApi'
+import { useActiveRegions } from '@/Hooks/UseActiveRegions'
 import type {
   OrderListParams,
   CreateManualOrderInput,
@@ -27,9 +29,16 @@ export const ORDER_QUERY_KEYS = {
 }
 
 export function useOrders(params?: OrderListParams) {
+  const { regionQueryParam } = useActiveRegions()
+
+  const effectiveParams = useMemo(() => ({
+    ...params,
+    regions: params?.regions || (regionQueryParam ? regionQueryParam : undefined),
+  }), [params, regionQueryParam])
+
   return useQuery({
-    queryKey: ORDER_QUERY_KEYS.list(params),
-    queryFn: () => orderApi.getOrders(params),
+    queryKey: ORDER_QUERY_KEYS.list(effectiveParams),
+    queryFn: () => orderApi.getOrders(effectiveParams),
     placeholderData: (previousData) => previousData,
     staleTime: Infinity,
     refetchOnWindowFocus: false,

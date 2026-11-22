@@ -30,6 +30,8 @@ export interface DriverDirectoryQueryDto {
   vehicleType?: string;
   zone?: string;
   search?: string;
+  regionId?: string;
+  regionIds?: string[];
   sortBy: DriverDirectorySortBy;
   sortOrder: DriverDirectorySortOrder;
   onboardingQueue?: boolean;
@@ -37,7 +39,7 @@ export interface DriverDirectoryQueryDto {
 
 export type OnboardingDirectoryQueryDto = Pick<
   DriverDirectoryQueryDto,
-  'page' | 'limit' | 'status' | 'search' | 'zone'
+  'page' | 'limit' | 'status' | 'search' | 'zone' | 'regionId' | 'regionIds'
 >;
 
 export interface DriverDocumentItemDto {

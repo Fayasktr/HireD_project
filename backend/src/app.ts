@@ -37,6 +37,10 @@ import { createAdminRecoveryModule, AdminRecoveryModule } from './modules/admin-
 import { createSuperAdminManagementModule, SuperAdminManagementModule } from './modules/super-admin-management/index.js';
 import { createRegionsModule, RegionsModule } from './modules/regions/index.js';
 import { createNotificationModule, NotificationModule } from './modules/notifications/index.js';
+import { createApprovalsModule } from './modules/admin-approvals/index.js';
+import { createPriceChartsModule } from './modules/admin-price-charts/index.js';
+import { createTripOdometerModule } from './modules/trip-odometer/index.js';
+import { createB2CTripsModule } from './modules/b2c-trips/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -150,9 +154,17 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     customModules.customCompanyDashboardModule?.analyticsRouter ?? createCompanyDashboardModule().analyticsRouter
   );
 
-  app.use('/api/v1/driver', createDriverAvailabilityModule().router);
+  const driverAvailabilityModule = createDriverAvailabilityModule();
+  app.use('/api/v1/driver', driverAvailabilityModule.router);
+  app.use('/api/v1/staff/driver-leave-requests', driverAvailabilityModule.staffLeaveRouter);
+  app.use('/api/v1/admin/driver-leave-requests', driverAvailabilityModule.staffLeaveRouter);
   app.use('/api/v1/driver', createDriverOnlineStatusModule().router);
   app.use('/api/v1', supportContactsModule.publicRouter);
+  const tripOdometerModule = createTripOdometerModule(prismaService.client);
+  app.use('/api/v1/driver/trips', tripOdometerModule.driverRouter);
+  app.use('/api/v1/staff/odometer', tripOdometerModule.staffRouter);
+  app.use('/api/v1/admin/odometer', tripOdometerModule.staffRouter);
+
   const driverTripsModule = createDriverTripsModule();
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/drivers/me/trips', driverTripsModule.historyRouter);
@@ -191,6 +203,20 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/regions', regionsModule.publicRouter);
   app.use('/api/v1/staff/regions', regionsModule.router);
   app.use('/api/v1/staff/support-contact', supportContactsModule.adminRouter);
+
+  const approvalsModule = createApprovalsModule(prismaService.client);
+  app.use('/api/v1/staff/approvals', approvalsModule.router);
+  app.use('/api/v1/admin/approvals', approvalsModule.router);
+
+  const priceChartsModule = createPriceChartsModule(prismaService.client, approvalsModule.service);
+  app.use('/api/v1/staff/price-charts', priceChartsModule.staffRouter);
+  app.use('/api/v1/admin/price-charts', priceChartsModule.staffRouter);
+  app.use('/api/v1/company/price-chart', priceChartsModule.companyRouter);
+
+  const b2cTripsModule = createB2CTripsModule(prismaService.client);
+  app.use('/api/v1/staff/b2c', b2cTripsModule.staffRouter);
+  app.use('/api/v1/admin/b2c', b2cTripsModule.staffRouter);
+  app.use('/api/v1/track', b2cTripsModule.trackingRouter);
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)
   app.get('/health', async (_req: Request, res: Response) => {

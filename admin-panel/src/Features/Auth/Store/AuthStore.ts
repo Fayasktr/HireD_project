@@ -77,6 +77,9 @@ export function extractMinimalAdmin(admin: AuthAdmin | null | undefined): AuthAd
     name: String(admin.name || ''),
     role: admin.role,
     isSuperAdmin: Boolean(admin.isSuperAdmin),
+    regions: admin.regions,
+    regionIds: admin.regionIds,
+    canViewPrices: Boolean(admin.canViewPrices),
   }
 }
 

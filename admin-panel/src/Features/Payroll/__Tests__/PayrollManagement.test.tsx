@@ -139,7 +139,7 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
         }
         return HttpResponse.json({ status: 'success', data: items })
       }),
-      http.post('/api/v1/admin/payroll/expenses/:id/review', async ({ params, request }) => {
+      http.post('/api/v1/staff/payroll/expenses/:id/review', async ({ params, request }) => {
         const body = (await request.json()) as ReviewExpensePayload
         const exp = REFERENCE_PENDING_EXPENSES.find((e) => e.id === params.id) || REFERENCE_PENDING_EXPENSES[0]
         return HttpResponse.json({
@@ -152,7 +152,7 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
           },
         })
       }),
-      http.post('/api/v1/admin/orders/:id/freeze-payroll', async ({ params }) => {
+      http.post('/api/v1/staff/orders/:id/freeze-payroll', async ({ params }) => {
         return HttpResponse.json({
           status: 'success',
           data: {
@@ -166,7 +166,7 @@ describe('Commercial Payroll & Driver Settlement Desk (PRD A-11 / Epic 15 / ADM-
           },
         })
       }),
-      http.post('/api/v1/admin/orders/:id/split-payout', async ({ params, request }) => {
+      http.post('/api/v1/staff/orders/:id/split-payout', async ({ params, request }) => {
         const body = (await request.json()) as MultiDriverSplitPayload
         return HttpResponse.json({
           status: 'success',

@@ -451,13 +451,13 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     })
   })
 
-  it('requests /api/v1/admin/trips with limit=25 when status=ALL', async () => {
+  it('requests /api/v1/staff/trips with limit=25 when status=ALL', async () => {
     let capturedUrl: string | null = null
     const { server } = await import('@/Test/Setup')
     const { http, HttpResponse } = await import('msw')
 
     server.use(
-      http.get('/api/v1/admin/trips', ({ request }) => {
+      http.get('/api/v1/staff/trips', ({ request }) => {
         capturedUrl = request.url
         return HttpResponse.json({
           status: 'success',

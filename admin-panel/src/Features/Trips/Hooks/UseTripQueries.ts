@@ -1,12 +1,20 @@
+import { useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { tripsApi } from '../Api/TripsApi'
+import { useActiveRegions } from '@/Hooks/UseActiveRegions'
 import type { TripStatus, CreateTripInput } from '../Types'
 
 export const TRIP_QUERY_KEYS = {
   all: ['trips'] as const,
   lists: () => [...TRIP_QUERY_KEYS.all, 'list'] as const,
-  list: (params?: { search?: string; status?: TripStatus; page?: number; limit?: number }) =>
-    [...TRIP_QUERY_KEYS.lists(), params] as const,
+  list: (params?: {
+    search?: string
+    status?: TripStatus
+    page?: number
+    limit?: number
+    region?: string
+    regions?: string
+  }) => [...TRIP_QUERY_KEYS.lists(), params] as const,
   summary: () => [...TRIP_QUERY_KEYS.all, 'summary'] as const,
   detail: (id: string) => [...TRIP_QUERY_KEYS.all, 'detail', id] as const,
 }
@@ -16,10 +24,19 @@ export function useTripsList(params?: {
   status?: TripStatus
   page?: number
   limit?: number
+  region?: string
+  regions?: string
 }) {
+  const { regionQueryParam } = useActiveRegions()
+
+  const effectiveParams = useMemo(() => ({
+    ...params,
+    regions: params?.regions || (regionQueryParam ? regionQueryParam : undefined),
+  }), [params, regionQueryParam])
+
   return useQuery({
-    queryKey: TRIP_QUERY_KEYS.list(params),
-    queryFn: () => tripsApi.getTrips(params),
+    queryKey: TRIP_QUERY_KEYS.list(effectiveParams),
+    queryFn: () => tripsApi.getTrips(effectiveParams),
   })
 }
 

@@ -160,6 +160,8 @@ export interface DriverListParams {
   zone?: string
   sort?: string
   availableDate?: string
+  region?: string
+  regions?: string
 }
 
 export interface DriverListResponse {

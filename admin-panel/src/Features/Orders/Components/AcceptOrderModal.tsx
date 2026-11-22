@@ -8,6 +8,7 @@ import { useAcceptOrder, useSuggestedDrivers } from '@/Features/Orders/Hooks/Use
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
 import { CheckCircle2, ShieldCheck, UserCheck } from 'lucide-react'
+import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import type { Order } from '@/Features/Orders/Types'
 
 interface AcceptOrderModalProps {
@@ -24,6 +25,7 @@ interface AcceptOrderFormProps {
 }
 
 const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuccess }) => {
+  const { canViewPrices } = usePriceVisibility()
   const initialAmount = (order.amount ?? order.fare) ? String(order.amount ?? order.fare) : ''
   const [amount, setAmount] = useState<string>(initialAmount)
   const [selectedDriverId, setSelectedDriverId] = useState<string>('')
@@ -46,6 +48,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
   )
 
   const validateAmount = (value: string): string | null => {
+    if (!canViewPrices) return null
     const trimmed = value.trim()
     if (!trimmed) {
       return 'Amount is required'
@@ -61,15 +64,19 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
     e.preventDefault()
     setErrorMessage(null)
 
-    const validationError = validateAmount(amount)
-    if (validationError) {
-      setAmountError(validationError)
-      toast.warning(validationError)
-      return
+    if (canViewPrices) {
+      const validationError = validateAmount(amount)
+      if (validationError) {
+        setAmountError(validationError)
+        toast.warning(validationError)
+        return
+      }
     }
 
     setAmountError(null)
-    const numericAmount = Number(amount.trim())
+    const numericAmount = canViewPrices
+      ? Number(amount.trim())
+      : (order.amount ?? order.fare ?? 0)
 
     try {
       await acceptMutation.mutateAsync({
@@ -120,24 +127,35 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
 
       {/* Approved Fare Amount */}
       <div>
-        <Input
-          id="amount"
-          name="amount"
-          label="Approved Fare Amount (₹) *"
-          type="number"
-          min="0.01"
-          step="any"
-          value={amount}
-          onChange={(e) => {
-            setAmount(e.target.value)
-            if (amountError) setAmountError(null)
-          }}
-          leftIcon={<span className="text-gray-500 font-bold text-sm">₹</span>}
-          placeholder="Enter trip amount"
-          error={amountError || undefined}
-          required
-          autoFocus
-        />
+        {!canViewPrices ? (
+          <div className="p-3 bg-gray-50 border border-border rounded-xl">
+            <span className="text-[11px] font-semibold text-text-muted uppercase block">
+              Agreed Fare Amount
+            </span>
+            <span className="text-xs text-text-muted font-mono mt-1 block">
+              ₹•••••• (Corporate Price Chart pre-applied — masked for Operations Executive)
+            </span>
+          </div>
+        ) : (
+          <Input
+            id="amount"
+            name="amount"
+            label="Approved Fare Amount (₹) *"
+            type="number"
+            min="0.01"
+            step="any"
+            value={amount}
+            onChange={(e) => {
+              setAmount(e.target.value)
+              if (amountError) setAmountError(null)
+            }}
+            leftIcon={<span className="text-gray-500 font-bold text-sm">₹</span>}
+            placeholder="Enter trip amount"
+            error={amountError || undefined}
+            required
+            autoFocus
+          />
+        )}
       </div>
 
       {/* Driver Allocation Dropdown (Real Drivers from api/v1/admin/drivers) */}

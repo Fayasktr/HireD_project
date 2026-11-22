@@ -1,9 +1,16 @@
+import type { AdminRole } from './Utils/Permissions'
+
+export type { AdminRole }
+
 export interface AuthAdmin {
   id: string
   email: string
   name: string
   isSuperAdmin: boolean
-  role?: string
+  role?: AdminRole | string
+  regions?: string[]
+  regionIds?: string[]
+  canViewPrices?: boolean
 }
 
 export interface LoginPayload {

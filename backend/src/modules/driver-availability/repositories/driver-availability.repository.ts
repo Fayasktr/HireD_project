@@ -57,4 +57,114 @@ export class PrismaDriverAvailabilityRepository implements IDriverAvailabilityRe
   async removeUnavailableDate(driverId: string, date: AvailabilityDate): Promise<void> {
     await this.db.driverAvailability.deleteMany({ where: { driverId, unavailableDate: toDate(date) } });
   }
+
+  async addUnavailableDate(driverId: string, date: AvailabilityDate): Promise<void> {
+    await this.db.driverAvailability.upsert({
+      where: {
+        driverId_unavailableDate: {
+          driverId,
+          unavailableDate: toDate(date),
+        },
+      },
+      update: {},
+      create: {
+        driverId,
+        unavailableDate: toDate(date),
+      },
+    });
+  }
+
+  async createLeaveRequest(input: {
+    driverId: string;
+    date: Date;
+    reason?: string;
+    slaExpiresAt: Date;
+  }) {
+    return this.db.driverLeaveRequest.create({
+      data: {
+        driverId: input.driverId,
+        date: input.date,
+        reason: input.reason,
+        status: 'PENDING',
+        slaExpiresAt: input.slaExpiresAt,
+      },
+    });
+  }
+
+  async findPendingLeaveRequest(driverId: string, date: Date) {
+    return this.db.driverLeaveRequest.findFirst({
+      where: {
+        driverId,
+        date,
+        status: 'PENDING',
+      },
+    });
+  }
+
+  async deletePendingLeaveRequest(driverId: string, date: Date): Promise<void> {
+    await this.db.driverLeaveRequest.deleteMany({
+      where: {
+        driverId,
+        date,
+        status: 'PENDING',
+      },
+    });
+  }
+
+  async findLeaveRequestById(id: string) {
+    return this.db.driverLeaveRequest.findUnique({
+      where: { id },
+      include: {
+        driver: { select: { driverCode: true } },
+      },
+    });
+  }
+
+  async findAndCountLeaveRequests(query: {
+    page: number;
+    limit: number;
+    status?: any;
+    driverId?: string;
+    date?: string;
+  }) {
+    const where: any = {};
+    if (query.status) where.status = query.status;
+    if (query.driverId) where.driverId = query.driverId;
+    if (query.date) where.date = toDate(query.date);
+
+    const [items, total] = await this.db.$transaction([
+      this.db.driverLeaveRequest.findMany({
+        where,
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          driver: { select: { driverCode: true } },
+        },
+      }),
+      this.db.driverLeaveRequest.count({ where }),
+    ]);
+
+    return { items, total };
+  }
+
+  async decideLeaveRequest(
+    id: string,
+    reviewedById: string,
+    status: any,
+    rejectionReason?: string
+  ) {
+    return this.db.driverLeaveRequest.update({
+      where: { id },
+      data: {
+        status,
+        reviewedById,
+        rejectionReason: status === 'REJECTED' ? rejectionReason : null,
+        reviewedAt: new Date(),
+      },
+      include: {
+        driver: { select: { driverCode: true } },
+      },
+    });
+  }
 }

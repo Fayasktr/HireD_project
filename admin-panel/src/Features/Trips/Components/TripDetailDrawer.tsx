@@ -6,7 +6,8 @@ import {
   IndianRupee,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
-import { formatPhoneNumber } from '@/Components/Ui/PhoneInput'
+import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
+import { formatPhoneNumber } from '@/Components/Ui'
 import type { Trip } from '../Types'
 
 interface TripDetailDrawerProps {
@@ -169,13 +170,15 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center text-xs">
               <div className="p-3 bg-gray-50 rounded-xl border border-border">
                 <span className="text-[10px] font-semibold text-text-muted uppercase">Agreed Fare</span>
-                <p className="text-lg font-bold text-text mt-0.5">₹{trip.tripAmount.toLocaleString('en-IN')}</p>
+                <p className="text-lg font-bold text-text mt-0.5">
+                  <MaskedAmount amount={trip.tripAmount} showLockIcon />
+                </p>
               </div>
 
               <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
                 <span className="text-[10px] font-semibold text-emerald-800 uppercase">Driver Payout</span>
                 <p className="text-lg font-bold text-emerald-700 mt-0.5">
-                  ₹{trip.driverShareAmount.toLocaleString('en-IN')}
+                  <MaskedAmount amount={trip.driverShareAmount} />
                 </p>
                 <span className="text-[10px] text-emerald-600 font-mono">({trip.driverSplitPercent}%)</span>
               </div>
@@ -183,7 +186,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
               <div className="p-3 bg-purple-50 rounded-xl border border-purple-200">
                 <span className="text-[10px] font-semibold text-primary uppercase">Platform Share</span>
                 <p className="text-lg font-bold text-primary mt-0.5">
-                  ₹{trip.companyShareAmount.toLocaleString('en-IN')}
+                  <MaskedAmount amount={trip.companyShareAmount} />
                 </p>
                 <span className="text-[10px] text-purple-600 font-mono">({100 - trip.driverSplitPercent}%)</span>
               </div>

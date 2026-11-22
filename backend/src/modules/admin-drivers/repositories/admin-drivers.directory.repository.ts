@@ -75,6 +75,12 @@ export class AdminDriversDirectoryRepository {
       where.zone = { equals: zone, mode: 'insensitive' };
     }
 
+    if (query.regionId) {
+      where.regionId = query.regionId;
+    } else if (query.regionIds && query.regionIds.length > 0) {
+      where.regionId = { in: query.regionIds };
+    }
+
     if (search && search.trim().length > 0) {
       const term = search.trim();
       where.OR = [

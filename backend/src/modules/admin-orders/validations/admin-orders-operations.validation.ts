@@ -26,6 +26,7 @@ export const dispatchAdminOrderSchema = z
         message: 'Invalid scheduledAt ISO datetime',
       })
       .optional(),
+    unconfirmedOverrideReason: z.string().max(500).optional(),
   })
   .strict();
 
@@ -129,6 +130,10 @@ export const createDirectTripSchema = z
       .string({ required_error: 'driverId is required for direct trip dispatch' })
       .uuid('driverId must be a valid UUID'),
     companyId: z.string().uuid().optional().nullable(),
+    unconfirmedOverrideReason: z.string().max(500).optional(),
+    isBackdated: z.boolean().optional(),
+    manualEvidence: z.boolean().optional(),
+    evidenceNotes: z.string().max(2000).optional(),
     ...tripClassificationFields,
   })
   .strict();

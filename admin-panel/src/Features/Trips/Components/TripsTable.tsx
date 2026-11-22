@@ -9,7 +9,8 @@ import {
   Eye,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
-import { formatPhoneNumber } from '@/Components/Ui/PhoneInput'
+import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
+import { formatPhoneNumber } from '@/Components/Ui'
 import type { Trip } from '../Types'
 
 interface TripsTableProps {
@@ -152,10 +153,10 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                   Agreed Fare & Payout
                 </span>
                 <div className="text-base font-bold text-text mt-1 font-mono">
-                  ₹{trip.tripAmount.toLocaleString('en-IN')}
+                  <MaskedAmount amount={trip.tripAmount} showLockIcon />
                 </div>
                 <span className="text-text-muted text-xs block mt-0.5">
-                  Driver Share: <strong className="text-emerald-700">₹{trip.driverShareAmount.toLocaleString('en-IN')}</strong> ({trip.driverSplitPercent}%)
+                  Driver Share: <strong className="text-emerald-700"><MaskedAmount amount={trip.driverShareAmount} /></strong> ({trip.driverSplitPercent}%)
                 </span>
               </div>
             </div>

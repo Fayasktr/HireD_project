@@ -263,6 +263,7 @@ export class AdminDriversStatusRepository {
         where: { id: driverId },
         data: {
           status: DriverStatus.ACTIVE,
+          verificationStage: 'ACTIVE',
         },
         include: driverUserInclude,
       });

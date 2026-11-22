@@ -32,10 +32,12 @@ class AvailabilityStrings {
       'Confirm if you can take trips on the next working day.';
   static const String promptYes = 'Yes';
   static const String promptNo = 'No';
+  static const String closePrompt = 'Close';
   static const String leaveReasonLabel = 'Reason (optional)';
   static const String leaveReasonHint = 'Why do you need leave?';
   static const String submitLeave = 'Submit leave';
   static const String cancel = 'Cancel';
+  static const String availabilityTabBadge = 'Availability action required';
   static const String leaveSubmitted = 'Leave request submitted';
   static const String availabilityConfirmed = 'Availability confirmed';
   static const String leaveApproved = 'Your leave was approved';

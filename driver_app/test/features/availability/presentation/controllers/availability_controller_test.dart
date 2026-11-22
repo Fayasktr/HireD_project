@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:driver_app/core/error/failures.dart';
-import 'package:driver_app/features/availability/domain/entities/driver_availability.dart';
+import 'package:driver_app/features/availability/domain/entities/tomorrow_availability.dart';
+import 'package:driver_app/features/availability/domain/usecases/confirm_availability_usecase.dart';
 import 'package:driver_app/features/availability/domain/usecases/get_availability_usecase.dart';
-import 'package:driver_app/features/availability/domain/usecases/save_availability_usecase.dart';
+import 'package:driver_app/features/availability/domain/usecases/submit_leave_request_usecase.dart';
 import 'package:driver_app/features/availability/presentation/controllers/availability_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -13,7 +14,8 @@ import '../../fakes.dart';
 AvailabilityController buildController(FakeAvailabilityRepository repository) {
   return AvailabilityController(
     getAvailability: GetAvailabilityUseCase(repository),
-    saveAvailability: SaveAvailabilityUseCase(repository),
+    confirmAvailability: ConfirmAvailabilityUseCase(repository),
+    submitLeaveRequest: SubmitLeaveRequestUseCase(repository),
     now: () => kToday,
   );
 }
@@ -31,14 +33,18 @@ void main() {
     controller.dispose();
   });
 
-  test('should expose ready status and saved dates after a successful load',
+  test('should expose ready status and date sets after a successful load',
       () async {
     await controller.load();
 
     expect(controller.status, AvailabilityLoadStatus.ready);
     expect(controller.errorMessage, isNull);
-    expect(controller.selectedDates, [day(2026, 10, 14), day(2026, 10, 15)]);
-    expect(controller.hasUnsavedChanges, isFalse);
+    expect(controller.unavailableDates, [day(2026, 11, 26)]);
+    expect(controller.pendingLeaveDates, [day(2026, 11, 25)]);
+    expect(controller.rejectedLeaveDates, [day(2026, 11, 27)]);
+    expect(controller.tripAssignedDates, [day(2026, 11, 24)]);
+    expect(controller.tomorrow?.status, TomorrowAvailabilityStatus.notMarked);
+    expect(controller.needsTomorrowResponse, isTrue);
     expect(repository.getCallCount, 1);
   });
 
@@ -49,22 +55,8 @@ void main() {
 
     expect(controller.status, AvailabilityLoadStatus.ready);
     expect(controller.errorMessage, isNotEmpty);
-    expect(controller.selectedDates, isEmpty);
-    expect(controller.hasUnsavedChanges, isFalse);
-  });
-
-  test('should reload data after a previous failed load', () async {
-    repository.getResult = const Left(ServerFailure());
-    await controller.load();
-    expect(controller.selectedDates, isEmpty);
-
-    repository.getResult = null;
-    await controller.refresh();
-
-    expect(controller.status, AvailabilityLoadStatus.ready);
-    expect(controller.errorMessage, isNull);
-    expect(controller.selectedDates, [day(2026, 10, 14), day(2026, 10, 15)]);
-    expect(repository.getCallCount, 2);
+    expect(controller.unavailableDates, isEmpty);
+    expect(controller.needsTomorrowResponse, isFalse);
   });
 
   test('should keep calendar ready while refresh is in flight', () async {
@@ -83,186 +75,72 @@ void main() {
     expect(controller.status, AvailabilityLoadStatus.ready);
   });
 
-  test('should mark hasUnsavedChanges when a new date is selected', () async {
+  test('should paint month cells with leave and trip flags', () async {
     await controller.load();
 
-    controller.toggleDay(day(2026, 10, 18));
-
-    expect(controller.selectedDates, contains(day(2026, 10, 18)));
-    expect(controller.pendingDates, contains(day(2026, 10, 18)));
-    expect(controller.hasUnsavedChanges, isTrue);
-    expect(repository.saveCallCount, 0);
-  });
-
-  test('should not select today or a past date', () async {
-    await controller.load();
-    final before = List<DateTime>.from(controller.selectedDates);
-
-    controller.toggleDay(kToday);
-    controller.toggleDay(day(2026, 10, 1));
-
-    expect(controller.selectedDates, before);
-    expect(controller.hasUnsavedChanges, isFalse);
-  });
-
-  test('should not select a trip-assigned date', () async {
-    await controller.load();
-    final before = List<DateTime>.from(controller.selectedDates);
-
-    controller.toggleDay(day(2026, 10, 5));
-
-    expect(controller.selectedDates, before);
-  });
-
-  test('should allow selecting multiple unrelated dates in the draft', () async {
-    await controller.load();
-
-    controller.toggleDay(day(2026, 10, 18));
-    controller.toggleDay(day(2026, 10, 27));
-
-    expect(controller.selectedDates, containsAll([
-      day(2026, 10, 14),
-      day(2026, 10, 15),
-      day(2026, 10, 18),
-      day(2026, 10, 27),
-    ]));
-  });
-
-  test('should remove a date from the draft when toggled again', () async {
-    await controller.load();
-
-    controller.toggleDay(day(2026, 10, 14));
-
-    expect(controller.selectedDates, isNot(contains(day(2026, 10, 14))));
-    expect(controller.hasUnsavedChanges, isTrue);
-  });
-
-  test('should remove a pending date when removeDate is called', () async {
-    await controller.load();
-    controller.toggleDay(day(2026, 10, 18));
-
-    controller.removeDate(day(2026, 10, 18));
-
-    expect(controller.pendingDates, isNot(contains(day(2026, 10, 18))));
-  });
-
-  test('should restore the last saved dates when discard is called', () async {
-    await controller.load();
-    controller.toggleDay(day(2026, 10, 18));
-    controller.toggleDay(day(2026, 10, 14));
-
-    controller.discard();
-
-    expect(controller.selectedDates, [day(2026, 10, 14), day(2026, 10, 15)]);
-    expect(controller.hasUnsavedChanges, isFalse);
-    expect(controller.pendingDates, isEmpty);
-  });
-
-  test('should hide past unavailable dates after load', () async {
-    repository.getResult = Right(
-      AvailabilityCalendarSnapshot(
-        availability: DriverAvailability(
-          driverId: 'DRV-001',
-          unavailableDates: [
-            day(2026, 9, 28),
-            day(2026, 10, 1),
-            day(2026, 10, 3),
-            day(2026, 10, 14),
-          ],
-        ),
-        tripAssignedDates: const [],
-      ),
+    final cells = controller.monthCells.whereType<dynamic>().toList();
+    final unavailable = controller.monthCells.firstWhere(
+      (c) => c?.date == day(2026, 11, 26),
+    );
+    final pending = controller.monthCells.firstWhere(
+      (c) => c?.date == day(2026, 11, 25),
+    );
+    final rejected = controller.monthCells.firstWhere(
+      (c) => c?.date == day(2026, 11, 27),
+    );
+    final trip = controller.monthCells.firstWhere(
+      (c) => c?.date == day(2026, 11, 24),
     );
 
-    await controller.load();
-
-    expect(controller.selectedDates, [day(2026, 10, 3), day(2026, 10, 14)]);
-    expect(controller.selectedDates, isNot(contains(day(2026, 9, 28))));
-    expect(controller.selectedDates, isNot(contains(day(2026, 10, 1))));
+    expect(cells, isNotEmpty);
+    expect(unavailable?.isUnavailable, isTrue);
+    expect(pending?.isLeavePending, isTrue);
+    expect(rejected?.isLeaveRejected, isTrue);
+    expect(trip?.isTripAssigned, isTrue);
   });
 
-  test('should send the full unavailable list on save', () async {
+  test('should confirm yes and refresh calendar state', () async {
     await controller.load();
-    controller.toggleDay(day(2026, 10, 18));
-    controller.toggleDay(day(2026, 11, 1));
+    repository.getResult = Right(
+      sampleSnapshot(tomorrowStatus: TomorrowAvailabilityStatus.yes),
+    );
 
-    await controller.save();
+    final ok = await controller.confirmYes();
 
-    expect(repository.saveCallCount, 1);
-    expect(repository.lastSavedDates, [
-      day(2026, 10, 14),
-      day(2026, 10, 15),
-      day(2026, 10, 18),
-      day(2026, 11, 1),
-    ]);
-    expect(controller.hasUnsavedChanges, isFalse);
-    expect(controller.isSaving, isFalse);
+    expect(ok, isTrue);
+    expect(repository.confirmCallCount, 1);
+    expect(repository.lastConfirmForDate, day(2026, 11, 24));
+    expect(controller.tomorrow?.status, TomorrowAvailabilityStatus.yes);
+    expect(controller.needsTomorrowResponse, isFalse);
   });
 
-  test('should omit a deselected date from the replace payload', () async {
+  test('should submit leave and refresh calendar state', () async {
     await controller.load();
-    controller.toggleDay(day(2026, 10, 15));
-    controller.toggleDay(day(2026, 11, 7));
+    repository.getResult = Right(
+      sampleSnapshot(tomorrowStatus: TomorrowAvailabilityStatus.leavePending),
+    );
 
-    await controller.save();
+    final ok = await controller.submitLeave(reason: 'Family medical appointment');
 
-    expect(repository.lastSavedDates, [
-      day(2026, 10, 14),
-      day(2026, 11, 7),
-    ]);
-    expect(controller.selectedDates, [
-      day(2026, 10, 14),
-      day(2026, 11, 7),
-    ]);
+    expect(ok, isTrue);
+    expect(repository.leaveCallCount, 1);
+    expect(repository.lastLeaveReason, 'Family medical appointment');
+    expect(
+      controller.tomorrow?.status,
+      TomorrowAvailabilityStatus.leavePending,
+    );
   });
 
-  test('should keep the draft and expose error when save fails', () async {
-    await controller.load();
-    controller.toggleDay(day(2026, 10, 18));
-    repository.saveResult = const Left(NetworkFailure('offline'));
-
-    await controller.save();
-
-    expect(controller.hasUnsavedChanges, isTrue);
-    expect(controller.selectedDates, contains(day(2026, 10, 18)));
-    expect(controller.errorMessage, isNotEmpty);
-  });
-
-  test('should update saved state only after a successful save response',
+  test('should keep previous state and expose error when confirm fails',
       () async {
     await controller.load();
-    controller.toggleDay(day(2026, 10, 18));
-    repository.saveResult = Right(
-      DriverAvailability(
-        driverId: 'DRV-001',
-        unavailableDates: [
-          day(2026, 10, 14),
-          day(2026, 10, 15),
-          day(2026, 10, 18),
-        ],
-      ),
-    );
+    repository.confirmResult = const Left(NetworkFailure('offline'));
 
-    await controller.save();
+    final ok = await controller.confirmYes();
 
-    expect(controller.selectedDates, [
-      day(2026, 10, 14),
-      day(2026, 10, 15),
-      day(2026, 10, 18),
-    ]);
-    expect(controller.hasUnsavedChanges, isFalse);
-    expect(controller.pendingDates, isEmpty);
-  });
-
-  test('should send only one save when save is tapped twice quickly', () async {
-    await controller.load();
-    controller.toggleDay(day(2026, 10, 18));
-
-    final first = controller.save();
-    final second = controller.save();
-    await Future.wait([first, second]);
-
-    expect(repository.saveCallCount, 1);
+    expect(ok, isFalse);
+    expect(controller.errorMessage, isNotEmpty);
+    expect(controller.needsTomorrowResponse, isTrue);
   });
 
   test('should change the visible month when navigating', () async {

@@ -1,8 +1,10 @@
 // ignore_for_file: prefer_initializing_formals
 
-import 'package:driver_app/features/availability/domain/services/availability_selection_policy.dart';
+import 'package:driver_app/features/availability/domain/entities/tomorrow_availability.dart';
+import 'package:driver_app/features/availability/domain/services/availability_calendar_status.dart';
+import 'package:driver_app/features/availability/domain/usecases/confirm_availability_usecase.dart';
 import 'package:driver_app/features/availability/domain/usecases/get_availability_usecase.dart';
-import 'package:driver_app/features/availability/domain/usecases/save_availability_usecase.dart';
+import 'package:driver_app/features/availability/domain/usecases/submit_leave_request_usecase.dart';
 import 'package:driver_app/features/availability/presentation/availability_day.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
 import 'package:flutter/foundation.dart';
@@ -10,48 +12,59 @@ import 'package:flutter/foundation.dart';
 /// Screen status for the Availability tab.
 enum AvailabilityLoadStatus { loading, ready }
 
-/// Presentation state for availability: load, draft, save, discard.
+/// Read-only calendar + tomorrow confirm/leave actions.
 class AvailabilityController extends ChangeNotifier {
   AvailabilityController({
     required GetAvailabilityUseCase getAvailability,
-    required SaveAvailabilityUseCase saveAvailability,
+    required ConfirmAvailabilityUseCase confirmAvailability,
+    required SubmitLeaveRequestUseCase submitLeaveRequest,
     required DateTime Function() now,
-    this.policy = const AvailabilitySelectionPolicy(),
   })  : _getAvailability = getAvailability,
-        _saveAvailability = saveAvailability,
+        _confirmAvailability = confirmAvailability,
+        _submitLeaveRequest = submitLeaveRequest,
         _now = now;
 
   final GetAvailabilityUseCase _getAvailability;
-  final SaveAvailabilityUseCase _saveAvailability;
+  final ConfirmAvailabilityUseCase _confirmAvailability;
+  final SubmitLeaveRequestUseCase _submitLeaveRequest;
   final DateTime Function() _now;
-  final AvailabilitySelectionPolicy policy;
 
   AvailabilityLoadStatus _status = AvailabilityLoadStatus.ready;
   String? _errorMessage;
-  bool _isSaving = false;
+  bool _isSubmitting = false;
 
-  DateTime _visibleMonth = AvailabilitySelectionPolicy.dateOnly(DateTime.now());
+  DateTime _visibleMonth = AvailabilityCalendarStatus.dateOnly(DateTime.now());
   Set<DateTime> _tripDates = {};
-  Set<DateTime> _savedDates = {};
-  Set<DateTime> _selectedDates = {};
-  Set<DateTime> _anchoredUnavailable = {};
+  Set<DateTime> _unavailableDates = {};
+  Set<DateTime> _pendingLeaveDates = {};
+  Set<DateTime> _rejectedLeaveDates = {};
+  TomorrowAvailability? _tomorrow;
 
   AvailabilityLoadStatus get status => _status;
-
   String? get errorMessage => _errorMessage;
+  bool get isSubmitting => _isSubmitting;
+  TomorrowAvailability? get tomorrow => _tomorrow;
 
-  bool get hasUnsavedChanges => !_sameDates(_selectedDates, _savedDates);
+  bool get needsTomorrowResponse =>
+      _tomorrow?.status == TomorrowAvailabilityStatus.notMarked;
 
-  bool get isSaving => _isSaving;
-
-  List<DateTime> get selectedDates {
-    final dates = _selectedDates.toList()..sort();
+  List<DateTime> get unavailableDates {
+    final dates = _unavailableDates.toList()..sort();
     return List.unmodifiable(dates);
   }
 
-  List<DateTime> get pendingDates {
-    final dates = _selectedDates.difference(_anchoredUnavailable).toList()
-      ..sort();
+  List<DateTime> get pendingLeaveDates {
+    final dates = _pendingLeaveDates.toList()..sort();
+    return List.unmodifiable(dates);
+  }
+
+  List<DateTime> get rejectedLeaveDates {
+    final dates = _rejectedLeaveDates.toList()..sort();
+    return List.unmodifiable(dates);
+  }
+
+  List<DateTime> get tripAssignedDates {
+    final dates = _tripDates.toList()..sort();
     return List.unmodifiable(dates);
   }
 
@@ -62,7 +75,7 @@ class AvailabilityController extends ChangeNotifier {
     final month = _visibleMonth.month;
     final leadingBlanks = DateTime(year, month, 1).weekday - DateTime.monday;
     final daysInMonth = DateTime(year, month + 1, 0).day;
-    final today = AvailabilitySelectionPolicy.dateOnly(_now());
+    final today = AvailabilityCalendarStatus.dateOnly(_now());
 
     return [
       for (var index = 0; index < leadingBlanks; index++) null,
@@ -71,12 +84,6 @@ class AvailabilityController extends ChangeNotifier {
     ];
   }
 
-  /// Loads availability from the API.
-  ///
-  /// When [showLoading] is true (initial open), the screen shows a spinner.
-  /// Pull-to-refresh should call [refresh] so the calendar stays visible.
-  /// On failure the calendar is cleared (no marked days) and stays usable;
-  /// [errorMessage] is set for the UI to surface (e.g. snackbar).
   Future<void> load({bool showLoading = true}) async {
     if (showLoading) {
       _status = AvailabilityLoadStatus.loading;
@@ -92,17 +99,23 @@ class AvailabilityController extends ChangeNotifier {
         _errorMessage = failure.message;
       },
       (snapshot) {
-        final today = AvailabilitySelectionPolicy.dateOnly(_now());
+        final today = AvailabilityCalendarStatus.dateOnly(_now());
         _tripDates = snapshot.tripAssignedDates
-            .map(AvailabilitySelectionPolicy.dateOnly)
+            .map(AvailabilityCalendarStatus.dateOnly)
             .toSet();
-        // Drop past unavailable days; keep today and future only.
-        _savedDates = _upcomingUnavailable(
+        _unavailableDates = _upcoming(
           snapshot.availability.unavailableDates,
           today,
         );
-        _selectedDates = {..._savedDates};
-        _anchoredUnavailable = {..._savedDates};
+        _pendingLeaveDates = _upcoming(
+          snapshot.availability.pendingLeaveDates,
+          today,
+        );
+        _rejectedLeaveDates = _upcoming(
+          snapshot.availability.rejectedLeaveDates,
+          today,
+        );
+        _tomorrow = snapshot.tomorrow;
         _visibleMonth = DateTime(today.year, today.month);
         _status = AvailabilityLoadStatus.ready;
         _errorMessage = null;
@@ -111,7 +124,6 @@ class AvailabilityController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Reloads without replacing the calendar with a full-screen loader.
   Future<void> refresh() => load(showLoading: false);
 
   void showPreviousMonth() {
@@ -124,121 +136,98 @@ class AvailabilityController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void toggleDay(DateTime date) {
-    final today = AvailabilitySelectionPolicy.dateOnly(_now());
-    final before = {..._selectedDates};
-    final next = policy.toggleDate(
-      date: date,
-      today: today,
-      tripAssignedDates: _tripDates,
-      currentSelection: _selectedDates,
-    );
-
-    final day = AvailabilitySelectionPolicy.dateOnly(date);
-    if (before.contains(day) && !next.contains(day)) {
-      _anchoredUnavailable.remove(day);
-    }
-
-    _selectedDates = next;
-    notifyListeners();
-  }
-
-  void removeDate(DateTime date) {
-    final day = AvailabilitySelectionPolicy.dateOnly(date);
-    _selectedDates.remove(day);
-    _anchoredUnavailable.remove(day);
-    notifyListeners();
-  }
-
-  void discard() {
-    _selectedDates = {..._savedDates};
-    _anchoredUnavailable = {..._savedDates};
-    _errorMessage = null;
-    notifyListeners();
-  }
-
-  /// Sends the full draft unavailable list (`PUT` replace). UI state updates
-  /// only after the API succeeds.
-  Future<void> save() async {
-    if (_isSaving) return;
-
-    _isSaving = true;
+  Future<bool> confirmYes({DateTime? forDate}) async {
+    if (_isSubmitting) return false;
+    _isSubmitting = true;
     _errorMessage = null;
     notifyListeners();
 
-    final today = AvailabilitySelectionPolicy.dateOnly(_now());
-    // API rejects today/past/trip days — only send markable dates.
-    final payload = [
-      for (final date in selectedDates)
-        if (policy.canMarkUnavailable(
-          date: date,
-          today: today,
-          tripAssignedDates: _tripDates,
-        ))
-          date,
-    ];
-
-    final result = await _saveAvailability(
-      unavailableDates: payload,
-      today: today,
-      tripAssignedDates: _tripDates,
+    final target = forDate ?? _tomorrow?.forDate;
+    final result = await _confirmAvailability(
+      forDate: target,
+      today: AvailabilityCalendarStatus.dateOnly(_now()),
     );
 
-    result.fold(
-      (failure) {
-        // Keep the draft selection; do not touch saved/anchored state.
+    var ok = false;
+    await result.fold(
+      (failure) async {
         _errorMessage = failure.message;
       },
-      (saved) {
-        final today = AvailabilitySelectionPolicy.dateOnly(_now());
-        _savedDates = _upcomingUnavailable(saved.unavailableDates, today);
-        _selectedDates = {..._savedDates};
-        _anchoredUnavailable = {..._savedDates};
-        _errorMessage = null;
+      (_) async {
+        ok = true;
+        await refresh();
       },
     );
 
-    _isSaving = false;
+    _isSubmitting = false;
     notifyListeners();
+    return ok;
+  }
+
+  Future<bool> submitLeave({DateTime? forDate, String? reason}) async {
+    if (_isSubmitting) return false;
+    _isSubmitting = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final target = forDate ?? _tomorrow?.forDate;
+    final result = await _submitLeaveRequest(
+      forDate: target,
+      reason: reason,
+      today: AvailabilityCalendarStatus.dateOnly(_now()),
+    );
+
+    var ok = false;
+    await result.fold(
+      (failure) async {
+        _errorMessage = failure.message;
+      },
+      (_) async {
+        ok = true;
+        await refresh();
+      },
+    );
+
+    _isSubmitting = false;
+    notifyListeners();
+    return ok;
   }
 
   void _applyEmptyCalendar() {
-    final today = AvailabilitySelectionPolicy.dateOnly(_now());
+    final today = AvailabilityCalendarStatus.dateOnly(_now());
     _tripDates = {};
-    _savedDates = {};
-    _selectedDates = {};
-    _anchoredUnavailable = {};
+    _unavailableDates = {};
+    _pendingLeaveDates = {};
+    _rejectedLeaveDates = {};
+    _tomorrow = null;
     _visibleMonth = DateTime(today.year, today.month);
   }
 
   AvailabilityDay _viewFor(DateTime date, DateTime today) {
-    final day = AvailabilitySelectionPolicy.dateOnly(date);
-    final isSelected = _selectedDates.contains(day);
-    final isAnchored = _anchoredUnavailable.contains(day);
+    final day = AvailabilityCalendarStatus.dateOnly(date);
+    final kind = AvailabilityCalendarStatus.resolve(
+      date: day,
+      unavailableDates: _unavailableDates,
+      pendingLeaveDates: _pendingLeaveDates,
+      rejectedLeaveDates: _rejectedLeaveDates,
+      tripAssignedDates: _tripDates,
+    );
 
     return AvailabilityDay(
       date: day,
       isToday: day == today,
-      isPastOrToday: !day.isAfter(today),
-      isSavedUnavailable: isSelected && isAnchored,
-      isPendingUnavailable: isSelected && !isAnchored,
-      isTripAssigned: _tripDates.contains(day),
+      isPast: day.isBefore(today),
+      isUnavailable: kind == AvailabilityDayKind.unavailable,
+      isLeavePending: kind == AvailabilityDayKind.leavePending,
+      isLeaveRejected: kind == AvailabilityDayKind.leaveRejected,
+      isTripAssigned: kind == AvailabilityDayKind.tripAssigned,
     );
   }
 
-  /// Keeps unavailable days that are today or in the future.
-  Set<DateTime> _upcomingUnavailable(
-    Iterable<DateTime> dates,
-    DateTime today,
-  ) {
+  Set<DateTime> _upcoming(Iterable<DateTime> dates, DateTime today) {
     return dates
-        .map(AvailabilitySelectionPolicy.dateOnly)
+        .map(AvailabilityCalendarStatus.dateOnly)
         .where((day) => !day.isBefore(today))
         .toSet();
-  }
-
-  bool _sameDates(Set<DateTime> left, Set<DateTime> right) {
-    if (left.length != right.length) return false;
-    return left.containsAll(right);
   }
 }

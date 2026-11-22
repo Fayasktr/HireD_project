@@ -1,7 +1,21 @@
 import { Request, Response } from 'express';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
+import { sendSuccess } from '@shared/utils/response.util.js';
 import { IDriverTripsService } from '../services/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseCreateDriverConcernRequest, parseExpenseReceiptUploadRequest, parseRaiseTripConcernRequest, parseStartSelfieUploadRequest, parseStartTripRequest, parseTripHistoryQuery, parseVerifyCloseSelfieRequest } from '../validations/driver-trips.validation.js';
+import {
+  parseAddTripExpenseRequest,
+  parseCloseSelfieUploadRequest,
+  parseCloseTripRequest,
+  parseConcernId,
+  parseCreateDriverConcernRequest,
+  parseExpenseReceiptUploadRequest,
+  parseRaiseTripConcernRequest,
+  parseStartSelfieUploadRequest,
+  parseStartTripRequest,
+  parseSubmitDiscrepancyExplanationRequest,
+  parseTripEvidenceUploadRequest,
+  parseTripHistoryQuery,
+  parseVerifyCloseSelfieRequest,
+} from '../validations/driver-trips.validation.js';
 
 export class DriverTripsController {
   constructor(private readonly service: IDriverTripsService) {}
@@ -33,6 +47,12 @@ export class DriverTripsController {
     sendSuccess(res, trip, 'Trip closed successfully');
   }
 
+  async submitDiscrepancyExplanation(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseSubmitDiscrepancyExplanationRequest(req.params.tripId, req.body);
+    const result = await this.service.submitDiscrepancyExplanation(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, result, 'Discrepancy explanation submitted successfully');
+  }
+
   async raiseConcern(req: Request, res: Response): Promise<void> {
     const { tripId, dto } = parseRaiseTripConcernRequest(req.params.tripId, req.body);
     await this.service.raiseConcern(res.locals.driverId as string, tripId, dto);
@@ -54,6 +74,12 @@ export class DriverTripsController {
     const { tripId, dto } = parseStartSelfieUploadRequest(req.params.tripId, req.body);
     const upload = await this.service.requestStartSelfieUpload(res.locals.driverId as string, tripId, dto);
     sendSuccess(res, upload, 'Start selfie upload URL created');
+  }
+
+  async requestEvidenceUpload(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseTripEvidenceUploadRequest(req.params.tripId, req.body);
+    const upload = await this.service.requestEvidenceUpload(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, upload, 'Trip evidence upload URL created');
   }
 
   async requestCloseSelfieUpload(req: Request, res: Response): Promise<void> {

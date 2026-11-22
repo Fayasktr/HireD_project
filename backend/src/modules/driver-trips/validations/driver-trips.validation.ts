@@ -1,20 +1,92 @@
 import { z } from 'zod';
-import { BadRequestError } from '../../../shared/errors/app.error.js';
-import { AddTripExpenseDto, CloseTripDto, CreateDriverConcernDto, RaiseTripConcernDto, RequestCloseSelfieUploadDto, RequestExpenseReceiptUploadDto, RequestStartSelfieUploadDto, StartTripDto, TripHistoryQuery, VerifyCloseSelfieDto } from '../types/driver-trips.types.js';
+import { BadRequestError } from '@shared/errors/app.error.js';
+import {
+  AddTripExpenseDto,
+  CloseTripDto,
+  CreateDriverConcernDto,
+  RaiseTripConcernDto,
+  RequestCloseSelfieUploadDto,
+  RequestExpenseReceiptUploadDto,
+  RequestStartSelfieUploadDto,
+  RequestTripEvidenceUploadDto,
+  StartTripDto,
+  SubmitDiscrepancyExplanationDto,
+  TripHistoryQuery,
+  VerifyCloseSelfieDto,
+} from '../types/driver-trips.types.js';
 
 const coordinatesSchema = z.object({
   latitude: z.number().finite().min(-90).max(90),
   longitude: z.number().finite().min(-180).max(180),
 }).strict();
 
+const twoDecimalNonNegativeSchema = z.number().finite().min(0).max(9_999_999.99).refine(
+  (value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
+  'Value must have at most 2 decimal places',
+);
+
+const vehicleAnglePhotosSchema = z.object({
+  front: z.string().trim().min(1).max(512),
+  back: z.string().trim().min(1).max(512),
+  left: z.string().trim().min(1).max(512),
+  right: z.string().trim().min(1).max(512),
+}).strict();
+
+const handoverChecklistSchema = z.object({
+  keyHandoverConfirmed: z.boolean(),
+  notes: z.string().trim().max(500).nullish(),
+}).strict();
+
+const customChecklistItemSchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  label: z.string().trim().min(1).max(255),
+  completed: z.boolean(),
+}).strict();
+
 const startTripSchema = z.object({
-  selfiePath: z.string().trim().min(1).max(512),
+  selfiePath: z.string().trim().min(1).max(512).nullish(),
+  startOdometerReading: twoDecimalNonNegativeSchema,
+  startOdometerPhotoPath: z.string().trim().min(1).max(512),
+  vehiclePhotos: vehicleAnglePhotosSchema.optional(),
+  secondaryVehiclePhotos: vehicleAnglePhotosSchema.optional(),
+  handoverChecklist: handoverChecklistSchema.optional(),
+  customChecklistItems: z.array(customChecklistItemSchema).max(50).optional(),
   location: coordinatesSchema.nullish(),
 }).strict();
+
 const closeTripSchema = z.object({
-  otp: z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits'),
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits').nullish(),
+  endOdometerReading: twoDecimalNonNegativeSchema,
+  endOdometerPhotoPath: z.string().trim().min(1).max(512),
+  gpsDistanceKm: twoDecimalNonNegativeSchema.nullish(),
+  gpsSignalPoor: z.boolean().optional(),
+  driverExplanation: z.string().trim().min(10).max(1000).nullish(),
   confirmZeroExpenses: z.boolean().optional(),
   location: coordinatesSchema.nullish(),
+}).strict();
+
+const submitDiscrepancyExplanationSchema = z.object({
+  driverExplanation: z
+    .string()
+    .trim()
+    .min(10, 'Driver explanation must be at least 10 characters')
+    .max(1000, 'Driver explanation must be at most 1000 characters'),
+}).strict();
+
+const requestTripEvidenceUploadSchema = z.object({
+  evidenceType: z.enum([
+    'START_ODOMETER',
+    'END_ODOMETER',
+    'VEHICLE_FRONT',
+    'VEHICLE_BACK',
+    'VEHICLE_LEFT',
+    'VEHICLE_RIGHT',
+    'SECONDARY_VEHICLE_FRONT',
+    'SECONDARY_VEHICLE_BACK',
+    'SECONDARY_VEHICLE_LEFT',
+    'SECONDARY_VEHICLE_RIGHT',
+  ]),
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
 }).strict();
 
 const tripIdSchema = z.string().uuid();
@@ -76,49 +148,39 @@ const createDriverConcernSchema = z.object({
 });
 
 export function parseStartTripRequest(tripId: string, body: unknown): { tripId: string; dto: StartTripDto } {
-  const result = z.object({ tripId: tripIdSchema, body: startTripSchema }).safeParse({ tripId, body });
-  if (!result.success) {
-    const details = result.error.errors.map((issue) => ({
-      field: issue.path.join('.').replace(/^body\.?/, ''),
-      message: issue.message,
-    }));
-    throw new BadRequestError('Request payload validation failed', details);
-  }
-  return { tripId: result.data.tripId, dto: result.data.body };
+  return parseTripRequest(tripId, body, startTripSchema);
 }
 
 export function parseCloseTripRequest(tripId: string, body: unknown): { tripId: string; dto: CloseTripDto } {
   return parseTripRequest(tripId, body, closeTripSchema);
 }
 
+export function parseSubmitDiscrepancyExplanationRequest(
+  tripId: string,
+  body: unknown,
+): { tripId: string; dto: SubmitDiscrepancyExplanationDto } {
+  return parseTripRequest(tripId, body, submitDiscrepancyExplanationSchema);
+}
+
+export function parseTripEvidenceUploadRequest(
+  tripId: string,
+  body: unknown,
+): { tripId: string; dto: RequestTripEvidenceUploadDto } {
+  return parseTripRequest(tripId, body, requestTripEvidenceUploadSchema);
+}
+
 export function parseStartSelfieUploadRequest(
   tripId: string,
   body: unknown,
 ): { tripId: string; dto: RequestStartSelfieUploadDto } {
-  const result = z.object({ tripId: tripIdSchema, body: requestStartSelfieUploadSchema }).safeParse({ tripId, body });
-  if (!result.success) {
-    const details = result.error.errors.map((issue) => ({
-      field: issue.path.join('.').replace(/^body\.?/, ''),
-      message: issue.message,
-    }));
-    throw new BadRequestError('Request payload validation failed', details);
-  }
-  return { tripId: result.data.tripId, dto: result.data.body };
+  return parseTripRequest(tripId, body, requestStartSelfieUploadSchema);
 }
 
 export function parseCloseSelfieUploadRequest(
   tripId: string,
   body: unknown,
 ): { tripId: string; dto: RequestCloseSelfieUploadDto } {
-  const result = z.object({ tripId: tripIdSchema, body: requestCloseSelfieUploadSchema }).safeParse({ tripId, body });
-  if (!result.success) {
-    const details = result.error.errors.map((issue) => ({
-      field: issue.path.join('.').replace(/^body\.?/, ''),
-      message: issue.message,
-    }));
-    throw new BadRequestError('Request payload validation failed', details);
-  }
-  return { tripId: result.data.tripId, dto: result.data.body };
+  return parseTripRequest(tripId, body, requestCloseSelfieUploadSchema);
 }
 
 export function parseVerifyCloseSelfieRequest(

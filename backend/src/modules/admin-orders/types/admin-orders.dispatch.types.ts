@@ -1,0 +1,191 @@
+import {
+  AcceptOrderRepoInput,
+  AdminOrderEntity,
+  OrderStatus,
+} from './admin-orders.analytics.types.js';
+
+export interface DispatchAdminOrderDto {
+  driverId: string;
+  scheduledAt?: string | Date;
+}
+
+export interface DispatchedTripDetailsDto {
+  id: string;
+  code: string;
+  status: string;
+  driverId: string;
+  driverName: string;
+  driverPhone: string;
+  vehicleNumber: string;
+  scheduledAt: string;
+  dropOtp: string;
+}
+
+export interface DispatchOrderResponseDto {
+  orderId: string;
+  orderCode: string;
+  orderStatus: OrderStatus;
+  trip: DispatchedTripDetailsDto;
+}
+
+export interface DispatchCandidateDriverDto {
+  id: string;
+  driverCode: string;
+  fullName: string;
+  phone: string;
+  vehicleNumber: string | null;
+  status: string;
+  unavailableDates: Array<{ unavailableDate: Date | string }>;
+  activeTrips: Array<{ id: string; status: string; scheduledAt: Date }>;
+}
+
+export interface CreateTripFromOrderRepoInput {
+  driverId: string;
+  driverName: string;
+  driverPhone: string;
+  vehicleNumber: string;
+  scheduledAt: Date;
+  deliveryOtp: string;
+  routeShortLabel?: string | null;
+  updateOrderScheduledAt?: boolean;
+  acceptance?: Pick<AcceptOrderRepoInput, 'amount' | 'fareConfirmedAt' | 'fareAdjustmentNote'>;
+}
+
+export interface DispatchedOrderResult {
+  order: AdminOrderEntity;
+  trip: DispatchedTripDetailsDto;
+}
+
+export interface ReassignTripDto {
+  newDriverId: string;
+  reason: string;
+}
+
+export interface ReassignedTripDriverDto {
+  id: string;
+  driverCode: string;
+  fullName: string;
+  phone: string;
+  vehicleNumber: string | null;
+}
+
+export interface ReassignedTripResponseDto {
+  tripId: string;
+  tripCode: string;
+  orderId: string | null;
+  status: string;
+  previousDriverId: string;
+  newDriver: ReassignedTripDriverDto;
+  reassignmentReason: string;
+  reassignedAt: string;
+}
+
+export interface ReassignTripRepoInput {
+  newDriverId: string;
+  auditNote: string;
+}
+
+export interface AdminTripProps {
+  id: string;
+  code: string;
+  orderId: string | null;
+  driverId: string;
+  status: string;
+  scheduledAt: Date;
+  notes?: string | null;
+  closureNote?: string | null;
+  startedAt?: Date | null;
+  endedAt?: Date | null;
+}
+
+export class AdminTripEntity {
+  constructor(private readonly tripProps: AdminTripProps) {}
+
+  public get id(): string { return this.tripProps.id; }
+  public get code(): string { return this.tripProps.code; }
+  public get orderId(): string | null { return this.tripProps.orderId; }
+  public get driverId(): string { return this.tripProps.driverId; }
+  public get status(): string { return this.tripProps.status; }
+  public get scheduledAt(): Date { return this.tripProps.scheduledAt; }
+  public get notes(): string | null { return this.tripProps.notes ?? null; }
+  public get closureNote(): string | null { return this.tripProps.closureNote ?? null; }
+  public get startedAt(): Date | null { return this.tripProps.startedAt ?? null; }
+  public get endedAt(): Date | null { return this.tripProps.endedAt ?? null; }
+}
+
+export interface CreateDirectTripDto {
+  clientName: string;
+  contactPersonName: string;
+  contactPersonPhone: string;
+  billingReference?: string | null;
+  pickupAddress: string;
+  pickupLatitude: number;
+  pickupLongitude: number;
+  dropAddress: string;
+  dropLatitude: number;
+  dropLongitude: number;
+  scheduledDatetime: Date;
+  vehicleType?: string;
+  vehicleName?: string | null;
+  vehicleNumber?: string | null;
+  transmission?: string | null;
+  tripAmount: number;
+  driverSplitPercent: number;
+  driverId: string;
+  companyId?: string | null;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
+}
+
+export interface DirectTripResponseDto {
+  id: string;
+  code: string;
+  status: 'ASSIGNED';
+  orderId: string | null;
+  orderCode: string | null;
+  company: {
+    id: string | null;
+    name: string;
+    contactPerson: string | null;
+    contactPhone: string | null;
+  };
+  driver: {
+    id: string;
+    name: string;
+    phone: string;
+  };
+  vehicle: {
+    model: string | null;
+    registrationNumber: string | null;
+    transmission: string | null;
+    vehicleNeeded: string;
+  };
+  route: {
+    pickupAddress: string;
+    dropAddress: string;
+    pickupCoordinates: { latitude: number; longitude: number };
+    destinationCoordinates: { latitude: number; longitude: number };
+    distanceKm: number;
+    etaMinutes: number;
+  };
+  timing: {
+    scheduledAt: string;
+    startedAt: string | null;
+    completedAt: string | null;
+  };
+  commercial: {
+    tripAmount: number;
+    driverSplitPercent: number;
+    companySplitPercent: number;
+    driverShareAmount: number;
+    companyShareAmount: number;
+  };
+  dropOtp: string;
+  billingReference: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}

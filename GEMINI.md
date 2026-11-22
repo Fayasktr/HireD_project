@@ -10,6 +10,7 @@ This file provides short **Antigravity / Gemini-specific operating rules** on to
 - Treat [AGENTS.md](./AGENTS.md) as authoritative; never override or contradict it.
 - Keep all code edits inside `backend/` unless explicitly asked otherwise.
 - Always follow its core mandates:
+  - **Always use the PRD** (`agent.md` and `docs/prd/`) for product requirements, business rules, and RBAC roles/responsibilities before implementing.
   - **Use Graphify first** whenever `graphify-out/` exists in the repo or `backend/`.
   - **Use `@` path aliases** (`@config/*`, `@shared/*`, `@modules/*`) instead of deep `../../` relative imports.
   - **Write real, high-signal tests** — never create false-positive tests or weaken assertions.

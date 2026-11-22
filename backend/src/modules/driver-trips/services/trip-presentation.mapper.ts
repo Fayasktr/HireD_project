@@ -9,6 +9,7 @@ import {
   TripHistoryItem,
   TripStatus,
 } from '../types/driver-trips.types.js';
+import { tripStatePolicy } from './trip-state.policy.js';
 
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
 
@@ -20,10 +21,15 @@ export class TripPresentationMapper {
       code: record.code,
       driverId: record.driverId,
       status: record.status.toLowerCase() as TripStatus,
+      entityType: record.entityType,
+      category: record.category,
+      b2cType: record.b2cType,
+      otpRequired: record.otpRequired,
+      customChecklistConfig: record.customChecklistConfig,
       scheduledAt: record.scheduledAt.toISOString(),
       scheduledLabel: this.scheduledLabel(record.scheduledAt, now),
       isToday,
-      startLocked: record.status === 'ASSIGNED' && record.scheduledAt.getTime() > now.getTime(),
+      startLocked: record.status === 'ASSIGNED' && tripStatePolicy.isStartLocked(record.scheduledAt, now),
       latestConcern: record.latestConcern,
       pickup: {
         latitude: Number(record.pickupLatitude),
@@ -46,6 +52,12 @@ export class TripPresentationMapper {
       notes: record.notes,
       startedAt: record.startedAt?.toISOString() ?? null,
       completedAt: record.completedAt?.toISOString() ?? null,
+      startOdometerReading: record.startOdometerReading === null ? null : Number(record.startOdometerReading),
+      endOdometerReading: record.endOdometerReading === null ? null : Number(record.endOdometerReading),
+      odometerDistanceKm: record.odometerDistanceKm === null ? null : Number(record.odometerDistanceKm),
+      gpsDistanceKm: record.gpsDistanceKm === null ? null : Number(record.gpsDistanceKm),
+      discrepancyPercent: record.discrepancyPercent === null ? null : Number(record.discrepancyPercent),
+      payoutHoldStatus: record.payoutHoldStatus,
       walletCreditAmount: record.walletCreditAmount === null ? null : Number(record.walletCreditAmount),
       hasCloseSelfie: Boolean(record.closeSelfiePath),
     };

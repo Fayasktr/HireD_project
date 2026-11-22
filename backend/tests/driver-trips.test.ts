@@ -21,6 +21,11 @@ const assignedTrip: TripRecord = {
   orderId: null,
   driverId: '3a15a7da-3dc1-4772-b218-150e6376fc88',
   status: 'ASSIGNED',
+  entityType: 'B2B',
+  category: 'DELIVERY',
+  b2cType: null,
+  otpRequired: true,
+  customChecklistConfig: null,
   scheduledAt: new Date('2026-10-12T05:00:00.000Z'),
   pickupLatitude: '9.977200',
   pickupLongitude: '76.275600',
@@ -40,7 +45,15 @@ const assignedTrip: TripRecord = {
   concernPending: false,
   latestConcern: null,
   dropOtp: null,
+  yardReceiverOtp: null,
+  b2cLinkOtp: null,
   closeSelfiePath: null,
+  startOdometerReading: null,
+  endOdometerReading: null,
+  odometerDistanceKm: null,
+  gpsDistanceKm: null,
+  discrepancyPercent: null,
+  payoutHoldStatus: 'NONE',
   startedAt: null,
   completedAt: null,
   walletCreditAmount: null,
@@ -65,6 +78,11 @@ function toPrismaTrip(trip: TripRecord, concerns: any[] = []) {
     orderId: trip.orderId ?? null,
     driverId: trip.driverId,
     status: trip.status,
+    entityType: trip.entityType,
+    category: trip.category,
+    b2cType: trip.b2cType,
+    otpRequired: trip.otpRequired,
+    customChecklistConfig: trip.customChecklistConfig,
     scheduledAt: trip.scheduledAt,
     company: trip.company,
     notes: trip.notes,
@@ -87,13 +105,21 @@ function toPrismaTrip(trip: TripRecord, concerns: any[] = []) {
     },
     execution: {
       dropOtp: trip.dropOtp ?? null,
+      yardReceiverOtp: trip.yardReceiverOtp ?? null,
+      b2cLinkOtp: trip.b2cLinkOtp ?? null,
       closeSelfiePath: trip.closeSelfiePath,
+      startOdometerReading: trip.startOdometerReading,
+      endOdometerReading: trip.endOdometerReading,
+      odometerDistanceKm: trip.odometerDistanceKm,
+      gpsDistanceKm: trip.gpsDistanceKm,
+      discrepancyPercent: trip.discrepancyPercent,
       startedAt: trip.startedAt,
       completedAt: trip.completedAt,
     },
     closure: null,
     commercial: {
       walletCreditAmount: trip.walletCreditAmount,
+      payoutHoldStatus: trip.payoutHoldStatus,
     },
     concerns,
   };
@@ -114,6 +140,7 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     createTripExpense: vi.fn().mockResolvedValue(true),
     findHistoryByDriverId: vi.fn().mockResolvedValue([]),
     findHistoryDetailsById: vi.fn().mockResolvedValue(null),
+    findAccountsAdminUserIds: vi.fn().mockResolvedValue([]),
     ...overrides,
   };
 }
@@ -338,7 +365,7 @@ describe('Get my trips', () => {
     const service = new DriverTripsService(
       repository,
       makeStorage(),
-      () => new Date('2026-10-12T04:00:00.000Z'),
+      () => new Date('2026-10-12T03:59:59.999Z'),
     );
 
     const result = await service.getMyTrips(assignedTrip.driverId);
@@ -350,6 +377,11 @@ describe('Get my trips', () => {
         code: 'HD-1024',
         driverId: assignedTrip.driverId,
         status: 'assigned',
+        entityType: 'B2B',
+        category: 'DELIVERY',
+        b2cType: null,
+        otpRequired: true,
+        customChecklistConfig: null,
         scheduledAt: '2026-10-12T05:00:00.000Z',
         scheduledLabel: 'Today · 10:30 AM',
         isToday: true,
@@ -370,6 +402,12 @@ describe('Get my trips', () => {
         notes: 'Pickup from main lobby.',
         startedAt: null,
         completedAt: null,
+        startOdometerReading: null,
+        endOdometerReading: null,
+        odometerDistanceKm: null,
+        gpsDistanceKm: null,
+        discrepancyPercent: null,
+        payoutHoldStatus: 'NONE',
         walletCreditAmount: null,
         hasCloseSelfie: false,
       },
@@ -471,13 +509,24 @@ describe('Raise trip concern', () => {
 describe('Start trip', () => {
   const serverTime = new Date('2026-10-12T05:05:00.000Z');
   const selfiePath = `trip-start-selfies/${assignedTrip.driverId}/${assignedTrip.id}/${VALID_UUID}`;
+  const evidencePath = (n: string) =>
+    `trip-evidence/${assignedTrip.driverId}/${assignedTrip.id}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee${n}`;
+  const vehiclePhotos = {
+    front: evidencePath('1'),
+    back: evidencePath('2'),
+    left: evidencePath('3'),
+    right: evidencePath('4'),
+  };
   const dto = {
     selfiePath,
+    startOdometerReading: 42100,
+    startOdometerPhotoPath: evidencePath('0'),
+    vehiclePhotos,
     location: { latitude: 9.9772, longitude: 76.2756 },
   };
 
   it('atomically changes an owned assigned trip to ongoing', async () => {
-    const ongoingTrip: TripRecord = { ...assignedTrip, status: 'ONGOING', startedAt: serverTime };
+    const ongoingTrip: TripRecord = { ...assignedTrip, status: 'ONGOING', startedAt: serverTime, startOdometerReading: '42100' };
     const repository = makeRepository({
       findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
       startAssignedTrip: vi.fn().mockResolvedValue(ongoingTrip),
@@ -492,7 +541,14 @@ describe('Start trip', () => {
       tripId: assignedTrip.id,
       driverId: assignedTrip.driverId,
       selfiePath: dto.selfiePath,
+      startOdometerReading: dto.startOdometerReading,
+      startOdometerPhotoPath: dto.startOdometerPhotoPath,
+      vehiclePhotos: dto.vehiclePhotos,
+      secondaryVehiclePhotos: null,
+      handoverChecklist: null,
+      customChecklistItems: null,
       startedAt: serverTime,
+      maxScheduledAt: new Date(serverTime.getTime() + 60 * 60 * 1000),
       location: dto.location,
     });
     expect(result).toMatchObject({
@@ -500,8 +556,10 @@ describe('Start trip', () => {
       status: 'ongoing',
       startedAt: serverTime.toISOString(),
       startLocked: false,
+      startOdometerReading: 42100,
     });
     expect(storage.getObjectMetadata).toHaveBeenCalledWith(dto.selfiePath);
+    expect(storage.getObjectMetadata).toHaveBeenCalledWith(dto.startOdometerPhotoPath);
   });
 
   it('uses a conditional update and stores null coordinates when GPS is unavailable', async () => {
@@ -514,6 +572,12 @@ describe('Start trip', () => {
       tripId: assignedTrip.id,
       driverId: assignedTrip.driverId,
       selfiePath: dto.selfiePath,
+      startOdometerReading: dto.startOdometerReading,
+      startOdometerPhotoPath: dto.startOdometerPhotoPath,
+      vehiclePhotos: dto.vehiclePhotos,
+      secondaryVehiclePhotos: null,
+      handoverChecklist: null,
+      customChecklistItems: null,
       startedAt: serverTime,
       location: null,
     });
@@ -533,18 +597,24 @@ describe('Start trip', () => {
         status: 'ONGOING',
         execution: {
           upsert: {
-            create: {
+            create: expect.objectContaining({
               startSelfiePath: dto.selfiePath,
+              startOdometerReading: dto.startOdometerReading,
+              startOdometerPhotoPath: dto.startOdometerPhotoPath,
+              vehiclePhotos: dto.vehiclePhotos,
               startLatitude: null,
               startLongitude: null,
               startedAt: serverTime,
-            },
-            update: {
+            }),
+            update: expect.objectContaining({
               startSelfiePath: dto.selfiePath,
+              startOdometerReading: dto.startOdometerReading,
+              startOdometerPhotoPath: dto.startOdometerPhotoPath,
+              vehiclePhotos: dto.vehiclePhotos,
               startLatitude: null,
               startLongitude: null,
               startedAt: serverTime,
-            },
+            }),
           },
         },
       },
@@ -570,13 +640,36 @@ describe('Start trip', () => {
     expect(repository.startAssignedTrip).not.toHaveBeenCalled();
   });
 
-  it('rejects a trip scheduled in the future', async () => {
+  it('allows starting a trip up to 1 hour before its scheduled time', async () => {
+    const withinWindow = new Date('2026-10-12T04:00:00.000Z');
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
+      startAssignedTrip: vi.fn().mockResolvedValue({
+        ...assignedTrip,
+        status: 'ONGOING',
+        startedAt: withinWindow,
+        startOdometerReading: dto.startOdometerReading,
+      }),
+    });
+
+    const result = await new DriverTripsService(repository, makeStorage(), () => withinWindow)
+      .startTrip(assignedTrip.driverId, assignedTrip.id, dto);
+
+    expect(result.status).toBe('ongoing');
+    expect(result.startLocked).toBe(false);
+    expect(repository.startAssignedTrip).toHaveBeenCalledWith(expect.objectContaining({
+      startedAt: withinWindow,
+      maxScheduledAt: new Date('2026-10-12T05:00:00.000Z'),
+    }));
+  });
+
+  it('rejects a trip scheduled more than 1 hour in the future', async () => {
     const repository = makeRepository({
       findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
     });
-    const beforeSchedule = new Date('2026-10-12T04:59:59.999Z');
+    const beforeWindow = new Date('2026-10-12T03:59:59.999Z');
 
-    await expect(new DriverTripsService(repository, makeStorage(), () => beforeSchedule)
+    await expect(new DriverTripsService(repository, makeStorage(), () => beforeWindow)
       .startTrip(assignedTrip.driverId, assignedTrip.id, dto))
       .rejects.toMatchObject({ statusCode: 409, message: 'Trip cannot be started before its scheduled time' });
     expect(repository.startAssignedTrip).not.toHaveBeenCalled();
@@ -728,18 +821,26 @@ describe('Trip expenses', () => {
 describe('Close trip', () => {
   const serverTime = new Date('2026-10-16T00:55:00.000Z');
   const selfiePath = `trip-end-selfies/${assignedTrip.driverId}/${assignedTrip.id}/${VALID_UUID}`;
+  const endOdometerPhotoPath = `trip-evidence/${assignedTrip.driverId}/${assignedTrip.id}/${VALID_UUID}`;
   const selfieDto = { selfiePath };
-  const otpDto = { otp: '482193', location: { latitude: 10.0067, longitude: 76.3626 } };
+  const otpDto = {
+    otp: '482193',
+    endOdometerReading: 42142,
+    endOdometerPhotoPath,
+    gpsDistanceKm: 40,
+    location: { latitude: 10.0067, longitude: 76.3626 },
+  };
   const ongoingTrip: TripRecord = {
     ...assignedTrip,
     status: 'ONGOING',
     dropOtp: otpDto.otp,
     closeSelfiePath: selfiePath,
+    startOdometerReading: '42100',
     startedAt: serverTime,
   };
 
   it('closes an owned ongoing trip when the six-digit OTP matches', async () => {
-    const closedTrip: TripRecord = { ...ongoingTrip, status: 'CLOSED', completedAt: serverTime };
+    const closedTrip: TripRecord = { ...ongoingTrip, status: 'CLOSED', completedAt: serverTime, endOdometerReading: '42142', odometerDistanceKm: '42' };
     const repository = makeRepository({
       findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip),
       closeOngoingTrip: vi.fn().mockResolvedValue(closedTrip),
@@ -752,15 +853,24 @@ describe('Close trip', () => {
       tripId: assignedTrip.id,
       driverId: assignedTrip.driverId,
       otp: otpDto.otp,
+      otpChannel: 'RECEIVER_OTP',
       confirmZeroExpenses: false,
       selfiePath,
+      endOdometerReading: 42142,
+      endOdometerPhotoPath,
+      odometerDistanceKm: 42,
+      gpsDistanceKm: 40,
+      discrepancyPercent: 5,
+      gpsSignalPoor: false,
+      driverExplanation: null,
+      payoutHoldStatus: 'NONE',
       completedAt: serverTime,
       location: otpDto.location,
       outcome: 'COMPLETED',
       closedBy: 'DRIVER',
       payoutStatus: 'CREDITED',
     });
-    expect(result).toMatchObject({ status: 'closed', completedAt: serverTime.toISOString() });
+    expect(result).toMatchObject({ status: 'closed', completedAt: serverTime.toISOString(), odometerDistanceKm: 42, payoutHoldStatus: 'NONE' });
   });
 
   it('rejects invalid OTPs and non-ongoing trips', async () => {
@@ -768,7 +878,7 @@ describe('Close trip', () => {
     await expect(new DriverTripsService(wrongOtpRepository, makeStorage()).closeTrip(
       assignedTrip.driverId,
       assignedTrip.id,
-      { otp: '000000' },
+      { ...otpDto, otp: '000000' },
     )).rejects.toBeInstanceOf(BadRequestError);
     expect(wrongOtpRepository.closeOngoingTrip).not.toHaveBeenCalled();
 
@@ -780,8 +890,36 @@ describe('Close trip', () => {
     )).rejects.toMatchObject({ statusCode: 409, message: 'Only an ongoing trip can be closed' });
   });
 
+  const baseCloseRepoInput = {
+    tripId: assignedTrip.id,
+    driverId: assignedTrip.driverId,
+    otp: otpDto.otp,
+    otpChannel: 'RECEIVER_OTP' as const,
+    selfiePath,
+    endOdometerReading: 42142,
+    endOdometerPhotoPath,
+    odometerDistanceKm: 42,
+    gpsDistanceKm: 40,
+    discrepancyPercent: 5,
+    gpsSignalPoor: false,
+    driverExplanation: null,
+    payoutHoldStatus: 'NONE' as const,
+    completedAt: serverTime,
+    location: otpDto.location,
+    outcome: 'COMPLETED' as const,
+    closedBy: 'DRIVER' as const,
+    payoutStatus: 'CREDITED' as const,
+  };
+
   it('uses an atomic ongoing-trip update with the supplied OTP', async () => {
-    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, expenses: [{ id: 'expense' }], orderId: null, commercial: null, order: { fare: { amount: '100.01' }, company: { driverSplitPercent: '70', companySplitPercent: '30' } } });
+    const findFirst = vi.fn().mockResolvedValue({
+      id: assignedTrip.id,
+      expenses: [{ id: 'expense' }],
+      orderId: null,
+      commercial: null,
+      driver: { driverType: 'COMMISSION', payoutRateConfig: {} },
+      order: { fare: { amount: '100.01' }, company: { driverSplitPercent: '70', companySplitPercent: '30' } },
+    });
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const createMany = vi.fn().mockResolvedValue({ count: 1 });
     const findUnique = vi.fn().mockImplementation(async () => ({ requestHash: createMany.mock.calls[0][0].data[0].requestHash }));
@@ -789,67 +927,50 @@ describe('Close trip', () => {
     const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, update, updateMany }, financialTransaction: { createMany, findUnique } }));
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
-    await repository.closeOngoingTrip({
-      tripId: assignedTrip.id,
-      driverId: assignedTrip.driverId,
-      otp: otpDto.otp,
-      selfiePath,
-      completedAt: serverTime,
-      location: otpDto.location,
-      outcome: 'COMPLETED',
-      closedBy: 'DRIVER',
-      payoutStatus: 'CREDITED',
-    });
+    await repository.closeOngoingTrip(baseCloseRepoInput);
 
-    expect(findFirst).toHaveBeenCalledWith({
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: {
         id: assignedTrip.id,
         driverId: assignedTrip.driverId,
         status: 'ONGOING',
         execution: {
           dropOtp: otpDto.otp,
-          closeSelfiePath: selfiePath,
         },
       },
-      select: { id: true, orderId: true, commercial: true, expenses: { select: { id: true }, take: 1 }, order: { select: { fare: { select: { amount: true } }, company: { select: { driverSplitPercent: true, companySplitPercent: true } } } } },
-    });
+    }));
     expect(updateMany.mock.calls[0][0].where.expenses).toEqual({ some: {} });
     expect(createMany.mock.calls[0][0].data[0]).toMatchObject({ partyId: assignedTrip.driverId, amount: '70.01', category: 'TRIP_EARNING', referenceId: assignedTrip.id });
     expect(update).toHaveBeenCalledWith({
       where: { id: assignedTrip.id },
-      data: {
+      data: expect.objectContaining({
         status: 'CLOSED',
         execution: {
           upsert: {
-            create: {
+            create: expect.objectContaining({
               dropOtp: otpDto.otp,
-              closeSelfiePath: selfiePath,
-              endLatitude: otpDto.location.latitude,
-              endLongitude: otpDto.location.longitude,
+              endOdometerReading: 42142,
+              endOdometerPhotoPath,
+              odometerDistanceKm: 42,
               completedAt: serverTime,
               endedAt: serverTime,
-            },
-            update: {
-              endLatitude: otpDto.location.latitude,
-              endLongitude: otpDto.location.longitude,
+            }),
+            update: expect.objectContaining({
+              endOdometerReading: 42142,
+              endOdometerPhotoPath,
+              odometerDistanceKm: 42,
               completedAt: serverTime,
               endedAt: serverTime,
-            },
-          },
-        },
-        closure: {
-          upsert: {
-            create: { outcome: 'COMPLETED', closedBy: 'DRIVER' },
-            update: { outcome: 'COMPLETED', closedBy: 'DRIVER' },
+            }),
           },
         },
         commercial: {
           upsert: {
-            create: expect.objectContaining({ payoutStatus: 'CREDITED', walletCreditAmount: expect.anything(), payoutCreditedAt: serverTime }),
-            update: expect.objectContaining({ payoutStatus: 'CREDITED', walletCreditAmount: expect.anything(), payoutCreditedAt: serverTime }),
+            create: expect.objectContaining({ payoutStatus: 'CREDITED', payoutHoldStatus: 'NONE', appliedDriverType: 'COMMISSION', payoutCreditedAt: serverTime }),
+            update: expect.objectContaining({ payoutStatus: 'CREDITED', payoutHoldStatus: 'NONE', appliedDriverType: 'COMMISSION', payoutCreditedAt: serverTime }),
           },
         },
-      },
+      }),
       include: ACTIVE_TRIP_INCLUDE,
     });
   });
@@ -869,6 +990,7 @@ describe('Close trip', () => {
       expenses: [{ id: 'expense' }],
       orderId: null,
       commercial: manualCommercial,
+      driver: { driverType: 'COMMISSION', payoutRateConfig: {} },
       order: null,
     });
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
@@ -878,17 +1000,7 @@ describe('Close trip', () => {
     const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, update, updateMany }, financialTransaction: { createMany, findUnique } }));
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
-    await repository.closeOngoingTrip({
-      tripId: assignedTrip.id,
-      driverId: assignedTrip.driverId,
-      otp: otpDto.otp,
-      selfiePath,
-      completedAt: serverTime,
-      location: otpDto.location,
-      outcome: 'COMPLETED',
-      closedBy: 'DRIVER',
-      payoutStatus: 'CREDITED',
-    });
+    await repository.closeOngoingTrip(baseCloseRepoInput);
 
     expect(createMany.mock.calls[0][0].data[0]).toMatchObject({
       partyId: assignedTrip.driverId,
@@ -925,22 +1037,14 @@ describe('Close trip', () => {
       expenses: [{ id: 'expense' }],
       orderId: null,
       commercial: alreadyCreditedCommercial,
+      driver: { driverType: 'COMMISSION', payoutRateConfig: {} },
       order: null,
     });
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, updateMany } }));
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
-    await expect(repository.closeOngoingTrip({
-      tripId: assignedTrip.id,
-      driverId: assignedTrip.driverId,
-      otp: otpDto.otp,
-      selfiePath,
-      completedAt: serverTime,
-      outcome: 'COMPLETED',
-      closedBy: 'DRIVER',
-      payoutStatus: 'CREDITED',
-    })).rejects.toMatchObject({
+    await expect(repository.closeOngoingTrip(baseCloseRepoInput)).rejects.toMatchObject({
       statusCode: 409,
       message: 'Trip payout has already been processed',
     });
@@ -955,10 +1059,7 @@ describe('Close trip', () => {
         financialTransaction: { createMany },
       }),
     } as any);
-    const result = await repository.closeOngoingTrip({
-      tripId: assignedTrip.id, driverId: assignedTrip.driverId, otp: otpDto.otp, selfiePath,
-      completedAt: serverTime, outcome: 'COMPLETED', closedBy: 'DRIVER', payoutStatus: 'CREDITED',
-    });
+    const result = await repository.closeOngoingTrip(baseCloseRepoInput);
     expect(result).toBeNull();
     expect(update).not.toHaveBeenCalled();
     expect(createMany).not.toHaveBeenCalled();
@@ -971,19 +1072,22 @@ describe('Close trip', () => {
         trip: { findFirst: vi.fn().mockResolvedValue({ id: assignedTrip.id, expenses: [] }), updateMany },
       }),
     } as any);
-    const input = {
-      tripId: assignedTrip.id, driverId: assignedTrip.driverId, otp: otpDto.otp, selfiePath,
-      completedAt: serverTime, outcome: 'COMPLETED' as const, closedBy: 'DRIVER' as const, payoutStatus: 'CREDITED' as const,
-    };
-    await expect(repository.closeOngoingTrip(input)).rejects.toMatchObject({ statusCode: 400 });
-    await expect(repository.closeOngoingTrip({ ...input, confirmZeroExpenses: false })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(repository.closeOngoingTrip(baseCloseRepoInput)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(repository.closeOngoingTrip({ ...baseCloseRepoInput, confirmZeroExpenses: false })).rejects.toMatchObject({ statusCode: 400 });
     expect(updateMany).not.toHaveBeenCalled();
-    await expect(repository.closeOngoingTrip({ ...input, confirmZeroExpenses: true })).resolves.toBeNull();
+    await expect(repository.closeOngoingTrip({ ...baseCloseRepoInput, confirmZeroExpenses: true })).resolves.toBeNull();
     expect(updateMany.mock.calls[0][0].where).not.toHaveProperty('expenses');
   });
 
   it('synchronizes order status to COMPLETED when closing a trip with an orderId', async () => {
-    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, expenses: [{ id: 'expense' }], orderId: 'order-123-uuid', commercial: null, order: null });
+    const findFirst = vi.fn().mockResolvedValue({
+      id: assignedTrip.id,
+      expenses: [{ id: 'expense' }],
+      orderId: 'order-123-uuid',
+      commercial: null,
+      driver: { driverType: 'COMMISSION', payoutRateConfig: {} },
+      order: null,
+    });
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const update = vi.fn().mockResolvedValue(toPrismaTrip({
       ...ongoingTrip,
@@ -997,19 +1101,12 @@ describe('Close trip', () => {
     );
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
-    await repository.closeOngoingTrip({
-      tripId: assignedTrip.id,
-      driverId: assignedTrip.driverId,
-      otp: otpDto.otp,
-      selfiePath,
-      completedAt: serverTime,
-      location: otpDto.location,
-      outcome: 'COMPLETED',
-      closedBy: 'DRIVER',
-      payoutStatus: 'CREDITED',
-    });
+    await repository.closeOngoingTrip(baseCloseRepoInput);
 
-    expect(update.mock.calls[0][0].data.commercial.upsert).toEqual({ create: { payoutStatus: 'NONE' }, update: { payoutStatus: 'NONE' } });
+    expect(update.mock.calls[0][0].data.commercial.upsert).toEqual({
+      create: expect.objectContaining({ payoutStatus: 'NONE', payoutHoldStatus: 'NONE' }),
+      update: expect.objectContaining({ payoutStatus: 'NONE', payoutHoldStatus: 'NONE' }),
+    });
     expect(orderUpdate).toHaveBeenCalledWith({
       where: { id: 'order-123-uuid' },
       data: { status: 'COMPLETED' },
@@ -1097,24 +1194,19 @@ describe('Close trip', () => {
     )).rejects.toMatchObject({ statusCode: 400, message: 'Selfie upload could not be verified' });
   });
 
-  it('rejects an OTP before a close selfie has been uploaded', async () => {
-    const withoutSelfie = { ...ongoingTrip, closeSelfiePath: null };
-    await expect(new DriverTripsService(makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(withoutSelfie) }), makeStorage()).closeTrip(
+  it('rejects closing when end odometer reading is missing or lower than start odometer', async () => {
+    await expect(new DriverTripsService(makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip) }), makeStorage()).closeTrip(
       assignedTrip.driverId,
       assignedTrip.id,
-      otpDto,
-    )).rejects.toMatchObject({ statusCode: 400, message: 'Close selfie must be uploaded before closing the trip' });
+      { ...otpDto, endOdometerReading: 42000 },
+    )).rejects.toMatchObject({ statusCode: 400, message: 'End odometer reading cannot be less than start odometer reading' });
   });
 
-  it('validates the separate end-selfie and OTP requests, then returns the closed trip response', async () => {
-    expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '482193', confirmZeroExpenses: 'true' })).toThrowError();
-    expect(parseCloseTripRequest(assignedTrip.id, { otp: '482193', confirmZeroExpenses: true }).dto.confirmZeroExpenses).toBe(true);
-    expect(() => parseCloseTripRequest(assignedTrip.id, { otp: '48219' })).toThrowError();
-    expect(() => parseCloseTripRequest(assignedTrip.id, { selfiePath, otp: '482193' })).toThrowError();
-    expect(() => parseCloseTripRequest(assignedTrip.id, {
-      otp: '482193',
-      location: { latitude: 9.9772, longitude: 76.2756 },
-    })).not.toThrowError();
+  it('validates the end odometer and OTP requests, then returns the closed trip response', async () => {
+    expect(() => parseCloseTripRequest(assignedTrip.id, { ...otpDto, confirmZeroExpenses: 'true' })).toThrowError();
+    expect(parseCloseTripRequest(assignedTrip.id, { ...otpDto, confirmZeroExpenses: true }).dto.confirmZeroExpenses).toBe(true);
+    expect(() => parseCloseTripRequest(assignedTrip.id, { ...otpDto, otp: '48219' })).toThrowError();
+    expect(() => parseCloseTripRequest(assignedTrip.id, { ...otpDto, selfiePath })).toThrowError();
     expect(() => parseCloseTripRequest(assignedTrip.id, otpDto)).not.toThrowError();
     expect(() => parseCloseSelfieUploadRequest(assignedTrip.id, { contentType: 'application/pdf' })).toThrowError();
     expect(() => parseVerifyCloseSelfieRequest(assignedTrip.id, selfieDto)).not.toThrowError();

@@ -1,9 +1,11 @@
 import 'package:driver_app/features/availability/data/datasources/availability_remote_datasource.dart';
 import 'package:driver_app/features/availability/data/repositories/availability_repository_impl.dart';
 import 'package:driver_app/features/availability/domain/repositories/availability_repository.dart';
+import 'package:driver_app/features/availability/domain/usecases/confirm_availability_usecase.dart';
 import 'package:driver_app/features/availability/domain/usecases/get_availability_usecase.dart';
-import 'package:driver_app/features/availability/domain/usecases/save_availability_usecase.dart';
+import 'package:driver_app/features/availability/domain/usecases/submit_leave_request_usecase.dart';
 import 'package:driver_app/features/availability/presentation/controllers/availability_controller.dart';
+import 'package:driver_app/features/availability/presentation/prompt/availability_action_store.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:flutter/foundation.dart';
 
@@ -13,6 +15,7 @@ class AvailabilityInjector {
 
   static AvailabilityRemoteDataSource? _remote;
   static AvailabilityRepository? _repository;
+  static AvailabilityActionStore? _actionStore;
 
   static AvailabilityRemoteDataSource remoteDataSource() {
     return _remote ??= AvailabilityRemoteDataSourceImpl(
@@ -27,21 +30,28 @@ class AvailabilityInjector {
     );
   }
 
+  static AvailabilityActionStore actionStore() {
+    return _actionStore ??= AvailabilityActionStore();
+  }
+
   static AvailabilityController controller({
     DateTime Function()? now,
   }) {
     final repo = repository();
     return AvailabilityController(
       getAvailability: GetAvailabilityUseCase(repo),
-      saveAvailability: SaveAvailabilityUseCase(repo),
+      confirmAvailability: ConfirmAvailabilityUseCase(repo),
+      submitLeaveRequest: SubmitLeaveRequestUseCase(repo),
       now: now ?? DateTime.now,
+      actionStore: actionStore(),
     );
   }
 
-  /// Test helper to reset singletons between runs.
   @visibleForTesting
   static void reset() {
     _remote = null;
     _repository = null;
+    _actionStore?.reset();
+    _actionStore = null;
   }
 }

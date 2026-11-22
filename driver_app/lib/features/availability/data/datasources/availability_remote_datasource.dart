@@ -113,6 +113,12 @@ class AvailabilityRemoteDataSourceImpl implements AvailabilityRemoteDataSource {
       if (ok) {
         return decoded;
       }
+
+      debugPrint(
+        'Availability API error $method $path '
+        'status=${response.statusCode} message=$message body=${response.body}',
+      );
+
       if (response.statusCode == 401) {
         throw UnauthorizedException(message);
       }
@@ -124,13 +130,18 @@ class AvailabilityRemoteDataSourceImpl implements AvailabilityRemoteDataSource {
       rethrow;
     } on ServerException {
       rethrow;
-    } on FormatException {
+    } on FormatException catch (e) {
+      debugPrint('Availability API invalid response $method $path: $e');
       throw const ServerException('Invalid response from server');
-    } on SocketException {
+    } on SocketException catch (e) {
+      debugPrint('Availability API network error $method $path: $e');
       throw const NetworkException();
-    } on http.ClientException {
+    } on http.ClientException catch (e) {
+      debugPrint('Availability API client error $method $path: $e');
       throw const NetworkException();
-    } catch (_) {
+    } catch (e, stack) {
+      debugPrint('Availability API unexpected error $method $path: $e');
+      debugPrint('$stack');
       throw const NetworkException();
     }
   }

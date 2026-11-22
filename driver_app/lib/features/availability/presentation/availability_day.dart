@@ -3,25 +3,18 @@ class AvailabilityDay {
   const AvailabilityDay({
     required this.date,
     required this.isToday,
-    required this.isPastOrToday,
-    required this.isSavedUnavailable,
-    required this.isPendingUnavailable,
+    required this.isPast,
+    required this.isUnavailable,
+    required this.isLeavePending,
+    required this.isLeaveRejected,
     required this.isTripAssigned,
   });
 
   final DateTime date;
   final bool isToday;
-
-  /// Today and earlier cannot be marked unavailable.
-  final bool isPastOrToday;
-
-  /// Already saved as unavailable in the last save.
-  final bool isSavedUnavailable;
-
-  /// Newly selected and not saved yet.
-  final bool isPendingUnavailable;
-
+  final bool isPast;
+  final bool isUnavailable;
+  final bool isLeavePending;
+  final bool isLeaveRejected;
   final bool isTripAssigned;
-
-  bool get isUnavailable => isSavedUnavailable || isPendingUnavailable;
 }

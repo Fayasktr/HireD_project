@@ -136,6 +136,31 @@ export async function atomicDispatchOrder(
       },
     });
 
+    if (order.category === 'VEHICLE_CHANGE') {
+      await createVehicleChangeChildLegs(tx, {
+        parentId: createdTrip.id,
+        parentCode: createdTrip.code,
+        driverId: input.driverId,
+        entityType: order.entityType,
+        scheduledAt: input.scheduledAt,
+        company: companyLabel,
+        notes: order.notes,
+        contactName: flat.contactName ?? '',
+        contactPhone: flat.contactPhone ?? '',
+        pickupLatitude: flat.pickupLatitude ?? 0,
+        pickupLongitude: flat.pickupLongitude ?? 0,
+        destinationLatitude: flat.dropLatitude ?? 0,
+        destinationLongitude: flat.dropLongitude ?? 0,
+        pickupAddress: flat.pickupAddress ?? '',
+        dropAddress: flat.dropAddress ?? '',
+        vehicleNeeded: flat.vehicleNeeded ?? '',
+        distanceKm: flat.distanceKm ?? 0,
+        etaMinutes: flat.etaMinutes ?? 0,
+        leg1Otp: input.deliveryOtp,
+        leg2Otp: String(crypto.randomInt(100000, 1000000)),
+      });
+    }
+
     const orderUpdateData: Prisma.OrderUpdateInput = {
       status: toPrismaOrderStatus(OrderStatus.ASSIGNED),
     };
@@ -288,6 +313,31 @@ export async function createDirectTrip(
     },
   });
 
+  if (category === 'VEHICLE_CHANGE') {
+    await createVehicleChangeChildLegs(prisma, {
+      parentId: createdTrip.id,
+      parentCode: createdTrip.code,
+      driverId: dto.driverId,
+      entityType,
+      scheduledAt,
+      company: dto.clientName,
+      notes,
+      contactName: dto.contactPersonName,
+      contactPhone: dto.contactPersonPhone,
+      pickupLatitude: dto.pickupLatitude,
+      pickupLongitude: dto.pickupLongitude,
+      destinationLatitude: dto.dropLatitude,
+      destinationLongitude: dto.dropLongitude,
+      pickupAddress: dto.pickupAddress,
+      dropAddress: dto.dropAddress,
+      vehicleNeeded,
+      distanceKm,
+      etaMinutes,
+      leg1Otp: dropOtp,
+      leg2Otp: String(crypto.randomInt(100000, 1000000)),
+    });
+  }
+
   return {
     id: createdTrip.id,
     code: createdTrip.code,
@@ -395,6 +445,12 @@ export async function reassignTripDriver(
     },
   });
 
+  // Keep Vehicle Change child legs on the same driver as the parent.
+  await prisma.trip.updateMany({
+    where: { parentTripId: targetTripId },
+    data: { driverId: input.newDriverId },
+  });
+
   const driverFlat = flattenDriverIdentity(updated.driver)!;
 
   await prisma.concern.updateMany({
@@ -418,4 +474,109 @@ export async function reassignTripDriver(
       vehicleNumber: null,
     },
   };
+}
+
+type TxClient = Prisma.TransactionClient | PrismaClient;
+
+interface VehicleChangeLegsInput {
+  parentId: string;
+  parentCode: string;
+  driverId: string;
+  entityType: 'B2B' | 'B2C';
+  scheduledAt: Date;
+  company: string;
+  notes: string | null;
+  contactName: string;
+  contactPhone: string;
+  pickupLatitude: number;
+  pickupLongitude: number;
+  destinationLatitude: number;
+  destinationLongitude: number;
+  pickupAddress: string;
+  dropAddress: string;
+  vehicleNeeded: string;
+  distanceKm: number;
+  etaMinutes: number;
+  leg1Otp: string;
+  leg2Otp: string;
+}
+
+/** Creates Leg 1 (outbound) + Leg 2 (return) under a Vehicle Change parent. */
+async function createVehicleChangeChildLegs(tx: TxClient, input: VehicleChangeLegsInput): Promise<void> {
+  const halfDistance = Number((input.distanceKm / 2).toFixed(2));
+  const halfEta = Math.max(1, Math.round(input.etaMinutes / 2));
+
+  const legs = [
+    {
+      legIndex: 1,
+      code: `${input.parentCode}-L1`,
+      otp: input.leg1Otp,
+      pickupLatitude: input.pickupLatitude,
+      pickupLongitude: input.pickupLongitude,
+      destinationLatitude: input.destinationLatitude,
+      destinationLongitude: input.destinationLongitude,
+      pickupAddress: input.pickupAddress,
+      dropAddress: input.dropAddress,
+      routeShortLabel: `${input.pickupAddress.slice(0, 24)} → ${input.dropAddress.slice(0, 24)} (V1)`,
+      vehicleNeeded: `${input.vehicleNeeded} (Vehicle 1)`.slice(0, 100),
+    },
+    {
+      legIndex: 2,
+      code: `${input.parentCode}-L2`,
+      otp: input.leg2Otp,
+      pickupLatitude: input.destinationLatitude,
+      pickupLongitude: input.destinationLongitude,
+      destinationLatitude: input.pickupLatitude,
+      destinationLongitude: input.pickupLongitude,
+      pickupAddress: input.dropAddress,
+      dropAddress: input.pickupAddress,
+      routeShortLabel: `${input.dropAddress.slice(0, 24)} → ${input.pickupAddress.slice(0, 24)} (V2)`,
+      vehicleNeeded: `${input.vehicleNeeded} (Vehicle 2)`.slice(0, 100),
+    },
+  ];
+
+  for (const leg of legs) {
+    await tx.trip.create({
+      data: {
+        code: leg.code,
+        orderId: null,
+        driverId: input.driverId,
+        status: TripStatus.ASSIGNED,
+        entityType: input.entityType,
+        category: 'VEHICLE_CHANGE',
+        otpRequired: true,
+        parentTripId: input.parentId,
+        legIndex: leg.legIndex,
+        scheduledAt: input.scheduledAt,
+        company: input.company,
+        notes: input.notes,
+        route: {
+          create: {
+            pickupLatitude: leg.pickupLatitude,
+            pickupLongitude: leg.pickupLongitude,
+            destinationLatitude: leg.destinationLatitude,
+            destinationLongitude: leg.destinationLongitude,
+            pickupAddress: leg.pickupAddress,
+            dropAddress: leg.dropAddress,
+            routeShortLabel: leg.routeShortLabel,
+            vehicleNeeded: leg.vehicleNeeded,
+            distanceKm: halfDistance,
+            etaMinutes: halfEta,
+          },
+        },
+        contact: {
+          create: {
+            contactName: input.contactName,
+            contactPhone: input.contactPhone,
+            contactCompanyLabel: input.company,
+          },
+        },
+        execution: {
+          create: {
+            dropOtp: leg.otp,
+          },
+        },
+      },
+    });
+  }
 }

@@ -57,10 +57,45 @@ export class TripPresentationMapper {
       odometerDistanceKm: record.odometerDistanceKm === null ? null : Number(record.odometerDistanceKm),
       gpsDistanceKm: record.gpsDistanceKm === null ? null : Number(record.gpsDistanceKm),
       discrepancyPercent: record.discrepancyPercent === null ? null : Number(record.discrepancyPercent),
-      payoutHoldStatus: record.payoutHoldStatus,
+      payoutHoldStatus: this.resolvePayoutHoldStatus(record),
       walletCreditAmount: record.walletCreditAmount === null ? null : Number(record.walletCreditAmount),
       hasCloseSelfie: Boolean(record.closeSelfiePath),
+      parentTripId: record.parentTripId,
+      legIndex: record.legIndex,
+      legs: (record.legs ?? []).map((leg) => ({
+        id: leg.id,
+        code: leg.code,
+        legIndex: leg.legIndex ?? 0,
+        status: leg.status.toLowerCase() as TripStatus,
+        otpRequired: leg.otpRequired,
+        pickup: {
+          latitude: Number(leg.pickupLatitude),
+          longitude: Number(leg.pickupLongitude),
+        },
+        destination: {
+          latitude: Number(leg.destinationLatitude),
+          longitude: Number(leg.destinationLongitude),
+        },
+        pickupAddress: leg.pickupAddress,
+        dropAddress: leg.dropAddress,
+        routeShortLabel: leg.routeShortLabel,
+        vehicleNeeded: leg.vehicleNeeded,
+        distanceKm: Number(leg.distanceKm),
+        etaMinutes: leg.etaMinutes,
+        startedAt: leg.startedAt?.toISOString() ?? null,
+        completedAt: leg.completedAt?.toISOString() ?? null,
+        payoutHoldStatus: leg.payoutHoldStatus,
+      })),
     };
+  }
+
+  /** Parent exchange hold follows any child leg still pending review. */
+  private resolvePayoutHoldStatus(record: TripRecord) {
+    const legs = record.legs ?? [];
+    if (legs.length > 0 && legs.some((leg) => leg.payoutHoldStatus === 'PENDING_REVIEW')) {
+      return 'PENDING_REVIEW' as const;
+    }
+    return record.payoutHoldStatus;
   }
 
   toHistoryItem(record: HistoryTripRecord): TripHistoryItem {

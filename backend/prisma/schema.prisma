@@ -556,6 +556,10 @@ model Trip {
   b2cType               B2cTripType?   @map("b2c_type")
   otpRequired           Boolean        @default(true) @map("otp_required")
   customChecklistConfig Json?          @map("custom_checklist_config")
+  /// Vehicle Change: self-FK to parent exchange trip (null for parents / normal trips).
+  parentTripId          String?        @map("parent_trip_id") @db.Uuid
+  /// Vehicle Change child leg index (1 or 2). Null for parents / normal trips.
+  legIndex              Int?           @map("leg_index")
   scheduledAt           DateTime       @map("scheduled_at") @db.Timestamptz(6)
   /// Display / guest label for registered or one-time requesters (not a company_id FK)
   company               String         @db.VarChar(200)
@@ -565,6 +569,8 @@ model Trip {
 
   driver                Driver                     @relation(fields: [driverId], references: [id], onDelete: Restrict)
   order                 Order?                     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  parentTrip            Trip?                      @relation("TripLegs", fields: [parentTripId], references: [id], onDelete: Restrict)
+  childLegs             Trip[]                     @relation("TripLegs")
   route                 TripRoute?
   contact               TripContact?
   execution             TripExecution?
@@ -576,6 +582,8 @@ model Trip {
   statementLineItems    StatementLineItem[]
   review                DriverReview?
 
+  @@unique([parentTripId, legIndex])
+  @@index([parentTripId, legIndex])
   @@index([driverId, status, scheduledAt])
   @@map("trips")
 }

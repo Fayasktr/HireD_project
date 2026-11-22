@@ -59,15 +59,27 @@ export interface TripRecord {
   startedAt: Date | null;
   completedAt: Date | null;
   walletCreditAmount: DecimalLike | null;
+  parentTripId: string | null;
+  legIndex: number | null;
+  legs: TripRecord[];
 }
 
 export interface IDriverTripsRepository {
   findActiveByDriverId(driverId: string): Promise<TripRecord[]>;
   findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null>;
+  findParentWithLegs(parentTripId: string, driverId: string): Promise<TripRecord | null>;
+  /** Mirror child-leg holds onto parent commercial while exchange is in progress / settled. */
+  syncParentHoldFromLegs(parentTripId: string, driverId: string): Promise<TripRecord | null>;
   markConcernPending(tripId: string, driverId: string, concern: RaiseTripConcernDto): Promise<boolean>;
   setCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
   closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null>;
+  settleVehicleChangeParent(input: {
+    parentTripId: string;
+    driverId: string;
+    completedAt: Date;
+    payoutHoldStatus: TripPayoutHoldStatus;
+  }): Promise<TripRecord | null>;
   saveDiscrepancyExplanation(tripId: string, driverId: string, explanation: string): Promise<boolean>;
   createTripExpense(input: CreateTripExpenseInput): Promise<boolean>;
   findById(tripId: string): Promise<Pick<TripRecord, 'id' | 'driverId' | 'status'> | null>;
@@ -124,6 +136,10 @@ export interface CloseOngoingTripInput {
   outcome: 'COMPLETED';
   closedBy: 'DRIVER';
   payoutStatus: 'CREDITED' | 'DECIDED_BY_ADMIN';
+  /** Vehicle Change legs never credit wallet; parent settles after Leg 2. */
+  skipPayout?: boolean;
+  /** Skip marking order COMPLETED (parent closes order after Leg 2). */
+  skipOrderCompletion?: boolean;
 }
 
 export interface HistoryTripRecord {
@@ -163,7 +179,12 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
 
   async findActiveByDriverId(driverId: string): Promise<TripRecord[]> {
     const trips = await this.prisma.trip.findMany({
-      where: { driverId, status: { in: ['ASSIGNED', 'ONGOING'] } },
+      where: {
+        driverId,
+        status: { in: ['ASSIGNED', 'ONGOING'] },
+        // Hide Vehicle Change child legs from the driver list (embedded on parent).
+        parentTripId: null,
+      },
       orderBy: [{ status: 'desc' }, { scheduledAt: 'asc' }],
       include: ACTIVE_TRIP_INCLUDE,
     });
@@ -297,7 +318,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           status: 'ASSIGNED',
           scheduledAt: { lte: input.maxScheduledAt ?? input.startedAt },
         },
-        select: { id: true, orderId: true },
+        select: { id: true, orderId: true, parentTripId: true },
       });
       if (!trip) return null;
 
@@ -308,7 +329,20 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         include: ACTIVE_TRIP_INCLUDE,
       });
 
-      if (trip.orderId) {
+      // Promote Vehicle Change parent + order when first leg starts.
+      if (trip.parentTripId) {
+        await tx.trip.updateMany({
+          where: { id: trip.parentTripId, driverId: input.driverId, status: 'ASSIGNED' },
+          data: { status: 'ONGOING' },
+        });
+        const parent = await tx.trip.findFirst({
+          where: { id: trip.parentTripId },
+          select: { orderId: true },
+        });
+        if (parent?.orderId) {
+          await tx.order.update({ where: { id: parent.orderId }, data: { status: 'ONGOING' } });
+        }
+      } else if (trip.orderId) {
         await tx.order.update({ where: { id: trip.orderId }, data: { status: 'ONGOING' } });
       }
       return toTripRecord(startedTrip);
@@ -350,38 +384,84 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       });
       if (claimed.count !== 1) return null;
 
-      if (trip.commercial?.payoutBatchId || (trip.commercial?.payoutStatus && trip.commercial.payoutStatus !== 'NONE')) {
+      if (
+        !input.skipPayout &&
+        (trip.commercial?.payoutBatchId || (trip.commercial?.payoutStatus && trip.commercial.payoutStatus !== 'NONE'))
+      ) {
         throw new ConflictError('Trip payout has already been processed');
       }
 
-      const company = trip.order?.company;
-      const snapshotResult = this.payoutSnapshotService.calculateAndSnapshot({
-        driverType: (trip.driver?.driverType ?? 'COMMISSION') as DriverType,
-        rateConfig: (trip.driver?.payoutRateConfig ?? null) as DriverPayoutRateConfig | null,
-        tripAmount: trip.commercial?.tripAmount ?? trip.order?.fare?.amount ?? null,
-        driverSplitPercent: trip.commercial?.driverSplitPercent ?? company?.driverSplitPercent ?? null,
-        companySplitPercent: trip.commercial?.companySplitPercent ?? company?.companySplitPercent ?? null,
-        existingWalletCreditAmount: trip.commercial?.walletCreditAmount ?? null,
-        odometerDistanceKm: input.odometerDistanceKm,
-        calculatedAt: input.completedAt,
-      });
-
-      const isHeld = input.payoutHoldStatus === 'PENDING_REVIEW';
-      const hasPositiveCredit = snapshotResult.walletCreditAmount.greaterThan(0);
-      const commercial = {
-        tripAmount: snapshotResult.tripAmount,
-        driverSplitPercent: snapshotResult.driverSplitPercent,
-        companySplitPercent: snapshotResult.companySplitPercent,
-        companyShareAmount: snapshotResult.companyShareAmount,
-        walletCreditAmount: snapshotResult.walletCreditAmount,
-        payoutHoldStatus: input.payoutHoldStatus,
-        appliedDriverType: snapshotResult.appliedDriverType,
-        payoutSnapshot: snapshotResult.payoutSnapshot as unknown as Prisma.InputJsonValue,
-        payoutStatus: isHeld ? ('DECIDED_BY_ADMIN' as const) : hasPositiveCredit ? ('CREDITED' as const) : ('NONE' as const),
-        payoutCreditedAt: !isHeld && hasPositiveCredit ? input.completedAt : null,
-      };
       const executionUpdate = buildCloseExecutionUpdateData(input);
       const closureData = { outcome: input.outcome, closedBy: input.closedBy };
+      const skipPayout = input.skipPayout === true;
+
+      let commercial:
+        | {
+            tripAmount: Prisma.Decimal | null;
+            driverSplitPercent: Prisma.Decimal | null;
+            companySplitPercent: Prisma.Decimal | null;
+            companyShareAmount: Prisma.Decimal | null;
+            walletCreditAmount: Prisma.Decimal;
+            payoutHoldStatus: TripPayoutHoldStatus;
+            appliedDriverType: DriverType;
+            payoutSnapshot: Prisma.InputJsonValue;
+            payoutStatus: 'CREDITED' | 'DECIDED_BY_ADMIN' | 'NONE';
+            payoutCreditedAt: Date | null;
+          }
+        | undefined;
+
+      let snapshotWalletCredit: Prisma.Decimal | null = null;
+      let isHeld = false;
+      let hasPositiveCredit = false;
+
+      if (skipPayout) {
+        // Vehicle Change legs: persist hold/discrepancy status, never credit wallet.
+        isHeld = input.payoutHoldStatus === 'PENDING_REVIEW';
+        commercial = {
+          tripAmount: trip.commercial?.tripAmount ?? null,
+          driverSplitPercent: trip.commercial?.driverSplitPercent ?? null,
+          companySplitPercent: trip.commercial?.companySplitPercent ?? null,
+          companyShareAmount: trip.commercial?.companyShareAmount ?? null,
+          walletCreditAmount: new Prisma.Decimal(0),
+          payoutHoldStatus: input.payoutHoldStatus,
+          appliedDriverType: (trip.driver?.driverType ?? 'COMMISSION') as DriverType,
+          payoutSnapshot: {
+            skippedWalletCredit: true,
+            reason: 'VEHICLE_CHANGE_LEG',
+            odometerDistanceKm: String(input.odometerDistanceKm),
+            calculatedAt: input.completedAt.toISOString(),
+          } as unknown as Prisma.InputJsonValue,
+          payoutStatus: isHeld ? ('DECIDED_BY_ADMIN' as const) : ('NONE' as const),
+          payoutCreditedAt: null,
+        };
+      } else {
+        const company = trip.order?.company;
+        const snapshotResult = this.payoutSnapshotService.calculateAndSnapshot({
+          driverType: (trip.driver?.driverType ?? 'COMMISSION') as DriverType,
+          rateConfig: (trip.driver?.payoutRateConfig ?? null) as DriverPayoutRateConfig | null,
+          tripAmount: trip.commercial?.tripAmount ?? trip.order?.fare?.amount ?? null,
+          driverSplitPercent: trip.commercial?.driverSplitPercent ?? company?.driverSplitPercent ?? null,
+          companySplitPercent: trip.commercial?.companySplitPercent ?? company?.companySplitPercent ?? null,
+          existingWalletCreditAmount: trip.commercial?.walletCreditAmount ?? null,
+          odometerDistanceKm: input.odometerDistanceKm,
+          calculatedAt: input.completedAt,
+        });
+        isHeld = input.payoutHoldStatus === 'PENDING_REVIEW';
+        hasPositiveCredit = snapshotResult.walletCreditAmount.greaterThan(0);
+        snapshotWalletCredit = snapshotResult.walletCreditAmount;
+        commercial = {
+          tripAmount: snapshotResult.tripAmount,
+          driverSplitPercent: snapshotResult.driverSplitPercent,
+          companySplitPercent: snapshotResult.companySplitPercent,
+          companyShareAmount: snapshotResult.companyShareAmount,
+          walletCreditAmount: snapshotResult.walletCreditAmount,
+          payoutHoldStatus: input.payoutHoldStatus,
+          appliedDriverType: snapshotResult.appliedDriverType,
+          payoutSnapshot: snapshotResult.payoutSnapshot as unknown as Prisma.InputJsonValue,
+          payoutStatus: isHeld ? ('DECIDED_BY_ADMIN' as const) : hasPositiveCredit ? ('CREDITED' as const) : ('NONE' as const),
+          payoutCreditedAt: !isHeld && hasPositiveCredit ? input.completedAt : null,
+        };
+      }
 
       const closedTrip = await tx.trip.update({
         where: { id: trip.id },
@@ -394,18 +474,266 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
             },
           },
           closure: { upsert: { create: closureData, update: closureData } },
-          commercial: { upsert: { create: commercial, update: commercial } },
+          ...(commercial ? { commercial: { upsert: { create: commercial, update: commercial } } } : {}),
         },
         include: ACTIVE_TRIP_INCLUDE,
       });
 
-      if (!isHeld && hasPositiveCredit) {
-        await postTripEarning(tx, { id: trip.id, driverId: input.driverId }, snapshotResult.walletCreditAmount, input.completedAt);
+      if (!skipPayout && !isHeld && hasPositiveCredit && snapshotWalletCredit) {
+        await postTripEarning(tx, { id: trip.id, driverId: input.driverId }, snapshotWalletCredit, input.completedAt);
       }
-      if (trip.orderId) {
+      if (!input.skipOrderCompletion && trip.orderId) {
         await tx.order.update({ where: { id: trip.orderId }, data: { status: 'COMPLETED' } });
       }
       return toTripRecord(closedTrip);
+    });
+  }
+
+  /** Reload parent with nested legs after a child leg mutation. */
+  async findParentWithLegs(parentTripId: string, driverId: string): Promise<TripRecord | null> {
+    const trip = await this.prisma.trip.findFirst({
+      where: { id: parentTripId, driverId, parentTripId: null },
+      include: ACTIVE_TRIP_INCLUDE,
+    });
+    return trip ? toTripRecord(trip) : null;
+  }
+
+  async syncParentHoldFromLegs(parentTripId: string, driverId: string): Promise<TripRecord | null> {
+    const parent = await this.prisma.trip.findFirst({
+      where: { id: parentTripId, driverId, parentTripId: null },
+      select: {
+        id: true,
+        status: true,
+        commercial: { select: { payoutStatus: true, payoutBatchId: true } },
+        childLegs: {
+          select: {
+            status: true,
+            commercial: { select: { payoutHoldStatus: true } },
+          },
+        },
+      },
+    });
+    if (!parent) return null;
+
+    // Do not rewrite after wallet already credited / batched.
+    if (parent.commercial?.payoutBatchId || parent.commercial?.payoutStatus === 'CREDITED') {
+      return this.findParentWithLegs(parentTripId, driverId);
+    }
+
+    const anyLegHeld = parent.childLegs.some(
+      (leg) => leg.commercial?.payoutHoldStatus === 'PENDING_REVIEW',
+    );
+    const hold: TripPayoutHoldStatus = anyLegHeld ? 'PENDING_REVIEW' : 'NONE';
+    const allLegsClosed =
+      parent.childLegs.length > 0 && parent.childLegs.every((leg) => leg.status === 'CLOSED');
+
+    await this.prisma.tripCommercial.upsert({
+      where: { tripId: parent.id },
+      create: {
+        tripId: parent.id,
+        payoutHoldStatus: hold,
+        payoutStatus: hold === 'PENDING_REVIEW' ? 'DECIDED_BY_ADMIN' : 'NONE',
+      },
+      update: {
+        payoutHoldStatus: hold,
+        ...(hold === 'PENDING_REVIEW'
+          ? { payoutStatus: 'DECIDED_BY_ADMIN', payoutCreditedAt: null }
+          : {}),
+      },
+    });
+
+    // Parent stays ONGOING until every leg is closed; then CLOSED.
+    if (allLegsClosed && parent.status !== 'CLOSED') {
+      await this.prisma.trip.update({
+        where: { id: parent.id },
+        data: { status: 'CLOSED' },
+      });
+    } else if (!allLegsClosed && parent.status === 'ASSIGNED' && parent.childLegs.some((l) => l.status !== 'ASSIGNED')) {
+      await this.prisma.trip.update({
+        where: { id: parent.id },
+        data: { status: 'ONGOING' },
+      });
+    }
+
+    return this.findParentWithLegs(parentTripId, driverId);
+  }
+
+  async settleVehicleChangeParent(input: {
+    parentTripId: string;
+    driverId: string;
+    completedAt: Date;
+    payoutHoldStatus: TripPayoutHoldStatus;
+  }): Promise<TripRecord | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const openLegs = await tx.trip.count({
+        where: {
+          parentTripId: input.parentTripId,
+          driverId: input.driverId,
+          status: { not: 'CLOSED' },
+        },
+      });
+      if (openLegs > 0) return null;
+
+      const parent = await tx.trip.findFirst({
+        where: { id: input.parentTripId, driverId: input.driverId, status: { in: ['ONGOING', 'ASSIGNED'] } },
+        select: {
+          id: true,
+          orderId: true,
+          commercial: true,
+          driver: { select: { driverType: true, payoutRateConfig: true } },
+          order: {
+            select: {
+              fare: { select: { amount: true } },
+              company: { select: { driverSplitPercent: true, companySplitPercent: true } },
+            },
+          },
+          childLegs: {
+            select: {
+              status: true,
+              legIndex: true,
+              execution: {
+                select: {
+                  odometerDistanceKm: true,
+                  discrepancyPercent: true,
+                  driverExplanation: true,
+                },
+              },
+              commercial: { select: { payoutHoldStatus: true } },
+            },
+          },
+        },
+      });
+      if (!parent) {
+        // Idempotent: already closed parent.
+        const existing = await tx.trip.findFirst({
+          where: { id: input.parentTripId, driverId: input.driverId },
+          include: ACTIVE_TRIP_INCLUDE,
+        });
+        return existing ? toTripRecord(existing) : null;
+      }
+
+      const allLegsClosed = parent.childLegs.length > 0 && parent.childLegs.every((leg) => leg.status === 'CLOSED');
+      if (!allLegsClosed) {
+        return null;
+      }
+
+      if (parent.commercial?.payoutBatchId || (parent.commercial?.payoutStatus && parent.commercial.payoutStatus !== 'NONE')) {
+        const claimed = await tx.trip.updateMany({
+          where: { id: parent.id, status: { in: ['ONGOING', 'ASSIGNED'] } },
+          data: { status: 'CLOSED' },
+        });
+        if (claimed.count === 1) {
+          await tx.tripClosure.upsert({
+            where: { tripId: parent.id },
+            create: { tripId: parent.id, outcome: 'COMPLETED', closedBy: 'DRIVER' },
+            update: { outcome: 'COMPLETED', closedBy: 'DRIVER' },
+          });
+          if (parent.orderId) {
+            await tx.order.update({ where: { id: parent.orderId }, data: { status: 'COMPLETED' } });
+          }
+        }
+        const settled = await tx.trip.findFirst({
+          where: { id: parent.id },
+          include: ACTIVE_TRIP_INCLUDE,
+        });
+        return settled ? toTripRecord(settled) : null;
+      }
+
+      const totalOdometerKm = parent.childLegs.reduce((sum, leg) => {
+        const km = leg.execution?.odometerDistanceKm;
+        return sum + (km == null ? 0 : Number(km));
+      }, 0);
+
+      // Parent hold if Leg 1 or Leg 2 (or this close) is pending review.
+      const anyLegHeld = parent.childLegs.some(
+        (leg) => leg.commercial?.payoutHoldStatus === 'PENDING_REVIEW',
+      );
+      const effectiveHold: TripPayoutHoldStatus =
+        anyLegHeld || input.payoutHoldStatus === 'PENDING_REVIEW'
+          ? 'PENDING_REVIEW'
+          : 'NONE';
+
+      const company = parent.order?.company;
+      const snapshotResult = this.payoutSnapshotService.calculateAndSnapshot({
+        driverType: (parent.driver?.driverType ?? 'COMMISSION') as DriverType,
+        rateConfig: (parent.driver?.payoutRateConfig ?? null) as DriverPayoutRateConfig | null,
+        tripAmount: parent.commercial?.tripAmount ?? parent.order?.fare?.amount ?? null,
+        driverSplitPercent: parent.commercial?.driverSplitPercent ?? company?.driverSplitPercent ?? null,
+        companySplitPercent: parent.commercial?.companySplitPercent ?? company?.companySplitPercent ?? null,
+        existingWalletCreditAmount: parent.commercial?.walletCreditAmount ?? null,
+        odometerDistanceKm: totalOdometerKm,
+        calculatedAt: input.completedAt,
+      });
+
+      const isHeld = effectiveHold === 'PENDING_REVIEW';
+      const hasPositiveCredit = snapshotResult.walletCreditAmount.greaterThan(0);
+      const commercial = {
+        tripAmount: snapshotResult.tripAmount,
+        driverSplitPercent: snapshotResult.driverSplitPercent,
+        companySplitPercent: snapshotResult.companySplitPercent,
+        companyShareAmount: snapshotResult.companyShareAmount,
+        walletCreditAmount: snapshotResult.walletCreditAmount,
+        payoutHoldStatus: effectiveHold,
+        appliedDriverType: snapshotResult.appliedDriverType,
+        payoutSnapshot: {
+          ...(snapshotResult.payoutSnapshot as unknown as Record<string, unknown>),
+          vehicleChangeLegs: parent.childLegs.map((leg) => ({
+            legIndex: leg.legIndex,
+            payoutHoldStatus: leg.commercial?.payoutHoldStatus ?? 'NONE',
+            odometerDistanceKm: leg.execution?.odometerDistanceKm ?? null,
+            discrepancyPercent: leg.execution?.discrepancyPercent ?? null,
+            hasExplanation: Boolean(leg.execution?.driverExplanation),
+          })),
+        } as unknown as Prisma.InputJsonValue,
+        payoutStatus: isHeld ? ('DECIDED_BY_ADMIN' as const) : hasPositiveCredit ? ('CREDITED' as const) : ('NONE' as const),
+        payoutCreditedAt: !isHeld && hasPositiveCredit ? input.completedAt : null,
+      };
+
+      await tx.trip.update({
+        where: { id: parent.id },
+        data: {
+          status: 'CLOSED',
+          closure: {
+            upsert: {
+              create: { outcome: 'COMPLETED', closedBy: 'DRIVER' },
+              update: { outcome: 'COMPLETED', closedBy: 'DRIVER' },
+            },
+          },
+          commercial: { upsert: { create: commercial, update: commercial } },
+          execution: {
+            upsert: {
+              create: {
+                completedAt: input.completedAt,
+                endedAt: input.completedAt,
+                odometerDistanceKm: totalOdometerKm,
+              },
+              update: {
+                completedAt: input.completedAt,
+                endedAt: input.completedAt,
+                odometerDistanceKm: totalOdometerKm,
+              },
+            },
+          },
+        },
+      });
+
+      if (!isHeld && hasPositiveCredit) {
+        await postTripEarning(
+          tx,
+          { id: parent.id, driverId: input.driverId },
+          snapshotResult.walletCreditAmount,
+          input.completedAt,
+        );
+      }
+      if (parent.orderId) {
+        await tx.order.update({ where: { id: parent.orderId }, data: { status: 'COMPLETED' } });
+      }
+
+      const settled = await tx.trip.findFirst({
+        where: { id: parent.id },
+        include: ACTIVE_TRIP_INCLUDE,
+      });
+      return settled ? toTripRecord(settled) : null;
     });
   }
 

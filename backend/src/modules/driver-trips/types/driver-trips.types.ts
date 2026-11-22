@@ -65,6 +65,27 @@ export interface PayoutSnapshot {
   calculatedAt: string;
 }
 
+export interface DriverTripLeg {
+  id: string;
+  code: string;
+  legIndex: number;
+  status: TripStatus;
+  otpRequired: boolean;
+  pickup: Coordinates;
+  destination: Coordinates;
+  pickupAddress: string;
+  dropAddress: string;
+  routeShortLabel: string | null;
+  vehicleNeeded: string;
+  distanceKm: number;
+  etaMinutes: number;
+  startedAt: string | null;
+  completedAt: string | null;
+  payoutHoldStatus?: TripPayoutHoldStatus;
+  hasExpenses?: boolean;
+  expensesTotal?: number;
+}
+
 export interface DriverTrip {
   id: string;
   code: string;
@@ -104,6 +125,9 @@ export interface DriverTrip {
   explanationRequired?: boolean;
   walletCreditAmount: number | null;
   hasCloseSelfie: boolean;
+  parentTripId?: string | null;
+  legIndex?: number | null;
+  legs?: DriverTripLeg[];
 }
 
 export interface DriverTripsResult {

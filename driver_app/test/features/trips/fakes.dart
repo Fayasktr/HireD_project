@@ -17,6 +17,7 @@ import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart'
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_upload_url.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_leg.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/entities/vehicle_photo_set.dart';
@@ -49,6 +50,9 @@ Trip sampleTrip({
   bool otpRequired = true,
   List<CustomChecklistConfigItem>? customChecklistConfig,
   double? startOdometerReading,
+  String? parentTripId,
+  int? legIndex,
+  List<TripLeg> legs = const [],
 }) {
   return Trip(
     id: id,
@@ -69,6 +73,9 @@ Trip sampleTrip({
     otpRequired: otpRequired,
     customChecklistConfig: customChecklistConfig,
     startOdometerReading: startOdometerReading,
+    parentTripId: parentTripId,
+    legIndex: legIndex,
+    legs: legs,
   );
 }
 

@@ -6,6 +6,7 @@ import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_leg.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
@@ -51,6 +52,9 @@ class TripModel {
     this.gpsDistanceKm,
     this.discrepancyPercent,
     this.payoutHoldStatus = TripPayoutHoldStatus.apiDefault,
+    this.parentTripId,
+    this.legIndex,
+    this.legs = const [],
   });
 
   final String id;
@@ -91,6 +95,9 @@ class TripModel {
   final double? gpsDistanceKm;
   final double? discrepancyPercent;
   final TripPayoutHoldStatus payoutHoldStatus;
+  final String? parentTripId;
+  final int? legIndex;
+  final List<TripLeg> legs;
 
   bool get concernPending => latestConcern?.isPendingReview ?? false;
 
@@ -139,7 +146,44 @@ class TripModel {
       payoutHoldStatus: TripPayoutHoldStatus.fromApi(
         json['payoutHoldStatus'] as String?,
       ),
+      parentTripId: json['parentTripId'] as String?,
+      legIndex: _asInt(json['legIndex']),
+      legs: _legsFromJson(json['legs']),
     );
+  }
+
+  static List<TripLeg> _legsFromJson(Object? raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) {
+          final map = Map<String, dynamic>.from(e);
+          final pickup = _coord(map['pickup']);
+          final destination = _coord(map['destination']);
+          return TripLeg(
+            id: map['id'] as String? ?? '',
+            code: map['code'] as String? ?? '',
+            legIndex: _asInt(map['legIndex']) ?? 0,
+            status: _statusFromApi(map['status'] as String?),
+            pickup: TripLocation(latitude: pickup.$1, longitude: pickup.$2),
+            destination: TripLocation(
+              latitude: destination.$1,
+              longitude: destination.$2,
+            ),
+            pickupAddress: map['pickupAddress'] as String? ?? '',
+            dropAddress: map['dropAddress'] as String? ?? '',
+            vehicleNeeded: map['vehicleNeeded'] as String? ?? '',
+            distanceKm: _asDouble(map['distanceKm']) ?? 0,
+            etaMinutes: _asInt(map['etaMinutes']) ?? 0,
+            routeShortLabel: map['routeShortLabel'] as String?,
+            startedAt: _parseDate(map['startedAt']),
+            completedAt: _parseDate(map['completedAt']),
+            otpRequired: map['otpRequired'] as bool? ?? true,
+            hasExpenses: map['hasExpenses'] as bool? ?? false,
+            expensesTotal: _asDouble(map['expensesTotal']) ?? 0,
+          );
+        })
+        .toList(growable: false);
   }
 
   /// Prefer API `latestConcern`. Fall back to legacy `concernPending` bool.
@@ -213,6 +257,9 @@ class TripModel {
       gpsDistanceKm: gpsDistanceKm,
       discrepancyPercent: discrepancyPercent,
       payoutHoldStatus: payoutHoldStatus,
+      parentTripId: parentTripId,
+      legIndex: legIndex,
+      legs: legs,
     );
   }
 
@@ -230,6 +277,7 @@ class TripModel {
     double? gpsDistanceKm,
     double? discrepancyPercent,
     TripPayoutHoldStatus? payoutHoldStatus,
+    List<TripLeg>? legs,
   }) {
     return TripModel(
       id: id,
@@ -272,6 +320,9 @@ class TripModel {
       gpsDistanceKm: gpsDistanceKm ?? this.gpsDistanceKm,
       discrepancyPercent: discrepancyPercent ?? this.discrepancyPercent,
       payoutHoldStatus: payoutHoldStatus ?? this.payoutHoldStatus,
+      parentTripId: parentTripId,
+      legIndex: legIndex,
+      legs: legs ?? this.legs,
     );
   }
 

@@ -2,8 +2,8 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
-import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
+import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
 import 'package:flutter/material.dart';
@@ -11,7 +11,8 @@ import 'package:flutter/material.dart';
 /// Compact progress strip for ongoing trips.
 ///
 /// Default: Started → Expenses → Completed (3).
-/// Vehicle change: Started → Handover → Expenses → Completed (4).
+/// Vehicle Change exchange: Leg1 start → Leg1 expenses → Leg1 closed →
+/// Leg2 start → Leg2 expenses → Completed (6).
 class TripProgressStepper extends StatelessWidget {
   const TripProgressStepper({
     super.key,
@@ -28,12 +29,19 @@ class TripProgressStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!trip.isOngoing && trip.status != TripStatus.closed) {
+    final isVc = trip.isVehicleChangeExchange;
+    if (isVc) {
+      final anyProgress = trip.legs.any((l) => !l.isAssigned) ||
+          trip.isOngoing ||
+          trip.isClosed;
+      if (!anyProgress) return const SizedBox.shrink();
+    } else if (!trip.isOngoing && trip.status != TripStatus.closed) {
       return const SizedBox.shrink();
     }
 
     final steps = _ProgressStep.forTrip(trip);
-    final completed = trip.status == TripStatus.closed;
+    final completed = trip.isClosed ||
+        (isVc && trip.legs.isNotEmpty && trip.legs.every((l) => l.isClosed));
     final active = _activeStep(steps, completed);
 
     return Container(
@@ -53,7 +61,9 @@ class TripProgressStepper extends StatelessWidget {
               const SizedBox(width: AppDimensions.space8),
               Expanded(
                 child: Text(
-                  TripsStrings.tripInProgress,
+                  isVc
+                      ? TripsStrings.vehicleChangeInProgress
+                      : TripsStrings.tripInProgress,
                   style: AppTextStyles.bodyMedium(
                     color: AppColors.infoText,
                     fontWeight: FontWeight.w700,
@@ -95,12 +105,32 @@ class TripProgressStepper extends StatelessWidget {
   }
 
   _ProgressStep _activeStep(List<_ProgressStep> steps, bool completed) {
-    if (completed) return _ProgressStep.completed;
-    if (expensesReady) return _ProgressStep.expenses;
-    if (steps.contains(_ProgressStep.handover)) {
-      // Handover is captured at start; once ongoing, spend sits on Expenses.
-      return _ProgressStep.expenses;
+    if (completed) return steps.last;
+
+    if (trip.isVehicleChangeExchange) {
+      final action = const TripNextActionResolver().resolve(
+        trip,
+        expensesReady: expensesReady,
+      );
+      return switch (action.kind) {
+        TripNextActionKind.startLeg when action.legIndex == 1 =>
+          _ProgressStep.leg1Started,
+        TripNextActionKind.addExpensesLeg when action.legIndex == 1 =>
+          _ProgressStep.leg1Expenses,
+        TripNextActionKind.closeLeg when action.legIndex == 1 =>
+          _ProgressStep.leg1Expenses,
+        TripNextActionKind.startLeg when action.legIndex == 2 =>
+          _ProgressStep.leg1Closed,
+        TripNextActionKind.addExpensesLeg when action.legIndex == 2 =>
+          _ProgressStep.leg2Expenses,
+        TripNextActionKind.closeLeg when action.legIndex == 2 =>
+          _ProgressStep.leg2Expenses,
+        TripNextActionKind.completed => _ProgressStep.exchangeCompleted,
+        _ => _ProgressStep.leg1Started,
+      };
     }
+
+    if (expensesReady) return _ProgressStep.expenses;
     return _ProgressStep.expenses;
   }
 
@@ -112,6 +142,12 @@ class TripProgressStepper extends StatelessWidget {
           ? '${TripsStrings.stepExpenses} ₹${expensesTotal.toStringAsFixed(0)}'
           : TripsStrings.stepExpenses,
       _ProgressStep.completed => TripsStrings.stepCompleted,
+      _ProgressStep.leg1Started => TripsStrings.stepLeg1Started,
+      _ProgressStep.leg1Expenses => TripsStrings.stepLeg1Expenses,
+      _ProgressStep.leg1Closed => TripsStrings.stepLeg1Closed,
+      _ProgressStep.leg2Started => TripsStrings.stepLeg2Started,
+      _ProgressStep.leg2Expenses => TripsStrings.stepLeg2Expenses,
+      _ProgressStep.exchangeCompleted => TripsStrings.stepExchangeCompleted,
     };
   }
 
@@ -126,34 +162,36 @@ class TripProgressStepper extends StatelessWidget {
     bool completed,
   ) {
     if (completed) return _StepState.done;
-    if (step == _ProgressStep.started) return _StepState.done;
-    if (step == _ProgressStep.handover) return _StepState.done;
-    if (step == _ProgressStep.expenses) {
-      return expensesReady ? _StepState.done : _StepState.active;
-    }
-    if (step == active) return _StepState.active;
     if (step.sortIndex < active.sortIndex) return _StepState.done;
+    if (step == active) return _StepState.active;
     return _StepState.idle;
   }
 }
 
-/// High-level progress nodes shown on trip details (not every evidence screen).
 enum _ProgressStep {
   started(0),
   handover(1),
   expenses(2),
-  completed(3);
+  completed(3),
+  leg1Started(10),
+  leg1Expenses(11),
+  leg1Closed(12),
+  leg2Started(13),
+  leg2Expenses(14),
+  exchangeCompleted(15);
 
   const _ProgressStep(this.sortIndex);
   final int sortIndex;
 
   static List<_ProgressStep> forTrip(Trip trip) {
-    if (trip.category == TripCategory.vehicleChange) {
+    if (trip.isVehicleChangeExchange) {
       return const [
-        _ProgressStep.started,
-        _ProgressStep.handover,
-        _ProgressStep.expenses,
-        _ProgressStep.completed,
+        _ProgressStep.leg1Started,
+        _ProgressStep.leg1Expenses,
+        _ProgressStep.leg1Closed,
+        _ProgressStep.leg2Started,
+        _ProgressStep.leg2Expenses,
+        _ProgressStep.exchangeCompleted,
       ];
     }
     return const [

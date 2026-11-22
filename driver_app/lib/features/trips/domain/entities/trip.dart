@@ -3,6 +3,7 @@ import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_leg.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
@@ -49,6 +50,9 @@ class Trip {
     this.gpsDistanceKm,
     this.discrepancyPercent,
     this.payoutHoldStatus = TripPayoutHoldStatus.apiDefault,
+    this.parentTripId,
+    this.legIndex,
+    this.legs = const [],
   });
 
   /// Start is unlocked this long before [scheduledAt] (client-side UX only).
@@ -96,6 +100,13 @@ class Trip {
   final double? gpsDistanceKm;
   final double? discrepancyPercent;
   final TripPayoutHoldStatus payoutHoldStatus;
+
+  /// Self-referential Vehicle Change linkage (null for normal trips / parents).
+  final String? parentTripId;
+  final int? legIndex;
+
+  /// Nested child legs on a Vehicle Change parent (empty for normal trips).
+  final List<TripLeg> legs;
 
   bool get isAssigned => status == TripStatus.assigned;
   bool get isOngoing => status == TripStatus.ongoing;
@@ -171,6 +182,11 @@ class Trip {
     double? gpsDistanceKm,
     double? discrepancyPercent,
     TripPayoutHoldStatus? payoutHoldStatus,
+    String? parentTripId,
+    bool clearParentTripId = false,
+    int? legIndex,
+    bool clearLegIndex = false,
+    List<TripLeg>? legs,
   }) {
     return Trip(
       id: id,
@@ -213,6 +229,10 @@ class Trip {
       gpsDistanceKm: gpsDistanceKm ?? this.gpsDistanceKm,
       discrepancyPercent: discrepancyPercent ?? this.discrepancyPercent,
       payoutHoldStatus: payoutHoldStatus ?? this.payoutHoldStatus,
+      parentTripId:
+          clearParentTripId ? null : (parentTripId ?? this.parentTripId),
+      legIndex: clearLegIndex ? null : (legIndex ?? this.legIndex),
+      legs: legs ?? this.legs,
     );
   }
 }

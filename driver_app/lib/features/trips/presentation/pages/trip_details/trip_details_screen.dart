@@ -12,6 +12,7 @@ import 'package:driver_app/features/expenses/presentation/pages/log_expenses_scr
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
+import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
@@ -123,10 +124,17 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
   }
 
-  TripExpenseDraft get _draft => _actions.expenseDraftFor(_trip.id);
+  TripExpenseDraft get _draft =>
+      _actions.expenseDraftFor(_actions.actionTripId(_trip));
+
+  bool get _expensesReady {
+    final draft = _draft;
+    if (draft.isReady) return true;
+    return _trip.activeLeg?.hasExpenses ?? false;
+  }
 
   String? get _startedAtLabel {
-    final startedAt = _trip.startedAt;
+    final startedAt = _trip.activeLeg?.startedAt ?? _trip.startedAt;
     if (startedAt == null) return null;
     return _timeFormatter.formatForDisplay(
       startedAt,
@@ -158,10 +166,11 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       return;
     }
 
+    final target = _actions.actionTrip(_trip);
     final started = await Navigator.of(context).push<Trip>(
       MaterialPageRoute(
         builder: (_) => TripStartEvidenceScreen(
-          trip: _trip,
+          trip: target,
           actionsController: _actions,
         ),
       ),
@@ -169,17 +178,19 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     if (!mounted || started == null) return;
 
     TripMotion.success();
+    // Dummy/API returns parent for VC legs; otherwise the started trip.
     _emit(started);
     AppSnackBar.success(context, TripsStrings.tripStarted);
   }
 
   Future<void> _onAddExpense() async {
     if (_trip.concernApproved) return;
+    final target = _actions.actionTrip(_trip);
     final draft = _draft;
     final result = await Navigator.of(context).push<LogExpensesResult>(
       MaterialPageRoute(
         builder: (_) => LogExpensesScreen(
-          trip: _trip,
+          trip: target,
           initialExpenses: draft.expenses,
           initialHadNoExpenses: draft.hadNoExpenses,
         ),
@@ -194,7 +205,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
 
     final outcome = await _actions.persistExpenses(
-      trip: _trip,
+      trip: target,
       expenses: result.expenses,
       hadNoExpenses: result.hadNoExpenses,
     );
@@ -215,23 +226,40 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   Future<void> _onCloseTrip() async {
     if (!_actions.canCloseTrip(_trip)) return;
 
+    final target = _actions.actionTrip(_trip);
     final draft = _draft;
+    final closingLegIndex = target.legIndex;
     final close = await runCloseTripSelfieAndOtpFlow(
       context: context,
-      trip: _trip,
+      trip: target,
       actions: _actions,
     );
     if (!mounted) return;
     if (close == null) {
-      if (_actions.hasCloseSelfie(_trip) && !_trip.hasCloseSelfie) {
-        _emit(_trip.copyWith(hasCloseSelfie: true));
+      if (_actions.hasCloseSelfie(target) && !target.hasCloseSelfie) {
+        setState(() {});
       } else {
         setState(() {});
       }
       return;
     }
 
-    final closed = resolveClosedTrip(_trip, close);
+    final updated = close.trip;
+    _emit(updated);
+
+    // Leg 1 close: stay on details so driver can start Vehicle 2.
+    if (_trip.isVehicleChangeExchange || updated.isVehicleChangeExchange) {
+      final stillOpen = updated.legs.any((l) => !l.isClosed);
+      if (stillOpen) {
+        AppSnackBar.success(
+          context,
+          TripsStrings.closeVehicleLeg(closingLegIndex ?? 1),
+        );
+        return;
+      }
+    }
+
+    final closed = resolveClosedTrip(updated, close);
     _emit(closed);
 
     await Navigator.of(context).push<Object?>(
@@ -247,8 +275,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
         ),
       ),
     );
-    // Always leave details after a successful close (whether user tapped
-    // "Back to trips" or only popped the completion screen).
+    // Always leave details after a successful exchange/trip close.
     if (mounted) {
       Navigator.of(context).pop(closed);
     }
@@ -314,12 +341,14 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
         duration: TripMotion.slow,
         curve: TripMotion.enter,
         alignment: Alignment.topCenter,
-        child: _trip.isOngoing
+        child: (_trip.isOngoing ||
+                (_trip.isVehicleChangeExchange &&
+                    _trip.legs.any((l) => !l.isAssigned)))
             ? Padding(
                 padding: const EdgeInsets.only(top: AppDimensions.space16),
                 child: TripProgressStepper(
                   trip: _trip,
-                  expensesReady: draft.isReady,
+                  expensesReady: _expensesReady,
                   expensesTotal: draft.totalAmount,
                   startedAtLabel: _startedAtLabel,
                 ),
@@ -403,8 +432,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
           TripDetailsBottomBar(
             trip: _trip,
             canCloseTrip: _actions.canCloseTrip(_trip),
-            hasCloseSelfie: _actions.hasCloseSelfie(_trip),
-            expensesReady: draft.isReady,
+            hasCloseSelfie: _actions.hasCloseSelfie(_actions.actionTrip(_trip)),
+            expensesReady: _expensesReady,
             expensesTotal: draft.totalAmount,
             onStartTrip: _onStartTrip,
             onAddExpense: _onAddExpense,

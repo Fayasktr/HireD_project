@@ -10,6 +10,7 @@ import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
+import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/close_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/raise_concern_usecase.dart';
@@ -74,8 +75,29 @@ class TripActionsController {
   }
 
   bool canCloseTrip(Trip trip) {
+    if (trip.isVehicleChangeExchange) {
+      final leg = trip.activeLeg;
+      if (leg == null || !leg.isOngoing) return false;
+      return expenseDraftFor(leg.id).isReady || leg.hasExpenses;
+    }
     if (!trip.isOngoing) return false;
     return expenseDraftFor(trip.id).isReady;
+  }
+
+  /// Trip id used for expense drafts / start / close (active leg when VC).
+  String actionTripId(Trip trip) {
+    if (trip.isVehicleChangeExchange) {
+      return trip.activeLeg?.id ?? trip.id;
+    }
+    return trip.id;
+  }
+
+  Trip actionTrip(Trip trip) {
+    if (trip.isVehicleChangeExchange) {
+      final leg = trip.activeLeg;
+      if (leg != null) return trip.asLegTrip(leg);
+    }
+    return trip;
   }
 
   Future<Either<Failure, Trip>> startTrip({

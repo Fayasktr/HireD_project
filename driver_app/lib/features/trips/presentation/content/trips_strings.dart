@@ -157,10 +157,23 @@ class TripsStrings {
   static const String callContact = 'Call contact';
   static const String back = 'Back';
   static const String tripInProgress = 'Trip in progress';
+  static const String vehicleChangeInProgress = 'Vehicle exchange in progress';
   static const String stepStarted = 'Started';
   static const String stepHandover = 'Handover';
   static const String stepExpenses = 'Expenses';
   static const String stepCompleted = 'Completed';
+  static const String stepLeg1Started = 'V1 start';
+  static const String stepLeg1Expenses = 'V1 spend';
+  static const String stepLeg1Closed = 'V1 done';
+  static const String stepLeg2Started = 'V2 start';
+  static const String stepLeg2Expenses = 'V2 spend';
+  static const String stepExchangeCompleted = 'Done';
+  static String vehicleChangeLegLabel(int legIndex) =>
+      'Vehicle $legIndex leg';
+  static String startVehicleLeg(int legIndex) => 'Start vehicle $legIndex';
+  static String closeVehicleLeg(int legIndex) => 'Close vehicle $legIndex';
+  static String expensesForVehicleLeg(int legIndex) =>
+      'Log expenses (vehicle $legIndex)';
   static const String stepPhotos = 'Photos';
   static const String stepOdometer = 'Odometer';
   static const String continueLabel = 'Continue';

@@ -28,9 +28,15 @@ class TripEvidenceRequirements {
   final List<TripEvidenceType> closeEvidenceTypes;
 
   /// Derives requirements from trip classification fields.
+  ///
+  /// Vehicle Change parent+child legs: each leg uses single-vehicle evidence
+  /// (handover is Leg 1 close OTP). Legacy flat VC (no legs) keeps dual photos.
   factory TripEvidenceRequirements.forTrip(Trip trip) {
     final isOtherWorks = trip.category == TripCategory.otherWorks;
-    final isVehicleChange = trip.category == TripCategory.vehicleChange;
+    final isVcLeg = trip.parentTripId != null;
+    final isLegacyFlatVc = trip.category == TripCategory.vehicleChange &&
+        trip.parentTripId == null &&
+        trip.legs.isEmpty;
     final isB2c = trip.entityType == TripEntityType.b2c;
     // Backend: B2C always needs 4 angles; B2B OTHER_WORKS does not.
     final needsVehiclePhotos = isB2c || !isOtherWorks;
@@ -41,8 +47,9 @@ class TripEvidenceRequirements {
       TripCategory.vehicleChange =>
         true,
     };
-    // B2C always OTP regardless of category defaults above.
-    final otpOnClose = isB2c ? true : needsOtp;
+    // Legs always OTP; B2C always OTP.
+    final otpOnClose = isB2c || isVcLeg ? true : needsOtp;
+    final needsSecondary = isLegacyFlatVc;
 
     final startTypes = <TripEvidenceType>[
       TripEvidenceType.startOdometer,
@@ -52,7 +59,7 @@ class TripEvidenceRequirements {
         TripEvidenceType.vehicleLeft,
         TripEvidenceType.vehicleRight,
       ],
-      if (isVehicleChange) ...const [
+      if (needsSecondary) ...const [
         TripEvidenceType.secondaryVehicleFront,
         TripEvidenceType.secondaryVehicleBack,
         TripEvidenceType.secondaryVehicleLeft,
@@ -63,8 +70,8 @@ class TripEvidenceRequirements {
     return TripEvidenceRequirements(
       requiresStartOdometer: true,
       requiresVehiclePhotos: needsVehiclePhotos,
-      requiresSecondaryVehiclePhotos: isVehicleChange,
-      requiresHandoverChecklist: isVehicleChange,
+      requiresSecondaryVehiclePhotos: needsSecondary,
+      requiresHandoverChecklist: isLegacyFlatVc,
       requiresCustomChecklist: isOtherWorks,
       requiresCloseOdometer: true,
       requiresOtpOnClose: otpOnClose,

@@ -39,7 +39,7 @@ void main() {
       expect(reqs.requiresCustomChecklist, isFalse);
     });
 
-    test('VEHICLE_CHANGE requires secondary photos + handover', () {
+    test('VEHICLE_CHANGE legacy flat requires secondary photos + handover', () {
       final reqs = TripEvidenceRequirements.forTrip(
         sampleTrip(category: TripCategory.vehicleChange),
       );
@@ -52,6 +52,26 @@ void main() {
       expect(
         reqs.startEvidenceTypes,
         contains(TripEvidenceType.secondaryVehicleFront),
+      );
+    });
+
+    test('VEHICLE_CHANGE child leg uses single-vehicle evidence + OTP', () {
+      final reqs = TripEvidenceRequirements.forTrip(
+        sampleTrip(
+          id: 'leg-1',
+          category: TripCategory.delivery,
+          parentTripId: 'parent-1',
+          legIndex: 1,
+        ),
+      );
+
+      expect(reqs.requiresVehiclePhotos, isTrue);
+      expect(reqs.requiresSecondaryVehiclePhotos, isFalse);
+      expect(reqs.requiresHandoverChecklist, isFalse);
+      expect(reqs.requiresOtpOnClose, isTrue);
+      expect(
+        reqs.startEvidenceTypes,
+        isNot(contains(TripEvidenceType.secondaryVehicleFront)),
       );
     });
 

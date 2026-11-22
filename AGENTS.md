@@ -2,6 +2,7 @@
 
 > **Repository:** `CodeCrew` (HireD — Enterprise B2B Fleet & On-Demand Driver Logistics Platform)  
 > **Primary Scope:** `backend/` only (do not modify `admin-panel/`, `b2b-portal/`, or `driver_app/` unless explicitly requested)  
+> **Product Requirements (PRD):** Always follow the Phase 2 PRD in [`agent.md`](./agent.md) and specifications in [`docs/prd/`](./docs/prd/)  
 > **Source of Truth:** This file is the master engineering and workflow contract for all AI coding agents.
 
 ---
@@ -11,6 +12,7 @@
 - **Correctness, security, and maintainability first** — never cut corners, leave `TODO` stubs, or use mock bypasses in production code.
 - **Smallest complete change** — solve the root cause with minimal, cohesive edits. Avoid unrelated refactoring or formatting churn.
 - **Zero guessing** — always inspect existing files, Prisma schemas, types, and tests before writing code. Never assume a path, column, or helper exists.
+- **Always use the PRD** — consult [`agent.md`](./agent.md) (HireD Phase 2 PRD) and all files in [`docs/prd/`](./docs/prd/) (e.g., roles & responsibilities) before designing or implementing features, business rules, workflows, or RBAC permissions. Surface any `[Open]` or unconfirmed `[Decided]` PRD items to the user before assuming business behavior.
 - **Always use Graphify when present** — if `graphify-out/` exists (at repo root or `backend/graphify-out/`), query the Graphify knowledge graph first for architecture, module relationships, symbol tracing, and impact analysis before broad manual searches.
 - **Pragmatic SOLID + KISS / DRY / YAGNI** — apply SOLID where it improves clarity, decoupling, and testability; never add speculative abstractions or extra layers without a real need.
 - **Backend-only code changes** — write and modify code in `backend/` only unless the user explicitly expands scope.
@@ -104,6 +106,17 @@ Apply pragmatically to `backend/src/modules/**`:
 - **I — Interface Segregation:** Prefer small, consumer-focused port interfaces (e.g., `ITripSelfieService`) over fat general-purpose interfaces.
 - **D — Dependency Inversion:** Services depend on port interfaces (`IEmailService`, `PrivateObjectStorage`, `IPasswordHasher`, etc.), not raw SDKs (`twilio`, AWS SDK, `argon2`, `jsonwebtoken`). Wire concrete dependencies in the composition root (`index.ts`), not as default constructor singletons.
 
+### File Size & Cohesion Limits
+Keep files cohesive and focused on a single responsibility (never let new files grow into God classes):
+- **Routes (`*.routes.ts`):** target 30–100 lines (split above ~150 lines)
+- **Controllers (`*.controller.ts`):** target 50–150 lines (split above ~250 lines; keep each handler 5–15 lines)
+- **Services (`*.service.ts`):** target 100–250 lines (split by use case/policy above ~350 lines; keep a thin facade if preserving an existing interface)
+- **Policies / Mappers (`*.policy.ts`, `*.mapper.ts`):** target 50–150 lines (split above ~250 lines)
+- **Repositories (`*.repository.ts`):** target 150–300 lines (split read/write or sub-aggregates above ~450 lines)
+- **Validations & Types (`*.validation.ts`, `*.types.ts`):** target 50–250 lines (split by sub-domain above ~350–400 lines)
+- **Single function / method:** target 15–40 lines; extract cohesive helpers when exceeding ~60 lines.
+- **Hard rule:** Never add new unrelated workflows to an already-oversized file (> 500 lines) — extract a dedicated focused service/helper instead.
+
 ### Anti-Patterns to Reject
 - God services doing unrelated workflows in one class.
 - Domain/billing/transition rules inside repositories.
@@ -151,7 +164,7 @@ Tests must prove real correctness — **never write false-positive or rubber-sta
 
 ## 8. Implementation Protocol & Definition of Done
 
-1. **Discover** with Graphify first (when `graphify-out/` exists), then inspect relevant files, Prisma schema, and existing tests.
+1. **Discover** by checking the relevant PRD sections ([`agent.md`](./agent.md) and [`docs/prd/`](./docs/prd/)), querying Graphify first (when `graphify-out/` exists), and inspecting relevant files, Prisma schema, and existing tests.
 2. **Design** DTOs, state transitions, validation schemas, and failure paths.
 3. **Implement bottom-up:** Schema → Types/Validations → Repository → Service → Controller → Routes → `index.ts` (using `@` path aliases).
 4. **Test:** Add or update rigorous, non-false-positive unit/integration tests covering happy paths, validation, authorization, edge cases, and failure states.

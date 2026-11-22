@@ -1,14 +1,5 @@
-/**
- * ==============================================================================
- * Admin Statements Express Routes (EPIC-16: ADM-035 to ADM-039)
- * File: src/modules/admin-statements/routes/admin-statements.routes.ts
- * Configures endpoints, validation middleware, and RBAC authentication guards
- * ==============================================================================
- */
-
 import { Router, RequestHandler } from 'express';
-import { IAdminStatementsController } from '../types/admin-statements.types.js';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
 import {
   authenticateAdmin,
   honeypotTrap,
@@ -16,17 +7,18 @@ import {
   validateParams,
   validateQuery,
 } from '../middlewares/admin-statements.middleware.js';
+import { IAdminStatementsController } from '../types/admin-statements.types.js';
 import {
+  exportSingleStatementQuerySchema,
+  exportStatementsQuerySchema,
   generateStatementDraftSchema,
-  listStatementsQuerySchema,
-  statementIdParamSchema,
   listLineItemsQuerySchema,
-  signOffStatementSchema,
-  verifyStatementSchema,
+  listStatementsQuerySchema,
   publishStatementSchema,
   settleBankPaymentSchema,
-  exportStatementsQuerySchema,
-  exportSingleStatementQuerySchema,
+  signOffStatementSchema,
+  statementIdParamSchema,
+  verifyStatementSchema,
 } from '../validations/admin-statements.validation.js';
 
 export function createAdminStatementsRouter(
@@ -35,7 +27,7 @@ export function createAdminStatementsRouter(
 ): Router {
   const router = Router();
 
-  // ADM-035: Generate Monthly Statement Draft
+  // generate monthly statement draft
   router.post(
     '/generate',
     authMiddleware,
@@ -44,7 +36,7 @@ export function createAdminStatementsRouter(
     (req, res, next) => controller.generateDraft(req, res, next)
   );
 
-  // ADM-036: List Statements
+  // list statements
   router.get(
     '/',
     authMiddleware,
@@ -52,7 +44,7 @@ export function createAdminStatementsRouter(
     (req, res, next) => controller.listStatements(req, res, next)
   );
 
-  // Invoices & Statements Multi-Statement Export (CSV / Excel)
+  // export statement ledger list
   router.get(
     '/export',
     authMiddleware,
@@ -60,7 +52,7 @@ export function createAdminStatementsRouter(
     (req, res, next) => controller.exportStatements(req, res, next)
   );
 
-  // ADM-036: Inspect Statement Line Items Ledger
+  // get statement line items
   router.get(
     '/:id/line-items',
     authMiddleware,
@@ -69,31 +61,16 @@ export function createAdminStatementsRouter(
     (req, res, next) => controller.getStatementLineItems(req, res, next)
   );
 
-  // Dedicated PDF Invoice Export
-  router.get(
-    '/:id/export/pdf',
-    authMiddleware,
-    validateParams(statementIdParamSchema),
-    (req, res, next) => controller.exportStatement(req, res, next, 'pdf')
+  // export single statement as pdf, csv, or excel
+  router.get('/:id/export/pdf', authMiddleware, validateParams(statementIdParamSchema), (req, res, next) =>
+    controller.exportStatement(req, res, next, 'pdf')
   );
-
-  // Dedicated CSV Invoice Export
-  router.get(
-    '/:id/export/csv',
-    authMiddleware,
-    validateParams(statementIdParamSchema),
-    (req, res, next) => controller.exportStatement(req, res, next, 'csv')
+  router.get('/:id/export/csv', authMiddleware, validateParams(statementIdParamSchema), (req, res, next) =>
+    controller.exportStatement(req, res, next, 'csv')
   );
-
-  // Dedicated Excel (.xlsx) Invoice Export
-  router.get(
-    '/:id/export/excel',
-    authMiddleware,
-    validateParams(statementIdParamSchema),
-    (req, res, next) => controller.exportStatement(req, res, next, 'excel')
+  router.get('/:id/export/excel', authMiddleware, validateParams(statementIdParamSchema), (req, res, next) =>
+    controller.exportStatement(req, res, next, 'excel')
   );
-
-  // Parametric Invoice Export (?format=pdf|csv|excel)
   router.get(
     '/:id/export',
     authMiddleware,
@@ -102,7 +79,7 @@ export function createAdminStatementsRouter(
     (req, res, next) => controller.exportStatement(req, res, next)
   );
 
-  // ADM-036: Get Statement by ID
+  // get statement by id
   router.get(
     '/:id',
     authMiddleware,
@@ -110,7 +87,7 @@ export function createAdminStatementsRouter(
     (req, res, next) => controller.getStatementById(req, res, next)
   );
 
-  // ADM-037: First Admin Approves Statement (DRAFT -> PENDING_VERIFICATION)
+  // first admin sign-off
   router.post(
     '/:id/sign-off',
     authMiddleware,
@@ -120,7 +97,7 @@ export function createAdminStatementsRouter(
     (req, res, next) => controller.signOffStatement(req, res, next)
   );
 
-  // ADM-038: Two-Person Verification Desk (APPROVE -> PUBLISHED, REJECT -> DRAFT)
+  // two-person verification
   router.post(
     '/:id/verify',
     authMiddleware,
@@ -130,7 +107,7 @@ export function createAdminStatementsRouter(
     (req, res, next) => controller.verifyStatement(req, res, next)
   );
 
-  // ADM-039: Publish Verified Statement & Brevo Email Dispatch
+  // publish verified statement
   router.post(
     '/:id/publish',
     authMiddleware,
@@ -140,7 +117,7 @@ export function createAdminStatementsRouter(
     (req, res, next) => controller.publishStatement(req, res, next)
   );
 
-  // ADM-033: Record External B2B Bank Payment & UTR Settlement Desk
+  // settle bank payment
   router.post(
     '/:id/settle-bank-payment',
     authMiddleware,

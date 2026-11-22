@@ -1,0 +1,385 @@
+import type { DispatchedTripDetailsDto } from './admin-orders.dispatch.types.js';
+
+export enum OrderStatus {
+  DRAFT = 'DRAFT',
+  RECEIVED = 'RECEIVED',
+  ACCEPTED = 'ACCEPTED',
+  ASSIGNED = 'ASSIGNED',
+  ONGOING = 'ONGOING',
+  DELIVERED = 'DELIVERED',
+  CLOSED = 'CLOSED',
+  REJECTED = 'REJECTED',
+  CANCELLED = 'CANCELLED',
+  COMPLETED = 'COMPLETED',
+}
+
+export enum OrderSource {
+  B2B_PORTAL = 'B2B_PORTAL',
+  PHONE_WHATSAPP = 'PHONE_WHATSAPP',
+}
+
+export interface AdminCompanySummaryDto {
+  id: string;
+  companyName: string;
+  contactPerson: string;
+  contactEmail: string;
+  contactPhone: string;
+  isActive: boolean;
+  driverSplitPercent?: number;
+  companySplitPercent?: number;
+}
+
+export interface CreateAdminOrderDto {
+  companyId: string;
+  source?: OrderSource;
+  pickupAddress: string;
+  pickupLatitude: number;
+  pickupLongitude: number;
+  dropAddress: string;
+  dropLatitude: number;
+  dropLongitude: number;
+  scheduledAt: string | Date;
+  vehicleNeeded: string;
+  automatic?: boolean;
+  isElectric?: boolean;
+  contactName: string;
+  contactPhone: string;
+  notes?: string | null;
+  tripType?: string;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
+  amount?: number | null;
+}
+
+export interface CreateAdminOrderRepoInput {
+  code: string;
+  status: OrderStatus;
+  source: OrderSource;
+  companyId: string;
+  tripType: string;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
+  pickupAddress: string;
+  pickupLatitude: number;
+  pickupLongitude: number;
+  dropAddress: string;
+  dropLatitude: number;
+  dropLongitude: number;
+  scheduledAt: Date;
+  vehicleNeeded: string;
+  automatic: boolean;
+  isElectric: boolean;
+  contactName: string;
+  contactPhone: string;
+  notes: string | null;
+  distanceKm: number | null;
+  etaMinutes: number | null;
+  amount: number | null;
+  fareConfirmedAt: Date | null;
+  deliveryOtp: string | null;
+}
+
+export type OrderAnalyticsTimeframe = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
+
+export interface OrderAnalyticsQueryDto {
+  timeframe?: OrderAnalyticsTimeframe;
+  startDate?: string;
+  endDate?: string;
+  companyId?: string;
+}
+
+export interface OrderAnalyticsBucketRecord {
+  bucketTime: Date;
+  completed: number;
+  rejected: number;
+  cancelled: number;
+  pending: number;
+  confirmed: number;
+  total?: number;
+}
+
+export interface OrderAnalyticsCounts {
+  completed: number;
+  rejected: number;
+  cancelled: number;
+  pending: number;
+  confirmed: number;
+  total?: number;
+}
+
+export interface OrderAnalyticsPointDto extends OrderAnalyticsCounts {
+  label: string;
+  timestamp: string;
+  total: number;
+}
+
+export interface OrderAnalyticsResponseDto {
+  timeframe: OrderAnalyticsTimeframe;
+  summary: {
+    totalOrders: number;
+    completedOrders: number;
+    rejectedOrders: number;
+    cancelledOrders: number;
+    pendingOrders: number;
+    confirmedOrders: number;
+    fulfillmentRate: number;
+    rejectionRate: number;
+    cancellationRate: number;
+    trendPercentage: number;
+    peakPeriod: { label: string; count: number };
+  };
+  points: OrderAnalyticsPointDto[];
+}
+
+export interface OrderAnalyticsRange {
+  startDate: Date;
+  endDate: Date;
+  precedingStartDate: Date;
+  precedingEndDate: Date;
+  timeframe: OrderAnalyticsTimeframe;
+  companyId?: string;
+}
+
+export interface AdminOrderResponseDto {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  source: OrderSource;
+  companyId: string;
+  tripType: string;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
+  pickupAddress: string;
+  pickupLatitude: number;
+  pickupLongitude: number;
+  dropAddress: string;
+  dropLatitude: number;
+  dropLongitude: number;
+  scheduledAt: string;
+  vehicleNeeded: string;
+  automatic: boolean;
+  isElectric: boolean;
+  contactName: string;
+  contactPhone: string;
+  notes: string | null;
+  distanceKm: number | null;
+  etaMinutes: number | null;
+  amount: number | null;
+  fareConfirmedAt: string | null;
+  fareConfirmedBy: string | null;
+  fareAdjustmentNote: string | null;
+  deliveryOtp: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminOrderProps {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  source: OrderSource;
+  companyId: string;
+  tripType: string;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
+  pickupAddress: string;
+  pickupLatitude: number;
+  pickupLongitude: number;
+  dropAddress: string;
+  dropLatitude: number;
+  dropLongitude: number;
+  scheduledAt: Date;
+  vehicleNeeded: string;
+  automatic: boolean;
+  isElectric: boolean;
+  contactName: string;
+  contactPhone: string;
+  notes: string | null;
+  distanceKm: number | null;
+  etaMinutes: number | null;
+  amount: number | null;
+  fareConfirmedAt: Date | null;
+  fareConfirmedBy: string | null;
+  fareAdjustmentNote: string | null;
+  deliveryOtp: string | null;
+  rejectionReason?: string | null;
+  rejectionNotedAt?: Date | null;
+  isPayrollFrozen?: boolean;
+  payrollFrozenAt?: Date | null;
+  payrollFrozenBy?: string | null;
+  frozenDriverShare?: number | null;
+  frozenCompanyShare?: number | null;
+  splitPayoutAllocated?: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export class AdminOrderEntity {
+  constructor(private readonly props: AdminOrderProps) {}
+
+  public get id(): string { return this.props.id; }
+  public get code(): string { return this.props.code; }
+  public get status(): OrderStatus { return this.props.status; }
+  public get source(): OrderSource { return this.props.source; }
+  public get companyId(): string { return this.props.companyId; }
+  public get tripType(): string { return this.props.tripType; }
+  public get pickupAddress(): string { return this.props.pickupAddress; }
+  public get pickupLatitude(): number { return this.props.pickupLatitude; }
+  public get pickupLongitude(): number { return this.props.pickupLongitude; }
+  public get dropAddress(): string { return this.props.dropAddress; }
+  public get dropLatitude(): number { return this.props.dropLatitude; }
+  public get dropLongitude(): number { return this.props.dropLongitude; }
+  public get scheduledAt(): Date { return this.props.scheduledAt; }
+  public get vehicleNeeded(): string { return this.props.vehicleNeeded; }
+  public get automatic(): boolean { return this.props.automatic; }
+  public get isElectric(): boolean { return this.props.isElectric; }
+  public get contactName(): string { return this.props.contactName; }
+  public get contactPhone(): string { return this.props.contactPhone; }
+  public get notes(): string | null { return this.props.notes; }
+  public get distanceKm(): number | null { return this.props.distanceKm; }
+  public get etaMinutes(): number | null { return this.props.etaMinutes; }
+  public get amount(): number | null { return this.props.amount; }
+  public get fareConfirmedAt(): Date | null { return this.props.fareConfirmedAt; }
+  public get fareConfirmedBy(): string | null { return this.props.fareConfirmedBy; }
+  public get fareAdjustmentNote(): string | null { return this.props.fareAdjustmentNote; }
+  public get deliveryOtp(): string | null { return this.props.deliveryOtp; }
+  public get rejectionReason(): string | null { return this.props.rejectionReason ?? null; }
+  public get rejectionNotedAt(): Date | null { return this.props.rejectionNotedAt ?? null; }
+  public get isPayrollFrozen(): boolean { return this.props.isPayrollFrozen ?? false; }
+  public get payrollFrozenAt(): Date | null { return this.props.payrollFrozenAt ?? null; }
+  public get payrollFrozenBy(): string | null { return this.props.payrollFrozenBy ?? null; }
+  public get frozenDriverShare(): number | null { return this.props.frozenDriverShare ?? null; }
+  public get frozenCompanyShare(): number | null { return this.props.frozenCompanyShare ?? null; }
+  public get splitPayoutAllocated(): boolean { return this.props.splitPayoutAllocated ?? false; }
+  public get createdAt(): Date { return this.props.createdAt; }
+  public get updatedAt(): Date { return this.props.updatedAt; }
+
+  public toJSON(): AdminOrderResponseDto {
+    const p = this.props;
+    return {
+      id: p.id, code: p.code, status: p.status, source: p.source, companyId: p.companyId, tripType: p.tripType,
+      pickupAddress: p.pickupAddress, pickupLatitude: p.pickupLatitude, pickupLongitude: p.pickupLongitude,
+      dropAddress: p.dropAddress, dropLatitude: p.dropLatitude, dropLongitude: p.dropLongitude,
+      scheduledAt: p.scheduledAt.toISOString(), vehicleNeeded: p.vehicleNeeded, automatic: p.automatic,
+      isElectric: p.isElectric, contactName: p.contactName, contactPhone: p.contactPhone, notes: p.notes,
+      distanceKm: p.distanceKm, etaMinutes: p.etaMinutes, amount: p.amount,
+      fareConfirmedAt: p.fareConfirmedAt ? p.fareConfirmedAt.toISOString() : null,
+      fareConfirmedBy: p.fareConfirmedBy, fareAdjustmentNote: p.fareAdjustmentNote, deliveryOtp: p.deliveryOtp,
+      createdAt: p.createdAt.toISOString(), updatedAt: p.updatedAt.toISOString(),
+    };
+  }
+
+  public toAcceptedJSON(): AcceptedOrderResponseDto {
+    return {
+      id: this.props.id,
+      code: this.props.code,
+      status: this.props.status,
+      amount: this.props.amount !== null ? Number(this.props.amount) : 0,
+      deliveryOtp: this.props.deliveryOtp ?? '',
+      fareConfirmedAt: this.props.fareConfirmedAt ? this.props.fareConfirmedAt.toISOString() : '',
+      fareAdjustmentNote: this.props.fareAdjustmentNote,
+    };
+  }
+
+  public toRejectedJSON(emailDispatched: boolean): RejectedOrderResponseDto {
+    return {
+      id: this.props.id,
+      code: this.props.code,
+      status: this.props.status,
+      rejectionReason: this.props.rejectionReason ?? '',
+      rejectionNotedAt: this.props.rejectionNotedAt
+        ? this.props.rejectionNotedAt.toISOString()
+        : new Date().toISOString(),
+      emailDispatched,
+    };
+  }
+
+  public toAdjustedFareJSON(previousAmount: number | null): AdjustedFareResponseDto {
+    return {
+      id: this.props.id,
+      code: this.props.code,
+      status: this.props.status,
+      amount: this.props.amount !== null ? Number(this.props.amount) : 0,
+      previousAmount: previousAmount !== null ? Number(previousAmount) : null,
+      fareAdjustmentNote: this.props.fareAdjustmentNote ?? '',
+      fareConfirmedAt: this.props.fareConfirmedAt ? this.props.fareConfirmedAt.toISOString() : '',
+    };
+  }
+}
+
+export interface AcceptAdminOrderDto {
+  amount: number;
+  note?: string | null;
+  driverId?: string | null;
+}
+
+export interface AcceptOrderRepoInput {
+  status: OrderStatus;
+  amount: number;
+  deliveryOtp: string;
+  fareConfirmedAt: Date;
+  fareAdjustmentNote: string | null;
+}
+
+export interface AcceptedOrderResponseDto {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  amount: number;
+  deliveryOtp: string;
+  fareConfirmedAt: string;
+  fareAdjustmentNote: string | null;
+  trip?: DispatchedTripDetailsDto;
+}
+
+export interface RejectAdminOrderDto {
+  reason: string;
+}
+
+export interface RejectOrderRepoInput {
+  status: OrderStatus;
+  rejectionReason: string;
+  rejectionNotedAt: Date;
+}
+
+export interface RejectedOrderResponseDto {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  rejectionReason: string;
+  rejectionNotedAt: string;
+  emailDispatched: boolean;
+}
+
+export interface AdjustAdminOrderFareDto {
+  amount: number;
+  reason: string;
+}
+
+export interface AdjustFareRepoInput {
+  amount: number;
+  fareAdjustmentNote: string;
+  fareConfirmedAt: Date;
+}
+
+export interface AdjustedFareResponseDto {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  amount: number;
+  previousAmount: number | null;
+  fareAdjustmentNote: string;
+  fareConfirmedAt: string;
+}

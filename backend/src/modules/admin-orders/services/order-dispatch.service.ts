@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { NotFoundError, BadRequestError } from '@shared/errors/app.error.js';
+import { NotFoundError, BadRequestError, ForbiddenError, ConflictError } from '@shared/errors/app.error.js';
 import { estimateTransit } from '@shared/utils/distance.util.js';
 import { logger } from '@shared/utils/logger.util.js';
 import { INotificationService } from '@modules/notifications/index.js';
@@ -28,7 +28,7 @@ export class OrderDispatchService {
   private async validateCandidateDriver(
     driverId: string,
     scheduledAt: Date,
-    options: { isReplacement?: boolean; excludeTripId?: string } = {}
+    options: { isReplacement?: boolean; excludeTripId?: string; unconfirmedOverrideReason?: string } = {}
   ): Promise<DispatchCandidateDriverDto> {
     const label = options.isReplacement ? 'Replacement driver' : 'Driver';
     const selectLabel = options.isReplacement ? 'Selected replacement driver' : 'Selected driver';
@@ -47,6 +47,23 @@ export class OrderDispatchService {
     });
     if (isUnavailable) {
       throw new BadRequestError(`${label} is marked unavailable on the scheduled date`);
+    }
+
+    const hasPendingLeave = driver.leaveRequests?.some((lr) => {
+      const lrDate =
+        lr.date instanceof Date
+          ? lr.date.toISOString().slice(0, 10)
+          : String(lr.date).slice(0, 10);
+      return lrDate === scheduledDateStr;
+    });
+
+    if (
+      hasPendingLeave &&
+      (!options.unconfirmedOverrideReason || options.unconfirmedOverrideReason.trim().length === 0)
+    ) {
+      throw new BadRequestError(
+        'Driver has a pending leave request for the scheduled date. Providing unconfirmedOverrideReason is required to dispatch.'
+      );
     }
 
     const scheduledMs = scheduledAt.getTime();
@@ -96,7 +113,9 @@ export class OrderDispatchService {
       ? new Date(dto.scheduledAt)
       : order.scheduledAt ?? new Date();
 
-    const driver = await this.validateCandidateDriver(dto.driverId, effectiveScheduledAt);
+    const driver = await this.validateCandidateDriver(dto.driverId, effectiveScheduledAt, {
+      unconfirmedOverrideReason: dto.unconfirmedOverrideReason,
+    });
 
     const deliveryOtp = order.deliveryOtp
       ? order.deliveryOtp.padStart(6, '0')
@@ -142,7 +161,9 @@ export class OrderDispatchService {
   // create and dispatch a direct trip without an order
   public async createDirectTrip(dto: CreateDirectTripDto): Promise<DirectTripResponseDto> {
     const scheduledAt = dto.scheduledDatetime instanceof Date ? dto.scheduledDatetime : new Date(dto.scheduledDatetime);
-    const driver = await this.validateCandidateDriver(dto.driverId, scheduledAt);
+    const driver = await this.validateCandidateDriver(dto.driverId, scheduledAt, {
+      unconfirmedOverrideReason: dto.unconfirmedOverrideReason,
+    });
     const dropOtp = crypto.randomInt(100000, 1000000).toString();
 
     const transit = estimateTransit(
@@ -150,8 +171,15 @@ export class OrderDispatchService {
       { latitude: dto.dropLatitude, longitude: dto.dropLongitude }
     );
 
+    const isBackdated = scheduledAt.getTime() < Date.now();
+    const effectiveDto: CreateDirectTripDto = {
+      ...dto,
+      isBackdated,
+      manualEvidence: dto.manualEvidence ?? false,
+    };
+
     const result = await this.repo.createDirectTrip(
-      dto,
+      effectiveDto,
       driver,
       dropOtp,
       transit.distanceKm,
@@ -240,5 +268,25 @@ export class OrderDispatchService {
       reassignmentReason: dto.reason.trim(),
       reassignedAt,
     };
+  }
+
+  public async approveBackdatedTrip(
+    tripId: string,
+    approverAdminId: string
+  ): Promise<{ id: string; code: string; isBackdated: boolean; backdatedApprovedById: string | null }> {
+    const trip = (await this.repo.findDirectTripById?.(tripId)) ?? (await this.repo.findTripById(tripId));
+    if (!trip) {
+      throw new NotFoundError('Trip not found');
+    }
+
+    if (!trip.isBackdated) {
+      throw new ConflictError('Trip is not flagged as backdated');
+    }
+
+    if (trip.creatorAdminId && trip.creatorAdminId === approverAdminId) {
+      throw new ForbiddenError('Anti-self-approval violation: Creator admin cannot approve their own backdated trip');
+    }
+
+    return this.repo.approveBackdatedTrip(tripId, approverAdminId);
   }
 }

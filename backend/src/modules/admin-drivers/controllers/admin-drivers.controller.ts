@@ -189,9 +189,14 @@ export class AdminDriversController implements IAdminDriversController {
     next?: NextFunction
   ): Promise<void> {
     try {
-      const result = await this.service.getOnboardingDirectory(
-        req.query as unknown as OnboardingDirectoryQueryDto
-      );
+      const user = (req as any).user;
+      const query: OnboardingDirectoryQueryDto = { ...(req.query as unknown as OnboardingDirectoryQueryDto) };
+      if (user && user.role !== 'SUPER_ADMIN' && Array.isArray(user.regionIds) && user.regionIds.length > 0) {
+        if (!query.regionId) {
+          query.regionIds = user.regionIds;
+        }
+      }
+      const result = await this.service.getOnboardingDirectory(query);
       sendSuccess(res, result, 'Drivers directory retrieved successfully.', 200);
     } catch (error) {
       this.handleError(error, res, next);
@@ -205,9 +210,14 @@ export class AdminDriversController implements IAdminDriversController {
     next?: NextFunction
   ): Promise<void> {
     try {
-      const result = await this.service.getDriversDirectory(
-        req.query as unknown as DriverDirectoryQueryDto
-      );
+      const user = (req as any).user;
+      const query: DriverDirectoryQueryDto = { ...(req.query as unknown as DriverDirectoryQueryDto) };
+      if (user && user.role !== 'SUPER_ADMIN' && Array.isArray(user.regionIds) && user.regionIds.length > 0) {
+        if (!query.regionId) {
+          query.regionIds = user.regionIds;
+        }
+      }
+      const result = await this.service.getDriversDirectory(query);
       sendSuccess(res, result, 'Drivers directory retrieved successfully.', 200);
     } catch (error) {
       this.handleError(error, res, next);

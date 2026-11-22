@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { prismaService } from '@shared/database/prisma.js';
+import { prismaService } from '../../../shared/database/prisma.js';
 import {
   AcceptOrderRepoInput,
   AdjustFareRepoInput,
@@ -7,6 +7,7 @@ import {
   AdminOrderDetailEntity,
   AdminOrderEntity,
   AdminTripEntity,
+  BackdatedTripRecord,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
   CreateDirectTripDto,
@@ -161,6 +162,34 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
 
   public findTripById(tripId: string): Promise<AdminTripEntity | null> {
     return findTripById(this.prisma, tripId);
+  }
+
+  public async findDirectTripById(id: string): Promise<BackdatedTripRecord | null> {
+    return this.prisma.trip.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        code: true,
+        isBackdated: true,
+        creatorAdminId: true,
+        backdatedApprovedById: true,
+      },
+    });
+  }
+
+  public async approveBackdatedTrip(id: string, approverStaffId: string): Promise<BackdatedTripRecord> {
+    return this.prisma.trip.update({
+      where: { id },
+      data: {
+        backdatedApprovedById: approverStaffId,
+      },
+      select: {
+        id: true,
+        code: true,
+        isBackdated: true,
+        backdatedApprovedById: true,
+      },
+    });
   }
 
   public reassignTripDriver(

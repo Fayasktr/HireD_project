@@ -1,0 +1,35 @@
+import { PrismaClient } from '@prisma/client';
+import { Router } from 'express';
+import { IApprovalsService } from '../admin-approvals/types/approvals.types.js';
+import { PriceChartsController } from './controllers/price-charts.controller.js';
+import { PrismaPriceChartsRepository } from './repositories/price-charts.repository.js';
+import {
+  createCompanyPriceChartsRouter,
+  createStaffPriceChartsRouter,
+} from './routes/price-charts.routes.js';
+import { PriceChartsService } from './services/price-charts.service.js';
+
+export * from './types/price-charts.types.js';
+export * from './validations/price-charts.validation.js';
+export { PriceChartsController } from './controllers/price-charts.controller.js';
+export { PriceChartsService } from './services/price-charts.service.js';
+export { PrismaPriceChartsRepository } from './repositories/price-charts.repository.js';
+
+export function createPriceChartsModule(
+  prisma: PrismaClient,
+  approvalsService?: IApprovalsService
+): {
+  repository: PrismaPriceChartsRepository;
+  service: PriceChartsService;
+  controller: PriceChartsController;
+  staffRouter: Router;
+  companyRouter: Router;
+} {
+  const repository = new PrismaPriceChartsRepository(prisma);
+  const service = new PriceChartsService(repository, approvalsService);
+  const controller = new PriceChartsController(service);
+  const staffRouter = createStaffPriceChartsRouter(controller);
+  const companyRouter = createCompanyPriceChartsRouter(controller);
+
+  return { repository, service, controller, staffRouter, companyRouter };
+}

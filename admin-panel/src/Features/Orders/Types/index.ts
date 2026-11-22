@@ -110,6 +110,8 @@ export interface OrderListParams {
   toDate?: string
   search?: string
   sort?: string
+  region?: string
+  regions?: string
 }
 
 export interface OrderListResponse {

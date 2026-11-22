@@ -1,8 +1,15 @@
 import { useState, type FormEvent } from 'react'
-import { Modal, Button, Input, PhoneInput, Alert } from '@/Components/Ui'
+import { Modal, Button, Input, PhoneInput, Alert, Select, type SelectOption } from '@/Components/Ui'
 import { useCreateAdmin } from '@/Features/AdminManagement/Hooks/UseAdmins'
 import { toast } from '@/Store/UseToastStore'
 import type { ApiError } from '@/Lib/Http/Errors'
+import { ALL_ROLES, ROLE_PROFILES_METADATA, type AdminRole } from '@/Features/Auth/Utils/Permissions'
+import { useRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
+
+const ROLE_OPTIONS: SelectOption<AdminRole>[] = ALL_ROLES.map((r) => ({
+  value: r,
+  label: ROLE_PROFILES_METADATA[r]?.label || r,
+}))
 
 export interface CreateAdminModalProps {
   isOpen: boolean
@@ -14,6 +21,9 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [countryCode, setCountryCode] = useState('+91')
+  const [role, setRole] = useState<AdminRole>('ADMIN')
+  const [selectedRegionIds, setSelectedRegionIds] = useState<string[]>([])
+  const [canViewPrices, setCanViewPrices] = useState(false)
 
   const [nameError, setNameError] = useState<string | null>(null)
   const [emailError, setEmailError] = useState<string | null>(null)
@@ -22,11 +32,16 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
   const [successInfo, setSuccessInfo] = useState<string | null>(null)
 
   const createAdminMutation = useCreateAdmin()
+  const { data: regionsData, isLoading: isRegionsLoading } = useRegionsQuery({ isActive: true, limit: 100 })
+  const availableRegions = regionsData?.items || []
 
   function resetForm() {
     setFullName('')
     setEmail('')
     setPhone('')
+    setRole('ADMIN')
+    setSelectedRegionIds([])
+    setCanViewPrices(false)
     setNameError(null)
     setEmailError(null)
     setPhoneError(null)
@@ -86,6 +101,9 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
         fullName: trimmedName,
         email: trimmedEmail,
         phone: finalPhone,
+        role: role !== 'ADMIN' ? role : undefined,
+        regionIds: selectedRegionIds.length > 0 ? selectedRegionIds : undefined,
+        canViewPrices: (role === 'OPERATIONS_EXECUTIVE' || role === 'OPS_EXECUTIVE') ? canViewPrices : undefined,
       },
       {
         onSuccess: (data) => {
@@ -133,7 +151,7 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
       isOpen={isOpen}
       onClose={handleClose}
       title="Create Admin"
-      description="Invite a new administrator to the HireD Ops portal."
+      description="Invite a new user to the HireD Ops portal and assign their role profile and regions."
       bodyClassName="overflow-visible"
     >
       {successInfo ? (
@@ -185,6 +203,73 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
             }}
             error={phoneError || undefined}
           />
+
+          {/* Role Profile Selection */}
+          <Select
+            label="Role Profile"
+            required
+            value={role}
+            onChange={(val) => setRole(val as AdminRole)}
+            options={ROLE_OPTIONS}
+          />
+
+          {/* Price Visibility Option for Operations Executive */}
+          {(role === 'OPERATIONS_EXECUTIVE' || role === 'OPS_EXECUTIVE') && (
+            <div className="p-3 rounded-xl border border-amber-200/60 bg-amber-50/50">
+              <label className="flex items-center gap-2.5 text-xs text-text font-medium cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={canViewPrices}
+                  onChange={(e) => setCanViewPrices(e.target.checked)}
+                  className="rounded border-border text-primary focus:ring-primary cursor-pointer"
+                />
+                <span>Allow Trip Price Visibility (Opt-in for Operations Executive)</span>
+              </label>
+              <p className="text-[11px] text-text-muted mt-1 pl-6">
+                By default, trip amounts and fares are masked for Operations Executives. Check this to grant financial visibility.
+              </p>
+            </div>
+          )}
+
+          {/* Assigned Regions Selection */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-text">
+              Assigned Regions
+            </label>
+            {isRegionsLoading ? (
+              <p className="text-xs text-text-muted p-2">Loading available regions...</p>
+            ) : availableRegions.length === 0 ? (
+              <div className="p-3 rounded-xl border border-border bg-surface-muted/30 text-xs text-text-muted">
+                No active regions found. Please add regions in Regions Management first.
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-2.5 rounded-xl border border-border bg-surface-muted/30">
+                {availableRegions.map((reg) => {
+                  const isChecked = selectedRegionIds.includes(reg.id)
+                  return (
+                    <label
+                      key={reg.id}
+                      className="flex items-center gap-2 text-xs text-text cursor-pointer select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedRegionIds((prev) => [...prev, reg.id])
+                          } else {
+                            setSelectedRegionIds((prev) => prev.filter((id) => id !== reg.id))
+                          }
+                        }}
+                        className="rounded border-border text-primary focus:ring-primary cursor-pointer"
+                      />
+                      <span>{reg.name}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            )}
+          </div>
 
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-border mt-5">
             <Button variant="secondary" onClick={handleClose} disabled={createAdminMutation.isPending}>

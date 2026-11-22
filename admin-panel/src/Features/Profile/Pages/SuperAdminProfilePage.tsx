@@ -3,6 +3,7 @@ import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { SuperAdminHeader } from '../Components/SuperAdminHeader'
 import { PointOfContactForm } from '../Components/PointOfContactForm'
 import { LocationsManagementCard } from '../Components/LocationsManagementCard'
+import { RegionsManagementCard } from '@/Features/Regions'
 import {
   useAdminProfileQuery,
   useOperatingLocationsQuery,
@@ -36,6 +37,9 @@ export const SuperAdminProfilePage: React.FC = () => {
 
       {/* Point of Contact Configuration */}
       <PointOfContactForm />
+
+      {/* Operational Geographic Regions Management (Platform Admin) */}
+      <RegionsManagementCard />
 
       {/* Operating Locations Management (Add/Edit/Delete) */}
       <LocationsManagementCard />

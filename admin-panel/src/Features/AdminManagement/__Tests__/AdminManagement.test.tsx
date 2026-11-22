@@ -179,10 +179,10 @@ describe('Admin Management Suite', () => {
     renderApp('/admin-management')
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /create admin/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /(add staff|create admin)/i })).toBeInTheDocument()
     })
 
-    await user.click(screen.getByRole('button', { name: /create admin/i }))
+    await user.click(screen.getByRole('button', { name: /(add staff|create admin)/i }))
 
     expect(screen.getByRole('heading', { level: 2, name: 'Create Admin' })).toBeInTheDocument()
 
@@ -247,10 +247,10 @@ describe('Admin Management Suite', () => {
     renderApp('/admin-management')
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /create admin/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /(add staff|create admin)/i })).toBeInTheDocument()
     })
 
-    await user.click(screen.getByRole('button', { name: /create admin/i }))
+    await user.click(screen.getByRole('button', { name: /(add staff|create admin)/i }))
 
     expect(screen.getByRole('heading', { level: 2, name: 'Create Admin' })).toBeInTheDocument()
 
@@ -306,10 +306,10 @@ describe('Admin Management Suite', () => {
     renderApp('/admin-management')
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /create admin/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /(add staff|create admin)/i })).toBeInTheDocument()
     })
 
-    await user.click(screen.getByRole('button', { name: /create admin/i }))
+    await user.click(screen.getByRole('button', { name: /(add staff|create admin)/i }))
     await user.type(screen.getByLabelText(/full name/i), 'Dev User')
     await user.type(screen.getByLabelText(/email address/i), 'dev@hired.com')
     await user.click(screen.getByRole('button', { name: /send invitation/i }))
@@ -335,10 +335,10 @@ describe('Admin Management Suite', () => {
     renderApp('/admin-management')
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /create admin/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /(add staff|create admin)/i })).toBeInTheDocument()
     })
 
-    await user.click(screen.getByRole('button', { name: /create admin/i }))
+    await user.click(screen.getByRole('button', { name: /(add staff|create admin)/i }))
 
     await user.type(screen.getByLabelText(/full name/i), 'Duplicate User')
     await user.type(screen.getByLabelText(/email address/i), 'admin@hired.com')
@@ -540,5 +540,24 @@ describe('Admin Management Suite', () => {
     await waitFor(() => {
       expect(screen.queryByRole('heading', { level: 2, name: 'Delete Administrator' })).not.toBeInTheDocument()
     })
+  })
+
+  it('renders region filter dropdown and allows toggling region filter', async () => {
+    const user = userEvent.setup()
+    useAuthStore.getState().setSession({
+      accessToken: 'super_token',
+      expiresIn: 900,
+      admin: { id: 'adm_super', email: 'superadmin@hired.com', name: 'Super Admin', isSuperAdmin: true },
+    })
+
+    renderApp('/admin-management')
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /filter staff by region/i })).toHaveTextContent(/all regions/i)
+    })
+
+    const filterBtn = screen.getByRole('button', { name: /filter staff by region/i })
+    await user.click(filterBtn)
+    expect(screen.getByText('Filter by Region')).toBeInTheDocument()
   })
 })

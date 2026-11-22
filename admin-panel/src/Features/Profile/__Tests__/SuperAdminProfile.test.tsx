@@ -81,8 +81,8 @@ describe('Super Admin Profile & Configuration Suite', () => {
       expect(screen.getByText('ADMINISTRATION')).toBeInTheDocument()
     })
 
-    // Both Admin Management and Profile tab should be visible under ADMINISTRATION
-    expect(screen.getByText('Admin Management')).toBeInTheDocument()
+    // Both User/Admin Management and Profile tab should be visible under ADMINISTRATION
+    expect(screen.getByText(/User Management|Admin Management/)).toBeInTheDocument()
     expect(screen.getByText('Profile')).toBeInTheDocument()
 
     // Click Profile tab to navigate

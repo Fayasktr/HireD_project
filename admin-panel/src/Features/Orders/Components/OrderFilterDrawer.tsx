@@ -86,16 +86,15 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
 
   // Fetch corporate companies for the company filter dropdown
   const { data: companiesData, isLoading: isLoadingCompanies } = useCompanies({ limit: 100 })
-  const companies = companiesData?.items || []
   const companyOptions = useMemo(
     () => [
       { value: '', label: 'All Companies' },
-      ...companies.map((c) => ({
+      ...(companiesData?.items || []).map((c) => ({
         value: c.id,
         label: c.name || c.companyName || 'Company',
       })),
     ],
-    [companies]
+    [companiesData?.items]
   )
 
   if (!isOpen) return null
@@ -358,7 +357,7 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
                 onChange={(val) => setCompanyId(val)}
                 options={companyOptions}
                 placeholder={isLoadingCompanies ? 'Loading companies...' : 'All Companies'}
-                searchable={companies.length > 5}
+                searchable={(companiesData?.items?.length ?? 0) > 5}
                 searchPlaceholder="Search company..."
                 size="md"
               />

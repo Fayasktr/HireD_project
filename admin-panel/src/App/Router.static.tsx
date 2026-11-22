@@ -14,14 +14,16 @@ import {
   SET_PASSWORD,
   FORGOT_PASSWORD,
   ADMINS,
+  USER_MANAGEMENT,
   PAYROLL,
+  PAYROLL_MONTHLY_DRIVER,
   PROFILE,
   LANDING_ROUTE,
 } from '@/Lib/Constants'
 import { LoginPage } from '@/Features/Auth/Pages/LoginPage'
 import { SetPasswordPage } from '@/Features/Auth/Pages/SetPasswordPage'
 import { ForgotPasswordPage } from '@/Features/Auth/Pages/ForgotPasswordPage'
-import { PublicRoute, PrivateRoute, RequireSuperAdmin } from '@/Features/Auth/Guards'
+import { PublicRoute, PrivateRoute, RequireSuperAdmin, RequirePermission } from '@/Features/Auth/Guards'
 import { ErrorFallback } from '@/Components/Error'
 import { AppShell } from '@/Components/Layout/AppShell'
 import { DashboardPage } from '@/Components/Layout/DashboardPage'
@@ -36,6 +38,7 @@ import { DriverOnboardingPage } from '@/Features/Drivers/Pages/DriverOnboardingP
 import { ReportsPage } from '@/Features/Reports/Pages/ReportsPage'
 import { InvoicesPage } from '@/Features/Invoices/Pages/InvoicesPage'
 import { PayrollPage } from '@/Features/Payroll/Pages/PayrollPage'
+import { DriverMonthlyPayoutPage } from '@/Features/Payroll/Pages/DriverMonthlyPayoutPage'
 import { NotFoundPage } from '@/Components/Layout/NotFoundPage'
 
 export const routes: RouteObject[] = [
@@ -74,58 +77,119 @@ export const routes: RouteObject[] = [
             element: <DashboardPage />,
           },
           {
-            path: ORDERS,
-            element: <OrdersPage />,
+            element: <RequirePermission permission="orders:view" />,
+            children: [
+              {
+                path: ORDERS,
+                element: <OrdersPage />,
+              },
+            ],
           },
           {
-            path: TRIPS,
-            element: <TripsPage />,
+            element: <RequirePermission permission="trips:view" />,
+            children: [
+              {
+                path: TRIPS,
+                element: <TripsPage />,
+              },
+            ],
           },
           {
-            path: LIVE_MONITOR,
-            element: <LiveMonitorPage />,
+            element: <RequirePermission permission="live_monitor:view" />,
+            children: [
+              {
+                path: LIVE_MONITOR,
+                element: <LiveMonitorPage />,
+              },
+              {
+                path: '/trips/live',
+                element: <Navigate to={LIVE_MONITOR} replace />,
+              },
+              {
+                path: '/live-monitor',
+                element: <Navigate to={LIVE_MONITOR} replace />,
+              },
+            ],
           },
           {
-            path: '/trips/live',
-            element: <Navigate to={LIVE_MONITOR} replace />,
+            element: <RequirePermission permission="drivers:view" />,
+            children: [
+              {
+                path: DRIVERS,
+                element: <DriverDirectoryPage />,
+              },
+            ],
           },
           {
-            path: '/live-monitor',
-            element: <Navigate to={LIVE_MONITOR} replace />,
+            element: <RequirePermission permission="drivers:onboard" />,
+            children: [
+              {
+                path: DRIVER_ONBOARDING,
+                element: <DriverOnboardingPage />,
+              },
+            ],
           },
           {
-            path: DRIVERS,
-            element: <DriverDirectoryPage />,
+            element: <RequirePermission permission="companies:view" />,
+            children: [
+              {
+                path: COMPANIES,
+                element: <B2BAccountsPage />,
+              },
+              {
+                path: B2B_ACCOUNTS,
+                element: <B2BAccountsPage />,
+              },
+            ],
           },
           {
-            path: DRIVER_ONBOARDING,
-            element: <DriverOnboardingPage />,
+            element: <RequirePermission permission="payroll:view" />,
+            children: [
+              {
+                path: PAYROLL,
+                element: <PayrollPage />,
+              },
+              {
+                path: PAYROLL_MONTHLY_DRIVER,
+                element: <DriverMonthlyPayoutPage />,
+              },
+            ],
           },
           {
-            path: COMPANIES,
-            element: <B2BAccountsPage />,
+            element: <RequirePermission permission="invoices:view" />,
+            children: [
+              {
+                path: INVOICES,
+                element: <InvoicesPage />,
+              },
+            ],
           },
           {
-            path: B2B_ACCOUNTS,
-            element: <B2BAccountsPage />,
-          },
-          {
-            path: PAYROLL,
-            element: <PayrollPage />,
-          },
-          {
-            path: INVOICES,
-            element: <InvoicesPage />,
-          },
-          {
-            path: REPORTS,
-            element: <ReportsPage />,
+            element: <RequirePermission permission="reports:view" />,
+            children: [
+              {
+                path: REPORTS,
+                element: <ReportsPage />,
+              },
+            ],
           },
           {
             element: <RequireSuperAdmin />,
             children: [
               {
+                path: USER_MANAGEMENT,
+                element: <AdminManagementPage />,
+              },
+              {
                 path: ADMINS,
+                element: <AdminManagementPage />,
+              },
+              {
+                path: '/admin-management',
+                element: <AdminManagementPage />,
+              },
+              {
+                path: '/admins',
                 element: <AdminManagementPage />,
               },
               {

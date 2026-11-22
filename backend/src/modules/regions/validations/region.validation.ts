@@ -42,7 +42,7 @@ export const listPublicRegionsQuerySchema = z
 export const createRegionSchema = z
   .object({
     name: regionNameSchema,
-    code: regionCodeSchema,
+    code: regionCodeSchema.optional(),
     isActive: z.boolean().optional(),
   })
   .strict();

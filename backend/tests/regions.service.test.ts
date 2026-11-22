@@ -95,6 +95,14 @@ describe('RegionService', () => {
     expect(created.isActive).toBe(true);
   });
 
+  it('auto-derives uppercase code from region name when code is omitted', async () => {
+    const created = await service.createRegion({ name: 'Bengaluru Urban' });
+
+    expect(created.name).toBe('Bengaluru Urban');
+    expect(created.code).toBe('BENGALURU_URBAN');
+    expect(created.isActive).toBe(true);
+  });
+
   it('rejects duplicate region name (case-insensitive)', async () => {
     await service.createRegion({ name: 'North Zone', code: 'NZ_01' });
 

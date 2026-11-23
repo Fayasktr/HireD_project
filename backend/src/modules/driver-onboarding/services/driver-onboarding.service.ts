@@ -231,7 +231,8 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   }
 
   private hasLocation(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
-    return Boolean(driver.zone);
+    const hasRegion = Boolean(driver.regionId) || (Array.isArray(driver.regionIds) && driver.regionIds.length > 0);
+    return Boolean(driver.zone) && hasRegion;
   }
 
   private hasVehicle(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
@@ -273,7 +274,9 @@ export class DriverOnboardingService implements IDriverOnboardingService {
 
   private async resolveLocationDto(dto: UpdateDriverLocationDto): Promise<UpdateDriverLocationDto> {
     const regionIds = this.normalizeRegionIds(dto);
-    if (regionIds.length === 0) return dto;
+    if (regionIds.length === 0) {
+      throw new BadRequestError('At least one operating region is required');
+    }
     if (!this.regions) {
       throw new BadRequestError('Region selection is not available');
     }

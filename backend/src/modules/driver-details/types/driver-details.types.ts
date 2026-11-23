@@ -23,6 +23,8 @@ export interface DriverDetailsRecord {
   emailVerified: boolean;
   phone: string;
   status: 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';
+  /** Payout classification: SALARIED | COMMISSION | OUTSOURCED (FR-501). */
+  driverType: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
   zone: string | null;
   regionId: string | null;
   /** Interested regions from `driver_regions` (FR-302). */
@@ -52,6 +54,7 @@ export type DriverPersonalInfo = Pick<
   | 'emailVerified'
   | 'phone'
   | 'status'
+  | 'driverType'
   | 'profileImageUrl'
   | 'createdAt'
   | 'updatedAt'

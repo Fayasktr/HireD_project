@@ -8,6 +8,7 @@ import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dar
 import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document_side.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_type.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -37,6 +38,7 @@ void main() {
               'email': 'anjali@example.com',
               'phone': '+919876543210',
               'status': 'ACTIVE',
+              'driverType': 'SALARIED',
               'createdAt': '2026-10-01T08:00:00.000Z',
               'updatedAt': '2026-10-18T09:30:00.000Z',
             },
@@ -54,8 +56,35 @@ void main() {
       expect(info.email, 'anjali@example.com');
       expect(info.emailVerified, isFalse);
       expect(info.status, DriverAccountStatus.active);
+      expect(info.driverType, DriverType.salaried);
       expect(captured!.url.path, endsWith('/driver/me/personal-info'));
       expect(captured!.headers['Authorization'], 'Bearer token-1');
+    });
+
+    test('should default missing driverType to commission', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'data': {
+              'id': 'id-1',
+              'driverCode': 'DRV-1',
+              'fullName': 'Test',
+              'email': null,
+              'phone': '+910000000000',
+              'status': 'ACTIVE',
+              'createdAt': '2026-10-01T08:00:00.000Z',
+              'updatedAt': '2026-10-01T08:00:00.000Z',
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      final info = await DriverProfileRemoteDataSourceImpl(client: client)
+          .getPersonalInfo(accessToken: 't');
+
+      expect(info.driverType, DriverType.commission);
     });
 
     test('should parse emailVerified when present', () async {

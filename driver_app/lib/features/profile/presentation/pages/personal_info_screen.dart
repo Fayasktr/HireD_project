@@ -2,6 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/profile/di/profile_injector.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_type.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_contact.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/personal_info_controller.dart';
@@ -302,6 +303,18 @@ class _LoadedPersonalInfo extends StatelessWidget {
               ),
               child: Column(
                 children: [
+                  PersonalInfoDetailRow(
+                    icon: Icons.badge_outlined,
+                    label: ProfileStrings.driverTypeLabel,
+                    value: switch (info.driverType) {
+                      DriverType.salaried =>
+                        ProfileStrings.driverTypeSalaried,
+                      DriverType.commission =>
+                        ProfileStrings.driverTypeCommission,
+                      DriverType.outsourced =>
+                        ProfileStrings.driverTypeOutsourced,
+                    },
+                  ),
                   PersonalInfoDetailRow(
                     icon: Icons.phone_outlined,
                     label: ProfileStrings.labelPhone,

@@ -69,6 +69,7 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
         id: true,
         driverCode: true,
         status: true,
+        driverType: true,
         zone: true,
         regionId: true,
         assignedRegions: {
@@ -331,6 +332,7 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
       emailVerified: Boolean(record.user?.emailVerifiedAt),
       phone: record.user?.phone ?? '',
       status: record.status,
+      driverType: record.driverType ?? 'COMMISSION',
       zone: record.zone,
       regionId: record.regionId ?? null,
       regionIds: this.mergeRegionIds(

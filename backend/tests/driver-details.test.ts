@@ -56,7 +56,7 @@ function makeRepository(): IDriverDetailsRepository {
   return {
     findById: vi.fn().mockResolvedValue({
       id: 'driver-1', driverCode: 'DRV-1001', fullName: 'Driver Name', email: 'driver@example.test', emailVerified: false, phone: '+919876543210',
-      status: 'ACTIVE', zone: 'Ernakulam', regionId: REGION_ID, regionIds: [REGION_ID],
+      status: 'ACTIVE', driverType: 'COMMISSION', zone: 'Ernakulam', regionId: REGION_ID, regionIds: [REGION_ID],
       vehicleTypes: ['CAR', 'TRAVELLER'], fuelTypes: ['FUEL'], gearTypes: ['MANUAL'],
       bankAccountHolderName: 'Driver Name', bankAccountNumber: '123456789012', bankIfscCode: 'TEST0123456',
       bankVerificationStatus: 'PENDING_REVIEW', bankRejectedFields: [], bankRejectionReason: null, bankFieldRejectionReasons: null,
@@ -79,6 +79,7 @@ function makeRepository(): IDriverDetailsRepository {
       emailVerified: false,
       phone: '+919876543210',
       status: 'ACTIVE',
+      driverType: 'COMMISSION',
       zone: data.zone ?? 'Ernakulam',
       regionId: data.regionId ?? REGION_ID,
       regionIds: data.regionIds ?? [REGION_ID],
@@ -136,7 +137,14 @@ describe('Driver details', () => {
     const personal = await service.getPersonalInfo('driver-1');
     const vehicle = await service.getVehicleInfo('driver-1');
 
-    expect(personal).toMatchObject({ id: 'driver-1', fullName: 'Driver Name', email: 'driver@example.test', phone: '+919876543210', status: 'ACTIVE' });
+    expect(personal).toMatchObject({
+      id: 'driver-1',
+      fullName: 'Driver Name',
+      email: 'driver@example.test',
+      phone: '+919876543210',
+      status: 'ACTIVE',
+      driverType: 'COMMISSION',
+    });
     expect(vehicle.location).toEqual({
       zone: 'Ernakulam',
       regionId: REGION_ID,

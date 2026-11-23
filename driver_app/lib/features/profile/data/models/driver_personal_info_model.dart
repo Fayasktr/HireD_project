@@ -1,5 +1,6 @@
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_personal_info.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_type.dart';
 
 class DriverPersonalInfoModel {
   const DriverPersonalInfoModel({
@@ -12,6 +13,7 @@ class DriverPersonalInfoModel {
     required this.updatedAt,
     this.email,
     this.emailVerified = false,
+    this.driverType = DriverType.commission,
   });
 
   final String id;
@@ -21,6 +23,7 @@ class DriverPersonalInfoModel {
   final bool emailVerified;
   final String phone;
   final DriverAccountStatus status;
+  final DriverType driverType;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -34,6 +37,7 @@ class DriverPersonalInfoModel {
       emailVerified: data['emailVerified'] as bool? ?? false,
       phone: data['phone'] as String? ?? '',
       status: DriverAccountStatus.fromApi(data['status'] as String?),
+      driverType: DriverType.fromApi(data['driverType']),
       createdAt: _parseDate(data['createdAt']) ?? DateTime.fromMillisecondsSinceEpoch(0),
       updatedAt: _parseDate(data['updatedAt']) ?? DateTime.fromMillisecondsSinceEpoch(0),
     );
@@ -48,6 +52,7 @@ class DriverPersonalInfoModel {
       emailVerified: emailVerified,
       phone: phone,
       status: status,
+      driverType: driverType,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );

@@ -1,4 +1,5 @@
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_type.dart';
 
 /// Personal information from `GET /driver/me/personal-info`.
 class DriverPersonalInfo {
@@ -12,6 +13,7 @@ class DriverPersonalInfo {
     required this.updatedAt,
     this.email,
     this.emailVerified = false,
+    this.driverType = DriverType.commission,
   });
 
   final String id;
@@ -21,6 +23,7 @@ class DriverPersonalInfo {
   final bool emailVerified;
   final String phone;
   final DriverAccountStatus status;
+  final DriverType driverType;
   final DateTime createdAt;
   final DateTime updatedAt;
 }

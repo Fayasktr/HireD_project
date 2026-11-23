@@ -298,7 +298,14 @@ describe('Admin Authentication Lifecycle & Route Modernization Suite', () => {
           data: {
             accessToken: 'renewed_token_777',
             expiresIn: 900,
-            user: { id: 'adm_001', email: 'admin@hired.com', name: 'Admin', isSuperAdmin: false },
+            user: {
+              id: 'adm_001',
+              email: 'admin@hired.com',
+              name: 'Admin',
+              role: 'SUPER_ADMIN',
+              regionIds: ['reg-1'],
+              canViewPrices: true,
+            },
           },
         })
       })
@@ -308,5 +315,8 @@ describe('Admin Authentication Lifecycle & Route Modernization Suite', () => {
     expect(res.data.secret).toBe('accessible')
     expect(attempts).toBe(2)
     expect(useAuthStore.getState().accessToken).toBe('renewed_token_777')
+    expect(useAuthStore.getState().admin?.isSuperAdmin).toBe(true)
+    expect(useAuthStore.getState().admin?.regionIds).toEqual(['reg-1'])
+    expect(useAuthStore.getState().admin?.canViewPrices).toBe(true)
   })
 })

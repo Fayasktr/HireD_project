@@ -62,6 +62,14 @@ export interface IAuthRepository extends IBaseRepository<UserEntity, string> {
     userAgent?: string | null
   ): Promise<RefreshTokenEntity>;
   findRefreshToken(tokenHash: string): Promise<RefreshTokenEntity | null>;
+  rotateRefreshToken?(
+    oldTokenHash: string,
+    userId: string,
+    newTokenHash: string,
+    expiresAt: Date,
+    ipAddress?: string | null,
+    userAgent?: string | null
+  ): Promise<RefreshTokenEntity | null>;
   revokeRefreshToken(tokenHash: string): Promise<boolean>;
   revokeAllUserTokens(userId: string): Promise<number>;
 }
@@ -379,6 +387,45 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
       const record = await this.prisma.refreshToken.findUnique({
         where: { tokenHash },
       });
+      return record ? this.toTokenDomain(record) : null;
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
+  // atomically revoke old token and issue replacement
+  public async rotateRefreshToken(
+    oldTokenHash: string,
+    userId: string,
+    newTokenHash: string,
+    expiresAt: Date,
+    ipAddress?: string | null,
+    userAgent?: string | null
+  ): Promise<RefreshTokenEntity | null> {
+    try {
+      const record = await this.prisma.$transaction(async (tx) => {
+        const claimed = await tx.refreshToken.updateMany({
+          where: {
+            tokenHash: oldTokenHash,
+            userId,
+            isRevoked: false,
+            expiresAt: { gt: new Date() },
+          },
+          data: { isRevoked: true },
+        });
+        if (claimed.count !== 1) return null;
+
+        return tx.refreshToken.create({
+          data: {
+            userId,
+            tokenHash: newTokenHash,
+            expiresAt,
+            ipAddress: ipAddress ?? null,
+            userAgent: userAgent ?? null,
+          },
+        });
+      });
+
       return record ? this.toTokenDomain(record) : null;
     } catch (error) {
       this.handleError(error);

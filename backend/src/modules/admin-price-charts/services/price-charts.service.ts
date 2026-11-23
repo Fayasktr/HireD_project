@@ -5,6 +5,7 @@ import {
   CreditStatusResponse,
   DriverType,
   PayoutCalculationResult,
+  StaffEvidenceDto,
   UpsertClientPriceChartDto,
   UpsertDriverPayoutChartDto,
 } from '../types/price-charts.types.js';
@@ -31,6 +32,7 @@ export class PriceChartsService {
       name: chart.name,
       companyId: chart.companyId,
       isDefault: chart.isDefault,
+      effectiveFrom: (chart as any).effectiveFrom ?? null,
       bands: chart.bands.map((b) => ({
         id: b.id,
         minDistanceKm: Number(b.minDistanceKm),
@@ -78,6 +80,7 @@ export class PriceChartsService {
     return {
       id: chart.id,
       name: chart.name,
+      effectiveFrom: (chart as any).effectiveFrom ?? null,
       bands: chart.bands.map((b) => ({
         id: b.id,
         minDistanceKm: Number(b.minDistanceKm),
@@ -240,6 +243,105 @@ export class PriceChartsService {
       isPendingApproval: false,
       record: saved,
       message: 'Company credit limit updated successfully.',
+    };
+  }
+
+  // propose or update outsourced driver share for a trip
+  async updateOutsourcedShare(
+    tripId: string,
+    dto: { outsourcedAmount: number; notes?: string },
+    user: { sub: string; role: string }
+  ) {
+    const trip = await this.repository.findTripWithDriver(tripId);
+    if (!trip) {
+      throw new NotFoundError('Trip', tripId);
+    }
+    if (trip.driver.driverType !== DriverType.OUTSOURCED) {
+      throw new BadRequestError('Outsourced share can only be set for trips assigned to OUTSOURCED drivers');
+    }
+
+    const isOps = user.role === 'OPERATIONS_EXECUTIVE';
+    const exceedsThreshold =
+      dto.outsourcedAmount > OUTSOURCED_PAYOUT_HOLD_THRESHOLD &&
+      user.role !== 'LEAD_HEAD' &&
+      user.role !== 'SUPER_ADMIN';
+    const isHeldForReview = isOps || exceedsThreshold;
+    const holdReason = isHeldForReview
+      ? isOps
+        ? 'Outsourced payout proposed by Operations Executive requires approval'
+        : 'Outsourced payout exceeds ₹1,000 threshold and requires Lead/Head approval'
+      : null;
+
+    const distanceKm = trip.odometerVerification?.odometerDistanceKm
+      ? Number(trip.odometerVerification.odometerDistanceKm)
+      : 0;
+
+    const snapshot = await this.repository.saveOutsourcedShareUpdate({
+      tripId,
+      outsourcedAmount: dto.outsourcedAmount,
+      distanceKm,
+      isHeldForReview,
+      holdReason,
+      editorAdminId: user.sub,
+      editorRole: user.role,
+      notes: dto.notes,
+      existingAuditLog: trip.editAuditLog,
+    });
+
+    let approvalRequestId: string | null = null;
+    if (isHeldForReview && this.approvalsService) {
+      const approval = await this.approvalsService.createApprovalRequest(user.sub, {
+        requestType: 'OUTSOURCED_PAYOUT',
+        targetType: 'TRIP',
+        targetId: tripId,
+        payloadJson: {
+          outsourcedAmount: dto.outsourcedAmount,
+          notes: dto.notes ?? null,
+        },
+      });
+      approvalRequestId = approval.id;
+    }
+
+    return {
+      tripId,
+      outsourcedAmount: dto.outsourcedAmount,
+      isHeldForReview,
+      holdReason,
+      approvalRequestId,
+      snapshot,
+    };
+  }
+
+  // record staff-entered odometer and photo evidence for trips without driver app access
+  async recordStaffEvidence(
+    tripId: string,
+    dto: StaffEvidenceDto,
+    user: { sub: string; role: string }
+  ) {
+    const trip = await this.repository.findTripWithDriver(tripId);
+    if (!trip) {
+      throw new NotFoundError('Trip', tripId);
+    }
+
+    const odometerDistanceKm = Number((dto.endOdometerReading - dto.startOdometerReading).toFixed(2));
+    const verification = await this.repository.saveStaffTripEvidence({
+      tripId,
+      startOdometerReading: dto.startOdometerReading,
+      endOdometerReading: dto.endOdometerReading,
+      odometerDistanceKm,
+      startOdometerPhotoKey: dto.startOdometerPhotoKey,
+      endOdometerPhotoKey: dto.endOdometerPhotoKey,
+      vehiclePhotos: dto.vehiclePhotos,
+      notes: dto.notes,
+      editorAdminId: user.sub,
+      existingAuditLog: trip.editAuditLog,
+    });
+
+    return {
+      tripId,
+      manualEvidence: true,
+      odometerDistanceKm,
+      verification,
     };
   }
 }

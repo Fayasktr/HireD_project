@@ -134,6 +134,8 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     rejectionReason: record.rejection?.rejectionReason ?? null,
     cancelledAt: cancellation?.cancelledAt ?? null,
     cancelledBy: cancellation?.cancelledBy ?? null,
+    isCreditHeld: record.isCreditHeld ?? false,
+    creditHeldReason: record.creditHeldReason ?? null,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   });
@@ -148,6 +150,8 @@ export function buildOrderCreateData(data: CreateOrderRepoInput): Prisma.OrderUn
     companyId: data.companyId,
     tripType: data.tripType,
     notes: data.notes ?? null,
+    ...(data.isCreditHeld !== undefined ? { isCreditHeld: data.isCreditHeld } : {}),
+    ...(data.creditHeldReason !== undefined ? { creditHeldReason: data.creditHeldReason } : {}),
     route: {
       create: {
         pickupAddress: data.pickupAddress ?? null,

@@ -5,6 +5,7 @@ import {
   acceptAdminOrderSchema,
   adjustAdminOrderFareSchema,
   createAdminOrderSchema,
+  creditDecisionSchema,
   dispatchAdminOrderSchema,
   freezeOrderPayrollSchema,
   listTriageOrdersQuerySchema,
@@ -30,6 +31,7 @@ export function createAdminOrdersRouter(
   const router = Router();
   const opsAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS });
   const financeAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE });
+  const adminOnlyAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.ADMIN_LEVEL });
   const idParams = validateParams(orderIdParamSchema);
   const analyticsQuery = validateQuery(orderAnalyticsQuerySchema);
 
@@ -50,6 +52,7 @@ export function createAdminOrdersRouter(
   router.post('/:id/otp/override-lockout', opsAuth, idParams, validateBody(overrideOtpLockoutSchema), (req, res, next) => controller.overrideOtpLockout(req, res, next));
   router.post('/:id/payroll-freeze', financeAuth, idParams, validateBody(freezeOrderPayrollSchema), (req, res, next) => controller.freezeOrderPayroll(req, res, next));
   router.post('/:id/split-payout', financeAuth, idParams, validateBody(splitPayoutSchema), (req, res, next) => controller.allocateSplitPayout(req, res, next));
+  router.post('/:id/credit-decision', adminOnlyAuth, idParams, validateBody(creditDecisionSchema), (req, res, next) => controller.decideCreditHold(req, res, next));
 
   return router;
 }

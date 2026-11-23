@@ -89,6 +89,8 @@ export function toOrderDomain(record: OrderDomainRecord): AdminOrderEntity {
     frozenDriverShare: payroll.frozenDriverShare,
     frozenCompanyShare: payroll.frozenCompanyShare,
     splitPayoutAllocated: payroll.splitPayoutAllocated,
+    isCreditHeld: record.isCreditHeld ?? false,
+    creditHeldReason: record.creditHeldReason ?? null,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   });
@@ -247,6 +249,8 @@ export async function createOrder(
         : Prisma.DbNull,
       notes: data.notes,
       deliveryOtp: data.deliveryOtp,
+      ...(data.isCreditHeld !== undefined ? { isCreditHeld: data.isCreditHeld } : {}),
+      ...(data.creditHeldReason !== undefined ? { creditHeldReason: data.creditHeldReason } : {}),
       yardReceiverOtp: (data.category ?? 'DELIVERY') === 'RETURN' ? data.deliveryOtp : null,
       b2cLinkOtp: (data.entityType ?? 'B2B') === 'B2C' ? data.deliveryOtp : null,
       route: {
@@ -315,6 +319,8 @@ export async function acceptOrder(
     data: {
       status: toPrismaOrderStatus(data.status),
       deliveryOtp: data.deliveryOtp,
+      ...(data.isCreditHeld !== undefined ? { isCreditHeld: data.isCreditHeld } : {}),
+      ...(data.creditHeldReason !== undefined ? { creditHeldReason: data.creditHeldReason } : {}),
       fare: { upsert: { create: fareData, update: fareData } },
     },
     include: orderDomainInclude,
@@ -358,6 +364,62 @@ export async function adjustFare(
     where: { id: orderId },
     data: { fare: { upsert: { create: fareData, update: fareData } } },
     include: orderDomainInclude,
+  });
+
+  return toOrderDomain(updated);
+}
+
+export async function decideCreditHoldOrder(
+  prisma: PrismaClient,
+  orderId: string,
+  input: {
+    status: OrderStatus;
+    isCreditHeld: boolean;
+    creditHeldReason: string | null;
+    rejectionReason?: string;
+    rejectionNotedAt?: Date;
+    reserveAmount?: number;
+    companyId?: string | null;
+  },
+): Promise<AdminOrderEntity> {
+  const updated = await prisma.$transaction(async (tx) => {
+    const record = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        status: toPrismaOrderStatus(input.status),
+        isCreditHeld: input.isCreditHeld,
+        creditHeldReason: input.creditHeldReason,
+        ...(input.rejectionReason
+          ? {
+              rejection: {
+                upsert: {
+                  create: {
+                    rejectionReason: input.rejectionReason,
+                    rejectionNotedAt: input.rejectionNotedAt ?? new Date(),
+                  },
+                  update: {
+                    rejectionReason: input.rejectionReason,
+                    rejectionNotedAt: input.rejectionNotedAt ?? new Date(),
+                  },
+                },
+              },
+            }
+          : {}),
+      },
+      include: orderDomainInclude,
+    });
+
+    if (input.reserveAmount && input.reserveAmount > 0 && input.companyId) {
+      const existing = await tx.companyCreditLimit.findUnique({ where: { companyId: input.companyId } });
+      if (existing) {
+        await tx.companyCreditLimit.update({
+          where: { companyId: input.companyId },
+          data: { reservedCredit: { increment: new Prisma.Decimal(input.reserveAmount) } },
+        });
+      }
+    }
+
+    return record;
   });
 
   return toOrderDomain(updated);

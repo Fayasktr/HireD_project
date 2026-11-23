@@ -177,6 +177,12 @@ export interface LiveTripDto {
   backdatedRejectionReason?: string | null;
   categoryView?: LiveTripCategoryViewDto;
   commercial?: LiveTripCommercialDto | null;
+  odometerVerification?: {
+    isDiscrepancyHeld: boolean;
+    discrepancyPercent: number | null;
+    odometerDistanceKm: number | null;
+    gpsDistanceKm: number | null;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -210,6 +216,18 @@ export interface LiveTripsQueryDto {
   driverId?: string;
   search?: string;
   hasConcern?: boolean;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP';
+  regionId?: string;
+  regionIds?: string[];
+  date?: string;
+  fromDate?: string;
+  toDate?: string;
+  includeCompleted?: boolean;
+  isBackdated?: boolean;
+  hasDiscrepancy?: boolean;
+  isDiscrepancyHeld?: boolean;
   page?: number;
   limit?: number;
   sortBy?: 'scheduledAt' | 'startedAt' | 'etaMinutes' | 'createdAt';
@@ -289,6 +307,12 @@ export interface LiveTripRecord {
     customerEmail: string | null;
     extraContactPhone: string | null;
     trackingToken: string;
+  } | null;
+  odometerVerification?: {
+    isDiscrepancyHeld: boolean;
+    discrepancyPercent: DecimalLike | null;
+    odometerDistanceKm: DecimalLike | null;
+    gpsDistanceKm: DecimalLike | null;
   } | null;
   startLatitude: DecimalLike | null;
   startLongitude: DecimalLike | null;

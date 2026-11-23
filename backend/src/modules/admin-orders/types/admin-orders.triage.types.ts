@@ -95,6 +95,15 @@ export interface ListTriageOrdersQueryDto {
   fromDate?: string;
   toDate?: string;
   search?: string;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP';
+  regionId?: string;
+  regionIds?: string[];
+  includeCompleted?: boolean;
+  isBackdated?: boolean;
+  hasDiscrepancy?: boolean;
+  isDiscrepancyHeld?: boolean;
   sort?: 'asc' | 'desc';
 }
 
@@ -106,6 +115,15 @@ export interface CountTriageOrdersParams {
   fromDate?: string;
   toDate?: string;
   search?: string;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP';
+  regionId?: string;
+  regionIds?: string[];
+  includeCompleted?: boolean;
+  isBackdated?: boolean;
+  hasDiscrepancy?: boolean;
+  isDiscrepancyHeld?: boolean;
 }
 
 export interface FindTriageOrdersParams extends CountTriageOrdersParams {

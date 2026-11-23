@@ -1,5 +1,5 @@
 import { DriverType } from '@prisma/client';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
+import { ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
 import { logger } from '@shared/utils/logger.util.js';
 import {
   DriverContractActor,
@@ -12,7 +12,7 @@ function normalizeDecimalString(value: string): string {
   return Number(value).toFixed(2);
 }
 
-// update driver contract type, salary config, and region assignments
+// update driver contract type and salary config
 export async function executeUpdateDriverContract(
   repository: IAdminDriversRepository,
   actor: DriverContractActor,
@@ -31,34 +31,14 @@ export async function executeUpdateDriverContract(
     if (actorRegions.size === 0) {
       throw new ForbiddenError('You do not have assigned regions to manage this driver.');
     }
-    if (existing.regionId && !actorRegions.has(existing.regionId)) {
+    const driverRegions =
+      existing.assignedRegions.length > 0
+        ? existing.assignedRegions
+        : existing.regionId
+          ? [existing.regionId]
+          : [];
+    if (driverRegions.length > 0 && !driverRegions.some((rId) => actorRegions.has(rId))) {
       throw new ForbiddenError('You do not have access to this driver region.');
-    }
-  }
-
-  const nextRegionId = dto.regionId !== undefined ? dto.regionId : existing.regionId;
-  const baseAssigned =
-    dto.assignedRegions !== undefined ? [...dto.assignedRegions] : [...existing.assignedRegions];
-
-  if (nextRegionId && !baseAssigned.includes(nextRegionId)) {
-    baseAssigned.unshift(nextRegionId);
-  }
-  const uniqueRegions = Array.from(new Set(baseAssigned));
-
-  if (!isSuperAdmin) {
-    for (const rId of uniqueRegions) {
-      if (!actorRegions.has(rId)) {
-        throw new ForbiddenError(`You do not have access to assign region ${rId}.`);
-      }
-    }
-  }
-
-  if (uniqueRegions.length > 0) {
-    const activeIds = await repository.findActiveRegionIds(uniqueRegions);
-    const activeSet = new Set(activeIds);
-    const invalidIds = uniqueRegions.filter((id) => !activeSet.has(id));
-    if (invalidIds.length > 0) {
-      throw new BadRequestError(`Invalid or inactive region ID(s): ${invalidIds.join(', ')}`);
     }
   }
 
@@ -76,8 +56,6 @@ export async function executeUpdateDriverContract(
     driverType: dto.driverType,
     monthlySalary: nextMonthlySalary,
     salaryPayoutPercent: nextSalaryPayoutPercent,
-    regionId: nextRegionId,
-    assignedRegions: uniqueRegions,
   });
 
   logger.info(
@@ -87,9 +65,8 @@ export async function executeUpdateDriverContract(
       driverId,
       actorId: actor.userId,
       driverType: updated.driverType,
-      regionCount: updated.assignedRegions.length,
     },
-    'Driver contract and region assignment updated'
+    'Driver contract configuration updated'
   );
 
   return {

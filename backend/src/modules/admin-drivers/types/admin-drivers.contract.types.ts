@@ -21,16 +21,12 @@ export interface UpdateDriverContractDto {
   driverType: DriverType;
   monthlySalary?: string | null;
   salaryPayoutPercent?: string;
-  regionId?: string | null;
-  assignedRegions?: string[];
 }
 
 export interface UpdateDriverContractPersistenceInput {
   driverType: DriverType;
   monthlySalary: string | null;
   salaryPayoutPercent: string;
-  regionId: string | null;
-  assignedRegions: string[];
 }
 
 export interface UpdateDriverContractResponseDto {

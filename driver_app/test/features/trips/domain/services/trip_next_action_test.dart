@@ -103,4 +103,48 @@ void main() {
     expect(asLeg.legIndex, 1);
     expect(asLeg.category, TripCategory.delivery);
   });
+
+  test('RETURN / OTHER_WORKS flat ongoing follow expenses then close', () {
+    for (final category in [
+      TripCategory.returnTrip,
+      TripCategory.otherWorks,
+    ]) {
+      final trip = sampleTrip(
+        status: TripStatus.ongoing,
+        category: category,
+      );
+      expect(
+        resolver.resolve(trip, expensesReady: false).kind,
+        TripNextActionKind.addExpenses,
+      );
+      expect(
+        resolver.resolve(trip, expensesReady: true).kind,
+        TripNextActionKind.closeTrip,
+      );
+    }
+  });
+
+  test('VC leg2 ongoing without expenses → addExpensesLeg 2', () {
+    final trip = sampleTrip(
+      category: TripCategory.vehicleChange,
+      status: TripStatus.ongoing,
+      legs: [
+        _leg(index: 1, status: TripStatus.closed),
+        _leg(index: 2, status: TripStatus.ongoing),
+      ],
+    );
+    final action = resolver.resolve(trip, expensesReady: false);
+    expect(action.kind, TripNextActionKind.addExpensesLeg);
+    expect(action.legIndex, 2);
+  });
+
+  test('VC empty legs → none', () {
+    final trip = sampleTrip(
+      category: TripCategory.vehicleChange,
+      status: TripStatus.assigned,
+      legs: const [],
+    );
+    expect(trip.isVehicleChangeExchange, isFalse);
+    expect(resolver.resolve(trip).kind, TripNextActionKind.startTrip);
+  });
 }

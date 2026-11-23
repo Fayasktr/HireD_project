@@ -134,10 +134,12 @@ class WalletController extends ChangeNotifier {
           _status = WalletStatus.error;
           _errorMessage = failure.message;
           _snapshot = null;
+          _transactionsErrorMessage = null;
         },
         (snapshot) {
           _snapshot = snapshot;
           _errorMessage = null;
+          _transactionsErrorMessage = snapshot.transactionsError;
           _status = snapshot.transactions.isEmpty
               ? WalletStatus.empty
               : WalletStatus.loaded;

@@ -221,6 +221,7 @@ void main() {
             'data': {
               'location': {
                 'zone': 'Ernakulam',
+                'regionId': '11111111-1111-4111-8111-111111111111',
                 'pincode': '682030',
                 'locality': 'Kakkanad',
               },
@@ -240,6 +241,10 @@ void main() {
           .getVehicleProfile(accessToken: 'token-1');
 
       expect(profile.location.zone, 'Ernakulam');
+      expect(
+        profile.location.regionId,
+        '11111111-1111-4111-8111-111111111111',
+      );
       expect(profile.vehicle.vehicleType, VehicleType.car);
       expect(profile.vehicle.vehicleNumber, 'KL-07-AB-1234');
       expect(captured!.url.path, endsWith('/driver/me/vehicle'));
@@ -252,6 +257,7 @@ void main() {
             'data': {
               'location': {
                 'zone': null,
+                'regionId': null,
                 'pincode': null,
                 'locality': null,
               },
@@ -271,7 +277,56 @@ void main() {
           .getVehicleProfile(accessToken: 't');
 
       expect(profile.location.zone, isNull);
+      expect(profile.location.regionId, isNull);
       expect(profile.vehicle.vehicleType, isNull);
+    });
+  });
+
+  group('DriverProfileRemoteDataSourceImpl updateLocation', () {
+    test('should PUT /driver/me/location with zone and regionId', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({'success': true}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      await DriverProfileRemoteDataSourceImpl(client: client).updateLocation(
+        accessToken: 'token-1',
+        zone: 'Kochi',
+        regionId: '22222222-2222-4222-8222-222222222222',
+      );
+
+      expect(captured!.method, 'PUT');
+      expect(captured!.url.path, endsWith('/driver/me/location'));
+      final body = jsonDecode(captured!.body) as Map<String, dynamic>;
+      expect(body['zone'], 'Kochi');
+      expect(body['regionId'], '22222222-2222-4222-8222-222222222222');
+    });
+
+    test('should omit empty regionId from the body', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({'success': true}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      await DriverProfileRemoteDataSourceImpl(client: client).updateLocation(
+        accessToken: 'token-1',
+        zone: 'Kochi',
+        regionId: '  ',
+      );
+
+      final body = jsonDecode(captured!.body) as Map<String, dynamic>;
+      expect(body['zone'], 'Kochi');
+      expect(body.containsKey('regionId'), isFalse);
     });
   });
 

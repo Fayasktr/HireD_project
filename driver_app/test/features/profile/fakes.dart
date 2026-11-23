@@ -63,6 +63,7 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
   Either<Failure, DriverVehicleProfile> vehicleResult;
   Either<Failure, DriverVehicleCapabilities> vehicleCapabilitiesResult;
   Either<Failure, Unit> updateVehicleCapabilitiesResult = const Right(unit);
+  Either<Failure, Unit> updateLocationResult = const Right(unit);
   Either<Failure, DriverBankDetails> bankResult;
   Either<Failure, DriverBankDetails> updateBankResult =
       Right(sampleBankDetails());
@@ -76,7 +77,10 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
   int vehicleCalls = 0;
   int vehicleCapabilitiesCalls = 0;
   int updateVehicleCapabilitiesCalls = 0;
+  int updateLocationCalls = 0;
   DriverVehicleCapabilities? lastUpdatedCapabilities;
+  String? lastUpdatedZone;
+  String? lastUpdatedRegionId;
   int bankCalls = 0;
   int updateBankCalls = 0;
   BankAccountUpdate? lastBankUpdate;
@@ -122,6 +126,18 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
     lastUpdatedCapabilities = capabilities;
     await _wait();
     return updateVehicleCapabilitiesResult;
+  }
+
+  @override
+  Future<Either<Failure, Unit>> updateLocation({
+    required String zone,
+    String? regionId,
+  }) async {
+    updateLocationCalls++;
+    lastUpdatedZone = zone;
+    lastUpdatedRegionId = regionId;
+    await _wait();
+    return updateLocationResult;
   }
 
   @override
@@ -339,9 +355,12 @@ class FakeDriverProfileRemoteDataSource
   DriverVehicleCapabilitiesModel? vehicleCapabilities;
   int vehicleCapabilitiesCalls = 0;
   int updateVehicleCapabilitiesCalls = 0;
+  int updateLocationCalls = 0;
   List<String>? lastPatchedVehicleTypes;
   List<String>? lastPatchedFuelTypes;
   List<String>? lastPatchedGearTypes;
+  String? lastUpdatedZone;
+  String? lastUpdatedRegionId;
 
   @override
   Future<DriverVehicleCapabilitiesModel> getVehicleCapabilities({
@@ -370,6 +389,19 @@ class FakeDriverProfileRemoteDataSource
     lastPatchedVehicleTypes = vehicleTypes;
     lastPatchedFuelTypes = fuelTypes;
     lastPatchedGearTypes = gearTypes;
+    _throwIfNeeded();
+  }
+
+  @override
+  Future<void> updateLocation({
+    required String accessToken,
+    required String zone,
+    String? regionId,
+  }) async {
+    updateLocationCalls++;
+    lastAccessToken = accessToken;
+    lastUpdatedZone = zone;
+    lastUpdatedRegionId = regionId;
     _throwIfNeeded();
   }
 
@@ -584,3 +616,6 @@ ConflictException conflictError([String message = 'Conflict']) =>
 
 ServerException serverError([String message = 'Something went wrong']) =>
     ServerException(message);
+
+ValidationException validationError([String message = 'Invalid request']) =>
+    ValidationException(message);

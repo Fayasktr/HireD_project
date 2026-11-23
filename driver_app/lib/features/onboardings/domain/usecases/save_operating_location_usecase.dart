@@ -3,7 +3,7 @@ import 'package:driver_app/features/onboardings/domain/entities/operating_locati
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
 import 'package:fpdart/fpdart.dart';
 
-/// Persists preferred driving district / pincode / locality before documents.
+/// Persists preferred operating region before documents.
 class SaveOperatingLocationUseCase {
   const SaveOperatingLocationUseCase(this._repository);
 
@@ -13,13 +13,14 @@ class SaveOperatingLocationUseCase {
     final zone = location.zone.trim();
     final pincode = location.pincode.trim();
     final locality = location.locality?.trim();
+    final regionId = location.regionId?.trim();
 
     if (zone.isEmpty) {
       return Future.value(
         const Left(ValidationFailure('District is required')),
       );
     }
-    if (!RegExp(r'^\d{6}$').hasMatch(pincode)) {
+    if (pincode.isNotEmpty && !RegExp(r'^\d{6}$').hasMatch(pincode)) {
       return Future.value(
         const Left(ValidationFailure('Pincode must be exactly 6 digits')),
       );
@@ -30,6 +31,7 @@ class SaveOperatingLocationUseCase {
         zone: zone,
         pincode: pincode,
         locality: (locality == null || locality.isEmpty) ? null : locality,
+        regionId: (regionId == null || regionId.isEmpty) ? null : regionId,
       ),
     );
   }

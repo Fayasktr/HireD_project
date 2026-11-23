@@ -3,6 +3,7 @@ import 'package:driver_app/core/storage/secure_storage_service.dart';
 import 'package:driver_app/core/storage/token_manager.dart';
 import 'package:driver_app/features/onboardings/data/datasources/document_image_compressor.dart';
 import 'package:driver_app/features/onboardings/data/datasources/document_image_picker_datasource.dart';
+import 'package:driver_app/features/onboardings/data/datasources/office_zones_datasource.dart';
 import 'package:driver_app/features/onboardings/data/datasources/onboarding_local_datasource.dart';
 import 'package:driver_app/features/onboardings/data/datasources/onboarding_remote_datasource.dart';
 import 'package:driver_app/features/onboardings/data/repositories/document_image_repository_impl.dart';
@@ -61,6 +62,10 @@ class OnboardingInjector {
 
   static SaveOperatingLocationUseCase createSaveOperatingLocationUseCase() =>
       SaveOperatingLocationUseCase(createProfileRepository());
+
+  /// Public `GET /regions` — used by vehicle + location onboarding and profile.
+  static OfficeZonesDataSource createOfficeZonesDataSource() =>
+      RemoteOfficeZonesDataSource(client: createApiClient());
 
   static SaveBankDetailsUseCase createSaveBankDetailsUseCase() =>
       SaveBankDetailsUseCase(createProfileRepository());

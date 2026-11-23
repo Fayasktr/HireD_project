@@ -42,6 +42,9 @@ class ApiConstants {
   /// `PUT /driver-onboarding/profile/location`
   static const String onboardingLocation = '$driverOnboarding/profile/location';
 
+  /// `GET /regions` — public active operating regions (no auth).
+  static const String regions = '/regions';
+
   /// `PUT /driver-onboarding/profile/bank`
   static const String onboardingBank = '$driverOnboarding/profile/bank';
 
@@ -82,6 +85,12 @@ class ApiConstants {
 
   /// `GET /driver/me/vehicle`
   static const String driverVehicle = '$driverMe/vehicle';
+
+  /// Service location for ACTIVE drivers.
+  ///
+  /// - `GET` — `{ zone, regionId }`
+  /// - `PUT` — update `zone` + optional `regionId`
+  static const String driverLocation = '$driverMe/location';
 
   /// Vehicle capabilities for ACTIVE drivers (profile editing).
   ///

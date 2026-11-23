@@ -49,6 +49,8 @@ class DriverProfileScreen extends ConsumerStatefulWidget {
 class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
   late final OnlineStatusController _onlineStatus;
   late final bool _ownsOnlineStatus;
+  String? _operatingRegionTrailing;
+  int _regionLoadSerial = 0;
 
   @override
   void initState() {
@@ -57,6 +59,7 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
     _ownsOnlineStatus = injected == null;
     _onlineStatus = injected ?? OnlineStatusInjector.controller();
     _onlineStatus.load();
+    _loadOperatingRegionTrailing();
   }
 
   @override
@@ -65,6 +68,39 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
       _onlineStatus.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _loadOperatingRegionTrailing() async {
+    final serial = ++_regionLoadSerial;
+    final result =
+        await ProfileInjector.createGetDriverVehicleProfile()();
+    if (!mounted || serial != _regionLoadSerial) return;
+
+    result.fold(
+      (_) {
+        setState(() => _operatingRegionTrailing = null);
+      },
+      (profile) {
+        final zone = profile.location.zone?.trim();
+        setState(() {
+          _operatingRegionTrailing =
+              (zone == null || zone.isEmpty) ? null : zone;
+        });
+      },
+    );
+  }
+
+  Future<void> _openVehicleProfile() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => VehicleProfileScreen(
+          controller: ProfileInjector.createVehicleProfileController(),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _loadOperatingRegionTrailing();
   }
 
   @override
@@ -180,17 +216,9 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                     ProfileMenuItem(
                       icon: Icons.directions_car_outlined,
                       label: ProfileStrings.vehicleDetailsAndLocation,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => VehicleProfileScreen(
-                              controller: ProfileInjector
-                                  .createVehicleProfileController(),
-                            ),
-                          ),
-                        );
-                      },
+                      trailing: _operatingRegionTrailing ??
+                          ProfileStrings.operatingRegionUnset,
+                      onTap: _openVehicleProfile,
                     ),
                     ProfileMenuItem(
                       icon: Icons.account_balance_outlined,

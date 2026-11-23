@@ -48,8 +48,9 @@ abstract class OnboardingRemoteDataSource {
   Future<void> saveOperatingLocation({
     required String token,
     required String zone,
-    required String pincode,
+    String pincode = '',
     String? locality,
+    String? regionId,
   });
 
   Future<UploadUrlResultModel> requestBankPassbookUploadUrl({
@@ -226,13 +227,15 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
   Future<void> saveOperatingLocation({
     required String token,
     required String zone,
-    required String pincode,
+    String pincode = '',
     String? locality,
+    String? regionId,
   }) async {
     final body = <String, dynamic>{
       'zone': zone,
-      'pincode': pincode,
     };
+    if (pincode.isNotEmpty) body['pincode'] = pincode;
+    if (regionId != null && regionId.isNotEmpty) body['regionId'] = regionId;
     if (locality != null) body['locality'] = locality;
 
     await _sendJson(

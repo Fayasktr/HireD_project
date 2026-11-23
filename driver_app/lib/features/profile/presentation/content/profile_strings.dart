@@ -93,6 +93,9 @@ class ProfileStrings {
   static const String vehicleSaveCta = 'Save changes';
   static const String vehicleCapabilitiesUpdated =
       'Vehicle details updated successfully';
+  static const String operatingRegionsLoadFailed =
+      'Could not load operating locations. Please try again.';
+  static const String operatingRegionUnset = 'Not set';
   static const String bankDetailsTitle = 'Bank details';
   static const String bankDetailsSubtitle = 'Your payout account details';
   static const String bankInfoBanner =

@@ -79,6 +79,8 @@ class OnboardingStrings {
   static const String searchDistrictHint = 'Search district';
   static const String officeZoneRequired =
       'Please select an operating location before continuing.';
+  static const String officeZonesLoadFailed =
+      'Could not load operating locations. Please try again.';
 
   // Profile picture
   static const String profilePictureTitle = 'Add a profile photo';

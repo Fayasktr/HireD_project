@@ -10,4 +10,14 @@ class DriverVehicleProfile {
 
   final PreferredLocation location;
   final ProfileVehicle vehicle;
+
+  DriverVehicleProfile copyWith({
+    PreferredLocation? location,
+    ProfileVehicle? vehicle,
+  }) {
+    return DriverVehicleProfile(
+      location: location ?? this.location,
+      vehicle: vehicle ?? this.vehicle,
+    );
+  }
 }

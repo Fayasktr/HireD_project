@@ -45,6 +45,7 @@ DriverVehicleProfile sampleVehicleProfile({
   return const DriverVehicleProfile(
     location: PreferredLocation(
       zone: 'Kochi',
+      regionId: '22222222-2222-4222-8222-222222222222',
       pincode: '682001',
       locality: 'Kakkanad',
     ),

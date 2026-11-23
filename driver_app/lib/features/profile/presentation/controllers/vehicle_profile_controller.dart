@@ -2,14 +2,17 @@ import 'dart:async';
 
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/data/datasources/office_zones_datasource.dart';
+import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/entities/fuel_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/gear_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/hired_office_zone.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_vehicle_profile.dart';
+import 'package:driver_app/features/profile/domain/entities/preferred_location.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_profile.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_location.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_load_phase.dart';
 import 'package:flutter/foundation.dart';
@@ -20,6 +23,7 @@ class VehicleProfileController extends ChangeNotifier {
     required GetDriverVehicleProfile getVehicleProfile,
     required GetDriverVehicleCapabilities getVehicleCapabilities,
     required UpdateDriverVehicleCapabilities updateVehicleCapabilities,
+    required UpdateDriverLocation updateLocation,
     OfficeZonesDataSource? officeZonesDataSource,
     // ignore: prefer_initializing_formals
   })  : _getVehicleProfile = getVehicleProfile,
@@ -27,12 +31,15 @@ class VehicleProfileController extends ChangeNotifier {
         _getVehicleCapabilities = getVehicleCapabilities,
         // ignore: prefer_initializing_formals
         _updateVehicleCapabilities = updateVehicleCapabilities,
-        _officeZonesDataSource =
-            officeZonesDataSource ?? MockOfficeZonesDataSource();
+        // ignore: prefer_initializing_formals
+        _updateLocation = updateLocation,
+        _officeZonesDataSource = officeZonesDataSource ??
+            OnboardingInjector.createOfficeZonesDataSource();
 
   final GetDriverVehicleProfile _getVehicleProfile;
   final GetDriverVehicleCapabilities _getVehicleCapabilities;
   final UpdateDriverVehicleCapabilities _updateVehicleCapabilities;
+  final UpdateDriverLocation _updateLocation;
   final OfficeZonesDataSource _officeZonesDataSource;
 
   ProfileLoadPhase _phase = ProfileLoadPhase.initial;
@@ -45,6 +52,7 @@ class VehicleProfileController extends ChangeNotifier {
   final Set<FuelType> _fuelTypes = {};
   final Set<GearType> _gearTypes = {};
   bool _isSaving = false;
+  bool _zonesLoadFailed = false;
 
   ProfileLoadPhase get phase => _phase;
   String? get errorMessage => _errorMessage;
@@ -54,6 +62,7 @@ class VehicleProfileController extends ChangeNotifier {
   Set<FuelType> get fuelTypes => Set.unmodifiable(_fuelTypes);
   Set<GearType> get gearTypes => Set.unmodifiable(_gearTypes);
   bool get isSaving => _isSaving;
+  bool get zonesLoadFailed => _zonesLoadFailed;
 
   DriverVehicleCapabilities get capabilities => DriverVehicleCapabilities(
         vehicleTypes: Set.unmodifiable(_vehicleTypes),
@@ -71,6 +80,7 @@ class VehicleProfileController extends ChangeNotifier {
     final serial = ++_requestSerial;
     _phase = ProfileLoadPhase.loading;
     _errorMessage = null;
+    _zonesLoadFailed = false;
     notifyListeners();
 
     final done = Completer<void>();
@@ -80,7 +90,14 @@ class VehicleProfileController extends ChangeNotifier {
         return;
       }
 
-      final zones = await _officeZonesDataSource.getOfficeZones();
+      List<HiredOfficeZone> zones;
+      var zonesFailed = false;
+      try {
+        zones = await _officeZonesDataSource.getOfficeZones();
+      } catch (_) {
+        zones = const [];
+        zonesFailed = true;
+      }
       if (serial != _requestSerial) {
         if (!done.isCompleted) done.complete();
         return;
@@ -116,7 +133,8 @@ class VehicleProfileController extends ChangeNotifier {
       }
 
       _zones = zones;
-      _selectedZone = _matchZone(zones, profile!.location.zone);
+      _zonesLoadFailed = zonesFailed || zones.isEmpty;
+      _selectedZone = _matchZone(zones, profile!.location);
       _vehicleTypes
         ..clear()
         ..addAll(caps!.vehicleTypes);
@@ -173,24 +191,45 @@ class VehicleProfileController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Persists vehicle capabilities via PATCH. Zone update API is not wired yet.
+  /// Persists location then vehicle capabilities.
   ///
   /// Returns `null` on success, otherwise an error message for the snackbar.
   Future<String?> save() async {
     if (!canSave) return 'Please complete all required fields before saving.';
 
+    final zone = _selectedZone!;
     _isSaving = true;
     notifyListeners();
 
-    final result = await _updateVehicleCapabilities(capabilities);
+    final locationResult = await _updateLocation(
+      zone: zone.name,
+      regionId: zone.id,
+    );
+    final locationError = locationResult.fold((f) => f.message, (_) => null);
+    if (locationError != null) {
+      _isSaving = false;
+      notifyListeners();
+      return locationError;
+    }
 
+    final capabilitiesResult = await _updateVehicleCapabilities(capabilities);
     _isSaving = false;
     notifyListeners();
 
-    return result.fold((failure) => failure.message, (_) => null);
+    return capabilitiesResult.fold((failure) => failure.message, (_) => null);
   }
 
-  HiredOfficeZone? _matchZone(List<HiredOfficeZone> zones, String? zoneName) {
+  HiredOfficeZone? _matchZone(
+    List<HiredOfficeZone> zones,
+    PreferredLocation location,
+  ) {
+    final regionId = location.regionId?.trim();
+    if (regionId != null && regionId.isNotEmpty) {
+      for (final zone in zones) {
+        if (zone.id == regionId) return zone;
+      }
+    }
+    final zoneName = location.zone;
     if (zoneName == null || zoneName.trim().isEmpty) return null;
     final normalized = zoneName.trim().toLowerCase();
     for (final zone in zones) {

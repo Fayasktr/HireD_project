@@ -136,15 +136,23 @@ class LoadDriverWalletUseCase {
 
   Either<Failure, WalletSnapshot> _validateSummary(WalletSnapshot snapshot) {
     final summary = snapshot.summary;
-    if (summary.totalEarnedRupees < 0 || summary.monthEarningsRupees < 0) {
+    if (summary.totalEarnedRupees < 0 ||
+        summary.monthEarningsRupees < 0 ||
+        summary.monthSalaryRupees < 0 ||
+        summary.monthTotalCompensationRupees < 0) {
       return const Left(ValidationFailure('Invalid wallet totals'));
     }
     return Right(snapshot);
   }
 
   ValidationFailure? _validateTransaction(WalletTransaction transaction) {
-    if (transaction.tripCode.trim().isEmpty) {
+    if (transaction.entryType.requiresTripIdentity &&
+        transaction.tripCode.trim().isEmpty) {
       return const ValidationFailure('Invalid trip code');
+    }
+    if (!transaction.entryType.requiresTripIdentity &&
+        (transaction.title == null || transaction.title!.trim().isEmpty)) {
+      return const ValidationFailure('Invalid ledger title');
     }
     if (transaction.amountRupees < 0) {
       return const ValidationFailure('Invalid credit amount');

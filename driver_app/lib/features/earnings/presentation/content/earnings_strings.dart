@@ -5,11 +5,31 @@ class EarningsStrings {
   static const String screenTitle = 'Wallet';
   static const String autoSettled = 'Auto-settled';
   static const String thisMonthEarnings = 'This month earnings';
+  static const String thisMonthCompensation = 'This month compensation';
   static const String currencyCode = 'INR';
   static const String totalEarned = 'Total earned';
+  static const String lifetimeTripEarnings = 'Lifetime trip earnings';
   static const String lastCredited = 'Last credited';
+  static const String monthSalary = 'Salary';
+  static const String monthTripEarnings = 'Trip earnings';
+  static const String payrollBadge = 'Payroll';
+  static const String onHoldBadge = 'On hold';
+  static const String payoutBadge = 'Payout';
+  static const String notInWalletBalance = 'Not in wallet';
+  static const String agreedShare = 'Agreed share';
+  static const String salaryInformationalHint =
+      'Salary is paid via payroll and does not add to your withdrawable wallet balance.';
+  static const String defaultPayoutTitle = 'Driver payout';
+  static const String defaultAdjustmentTitle = 'Adjustment';
+  static const String defaultDeductionTitle = 'Deduction';
   static const String shareNotice =
-      'Your share is added here automatically when a trip closes. HireD pays out your balance offline.';
+      'Your trip earnings are added here when a trip closes. HireD settles your balance offline.';
+  static const String shareNoticeSalaried =
+      'Salary is shown for reference and paid via payroll. Trip % earnings credit to this wallet when trips close.';
+  static const String shareNoticeCommission =
+      'Full trip chart payouts credit here when a trip closes. HireD settles your balance offline.';
+  static const String shareNoticeOutsourced =
+      'Your agreed trip share credits here when a trip closes. HireD settles your balance offline.';
   static const String transactions = 'Transactions';
   static const String today = 'Today';
   static const String thisWeek = 'This week';
@@ -28,7 +48,9 @@ class EarningsStrings {
       'Ledger reconciles every midnight. For statements or manual cash queries, contact dispatch hub.';
   static const String emptyTitle = 'No transactions yet';
   static const String emptyBody =
-      'When a trip closes, your share shows up here.';
+      'When a trip closes, your earnings show up here.';
+  static const String emptyBodySalaried =
+      'Trip credits appear when trips close. Your monthly salary is shown above for reference.';
   static const String unavailable = 'Not yet';
   static const String errorTitle = 'Could not load wallet';
   static const String errorBody = 'Check your connection and try again.';
@@ -37,8 +59,14 @@ class EarningsStrings {
   static const String disabledBody = 'Earnings cannot be viewed right now.';
   static const String loadingLabel = 'Loading wallet';
   static const String loadingTransactionsLabel = 'Loading transactions';
+  static const String salaryStatusAccrued = 'Accrued';
+  static const String salaryStatusPaid = 'Paid';
+  static const String salaryStatusOnHold = 'On hold';
 
   static String recentCount(int count) => '$count recent';
 
   static String balanceAfter(String amount) => 'Bal. $amount';
+
+  static String percentOfChart(String percent, String chartAmount) =>
+      '$percent% of $chartAmount';
 }

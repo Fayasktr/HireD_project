@@ -147,9 +147,11 @@ void main() {
     test('should insert matching terminal trip at top without duplicating',
         () async {
       await controller.load();
+      final now = DateTime.now();
       final incoming = historyTrip(
         id: 'new',
-        endedAt: DateTime(2026, 10, 4),
+        // Must fall in the default ThisMonth period window.
+        endedAt: DateTime(now.year, now.month, now.day),
       );
 
       controller.applyRealtimeTrip(incoming);
@@ -161,10 +163,11 @@ void main() {
     test('should update existing trip in place when realtime repeats an id',
         () async {
       await controller.load();
+      final now = DateTime.now();
       final updated = historyTrip(
         id: '1',
         tripCode: 'HD-UPDATED',
-        endedAt: DateTime(2026, 10, 3),
+        endedAt: DateTime(now.year, now.month, now.day),
       );
 
       controller.applyRealtimeTrip(updated);

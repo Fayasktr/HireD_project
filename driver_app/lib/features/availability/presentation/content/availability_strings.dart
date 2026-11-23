@@ -4,7 +4,8 @@ class AvailabilityStrings {
 
   static const String title = 'Availability';
   static const String subtitle =
-      'Your leave and trip days. Respond to the daily prompt to mark tomorrow.';
+      'View leave and trip days. Use the daily prompt to confirm tomorrow — '
+      'the calendar is read-only.';
 
   static const String previousMonth = 'Previous month';
   static const String nextMonth = 'Next month';
@@ -14,11 +15,6 @@ class AvailabilityStrings {
   static const String leavePending = 'Leave pending';
   static const String leaveRejected = 'Leave rejected';
   static const String tripAssigned = 'Trip assigned';
-
-  /// Legacy — kept so old references fail loudly in tests that expect removal.
-  static const String selected = 'Selected';
-  static const String discard = 'Discard';
-  static const String saveChanges = 'Save changes';
 
   static const String tomorrowCtaTitle = 'Available tomorrow?';
   static const String tomorrowCtaSubtitle =

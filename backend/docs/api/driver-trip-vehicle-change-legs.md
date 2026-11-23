@@ -26,7 +26,7 @@ Dispatch (`atomicDispatchOrder` / `createDirectTrip` when `category === VEHICLE_
 - Returns **parents only** (`parent_trip_id IS NULL`).
 - Vehicle Change parents include nested `legs[]` for resume.
 
-Each leg object:
+Each leg object (from `TripPresentationMapper.toDriverTrip`):
 
 ```json
 {
@@ -44,11 +44,15 @@ Each leg object:
   "distanceKm": 14,
   "etaMinutes": 35,
   "startedAt": null,
-  "completedAt": null
+  "completedAt": null,
+  "payoutHoldStatus": "NONE" | "PENDING_REVIEW" | "APPROVED" | "REJECTED"
 }
 ```
 
-Parent also echoes `parentTripId: null`, `legIndex: null`, `legs: […]`.
+Optional client enrichment (when present): `hasExpenses` / `expensesTotal` on a leg.
+
+Parent also echoes `parentTripId: null`, `legIndex: null`, `legs: […]`.  
+If any child leg is `PENDING_REVIEW`, the parent’s `payoutHoldStatus` is resolved to `PENDING_REVIEW` in the mapper.
 
 ---
 

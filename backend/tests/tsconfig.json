@@ -3,11 +3,10 @@
   "compilerOptions": {
     "noEmit": true,
     "rootDir": "..",
-    "baseUrl": "..",
     "paths": {
-      "@config/*": ["./src/config/*"],
-      "@shared/*": ["./src/shared/*"],
-      "@modules/*": ["./src/modules/*"]
+      "@config/*": ["../src/config/*"],
+      "@shared/*": ["../src/shared/*"],
+      "@modules/*": ["../src/modules/*"]
     }
   },
   "include": ["./**/*"],

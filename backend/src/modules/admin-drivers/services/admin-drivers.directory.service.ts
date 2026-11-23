@@ -26,6 +26,8 @@ export async function fetchOnboardingDirectory(
     zone: query.zone,
     regionId: query.regionId,
     regionIds: query.regionIds,
+    region: query.region,
+    regions: query.regions,
     onboardingQueue: true,
     sortBy: 'createdAt',
     sortOrder: 'desc',

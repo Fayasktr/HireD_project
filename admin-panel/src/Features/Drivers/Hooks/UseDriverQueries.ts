@@ -1,5 +1,7 @@
+import { useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { driverApi } from '../Api/DriverApi'
+import { useActiveRegions } from '@/Hooks/UseActiveRegions'
 import type {
   DriverListParams,
   RejectDocumentInput,
@@ -16,9 +18,16 @@ export const DRIVER_QUERY_KEYS = {
 }
 
 export function useDrivers(params?: DriverListParams, options?: { enabled?: boolean }) {
+  const { regionQueryParam } = useActiveRegions()
+
+  const effectiveParams = useMemo(() => ({
+    ...params,
+    regions: params?.regions || (regionQueryParam ? regionQueryParam : undefined),
+  }), [params, regionQueryParam])
+
   return useQuery({
-    queryKey: DRIVER_QUERY_KEYS.roster(params),
-    queryFn: () => driverApi.getDrivers(params),
+    queryKey: DRIVER_QUERY_KEYS.roster(effectiveParams),
+    queryFn: () => driverApi.getDrivers(effectiveParams),
     enabled: options?.enabled ?? true,
   })
 }

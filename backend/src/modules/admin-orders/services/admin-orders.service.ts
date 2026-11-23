@@ -1,9 +1,9 @@
-import { emailUtil, IEmailService } from '@shared/utils/email.util.js';
+import { emailUtil, IEmailService } from '../../../shared/utils/email.util.js';
 import {
   INotificationService,
   notificationService as defaultNotificationService,
   noopNotificationService,
-} from '@modules/notifications/index.js';
+} from '../../notifications/index.js';
 import { PrismaAdminOrdersRepository } from '../repositories/admin-orders.repository.js';
 import {
   AcceptAdminOrderDto,
@@ -110,6 +110,13 @@ export class AdminOrdersService implements IAdminOrdersService {
 
   public createDirectTrip(dto: CreateDirectTripDto): Promise<DirectTripResponseDto> {
     return this.dispatch.createDirectTrip(dto);
+  }
+
+  public approveBackdatedTrip(
+    tripId: string,
+    approverAdminId: string
+  ): Promise<{ id: string; code: string; isBackdated: boolean; backdatedApprovedById: string | null }> {
+    return this.dispatch.approveBackdatedTrip(tripId, approverAdminId);
   }
 
   public reassignTrip(tripId: string, dto: ReassignTripDto): Promise<ReassignedTripResponseDto> {

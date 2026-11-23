@@ -32,6 +32,7 @@ import {
 } from './admin-orders.triage.types.js';
 import {
   AdminTripEntity,
+  BackdatedTripRecord,
   CreateDirectTripDto,
   CreateTripFromOrderRepoInput,
   DirectTripResponseDto,
@@ -117,6 +118,8 @@ export interface IAdminOrdersRepository {
     distanceKm: number,
     etaMinutes: number,
   ): Promise<DirectTripResponseDto>;
+  findDirectTripById?(id: string): Promise<BackdatedTripRecord | null>;
+  approveBackdatedTrip(id: string, approverStaffId: string): Promise<BackdatedTripRecord>;
 }
 
 export interface IAdminOrdersService {
@@ -136,6 +139,7 @@ export interface IAdminOrdersService {
   freezeOrderPayroll(orderId: string, dto: FreezeOrderPayrollDto, adminId: string): Promise<FreezeOrderPayrollResponseDto>;
   allocateSplitPayout(orderId: string, dto: SplitPayoutDto, adminId: string): Promise<SplitPayoutResponseDto>;
   createDirectTrip(dto: CreateDirectTripDto): Promise<DirectTripResponseDto>;
+  approveBackdatedTrip(tripId: string, approverAdminId: string): Promise<{ id: string; code: string; isBackdated: boolean; backdatedApprovedById: string | null }>;
 }
 
 export interface IAdminOrdersController {
@@ -149,6 +153,7 @@ export interface IAdminOrdersController {
   dispatchOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   reassignTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   createDirectTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
+  approveBackdatedTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrderAttemptTree(req: Request, res: Response, next: NextFunction): Promise<void>;
   getRecoveryTree(req: Request, res: Response, next: NextFunction): Promise<void>;
   regenerateOrderOtp(req: Request, res: Response, next: NextFunction): Promise<void>;

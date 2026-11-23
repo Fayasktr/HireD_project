@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
-import { PhoneInput, SUPPORTED_COUNTRIES } from '@/Components/Ui/PhoneInput'
+import { PhoneInput, SUPPORTED_COUNTRIES } from '@/Components/Ui'
 import { toast } from '@/Store/UseToastStore'
 import { cn } from '@/Lib/Utils'
 import {

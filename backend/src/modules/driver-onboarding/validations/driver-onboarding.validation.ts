@@ -30,8 +30,16 @@ const vehicleTypesSchema = z.array(z.enum(DRIVER_VEHICLE_CAPABILITIES)).min(1, '
 const fuelTypesSchema = z.array(z.enum(DRIVER_FUEL_CAPABILITIES)).min(1, 'At least one fuel type is required').transform((values) => [...new Set(values)]);
 const gearTypesSchema = z.array(z.enum(DRIVER_GEAR_CAPABILITIES)).min(1, 'At least one gear type is required').transform((values) => [...new Set(values)]);
 
+const regionIdsSchema = z
+  .array(z.string().uuid('Invalid region ID format'))
+  .min(1, 'Select at least one interested region')
+  .max(20, 'Too many regions selected')
+  .transform((values) => [...new Set(values)]);
+
 export const updateLocationSchema = z.object({
   zone: z.string().trim().min(1, 'Zone is required').max(100),
+  regionId: z.string().uuid('Invalid region ID format').optional(),
+  regionIds: regionIdsSchema.optional(),
   vehicleTypes: vehicleTypesSchema.optional(),
   fuelTypes: fuelTypesSchema.optional(),
   gearTypes: gearTypesSchema.optional(),
@@ -42,6 +50,8 @@ export const updateLocationSchema = z.object({
 
 export const patchLocationSchema = z.object({
   zone: z.string().trim().min(1).max(100).optional(),
+  regionId: z.string().uuid('Invalid region ID format').optional(),
+  regionIds: regionIdsSchema.optional(),
 }).strict().refine(
   (values) => Object.values(values).some((value) => value !== undefined),
   'Provide at least one location field to update',

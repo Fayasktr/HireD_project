@@ -4,6 +4,7 @@ import 'package:driver_app/core/storage/token_manager.dart';
 import 'package:driver_app/features/availability/data/datasources/availability_remote_datasource.dart';
 import 'package:driver_app/features/availability/data/dto/availability_dto.dart';
 import 'package:driver_app/features/availability/domain/entities/driver_availability.dart';
+import 'package:driver_app/features/availability/domain/entities/leave_request_record.dart';
 import 'package:driver_app/features/availability/domain/repositories/availability_repository.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -42,9 +43,9 @@ class AvailabilityRepositoryImpl implements AvailabilityRepository {
   }
 
   @override
-  Future<Either<Failure, DriverAvailability>> saveUnavailableDates(
-    List<DateTime> unavailableDates,
-  ) async {
+  Future<Either<Failure, LeaveRequestRecord>> confirmAvailability({
+    DateTime? forDate,
+  }) async {
     try {
       final token = await _requireAccessToken();
       if (token == null) {
@@ -52,11 +53,40 @@ class AvailabilityRepositoryImpl implements AvailabilityRepository {
           UnauthorizedFailure('Session missing. Please sign in again'),
         );
       }
-      final dto = await _remote.saveUnavailableDates(
+      final dto = await _remote.confirmAvailability(
         accessToken: token,
-        unavailableDates: [
-          for (final date in unavailableDates) AvailabilityDto.toIsoDate(date),
-        ],
+        forDate: forDate == null ? null : AvailabilityDto.toIsoDate(forDate),
+      );
+      return Right(dto.toEntity());
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on FormatException catch (e) {
+      return Left(ServerFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, LeaveRequestRecord>> submitLeaveRequest({
+    DateTime? forDate,
+    String? reason,
+  }) async {
+    try {
+      final token = await _requireAccessToken();
+      if (token == null) {
+        return const Left(
+          UnauthorizedFailure('Session missing. Please sign in again'),
+        );
+      }
+      final dto = await _remote.submitLeaveRequest(
+        accessToken: token,
+        forDate: forDate == null ? null : AvailabilityDto.toIsoDate(forDate),
+        reason: reason,
       );
       return Right(dto.toEntity());
     } on UnauthorizedException catch (e) {

@@ -201,4 +201,47 @@ describe('Admin Drivers Directory Validation Schema Unit Tests (ADM-011)', () =>
       expect(parsed.vehicleType).toBeUndefined();
     });
   });
+
+  describe('UT-VAL-11: Region and Regions Query Parsing', () => {
+    it('should parse comma-separated regions string into string array', () => {
+      const parsed = driverDirectoryQuerySchema.parse({
+        regions: 'Trivandrum,Eranakulam,Kochi',
+      });
+
+      expect(parsed.regions).toEqual(['Trivandrum', 'Eranakulam', 'Kochi']);
+    });
+
+    it('should trim whitespace and filter empty items in regions', () => {
+      const parsed = driverDirectoryQuerySchema.parse({
+        regions: ' Trivandrum ,  , Kochi ',
+      });
+
+      expect(parsed.regions).toEqual(['Trivandrum', 'Kochi']);
+    });
+
+    it('should accept array of region strings', () => {
+      const parsed = driverDirectoryQuerySchema.parse({
+        regions: ['Trivandrum', 'Kochi'],
+      });
+
+      expect(parsed.regions).toEqual(['Trivandrum', 'Kochi']);
+    });
+
+    it('should accept single region string', () => {
+      const parsed = driverDirectoryQuerySchema.parse({
+        region: '  Ernakulam  ',
+      });
+
+      expect(parsed.region).toBe('Ernakulam');
+    });
+
+    it('should still reject unknown query parameters with .strict()', () => {
+      expect(() =>
+        driverDirectoryQuerySchema.parse({
+          regions: 'Trivandrum,Kochi',
+          unknownField: 'test',
+        })
+      ).toThrow(ZodError);
+    });
+  });
 });

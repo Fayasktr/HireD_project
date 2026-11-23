@@ -54,9 +54,18 @@ import type {
   SettleDriverPayoutsDto,
 } from './admin-drivers.directory-payout.types.js';
 
+import type {
+  DriverContractActor,
+  DriverContractRecord,
+  UpdateDriverContractDto,
+  UpdateDriverContractPersistenceInput,
+  UpdateDriverContractResponseDto,
+} from './admin-drivers.contract.types.js';
+
 export * from './admin-drivers.entities.types.js';
 export * from './admin-drivers.kyc-bank.types.js';
 export * from './admin-drivers.directory-payout.types.js';
+export * from './admin-drivers.contract.types.js';
 
 // repository contract interface
 export interface IAdminDriversRepository {
@@ -143,6 +152,13 @@ export interface IAdminDriversRepository {
   ): Promise<AdminDriverBankAccountRecord>;
 
   getDriverAvailability(driverId: string): Promise<AdminDriverAvailabilityDto>;
+
+  findDriverContract(driverId: string): Promise<DriverContractRecord | null>;
+  findActiveRegionIds(regionIds: string[]): Promise<string[]>;
+  updateDriverContract(
+    driverId: string,
+    input: UpdateDriverContractPersistenceInput
+  ): Promise<DriverContractRecord>;
 }
 
 // service contract interface
@@ -166,7 +182,15 @@ export interface IAdminDriversService {
   suspendDriver(driverId: string, dto: SuspendDriverDto): Promise<SuspendDriverResponseDto>;
   activateDriver(driverId: string): Promise<ActivateDriverResponseDto>;
   reactivateDriver(driverId: string): Promise<ActivateDriverResponseDto>;
-  getDriverProfile(driverId: string): Promise<AdminDriverProfileDetailDto>;
+  getDriverProfile(
+    driverId: string,
+    actor?: DriverContractActor
+  ): Promise<AdminDriverProfileDetailDto>;
+  updateDriverContract(
+    actor: DriverContractActor,
+    driverId: string,
+    dto: UpdateDriverContractDto
+  ): Promise<UpdateDriverContractResponseDto>;
   getDriverAvailability(driverId: string): Promise<AdminDriverAvailabilityDto>;
 
   getDriversDirectory(query: DriverDirectoryQueryDto): Promise<DriverDirectoryResponseDto>;

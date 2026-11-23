@@ -51,7 +51,7 @@ export interface PublicRegionListResponse {
 
 export interface CreateRegionDto {
   name: string;
-  code: string;
+  code?: string;
   isActive?: boolean;
 }
 

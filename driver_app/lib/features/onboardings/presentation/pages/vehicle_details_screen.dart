@@ -23,9 +23,9 @@ import 'package:flutter/material.dart';
 
 /// Operating location + multi-select vehicle capabilities (onboarding).
 ///
-/// Location office list is mocked. Vehicle save still uses the existing
-/// `PUT /driver-onboarding/profile/vehicle` path unchanged. Location save still
-/// uses `PUT /driver-onboarding/profile/location` with zone + office pincode.
+/// Location list comes from public `GET /regions`. Vehicle save uses
+/// `PUT /driver-onboarding/profile/vehicle`. Location save uses
+/// `PUT /driver-onboarding/profile/location` with `zone` + `regionIds`.
 class VehicleDetailsScreen extends StatefulWidget {
   const VehicleDetailsScreen({
     super.key,
@@ -46,7 +46,7 @@ class VehicleDetailsScreen extends StatefulWidget {
   /// Injectable for widget tests; production uses [OnboardingInjector].
   final SaveOperatingLocationUseCase? saveOperatingLocation;
 
-  /// Injectable for widget tests; production uses [MockOfficeZonesDataSource].
+  /// Injectable for widget tests; production uses [OnboardingInjector].
   final OfficeZonesDataSource? officeZonesDataSource;
 
   /// When false (default), redirects to [ProfilePictureScreen] if the selfie
@@ -63,7 +63,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   late final OfficeZonesDataSource _officeZonesDataSource;
 
   List<HiredOfficeZone> _zones = const [];
-  HiredOfficeZone? _selectedZone;
+  List<HiredOfficeZone> _selectedZones = const [];
   final Set<VehicleType> _vehicleTypes = {};
   final Set<FuelType> _fuelTypes = {};
   final Set<GearType> _gearTypes = {};
@@ -80,7 +80,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   bool get _canContinue =>
       !_isSaving &&
       !_loadingZones &&
-      _selectedZone != null &&
+      _selectedZones.isNotEmpty &&
       _capabilities.isComplete;
 
   @override
@@ -91,7 +91,8 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
     _saveOperatingLocation = widget.saveOperatingLocation ??
         OnboardingInjector.createSaveOperatingLocationUseCase();
     _officeZonesDataSource =
-        widget.officeZonesDataSource ?? MockOfficeZonesDataSource();
+        widget.officeZonesDataSource ??
+        OnboardingInjector.createOfficeZonesDataSource();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _ensureProfilePicture();
       if (!mounted || _checkingProfileGate) return;
@@ -124,12 +125,21 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
 
   Future<void> _loadZones() async {
     setState(() => _loadingZones = true);
-    final zones = await _officeZonesDataSource.getOfficeZones();
-    if (!mounted) return;
-    setState(() {
-      _zones = zones;
-      _loadingZones = false;
-    });
+    try {
+      final zones = await _officeZonesDataSource.getOfficeZones();
+      if (!mounted) return;
+      setState(() {
+        _zones = zones;
+        _loadingZones = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _zones = const [];
+        _loadingZones = false;
+      });
+      AppSnackBar.error(context, OnboardingStrings.officeZonesLoadFailed);
+    }
   }
 
   Future<void> _onZoneTap() async {
@@ -137,10 +147,10 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
     final selected = await OfficeZonePickerSheet.show(
       context,
       zones: _zones,
-      initial: _selectedZone,
+      initial: _selectedZones,
     );
     if (selected == null || !mounted) return;
-    setState(() => _selectedZone = selected);
+    setState(() => _selectedZones = selected);
   }
 
   void _toggleVehicleType(VehicleType type) {
@@ -173,8 +183,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   }
 
   Future<void> _onContinue() async {
-    final zone = _selectedZone;
-    if (zone == null) {
+    if (_selectedZones.isEmpty) {
       AppSnackBar.error(context, OnboardingStrings.officeZoneRequired);
       return;
     }
@@ -187,13 +196,16 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
     }
     if (_isSaving) return;
 
+    final primary = _selectedZones.first;
     setState(() => _isSaving = true);
 
     // Location first (UI order), then vehicle — vehicle PUT wiring unchanged.
     final locationOutcome = await _saveOperatingLocation(
       OperatingLocation(
-        zone: zone.name,
-        pincode: zone.pincode,
+        zone: primary.name,
+        pincode: primary.pincode,
+        regionId: primary.id,
+        regionIds: _selectedZones.map((zone) => zone.id).toList(),
       ),
     );
 
@@ -254,7 +266,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
           ),
           Expanded(
             child: VehicleDetailsBody(
-              selectedZone: _selectedZone,
+              selectedZones: _selectedZones,
               onZoneTap: _onZoneTap,
               selectedVehicleTypes: _vehicleTypes,
               selectedFuelTypes: _fuelTypes,

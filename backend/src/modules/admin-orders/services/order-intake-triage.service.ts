@@ -179,7 +179,10 @@ export class OrderIntakeTriageService {
       if (order.amount === null) {
         throw new BadRequestError('Accepted order has no confirmed fare and cannot be assigned');
       }
-      const dispatched = await this.dispatchService.dispatchOrderInternal(orderId, { driverId: dto.driverId });
+      const dispatched = await this.dispatchService.dispatchOrderInternal(orderId, {
+        driverId: dto.driverId,
+        opsOverrideConfirm: dto.opsOverrideConfirm,
+      });
       return {
         id: order.id,
         code: order.code,
@@ -189,6 +192,7 @@ export class OrderIntakeTriageService {
         fareConfirmedAt: order.fareConfirmedAt?.toISOString() ?? '',
         fareAdjustmentNote: order.fareAdjustmentNote,
         trip: dispatched.trip,
+        ...(dispatched.availabilityWarning && { availabilityWarning: dispatched.availabilityWarning }),
       };
     }
 
@@ -212,7 +216,7 @@ export class OrderIntakeTriageService {
     if (dto.driverId) {
       const dispatched = await this.dispatchService.dispatchOrderInternal(
         orderId,
-        { driverId: dto.driverId },
+        { driverId: dto.driverId, opsOverrideConfirm: dto.opsOverrideConfirm },
         acceptance
       );
       return {
@@ -224,6 +228,7 @@ export class OrderIntakeTriageService {
         fareConfirmedAt: acceptance.fareConfirmedAt.toISOString(),
         fareAdjustmentNote: acceptance.fareAdjustmentNote,
         trip: dispatched.trip,
+        ...(dispatched.availabilityWarning && { availabilityWarning: dispatched.availabilityWarning }),
       };
     }
 

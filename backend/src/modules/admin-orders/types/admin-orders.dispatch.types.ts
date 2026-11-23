@@ -4,9 +4,23 @@ import {
   OrderStatus,
 } from './admin-orders.analytics.types.js';
 
+export interface AvailabilityWarningDto {
+  code: 'DRIVER_LEAVE_PENDING' | 'DRIVER_AVAILABILITY_OVERRIDDEN';
+  message: string;
+  leaveRequestId?: string;
+}
+
+export interface DispatchDriverLeaveRecordDto {
+  id: string;
+  forDate: Date | string;
+  responseStatus: 'NOT_MARKED' | 'YES' | 'NO';
+  requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+}
+
 export interface DispatchAdminOrderDto {
   driverId: string;
   scheduledAt?: string | Date;
+  opsOverrideConfirm?: boolean;
 }
 
 export interface DispatchedTripDetailsDto {
@@ -26,6 +40,7 @@ export interface DispatchOrderResponseDto {
   orderCode: string;
   orderStatus: OrderStatus;
   trip: DispatchedTripDetailsDto;
+  availabilityWarning?: AvailabilityWarningDto;
 }
 
 export interface DispatchCandidateDriverDto {
@@ -35,7 +50,8 @@ export interface DispatchCandidateDriverDto {
   phone: string;
   vehicleNumber: string | null;
   status: string;
-  unavailableDates: Array<{ unavailableDate: Date | string }>;
+  unavailableDates?: Array<{ unavailableDate: Date | string }>;
+  leaveRequests?: DispatchDriverLeaveRecordDto[];
   activeTrips: Array<{ id: string; status: string; scheduledAt: Date }>;
 }
 
@@ -59,6 +75,7 @@ export interface DispatchedOrderResult {
 export interface ReassignTripDto {
   newDriverId: string;
   reason: string;
+  opsOverrideConfirm?: boolean;
 }
 
 export interface ReassignedTripDriverDto {
@@ -78,6 +95,7 @@ export interface ReassignedTripResponseDto {
   newDriver: ReassignedTripDriverDto;
   reassignmentReason: string;
   reassignedAt: string;
+  availabilityWarning?: AvailabilityWarningDto;
 }
 
 export interface ReassignTripRepoInput {
@@ -96,6 +114,9 @@ export interface AdminTripProps {
   closureNote?: string | null;
   startedAt?: Date | null;
   endedAt?: Date | null;
+  isBackdated?: boolean;
+  creatorAdminId?: string | null;
+  backdatedApprovedById?: string | null;
 }
 
 export class AdminTripEntity {
@@ -111,6 +132,9 @@ export class AdminTripEntity {
   public get closureNote(): string | null { return this.tripProps.closureNote ?? null; }
   public get startedAt(): Date | null { return this.tripProps.startedAt ?? null; }
   public get endedAt(): Date | null { return this.tripProps.endedAt ?? null; }
+  public get isBackdated(): boolean { return this.tripProps.isBackdated ?? false; }
+  public get creatorAdminId(): string | null { return this.tripProps.creatorAdminId ?? null; }
+  public get backdatedApprovedById(): string | null { return this.tripProps.backdatedApprovedById ?? null; }
 }
 
 export interface CreateDirectTripDto {
@@ -133,6 +157,10 @@ export interface CreateDirectTripDto {
   driverSplitPercent: number;
   driverId: string;
   companyId?: string | null;
+  opsOverrideConfirm?: boolean;
+  creatorAdminId?: string;
+  manualEvidence?: boolean;
+  isBackdated?: boolean;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
@@ -146,6 +174,8 @@ export interface DirectTripResponseDto {
   status: 'ASSIGNED';
   orderId: string | null;
   orderCode: string | null;
+  isBackdated?: boolean;
+  backdatedStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
   company: {
     id: string | null;
     name: string;
@@ -186,6 +216,15 @@ export interface DirectTripResponseDto {
   dropOtp: string;
   billingReference: string | null;
   notes: string | null;
+  availabilityWarning?: AvailabilityWarningDto;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface BackdatedTripRecord {
+  id: string;
+  code: string;
+  isBackdated: boolean;
+  creatorAdminId?: string | null;
+  backdatedApprovedById: string | null;
 }

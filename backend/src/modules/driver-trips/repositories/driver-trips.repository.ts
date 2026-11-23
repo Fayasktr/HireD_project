@@ -7,6 +7,7 @@ import {
   HandoverChecklistDto, RaiseTripConcernDto, TripCategory,
   TripEntityType, TripHistoryQuery, TripPayoutHoldStatus, VehicleAnglePhotosDto,
 } from '../types/driver-trips.types.js';
+import { applyChartPayout } from '../services/trip-chart-payout.service.js';
 import { TripPayoutSnapshotService, tripPayoutSnapshotService } from '../services/trip-payout-snapshot.service.js';
 import {
   ACTIVE_TRIP_INCLUDE, buildCloseExecutionUpdateData, buildCloseExecutionWhere,
@@ -359,7 +360,8 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         },
         select: {
           id: true, orderId: true, commercial: true,
-          driver: { select: { driverType: true, payoutRateConfig: true } },
+          driver: { select: { driverType: true, payoutRateConfig: true, salaryPayoutPercent: true } },
+          execution: { select: { startedAt: true } },
           expenses: { select: { id: true }, take: 1 },
           order: {
             select: {
@@ -436,8 +438,9 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         };
       } else {
         const company = trip.order?.company;
-        const snapshotResult = this.payoutSnapshotService.calculateAndSnapshot({
-          driverType: (trip.driver?.driverType ?? 'COMMISSION') as DriverType,
+        const driverType = (trip.driver?.driverType ?? 'COMMISSION') as DriverType;
+        const legacyResult = this.payoutSnapshotService.calculateAndSnapshot({
+          driverType,
           rateConfig: (trip.driver?.payoutRateConfig ?? null) as DriverPayoutRateConfig | null,
           tripAmount: trip.commercial?.tripAmount ?? trip.order?.fare?.amount ?? null,
           driverSplitPercent: trip.commercial?.driverSplitPercent ?? company?.driverSplitPercent ?? null,
@@ -446,7 +449,17 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           odometerDistanceKm: input.odometerDistanceKm,
           calculatedAt: input.completedAt,
         });
+
         isHeld = input.payoutHoldStatus === 'PENDING_REVIEW';
+        const snapshotResult = await applyChartPayout(tx, {
+          tripId: trip.id,
+          driverType,
+          salaryPayoutPercent: trip.driver?.salaryPayoutPercent ?? null,
+          startedAt: trip.execution?.startedAt ?? input.completedAt,
+          distanceKm: input.odometerDistanceKm,
+          isHeld,
+          legacy: legacyResult,
+        });
         hasPositiveCredit = snapshotResult.walletCreditAmount.greaterThan(0);
         snapshotWalletCredit = snapshotResult.walletCreditAmount;
         commercial = {

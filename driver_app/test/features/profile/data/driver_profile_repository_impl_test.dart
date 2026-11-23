@@ -134,6 +134,31 @@ void main() {
     });
   });
 
+  group('updateLocation', () {
+    test('should PUT location through remote when token is present', () async {
+      final result = await repository.updateLocation(
+        zone: 'Kochi',
+        regionId: '22222222-2222-4222-8222-222222222222',
+      );
+
+      expect(result.isRight(), isTrue);
+      expect(remote.updateLocationCalls, 1);
+      expect(remote.lastUpdatedZone, 'Kochi');
+      expect(
+        remote.lastUpdatedRegionId,
+        '22222222-2222-4222-8222-222222222222',
+      );
+    });
+
+    test('should map ValidationException to ValidationFailure', () async {
+      remote.error = validationError('Selected region is invalid');
+
+      final result = await repository.updateLocation(zone: 'Kochi');
+
+      expect(result.fold((f) => f, (_) => null), isA<ValidationFailure>());
+    });
+  });
+
   group('getBankDetails', () {
     test('should return masked bank details when remote succeeds', () async {
       final result = await repository.getBankDetails();

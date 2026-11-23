@@ -16,6 +16,7 @@ import {
   AdminOrderDetailEntity,
   AdminOrderEntity,
   AdminTripEntity,
+  BackdatedTripRecord,
   AcceptOrderRepoInput,
   AdjustFareRepoInput,
   CountTriageOrdersParams,
@@ -74,6 +75,12 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     vehicleNumber?: string | null;
     vehicleModel?: string | null;
     unavailableDates?: (Date | string)[];
+    leaveRequests?: Array<{
+      id: string;
+      forDate: Date | string;
+      responseStatus: 'NOT_MARKED' | 'YES' | 'NO';
+      requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+    }>;
     trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
   }>();
   private detailedTrips = new Map<string, {
@@ -164,6 +171,12 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     vehicleNumber?: string | null;
     vehicleModel?: string | null;
     unavailableDates?: (Date | string)[];
+    leaveRequests?: Array<{
+      id: string;
+      forDate: Date | string;
+      responseStatus: 'NOT_MARKED' | 'YES' | 'NO';
+      requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+    }>;
     trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
   }): void {
     this.drivers.set(driver.id, driver);
@@ -804,6 +817,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       vehicleNumber: driver.vehicleNumber ?? null,
       status: driver.status,
       unavailableDates: unavail,
+      leaveRequests: driver.leaveRequests ?? [],
       activeTrips: trips,
     };
   }
@@ -1585,6 +1599,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         status: 'ASSIGNED',
         scheduledAt,
         notes: dto.billingReference ? `Billing: ${dto.billingReference}` : null,
+        isBackdated: dto.isBackdated ?? false,
+        creatorAdminId: dto.creatorAdminId ?? null,
       })
     );
 
@@ -1642,6 +1658,31 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       notes: dto.billingReference ? `Billing: ${dto.billingReference}` : null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
+    };
+  }
+
+  public async findDirectTripById(id: string): Promise<BackdatedTripRecord | null> {
+    const trip = this.trips.get(id);
+    if (!trip) return null;
+    return {
+      id: trip.id,
+      code: trip.code,
+      isBackdated: trip.isBackdated,
+      creatorAdminId: trip.creatorAdminId,
+      backdatedApprovedById: trip.backdatedApprovedById,
+    };
+  }
+
+  public async approveBackdatedTrip(tripId: string, approverAdminId: string): Promise<BackdatedTripRecord> {
+    const trip = this.trips.get(tripId);
+    if (trip) {
+      (trip as any).tripProps.backdatedApprovedById = approverAdminId;
+    }
+    return {
+      id: tripId,
+      code: trip?.code ?? 'TRP-101',
+      isBackdated: true,
+      backdatedApprovedById: approverAdminId,
     };
   }
 }

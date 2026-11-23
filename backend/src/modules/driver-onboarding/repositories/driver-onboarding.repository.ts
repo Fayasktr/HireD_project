@@ -60,12 +60,44 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
     const data: any = {
       zone: dto.zone,
     };
+    if (dto.regionId !== undefined) data.regionId = dto.regionId;
     if (dto.vehicleTypes) data.vehicleTypes = dto.vehicleTypes;
     if (dto.fuelTypes) data.fuelTypes = dto.fuelTypes;
     if (dto.gearTypes) data.gearTypes = dto.gearTypes;
 
-    const record = await this.db.driver.update({ where: { id: driverId }, data, select: this.driverSelect });
+    const record = await this.db.$transaction(async (tx: any) => {
+      const updated = await tx.driver.update({
+        where: { id: driverId },
+        data,
+        select: this.driverSelect,
+      });
+      if (dto.regionIds !== undefined) {
+        await this.replaceDriverRegions(tx, driverId, dto.regionIds);
+      } else if (dto.regionId !== undefined) {
+        await this.replaceDriverRegions(tx, driverId, [dto.regionId]);
+      }
+      return updated;
+    });
     return this.mapDriver(record);
+  }
+
+  private async replaceDriverRegions(
+    tx: any,
+    driverId: string,
+    regionIds: string[],
+  ): Promise<void> {
+    const uniqueIds = [...new Set(regionIds)];
+    await tx.driverRegion.deleteMany({
+      where: {
+        driverId,
+        ...(uniqueIds.length > 0 ? { regionId: { notIn: uniqueIds } } : {}),
+      },
+    });
+    if (uniqueIds.length === 0) return;
+    await tx.driverRegion.createMany({
+      data: uniqueIds.map((regionId) => ({ driverId, regionId })),
+      skipDuplicates: true,
+    });
   }
 
   async updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<DriverOnboardingRecord> {

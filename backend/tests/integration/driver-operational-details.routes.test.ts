@@ -56,6 +56,7 @@ describe('Driver Operational Details & Location Routes Integration Tests', () =>
       fullName: 'Test Driver',
       status: 'PENDING_ONBOARDING' as const,
       zone: 'Ernakulam',
+      regionId: null as string | null,
       vehicleTypes: ['CAR'] as const,
       fuelTypes: ['FUEL'] as const,
       gearTypes: ['MANUAL'] as const,

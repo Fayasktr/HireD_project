@@ -1,4 +1,5 @@
-import { Prisma, PrismaClient } from '@prisma/client';
+import { DriverVerificationStage, Prisma, PrismaClient } from '@prisma/client';
+import { resolveVerificationStage } from '../policies/admin-drivers.verification-stage.policy.js';
 import {
   AdminDriverBankAccountRecord,
   BatchReviewOnboardingSlotDto,
@@ -246,16 +247,23 @@ export class AdminDriversOnboardingRepository {
 
       let activated = false;
       let updatedDriverRecord = driverRecord;
-
-      if (
+      const shouldActivate =
         autoActivate &&
         isFullyCompliant &&
         (driverRecord.status === DriverStatus.PENDING_ONBOARDING ||
-          driverRecord.status === DriverStatus.PENDING_REVIEW)
-      ) {
+          driverRecord.status === DriverStatus.PENDING_REVIEW);
+
+      const nextStage = resolveVerificationStage({
+        current: (driverRecord.verificationStage ?? DriverVerificationStage.SUBMITTED) as DriverVerificationStage,
+        isFullyCompliant,
+        hasRejection: rejectedSlotsCount > 0,
+        activated: shouldActivate,
+      });
+
+      if (shouldActivate) {
         updatedDriverRecord = await tx.driver.update({
           where: { id: driverId },
-          data: { status: DriverStatus.ACTIVE },
+          data: { status: DriverStatus.ACTIVE, verificationStage: nextStage },
         });
         activated = true;
       } else if (
@@ -264,7 +272,12 @@ export class AdminDriversOnboardingRepository {
       ) {
         updatedDriverRecord = await tx.driver.update({
           where: { id: driverId },
-          data: { status: DriverStatus.PENDING_REVIEW },
+          data: { status: DriverStatus.PENDING_REVIEW, verificationStage: nextStage },
+        });
+      } else if (nextStage !== driverRecord.verificationStage) {
+        updatedDriverRecord = await tx.driver.update({
+          where: { id: driverId },
+          data: { verificationStage: nextStage },
         });
       }
 

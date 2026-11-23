@@ -8,6 +8,7 @@ import {
 } from '../types/admin-drivers.types.js';
 import { sendSuccess, sendError } from '@shared/utils/response.util.js';
 import { AppError, UnauthorizedError } from '@shared/errors/app.error.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 
 export class AdminDriversController implements IAdminDriversController {
   constructor(private readonly service: IAdminDriversService) {}
@@ -161,7 +162,16 @@ export class AdminDriversController implements IAdminDriversController {
   // fetch driver profile and fleet audit
   public async getDriverProfile(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getDriverProfile(req.params.id);
+      const user = (req as any).user || res.locals?.user;
+      const actor = user?.role
+        ? {
+            userId: user.sub || user.id || '',
+            role: user.role,
+            regionIds: Array.isArray(user.regionIds) ? user.regionIds : [],
+            canViewPrices: Boolean(user.canViewPrices),
+          }
+        : undefined;
+      const result = await this.service.getDriverProfile(req.params.id, actor);
       sendSuccess(res, result, 'Driver profile and fleet audit details fetched successfully.', 200);
     } catch (error) {
       this.handleError(error, res, next);
@@ -189,9 +199,37 @@ export class AdminDriversController implements IAdminDriversController {
     next?: NextFunction
   ): Promise<void> {
     try {
-      const result = await this.service.getOnboardingDirectory(
-        req.query as unknown as OnboardingDirectoryQueryDto
-      );
+      const user = (req as any).user || res.locals?.user;
+      const query: OnboardingDirectoryQueryDto = {
+        ...(req.query as unknown as OnboardingDirectoryQueryDto),
+      };
+      if (user?.role) {
+        const scope = resolveRegionScope(user, query.regionId);
+        if (scope.empty) {
+          sendSuccess(
+            res,
+            {
+              drivers: [],
+              pagination: {
+                page: query.page,
+                limit: query.limit,
+                total: 0,
+                totalPages: 0,
+                hasNextPage: false,
+                hasPrevPage: false,
+              },
+              summary: { pending_verification: 0, on_boardings: 0, 're-uploads': 0 },
+            },
+            'Drivers directory retrieved successfully.',
+            200
+          );
+          return;
+        }
+        if (scope.regionIds) {
+          query.regionIds = scope.regionIds;
+        }
+      }
+      const result = await this.service.getOnboardingDirectory(query);
       sendSuccess(res, result, 'Drivers directory retrieved successfully.', 200);
     } catch (error) {
       this.handleError(error, res, next);
@@ -205,9 +243,37 @@ export class AdminDriversController implements IAdminDriversController {
     next?: NextFunction
   ): Promise<void> {
     try {
-      const result = await this.service.getDriversDirectory(
-        req.query as unknown as DriverDirectoryQueryDto
-      );
+      const user = (req as any).user || res.locals?.user;
+      const query: DriverDirectoryQueryDto = {
+        ...(req.query as unknown as DriverDirectoryQueryDto),
+      };
+      if (user?.role) {
+        const scope = resolveRegionScope(user, query.regionId);
+        if (scope.empty) {
+          sendSuccess(
+            res,
+            {
+              drivers: [],
+              pagination: {
+                page: query.page,
+                limit: query.limit,
+                total: 0,
+                totalPages: 0,
+                hasNextPage: false,
+                hasPrevPage: false,
+              },
+              summary: { pending_verification: 0, on_boardings: 0, 're-uploads': 0 },
+            },
+            'Drivers directory retrieved successfully.',
+            200
+          );
+          return;
+        }
+        if (scope.regionIds) {
+          query.regionIds = scope.regionIds;
+        }
+      }
+      const result = await this.service.getDriversDirectory(query);
       sendSuccess(res, result, 'Drivers directory retrieved successfully.', 200);
     } catch (error) {
       this.handleError(error, res, next);

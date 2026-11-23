@@ -176,6 +176,7 @@ export const acceptAdminOrderSchema = z
       .max(1000000.0, 'amount must not exceed 1,000,000.00'),
     note: z.string().trim().max(500, 'note must not exceed 500 characters').optional().nullable(),
     driverId: z.string().uuid('driverId must be a valid UUID').optional().nullable(),
+    opsOverrideConfirm: z.boolean().optional().default(false),
   })
   .strict();
 

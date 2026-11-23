@@ -1,0 +1,43 @@
+import { z } from 'zod';
+
+export const createB2CPackageSchema = z
+  .object({
+    name: z.string().min(2).max(100),
+    description: z.string().max(500).optional(),
+    fixedPrice: z.number().positive('Fixed price must be positive'),
+    includedKm: z.number().positive('Included KM must be positive'),
+    extraKmRate: z.number().min(0, 'Extra KM rate cannot be negative'),
+  })
+  .strict();
+
+export const updateB2CPackageSchema = z
+  .object({
+    name: z.string().min(2).max(100).optional(),
+    description: z.string().max(500).optional(),
+    fixedPrice: z.number().positive().optional(),
+    includedKm: z.number().positive().optional(),
+    extraKmRate: z.number().min(0).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict();
+
+export const createB2CTripSchema = z
+  .object({
+    customerName: z.string().min(2, 'Customer name is required').max(150),
+    customerPhone: z.string().regex(/^\+?[1-9]\d{7,14}$/, 'Invalid phone number format'),
+    packageId: z.string().uuid().optional(),
+    pickupAddress: z.string().min(5, 'Pickup address is required'),
+    dropAddress: z.string().min(5, 'Drop address is required'),
+    pickupRegionId: z.string().uuid().optional(),
+    driverId: z.string().uuid('Valid driverId is required'),
+    scheduledAt: z.string().datetime({ message: 'scheduledAt must be an ISO 8601 datetime string' }),
+    notes: z.string().max(1000).optional(),
+  })
+  .strict();
+
+export const submitCustomerFeedbackSchema = z
+  .object({
+    rating: z.number().int().min(1).max(5),
+    feedback: z.string().max(1000).optional(),
+  })
+  .strict();

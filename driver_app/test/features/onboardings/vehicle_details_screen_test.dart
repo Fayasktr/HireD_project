@@ -113,6 +113,7 @@ Future<void> _tapVisible(WidgetTester tester, String label) async {
 Future<void> _selectOfficeZone(WidgetTester tester) async {
   await _tapVisible(tester, OnboardingStrings.officeZoneHint);
   await _tapVisible(tester, 'Kochi');
+  await _tapVisible(tester, OnboardingStrings.doneLabel);
 }
 
 Future<void> _selectCarWithFuelAndGear(WidgetTester tester) async {
@@ -224,7 +225,14 @@ void main() {
 
     expect(find.byType(DocumentOnboardingFlow), findsOneWidget);
     expect(repository.lastLocation?.zone, 'Kochi');
-    expect(repository.lastLocation?.pincode, '682001');
+    expect(
+      repository.lastLocation?.regionId,
+      '22222222-2222-4222-8222-222222222222',
+    );
+    expect(
+      repository.lastLocation?.regionIds,
+      ['22222222-2222-4222-8222-222222222222'],
+    );
     expect(repository.lastCapabilities, isNotNull);
     expect(repository.lastCapabilities!.vehicleTypes, {VehicleType.car});
     expect(repository.lastCapabilities!.fuelTypes, {FuelType.electric});
@@ -249,6 +257,36 @@ void main() {
     expect(repository.lastCapabilities!.vehicleTypes, {VehicleType.van});
     expect(repository.lastCapabilities!.fuelTypeApiValues, ['FUEL']);
     expect(repository.lastCapabilities!.gearTypeApiValues, ['MANUAL']);
+  });
+
+  testWidgets('saves multiple interested regions with first as primary',
+      (tester) async {
+    await _pump(
+      tester,
+      vehicleUseCase: vehicleUseCase,
+      locationUseCase: locationUseCase,
+    );
+
+    await _tapVisible(tester, OnboardingStrings.officeZoneHint);
+    await _tapVisible(tester, 'Kochi');
+    await _tapVisible(tester, 'Trivandrum');
+    await _tapVisible(tester, OnboardingStrings.doneLabel);
+    await _tapVisible(tester, 'Van');
+
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byType(DocumentOnboardingFlow), findsOneWidget);
+    expect(repository.lastLocation?.zone, 'Kochi');
+    expect(
+      repository.lastLocation?.regionId,
+      '22222222-2222-4222-8222-222222222222',
+    );
+    expect(repository.lastLocation?.regionIds, [
+      '22222222-2222-4222-8222-222222222222',
+      '11111111-1111-4111-8111-111111111111',
+    ]);
   });
 
   testWidgets('failed vehicle submit keeps the screen and shows an error',

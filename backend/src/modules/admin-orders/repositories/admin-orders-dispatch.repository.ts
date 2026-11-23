@@ -33,7 +33,14 @@ export async function findDriverForDispatch(
     where: { id: driverId },
     select: {
       ...driverUserSelect,
-      unavailableDates: { select: { unavailableDate: true } },
+      leaveRequests: {
+        select: {
+          id: true,
+          forDate: true,
+          responseStatus: true,
+          requestStatus: true,
+        },
+      },
       trips: {
         where: { status: { in: ['ASSIGNED', 'ONGOING'] } },
         select: { id: true, status: true, scheduledAt: true },
@@ -51,7 +58,7 @@ export async function findDriverForDispatch(
     phone: flat.phone,
     vehicleNumber: null,
     status: flat.status ?? '',
-    unavailableDates: driver.unavailableDates,
+    leaveRequests: driver.leaveRequests,
     activeTrips: driver.trips,
   };
 }
@@ -270,6 +277,9 @@ export async function createDirectTrip(
         ? (dto.customChecklistConfig as unknown as Prisma.InputJsonValue)
         : Prisma.DbNull,
       scheduledAt,
+      isBackdated: dto.isBackdated ?? false,
+      manualEvidence: dto.manualEvidence ?? false,
+      creatorAdminId: dto.creatorAdminId ?? null,
       company: dto.clientName,
       notes,
       route: {
@@ -344,6 +354,8 @@ export async function createDirectTrip(
     status: 'ASSIGNED',
     orderId: null,
     orderCode: null,
+    isBackdated: createdTrip.isBackdated,
+    backdatedStatus: createdTrip.isBackdated ? (createdTrip.backdatedApprovedById ? 'APPROVED' : 'PENDING') : undefined,
     company: {
       id: dto.companyId ?? null,
       name: dto.clientName,

@@ -1,0 +1,245 @@
+import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { IApprovalsService } from '../../admin-approvals/types/approvals.types.js';
+import { PrismaPriceChartsRepository } from '../repositories/price-charts.repository.js';
+import {
+  CreditStatusResponse,
+  DriverType,
+  PayoutCalculationResult,
+  UpsertClientPriceChartDto,
+  UpsertDriverPayoutChartDto,
+} from '../types/price-charts.types.js';
+
+export const OUTSOURCED_PAYOUT_HOLD_THRESHOLD = 1000;
+export const DEFAULT_SALARIED_PAYOUT_PERCENT = 25.0;
+export const NIGHT_SURCHARGE_START_HOUR = 20; // 8:00 PM
+export const NIGHT_SURCHARGE_END_HOUR = 6;    // 6:00 AM
+export const IST_OFFSET_HOURS = 5.5;
+
+export class PriceChartsService {
+  constructor(
+    private readonly repository: PrismaPriceChartsRepository,
+    private readonly approvalsService?: IApprovalsService
+  ) {}
+
+  async getClientPriceChart(companyId?: string) {
+    const chart = await this.repository.findClientPriceChart(companyId);
+    if (!chart) {
+      throw new NotFoundError('No active price chart found');
+    }
+    return {
+      id: chart.id,
+      name: chart.name,
+      companyId: chart.companyId,
+      isDefault: chart.isDefault,
+      bands: chart.bands.map((b) => ({
+        id: b.id,
+        minDistanceKm: Number(b.minDistanceKm),
+        maxDistanceKm: b.maxDistanceKm ? Number(b.maxDistanceKm) : null,
+        ratePerKm: Number(b.ratePerKm),
+        baseFare: Number(b.baseFare),
+      })),
+    };
+  }
+
+  async upsertClientPriceChart(
+    companyId: string | null,
+    dto: UpsertClientPriceChartDto,
+    user: { sub: string; role: string }
+  ) {
+    const isAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
+
+    if (!isAdmin && this.approvalsService) {
+      const approval = await this.approvalsService.createApprovalRequest(user.sub, {
+        requestType: 'CLIENT_PRICE_CHART',
+        targetType: 'CLIENT_PRICE_CHART',
+        targetId: companyId ?? 'GLOBAL',
+        payloadJson: dto as any,
+      });
+      return {
+        isPendingApproval: true,
+        approvalRequestId: approval.id,
+        message: 'Price chart change submitted for administrative approval.',
+      };
+    }
+
+    const saved = await this.repository.upsertClientPriceChart(companyId, dto);
+    return {
+      isPendingApproval: false,
+      chart: saved,
+      message: 'Price chart updated successfully.',
+    };
+  }
+
+  async getDriverPayoutChart() {
+    const chart = await this.repository.findActiveDriverPayoutChart();
+    if (!chart) {
+      throw new NotFoundError('No active driver payout chart found');
+    }
+    return {
+      id: chart.id,
+      name: chart.name,
+      bands: chart.bands.map((b) => ({
+        id: b.id,
+        minDistanceKm: Number(b.minDistanceKm),
+        maxDistanceKm: b.maxDistanceKm ? Number(b.maxDistanceKm) : null,
+        standardRate: Number(b.standardRate),
+        afterEightRate: Number(b.afterEightRate),
+      })),
+    };
+  }
+
+  async upsertDriverPayoutChart(dto: UpsertDriverPayoutChartDto, user: { sub: string; role: string }) {
+    const isAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
+
+    if (!isAdmin && this.approvalsService) {
+      const approval = await this.approvalsService.createApprovalRequest(user.sub, {
+        requestType: 'DRIVER_SALARY_CHANGE',
+        targetType: 'DRIVER_PAYOUT_CHART',
+        targetId: 'GLOBAL',
+        payloadJson: dto as any,
+      });
+      return {
+        isPendingApproval: true,
+        approvalRequestId: approval.id,
+        message: 'Driver payout chart change submitted for administrative approval.',
+      };
+    }
+
+    const saved = await this.repository.upsertDriverPayoutChart(dto);
+    return {
+      isPendingApproval: false,
+      chart: saved,
+      message: 'Driver payout chart updated successfully.',
+    };
+  }
+
+  async calculateDriverPayout(
+    tripId: string,
+    driverId: string,
+    distanceKm: number,
+    startedAt: Date,
+    proposedOutsourcedAmount?: number
+  ): Promise<PayoutCalculationResult> {
+    const driver = await this.repository.findDriverDetails(driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+
+    // Determine after 8 PM (IST = UTC + 5:30)
+    const istTime = new Date(startedAt.getTime() + IST_OFFSET_HOURS * 60 * 60 * 1000);
+    const hour = istTime.getUTCHours();
+    const isAfterEightPm = hour >= NIGHT_SURCHARGE_START_HOUR || hour < NIGHT_SURCHARGE_END_HOUR;
+
+    const driverType = driver.driverType as DriverType;
+
+    if (driverType === DriverType.OUTSOURCED) {
+      const outsourcedAmount = proposedOutsourcedAmount ?? 0;
+      const isHeld = outsourcedAmount > OUTSOURCED_PAYOUT_HOLD_THRESHOLD;
+      const holdReason = isHeld ? 'Outsourced payout exceeds ₹1,000 threshold and requires Lead/Head approval' : null;
+
+      const result: PayoutCalculationResult = {
+        tripId,
+        driverType,
+        distanceKm,
+        baseRate: outsourcedAmount,
+        applicablePercent: 100.0,
+        isAfterEightPm,
+        calculatedAmount: outsourcedAmount,
+        outsourcedAmount,
+        isHeldForReview: isHeld,
+        holdReason,
+      };
+
+      await this.repository.saveTripPayoutSnapshot(result);
+      return result;
+    }
+
+    // Commission or Salaried
+    const chart = await this.repository.findActiveDriverPayoutChart();
+    if (!chart || chart.bands.length === 0) {
+      throw new BadRequestError('Cannot compute payout: No active driver payout chart configured');
+    }
+
+    // Match band: minDistanceKm <= distanceKm < maxDistanceKm
+    const band = chart.bands.find((b) => {
+      const min = Number(b.minDistanceKm);
+      const max = b.maxDistanceKm ? Number(b.maxDistanceKm) : Infinity;
+      return distanceKm >= min && distanceKm < max;
+    });
+
+    if (!band) {
+      throw new BadRequestError(`Distance ${distanceKm} km does not match any configured driver payout band`);
+    }
+
+    const baseRate = Number(isAfterEightPm ? band.afterEightRate : band.standardRate);
+
+    let applicablePercent = 100.0;
+    if (driverType === DriverType.SALARIED) {
+      applicablePercent = driver.salaryPayoutPercent ? Number(driver.salaryPayoutPercent) : DEFAULT_SALARIED_PAYOUT_PERCENT;
+    }
+
+    const calculatedAmount = Number(((baseRate * applicablePercent) / 100).toFixed(2));
+
+    const result: PayoutCalculationResult = {
+      tripId,
+      driverType,
+      distanceKm,
+      baseRate,
+      applicablePercent,
+      isAfterEightPm,
+      calculatedAmount,
+      outsourcedAmount: null,
+      isHeldForReview: false,
+      holdReason: null,
+    };
+
+    await this.repository.saveTripPayoutSnapshot(result);
+    return result;
+  }
+
+  async getCompanyCreditStatus(companyId: string): Promise<CreditStatusResponse> {
+    const record = await this.repository.findCompanyCreditLimit(companyId);
+    const creditLimit = record ? Number(record.creditLimit) : 0;
+    const usedCredit = record ? Number(record.usedCredit) : 0;
+    const reservedCredit = record ? Number(record.reservedCredit) : 0;
+    const availableCredit = Number((creditLimit - usedCredit - reservedCredit).toFixed(2));
+
+    return {
+      companyId,
+      creditLimit,
+      usedCredit,
+      reservedCredit,
+      availableCredit,
+      isCreditExceeded: availableCredit < 0,
+    };
+  }
+
+  async updateCompanyCreditLimit(
+    companyId: string,
+    creditLimit: number,
+    user: { sub: string; role: string }
+  ) {
+    const isAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
+
+    if (!isAdmin && this.approvalsService) {
+      const approval = await this.approvalsService.createApprovalRequest(user.sub, {
+        requestType: 'COMPANY_CREDIT_LIMIT',
+        targetType: 'COMPANY',
+        targetId: companyId,
+        payloadJson: { creditLimit },
+      });
+      return {
+        isPendingApproval: true,
+        approvalRequestId: approval.id,
+        message: 'Credit limit adjustment submitted for administrative approval.',
+      };
+    }
+
+    const saved = await this.repository.upsertCompanyCreditLimit(companyId, creditLimit, user.sub);
+    return {
+      isPendingApproval: false,
+      record: saved,
+      message: 'Company credit limit updated successfully.',
+    };
+  }
+}

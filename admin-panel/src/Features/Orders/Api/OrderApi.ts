@@ -1,6 +1,7 @@
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { ORDER_ENDPOINTS } from '@/Features/Orders/Api/Endpoints'
+import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
 import type {
   Order,
   OrderVehicle,
@@ -477,7 +478,7 @@ export const orderApi = {
 
   getSuggestedDrivers: async (): Promise<DriverSuggestion[]> => {
     try {
-      const res = await httpClient.get('/api/v1/admin/drivers', { params: { status: 'ACTIVE', limit: 10 } })
+      const res = await httpClient.get(DRIVER_ENDPOINTS.ROSTER, { params: { status: 'ACTIVE', limit: 10 } })
       const data = res.data?.data || res.data
       const rawDrivers = data?.drivers || data?.items || (Array.isArray(data) ? data : [])
       return rawDrivers.map((drv: RawDriverDto) => ({

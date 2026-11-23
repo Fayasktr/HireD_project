@@ -212,6 +212,7 @@ export interface SuggestedDriverDto {
   vehicleNumber: string | null;
   vehicleModel: string | null;
   activeTripsCount: number;
+  availabilityStatus?: 'AVAILABLE' | 'LEAVE_PENDING' | 'NOT_MARKED';
 }
 
 export interface OrderDetailsWithSuggestionsDto {

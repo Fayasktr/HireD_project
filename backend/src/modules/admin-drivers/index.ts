@@ -25,6 +25,7 @@ import {
 import { PrismaAdminDriversRepository } from './repositories/admin-drivers.repository.js';
 import { AdminDriversService } from './services/admin-drivers.service.js';
 import { AdminDriversController } from './controllers/admin-drivers.controller.js';
+import { AdminDriversContractController } from './controllers/admin-drivers.contract.controller.js';
 import {
   createAdminDriversRouter,
   createAdminDriverOnboardingRouter,
@@ -58,6 +59,7 @@ export function createAdminDriversModule(
 
   const service = new AdminDriversService(repository, undefined, notificationService);
   const controller = new AdminDriversController(service);
+  const contractController = new AdminDriversContractController(service);
   const router = Router();
   if (typeof (dbClientOrRepository as PrismaClient).$transaction === 'function') {
     router.use('/payouts/monthly', monthlyPayoutRouter(
@@ -65,7 +67,7 @@ export function createAdminDriversModule(
       authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE })
     ));
   }
-  router.use(createAdminDriversRouter(controller, authMiddleware));
+  router.use(createAdminDriversRouter(controller, authMiddleware, contractController));
   const onboardingRouter = createAdminDriverOnboardingRouter(controller, authMiddleware);
 
   return {

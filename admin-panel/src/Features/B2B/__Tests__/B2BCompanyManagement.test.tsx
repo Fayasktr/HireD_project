@@ -467,10 +467,10 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
       expect(capturedRequest).not.toBeNull()
     })
 
-    // 1. Verify endpoint is POST /api/v1/admin/companies
+    // 1. Verify endpoint is POST /api/v1/staff/companies
     expect(capturedRequest!.method).toBe('POST')
     const url = new URL(capturedRequest!.url)
-    expect(url.pathname).toBe('/api/v1/admin/companies')
+    expect(url.pathname).toBe('/api/v1/staff/companies')
 
     // 2. Verify payload structure
     expect(capturedBody).toEqual({

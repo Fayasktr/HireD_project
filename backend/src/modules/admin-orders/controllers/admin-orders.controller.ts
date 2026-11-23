@@ -98,13 +98,46 @@ export class AdminOrdersController implements IAdminOrdersController {
 
   public async createDirectTrip(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.createDirectTrip(req.body);
-      res.status(201).json({ status: 'success', data: { trip: result } });
+      const creatorAdminId =
+        (req as any).user?.id ||
+        (req as any).user?.sub ||
+        (res.locals as any)?.user?.id ||
+        (res.locals as any)?.user?.sub;
+      const result = await this.service.createDirectTrip({
+        ...req.body,
+        creatorAdminId,
+      });
+
+      res.status(201).json({
+        status: 'success',
+        data: {
+          trip: result,
+        },
+      });
     } catch (error) {
       next(error);
     }
   }
 
+  public async approveBackdatedTrip(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const approverStaffId =
+        (req as any).user?.id ||
+        (req as any).user?.sub ||
+        (res.locals as any)?.user?.id ||
+        (res.locals as any)?.user?.sub;
+      const result = await this.service.approveBackdatedTrip(id, approverStaffId);
+
+      res.status(200).json({
+        status: 'success',
+        message: 'Backdated trip verified and approved successfully',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
   public async getOrderAttemptTree(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await this.service.getOrderAttemptTree(req.params.id);

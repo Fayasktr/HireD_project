@@ -2,13 +2,14 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_assets.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// Explains that trip shares are credited here and paid out offline.
+/// Explains how trip / salary lines appear and settle.
 class WalletShareNotice extends StatelessWidget {
-  const WalletShareNotice({super.key});
+  const WalletShareNotice({super.key, required this.message});
+
+  final String message;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +40,7 @@ class WalletShareNotice extends StatelessWidget {
             const SizedBox(width: AppDimensions.space12),
             Expanded(
               child: Text(
-                EarningsStrings.shareNotice,
+                message,
                 style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
               ),
             ),

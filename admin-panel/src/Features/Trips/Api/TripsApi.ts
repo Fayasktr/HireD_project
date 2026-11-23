@@ -78,6 +78,8 @@ export const tripsApi = {
     status?: TripStatus
     page?: number
     limit?: number
+    region?: string
+    regions?: string
   }): Promise<{ data: Trip[]; total: number; page: number; limit: number }> {
     const key = JSON.stringify(params || {})
     const existing = inFlightTripRequests.get(key)

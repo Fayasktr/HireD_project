@@ -38,7 +38,7 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     resetLocalStatements()
     useAuthStore.getState().clearSession()
 
-    // Sign in an active operations admin (adm_ops_001)
+    // Sign in an active accounts admin (adm_ops_001)
     useAuthStore.getState().setSession({
       accessToken: 'valid_admin_token',
       expiresIn: 900,
@@ -47,7 +47,7 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
         email: 'operations@hired.com',
         name: 'Operations Admin',
         isSuperAdmin: false,
-        role: 'DISPATCHER',
+        role: 'ACCOUNTS',
       },
     })
   })
@@ -482,7 +482,7 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     let companiesApiCallCount = 0
     const listener = ({ request }: { request: Request }) => {
       const url = new URL(request.url)
-      if (url.pathname === '/api/v1/admin/companies') {
+      if (url.pathname === '/api/v1/staff/companies' || url.pathname === '/api/v1/admin/companies') {
         companiesApiCallCount++
       }
     }

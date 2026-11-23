@@ -10,6 +10,7 @@ import {
   BatchReviewOnboardingResponseDto,
   CreateAdminDriverDto,
   CreateAdminDriverResult,
+  DriverContractActor,
   DriverDirectoryQueryDto,
   DriverDirectoryResponseDto,
   DriverDocumentType,
@@ -27,6 +28,8 @@ import {
   SettleDriverPayoutsDto,
   SuspendDriverDto,
   SuspendDriverResponseDto,
+  UpdateDriverContractDto,
+  UpdateDriverContractResponseDto,
   UpdateDriverStatusDto,
   UpdateDriverStatusResult,
 } from '../types/admin-drivers.types.js';
@@ -65,6 +68,7 @@ import {
   executeDriverPayoutSettlement,
   fetchDriverBankDetails,
 } from './admin-drivers.payout-bank.service.js';
+import { executeUpdateDriverContract } from './admin-drivers.contract.service.js';
 
 export class AdminDriversService implements IAdminDriversService {
   public readonly storage: DriverDocumentStorage;
@@ -169,8 +173,19 @@ export class AdminDriversService implements IAdminDriversService {
     return executeDriverReactivation(this, driverId);
   }
 
-  public getDriverProfile(driverId: string): Promise<AdminDriverProfileDetailDto> {
-    return fetchDriverProfileDetails(this, driverId);
+  public getDriverProfile(
+    driverId: string,
+    actor?: DriverContractActor
+  ): Promise<AdminDriverProfileDetailDto> {
+    return fetchDriverProfileDetails(this, driverId, actor);
+  }
+
+  public updateDriverContract(
+    actor: DriverContractActor,
+    driverId: string,
+    dto: UpdateDriverContractDto
+  ): Promise<UpdateDriverContractResponseDto> {
+    return executeUpdateDriverContract(this.repository, actor, driverId, dto);
   }
 
   public getDriverAvailability(driverId: string): Promise<AdminDriverAvailabilityDto> {

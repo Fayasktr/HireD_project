@@ -170,12 +170,22 @@ async function main() {
     },
   });
 
-  // Seed sample unavailable dates for Availability & Shifts testing
-  await prisma.driverAvailability.deleteMany({ where: { driverId: alertDriver.id } });
-  await prisma.driverAvailability.createMany({
+  // seed sample approved leave dates for availability testing
+  await prisma.leaveRequest.deleteMany({ where: { driverId: alertDriver.id } });
+  await prisma.leaveRequest.createMany({
     data: [
-      { driverId: alertDriver.id, unavailableDate: new Date('2026-11-05T00:00:00.000Z') },
-      { driverId: alertDriver.id, unavailableDate: new Date('2026-11-06T00:00:00.000Z') },
+      {
+        driverId: alertDriver.id,
+        forDate: new Date('2026-11-05T00:00:00.000Z'),
+        responseStatus: 'NO',
+        requestStatus: 'APPROVED',
+      },
+      {
+        driverId: alertDriver.id,
+        forDate: new Date('2026-11-06T00:00:00.000Z'),
+        responseStatus: 'NO',
+        requestStatus: 'APPROVED',
+      },
     ],
   });
 

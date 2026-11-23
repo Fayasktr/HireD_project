@@ -1,5 +1,6 @@
 import React from 'react'
 import { IndianRupee, XCircle } from 'lucide-react'
+import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import type { OrderStatus } from '../Types'
 
 interface OrderFinancialSummaryProps {
@@ -16,10 +17,11 @@ export const OrderFinancialSummary: React.FC<OrderFinancialSummaryProps> = ({
   amount,
   rejectionReason,
 }) => {
+  const { formatAmount } = usePriceVisibility()
   const numericAmount = fare ?? amount
   const formattedAmount =
     numericAmount != null && !isNaN(Number(numericAmount))
-      ? `₹${Number(numericAmount).toLocaleString('en-IN')}`
+      ? formatAmount(numericAmount)
       : null
 
   // Status: REJECTED

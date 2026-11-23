@@ -34,8 +34,18 @@ export class AdminDriversDirectoryRepository {
     total: number;
     summary: DriverOnboardingSummaryDto;
   }> {
-    const { page, limit, status, vehicleType, zone, search, sortBy, sortOrder, onboardingQueue } =
-      query;
+    const {
+      page,
+      limit,
+      status,
+      verificationStage,
+      vehicleType,
+      zone,
+      search,
+      sortBy,
+      sortOrder,
+      onboardingQueue,
+    } = query;
     const skip = (page - 1) * limit;
     const where: any = {};
 
@@ -73,6 +83,55 @@ export class AdminDriversDirectoryRepository {
 
     if (zone) {
       where.zone = { equals: zone, mode: 'insensitive' };
+    }
+
+    if (verificationStage) {
+      where.verificationStage = verificationStage;
+    }
+
+    if (query.regionId) {
+      where.regionId = query.regionId;
+    } else if (query.regionIds && query.regionIds.length > 0) {
+      where.regionId = { in: query.regionIds };
+    }
+
+    // filter by regions
+    const requestedRegions: string[] = [];
+    if (query.region) {
+      requestedRegions.push(query.region);
+    }
+    if (query.regions && query.regions.length > 0) {
+      requestedRegions.push(...query.regions);
+    }
+
+    if (requestedRegions.length > 0) {
+      const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      const requestedUuids = requestedRegions.filter((r) => UUID_REGEX.test(r));
+      const requestedNames = requestedRegions.filter((r) => !UUID_REGEX.test(r));
+
+      const regionOrConditions: any[] = [];
+      if (requestedUuids.length > 0) {
+        regionOrConditions.push(
+          { regionId: { in: requestedUuids } },
+          { assignedRegions: { some: { regionId: { in: requestedUuids } } } }
+        );
+      }
+      if (requestedNames.length > 0) {
+        regionOrConditions.push(
+          { zone: { in: requestedNames, mode: 'insensitive' } },
+          { region: { name: { in: requestedNames, mode: 'insensitive' } } },
+          { region: { code: { in: requestedNames, mode: 'insensitive' } } },
+          { assignedRegions: { some: { region: { name: { in: requestedNames, mode: 'insensitive' } } } } },
+          { assignedRegions: { some: { region: { code: { in: requestedNames, mode: 'insensitive' } } } } }
+        );
+      }
+
+      if (regionOrConditions.length > 0) {
+        if (!where.AND) {
+          where.AND = [];
+        }
+        where.AND.push({ OR: regionOrConditions });
+      }
     }
 
     if (search && search.trim().length > 0) {
@@ -116,9 +175,10 @@ export class AdminDriversDirectoryRepository {
             where: { status: { in: ['ASSIGNED', 'ONGOING', 'CLOSED'] } },
             select: { status: true, scheduledAt: true },
           },
-          unavailableDates: {
-            select: { unavailableDate: true },
-            orderBy: { unavailableDate: 'asc' },
+          leaveRequests: {
+            where: { responseStatus: 'NO', requestStatus: 'APPROVED' },
+            select: { forDate: true },
+            orderBy: { forDate: 'asc' },
           },
         },
       }),
@@ -201,10 +261,10 @@ export class AdminDriversDirectoryRepository {
       viewUrl: null,
     }));
 
-    const unavailableDates: string[] = (record.unavailableDates || []).map((u: any) =>
-      u.unavailableDate instanceof Date
-        ? u.unavailableDate.toISOString().slice(0, 10)
-        : String(u.unavailableDate).slice(0, 10)
+    const unavailableDates: string[] = (record.leaveRequests || []).map((u: any) =>
+      u.forDate instanceof Date
+        ? u.forDate.toISOString().slice(0, 10)
+        : String(u.forDate).slice(0, 10)
     );
 
     const tripAssignedDates: string[] = Array.from(
@@ -226,7 +286,9 @@ export class AdminDriversDirectoryRepository {
       phone: record.user?.phone ?? '',
       email: mapApiEmail(record.user?.email),
       status: record.status as DriverStatus,
+      verificationStage: record.verificationStage ?? 'SUBMITTED',
       zone: record.zone,
+      regionId: record.regionId ?? null,
       pincode: record.pincode,
       locality: record.locality,
       vehicleType: fromVehicleTypes(record.vehicleTypes),

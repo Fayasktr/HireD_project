@@ -1,13 +1,15 @@
 /// Path strings for the Availability feature only.
 ///
-/// Relative to [ApiConstants.baseUrl] (`…/api/v1`). Change these here when
-/// the backend renames routes.
+/// Relative to [ApiConstants.baseUrl] (`…/api/v1`).
 class AvailabilityApiEndpoints {
   AvailabilityApiEndpoints._();
 
-  /// `GET /api/v1/driver/availability`
-  static const String getAvailabilityApiEndpoint = '/driver/availability';
+  /// `GET` / `PATCH /api/v1/driver/availability`
+  static const String availabilityApiEndpoint = '/driver/availability';
 
-  /// `PUT /api/v1/driver/availability` — replace the full unavailable list.
-  static const String saveAvailabilityApiEndpoint = '/driver/availability';
+  /// `POST /api/v1/driver/leave-requests`
+  static const String leaveRequestsApiEndpoint = '/driver/leave-requests';
+
+  /// Alias kept for existing call sites / tests.
+  static const String getAvailabilityApiEndpoint = availabilityApiEndpoint;
 }

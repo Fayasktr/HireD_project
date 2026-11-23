@@ -3,6 +3,7 @@ import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Alert } from '@/Components/Ui/Alert'
 import { Dropdown } from '@/Components/Ui/Dropdown'
+import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { useAssignTripDriver } from '../Hooks/UseTripQueries'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -157,8 +158,7 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
               {trip.dropAddress.split(',')[0]}
             </p>
             <p className="text-text font-medium">
-              Agreed Fare: ₹{trip.tripAmount.toLocaleString('en-IN')} (Driver Share: ₹
-              {trip.driverShareAmount.toLocaleString('en-IN')})
+              Agreed Fare: <MaskedAmount amount={trip.tripAmount} /> (Driver Share: <MaskedAmount amount={trip.driverShareAmount} />)
             </p>
           </div>
         </div>

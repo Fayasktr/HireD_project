@@ -8,8 +8,12 @@ import {
   ChevronDown,
   Clock,
   Menu,
+  ShieldCheck,
 } from 'lucide-react'
 import type { AuthAdmin } from '@/Features/Auth/Types'
+import { ROLE_PROFILES_METADATA, normalizeRole } from '@/Features/Auth/Utils/Permissions'
+import { RegionSelector } from './RegionSelector'
+import { PendingApprovalsQueue } from '@/Features/Approvals/Components/PendingApprovalsQueue'
 
 interface TopNavbarProps {
   admin?: AuthAdmin | null
@@ -41,12 +45,21 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const location = useLocation()
   const [isAccountOpen, setIsAccountOpen] = useState(false)
   const [isNotifOpen, setIsNotifOpen] = useState(false)
+  const [isApprovalsOpen, setIsApprovalsOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS)
 
   const accountRef = useRef<HTMLDivElement>(null)
   const notifRef = useRef<HTMLDivElement>(null)
 
   const unreadCount = notifications.filter((n) => !n.read).length
+  const isSuperAdmin = Boolean(
+    admin?.isSuperAdmin || admin?.role === 'SUPER_ADMIN' || admin?.role === 'super_admin',
+  )
+  const roleProfile = React.useMemo(() => {
+    if (isSuperAdmin) return ROLE_PROFILES_METADATA.SUPER_ADMIN
+    const normalized = normalizeRole(admin?.role)
+    return ROLE_PROFILES_METADATA[normalized] || ROLE_PROFILES_METADATA.ADMIN
+  }, [isSuperAdmin, admin?.role])
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -81,6 +94,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     }
     if (p.startsWith('/companies') || p.startsWith('/b2b-accounts')) {
       return 'Companies'
+    }
+    if (p.startsWith('/user-management')) {
+      return 'User Management'
     }
     if (p.startsWith('/admin-management') || p.startsWith('/admins')) {
       return 'Admin Management'
@@ -135,6 +151,23 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
       {/* Right Controls */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Multi-Region Hub Selector */}
+        <RegionSelector />
+
+        {/* Pending Maker-Checker Approvals */}
+        <button
+          type="button"
+          onClick={() => setIsApprovalsOpen(true)}
+          aria-label="Pending Approvals"
+          title="Pending Maker-Checker Approvals"
+          className="p-2 rounded-xl border border-border text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors relative cursor-pointer"
+        >
+          <ShieldCheck className="w-4 h-4 text-primary" />
+          <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-primary text-white text-[9px] font-bold">
+            3
+          </span>
+        </button>
+
         {/* Notifications Dropdown */}
         <div className="relative" ref={notifRef}>
           <button
@@ -216,7 +249,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                 {admin?.name || 'Administrator'}
               </span>
               <span className="text-[10px] text-foreground-muted block leading-tight">
-                {admin?.isSuperAdmin ? 'Super Admin' : 'Admin'}
+                {roleProfile.label}
               </span>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-foreground-muted" />
@@ -233,13 +266,13 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                   {admin?.email || ''}
                 </p>
                 <span className="inline-block mt-1 text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary">
-                  {admin?.isSuperAdmin ? 'Super Admin' : 'Admin'}
+                  {roleProfile.label}
                 </span>
               </div>
 
               {/* Menu Actions */}
               <div className="p-1.5 space-y-0.5">
-                {onOpenProfile && (
+                {isSuperAdmin && onOpenProfile && (
                   <button
                     type="button"
                     onClick={() => {
@@ -281,6 +314,12 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           )}
         </div>
       </div>
+
+      {/* Pending Approvals Slide-Over Queue */}
+      <PendingApprovalsQueue
+        isOpen={isApprovalsOpen}
+        onClose={() => setIsApprovalsOpen(false)}
+      />
     </header>
   )
 }

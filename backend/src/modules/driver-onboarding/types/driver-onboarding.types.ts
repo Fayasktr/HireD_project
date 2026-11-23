@@ -44,6 +44,13 @@ export type DriverGearCapability = (typeof DRIVER_GEAR_CAPABILITIES)[number];
 
 export interface UpdateDriverLocationDto {
   zone: string;
+  /**
+   * Legacy single region. Prefer `regionIds` (FR-302).
+   * When set alone, normalized to a one-element `regionIds` list.
+   */
+  regionId?: string;
+  /** Interested operating regions (multi-select). First id becomes primary `regionId`/`zone`. */
+  regionIds?: string[];
   vehicleTypes?: DriverVehicleCapability[];
   fuelTypes?: DriverFuelCapability[];
   gearTypes?: DriverGearCapability[];

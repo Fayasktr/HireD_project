@@ -1,4 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { DriverVerificationStage, PrismaClient } from '@prisma/client';
+import { resolveVerificationStage } from '../policies/admin-drivers.verification-stage.policy.js';
 import {
   AdminDriverAvailabilityDto,
   AdminDriverBankAccountRecord,
@@ -9,6 +10,7 @@ import {
   DriverDocumentStatus,
   DriverDocumentType,
   DriverStatus,
+  REQUIRED_KYC_SLOTS,
   UpdateDriverBankVerificationPersistence,
 } from '../types/admin-drivers.types.js';
 import { DuplicateError, NotFoundError } from '@shared/errors/app.error.js';
@@ -180,13 +182,50 @@ export class AdminDriversKycRepository {
         },
       });
 
+      const [driverState, allDocs] = await Promise.all([
+        tx.driver.findUnique({
+          where: { id: driverId },
+          select: { verificationStage: true },
+        }),
+        tx.driverDocument.findMany({
+          where: { driverId },
+          select: { documentType: true, side: true, status: true },
+        }),
+      ]);
+
+      const approvedSlotKeys = new Set<string>();
+      let hasRejection = status === DriverDocumentStatus.REJECTED;
+      for (const doc of allDocs) {
+        if (doc.status === DriverDocumentStatus.APPROVED) {
+          approvedSlotKeys.add(`${doc.documentType}_${doc.side}`);
+        } else if (doc.status === DriverDocumentStatus.REJECTED) {
+          hasRejection = true;
+        }
+      }
+      const isFullyCompliant = REQUIRED_KYC_SLOTS.every((slot) =>
+        approvedSlotKeys.has(`${slot.documentType}_${slot.side}`)
+      );
+      const currentStage = (driverState?.verificationStage ??
+        DriverVerificationStage.SUBMITTED) as DriverVerificationStage;
+      const nextStage = resolveVerificationStage({
+        current: currentStage,
+        isFullyCompliant,
+        hasRejection,
+        activated: promoteToActive,
+      });
+
       let newDriverStatus: DriverStatus | undefined;
       if (promoteToActive) {
         const driverRecord = await tx.driver.update({
           where: { id: driverId },
-          data: { status: DriverStatus.ACTIVE },
+          data: { status: DriverStatus.ACTIVE, verificationStage: nextStage },
         });
         newDriverStatus = driverRecord.status as DriverStatus;
+      } else if (nextStage !== currentStage) {
+        await tx.driver.update({
+          where: { id: driverId },
+          data: { verificationStage: nextStage },
+        });
       }
 
       return {
@@ -255,10 +294,10 @@ export class AdminDriversKycRepository {
       throw new NotFoundError('Driver', driverId);
     }
     const [unavailableRows, trips] = await Promise.all([
-      this.db.driverAvailability.findMany({
-        where: { driverId },
-        orderBy: { unavailableDate: 'asc' },
-        select: { unavailableDate: true },
+      this.db.leaveRequest.findMany({
+        where: { driverId, responseStatus: 'NO', requestStatus: 'APPROVED' },
+        orderBy: { forDate: 'asc' },
+        select: { forDate: true },
       }),
       this.db.trip.findMany({
         where: { driverId, status: 'ASSIGNED' },
@@ -268,9 +307,9 @@ export class AdminDriversKycRepository {
     ]);
 
     const unavailableDates: string[] = unavailableRows.map((row: any) =>
-      row.unavailableDate instanceof Date
-        ? row.unavailableDate.toISOString().slice(0, 10)
-        : String(row.unavailableDate).slice(0, 10)
+      row.forDate instanceof Date
+        ? row.forDate.toISOString().slice(0, 10)
+        : String(row.forDate).slice(0, 10)
     );
 
     const tripAssignedDates: string[] = Array.from(

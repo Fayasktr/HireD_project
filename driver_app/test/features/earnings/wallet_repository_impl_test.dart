@@ -39,8 +39,36 @@ void main() {
       expect(loaded.totalEarnedRupees, 48750);
       expect(loaded.monthEarningsRupees, 4105);
       expect(loaded.lastCreditedAtUtc, octoberCreditAt);
+      expect(loaded.driverType?.name, 'commission');
       expect(remote.tokens, ['token-1']);
       expect(remote.earningsCalls, 1);
+    });
+
+    test('should return Phase 2 salaried earnings when remote succeeds', () async {
+      remote.earningsResponse = WalletEarningsResponseModel(salariedSummary);
+
+      final result = await repository.getEarnings();
+
+      final loaded = result.getOrElse((_) => throw StateError('earnings'));
+      expect(loaded.isSalaried, isTrue);
+      expect(loaded.monthSalaryRupees, 25000);
+      expect(loaded.monthTotalCompensationRupees, 29625);
+    });
+
+    test('should return Phase 2 mixed ledger rows when remote succeeds', () async {
+      remote.monthTransactionsResponse = WalletTransactionsResponseModel([
+        payoutDebit,
+        heldTripCredit,
+        salaryAccrual,
+      ]);
+
+      final result = await repository.getMonthTransactions();
+
+      final loaded = result.getOrElse((_) => throw StateError('transactions'));
+      expect(loaded, hasLength(3));
+      expect(loaded[0].isDebit, isTrue);
+      expect(loaded[1].isHeldTrip, isTrue);
+      expect(loaded[2].isSalaryLine, isTrue);
     });
 
     test('should return month transactions when the driver has a session', () async {

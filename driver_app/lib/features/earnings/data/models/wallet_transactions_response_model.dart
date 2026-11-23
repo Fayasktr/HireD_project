@@ -11,10 +11,11 @@ class WalletTransactionsResponseModel {
   final List<WalletTransaction> transactions;
 
   factory WalletTransactionsResponseModel.fromJson(Map<String, dynamic> json) {
-    final data = json['data'];
-    if (data is! Map<String, dynamic>) {
+    final dataRaw = json['data'];
+    if (dataRaw is! Map) {
       throw const FormatException('Invalid data');
     }
+    final data = Map<String, dynamic>.from(dataRaw);
 
     final rawTransactions = data['transactions'];
     if (rawTransactions is! List) {
@@ -23,10 +24,14 @@ class WalletTransactionsResponseModel {
 
     final transactions = <WalletTransaction>[];
     for (final item in rawTransactions) {
-      if (item is! Map<String, dynamic>) {
+      if (item is! Map) {
         throw const FormatException('Invalid transaction item');
       }
-      transactions.add(WalletTransactionModel.fromJson(item).transaction);
+      transactions.add(
+        WalletTransactionModel.fromJson(
+          Map<String, dynamic>.from(item),
+        ).transaction,
+      );
     }
 
     return WalletTransactionsResponseModel(transactions);

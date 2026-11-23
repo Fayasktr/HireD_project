@@ -924,7 +924,11 @@ describe('Close trip', () => {
     const createMany = vi.fn().mockResolvedValue({ count: 1 });
     const findUnique = vi.fn().mockImplementation(async () => ({ requestHash: createMany.mock.calls[0][0].data[0].requestHash }));
     const update = vi.fn().mockResolvedValue(toPrismaTrip({ ...ongoingTrip, status: 'CLOSED', completedAt: serverTime }));
-    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, update, updateMany }, financialTransaction: { createMany, findUnique } }));
+    const transaction = vi.fn(async (operation) => operation({
+      trip: { findFirst, update, updateMany },
+      financialTransaction: { createMany, findUnique },
+      driverPayoutChart: { findFirst: vi.fn().mockResolvedValue(null) },
+    }));
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
     await repository.closeOngoingTrip(baseCloseRepoInput);
@@ -997,7 +1001,11 @@ describe('Close trip', () => {
     const createMany = vi.fn().mockResolvedValue({ count: 1 });
     const findUnique = vi.fn().mockImplementation(async () => ({ requestHash: createMany.mock.calls[0][0].data[0].requestHash }));
     const update = vi.fn().mockResolvedValue(toPrismaTrip({ ...ongoingTrip, status: 'CLOSED', completedAt: serverTime }));
-    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, update, updateMany }, financialTransaction: { createMany, findUnique } }));
+    const transaction = vi.fn(async (operation) => operation({
+      trip: { findFirst, update, updateMany },
+      financialTransaction: { createMany, findUnique },
+      driverPayoutChart: { findFirst: vi.fn().mockResolvedValue(null) },
+    }));
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
     await repository.closeOngoingTrip(baseCloseRepoInput);
@@ -1097,7 +1105,11 @@ describe('Close trip', () => {
     }));
     const orderUpdate = vi.fn().mockResolvedValue({ id: 'order-123-uuid', status: 'COMPLETED' });
     const transaction = vi.fn(async (operation) =>
-      operation({ trip: { findFirst, update, updateMany }, order: { update: orderUpdate } })
+      operation({
+        trip: { findFirst, update, updateMany },
+        order: { update: orderUpdate },
+        driverPayoutChart: { findFirst: vi.fn().mockResolvedValue(null) },
+      })
     );
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 

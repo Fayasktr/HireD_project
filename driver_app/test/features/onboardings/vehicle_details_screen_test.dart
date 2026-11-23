@@ -224,7 +224,10 @@ void main() {
 
     expect(find.byType(DocumentOnboardingFlow), findsOneWidget);
     expect(repository.lastLocation?.zone, 'Kochi');
-    expect(repository.lastLocation?.pincode, '682001');
+    expect(
+      repository.lastLocation?.regionId,
+      '22222222-2222-4222-8222-222222222222',
+    );
     expect(repository.lastCapabilities, isNotNull);
     expect(repository.lastCapabilities!.vehicleTypes, {VehicleType.car});
     expect(repository.lastCapabilities!.fuelTypes, {FuelType.electric});

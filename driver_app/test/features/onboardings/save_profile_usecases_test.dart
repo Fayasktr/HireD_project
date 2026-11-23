@@ -162,15 +162,32 @@ void main() {
           zone: ' Ernakulam ',
           pincode: '682030',
           locality: '  ',
+          regionId: ' 11111111-1111-4111-8111-111111111111 ',
         ),
       );
 
       expect(result.isRight(), isTrue);
       expect(repository.lastLocation?.zone, 'Ernakulam');
       expect(repository.lastLocation?.locality, isNull);
+      expect(
+        repository.lastLocation?.regionId,
+        '11111111-1111-4111-8111-111111111111',
+      );
     });
 
-    test('rejects non-six-digit pincode', () async {
+    test('allows empty pincode when regionId is provided', () async {
+      final result = await useCase(
+        const OperatingLocation(
+          zone: 'Ernakulam',
+          regionId: '11111111-1111-4111-8111-111111111111',
+        ),
+      );
+
+      expect(result.isRight(), isTrue);
+      expect(repository.lastLocation?.pincode, '');
+    });
+
+    test('rejects non-six-digit pincode when provided', () async {
       final result = await useCase(
         const OperatingLocation(
           zone: 'Ernakulam',

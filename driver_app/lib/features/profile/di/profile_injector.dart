@@ -6,6 +6,7 @@ import 'package:driver_app/features/profile/data/repositories/driver_profile_rep
 import 'package:driver_app/features/profile/domain/repositories/driver_profile_repository.dart';
 import 'package:driver_app/features/onboardings/data/datasources/document_image_picker_datasource.dart';
 import 'package:driver_app/features/onboardings/data/repositories/document_image_repository_impl.dart';
+import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents.dart';
@@ -17,6 +18,7 @@ import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_d
 import 'package:driver_app/features/profile/domain/usecases/change_driver_password.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_contact.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_profile_picture.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_location.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/domain/usecases/upload_driver_document.dart';
 import 'package:driver_app/features/profile/presentation/controllers/bank_details_controller.dart';
@@ -71,6 +73,9 @@ class ProfileInjector {
       createUpdateDriverVehicleCapabilities() =>
           UpdateDriverVehicleCapabilities(createRepository());
 
+  static UpdateDriverLocation createUpdateDriverLocation() =>
+      UpdateDriverLocation(createRepository());
+
   static GetDriverBankDetails createGetDriverBankDetails() =>
       GetDriverBankDetails(createRepository());
 
@@ -99,6 +104,9 @@ class ProfileInjector {
         getVehicleProfile: createGetDriverVehicleProfile(),
         getVehicleCapabilities: createGetDriverVehicleCapabilities(),
         updateVehicleCapabilities: createUpdateDriverVehicleCapabilities(),
+        updateLocation: createUpdateDriverLocation(),
+        officeZonesDataSource:
+            OnboardingInjector.createOfficeZonesDataSource(),
       );
 
   static BankDetailsController createBankDetailsController() =>

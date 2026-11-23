@@ -38,6 +38,7 @@ class DriverVehicleProfileModel {
     if (json == null) return const PreferredLocation();
     return PreferredLocation(
       zone: json['zone'] as String?,
+      regionId: json['regionId'] as String?,
       pincode: json['pincode'] as String?,
       locality: json['locality'] as String?,
     );

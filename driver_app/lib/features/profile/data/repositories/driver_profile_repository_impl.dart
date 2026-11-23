@@ -119,6 +119,36 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
   }
 
   @override
+  Future<Either<Failure, Unit>> updateLocation({
+    required String zone,
+    String? regionId,
+  }) async {
+    try {
+      final accessToken = await _requireAccessToken();
+      await remote.updateLocation(
+        accessToken: accessToken,
+        zone: zone,
+        regionId: regionId,
+      );
+      return const Right(unit);
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
+    } on ValidationException catch (e) {
+      return Left(ValidationFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
   Future<Either<Failure, DriverBankDetails>> getBankDetails() async {
     try {
       final accessToken = await _requireAccessToken();

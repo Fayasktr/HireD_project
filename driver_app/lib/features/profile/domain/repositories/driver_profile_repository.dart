@@ -26,6 +26,12 @@ abstract class DriverProfileRepository {
     DriverVehicleCapabilities capabilities,
   );
 
+  /// `PUT /driver/me/location` — ACTIVE drivers only.
+  Future<Either<Failure, Unit>> updateLocation({
+    required String zone,
+    String? regionId,
+  });
+
   /// Bank details menu — `GET /driver/me/bank` (masked account + passbook URL).
   Future<Either<Failure, DriverBankDetails>> getBankDetails();
 

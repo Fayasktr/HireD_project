@@ -19,6 +19,7 @@ import type {
   UpdateContactPayload,
 } from '@/Features/Profile/Types'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
+import { APPROVALS_ENDPOINTS } from '@/Features/Approvals/Api/ApprovalsEndpoints'
 import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
 import { NOTIFICATION_ENDPOINTS } from '@/Features/Notifications/Api/NotificationEndpoints'
 import type { NotificationItem } from '@/Features/Notifications/Types'
@@ -294,6 +295,91 @@ export const INITIAL_REGIONS: MockRegionRecord[] = [
   },
 ]
 
+export interface MockApprovalRecord {
+  id: string
+  requestType:
+    | 'CLIENT_PRICE_CHART'
+    | 'COMPANY_CREDIT_LIMIT'
+    | 'OUTSOURCED_PAYOUT'
+    | 'BACKDATED_TRIP'
+    | 'DRIVER_SALARY_CHANGE'
+    | 'GENERAL'
+  targetType: string
+  targetId: string
+  requestedById: string
+  reviewedById: string | null
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  payloadJson: Record<string, unknown>
+  rejectionReason: string | null
+  reviewedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export const INITIAL_APPROVALS: MockApprovalRecord[] = [
+  {
+    id: 'e6a18d17-9097-4b68-b7eb-d1cf822cb54a',
+    requestType: 'COMPANY_CREDIT_LIMIT',
+    targetType: 'COMPANY',
+    targetId: 'f7d73981-8041-4543-9ce9-95232ffbf57a',
+    requestedById: '9cf3a5aa-2831-4cfa-8919-61f4fa2d89ee',
+    reviewedById: null,
+    status: 'PENDING',
+    payloadJson: {
+      creditLimit: 150000,
+      region: 'Bengaluru',
+      makerName: 'Kavita Nair',
+      makerRole: 'ACCOUNTS',
+      reason: 'Temporary credit increase for peak season',
+    },
+    rejectionReason: null,
+    reviewedAt: null,
+    createdAt: new Date(Date.now() - 3600000).toISOString(),
+    updatedAt: new Date(Date.now() - 3600000).toISOString(),
+  },
+  {
+    id: 'b8c29e18-8086-4c59-a6ea-e2be711ca63b',
+    requestType: 'BACKDATED_TRIP',
+    targetType: 'TRIP',
+    targetId: 'a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d',
+    requestedById: 'user-ops-2',
+    reviewedById: null,
+    status: 'PENDING',
+    payloadJson: {
+      tripAmount: 3200,
+      region: 'Mumbai',
+      makerName: 'Priya Patel',
+      makerRole: 'ADMIN',
+      reason: 'VIP emergency dispatch recorded manually',
+    },
+    rejectionReason: null,
+    reviewedAt: null,
+    createdAt: new Date(Date.now() - 7200000).toISOString(),
+    updatedAt: new Date(Date.now() - 7200000).toISOString(),
+  },
+  {
+    id: 'c9d30f29-9197-4d60-b7fb-f3cf822db74c',
+    requestType: 'CLIENT_PRICE_CHART',
+    targetType: 'PRICE_CHART',
+    targetId: 'chart-south-01',
+    requestedById: 'user-accounts-1',
+    reviewedById: null,
+    status: 'PENDING',
+    payloadJson: {
+      chartName: 'South Region',
+      region: 'NCR',
+      makerName: 'Sanjay Sharma',
+      makerRole: 'ACCOUNTS',
+      reason: 'Updated tariff rates for South Region',
+    },
+    rejectionReason: null,
+    reviewedAt: null,
+    createdAt: new Date(Date.now() - 1800000).toISOString(),
+    updatedAt: new Date(Date.now() - 1800000).toISOString(),
+  },
+]
+
+let inMemoryApprovals: MockApprovalRecord[] = JSON.parse(JSON.stringify(INITIAL_APPROVALS))
 let inMemoryRegions: MockRegionRecord[] = JSON.parse(JSON.stringify(INITIAL_REGIONS))
 let inMemoryLocations: OperatingLocation[] = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
 let inMemoryPointOfContact: PointOfContactConfig = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
@@ -361,6 +447,7 @@ export function resetTestDatabase(): void {
   inMemoryStatements = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
   inMemoryLocations = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
   inMemoryRegions = JSON.parse(JSON.stringify(INITIAL_REGIONS))
+  inMemoryApprovals = JSON.parse(JSON.stringify(INITIAL_APPROVALS))
   inMemoryPointOfContact = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
   inMemoryAdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
   inMemoryConcerns = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
@@ -4268,6 +4355,128 @@ export const handlers = [
         isMarkAsRead: true,
         readAt: now,
       },
+    })
+  }),
+
+  // Universal Maker-Checker Approvals (Workstream 1: FR-102, FR-103, FR-1202)
+  http.post(APPROVALS_ENDPOINTS.BASE, async ({ request }) => {
+    const body = (await request.json()) as {
+      requestType: MockApprovalRecord['requestType']
+      targetType: string
+      targetId: string
+      payloadJson: Record<string, unknown>
+    }
+
+    const newApproval: MockApprovalRecord = {
+      id: `appr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      requestType: body.requestType || 'GENERAL',
+      targetType: body.targetType || 'GENERAL',
+      targetId: body.targetId || `TRG-${Date.now()}`,
+      requestedById: currentActiveAdmin?.id || 'admin-creator-1',
+      reviewedById: null,
+      status: 'PENDING',
+      payloadJson: body.payloadJson || {},
+      rejectionReason: null,
+      reviewedAt: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+
+    inMemoryApprovals.unshift(newApproval)
+
+    return HttpResponse.json(
+      {
+        status: 'success',
+        data: newApproval,
+        message: 'Approval request submitted successfully.',
+      },
+      { status: 201 }
+    )
+  }),
+
+  http.get(APPROVALS_ENDPOINTS.BASE, ({ request }) => {
+    const url = new URL(request.url)
+    const status = url.searchParams.get('status')
+    const page = Number(url.searchParams.get('page') || '1')
+    const limit = Number(url.searchParams.get('limit') || '10')
+
+    let filtered = inMemoryApprovals
+    if (status) {
+      filtered = filtered.filter((item) => item.status === status)
+    }
+
+    const startIndex = (page - 1) * limit
+    const paginated = filtered.slice(startIndex, startIndex + limit)
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        items: paginated,
+        page,
+        limit,
+        total: filtered.length,
+      },
+      message: 'Approval requests retrieved successfully.',
+    })
+  }),
+
+  http.get('/api/v1/staff/approvals/:id', ({ params }) => {
+    const item = inMemoryApprovals.find((a) => a.id === params.id)
+    if (!item) {
+      return HttpResponse.json(
+        { status: 'error', message: 'Approval request not found', statusCode: 404 },
+        { status: 404 }
+      )
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: item,
+      message: 'Approval request retrieved successfully.',
+    })
+  }),
+
+  http.post('/api/v1/staff/approvals/:id/decide', async ({ params, request }) => {
+    const item = inMemoryApprovals.find((a) => a.id === params.id)
+    if (!item) {
+      return HttpResponse.json(
+        { status: 'error', message: 'Approval request not found', statusCode: 404 },
+        { status: 404 }
+      )
+    }
+
+    if (item.status !== 'PENDING') {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          message: `Approval request is already resolved with status ${item.status}`,
+          statusCode: 400,
+        },
+        { status: 400 }
+      )
+    }
+
+    const body = (await request.json()) as { decision: 'APPROVE' | 'REJECT'; rejectionReason?: string }
+
+    if (body.decision === 'REJECT' && (!body.rejectionReason || !body.rejectionReason.trim())) {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          message: 'Rejection reason is mandatory when rejecting an approval request',
+          statusCode: 400,
+        },
+        { status: 400 }
+      )
+    }
+
+    item.status = body.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED'
+    item.rejectionReason = body.rejectionReason || null
+    item.reviewedAt = new Date().toISOString()
+    item.updatedAt = new Date().toISOString()
+
+    return HttpResponse.json({
+      status: 'success',
+      data: item,
+      message: 'Approval decision recorded successfully.',
     })
   }),
 ]

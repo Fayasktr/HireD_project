@@ -1,0 +1,93 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { approvalsApi } from '../Api/ApprovalsApi'
+import { toast, extractErrorMessage } from '@/Store/UseToastStore'
+import type {
+  ApprovalsQueryParams,
+  CreateApprovalPayload,
+  DecideApprovalPayload,
+} from '../Types'
+
+export const APPROVAL_QUERY_KEYS = {
+  all: ['approvals'] as const,
+  list: (params?: ApprovalsQueryParams) => ['approvals', 'list', params] as const,
+  count: () => ['approvals', 'pending-count'] as const,
+  detail: (id: string) => ['approvals', 'detail', id] as const,
+}
+
+export function usePendingApprovalsCount() {
+  const query = useQuery({
+    queryKey: APPROVAL_QUERY_KEYS.count(),
+    queryFn: () => approvalsApi.listApprovals({ status: 'PENDING', limit: 1 }),
+    refetchInterval: 30000,
+  })
+
+  return {
+    ...query,
+    count: query.data?.total ?? 0,
+  }
+}
+
+export function useApprovals(params?: ApprovalsQueryParams) {
+  return useQuery({
+    queryKey: APPROVAL_QUERY_KEYS.list(params),
+    queryFn: () => approvalsApi.listApprovals(params),
+  })
+}
+
+export function useApprovalDetail(id: string) {
+  return useQuery({
+    queryKey: APPROVAL_QUERY_KEYS.detail(id),
+    queryFn: () => approvalsApi.getApprovalById(id),
+    enabled: Boolean(id),
+  })
+}
+
+export function useCreateApprovalMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (payload: CreateApprovalPayload) => {
+      try {
+        return await approvalsApi.createApproval(payload)
+      } catch (err: unknown) {
+        const message = extractErrorMessage(err)
+        throw new Error(message, { cause: err })
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: APPROVAL_QUERY_KEYS.all })
+      toast.success('Approval request submitted successfully.')
+    },
+    onError: (err: unknown) => {
+      const message = extractErrorMessage(err)
+      toast.error(message)
+    },
+  })
+}
+
+export function useDecideApprovalMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: DecideApprovalPayload }) => {
+      try {
+        return await approvalsApi.decideApproval(id, payload)
+      } catch (err: unknown) {
+        const message = extractErrorMessage(err)
+        throw new Error(message, { cause: err })
+      }
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: APPROVAL_QUERY_KEYS.all })
+      toast.success(
+        variables.payload.decision === 'APPROVE'
+          ? 'Approval decision recorded successfully.'
+          : 'Request rejected successfully.'
+      )
+    },
+    onError: (err: unknown) => {
+      const message = extractErrorMessage(err)
+      toast.error(message)
+    },
+  })
+}

@@ -32,6 +32,7 @@ const gearTypesSchema = z.array(z.enum(DRIVER_GEAR_CAPABILITIES)).min(1, 'At lea
 
 export const updateLocationSchema = z.object({
   zone: z.string().trim().min(1, 'Zone is required').max(100),
+  regionId: z.string().uuid('Invalid region ID format').optional(),
   vehicleTypes: vehicleTypesSchema.optional(),
   fuelTypes: fuelTypesSchema.optional(),
   gearTypes: gearTypesSchema.optional(),
@@ -42,6 +43,7 @@ export const updateLocationSchema = z.object({
 
 export const patchLocationSchema = z.object({
   zone: z.string().trim().min(1).max(100).optional(),
+  regionId: z.string().uuid('Invalid region ID format').optional(),
 }).strict().refine(
   (values) => Object.values(values).some((value) => value !== undefined),
   'Provide at least one location field to update',

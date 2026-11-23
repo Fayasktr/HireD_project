@@ -10,6 +10,7 @@ import { PrismaDriverAuthRepository } from '../driver-auth/repositories/driver-a
 import { DriverSessionService } from '../driver-auth/services/driver-session.service.js';
 import type { DriverDetailsController } from '../driver-details/controllers/driver-details.controller.js';
 import { createDriverDetailsModule } from '../driver-details/index.js';
+import { PrismaRegionRepository } from '../regions/repositories/region.repository.js';
 
 export type DriverOnboardingModuleDeps = {
   storage?: DriverDocumentStorage;
@@ -23,7 +24,8 @@ export function createDriverOnboardingModule(
   const repository = new PrismaDriverOnboardingRepository(db);
   const sessionIssuer = new DriverSessionService(new PrismaDriverAuthRepository(db));
   const storage = deps.storage ?? new S3DriverDocumentStorage();
-  const service = new DriverOnboardingService(repository, storage, sessionIssuer);
+  const regions = new PrismaRegionRepository(db);
+  const service = new DriverOnboardingService(repository, storage, sessionIssuer, regions);
   const controller = new DriverOnboardingController(service);
   const profilePictureController = deps.profilePictureController ?? createDriverDetailsModule(db).controller;
   return {

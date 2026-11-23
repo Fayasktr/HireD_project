@@ -45,6 +45,7 @@ class InMemoryRegionRepository implements IRegionRepository {
         (item) => item.name.toLowerCase().includes(term) || item.code.toLowerCase().includes(term)
       );
     }
+    items.sort((a, b) => a.name.localeCompare(b.name));
     const start = (query.page - 1) * query.limit;
     return { items: items.slice(start, start + query.limit), total: items.length };
   }
@@ -113,16 +114,17 @@ describe('Public Regions Routes (/api/v1/regions)', () => {
   });
 
   it('supports search and pagination on active regions', async () => {
-    await repository.create({ name: 'Kochi North', code: 'KCH_N', isActive: true });
-    const second = await repository.create({ name: 'Kochi Central', code: 'KCH_C', isActive: true });
+    const north = await repository.create({ name: 'Kochi North', code: 'KCH_N', isActive: true });
+    await repository.create({ name: 'Kochi Central', code: 'KCH_C', isActive: true });
     await repository.create({ name: 'Kochi Archived', code: 'KCH_A', isActive: false });
     await repository.create({ name: 'Trivandrum', code: 'TVM', isActive: true });
 
     const res = await request(app).get('/api/v1/regions?search=kochi&page=2&limit=1');
 
     expect(res.status).toBe(200);
+    // Name ascending: Central (page 1), North (page 2).
     expect(res.body.data).toEqual({
-      items: [{ id: second.id, name: 'Kochi Central', code: 'KCH_C' }],
+      items: [{ id: north.id, name: 'Kochi North', code: 'KCH_N' }],
       page: 2,
       limit: 1,
       total: 2,

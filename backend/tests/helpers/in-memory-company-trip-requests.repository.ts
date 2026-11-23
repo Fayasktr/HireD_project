@@ -39,6 +39,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       companyId: data.companyId,
       companyName: null,
       tripType: data.tripType,
+      category: data.category ?? 'DELIVERY',
       pickupAddress: data.pickupAddress ?? null,
       pickupLatitude: data.pickupLatitude ?? null,
       pickupLongitude: data.pickupLongitude ?? null,
@@ -50,6 +51,10 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       vehicleMakeAndModel: null,
       vehicleRegistrationNumber: null,
       vehicleNeeded: data.vehicleNeeded ?? null,
+      secondaryVehicleId: data.secondaryVehicleId ?? null,
+      secondaryVehicleMakeAndModel: null,
+      secondaryVehicleRegistrationNumber: null,
+      secondaryVehicleNeeded: data.secondaryVehicleNeeded ?? null,
       transmission: null,
       fuelType: null,
       automatic: data.automatic ?? false,
@@ -120,7 +125,9 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     });
 
     if (options.vehicleId) {
-      baseItems = baseItems.filter((r) => r.vehicleId === options.vehicleId);
+      baseItems = baseItems.filter(
+        (r) => r.vehicleId === options.vehicleId || r.secondaryVehicleId === options.vehicleId,
+      );
     }
     if (options.date) {
       baseItems = baseItems.filter((r) => r.scheduledAt && formatLocalDate(r.scheduledAt) === options.date);
@@ -186,7 +193,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
   ): Promise<CompanyTripRequestEntity | null> {
     const match = Array.from(this.store.values()).find((request) =>
       request.companyId === companyId &&
-      request.vehicleId === vehicleId &&
+      (request.vehicleId === vehicleId || request.secondaryVehicleId === vehicleId) &&
       request.scheduledAt?.getTime() === scheduledAt.getTime() &&
       [OrderStatus.RECEIVED, OrderStatus.ACCEPTED, OrderStatus.DRIVER_ASSIGNED, OrderStatus.ONGOING].includes(request.status) &&
       request.id !== excludeId
@@ -209,6 +216,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       ...existing,
       ...(data.status !== undefined && { status: data.status }),
       ...(data.tripType !== undefined && { tripType: data.tripType }),
+      ...(data.category !== undefined && { category: data.category }),
       ...(data.pickupAddress !== undefined && { pickupAddress: data.pickupAddress }),
       ...(data.pickupLatitude !== undefined && { pickupLatitude: data.pickupLatitude }),
       ...(data.pickupLongitude !== undefined && { pickupLongitude: data.pickupLongitude }),
@@ -218,6 +226,10 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       ...(data.scheduledAt !== undefined && { scheduledAt: data.scheduledAt }),
       ...(data.vehicleId !== undefined && { vehicleId: data.vehicleId }),
       ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
+      ...(data.secondaryVehicleId !== undefined && { secondaryVehicleId: data.secondaryVehicleId }),
+      ...(data.secondaryVehicleNeeded !== undefined && {
+        secondaryVehicleNeeded: data.secondaryVehicleNeeded,
+      }),
       ...(data.automatic !== undefined && { automatic: data.automatic }),
       ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
       ...(data.contactName !== undefined && { contactName: data.contactName }),

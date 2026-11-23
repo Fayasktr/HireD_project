@@ -247,7 +247,14 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     };
 
     if (options.vehicleId) {
-      statusCountsWhere.vehicleRequirement = { is: { vehicleId: options.vehicleId } };
+      statusCountsWhere.vehicleRequirement = {
+        is: {
+          OR: [
+            { vehicleId: options.vehicleId },
+            { secondaryVehicleId: options.vehicleId },
+          ],
+        },
+      };
     }
     if (options.date) {
       const { start, end } = getLocalDateRange(options.date);
@@ -324,7 +331,11 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const record = await this.prisma.order.findFirst({
       where: {
         companyId,
-        vehicleRequirement: { is: { vehicleId } },
+        vehicleRequirement: {
+          is: {
+            OR: [{ vehicleId }, { secondaryVehicleId: vehicleId }],
+          },
+        },
         route: { is: { scheduledAt } },
         status: {
           in: [

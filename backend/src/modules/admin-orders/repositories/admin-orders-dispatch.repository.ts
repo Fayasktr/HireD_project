@@ -98,6 +98,19 @@ export async function atomicDispatchOrder(
         ? `${flat.pickupAddress.slice(0, 30)} → ${flat.dropAddress.slice(0, 30)}`
         : 'Freight Haul');
 
+    const primaryVehicleLabel = flat.vehicleNeeded ?? '';
+    const secondaryVehicleLabel = flat.secondaryVehicleNeeded ?? null;
+    const primaryRegistration = flat.vehicle?.registrationNumber ?? null;
+    const secondaryRegistration = flat.secondaryVehicle?.registrationNumber ?? null;
+    const parentVehicleNeeded =
+      order.category === 'VEHICLE_CHANGE'
+        ? formatCombinedVehicleLabel(
+            primaryVehicleLabel,
+            secondaryVehicleLabel ?? primaryVehicleLabel,
+          )
+        : primaryVehicleLabel;
+    const leg2Otp = String(crypto.randomInt(100000, 1000000));
+
     const createdTrip = await tx.trip.create({
       data: {
         code: tripCode,
@@ -121,7 +134,7 @@ export async function atomicDispatchOrder(
             pickupAddress: flat.pickupAddress ?? '',
             dropAddress: flat.dropAddress ?? '',
             routeShortLabel,
-            vehicleNeeded: flat.vehicleNeeded ?? '',
+            vehicleNeeded: parentVehicleNeeded,
             distanceKm: flat.distanceKm ?? 0,
             etaMinutes: flat.etaMinutes ?? 0,
           },
@@ -143,12 +156,14 @@ export async function atomicDispatchOrder(
       },
     });
 
+    let createdLegs: VehicleChangeLegResult[] = [];
     if (order.category === 'VEHICLE_CHANGE') {
-      await createVehicleChangeChildLegs(tx, {
+      createdLegs = await createVehicleChangeChildLegs(tx, {
         parentId: createdTrip.id,
         parentCode: createdTrip.code,
         driverId: input.driverId,
         entityType: order.entityType,
+        otpRequired: order.otpRequired,
         scheduledAt: input.scheduledAt,
         company: companyLabel,
         notes: order.notes,
@@ -160,11 +175,14 @@ export async function atomicDispatchOrder(
         destinationLongitude: flat.dropLongitude ?? 0,
         pickupAddress: flat.pickupAddress ?? '',
         dropAddress: flat.dropAddress ?? '',
-        vehicleNeeded: flat.vehicleNeeded ?? '',
+        primaryVehicleNeeded: primaryVehicleLabel,
+        secondaryVehicleNeeded: secondaryVehicleLabel,
+        primaryRegistration,
+        secondaryRegistration,
         distanceKm: flat.distanceKm ?? 0,
         etaMinutes: flat.etaMinutes ?? 0,
         leg1Otp: input.deliveryOtp,
-        leg2Otp: String(crypto.randomInt(100000, 1000000)),
+        leg2Otp,
       });
     }
 
@@ -221,6 +239,19 @@ export async function atomicDispatchOrder(
         vehicleNumber: input.vehicleNumber,
         scheduledAt: createdTrip.scheduledAt.toISOString(),
         dropOtp: input.deliveryOtp,
+        ...(createdLegs.length > 0
+          ? {
+              legs: createdLegs.map((leg) => ({
+                id: leg.id,
+                code: leg.code,
+                legIndex: leg.legIndex,
+                vehicleNeeded: leg.vehicleNeeded,
+                pickupAddress: leg.pickupAddress,
+                dropAddress: leg.dropAddress,
+                otp: leg.otp,
+              })),
+            }
+          : {}),
       },
     };
   });
@@ -258,147 +289,177 @@ export async function createDirectTrip(
       ? `${dto.pickupAddress.slice(0, 30)} → ${dto.dropAddress.slice(0, 30)}`
       : 'Direct Haul';
 
-  const vehicleNeeded = dto.vehicleName || dto.vehicleType || 'Car';
+  const primaryVehicleNeeded = dto.vehicleName || dto.vehicleType || 'Car';
+  const secondaryVehicleNeeded =
+    dto.secondaryVehicleName || dto.secondaryVehicleType || null;
   const vehicleNumber = dto.vehicleNumber || driver.vehicleNumber || null;
   const notes = dto.billingReference ? `Billing: ${dto.billingReference}` : null;
   const entityType = dto.entityType ?? 'B2B';
   const category = dto.category ?? 'DELIVERY';
+  const otpRequired = dto.otpRequired ?? true;
+  const leg2Otp = String(crypto.randomInt(100000, 1000000));
+  const parentVehicleNeeded =
+    category === 'VEHICLE_CHANGE'
+      ? formatCombinedVehicleLabel(primaryVehicleNeeded, secondaryVehicleNeeded ?? primaryVehicleNeeded)
+      : primaryVehicleNeeded;
 
-  const createdTrip = await prisma.trip.create({
-    data: {
-      code: tripCode,
-      driverId: dto.driverId,
-      status: TripStatus.ASSIGNED,
-      entityType,
-      category,
-      b2cType: dto.b2cType ?? null,
-      otpRequired: dto.otpRequired ?? true,
-      customChecklistConfig: dto.customChecklistConfig
-        ? (dto.customChecklistConfig as unknown as Prisma.InputJsonValue)
-        : Prisma.DbNull,
-      scheduledAt,
-      isBackdated: dto.isBackdated ?? false,
-      manualEvidence: dto.manualEvidence ?? false,
-      creatorAdminId: dto.creatorAdminId ?? null,
-      company: dto.clientName,
-      notes,
+  return prisma.$transaction(async (tx) => {
+    const createdTrip = await tx.trip.create({
+      data: {
+        code: tripCode,
+        driverId: dto.driverId,
+        status: TripStatus.ASSIGNED,
+        entityType,
+        category,
+        b2cType: dto.b2cType ?? null,
+        otpRequired,
+        customChecklistConfig: dto.customChecklistConfig
+          ? (dto.customChecklistConfig as unknown as Prisma.InputJsonValue)
+          : Prisma.DbNull,
+        scheduledAt,
+        isBackdated: dto.isBackdated ?? false,
+        manualEvidence: dto.manualEvidence ?? false,
+        creatorAdminId: dto.creatorAdminId ?? null,
+        company: dto.clientName,
+        notes,
+        route: {
+          create: {
+            pickupLatitude: dto.pickupLatitude,
+            pickupLongitude: dto.pickupLongitude,
+            destinationLatitude: dto.dropLatitude,
+            destinationLongitude: dto.dropLongitude,
+            pickupAddress: dto.pickupAddress,
+            dropAddress: dto.dropAddress,
+            routeShortLabel,
+            vehicleNeeded: parentVehicleNeeded,
+            distanceKm,
+            etaMinutes,
+          },
+        },
+        contact: {
+          create: {
+            contactName: dto.contactPersonName,
+            contactPhone: dto.contactPersonPhone,
+            contactCompanyLabel: dto.clientName,
+          },
+        },
+        execution: {
+          create: {
+            dropOtp,
+            yardReceiverOtp: category === 'RETURN' ? dropOtp : null,
+            b2cLinkOtp: entityType === 'B2C' ? dropOtp : null,
+          },
+        },
+        commercial: {
+          create: {
+            tripAmount,
+            driverSplitPercent,
+            companySplitPercent,
+            companyShareAmount,
+            walletCreditAmount: driverShareAmount,
+            payoutStatus: TripPayoutStatus.NONE,
+          },
+        },
+      },
+    });
+
+    let createdLegs: VehicleChangeLegResult[] = [];
+    if (category === 'VEHICLE_CHANGE') {
+      createdLegs = await createVehicleChangeChildLegs(tx, {
+        parentId: createdTrip.id,
+        parentCode: createdTrip.code,
+        driverId: dto.driverId,
+        entityType,
+        otpRequired,
+        scheduledAt,
+        company: dto.clientName,
+        notes,
+        contactName: dto.contactPersonName,
+        contactPhone: dto.contactPersonPhone,
+        pickupLatitude: dto.pickupLatitude,
+        pickupLongitude: dto.pickupLongitude,
+        destinationLatitude: dto.dropLatitude,
+        destinationLongitude: dto.dropLongitude,
+        pickupAddress: dto.pickupAddress,
+        dropAddress: dto.dropAddress,
+        primaryVehicleNeeded,
+        secondaryVehicleNeeded,
+        primaryRegistration: dto.vehicleNumber ?? null,
+        secondaryRegistration: dto.secondaryVehicleNumber ?? null,
+        distanceKm,
+        etaMinutes,
+        leg1Otp: dropOtp,
+        leg2Otp,
+      });
+    }
+
+    return {
+      id: createdTrip.id,
+      code: createdTrip.code,
+      status: 'ASSIGNED' as const,
+      orderId: null,
+      orderCode: null,
+      isBackdated: createdTrip.isBackdated,
+      backdatedStatus: createdTrip.isBackdated
+        ? (createdTrip.backdatedApprovedById ? 'APPROVED' as const : 'PENDING' as const)
+        : undefined,
+      company: {
+        id: dto.companyId ?? null,
+        name: dto.clientName,
+        contactPerson: dto.contactPersonName,
+        contactPhone: dto.contactPersonPhone,
+      },
+      driver: {
+        id: driver.id,
+        name: driver.fullName,
+        phone: driver.phone,
+      },
+      vehicle: {
+        model: dto.vehicleName ?? null,
+        registrationNumber: vehicleNumber,
+        transmission: dto.transmission ?? null,
+        vehicleNeeded: parentVehicleNeeded,
+      },
       route: {
-        create: {
-          pickupLatitude: dto.pickupLatitude,
-          pickupLongitude: dto.pickupLongitude,
-          destinationLatitude: dto.dropLatitude,
-          destinationLongitude: dto.dropLongitude,
-          pickupAddress: dto.pickupAddress,
-          dropAddress: dto.dropAddress,
-          routeShortLabel,
-          vehicleNeeded,
-          distanceKm,
-          etaMinutes,
-        },
+        pickupAddress: dto.pickupAddress,
+        dropAddress: dto.dropAddress,
+        pickupCoordinates: { latitude: dto.pickupLatitude, longitude: dto.pickupLongitude },
+        destinationCoordinates: { latitude: dto.dropLatitude, longitude: dto.dropLongitude },
+        distanceKm,
+        etaMinutes,
       },
-      contact: {
-        create: {
-          contactName: dto.contactPersonName,
-          contactPhone: dto.contactPersonPhone,
-          contactCompanyLabel: dto.clientName,
-        },
-      },
-      execution: {
-        create: {
-          dropOtp,
-          yardReceiverOtp: category === 'RETURN' ? dropOtp : null,
-          b2cLinkOtp: entityType === 'B2C' ? dropOtp : null,
-        },
+      timing: {
+        scheduledAt: scheduledAt.toISOString(),
+        startedAt: null,
+        completedAt: null,
       },
       commercial: {
-        create: {
-          tripAmount,
-          driverSplitPercent,
-          companySplitPercent,
-          companyShareAmount,
-          walletCreditAmount: driverShareAmount,
-          payoutStatus: TripPayoutStatus.NONE,
-        },
+        tripAmount,
+        driverSplitPercent,
+        companySplitPercent,
+        driverShareAmount,
+        companyShareAmount,
       },
-    },
-  });
-
-  if (category === 'VEHICLE_CHANGE') {
-    await createVehicleChangeChildLegs(prisma, {
-      parentId: createdTrip.id,
-      parentCode: createdTrip.code,
-      driverId: dto.driverId,
-      entityType,
-      scheduledAt,
-      company: dto.clientName,
+      dropOtp,
+      billingReference: dto.billingReference ?? null,
       notes,
-      contactName: dto.contactPersonName,
-      contactPhone: dto.contactPersonPhone,
-      pickupLatitude: dto.pickupLatitude,
-      pickupLongitude: dto.pickupLongitude,
-      destinationLatitude: dto.dropLatitude,
-      destinationLongitude: dto.dropLongitude,
-      pickupAddress: dto.pickupAddress,
-      dropAddress: dto.dropAddress,
-      vehicleNeeded,
-      distanceKm,
-      etaMinutes,
-      leg1Otp: dropOtp,
-      leg2Otp: String(crypto.randomInt(100000, 1000000)),
-    });
-  }
-
-  return {
-    id: createdTrip.id,
-    code: createdTrip.code,
-    status: 'ASSIGNED',
-    orderId: null,
-    orderCode: null,
-    isBackdated: createdTrip.isBackdated,
-    backdatedStatus: createdTrip.isBackdated ? (createdTrip.backdatedApprovedById ? 'APPROVED' : 'PENDING') : undefined,
-    company: {
-      id: dto.companyId ?? null,
-      name: dto.clientName,
-      contactPerson: dto.contactPersonName,
-      contactPhone: dto.contactPersonPhone,
-    },
-    driver: {
-      id: driver.id,
-      name: driver.fullName,
-      phone: driver.phone,
-    },
-    vehicle: {
-      model: dto.vehicleName ?? null,
-      registrationNumber: vehicleNumber,
-      transmission: dto.transmission ?? null,
-      vehicleNeeded,
-    },
-    route: {
-      pickupAddress: dto.pickupAddress,
-      dropAddress: dto.dropAddress,
-      pickupCoordinates: { latitude: dto.pickupLatitude, longitude: dto.pickupLongitude },
-      destinationCoordinates: { latitude: dto.dropLatitude, longitude: dto.dropLongitude },
-      distanceKm,
-      etaMinutes,
-    },
-    timing: {
-      scheduledAt: scheduledAt.toISOString(),
-      startedAt: null,
-      completedAt: null,
-    },
-    commercial: {
-      tripAmount,
-      driverSplitPercent,
-      companySplitPercent,
-      driverShareAmount,
-      companyShareAmount,
-    },
-    dropOtp,
-    billingReference: dto.billingReference ?? null,
-    notes,
-    createdAt: createdTrip.createdAt.toISOString(),
-    updatedAt: createdTrip.updatedAt.toISOString(),
-  };
+      ...(createdLegs.length > 0
+        ? {
+            legs: createdLegs.map((leg) => ({
+              id: leg.id,
+              code: leg.code,
+              legIndex: leg.legIndex,
+              vehicleNeeded: leg.vehicleNeeded,
+              pickupAddress: leg.pickupAddress,
+              dropAddress: leg.dropAddress,
+              otp: leg.otp,
+            })),
+          }
+        : {}),
+      createdAt: createdTrip.createdAt.toISOString(),
+      updatedAt: createdTrip.updatedAt.toISOString(),
+    };
+  });
 }
 
 export async function findTripById(prisma: PrismaClient, tripId: string): Promise<AdminTripEntity | null> {
@@ -495,6 +556,7 @@ interface VehicleChangeLegsInput {
   parentCode: string;
   driverId: string;
   entityType: 'B2B' | 'B2C';
+  otpRequired: boolean;
   scheduledAt: Date;
   company: string;
   notes: string | null;
@@ -506,21 +568,73 @@ interface VehicleChangeLegsInput {
   destinationLongitude: number;
   pickupAddress: string;
   dropAddress: string;
-  vehicleNeeded: string;
+  primaryVehicleNeeded: string;
+  secondaryVehicleNeeded?: string | null;
+  primaryRegistration?: string | null;
+  secondaryRegistration?: string | null;
   distanceKm: number;
   etaMinutes: number;
   leg1Otp: string;
   leg2Otp: string;
 }
 
+interface VehicleChangeLegResult {
+  id: string;
+  code: string;
+  legIndex: number;
+  vehicleNeeded: string;
+  pickupAddress: string;
+  dropAddress: string;
+  otp: string;
+}
+
+function formatLegVehicleLabel(
+  base: string,
+  registration: string | null | undefined,
+  fallbackIndex: 1 | 2,
+  useLegacyFallback: boolean,
+): string {
+  const trimmedBase = (base || 'Vehicle').trim() || 'Vehicle';
+  if (registration?.trim()) {
+    return `${trimmedBase} · ${registration.trim()}`.slice(0, 100);
+  }
+  if (useLegacyFallback) {
+    return `${trimmedBase} (Vehicle ${fallbackIndex})`.slice(0, 100);
+  }
+  return trimmedBase.slice(0, 100);
+}
+
+function formatCombinedVehicleLabel(primary: string, secondary: string): string {
+  const left = (primary || 'Vehicle').trim() || 'Vehicle';
+  const right = (secondary || 'Vehicle').trim() || 'Vehicle';
+  return `${left} ⇄ ${right}`.slice(0, 100);
+}
+
 /** Creates Leg 1 (outbound) + Leg 2 (return) under a Vehicle Change parent. */
-async function createVehicleChangeChildLegs(tx: TxClient, input: VehicleChangeLegsInput): Promise<void> {
+async function createVehicleChangeChildLegs(
+  tx: TxClient,
+  input: VehicleChangeLegsInput,
+): Promise<VehicleChangeLegResult[]> {
   const halfDistance = Number((input.distanceKm / 2).toFixed(2));
   const halfEta = Math.max(1, Math.round(input.etaMinutes / 2));
 
+  const legacySecondaryMissing = !input.secondaryVehicleNeeded?.trim();
+  const leg1VehicleNeeded = formatLegVehicleLabel(
+    input.primaryVehicleNeeded,
+    input.primaryRegistration,
+    1,
+    legacySecondaryMissing,
+  );
+  const leg2VehicleNeeded = formatLegVehicleLabel(
+    input.secondaryVehicleNeeded ?? input.primaryVehicleNeeded,
+    input.secondaryRegistration,
+    2,
+    legacySecondaryMissing,
+  );
+
   const legs = [
     {
-      legIndex: 1,
+      legIndex: 1 as const,
       code: `${input.parentCode}-L1`,
       otp: input.leg1Otp,
       pickupLatitude: input.pickupLatitude,
@@ -530,10 +644,10 @@ async function createVehicleChangeChildLegs(tx: TxClient, input: VehicleChangeLe
       pickupAddress: input.pickupAddress,
       dropAddress: input.dropAddress,
       routeShortLabel: `${input.pickupAddress.slice(0, 24)} → ${input.dropAddress.slice(0, 24)} (V1)`,
-      vehicleNeeded: `${input.vehicleNeeded} (Vehicle 1)`.slice(0, 100),
+      vehicleNeeded: leg1VehicleNeeded,
     },
     {
-      legIndex: 2,
+      legIndex: 2 as const,
       code: `${input.parentCode}-L2`,
       otp: input.leg2Otp,
       pickupLatitude: input.destinationLatitude,
@@ -543,12 +657,13 @@ async function createVehicleChangeChildLegs(tx: TxClient, input: VehicleChangeLe
       pickupAddress: input.dropAddress,
       dropAddress: input.pickupAddress,
       routeShortLabel: `${input.dropAddress.slice(0, 24)} → ${input.pickupAddress.slice(0, 24)} (V2)`,
-      vehicleNeeded: `${input.vehicleNeeded} (Vehicle 2)`.slice(0, 100),
+      vehicleNeeded: leg2VehicleNeeded,
     },
   ];
 
+  const created: VehicleChangeLegResult[] = [];
   for (const leg of legs) {
-    await tx.trip.create({
+    const createdLeg = await tx.trip.create({
       data: {
         code: leg.code,
         orderId: null,
@@ -556,7 +671,7 @@ async function createVehicleChangeChildLegs(tx: TxClient, input: VehicleChangeLe
         status: TripStatus.ASSIGNED,
         entityType: input.entityType,
         category: 'VEHICLE_CHANGE',
-        otpRequired: true,
+        otpRequired: input.otpRequired,
         parentTripId: input.parentId,
         legIndex: leg.legIndex,
         scheduledAt: input.scheduledAt,
@@ -590,5 +705,15 @@ async function createVehicleChangeChildLegs(tx: TxClient, input: VehicleChangeLe
         },
       },
     });
+    created.push({
+      id: createdLeg.id,
+      code: createdLeg.code,
+      legIndex: leg.legIndex,
+      vehicleNeeded: leg.vehicleNeeded,
+      pickupAddress: leg.pickupAddress,
+      dropAddress: leg.dropAddress,
+      otp: leg.otp,
+    });
   }
+  return created;
 }

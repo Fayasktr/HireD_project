@@ -181,6 +181,36 @@ describe('Company Trip Request Validation Tests', () => {
     const result = createCompanyTripRequestSchema.safeParse(payload);
     expect(result.success).toBe(false);
   });
+
+  it('requires both vehicles for VEHICLE_CHANGE create', () => {
+    const result = createCompanyTripRequestSchema.safeParse({
+      ...validPayload,
+      category: 'VEHICLE_CHANGE',
+      vehicleId: 'd64a3888-87db-4b38-983c-ec4cca6f5461',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects secondaryVehicleId when category is DELIVERY', () => {
+    const result = createCompanyTripRequestSchema.safeParse({
+      ...validPayload,
+      category: 'DELIVERY',
+      vehicleId: 'd64a3888-87db-4b38-983c-ec4cca6f5461',
+      secondaryVehicleId: 'd64a3888-87db-4b38-983c-ec4cca6f5462',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('accepts VEHICLE_CHANGE with distinct primary and secondary vehicles', () => {
+    const { vehicleType, automatic, isElectric, ...payload } = validPayload;
+    const result = createCompanyTripRequestSchema.safeParse({
+      ...payload,
+      category: 'VEHICLE_CHANGE',
+      vehicleId: 'd64a3888-87db-4b38-983c-ec4cca6f5461',
+      secondaryVehicleId: 'd64a3888-87db-4b38-983c-ec4cca6f5462',
+    });
+    expect(result.success).toBe(true);
+  });
 });
 
 describe('Company Trip Request Draft Validation Tests', () => {
@@ -218,4 +248,5 @@ describe('Company Trip Request Draft Validation Tests', () => {
     });
     expect(result.success).toBe(false);
   });
+
 });

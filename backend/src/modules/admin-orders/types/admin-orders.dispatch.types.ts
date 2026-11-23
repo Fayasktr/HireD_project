@@ -23,6 +23,16 @@ export interface DispatchAdminOrderDto {
   opsOverrideConfirm?: boolean;
 }
 
+export interface DispatchedTripLegDto {
+  id: string;
+  code: string;
+  legIndex: number;
+  vehicleNeeded: string;
+  pickupAddress: string;
+  dropAddress: string;
+  otp?: string;
+}
+
 export interface DispatchedTripDetailsDto {
   id: string;
   code: string;
@@ -33,6 +43,7 @@ export interface DispatchedTripDetailsDto {
   vehicleNumber: string;
   scheduledAt: string;
   dropOtp: string;
+  legs?: DispatchedTripLegDto[];
 }
 
 export interface DispatchOrderResponseDto {
@@ -152,6 +163,9 @@ export interface CreateDirectTripDto {
   vehicleType?: string;
   vehicleName?: string | null;
   vehicleNumber?: string | null;
+  secondaryVehicleType?: string | null;
+  secondaryVehicleName?: string | null;
+  secondaryVehicleNumber?: string | null;
   transmission?: string | null;
   tripAmount: number;
   driverSplitPercent: number;
@@ -217,6 +231,7 @@ export interface DirectTripResponseDto {
   billingReference: string | null;
   notes: string | null;
   availabilityWarning?: AvailabilityWarningDto;
+  legs?: DispatchedTripLegDto[];
   createdAt: string;
   updatedAt: string;
 }

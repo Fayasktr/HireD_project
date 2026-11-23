@@ -18,9 +18,18 @@ export type NestedOrderChildren = {
   vehicleRequirement?: {
     vehicleId?: string | null;
     vehicleNeeded?: string | null;
+    secondaryVehicleId?: string | null;
+    secondaryVehicleNeeded?: string | null;
     automatic?: boolean;
     isElectric?: boolean;
     vehicle?: {
+      id?: string;
+      vehicleType?: string;
+      fuelType?: string;
+      registrationNumber?: string;
+      makeAndModel?: string;
+    } | null;
+    secondaryVehicle?: {
       id?: string;
       vehicleType?: string;
       fuelType?: string;
@@ -146,6 +155,8 @@ export function flattenOrderChildren(record: NestedOrderChildren) {
     etaMinutes: route?.etaMinutes ?? null,
     vehicleId: vr?.vehicleId ?? null,
     vehicleNeeded: vr?.vehicleNeeded ?? null,
+    secondaryVehicleId: vr?.secondaryVehicleId ?? null,
+    secondaryVehicleNeeded: vr?.secondaryVehicleNeeded ?? null,
     automatic: vr?.automatic ?? false,
     isElectric: vr?.isElectric ?? false,
     vehicle: vr?.vehicle
@@ -155,6 +166,15 @@ export function flattenOrderChildren(record: NestedOrderChildren) {
           fuelType: vr.vehicle.fuelType,
           registrationNumber: vr.vehicle.registrationNumber,
           makeAndModel: vr.vehicle.makeAndModel,
+        }
+      : null,
+    secondaryVehicle: vr?.secondaryVehicle
+      ? {
+          id: vr.secondaryVehicle.id,
+          vehicleType: vr.secondaryVehicle.vehicleType,
+          fuelType: vr.secondaryVehicle.fuelType,
+          registrationNumber: vr.secondaryVehicle.registrationNumber,
+          makeAndModel: vr.secondaryVehicle.makeAndModel,
         }
       : null,
     contactName: contact?.contactName ?? null,
@@ -250,19 +270,20 @@ export function parsePayrollFreezeFromNotes(notes: string | null | undefined) {
   };
 }
 
+const orderVehicleSelect = {
+  id: true,
+  vehicleType: true,
+  fuelType: true,
+  registrationNumber: true,
+  makeAndModel: true,
+} as const;
+
 export const orderChildrenInclude = {
   route: true,
   vehicleRequirement: {
     include: {
-      vehicle: {
-        select: {
-          id: true,
-          vehicleType: true,
-          fuelType: true,
-          registrationNumber: true,
-          makeAndModel: true,
-        },
-      },
+      vehicle: { select: orderVehicleSelect },
+      secondaryVehicle: { select: orderVehicleSelect },
     },
   },
   contact: true,

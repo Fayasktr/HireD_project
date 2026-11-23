@@ -48,10 +48,15 @@ export interface CompanyTripRequestProps {
   dropLatitude: number | null;
   dropLongitude: number | null;
   scheduledAt: Date | null;
+  category: 'DELIVERY' | 'VEHICLE_CHANGE' | 'RETURN' | 'OTHER_WORKS';
   vehicleId: string | null;
   vehicleMakeAndModel: string | null;
   vehicleRegistrationNumber: string | null;
   vehicleNeeded: string | null;
+  secondaryVehicleId: string | null;
+  secondaryVehicleMakeAndModel: string | null;
+  secondaryVehicleRegistrationNumber: string | null;
+  secondaryVehicleNeeded: string | null;
   transmission: string | null;
   fuelType: string | null;
   automatic: boolean;
@@ -104,10 +109,17 @@ export class CompanyTripRequestEntity {
   public get dropLatitude(): number | null { return this.props.dropLatitude; }
   public get dropLongitude(): number | null { return this.props.dropLongitude; }
   public get scheduledAt(): Date | null { return this.props.scheduledAt; }
+  public get category(): CompanyTripRequestProps['category'] { return this.props.category; }
   public get vehicleId(): string | null { return this.props.vehicleId; }
   public get vehicleMakeAndModel(): string | null { return this.props.vehicleMakeAndModel; }
   public get vehicleRegistrationNumber(): string | null { return this.props.vehicleRegistrationNumber; }
   public get vehicleNeeded(): string | null { return this.props.vehicleNeeded; }
+  public get secondaryVehicleId(): string | null { return this.props.secondaryVehicleId; }
+  public get secondaryVehicleMakeAndModel(): string | null { return this.props.secondaryVehicleMakeAndModel; }
+  public get secondaryVehicleRegistrationNumber(): string | null {
+    return this.props.secondaryVehicleRegistrationNumber;
+  }
+  public get secondaryVehicleNeeded(): string | null { return this.props.secondaryVehicleNeeded; }
   public get transmission(): string | null { return this.props.transmission; }
   public get fuelType(): string | null { return this.props.fuelType; }
   public get automatic(): boolean { return this.props.automatic; }
@@ -143,9 +155,18 @@ export class CompanyTripRequestEntity {
       dropLatitude: this.props.dropLatitude,
       dropLongitude: this.props.dropLongitude,
       scheduledAt: this.props.scheduledAt ? this.props.scheduledAt.toISOString() : null,
+      category: this.props.category,
       vehicleId: this.props.vehicleId,
       vehicleMakeAndModel: this.props.vehicleMakeAndModel,
       vehicleType: this.props.vehicleNeeded,
+      secondaryVehicleId: this.props.secondaryVehicleId,
+      secondaryVehicle: this.props.secondaryVehicleId
+        ? {
+            id: this.props.secondaryVehicleId,
+            model: this.props.secondaryVehicleMakeAndModel,
+            registrationNumber: this.props.secondaryVehicleRegistrationNumber,
+          }
+        : null,
       transmission: this.props.transmission,
       fuelType: this.props.fuelType,
       contactName: this.props.contactName,
@@ -180,6 +201,8 @@ export interface CreateCompanyTripRequestDto {
   date: string;
   time: string;
   vehicleId?: string;
+  secondaryVehicleId?: string;
+  category?: 'DELIVERY' | 'VEHICLE_CHANGE';
   note?: string;
   notes?: string;
   vehicleType: string;
@@ -201,6 +224,8 @@ export interface SaveCompanyTripRequestDraftDto {
   date?: string;
   time?: string;
   vehicleId?: string;
+  secondaryVehicleId?: string | null;
+  category?: 'DELIVERY' | 'VEHICLE_CHANGE' | null;
   note?: string;
   notes?: string;
   vehicleType?: string;
@@ -217,6 +242,7 @@ export interface CreateOrderRepoInput {
   status: OrderStatus;
   source: OrderSource;
   tripType: string;
+  category?: 'DELIVERY' | 'VEHICLE_CHANGE' | 'RETURN' | 'OTHER_WORKS';
   pickupAddress?: string | null;
   pickupLatitude?: number | null;
   pickupLongitude?: number | null;
@@ -226,6 +252,8 @@ export interface CreateOrderRepoInput {
   scheduledAt?: Date | null;
   vehicleId?: string | null;
   vehicleNeeded?: string | null;
+  secondaryVehicleId?: string | null;
+  secondaryVehicleNeeded?: string | null;
   automatic?: boolean;
   isElectric?: boolean;
   contactName?: string | null;
@@ -258,6 +286,8 @@ export interface UpdateCompanyTripRequestDto {
   date?: string;
   time?: string;
   vehicleId?: string;
+  secondaryVehicleId?: string;
+  category?: 'DELIVERY' | 'VEHICLE_CHANGE';
   note?: string;
   notes?: string;
   vehicleType?: string;

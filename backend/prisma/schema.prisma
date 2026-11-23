@@ -853,16 +853,20 @@ model OrderRoute {
 }
 
 model OrderVehicleRequirement {
-  orderId       String  @id @map("order_id") @db.Uuid
-  vehicleId     String? @map("vehicle_id") @db.Uuid
-  vehicleNeeded String? @map("vehicle_needed") @db.VarChar(100)
-  automatic     Boolean @default(false)
-  isElectric    Boolean @default(false) @map("is_electric")
+  orderId                String  @id @map("order_id") @db.Uuid
+  vehicleId              String? @map("vehicle_id") @db.Uuid
+  vehicleNeeded          String? @map("vehicle_needed") @db.VarChar(100)
+  secondaryVehicleId     String? @map("secondary_vehicle_id") @db.Uuid
+  secondaryVehicleNeeded String? @map("secondary_vehicle_needed") @db.VarChar(100)
+  automatic              Boolean @default(false)
+  isElectric             Boolean @default(false) @map("is_electric")
 
-  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  vehicle CompanyVehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  order            Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  vehicle          CompanyVehicle? @relation("OrderPrimaryVehicle", fields: [vehicleId], references: [id], onDelete: SetNull)
+  secondaryVehicle CompanyVehicle? @relation("OrderSecondaryVehicle", fields: [secondaryVehicleId], references: [id], onDelete: SetNull)
 
   @@index([vehicleId])
+  @@index([secondaryVehicleId])
   @@map("order_vehicle_requirements")
 }
 
@@ -1009,8 +1013,9 @@ model CompanyVehicle {
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt          DateTime?           @map("deleted_at") @db.Timestamptz(6)
 
-  company                  Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  orderVehicleRequirements OrderVehicleRequirement[]
+  company                           Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  orderVehicleRequirements          OrderVehicleRequirement[] @relation("OrderPrimaryVehicle")
+  secondaryOrderVehicleRequirements OrderVehicleRequirement[] @relation("OrderSecondaryVehicle")
 
   @@index([companyId])
   @@map("company_vehicles")

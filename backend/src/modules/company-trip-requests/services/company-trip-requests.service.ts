@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import {
+  BadRequestError,
   ERROR_MESSAGES,
   NotFoundError,
   VehicleNotFoundError,
@@ -63,6 +64,39 @@ export class CompanyTripRequestsService {
     return vehicle;
   }
 
+  private async resolveSecondaryVehicle(
+    companyId: string,
+    category: 'DELIVERY' | 'VEHICLE_CHANGE' | undefined,
+    primaryVehicleId: string | null | undefined,
+    secondaryVehicleId: string | null | undefined,
+    scheduledAt?: Date,
+    excludeOrderId?: string,
+  ) {
+    const effectiveCategory = category ?? 'DELIVERY';
+    if (effectiveCategory !== 'VEHICLE_CHANGE') {
+      if (secondaryVehicleId) {
+        throw new BadRequestError('secondaryVehicleId is only allowed when category is VEHICLE_CHANGE.');
+      }
+      return null;
+    }
+    if (!secondaryVehicleId) {
+      throw new BadRequestError('Vehicle Change requires a secondaryVehicleId.');
+    }
+    if (primaryVehicleId && primaryVehicleId === secondaryVehicleId) {
+      throw new BadRequestError('Primary and secondary vehicles must be different.');
+    }
+    const secondary = await this.getCompanyVehicle(companyId, secondaryVehicleId, scheduledAt);
+    if (scheduledAt) {
+      await this.scheduleService.ensureVehicleIsAvailable(
+        companyId,
+        secondary.id,
+        scheduledAt,
+        excludeOrderId,
+      );
+    }
+    return secondary;
+  }
+
   public async createTripRequest(
     companyId: string,
     dto: CreateCompanyTripRequestDto
@@ -74,9 +108,16 @@ export class CompanyTripRequestsService {
     if (vehicle) {
       await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt);
     }
+    const secondaryVehicle = await this.resolveSecondaryVehicle(
+      companyId,
+      dto.category,
+      dto.vehicleId ?? vehicle?.id,
+      dto.secondaryVehicleId,
+      scheduledAt,
+    );
 
     return this.orderCodeService.createWithUniqueCode(
-      buildCreateTripRequestInput(companyId, dto, vehicle, scheduledAt)
+      buildCreateTripRequestInput(companyId, dto, vehicle, scheduledAt, secondaryVehicle)
     );
   }
 
@@ -128,9 +169,23 @@ export class CompanyTripRequestsService {
   ): Promise<CompanyTripRequestEntity> {
     const vehicle = dto.vehicleId ? await this.getCompanyVehicle(companyId, dto.vehicleId) : null;
     const scheduledAt = dto.date ? this.scheduleService.parse(dto.date, dto.time || '00:00') : null;
+    const secondaryVehicle =
+      (dto.category ?? 'DELIVERY') === 'VEHICLE_CHANGE' && dto.secondaryVehicleId
+        ? await this.getCompanyVehicle(companyId, dto.secondaryVehicleId)
+        : null;
+    if ((dto.category ?? 'DELIVERY') !== 'VEHICLE_CHANGE' && dto.secondaryVehicleId) {
+      throw new BadRequestError('secondaryVehicleId is only allowed when category is VEHICLE_CHANGE.');
+    }
+    if (
+      dto.vehicleId &&
+      dto.secondaryVehicleId &&
+      dto.vehicleId === dto.secondaryVehicleId
+    ) {
+      throw new BadRequestError('Primary and secondary vehicles must be different.');
+    }
 
     return this.orderCodeService.createWithUniqueCode(
-      buildCreateDraftInput(companyId, dto, vehicle, scheduledAt)
+      buildCreateDraftInput(companyId, dto, vehicle, scheduledAt, secondaryVehicle)
     );
   }
 
@@ -154,10 +209,31 @@ export class CompanyTripRequestsService {
     const scheduledAt = dto.date
       ? this.scheduleService.parse(dto.date, dto.time || '00:00')
       : existing.scheduledAt;
+    const nextCategory = dto.category ?? (
+      existing.category === 'VEHICLE_CHANGE' || existing.category === 'DELIVERY'
+        ? existing.category
+        : 'DELIVERY'
+    );
+    const clearSecondary = nextCategory !== 'VEHICLE_CHANGE';
+    const secondaryVehicle =
+      !clearSecondary && (dto.secondaryVehicleId || existing.secondaryVehicleId)
+        ? await this.getCompanyVehicle(
+            companyId,
+            dto.secondaryVehicleId ?? existing.secondaryVehicleId!,
+          )
+        : null;
+    if (!clearSecondary && dto.secondaryVehicleId && dto.vehicleId && dto.secondaryVehicleId === dto.vehicleId) {
+      throw new BadRequestError('Primary and secondary vehicles must be different.');
+    }
+    if (clearSecondary && dto.secondaryVehicleId) {
+      throw new BadRequestError('secondaryVehicleId is only allowed when category is VEHICLE_CHANGE.');
+    }
 
     return this.repository.update(
       id,
-      buildTripRequestUpdateInput(dto, vehicle, scheduledAt, existing.scheduledAt)
+      buildTripRequestUpdateInput(dto, vehicle, scheduledAt, existing.scheduledAt, secondaryVehicle, {
+        clearSecondaryVehicle: clearSecondary && Boolean(existing.secondaryVehicleId),
+      })
     );
   }
 
@@ -178,10 +254,18 @@ export class CompanyTripRequestsService {
     if (vehicle) {
       await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt, id);
     }
+    const secondaryVehicle = await this.resolveSecondaryVehicle(
+      companyId,
+      validData.category,
+      validData.vehicleId ?? vehicle?.id,
+      validData.secondaryVehicleId,
+      scheduledAt,
+      id,
+    );
 
     return this.repository.update(
       id,
-      buildSubmitDraftUpdateInput(validData, vehicle, scheduledAt)
+      buildSubmitDraftUpdateInput(validData, vehicle, scheduledAt, secondaryVehicle),
     );
   }
 
@@ -262,9 +346,46 @@ export class CompanyTripRequestsService {
       }
     }
 
+    const nextCategory = dto.category ?? (
+      existing.category === 'VEHICLE_CHANGE' || existing.category === 'DELIVERY'
+        ? existing.category
+        : 'DELIVERY'
+    );
+    if (nextCategory !== 'VEHICLE_CHANGE' && dto.secondaryVehicleId) {
+      throw new BadRequestError('secondaryVehicleId is only allowed when category is VEHICLE_CHANGE.');
+    }
+    const clearSecondary = nextCategory !== 'VEHICLE_CHANGE';
+    const targetSecondaryId = clearSecondary
+      ? null
+      : dto.secondaryVehicleId !== undefined
+        ? dto.secondaryVehicleId
+        : existing.secondaryVehicleId;
+    if (nextCategory === 'VEHICLE_CHANGE') {
+      if (!targetVehicleId || !targetSecondaryId) {
+        throw new BadRequestError('Vehicle Change requires both vehicleId and secondaryVehicleId.');
+      }
+      if (targetVehicleId === targetSecondaryId) {
+        throw new BadRequestError('Primary and secondary vehicles must be different.');
+      }
+    }
+    const secondaryVehicle =
+      !clearSecondary && targetSecondaryId
+        ? await this.getCompanyVehicle(companyId, targetSecondaryId, scheduledAt || undefined)
+        : null;
+    if (secondaryVehicle && scheduledAt) {
+      await this.scheduleService.ensureVehicleIsAvailable(
+        companyId,
+        secondaryVehicle.id,
+        scheduledAt,
+        id,
+      );
+    }
+
     return this.repository.update(
       id,
-      buildTripRequestUpdateInput(dto, vehicle, scheduledAt, existing.scheduledAt)
+      buildTripRequestUpdateInput(dto, vehicle, scheduledAt, existing.scheduledAt, secondaryVehicle, {
+        clearSecondaryVehicle: clearSecondary,
+      })
     );
   }
 

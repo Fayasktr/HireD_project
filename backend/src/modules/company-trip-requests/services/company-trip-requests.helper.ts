@@ -54,14 +54,17 @@ export function buildCreateTripRequestInput(
   companyId: string,
   dto: CreateCompanyTripRequestDto,
   vehicle: ResolvedVehicleLike | null,
-  scheduledAt: Date
+  scheduledAt: Date,
+  secondaryVehicle: ResolvedVehicleLike | null = null,
 ): Omit<CreateOrderRepoInput, 'code'> {
   const { distanceKm, etaMinutes } = resolveTransitMetrics(dto);
+  const category = dto.category ?? 'DELIVERY';
   return {
     companyId,
     status: OrderStatus.RECEIVED,
     source: OrderSource.B2B_PORTAL,
     tripType: normalizeTripType(dto.tripType, 'POINT_TO_POINT')!,
+    category,
     pickupAddress: dto.pickupAddress,
     pickupLatitude: dto.pickupLatitude,
     pickupLongitude: dto.pickupLongitude,
@@ -71,6 +74,9 @@ export function buildCreateTripRequestInput(
     scheduledAt,
     vehicleId: vehicle?.id ?? null,
     vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : dto.vehicleType,
+    secondaryVehicleId: category === 'VEHICLE_CHANGE' ? (secondaryVehicle?.id ?? null) : null,
+    secondaryVehicleNeeded:
+      category === 'VEHICLE_CHANGE' ? deriveVehicleNeeded(secondaryVehicle) : null,
     automatic: vehicle ? vehicle.transmission === 'automatic' : dto.automatic,
     isElectric: vehicle ? vehicle.fuelType === 'electric' : dto.isElectric,
     contactName: dto.contactName ?? null,
@@ -81,18 +87,27 @@ export function buildCreateTripRequestInput(
   };
 }
 
+/** Derive vehicleNeeded / secondaryVehicleNeeded from a resolved company vehicle. */
+export function deriveVehicleNeeded(vehicle: ResolvedVehicleLike | null, fallback?: string | null): string | null {
+  if (vehicle) return vehicle.vehicleType.toLowerCase();
+  return fallback ?? null;
+}
+
 // build order input for new draft trip request
 export function buildCreateDraftInput(
   companyId: string,
   dto: SaveCompanyTripRequestDraftDto,
   vehicle: ResolvedVehicleLike | null,
-  scheduledAt: Date | null
+  scheduledAt: Date | null,
+  secondaryVehicle: ResolvedVehicleLike | null = null,
 ): Omit<CreateOrderRepoInput, 'code'> {
+  const category = dto.category ?? 'DELIVERY';
   return {
     companyId,
     status: OrderStatus.DRAFT,
     source: OrderSource.B2B_PORTAL,
     tripType: normalizeTripType(dto.tripType, 'POINT_TO_POINT')!,
+    category,
     pickupAddress: dto.pickupAddress ?? null,
     pickupLatitude: dto.pickupLatitude ?? null,
     pickupLongitude: dto.pickupLongitude ?? null,
@@ -101,7 +116,10 @@ export function buildCreateDraftInput(
     dropLongitude: dto.dropLongitude ?? null,
     scheduledAt,
     vehicleId: vehicle?.id ?? null,
-    vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : dto.vehicleType ?? null,
+    vehicleNeeded: deriveVehicleNeeded(vehicle, dto.vehicleType ?? null),
+    secondaryVehicleId: category === 'VEHICLE_CHANGE' ? (secondaryVehicle?.id ?? null) : null,
+    secondaryVehicleNeeded:
+      category === 'VEHICLE_CHANGE' ? deriveVehicleNeeded(secondaryVehicle) : null,
     automatic: vehicle ? vehicle.transmission === 'automatic' : dto.automatic ?? false,
     isElectric: vehicle ? vehicle.fuelType === 'electric' : dto.isElectric ?? false,
     contactName: dto.contactName ?? null,
@@ -114,11 +132,14 @@ export function buildCreateDraftInput(
 export function buildSubmitDraftUpdateInput(
   validData: ReturnType<typeof validateDraftSubmissionPayload>,
   vehicle: ResolvedVehicleLike | null,
-  scheduledAt: Date
+  scheduledAt: Date,
+  secondaryVehicle: ResolvedVehicleLike | null = null,
 ): Partial<CreateOrderRepoInput> {
+  const category = validData.category ?? 'DELIVERY';
   return {
     status: OrderStatus.RECEIVED,
     tripType: validData.tripType,
+    category,
     pickupAddress: validData.pickupAddress,
     pickupLatitude: validData.pickupLatitude,
     pickupLongitude: validData.pickupLongitude,
@@ -128,6 +149,9 @@ export function buildSubmitDraftUpdateInput(
     scheduledAt,
     vehicleId: vehicle?.id ?? null,
     vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : validData.vehicleType,
+    secondaryVehicleId: category === 'VEHICLE_CHANGE' ? (secondaryVehicle?.id ?? null) : null,
+    secondaryVehicleNeeded:
+      category === 'VEHICLE_CHANGE' ? deriveVehicleNeeded(secondaryVehicle) : null,
     automatic: vehicle ? vehicle.transmission === 'automatic' : validData.automatic,
     isElectric: vehicle ? vehicle.fuelType === 'electric' : validData.isElectric,
     contactName: validData.contactName ?? null,
@@ -141,13 +165,16 @@ export function buildTripRequestUpdateInput(
   dto: SaveCompanyTripRequestDraftDto | UpdateCompanyTripRequestDto,
   vehicle: ResolvedVehicleLike | null,
   scheduledAt: Date | null,
-  existingScheduledAt: Date | null
+  existingScheduledAt: Date | null,
+  secondaryVehicle: ResolvedVehicleLike | null = null,
+  options: { clearSecondaryVehicle?: boolean } = {},
 ): Partial<CreateOrderRepoInput> {
   const tripType = normalizeTripType(dto.tripType);
   const notes = dto.notes !== undefined ? dto.notes : dto.note !== undefined ? dto.note : undefined;
 
   return {
     ...(tripType !== undefined && { tripType }),
+    ...(dto.category != null && { category: dto.category }),
     ...(dto.pickupAddress !== undefined && { pickupAddress: dto.pickupAddress }),
     ...(dto.pickupLatitude !== undefined && { pickupLatitude: dto.pickupLatitude }),
     ...(dto.pickupLongitude !== undefined && { pickupLongitude: dto.pickupLongitude }),
@@ -156,6 +183,16 @@ export function buildTripRequestUpdateInput(
     ...(dto.dropLongitude !== undefined && { dropLongitude: dto.dropLongitude }),
     ...(scheduledAt !== existingScheduledAt && { scheduledAt }),
     ...(dto.vehicleId !== undefined && { vehicleId: dto.vehicleId }),
+    ...(options.clearSecondaryVehicle
+      ? { secondaryVehicleId: null, secondaryVehicleNeeded: null }
+      : {
+          ...(dto.secondaryVehicleId !== undefined && { secondaryVehicleId: dto.secondaryVehicleId }),
+          ...(secondaryVehicle
+            ? { secondaryVehicleNeeded: deriveVehicleNeeded(secondaryVehicle) }
+            : dto.secondaryVehicleId === null || dto.secondaryVehicleId === undefined
+              ? {}
+              : {}),
+        }),
     ...(vehicle
       ? {
           vehicleNeeded: vehicle.vehicleType.toLowerCase(),
@@ -190,6 +227,12 @@ export function validateDraftSubmissionPayload(
     existingTime = `${hours}:${minutes}`;
   }
 
+  const mergedCategory =
+    payload?.category ??
+    (existing.category === 'VEHICLE_CHANGE' || existing.category === 'DELIVERY'
+      ? existing.category
+      : 'DELIVERY');
+
   const mergedData = {
     tripType: payload?.tripType ?? existing.tripType,
     pickupAddress: payload?.pickupAddress ?? existing.pickupAddress ?? undefined,
@@ -201,6 +244,8 @@ export function validateDraftSubmissionPayload(
     date: payload?.date ?? existingDate,
     time: payload?.time ?? existingTime,
     vehicleId: payload?.vehicleId ?? existing.vehicleId ?? undefined,
+    secondaryVehicleId: payload?.secondaryVehicleId ?? existing.secondaryVehicleId ?? undefined,
+    category: mergedCategory,
     note: payload?.note,
     notes: payload?.notes ?? existing.notes ?? undefined,
     vehicleType: payload?.vehicleType ?? existing.vehicleNeeded ?? undefined,

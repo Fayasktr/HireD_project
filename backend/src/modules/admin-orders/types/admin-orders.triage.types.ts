@@ -192,6 +192,7 @@ export interface AdminOrderDetailDto
   > {
   company: AdminOrderDetailCompanyDto | null;
   vehicle: TriageVehicleSummaryDto | null;
+  secondaryVehicle: TriageVehicleSummaryDto | null;
   trip: AdminOrderDetailTripDto | null;
   cancellationFee: number | null;
   cancellationReason: string | null;
@@ -230,6 +231,7 @@ export interface FindMatchingDriversParams {
 export interface AdminOrderDetailProps extends AdminOrderProps {
   company: AdminOrderDetailCompanyDto | null;
   vehicle?: TriageVehicleSummaryDto | null;
+  secondaryVehicle?: TriageVehicleSummaryDto | null;
   trip: AdminOrderDetailTripDto | null;
   cancellationFee?: number | null;
   cancellationReason?: string | null;
@@ -247,6 +249,9 @@ export class AdminOrderDetailEntity extends AdminOrderEntity {
   public get company(): AdminOrderDetailCompanyDto | null { return this.detailProps.company; }
   public get trip(): AdminOrderDetailTripDto | null { return this.detailProps.trip; }
   public get vehicle(): TriageVehicleSummaryDto | null { return this.detailProps.vehicle ?? null; }
+  public get secondaryVehicle(): TriageVehicleSummaryDto | null {
+    return this.detailProps.secondaryVehicle ?? null;
+  }
   public get cancellationFee(): number | null { return this.detailProps.cancellationFee ?? null; }
   public get cancellationReason(): string | null { return this.detailProps.cancellationReason ?? null; }
   public get cancelledAt(): Date | null { return this.detailProps.cancelledAt ?? null; }
@@ -268,6 +273,7 @@ export class AdminOrderDetailEntity extends AdminOrderEntity {
       ...base,
       company: this.detailProps.company,
       vehicle: this.vehicle,
+      secondaryVehicle: this.secondaryVehicle,
       trip: this.detailProps.trip,
       cancellationFee: this.cancellationFee,
       cancellationReason: this.cancellationReason,

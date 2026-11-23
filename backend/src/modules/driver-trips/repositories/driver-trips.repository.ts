@@ -593,7 +593,8 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           id: true,
           orderId: true,
           commercial: true,
-          driver: { select: { driverType: true, payoutRateConfig: true } },
+          driver: { select: { driverType: true, payoutRateConfig: true, salaryPayoutPercent: true } },
+          execution: { select: { startedAt: true } },
           order: {
             select: {
               fare: { select: { amount: true } },
@@ -609,6 +610,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
                   odometerDistanceKm: true,
                   discrepancyPercent: true,
                   driverExplanation: true,
+                  startedAt: true,
                 },
               },
               commercial: { select: { payoutHoldStatus: true } },
@@ -667,8 +669,9 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           : 'NONE';
 
       const company = parent.order?.company;
-      const snapshotResult = this.payoutSnapshotService.calculateAndSnapshot({
-        driverType: (parent.driver?.driverType ?? 'COMMISSION') as DriverType,
+      const driverType = (parent.driver?.driverType ?? 'COMMISSION') as DriverType;
+      const legacyResult = this.payoutSnapshotService.calculateAndSnapshot({
+        driverType,
         rateConfig: (parent.driver?.payoutRateConfig ?? null) as DriverPayoutRateConfig | null,
         tripAmount: parent.commercial?.tripAmount ?? parent.order?.fare?.amount ?? null,
         driverSplitPercent: parent.commercial?.driverSplitPercent ?? company?.driverSplitPercent ?? null,
@@ -679,6 +682,19 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       });
 
       const isHeld = effectiveHold === 'PENDING_REVIEW';
+      const earliestLegStartedAt = parent.childLegs
+        .map((leg) => leg.execution?.startedAt)
+        .filter((value): value is Date => value instanceof Date)
+        .sort((a, b) => a.getTime() - b.getTime())[0];
+      const snapshotResult = await applyChartPayout(tx, {
+        tripId: parent.id,
+        driverType,
+        salaryPayoutPercent: parent.driver?.salaryPayoutPercent ?? null,
+        startedAt: parent.execution?.startedAt ?? earliestLegStartedAt ?? input.completedAt,
+        distanceKm: totalOdometerKm,
+        isHeld,
+        legacy: legacyResult,
+      });
       const hasPositiveCredit = snapshotResult.walletCreditAmount.greaterThan(0);
       const commercial = {
         tripAmount: snapshotResult.tripAmount,

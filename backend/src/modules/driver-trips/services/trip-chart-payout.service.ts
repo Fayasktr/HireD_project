@@ -55,12 +55,15 @@ export async function applyChartPayout(
           salaryPayoutPercent: ctx.salaryPayoutPercent,
         })
       : null;
-    if (!result) return legacy;
+    if (!chart || !result) return legacy;
 
     chartMeta = {
-      chartId: chart!.id,
-      chartName: chart!.name,
-      chartEffectiveFrom: chart!.effectiveFrom ? chart!.effectiveFrom.toISOString() : null,
+      chartId: chart.id,
+      chartName: chart.name,
+      chartEffectiveFrom:
+        'effectiveFrom' in chart && chart.effectiveFrom instanceof Date
+          ? chart.effectiveFrom.toISOString()
+          : null,
     };
 
     credit = result.calculatedAmount;

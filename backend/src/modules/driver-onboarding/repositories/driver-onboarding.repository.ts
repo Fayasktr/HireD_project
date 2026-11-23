@@ -57,9 +57,8 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
   }
 
   async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<DriverOnboardingRecord> {
-    const data: any = {
-      zone: dto.zone,
-    };
+    const data: any = {};
+    if (dto.zone !== undefined) data.zone = dto.zone;
     if (dto.regionId !== undefined) data.regionId = dto.regionId;
     if (dto.vehicleTypes) data.vehicleTypes = dto.vehicleTypes;
     if (dto.fuelTypes) data.fuelTypes = dto.fuelTypes;
@@ -214,11 +213,18 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
   }
 
   private mapDriver(record: any): DriverOnboardingRecord {
+    const assignedRegionIds = Array.isArray(record.assignedRegions)
+      ? record.assignedRegions.map((item: { regionId: string }) => item.regionId)
+      : [];
+    const regionIds = [...new Set([...(record.regionId ? [record.regionId] : []), ...assignedRegionIds])];
+
     return {
       id: record.id,
       fullName: record.user?.fullName ?? '',
       status: record.status,
       zone: record.zone,
+      regionId: record.regionId ?? null,
+      regionIds,
       vehicleTypes: record.vehicleTypes ?? [],
       fuelTypes: record.fuelTypes ?? [],
       gearTypes: record.gearTypes ?? [],
@@ -233,6 +239,12 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
       id: true,
       status: true,
       zone: true,
+      regionId: true,
+      assignedRegions: {
+        select: {
+          regionId: true,
+        },
+      },
       vehicleTypes: true,
       fuelTypes: true,
       gearTypes: true,

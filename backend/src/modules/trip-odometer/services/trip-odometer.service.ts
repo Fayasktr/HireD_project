@@ -4,7 +4,8 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
-} from '../../../shared/errors/app.error.js';
+} from '@shared/errors/app.error.js';
+import { clampDiscrepancyPercent } from '@shared/routing/route-tolerance.util.js';
 import { ITripOdometerRepository } from '../repositories/trip-odometer.repository.js';
 import {
   DiscrepancyQueryDto,
@@ -131,7 +132,7 @@ export class TripOdometerService implements ITripOdometerService {
 
     if (dto.gpsDistanceKm !== undefined && dto.gpsDistanceKm >= 0) {
       const diff = Math.abs(odometerDistanceKm - dto.gpsDistanceKm);
-      discrepancyPercent = Number(((diff / odometerDistanceKm) * 100).toFixed(2));
+      discrepancyPercent = clampDiscrepancyPercent((diff / odometerDistanceKm) * 100);
 
       // 10% Discrepancy SLA rule
       if (discrepancyPercent > ODOMETER_DISCREPANCY_THRESHOLD_PERCENT) {

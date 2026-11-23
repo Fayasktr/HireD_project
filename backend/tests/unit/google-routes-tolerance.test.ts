@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { BadRequestError } from '@shared/errors/app.error.js';
 import { GoogleRoutesProvider } from '@shared/routing/google-routes.provider.js';
 import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
-import { evaluateRouteDistanceTolerance } from '@shared/routing/route-tolerance.util.js';
+import {
+  evaluateRouteDistanceTolerance,
+  MAX_DISCREPANCY_PERCENT,
+} from '@shared/routing/route-tolerance.util.js';
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import type { IDriverTripsRepository, TripRecord } from '@modules/driver-trips/repositories/driver-trips.repository.js';
 import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service.js';
@@ -47,6 +50,16 @@ describe('evaluateRouteDistanceTolerance', () => {
     const filtered = evaluateRouteDistanceTolerance(10, [-5, Number.NaN, 10.5], 10);
     expect(filtered.routeDistancesKm).toEqual([10.5]);
     expect(filtered.withinTolerance).toBe(true);
+  });
+
+  it('supports discrepancies above 10,000% and clamps extreme ratios to Decimal(10, 2) max', () => {
+    const high = evaluateRouteDistanceTolerance(200, [0.5], 10);
+    expect(high.discrepancyPercent).toBe(39900);
+    expect(high.withinTolerance).toBe(false);
+
+    const extreme = evaluateRouteDistanceTolerance(9_999_999.99, [0.01], 10);
+    expect(extreme.discrepancyPercent).toBe(MAX_DISCREPANCY_PERCENT);
+    expect(extreme.withinTolerance).toBe(false);
   });
 });
 
@@ -162,6 +175,19 @@ describe('TripOdometerCrosscheckService with alternative routes', () => {
       payoutHoldStatus: 'PENDING_REVIEW',
       payoutStatus: 'DECIDED_BY_ADMIN',
     });
+  });
+
+  it('clamps extreme GPS fallback discrepancy percent to Decimal(10, 2) max', () => {
+    const result = crosscheck.preview({
+      startOdometerReading: 0,
+      endOdometerReading: 9_999_999.99,
+      gpsDistanceKm: 0.01,
+      routeDistancesKm: [],
+    });
+
+    expect(result.discrepancyPercent).toBe(MAX_DISCREPANCY_PERCENT);
+    expect(result.flagged).toBe(true);
+    expect(result.expectedPayoutHoldStatus).toBe('PENDING_REVIEW');
   });
 });
 

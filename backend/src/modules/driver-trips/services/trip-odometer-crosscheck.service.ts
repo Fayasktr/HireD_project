@@ -1,5 +1,6 @@
 import { BadRequestError } from '@shared/errors/app.error.js';
 import {
+  clampDiscrepancyPercent,
   DEFAULT_ROUTE_TOLERANCE_PERCENT,
   evaluateRouteDistanceTolerance,
 } from '@shared/routing/route-tolerance.util.js';
@@ -81,7 +82,9 @@ export class TripOdometerCrosscheckService {
         (gpsDistanceKm === 0 && odometerDistanceKm > 0);
 
       if (gpsDistanceKm !== null && gpsDistanceKm > 0) {
-        discrepancyPercent = Number(((Math.abs(odometerDistanceKm - gpsDistanceKm) / gpsDistanceKm) * 100).toFixed(2));
+        discrepancyPercent = clampDiscrepancyPercent(
+          (Math.abs(odometerDistanceKm - gpsDistanceKm) / gpsDistanceKm) * 100,
+        );
       } else if (gpsDistanceKm === 0 && odometerDistanceKm === 0) {
         discrepancyPercent = 0;
       }

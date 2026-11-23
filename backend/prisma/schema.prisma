@@ -718,7 +718,7 @@ model TripExecution {
   endOdometerPhotoPath   String?   @map("end_odometer_photo_path") @db.VarChar(512)
   odometerDistanceKm     Decimal?  @map("odometer_distance_km") @db.Decimal(10, 2)
   gpsDistanceKm          Decimal?  @map("gps_distance_km") @db.Decimal(10, 2)
-  discrepancyPercent     Decimal?  @map("discrepancy_percent") @db.Decimal(6, 2)
+  discrepancyPercent     Decimal?  @map("discrepancy_percent") @db.Decimal(10, 2)
   gpsSignalPoor          Boolean   @default(false) @map("gps_signal_poor")
   driverExplanation      String?   @map("driver_explanation") @db.VarChar(1000)
   vehiclePhotos          Json?     @map("vehicle_photos")
@@ -1527,7 +1527,7 @@ model TripOdometerVerification {
   endOdometerPhotoKey   String?   @map("end_odometer_photo_key") @db.VarChar(512)
   odometerDistanceKm    Decimal?  @map("odometer_distance_km") @db.Decimal(10, 2)
   gpsDistanceKm         Decimal?  @map("gps_distance_km") @db.Decimal(10, 2)
-  discrepancyPercent    Decimal?  @map("discrepancy_percent") @db.Decimal(5, 2)
+  discrepancyPercent    Decimal?  @map("discrepancy_percent") @db.Decimal(10, 2)
   isDiscrepancyHeld     Boolean   @default(false) @map("is_discrepancy_held")
   driverExplanation     String?   @map("driver_explanation") @db.VarChar(1000)
   resolvedById          String?   @map("resolved_by_id") @db.Uuid

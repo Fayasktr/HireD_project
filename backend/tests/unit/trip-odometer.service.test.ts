@@ -177,6 +177,50 @@ describe('TripOdometerService Unit Tests', () => {
       );
     });
 
+    it('clamps extreme discrepancy percentages to Decimal(10, 2) max', async () => {
+      (repository.findVerificationByTripId as any).mockResolvedValue({
+        id: 'odo-uuid-1',
+        tripId: 'trip-uuid-1',
+        startOdometerReading: 1000.0,
+      });
+
+      const mockEndResult: any = {
+        id: 'odo-uuid-1',
+        tripId: 'trip-uuid-1',
+        startOdometerReading: 1000.0,
+        startOdometerPhotoKey: 'photos/start.jpg',
+        endOdometerReading: 1000.01,
+        endOdometerPhotoKey: 'photos/end.jpg',
+        odometerDistanceKm: 0.01,
+        gpsDistanceKm: 9_999_999.99,
+        discrepancyPercent: 99_999_999.99,
+        isDiscrepancyHeld: true,
+        driverExplanation: null,
+        resolvedById: null,
+        resolutionNote: null,
+        resolvedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      (repository.updateEndOdometer as any).mockResolvedValue(mockEndResult);
+
+      const result = await service.recordEndOdometer('driver-uuid-1', 'trip-uuid-1', {
+        readingKm: 1000.01,
+        photoKey: 'photos/end.jpg',
+        gpsDistanceKm: 9_999_999.99,
+      });
+
+      expect(repository.updateEndOdometer).toHaveBeenCalledWith('trip-uuid-1', {
+        endReadingKm: 1000.01,
+        photoKey: 'photos/end.jpg',
+        odometerDistanceKm: 0.01,
+        gpsDistanceKm: 9_999_999.99,
+        discrepancyPercent: 99_999_999.99,
+        isDiscrepancyHeld: true,
+      });
+      expect(result.isDiscrepancyHeld).toBe(true);
+    });
+
     it('throws BadRequestError when end reading is less than or equal to start reading', async () => {
       (repository.findVerificationByTripId as any).mockResolvedValue({
         id: 'odo-uuid-1',

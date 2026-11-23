@@ -12,10 +12,10 @@
 | :--- | :--- |
 | `GET /api/v1/staff/trips/:id` | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` *(commercial prices hidden for `OPERATIONS_EXECUTIVE`)* |
 | `PATCH /api/v1/staff/trips/:id` | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE` |
-| `POST /api/v1/staff/trips/backdated` | `SUPER_ADMIN`, `ADMIN` |
+| `POST /api/v1/staff/trips/offline` | `SUPER_ADMIN`, `ADMIN` |
 | `GET /api/v1/staff/trips/pending-reviews` | `SUPER_ADMIN`, `ADMIN` |
-| `POST /api/v1/staff/trips/:id/backdated-approval` | `SUPER_ADMIN`, `ADMIN` *(must not be creator)* |
-| `POST /api/v1/staff/trips/:id/backdated-rejection` | `SUPER_ADMIN`, `ADMIN` *(must not be creator)* |
+| `POST /api/v1/staff/trips/:id/offline-approval` | `SUPER_ADMIN`, `ADMIN` *(must not be creator)* |
+| `POST /api/v1/staff/trips/:id/offline-rejection` | `SUPER_ADMIN`, `ADMIN` *(must not be creator)* |
 | `POST /api/v1/staff/b2c/trips` | `SUPER_ADMIN`, `ADMIN` |
 | `GET /api/v1/staff/b2c/trips/:tripId/otp-link` | `SUPER_ADMIN`, `ADMIN` |
 | `POST / PUT /api/v1/staff/b2c/packages` | `SUPER_ADMIN`, `ADMIN` |
@@ -208,11 +208,11 @@ Returns the live customer tracking URL and closure OTP for Admin assistance.
 
 ---
 
-## 4. Back-Dated Trip Entry & Maker-Checker Workflow (Task 3.4)
+## 4. Offline Trip Entry & Maker-Checker Workflow (Task 3.4)
 
-### `POST /api/v1/staff/trips/backdated`
+### `POST /api/v1/staff/trips/offline`
 
-Creates a manual back-dated trip record for offline/emergency trips.
+Creates a manual **offline trip** record for trips completed in the past without live app tracking (stored with `isBackdated: true` and `manualEvidence: true`).
 
 #### Request Body (`.strict()`)
 ```json
@@ -229,7 +229,7 @@ Creates a manual back-dated trip record for offline/emergency trips.
   "startOdometerReading": 12000,
   "endOdometerReading": 12045,
   "justification": "Driver phone battery died during emergency dispatch.",
-  "evidencePhotos": ["trips/backdated/photo1.jpg"],
+  "evidencePhotos": ["trips/offline/photo1.jpg"],
   "tripAmount": 1200,
   "driverSplitPercent": 70,
   "category": "DELIVERY"
@@ -241,28 +241,29 @@ Creates a manual back-dated trip record for offline/emergency trips.
 - `endOdometerReading` must be strictly greater than `startOdometerReading`.
 - `justification` is mandatory (10–1000 chars).
 - Flags trip with `isBackdated: true`, `manualEvidence: true`, `payoutStatus: "HELD_FOR_REVIEW"`, `payoutHoldStatus: "PENDING_REVIEW"`, and `creatorAdminId`.
-- Sends `BACKDATED_TRIP_REVIEW_REQUIRED` notifications to all other `ADMIN` / `SUPER_ADMIN` users.
-- **Billing & Payout Hold:** Unapproved back-dated trips are automatically excluded from monthly B2B statements (`admin-statements`), monthly driver payouts (`monthly-payout`), and payout batches (`admin-drivers.payout`) until approved.
+- Sends `OFFLINE_TRIP_REVIEW_REQUIRED` notifications to all other `ADMIN` / `SUPER_ADMIN` users.
+- **Billing & Payout Hold:** Unapproved offline trips are automatically excluded from monthly B2B statements (`admin-statements`), monthly driver payouts (`monthly-payout`), and payout batches (`admin-drivers.payout`) until approved.
 
 ### `GET /api/v1/staff/trips/pending-reviews`
 
-Lists unapproved, unrejected back-dated trips awaiting second-admin review.
+Lists unapproved, unrejected offline trips awaiting second-admin review.
 
 #### Query Parameters (`.strict()`)
 - `page` (int >= 1, default `1`)
 - `limit` (int 1–100, default `20`)
 
-### `POST /api/v1/staff/trips/:id/backdated-approval`
+### `POST /api/v1/staff/trips/:id/offline-approval`
+*(Legacy alias: `POST /api/v1/staff/trips/:id/backdated-approval`)*
 
-Approves a back-dated trip, lifting `payoutHoldStatus` to `APPROVED` and unlocking billing/payout eligibility.
+Approves an offline trip, lifting `payoutHoldStatus` to `APPROVED` and unlocking billing/payout eligibility.
 
 - **Maker-Checker Rule:** Returns `403 Forbidden` if the approver is the same admin who created the trip (`creatorAdminId === approverAdminId`).
 - **Idempotency:** Repeat approval calls return `200 OK` with the existing approved record.
-- **Conflict:** Returns `409 Conflict` if the trip is not back-dated or was already rejected.
+- **Conflict:** Returns `409 Conflict` if the trip is not an offline trip or was already rejected.
 
-### `POST /api/v1/staff/trips/:id/backdated-rejection`
+### `POST /api/v1/staff/trips/:id/offline-rejection`
 
-Rejects a back-dated trip (keeps billing and payouts permanently blocked).
+Rejects an offline trip (keeps billing and payouts permanently blocked).
 
 #### Request Body (`.strict()`)
 ```json

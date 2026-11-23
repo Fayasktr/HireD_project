@@ -132,7 +132,7 @@ export class AdminOrdersController implements IAdminOrdersController {
 
       res.status(200).json({
         status: 'success',
-        message: 'Backdated trip verified and approved successfully',
+        message: 'Offline trip verified and approved successfully',
         data: result,
       });
     } catch (error) {
@@ -149,7 +149,7 @@ export class AdminOrdersController implements IAdminOrdersController {
         (res.locals as any)?.user?.id ||
         (res.locals as any)?.user?.sub;
       const result = await this.service.rejectBackdatedTrip(req.params.id, reviewerStaffId, req.body.reason);
-      sendSuccess(res, result, 'Backdated trip rejected successfully', 200, 'success');
+      sendSuccess(res, result, 'Offline trip rejected successfully', 200, 'success');
     } catch (error) {
       next(error);
     }
@@ -171,7 +171,7 @@ export class AdminOrdersController implements IAdminOrdersController {
       const creatorAdminId =
         (req as any).admin?.id || this.getAdminId(req, res);
       const result = await this.service.createBackdatedTrip(req.body, creatorAdminId);
-      sendSuccess(res, result, 'Back-dated trip created and queued for second-admin review', 201, 'success');
+      sendSuccess(res, result, 'Offline trip created and queued for second-admin review', 201, 'success');
     } catch (error) {
       next(error);
     }
@@ -182,7 +182,7 @@ export class AdminOrdersController implements IAdminOrdersController {
       const page = Number(req.query.page ?? 1);
       const limit = Number(req.query.limit ?? 20);
       const result = await this.service.listPendingBackdatedReviews(page, limit);
-      sendSuccess(res, result, 'Pending back-dated trip reviews retrieved successfully', 200, 'success');
+      sendSuccess(res, result, 'Pending offline trip reviews retrieved successfully', 200, 'success');
     } catch (error) {
       next(error);
     }

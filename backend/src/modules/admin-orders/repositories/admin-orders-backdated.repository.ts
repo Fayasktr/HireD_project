@@ -113,7 +113,7 @@ export async function createBackdatedTripRecord(
 ): Promise<BackdatedReviewItemDto> {
   const scheduledAt = dto.scheduledAt instanceof Date ? dto.scheduledAt : new Date(dto.scheduledAt);
   const dateStr = scheduledAt.toISOString().slice(0, 10).replace(/-/g, '');
-  const tripCode = `BKD-${dateStr}-${crypto.randomInt(1000, 10000)}`;
+  const tripCode = `OFF-${dateStr}-${crypto.randomInt(1000, 10000)}`;
 
   const odometerDistanceKm = Number((dto.endOdometerReading - dto.startOdometerReading).toFixed(2));
   const tripAmount = Number(dto.tripAmount ?? 0);

@@ -77,6 +77,7 @@ export interface ListLeaveRequestsQueryDto {
   status?: LeaveRequestStatus;
   forDate?: string;
   driverId?: string;
+  regionId?: string;
   escalatedOnly?: boolean;
   page?: number;
   limit?: number;

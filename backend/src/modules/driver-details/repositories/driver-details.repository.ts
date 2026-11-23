@@ -49,11 +49,13 @@ export interface IDriverDetailsRepository {
     data: {
       zone?: string;
       regionId?: string | null;
+      regionIds?: string[];
       vehicleTypes?: any[];
       fuelTypes?: any[];
       gearTypes?: any[];
     },
   ): Promise<void>;
+  findAssignedRegionIds(driverId: string): Promise<string[]>;
 }
 
 export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
@@ -69,6 +71,10 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
         status: true,
         zone: true,
         regionId: true,
+        assignedRegions: {
+          select: { regionId: true },
+          orderBy: { assignedAt: 'asc' },
+        },
         vehicleTypes: true,
         fuelTypes: true,
         gearTypes: true,
@@ -256,15 +262,60 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
     data: {
       zone?: string;
       regionId?: string | null;
+      regionIds?: string[];
       vehicleTypes?: any[];
       fuelTypes?: any[];
       gearTypes?: any[];
     },
   ): Promise<void> {
-    await this.db.driver.update({
-      where: { id: driverId },
-      data,
+    const { regionIds, ...driverData } = data;
+    await this.db.$transaction(async (tx: any) => {
+      if (Object.keys(driverData).length > 0) {
+        await tx.driver.update({
+          where: { id: driverId },
+          data: driverData,
+        });
+      }
+      if (regionIds !== undefined) {
+        await this.replaceDriverRegions(tx, driverId, regionIds);
+      }
     });
+  }
+
+  async findAssignedRegionIds(driverId: string): Promise<string[]> {
+    const rows = await this.db.driverRegion.findMany({
+      where: { driverId },
+      select: { regionId: true },
+      orderBy: { assignedAt: 'asc' },
+    });
+    return rows.map((row: { regionId: string }) => row.regionId);
+  }
+
+  private async replaceDriverRegions(
+    tx: any,
+    driverId: string,
+    regionIds: string[],
+  ): Promise<void> {
+    const uniqueIds = [...new Set(regionIds)];
+    await tx.driverRegion.deleteMany({
+      where: {
+        driverId,
+        ...(uniqueIds.length > 0 ? { regionId: { notIn: uniqueIds } } : {}),
+      },
+    });
+    if (uniqueIds.length === 0) return;
+    await tx.driverRegion.createMany({
+      data: uniqueIds.map((regionId) => ({ driverId, regionId })),
+      skipDuplicates: true,
+    });
+  }
+
+  private mergeRegionIds(primaryRegionId: string | null, assignedIds: string[]): string[] {
+    const ids = [...assignedIds];
+    if (primaryRegionId && !ids.includes(primaryRegionId)) {
+      ids.unshift(primaryRegionId);
+    }
+    return [...new Set(ids)];
   }
 
   private mapDriver(record: any): DriverDetailsRecord {
@@ -282,6 +333,10 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
       status: record.status,
       zone: record.zone,
       regionId: record.regionId ?? null,
+      regionIds: this.mergeRegionIds(
+        record.regionId ?? null,
+        (record.assignedRegions ?? []).map((row: { regionId: string }) => row.regionId),
+      ),
       vehicleTypes: record.vehicleTypes ?? [],
       fuelTypes: record.fuelTypes ?? [],
       gearTypes: record.gearTypes ?? [],

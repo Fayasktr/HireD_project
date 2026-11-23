@@ -66,10 +66,10 @@ class _VehicleProfileScreenState extends State<VehicleProfileScreen> {
     final selected = await OfficeZonePickerSheet.show(
       context,
       zones: controller.zones,
-      initial: controller.selectedZone,
+      initial: controller.selectedZones,
     );
     if (selected == null || !mounted) return;
-    controller.selectZone(selected);
+    controller.selectZones(selected);
   }
 
   Future<void> _onSave() async {
@@ -125,7 +125,7 @@ class _VehicleProfileScreenState extends State<VehicleProfileScreen> {
                     child: RefreshIndicator(
                       onRefresh: controller.refresh,
                       child: VehicleDetailsBody(
-                        selectedZone: controller.selectedZone,
+                        selectedZones: controller.selectedZones,
                         onZoneTap: _onZoneTap,
                         selectedVehicleTypes: controller.vehicleTypes,
                         selectedFuelTypes: controller.fuelTypes,

@@ -108,6 +108,31 @@ void main() {
         repository.lastUpdatedRegionId,
         '22222222-2222-4222-8222-222222222222',
       );
+      expect(repository.lastUpdatedRegionIds, [
+        '22222222-2222-4222-8222-222222222222',
+      ]);
+    });
+
+    test('should forward regionIds with first as primary', () async {
+      final useCase = UpdateDriverLocation(repository);
+
+      final result = await useCase(
+        zone: 'Kochi',
+        regionIds: const [
+          '22222222-2222-4222-8222-222222222222',
+          '11111111-1111-4111-8111-111111111111',
+        ],
+      );
+
+      expect(result.isRight(), isTrue);
+      expect(
+        repository.lastUpdatedRegionId,
+        '22222222-2222-4222-8222-222222222222',
+      );
+      expect(repository.lastUpdatedRegionIds, [
+        '22222222-2222-4222-8222-222222222222',
+        '11111111-1111-4111-8111-111111111111',
+      ]);
     });
 
     test('should reject blank zone without calling repository', () async {

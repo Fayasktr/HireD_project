@@ -9,7 +9,7 @@ Operating-region catalog and driver location selection for HireD onboarding and 
 - **Timezone:** Timestamps are UTC ISO-8601 (`Z`)
 - **Ordering:** Region list endpoints return items sorted by `name` ascending
 
-When a client sends `regionId`, the server validates that the region exists and is active, then persists `regionId` and sets `zone` to the region’s canonical `name`.
+When a client sends `regionIds` (FR-302 multi-select) or legacy `regionId`, the server validates every id is an active region, replaces rows in `driver_regions`, sets primary `drivers.region_id` to the **first** id, and sets `zone` to that region’s canonical `name`.
 
 ---
 
@@ -111,21 +111,25 @@ Saves the driver’s operating location during onboarding.
 ```json
 {
   "zone": "Kochi",
-  "regionId": "22222222-2222-4222-8222-222222222222"
+  "regionIds": [
+    "22222222-2222-4222-8222-222222222222",
+    "11111111-1111-4111-8111-111111111111"
+  ]
 }
 ```
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `zone` | `string` 1–100 | Yes | Display / legacy zone label |
-| `regionId` | `uuid` | No | When present, must be an **active** region; server overwrites `zone` with the region name |
+| `zone` | `string` 1–100 | Yes | Display / legacy zone label (overwritten when regions resolve) |
+| `regionIds` | `uuid[]` 1–20 | No | FR-302 interested regions; first id is primary |
+| `regionId` | `uuid` | No | Legacy single region; normalized to `[regionId]` when `regionIds` omitted |
 | `pincode` | `string` (6 digits) | No | Accepted for older clients; **not persisted** |
 
 ### Behaviour
 
-- With valid `regionId`: persists `regionId` and `zone = region.name`
-- Without `regionId`: persists `zone` only
-- Invalid / inactive `regionId` → `400 Bad Request` (`Selected region is invalid or inactive`)
+- With valid `regionIds` / `regionId`: validates all active → syncs `driver_regions` → sets primary `regionId` + `zone = primary.name`
+- Without region ids: persists `zone` only
+- Invalid / inactive id → `400 Bad Request` (`Selected region is invalid or inactive`)
 
 ### Response `200 OK`
 
@@ -152,12 +156,16 @@ Saves the driver’s operating location during onboarding.
   "message": "Driver service location retrieved",
   "data": {
     "zone": "Kochi",
-    "regionId": "22222222-2222-4222-8222-222222222222"
+    "regionId": "22222222-2222-4222-8222-222222222222",
+    "regionIds": [
+      "22222222-2222-4222-8222-222222222222",
+      "11111111-1111-4111-8111-111111111111"
+    ]
   }
 }
 ```
 
-Either field may be `null` until the driver has saved a location / region.
+`zone` / `regionId` may be `null` until saved; `regionIds` is `[]` when none are assigned.
 
 ---
 
@@ -170,11 +178,14 @@ Full replace of service location for an **ACTIVE** (non-suspended) driver.
 ```json
 {
   "zone": "Kochi",
-  "regionId": "22222222-2222-4222-8222-222222222222"
+  "regionIds": [
+    "22222222-2222-4222-8222-222222222222",
+    "11111111-1111-4111-8111-111111111111"
+  ]
 }
 ```
 
-Same `zone` / `regionId` / optional legacy `pincode` rules as onboarding.
+Same `zone` / `regionIds` / legacy `regionId` / optional `pincode` rules as onboarding.
 
 ### Errors
 
@@ -197,15 +208,18 @@ Same `zone` / `regionId` / optional legacy `pincode` rules as onboarding.
 
 ## 6. Profile — `PATCH /api/v1/driver/me/location`
 
-Partial update. At least one of `zone` or `regionId` is required.
+Partial update. At least one of `zone`, `regionId`, or `regionIds` is required.
 
 ```json
 {
-  "regionId": "11111111-1111-4111-8111-111111111111"
+  "regionIds": [
+    "11111111-1111-4111-8111-111111111111",
+    "22222222-2222-4222-8222-222222222222"
+  ]
 }
 ```
 
-When `regionId` is supplied, the server still resolves the active region and sets `zone` to the region name.
+When region ids are supplied, the server resolves active regions, syncs `driver_regions`, and sets primary `zone` / `regionId`.
 
 ---
 
@@ -222,7 +236,11 @@ Aggregate used by the profile vehicle / location screen.
   "data": {
     "location": {
       "zone": "Kochi",
-      "regionId": "22222222-2222-4222-8222-222222222222"
+      "regionId": "22222222-2222-4222-8222-222222222222",
+      "regionIds": [
+        "22222222-2222-4222-8222-222222222222",
+        "11111111-1111-4111-8111-111111111111"
+      ]
     },
     "vehicle": {
       "vehicleTypes": ["CAR", "VAN"],
@@ -233,12 +251,12 @@ Aggregate used by the profile vehicle / location screen.
 }
 ```
 
-Clients should prefer matching the selected dropdown row by `location.regionId`, falling back to `location.zone` name when `regionId` is null.
+Clients should restore multi-select from `location.regionIds`, falling back to `[regionId]` or matching `zone` by name when the list is empty.
 
 ---
 
 ## Client flow (Driver App)
 
-1. `GET /api/v1/regions?page=1&limit=100` → populate operating-location picker
-2. Onboarding continue / profile save → `PUT .../location` with `{ zone: region.name, regionId: region.id }`
-3. Profile home trailing label → `GET /api/v1/driver/me/vehicle` (or `/location`) and show `location.zone`
+1. `GET /api/v1/regions?page=1&limit=100` → populate interested-regions multi-select
+2. Onboarding continue / profile save → `PUT .../location` with `{ zone: primary.name, regionIds: [...] }`
+3. Profile home trailing label → `GET /api/v1/driver/me/vehicle` (or `/location`) and show primary `location.zone` (and/or count of `regionIds`)

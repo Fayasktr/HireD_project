@@ -58,7 +58,7 @@ export interface IDriverDetailsService {
   getOperationalDetails(driverId: string): Promise<DriverOperationalDetails>;
   updateOperationalDetails(driverId: string, dto: UpdateDriverOperationalDetailsDto): Promise<void>;
   patchOperationalDetails(driverId: string, dto: PatchDriverOperationalDetailsDto): Promise<void>;
-  getLocation(driverId: string): Promise<{ zone: string | null; regionId: string | null }>;
+  getLocation(driverId: string): Promise<{ zone: string | null; regionId: string | null; regionIds: string[] }>;
   updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void>;
   patchLocation(driverId: string, dto: Partial<UpdateDriverLocationDto>): Promise<void>;
   updateVehicleCapabilities(driverId: string, dto: UpdateDriverVehicleDto): Promise<void>;
@@ -100,7 +100,11 @@ export class DriverDetailsService implements IDriverDetailsService {
   async getVehicleInfo(driverId: string): Promise<DriverVehicleInfo> {
     const driver = await this.requireDriver(driverId);
     return {
-      location: { zone: driver.zone, regionId: driver.regionId },
+      location: {
+        zone: driver.zone,
+        regionId: driver.regionId,
+        regionIds: driver.regionIds,
+      },
       vehicle: {
         vehicleTypes: driver.vehicleTypes,
         fuelTypes: driver.fuelTypes,
@@ -145,9 +149,13 @@ export class DriverDetailsService implements IDriverDetailsService {
     await this.repository.updateOperationalDetails(driverId, data as any);
   }
 
-  async getLocation(driverId: string): Promise<{ zone: string | null; regionId: string | null }> {
+  async getLocation(driverId: string): Promise<{ zone: string | null; regionId: string | null; regionIds: string[] }> {
     const driver = await this.requireDriver(driverId);
-    return { zone: driver.zone, regionId: driver.regionId };
+    return {
+      zone: driver.zone,
+      regionId: driver.regionId,
+      regionIds: driver.regionIds,
+    };
   }
 
   async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void> {
@@ -159,6 +167,7 @@ export class DriverDetailsService implements IDriverDetailsService {
     await this.repository.updateOperationalDetails(driverId, {
       zone: resolved.zone,
       ...(resolved.regionId !== undefined ? { regionId: resolved.regionId } : {}),
+      ...(resolved.regionIds !== undefined ? { regionIds: resolved.regionIds } : {}),
     });
   }
 
@@ -168,9 +177,10 @@ export class DriverDetailsService implements IDriverDetailsService {
       throw new ConflictError('Suspended drivers cannot update service location');
     }
     const resolved = await this.resolveLocationDto(dto);
-    const data: { zone?: string; regionId?: string | null } = {};
+    const data: { zone?: string; regionId?: string | null; regionIds?: string[] } = {};
     if (resolved.zone !== undefined) data.zone = resolved.zone;
     if (resolved.regionId !== undefined) data.regionId = resolved.regionId;
+    if (resolved.regionIds !== undefined) data.regionIds = resolved.regionIds;
     await this.repository.updateOperationalDetails(driverId, data);
   }
 
@@ -298,19 +308,38 @@ export class DriverDetailsService implements IDriverDetailsService {
   private async resolveLocationDto(
     dto: Partial<UpdateDriverLocationDto>,
   ): Promise<Partial<UpdateDriverLocationDto>> {
-    if (!dto.regionId) return dto;
+    const regionIds = this.normalizeRegionIds(dto);
+    if (regionIds.length === 0) return dto;
     if (!this.regions) {
       throw new BadRequestError('Region selection is not available');
     }
-    const region = await this.regions.findById(dto.regionId);
-    if (!region || !region.isActive) {
-      throw new BadRequestError('Selected region is invalid or inactive');
+
+    const resolved = [];
+    for (const id of regionIds) {
+      const region = await this.regions.findById(id);
+      if (!region || !region.isActive) {
+        throw new BadRequestError('Selected region is invalid or inactive');
+      }
+      resolved.push(region);
     }
+
+    const primary = resolved[0];
     return {
       ...dto,
-      regionId: region.id,
-      zone: region.name,
+      regionId: primary.id,
+      regionIds: resolved.map((region) => region.id),
+      zone: primary.name,
     };
+  }
+
+  private normalizeRegionIds(
+    dto: Pick<UpdateDriverLocationDto, 'regionId' | 'regionIds'>,
+  ): string[] {
+    if (dto.regionIds && dto.regionIds.length > 0) {
+      return [...new Set(dto.regionIds)];
+    }
+    if (dto.regionId) return [dto.regionId];
+    return [];
   }
 
   private buildRejectedAccountUpdate(driver: DriverDetailsRecord, dto: UpdateDriverBankDetailsDto) {

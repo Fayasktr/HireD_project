@@ -76,6 +76,31 @@ void main() {
         controller.selectedZone?.id,
         '11111111-1111-4111-8111-111111111111',
       );
+      expect(controller.selectedZones.map((z) => z.id).toList(), [
+        '11111111-1111-4111-8111-111111111111',
+      ]);
+    });
+
+    test('should match multiple regionIds preserving order', () async {
+      repository.vehicleResult = Right(
+        sampleVehicleProfile().copyWith(
+          location: const PreferredLocation(
+            zone: 'Kochi',
+            regionId: '22222222-2222-4222-8222-222222222222',
+            regionIds: [
+              '22222222-2222-4222-8222-222222222222',
+              '11111111-1111-4111-8111-111111111111',
+            ],
+          ),
+        ),
+      );
+
+      await controller.load();
+
+      expect(controller.selectedZones.map((z) => z.name).toList(), [
+        'Kochi',
+        'Trivandrum',
+      ]);
     });
 
     test('should leave zone null when saved zone is not an office city',
@@ -165,6 +190,9 @@ void main() {
         repository.lastUpdatedRegionId,
         '22222222-2222-4222-8222-222222222222',
       );
+      expect(repository.lastUpdatedRegionIds, [
+        '22222222-2222-4222-8222-222222222222',
+      ]);
       expect(repository.updateVehicleCapabilitiesCalls, 1);
       expect(
         repository.lastUpdatedCapabilities?.vehicleTypes,

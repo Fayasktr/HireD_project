@@ -11,6 +11,7 @@ class UpdateDriverLocation {
   Future<Either<Failure, Unit>> call({
     required String zone,
     String? regionId,
+    List<String> regionIds = const [],
   }) {
     final trimmedZone = zone.trim();
     if (trimmedZone.isEmpty) {
@@ -18,12 +19,26 @@ class UpdateDriverLocation {
         const Left(ValidationFailure('Please select an operating location.')),
       );
     }
+
+    final normalizedIds = regionIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toList();
+    final uniqueIds = [...{...normalizedIds}];
     final trimmedRegionId = regionId?.trim();
+    final primary = uniqueIds.isNotEmpty
+        ? uniqueIds.first
+        : ((trimmedRegionId == null || trimmedRegionId.isEmpty)
+            ? null
+            : trimmedRegionId);
+    final ids = uniqueIds.isNotEmpty
+        ? uniqueIds
+        : (primary == null ? const <String>[] : [primary]);
+
     return _repository.updateLocation(
       zone: trimmedZone,
-      regionId: (trimmedRegionId == null || trimmedRegionId.isEmpty)
-          ? null
-          : trimmedRegionId,
+      regionId: primary,
+      regionIds: ids,
     );
   }
 }

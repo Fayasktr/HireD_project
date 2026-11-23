@@ -30,6 +30,7 @@ abstract class DriverProfileRepository {
   Future<Either<Failure, Unit>> updateLocation({
     required String zone,
     String? regionId,
+    List<String> regionIds = const [],
   });
 
   /// Bank details menu — `GET /driver/me/bank` (masked account + passbook URL).

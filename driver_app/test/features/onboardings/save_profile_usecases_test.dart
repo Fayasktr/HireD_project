@@ -173,6 +173,33 @@ void main() {
         repository.lastLocation?.regionId,
         '11111111-1111-4111-8111-111111111111',
       );
+      expect(
+        repository.lastLocation?.regionIds,
+        ['11111111-1111-4111-8111-111111111111'],
+      );
+    });
+
+    test('normalizes regionIds with first as primary', () async {
+      final result = await useCase(
+        const OperatingLocation(
+          zone: 'Kochi',
+          regionIds: [
+            ' 22222222-2222-4222-8222-222222222222 ',
+            '11111111-1111-4111-8111-111111111111',
+            '22222222-2222-4222-8222-222222222222',
+          ],
+        ),
+      );
+
+      expect(result.isRight(), isTrue);
+      expect(
+        repository.lastLocation?.regionId,
+        '22222222-2222-4222-8222-222222222222',
+      );
+      expect(repository.lastLocation?.regionIds, [
+        '22222222-2222-4222-8222-222222222222',
+        '11111111-1111-4111-8111-111111111111',
+      ]);
     });
 
     test('allows empty pincode when regionId is provided', () async {

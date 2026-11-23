@@ -222,6 +222,10 @@ void main() {
               'location': {
                 'zone': 'Ernakulam',
                 'regionId': '11111111-1111-4111-8111-111111111111',
+                'regionIds': [
+                  '11111111-1111-4111-8111-111111111111',
+                  '22222222-2222-4222-8222-222222222222',
+                ],
                 'pincode': '682030',
                 'locality': 'Kakkanad',
               },
@@ -245,6 +249,10 @@ void main() {
         profile.location.regionId,
         '11111111-1111-4111-8111-111111111111',
       );
+      expect(profile.location.regionIds, [
+        '11111111-1111-4111-8111-111111111111',
+        '22222222-2222-4222-8222-222222222222',
+      ]);
       expect(profile.vehicle.vehicleType, VehicleType.car);
       expect(profile.vehicle.vehicleNumber, 'KL-07-AB-1234');
       expect(captured!.url.path, endsWith('/driver/me/vehicle'));
@@ -278,6 +286,7 @@ void main() {
 
       expect(profile.location.zone, isNull);
       expect(profile.location.regionId, isNull);
+      expect(profile.location.regionIds, isEmpty);
       expect(profile.vehicle.vehicleType, isNull);
     });
   });
@@ -307,6 +316,35 @@ void main() {
       expect(body['regionId'], '22222222-2222-4222-8222-222222222222');
     });
 
+    test('should PUT regionIds and derive primary regionId', () async {
+      http.Request? captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({'success': true}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      await DriverProfileRemoteDataSourceImpl(client: client).updateLocation(
+        accessToken: 'token-1',
+        zone: 'Kochi',
+        regionIds: const [
+          '22222222-2222-4222-8222-222222222222',
+          '11111111-1111-4111-8111-111111111111',
+        ],
+      );
+
+      final body = jsonDecode(captured!.body) as Map<String, dynamic>;
+      expect(body['zone'], 'Kochi');
+      expect(body['regionIds'], [
+        '22222222-2222-4222-8222-222222222222',
+        '11111111-1111-4111-8111-111111111111',
+      ]);
+      expect(body['regionId'], '22222222-2222-4222-8222-222222222222');
+    });
+
     test('should omit empty regionId from the body', () async {
       http.Request? captured;
       final client = MockClient((request) async {
@@ -327,6 +365,7 @@ void main() {
       final body = jsonDecode(captured!.body) as Map<String, dynamic>;
       expect(body['zone'], 'Kochi');
       expect(body.containsKey('regionId'), isFalse);
+      expect(body.containsKey('regionIds'), isFalse);
     });
   });
 

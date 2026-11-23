@@ -7,22 +7,29 @@ import 'package:driver_app/features/onboardings/presentation/content/onboarding_
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// Tappable office-city field that opens [OfficeZonePickerSheet].
+/// Tappable interested-regions field that opens [OfficeZonePickerSheet].
 class OfficeZoneDropdownField extends StatelessWidget {
   const OfficeZoneDropdownField({
     super.key,
-    required this.value,
+    required this.values,
     required this.onTap,
   });
 
-  final HiredOfficeZone? value;
+  final List<HiredOfficeZone> values;
   final VoidCallback onTap;
+
+  String get _label {
+    if (values.isEmpty) return OnboardingStrings.officeZoneHint;
+    if (values.length == 1) return values.first.name;
+    if (values.length == 2) {
+      return '${values[0].name}, ${values[1].name}';
+    }
+    return OnboardingStrings.regionsSelectedCount(values.length);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final hasValue = value != null;
-    final label =
-        hasValue ? value!.name : OnboardingStrings.officeZoneHint;
+    final hasValue = values.isNotEmpty;
 
     return Material(
       color: Colors.transparent,
@@ -52,7 +59,9 @@ class OfficeZoneDropdownField extends StatelessWidget {
                 const SizedBox(width: AppDimensions.space12),
                 Expanded(
                   child: Text(
-                    label,
+                    _label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.bodyLarge(
                       color: hasValue
                           ? AppColors.textPrimary

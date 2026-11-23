@@ -1,3 +1,4 @@
+import { DriverType, DriverVerificationStage } from '@prisma/client';
 import {
   DriverDocumentSide,
   DriverDocumentStatus,
@@ -37,13 +38,16 @@ export interface AdminDriverProps {
   phone: string;
   passwordHash: string;
   zone: string | null;
+  regionId?: string | null;
   pincode: string | null;
   locality: string | null;
   vehicleType: string | null;
+  vehicleTypes?: string[];
   vehicleNumber: string | null;
   vehicleModel: string | null;
   profileImageUrl?: string | null;
   status: DriverStatus;
+  verificationStage?: DriverVerificationStage;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -56,13 +60,20 @@ export interface AdminDriverResponseDto {
   email: string | null;
   phone: string;
   zone: string | null;
+  regionId: string | null;
+  assignedRegions?: string[];
   pincode: string | null;
   locality: string | null;
   vehicleType: string | null;
+  vehicleTypes?: string[];
   vehicleNumber: string | null;
   vehicleModel: string | null;
   profileImageUrl: string | null;
   status: DriverStatus;
+  verificationStage: DriverVerificationStage;
+  driverType?: DriverType;
+  monthlySalary?: string | null;
+  salaryPayoutPercent?: string | null;
   createdAt: Date;
   updatedAt: Date;
   unavailableDates?: string[];
@@ -84,13 +95,16 @@ export class AdminDriverEntity {
   public readonly phone: string;
   public readonly passwordHash: string;
   public readonly zone: string | null;
+  public readonly regionId: string | null;
   public readonly pincode: string | null;
   public readonly locality: string | null;
   public readonly vehicleType: string | null;
+  public readonly vehicleTypes: string[];
   public readonly vehicleNumber: string | null;
   public readonly vehicleModel: string | null;
   public readonly profileImageUrl: string | null;
   public readonly status: DriverStatus;
+  public readonly verificationStage: DriverVerificationStage;
   public readonly createdAt: Date;
   public readonly updatedAt: Date;
 
@@ -102,13 +116,16 @@ export class AdminDriverEntity {
     this.phone = props.phone.trim();
     this.passwordHash = props.passwordHash;
     this.zone = props.zone?.trim() || null;
+    this.regionId = props.regionId ?? null;
     this.pincode = props.pincode?.trim() || null;
     this.locality = props.locality?.trim() || null;
     this.vehicleType = props.vehicleType?.trim() || null;
+    this.vehicleTypes = props.vehicleTypes ?? (this.vehicleType ? [this.vehicleType] : []);
     this.vehicleNumber = props.vehicleNumber?.trim() || null;
     this.vehicleModel = props.vehicleModel?.trim() || null;
     this.profileImageUrl = props.profileImageUrl?.trim() || null;
     this.status = props.status;
+    this.verificationStage = props.verificationStage ?? DriverVerificationStage.SUBMITTED;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
   }
@@ -134,13 +151,16 @@ export class AdminDriverEntity {
       email: this.email,
       phone: this.phone,
       zone: this.zone,
+      regionId: this.regionId,
       pincode: this.pincode,
       locality: this.locality,
       vehicleType: this.vehicleType,
+      vehicleTypes: this.vehicleTypes,
       vehicleNumber: this.vehicleNumber,
       vehicleModel: this.vehicleModel,
       profileImageUrl: this.profileImageUrl,
       status: this.status,
+      verificationStage: this.verificationStage,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
     };

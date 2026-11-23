@@ -34,8 +34,18 @@ export class AdminDriversDirectoryRepository {
     total: number;
     summary: DriverOnboardingSummaryDto;
   }> {
-    const { page, limit, status, vehicleType, zone, search, sortBy, sortOrder, onboardingQueue } =
-      query;
+    const {
+      page,
+      limit,
+      status,
+      verificationStage,
+      vehicleType,
+      zone,
+      search,
+      sortBy,
+      sortOrder,
+      onboardingQueue,
+    } = query;
     const skip = (page - 1) * limit;
     const where: any = {};
 
@@ -73,6 +83,10 @@ export class AdminDriversDirectoryRepository {
 
     if (zone) {
       where.zone = { equals: zone, mode: 'insensitive' };
+    }
+
+    if (verificationStage) {
+      where.verificationStage = verificationStage;
     }
 
     if (query.regionId) {
@@ -233,7 +247,9 @@ export class AdminDriversDirectoryRepository {
       phone: record.user?.phone ?? '',
       email: mapApiEmail(record.user?.email),
       status: record.status as DriverStatus,
+      verificationStage: record.verificationStage ?? 'SUBMITTED',
       zone: record.zone,
+      regionId: record.regionId ?? null,
       pincode: record.pincode,
       locality: record.locality,
       vehicleType: fromVehicleTypes(record.vehicleTypes),

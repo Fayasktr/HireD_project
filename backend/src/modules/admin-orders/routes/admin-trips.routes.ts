@@ -1,51 +1,85 @@
-/**
- * ==============================================================================
- * Admin Trips Route Definitions
- * File: admin-trips.routes.ts
- *
- * Implements route definitions for ADM-019 (US-042).
- * Mounts strict param and body validation and controller handlers.
- * ==============================================================================
- */
-
 import { RequestHandler, Router } from 'express';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
 import { IAdminOrdersController } from '../types/admin-orders.types.js';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import {
   createDirectTripSchema,
   reassignTripSchema,
   tripIdParamSchema,
 } from '../validations/admin-orders.validation.js';
 import {
+  createBackdatedTripSchema,
+  editPreStartTripSchema,
+  pendingReviewsQuerySchema,
+  rejectBackdatedTripSchema,
+} from '../validations/admin-trips-day3.validation.js';
+import {
   authenticateAdmin,
   validateBody,
   validateParams,
+  validateQuery,
 } from '../middlewares/admin-orders.middleware.js';
+
+const PRESTART_EDIT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE'] as const;
 
 export function createAdminTripsRouter(
   controller: IAdminOrdersController,
-  authMiddleware: RequestHandler = authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS })
+  authMiddleware?: RequestHandler,
 ): Router {
   const router = Router();
-  router.use(authMiddleware);
+  const opsAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS });
+  const preStartEditAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: PRESTART_EDIT_ROLES });
+  const adminOnlyAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.ADMIN_LEVEL });
 
   router.post(
     '/',
+    opsAuth,
     validateBody(createDirectTripSchema),
-    (req, res, next) => controller.createDirectTrip(req, res, next)
+    (req, res, next) => controller.createDirectTrip(req, res, next),
+  );
+
+  router.get(
+    '/pending-reviews',
+    adminOnlyAuth,
+    validateQuery(pendingReviewsQuerySchema),
+    (req, res, next) => controller.listPendingBackdatedReviews(req, res, next),
+  );
+
+  router.post(
+    '/backdated',
+    adminOnlyAuth,
+    validateBody(createBackdatedTripSchema),
+    (req, res, next) => controller.createBackdatedTrip(req, res, next),
+  );
+
+  router.patch(
+    '/:id',
+    preStartEditAuth,
+    validateParams(tripIdParamSchema),
+    validateBody(editPreStartTripSchema),
+    (req, res, next) => controller.editPreStartTrip(req, res, next),
   );
 
   router.post(
     '/:id/reassign',
+    opsAuth,
     validateParams(tripIdParamSchema),
     validateBody(reassignTripSchema),
-    (req, res, next) => controller.reassignTrip(req, res, next)
+    (req, res, next) => controller.reassignTrip(req, res, next),
   );
 
   router.post(
     '/:id/backdated-approval',
+    adminOnlyAuth,
     validateParams(tripIdParamSchema),
-    (req, res, next) => controller.approveBackdatedTrip(req, res, next)
+    (req, res, next) => controller.approveBackdatedTrip(req, res, next),
+  );
+
+  router.post(
+    '/:id/backdated-rejection',
+    adminOnlyAuth,
+    validateParams(tripIdParamSchema),
+    validateBody(rejectBackdatedTripSchema),
+    (req, res, next) => controller.rejectBackdatedTrip(req, res, next),
   );
 
   return router;

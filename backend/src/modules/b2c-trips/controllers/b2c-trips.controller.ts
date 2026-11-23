@@ -60,6 +60,15 @@ export class B2CTripsController {
     });
   }
 
+  async getOtpLink(req: Request, res: Response): Promise<Response> {
+    const { tripId } = req.params;
+    const result = await this.service.getOtpLink(tripId);
+    return res.status(200).json({
+      success: true,
+      data: result,
+    });
+  }
+
   async generateInvoice(req: Request, res: Response): Promise<Response> {
     const { tripId } = req.params;
     const result = await this.service.generateB2CInvoice(tripId);

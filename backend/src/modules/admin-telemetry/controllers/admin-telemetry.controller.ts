@@ -53,7 +53,8 @@ export class AdminTelemetryController implements IAdminTelemetryController {
   public async getLiveTripById(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const tripId = req.params.id;
-      const result = await this.service.getLiveTripById(tripId);
+      const viewerRole = (req as any).admin?.role ?? (req as any).user?.role;
+      const result = await this.service.getLiveTripById(tripId, viewerRole);
 
       sendSuccess(
         res,

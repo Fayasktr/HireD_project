@@ -1,10 +1,12 @@
 import {
   B2CPackage,
   B2CTripDetail,
+  B2cTripType,
   Prisma,
   PrismaClient,
   Trip,
   TripCategory,
+  TripEntityType,
   TripStatus,
 } from '@prisma/client';
 import { CreateB2CPackageDto, UpdateB2CPackageDto } from '../types/b2c-trips.types.js';
@@ -16,12 +18,15 @@ export interface IB2CTripsRepository {
   listPackages(includeInactive?: boolean): Promise<B2CPackage[]>;
   createB2CTripWithDetails(params: {
     tripCode: string;
+    tripType: B2cTripType;
     driverId: string;
     pickupRegionId?: string;
     scheduledAt: Date;
     notes?: string;
     customerName: string;
     customerPhone: string;
+    customerEmail?: string;
+    extraContactPhone?: string;
     pickupAddress: string;
     dropAddress: string;
     dropOtp: string;
@@ -58,6 +63,9 @@ export class B2CTripsRepository implements IB2CTripsRepository {
         fixedPrice: new Prisma.Decimal(dto.fixedPrice),
         includedKm: new Prisma.Decimal(dto.includedKm),
         extraKmRate: new Prisma.Decimal(dto.extraKmRate),
+        includedWaitingMinutes: dto.includedWaitingMinutes ?? null,
+        excessWaitingRatePerMin:
+          dto.excessWaitingRatePerMin != null ? new Prisma.Decimal(dto.excessWaitingRatePerMin) : null,
       },
     });
   }
@@ -69,6 +77,11 @@ export class B2CTripsRepository implements IB2CTripsRepository {
     if (dto.fixedPrice !== undefined) data.fixedPrice = new Prisma.Decimal(dto.fixedPrice);
     if (dto.includedKm !== undefined) data.includedKm = new Prisma.Decimal(dto.includedKm);
     if (dto.extraKmRate !== undefined) data.extraKmRate = new Prisma.Decimal(dto.extraKmRate);
+    if (dto.includedWaitingMinutes !== undefined) data.includedWaitingMinutes = dto.includedWaitingMinutes;
+    if (dto.excessWaitingRatePerMin !== undefined) {
+      data.excessWaitingRatePerMin =
+        dto.excessWaitingRatePerMin != null ? new Prisma.Decimal(dto.excessWaitingRatePerMin) : null;
+    }
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
 
     return this.prisma.b2CPackage.update({
@@ -92,12 +105,15 @@ export class B2CTripsRepository implements IB2CTripsRepository {
 
   async createB2CTripWithDetails(params: {
     tripCode: string;
+    tripType: B2cTripType;
     driverId: string;
     pickupRegionId?: string;
     scheduledAt: Date;
     notes?: string;
     customerName: string;
     customerPhone: string;
+    customerEmail?: string;
+    extraContactPhone?: string;
     pickupAddress: string;
     dropAddress: string;
     dropOtp: string;
@@ -119,7 +135,9 @@ export class B2CTripsRepository implements IB2CTripsRepository {
           driverId: params.driverId,
           company: 'B2C Retail Customer',
           pickupRegionId: params.pickupRegionId,
-          category: TripCategory.DELIVERY,
+          entityType: TripEntityType.B2C,
+          category: TripCategory.B2C,
+          b2cType: params.tripType,
           status: TripStatus.ASSIGNED,
           scheduledAt: params.scheduledAt,
           notes: params.notes,
@@ -156,6 +174,7 @@ export class B2CTripsRepository implements IB2CTripsRepository {
         data: {
           tripId: trip.id,
           dropOtp: params.dropOtp,
+          b2cLinkOtp: params.dropOtp,
         },
         select: { dropOtp: true },
       });
@@ -176,6 +195,8 @@ export class B2CTripsRepository implements IB2CTripsRepository {
           packageId: params.packageId,
           customerName: params.customerName,
           customerPhone: params.customerPhone,
+          customerEmail: params.customerEmail ?? null,
+          extraContactPhone: params.extraContactPhone ?? null,
           trackingToken: params.trackingToken,
         },
       });

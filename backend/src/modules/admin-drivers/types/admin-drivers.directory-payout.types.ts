@@ -34,6 +34,8 @@ export interface DriverDirectoryQueryDto {
   search?: string;
   regionId?: string;
   regionIds?: string[];
+  region?: string;
+  regions?: string[];
   sortBy: DriverDirectorySortBy;
   sortOrder: DriverDirectorySortOrder;
   onboardingQueue?: boolean;
@@ -41,7 +43,16 @@ export interface DriverDirectoryQueryDto {
 
 export type OnboardingDirectoryQueryDto = Pick<
   DriverDirectoryQueryDto,
-  'page' | 'limit' | 'status' | 'verificationStage' | 'search' | 'zone' | 'regionId' | 'regionIds'
+  | 'page'
+  | 'limit'
+  | 'status'
+  | 'verificationStage'
+  | 'search'
+  | 'zone'
+  | 'regionId'
+  | 'regionIds'
+  | 'region'
+  | 'regions'
 >;
 
 export interface OnboardingCardDocumentDto {

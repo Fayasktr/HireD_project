@@ -283,4 +283,24 @@ describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/staff/dr
       });
     });
   });
+
+  describe('IT-DIR-13: Multi-Region Filtering via Query Parameter', () => {
+    it('should accept comma-separated regions query param and return filtered drivers', async () => {
+      createDriverFixture({ fullName: 'Driver TVM', zone: 'Trivandrum' });
+      createDriverFixture({ fullName: 'Driver EKM', zone: 'Eranakulam' });
+      createDriverFixture({ fullName: 'Driver Del', zone: 'Delhi' });
+
+      const res = await request(app)
+        .get('/api/v1/staff/drivers?regions=Trivandrum,Eranakulam,Kochi')
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.statusCode).toBe(200);
+      expect(res.body.data.drivers.length).toBe(2);
+      const names = res.body.data.drivers.map((d: any) => d.fullName);
+      expect(names).toContain('Driver TVM');
+      expect(names).toContain('Driver EKM');
+      expect(names).not.toContain('Driver Del');
+    });
+  });
 });

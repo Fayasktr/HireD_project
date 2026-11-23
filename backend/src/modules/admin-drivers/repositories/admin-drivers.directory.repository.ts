@@ -95,6 +95,45 @@ export class AdminDriversDirectoryRepository {
       where.regionId = { in: query.regionIds };
     }
 
+    // filter by regions
+    const requestedRegions: string[] = [];
+    if (query.region) {
+      requestedRegions.push(query.region);
+    }
+    if (query.regions && query.regions.length > 0) {
+      requestedRegions.push(...query.regions);
+    }
+
+    if (requestedRegions.length > 0) {
+      const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      const requestedUuids = requestedRegions.filter((r) => UUID_REGEX.test(r));
+      const requestedNames = requestedRegions.filter((r) => !UUID_REGEX.test(r));
+
+      const regionOrConditions: any[] = [];
+      if (requestedUuids.length > 0) {
+        regionOrConditions.push(
+          { regionId: { in: requestedUuids } },
+          { assignedRegions: { some: { regionId: { in: requestedUuids } } } }
+        );
+      }
+      if (requestedNames.length > 0) {
+        regionOrConditions.push(
+          { zone: { in: requestedNames, mode: 'insensitive' } },
+          { region: { name: { in: requestedNames, mode: 'insensitive' } } },
+          { region: { code: { in: requestedNames, mode: 'insensitive' } } },
+          { assignedRegions: { some: { region: { name: { in: requestedNames, mode: 'insensitive' } } } } },
+          { assignedRegions: { some: { region: { code: { in: requestedNames, mode: 'insensitive' } } } } }
+        );
+      }
+
+      if (regionOrConditions.length > 0) {
+        if (!where.AND) {
+          where.AND = [];
+        }
+        where.AND.push({ OR: regionOrConditions });
+      }
+    }
+
     if (search && search.trim().length > 0) {
       const term = search.trim();
       where.OR = [

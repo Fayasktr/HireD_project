@@ -11,11 +11,14 @@ import {
   AdminOrderResponseDto,
   CreateAdminOrderDto,
   CreateAdminOrderRepoInput,
+  CreditDecisionDto,
+  CreditDecisionResponseDto,
   OrderAnalyticsBucketRecord,
   OrderAnalyticsCounts,
   OrderAnalyticsQueryDto,
   OrderAnalyticsRange,
   OrderAnalyticsResponseDto,
+  OrderStatus,
   RejectAdminOrderDto,
   RejectedOrderResponseDto,
   RejectOrderRepoInput,
@@ -132,6 +135,22 @@ export interface IAdminOrdersRepository {
   findReviewerAdminUserIds?(excludeAdminId: string): Promise<string[]>;
   findPreStartTripById?(tripId: string): Promise<PreStartTripRecord | null>;
   applyPreStartTripEdit?(tripId: string, dto: EditPreStartTripDto, auditLog: TripEditAuditEntry[]): Promise<PreStartTripRecord>;
+  checkCompanyCredit?(companyId: string, distanceKm: number | null, explicitAmount?: number | null): Promise<{
+    exceedsCredit: boolean;
+    estimatedCharge: number;
+    availableCredit: number;
+  }>;
+  reserveCompanyCredit?(companyId: string, amount: number): Promise<void>;
+  notifyCreditHold?(companyId: string, orderCode: string, estimatedCharge: number, availableCredit: number): Promise<void>;
+  decideCreditHoldOrder?(orderId: string, input: {
+    status: OrderStatus;
+    isCreditHeld: boolean;
+    creditHeldReason: string | null;
+    rejectionReason?: string;
+    rejectionNotedAt?: Date;
+    reserveAmount?: number;
+    companyId?: string | null;
+  }): Promise<AdminOrderEntity>;
 }
 
 export interface IAdminOrdersService {
@@ -156,6 +175,7 @@ export interface IAdminOrdersService {
   listPendingBackdatedReviews(page?: number, limit?: number): Promise<PendingBackdatedReviewsResponseDto>;
   approveBackdatedTrip(tripId: string, approverAdminId: string): Promise<BackdatedTripRecord>;
   rejectBackdatedTrip(tripId: string, reviewerAdminId: string, reason: string): Promise<BackdatedTripRecord>;
+  decideCreditHold(orderId: string, dto: CreditDecisionDto, adminId: string): Promise<CreditDecisionResponseDto>;
 }
 
 export interface IAdminOrdersController {
@@ -180,4 +200,5 @@ export interface IAdminOrdersController {
   overrideOtpLockout(req: Request, res: Response, next: NextFunction): Promise<void>;
   freezeOrderPayroll(req: Request, res: Response, next: NextFunction): Promise<void>;
   allocateSplitPayout(req: Request, res: Response, next: NextFunction): Promise<void>;
+  decideCreditHold(req: Request, res: Response, next: NextFunction): Promise<void>;
 }

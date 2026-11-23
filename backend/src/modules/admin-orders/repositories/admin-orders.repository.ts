@@ -1,4 +1,10 @@
 import { PrismaClient } from '@prisma/client';
+import {
+  checkCreditAvailability,
+  estimateClientCharge,
+  notifyCreditHoldAdmins,
+  reserveCompanyCredit,
+} from '@shared/credit/revolving-credit.helper.js';
 import { prismaService } from '../../../shared/database/prisma.js';
 import {
   AcceptOrderRepoInput,
@@ -56,6 +62,7 @@ import {
   acceptOrder,
   adjustFare,
   createOrder,
+  decideCreditHoldOrder,
   existsByCode,
   findCompanyById,
   findOrderById,
@@ -284,5 +291,42 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     input: SplitPayoutRepoInput,
   ): Promise<SplitPayoutResponseDto> {
     return allocateSplitPayout(this.prisma, orderId, input);
+  }
+
+  public async checkCompanyCredit(
+    companyId: string,
+    distanceKm: number | null,
+    explicitAmount?: number | null,
+  ) {
+    const estimatedCharge =
+      explicitAmount != null && explicitAmount > 0
+        ? explicitAmount
+        : await estimateClientCharge(this.prisma, companyId, distanceKm);
+    const result = await checkCreditAvailability(this.prisma, companyId, estimatedCharge);
+    return {
+      exceedsCredit: result.exceedsCredit,
+      estimatedCharge,
+      availableCredit: result.availableCredit,
+    };
+  }
+
+  public reserveCompanyCredit(companyId: string, amount: number): Promise<void> {
+    return reserveCompanyCredit(this.prisma, companyId, amount);
+  }
+
+  public notifyCreditHold(
+    companyId: string,
+    orderCode: string,
+    estimatedCharge: number,
+    availableCredit: number,
+  ): Promise<void> {
+    return notifyCreditHoldAdmins(this.prisma, companyId, orderCode, estimatedCharge, availableCredit);
+  }
+
+  public decideCreditHoldOrder(
+    orderId: string,
+    input: Parameters<typeof decideCreditHoldOrder>[2],
+  ): Promise<AdminOrderEntity> {
+    return decideCreditHoldOrder(this.prisma, orderId, input);
   }
 }

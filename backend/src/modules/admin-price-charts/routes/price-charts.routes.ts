@@ -10,6 +10,9 @@ import { requireCompanyTenant } from '../../company-trip-requests/middlewares/co
 import { PriceChartsController } from '../controllers/price-charts.controller.js';
 import {
   companyIdParamSchema,
+  proposeOutsourcedShareSchema,
+  staffEvidenceSchema,
+  tripIdParamSchema,
   updateCreditLimitSchema,
   upsertClientPriceChartSchema,
   upsertDriverPayoutChartSchema,
@@ -52,6 +55,41 @@ export function createCompanyPriceChartsRouter(controller: PriceChartsController
 
   router.get('/', controller.getCompanyOwnPriceChart);
   router.get('/credit-status', controller.getCompanyOwnCreditStatus);
+
+  return router;
+}
+
+export function createStaffTripCommercialsRouter(
+  controller: PriceChartsController,
+  auth?: RequestHandler
+): Router {
+  const router = Router();
+  const outsourcedAuth =
+    auth ??
+    authenticateStaff({
+      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'LEAD_HEAD'] as const,
+    });
+  const staffEvidenceAuth =
+    auth ??
+    authenticateStaff({
+      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE'] as const,
+    });
+
+  router.patch(
+    '/:id/outsourced-share',
+    outsourcedAuth,
+    validateParams(tripIdParamSchema),
+    validateBody(proposeOutsourcedShareSchema),
+    controller.updateOutsourcedShare
+  );
+
+  router.post(
+    '/:id/staff-evidence',
+    staffEvidenceAuth,
+    validateParams(tripIdParamSchema),
+    validateBody(staffEvidenceSchema),
+    controller.recordStaffEvidence
+  );
 
   return router;
 }

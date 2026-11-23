@@ -11,6 +11,8 @@ import {
   AdjustedFareResponseDto,
   AdminOrderResponseDto,
   CreateAdminOrderDto,
+  CreditDecisionDto,
+  CreditDecisionResponseDto,
   IAdminOrdersRepository,
   ListTriageOrdersQueryDto,
   OrderDetailsWithSuggestionsDto,
@@ -62,11 +64,27 @@ export class OrderIntakeTriageService {
     const code = await this.generateOrderCode();
     const hasAmount = dto.amount !== undefined && dto.amount !== null;
 
-    const status = hasAmount ? OrderStatus.ACCEPTED : OrderStatus.RECEIVED;
+    let status = hasAmount ? OrderStatus.ACCEPTED : OrderStatus.RECEIVED;
     const deliveryOtp = hasAmount ? crypto.randomInt(1000, 10000).toString() : null;
     const fareConfirmedAt = hasAmount ? new Date() : null;
     const amount = hasAmount ? dto.amount! : null;
     const scheduledAt = dto.scheduledAt instanceof Date ? dto.scheduledAt : new Date(dto.scheduledAt);
+    let isCreditHeld = false;
+    let creditHeldReason: string | null = null;
+    let creditHoldMeta: { estimatedCharge: number; availableCredit: number } | null = null;
+
+    if (this.repo.checkCompanyCredit) {
+      const credit = await this.repo.checkCompanyCredit(dto.companyId, distanceKm, amount);
+      if (credit.exceedsCredit) {
+        status = OrderStatus.HELD_FOR_CREDIT_APPROVAL;
+        isCreditHeld = true;
+        creditHeldReason = 'Order exceeds available revolving credit limit';
+        creditHoldMeta = {
+          estimatedCharge: credit.estimatedCharge,
+          availableCredit: credit.availableCredit,
+        };
+      }
+    }
 
     const order = await this.repo.createOrder({
       code,
@@ -97,7 +115,17 @@ export class OrderIntakeTriageService {
       amount,
       fareConfirmedAt,
       deliveryOtp,
+      isCreditHeld,
+      creditHeldReason,
     });
+
+    if (creditHoldMeta && this.repo.notifyCreditHold) {
+      await this.repo
+        .notifyCreditHold(dto.companyId, order.code, creditHoldMeta.estimatedCharge, creditHoldMeta.availableCredit)
+        .catch(() => {});
+    } else if (status === OrderStatus.ACCEPTED && amount && amount > 0 && this.repo.reserveCompanyCredit) {
+      await this.repo.reserveCompanyCredit(dto.companyId, amount);
+    }
 
     return order.toJSON();
   }
@@ -119,6 +147,15 @@ export class OrderIntakeTriageService {
       fromDate: query.fromDate,
       toDate: query.toDate,
       search: query.search,
+      ...(query.entityType !== undefined ? { entityType: query.entityType } : {}),
+      ...(query.category !== undefined ? { category: query.category } : {}),
+      ...(query.b2cType !== undefined ? { b2cType: query.b2cType } : {}),
+      ...(query.regionId !== undefined ? { regionId: query.regionId } : {}),
+      ...(query.regionIds !== undefined ? { regionIds: query.regionIds } : {}),
+      ...(query.includeCompleted !== undefined ? { includeCompleted: query.includeCompleted } : {}),
+      ...(query.isBackdated !== undefined ? { isBackdated: query.isBackdated } : {}),
+      ...(query.hasDiscrepancy !== undefined ? { hasDiscrepancy: query.hasDiscrepancy } : {}),
+      ...(query.isDiscrepancyHeld !== undefined ? { isDiscrepancyHeld: query.isDiscrepancyHeld } : {}),
     };
 
     const [items, total] = await Promise.all([
@@ -203,6 +240,27 @@ export class OrderIntakeTriageService {
       throw new BadRequestError('Order cannot be accepted in its current state');
     }
 
+    if (order.companyId && this.repo.checkCompanyCredit) {
+      const credit = await this.repo.checkCompanyCredit(order.companyId, order.distanceKm, dto.amount);
+      if (credit.exceedsCredit) {
+        const heldOrder = await this.repo.acceptOrder(orderId, {
+          status: OrderStatus.HELD_FOR_CREDIT_APPROVAL,
+          amount: dto.amount,
+          deliveryOtp: crypto.randomInt(1000, 10000).toString(),
+          fareConfirmedAt: new Date(),
+          fareAdjustmentNote: dto.note ?? null,
+          isCreditHeld: true,
+          creditHeldReason: 'Order exceeds available revolving credit limit',
+        });
+        if (this.repo.notifyCreditHold) {
+          await this.repo
+            .notifyCreditHold(order.companyId, order.code, credit.estimatedCharge, credit.availableCredit)
+            .catch(() => {});
+        }
+        return heldOrder.toAcceptedJSON();
+      }
+    }
+
     const acceptance: AcceptOrderRepoInput = {
       status: dto.driverId ? OrderStatus.ASSIGNED : OrderStatus.ACCEPTED,
       amount: dto.amount,
@@ -219,6 +277,9 @@ export class OrderIntakeTriageService {
         { driverId: dto.driverId, opsOverrideConfirm: dto.opsOverrideConfirm },
         acceptance
       );
+      if (order.companyId && dto.amount > 0 && this.repo.reserveCompanyCredit) {
+        await this.repo.reserveCompanyCredit(order.companyId, dto.amount);
+      }
       return {
         id: order.id,
         code: order.code,
@@ -233,6 +294,9 @@ export class OrderIntakeTriageService {
     }
 
     const updatedOrder = await this.repo.acceptOrder(orderId, acceptance);
+    if (order.companyId && dto.amount > 0 && this.repo.reserveCompanyCredit) {
+      await this.repo.reserveCompanyCredit(order.companyId, dto.amount);
+    }
     return updatedOrder.toAcceptedJSON();
   }
 
@@ -323,5 +387,63 @@ export class OrderIntakeTriageService {
       fareConfirmedAt,
     });
     return updatedOrder.toAdjustedFareJSON(previousAmount);
+  }
+
+  // approve or reject an order held for revolving credit limit approval
+  public async decideCreditHold(
+    orderId: string,
+    dto: CreditDecisionDto,
+    adminId: string,
+  ): Promise<CreditDecisionResponseDto> {
+    const order = await this.repo.findOrderById(orderId);
+    if (!order) {
+      throw new NotFoundError('Order not found');
+    }
+    if (order.status !== OrderStatus.HELD_FOR_CREDIT_APPROVAL) {
+      throw new BadRequestError('Order is not held for credit approval');
+    }
+    if (!this.repo.decideCreditHoldOrder) {
+      throw new BadRequestError('Credit hold decision is not supported by repository');
+    }
+
+    if (dto.action === 'APPROVE') {
+      const hasAmount = order.amount !== null && order.amount > 0;
+      const nextStatus = hasAmount ? OrderStatus.ACCEPTED : OrderStatus.RECEIVED;
+      const updated = await this.repo.decideCreditHoldOrder(orderId, {
+        status: nextStatus,
+        isCreditHeld: false,
+        creditHeldReason: null,
+        reserveAmount: hasAmount ? order.amount! : 0,
+        companyId: order.companyId || null,
+      });
+      return {
+        id: updated.id,
+        code: updated.code,
+        status: updated.status,
+        isCreditHeld: updated.isCreditHeld,
+        creditHeldReason: updated.creditHeldReason,
+        decision: 'APPROVE',
+        reason: dto.reason,
+        decidedByAdminId: adminId,
+      };
+    }
+
+    const updated = await this.repo.decideCreditHoldOrder(orderId, {
+      status: OrderStatus.REJECTED,
+      isCreditHeld: false,
+      creditHeldReason: dto.reason,
+      rejectionReason: dto.reason,
+      rejectionNotedAt: new Date(),
+    });
+    return {
+      id: updated.id,
+      code: updated.code,
+      status: updated.status,
+      isCreditHeld: updated.isCreditHeld,
+      creditHeldReason: updated.creditHeldReason,
+      decision: 'REJECT',
+      reason: dto.reason,
+      decidedByAdminId: adminId,
+    };
   }
 }

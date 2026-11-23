@@ -13,6 +13,7 @@ export enum OrderStatus {
   REJECTED = 'REJECTED',
   CANCELLED = 'CANCELLED',
   COMPLETED = 'COMPLETED',
+  HELD_FOR_CREDIT_APPROVAL = 'HELD_FOR_CREDIT_APPROVAL',
 }
 
 // order source enum
@@ -67,6 +68,8 @@ export interface CompanyTripRequestProps {
   rejectionReason?: string | null;
   cancelledAt?: Date | null;
   cancelledBy?: string | null;
+  isCreditHeld?: boolean;
+  creditHeldReason?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -123,6 +126,8 @@ export class CompanyTripRequestEntity {
   public get rejectionReason(): string | null { return this.props.rejectionReason ?? null; }
   public get cancelledAt(): Date | null { return this.props.cancelledAt ?? null; }
   public get cancelledBy(): string | null { return this.props.cancelledBy ?? null; }
+  public get isCreditHeld(): boolean { return this.props.isCreditHeld ?? false; }
+  public get creditHeldReason(): string | null { return this.props.creditHeldReason ?? null; }
   public get createdAt(): Date { return this.props.createdAt; }
   public get updatedAt(): Date { return this.props.updatedAt; }
 
@@ -158,6 +163,8 @@ export class CompanyTripRequestEntity {
       cancellationReason: this.props.cancellationReason ?? null,
       cancelledAt: this.props.cancelledAt ? this.props.cancelledAt.toISOString() : null,
       cancelledBy: this.props.cancelledBy ?? null,
+      ...(this.props.isCreditHeld !== undefined ? { isCreditHeld: this.props.isCreditHeld } : {}),
+      ...(this.props.creditHeldReason !== undefined ? { creditHeldReason: this.props.creditHeldReason } : {}),
       createdAt: this.props.createdAt.toISOString(),
       updatedAt: this.props.updatedAt.toISOString(),
     };
@@ -233,6 +240,8 @@ export interface CreateOrderRepoInput {
   notes?: string | null;
   distanceKm?: number | null;
   etaMinutes?: number | null;
+  isCreditHeld?: boolean;
+  creditHeldReason?: string | null;
 }
 
 // query options for listing trip requests

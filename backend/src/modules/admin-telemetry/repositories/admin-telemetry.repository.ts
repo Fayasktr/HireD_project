@@ -36,6 +36,14 @@ const liveTripInclude = {
   execution: true,
   commercial: true,
   b2cDetail: true,
+  odometerVerification: {
+    select: {
+      isDiscrepancyHeld: true,
+      discrepancyPercent: true,
+      odometerDistanceKm: true,
+      gpsDistanceKm: true,
+    },
+  },
   order: {
     select: {
       id: true,
@@ -97,12 +105,49 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
 
     // Status filter
     if (query.status === 'ASSIGNED') {
-      where.status = 'ASSIGNED';
+      where.status = query.includeCompleted ? { in: ['ASSIGNED', 'CLOSED'] } : 'ASSIGNED';
     } else if (query.status === 'ALL_ACTIVE') {
-      where.status = { in: ['ONGOING', 'ASSIGNED'] };
+      where.status = query.includeCompleted
+        ? { in: ['ONGOING', 'ASSIGNED', 'CLOSED'] }
+        : { in: ['ONGOING', 'ASSIGNED'] };
     } else {
-      // Default to ONGOING
-      where.status = 'ONGOING';
+      where.status = query.includeCompleted ? { in: ['ONGOING', 'CLOSED'] } : 'ONGOING';
+    }
+
+    // Phase 2 classification & workflow filters
+    if (query.entityType) {
+      where.entityType = query.entityType;
+    }
+    if (query.category) {
+      where.category = query.category;
+    }
+    if (query.b2cType) {
+      where.b2cType = query.b2cType;
+    }
+    if (Array.isArray(query.regionIds) && query.regionIds.length > 0) {
+      where.pickupRegionId = { in: query.regionIds };
+    } else if (query.regionId) {
+      where.pickupRegionId = query.regionId;
+    }
+    if (typeof query.isBackdated === 'boolean') {
+      where.isBackdated = query.isBackdated;
+    }
+    const discrepancyFilter = query.hasDiscrepancy ?? query.isDiscrepancyHeld;
+    if (typeof discrepancyFilter === 'boolean') {
+      where.odometerVerification = discrepancyFilter
+        ? { is: { isDiscrepancyHeld: true } }
+        : { isNot: { isDiscrepancyHeld: true } };
+    }
+    if (query.date) {
+      where.scheduledAt = {
+        gte: new Date(`${query.date}T00:00:00.000Z`),
+        lte: new Date(`${query.date}T23:59:59.999Z`),
+      };
+    } else if (query.fromDate || query.toDate) {
+      where.scheduledAt = {
+        ...(query.fromDate ? { gte: new Date(`${query.fromDate}T00:00:00.000Z`) } : {}),
+        ...(query.toDate ? { lte: new Date(`${query.toDate}T23:59:59.999Z`) } : {}),
+      };
     }
 
     // Company filter
@@ -229,6 +274,14 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
             customerEmail: row.b2cDetail.customerEmail ?? null,
             extraContactPhone: row.b2cDetail.extraContactPhone ?? null,
             trackingToken: row.b2cDetail.trackingToken,
+          }
+        : null,
+      odometerVerification: row.odometerVerification
+        ? {
+            isDiscrepancyHeld: row.odometerVerification.isDiscrepancyHeld,
+            discrepancyPercent: row.odometerVerification.discrepancyPercent,
+            odometerDistanceKm: row.odometerVerification.odometerDistanceKm,
+            gpsDistanceKm: row.odometerVerification.gpsDistanceKm,
           }
         : null,
       startLatitude: execution?.startLatitude ?? null,

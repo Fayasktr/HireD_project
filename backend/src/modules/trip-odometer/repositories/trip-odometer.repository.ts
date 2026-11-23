@@ -1,10 +1,10 @@
-import { PrismaClient, TripOdometerVerification, TripPayoutStatus } from '@prisma/client';
-import { Prisma } from '@prisma/client';
+import { Prisma, PrismaClient, TripOdometerVerification, TripPayoutStatus } from '@prisma/client';
+import { calculateChartPayout } from '@shared/payout/driver-chart-payout.calculator.js';
 import { DiscrepancyQueryDto } from '../types/trip-odometer.types.js';
 
 export interface ITripOdometerRepository {
   findVerificationByTripId(tripId: string): Promise<TripOdometerVerification | null>;
-  findTripById(tripId: string): Promise<{ id: string; driverId: string; status: string } | null>;
+  findTripById(tripId: string): Promise<{ id: string; driverId: string; status: string; gpsSignalPoor?: boolean } | null>;
   upsertStartOdometer(
     tripId: string,
     readingKm: number,
@@ -40,6 +40,7 @@ export interface ITripOdometerRepository {
       resolutionNote: string;
       resolvedAt: Date;
       adjustedDistanceKm?: number;
+      originalDistanceKm?: number | null;
     }
   ): Promise<TripOdometerVerification>;
   updateTripCommercialPayoutStatus(tripId: string, status: TripPayoutStatus): Promise<void>;
@@ -54,11 +55,25 @@ export class TripOdometerRepository implements ITripOdometerRepository {
     });
   }
 
-  async findTripById(tripId: string): Promise<{ id: string; driverId: string; status: string } | null> {
-    return this.prisma.trip.findUnique({
+  async findTripById(
+    tripId: string
+  ): Promise<{ id: string; driverId: string; status: string; gpsSignalPoor?: boolean } | null> {
+    const trip = await this.prisma.trip.findUnique({
       where: { id: tripId },
-      select: { id: true, driverId: true, status: true },
+      select: {
+        id: true,
+        driverId: true,
+        status: true,
+        execution: { select: { gpsSignalPoor: true } },
+      },
     });
+    if (!trip) return null;
+    return {
+      id: trip.id,
+      driverId: trip.driverId,
+      status: trip.status,
+      gpsSignalPoor: trip.execution?.gpsSignalPoor ?? false,
+    };
   }
 
   async upsertStartOdometer(
@@ -171,19 +186,125 @@ export class TripOdometerRepository implements ITripOdometerRepository {
       resolutionNote: string;
       resolvedAt: Date;
       adjustedDistanceKm?: number;
+      originalDistanceKm?: number | null;
     }
   ): Promise<TripOdometerVerification> {
-    return this.prisma.tripOdometerVerification.update({
-      where: { tripId },
-      data: {
-        isDiscrepancyHeld: false,
-        resolvedById: params.resolvedById,
-        resolutionNote: params.resolutionNote,
-        resolvedAt: params.resolvedAt,
-        ...(params.adjustedDistanceKm !== undefined
-          ? { odometerDistanceKm: new Prisma.Decimal(params.adjustedDistanceKm) }
-          : {}),
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.tripOdometerVerification.update({
+        where: { tripId },
+        data: {
+          isDiscrepancyHeld: false,
+          resolvedById: params.resolvedById,
+          resolutionNote: params.resolutionNote,
+          resolvedAt: params.resolvedAt,
+          ...(params.adjustedDistanceKm !== undefined
+            ? { odometerDistanceKm: new Prisma.Decimal(params.adjustedDistanceKm) }
+            : {}),
+        },
+      });
+
+      if (params.adjustedDistanceKm !== undefined) {
+        const trip = await tx.trip.findUnique({
+          where: { id: tripId },
+          select: {
+            id: true,
+            editAuditLog: true,
+            driver: { select: { driverType: true, salaryPayoutPercent: true } },
+            execution: { select: { startedAt: true, completedAt: true } },
+            payoutSnapshot: true,
+            commercial: true,
+          },
+        });
+
+        if (trip) {
+          // preserve original vs adjusted odometer distance in editAuditLog
+          const existingLog = Array.isArray(trip.editAuditLog) ? trip.editAuditLog : [];
+          const auditEntry = {
+            type: 'ODOMETER_ADJUSTMENT',
+            originalDistanceKm: params.originalDistanceKm ?? null,
+            adjustedDistanceKm: params.adjustedDistanceKm,
+            editorAdminId: params.resolvedById,
+            timestamp: params.resolvedAt.toISOString(),
+            resolutionNotes: params.resolutionNote,
+          };
+          await tx.trip.update({
+            where: { id: tripId },
+            data: {
+              editAuditLog: [...existingLog, auditEntry] as unknown as Prisma.InputJsonValue,
+            },
+          });
+
+          // recalculate driver payout snapshot and commercial walletCreditAmount
+          const driverType = trip.driver?.driverType ?? 'COMMISSION';
+          if (driverType === 'COMMISSION' || driverType === 'SALARIED') {
+            const chart = await tx.driverPayoutChart.findFirst({
+              where: { isActive: true },
+              orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+              include: { bands: true },
+            });
+            const calc = chart
+              ? calculateChartPayout({
+                  driverType,
+                  distanceKm: params.adjustedDistanceKm,
+                  startedAt: trip.execution?.startedAt ?? trip.execution?.completedAt ?? params.resolvedAt,
+                  bands: chart.bands,
+                  salaryPayoutPercent: trip.driver?.salaryPayoutPercent ?? null,
+                })
+              : null;
+
+            if (calc) {
+              await tx.tripPayoutSnapshot.upsert({
+                where: { tripId },
+                update: {
+                  distanceKm: new Prisma.Decimal(params.adjustedDistanceKm),
+                  baseRate: calc.baseRate,
+                  applicablePercent: calc.applicablePercent,
+                  isAfterEightPm: calc.isAfterEightPm,
+                  calculatedAmount: calc.calculatedAmount,
+                  isHeldForReview: false,
+                  holdReason: null,
+                  releasedById: params.resolvedById,
+                  releasedAt: params.resolvedAt,
+                },
+                create: {
+                  tripId,
+                  driverType,
+                  distanceKm: new Prisma.Decimal(params.adjustedDistanceKm),
+                  baseRate: calc.baseRate,
+                  applicablePercent: calc.applicablePercent,
+                  isAfterEightPm: calc.isAfterEightPm,
+                  calculatedAmount: calc.calculatedAmount,
+                  isHeldForReview: false,
+                  holdReason: null,
+                  releasedById: params.resolvedById,
+                  releasedAt: params.resolvedAt,
+                },
+              });
+
+              await tx.tripCommercial.updateMany({
+                where: { tripId },
+                data: {
+                  walletCreditAmount: calc.calculatedAmount,
+                  payoutHoldStatus: 'APPROVED',
+                },
+              });
+            }
+          } else if (trip.payoutSnapshot) {
+            await tx.tripPayoutSnapshot.update({
+              where: { tripId },
+              data: {
+                distanceKm: new Prisma.Decimal(params.adjustedDistanceKm),
+                isHeldForReview: false,
+                holdReason: null,
+                releasedById: params.resolvedById,
+                releasedAt: params.resolvedAt,
+              },
+            });
+          }
+        }
+      }
+
+      return updated;
     });
   }
 

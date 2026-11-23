@@ -1,9 +1,10 @@
 import crypto from 'crypto';
 import { B2CPackage } from '@prisma/client';
-import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
 import { IB2CTripsRepository } from '../repositories/b2c-trips.repository.js';
 import {
   B2CInvoiceResponse,
+  B2COtpLinkResponse,
   B2CPackageResponse,
   B2CTripResponse,
   CreateB2CPackageDto,
@@ -23,6 +24,7 @@ export interface IB2CTripsService {
   updatePackage(id: string, dto: UpdateB2CPackageDto): Promise<B2CPackageResponse>;
   listPackages(includeInactive?: boolean): Promise<B2CPackageResponse[]>;
   createB2CTrip(dto: CreateB2CTripDto): Promise<B2CTripResponse>;
+  getOtpLink(tripId: string): Promise<B2COtpLinkResponse>;
   getPublicTracking(trackingToken: string): Promise<PublicTrackingResponse>;
   submitCustomerFeedback(
     trackingToken: string,
@@ -43,6 +45,8 @@ export class B2CTripsService implements IB2CTripsService {
       fixedPrice: Number(pkg.fixedPrice),
       includedKm: Number(pkg.includedKm),
       extraKmRate: Number(pkg.extraKmRate),
+      includedWaitingMinutes: pkg.includedWaitingMinutes ?? null,
+      excessWaitingRatePerMin: pkg.excessWaitingRatePerMin != null ? Number(pkg.excessWaitingRatePerMin) : null,
       isActive: pkg.isActive,
       createdAt: pkg.createdAt,
       updatedAt: pkg.updatedAt,
@@ -68,6 +72,11 @@ export class B2CTripsService implements IB2CTripsService {
     return packages.map((pkg) => this.mapPackageResponse(pkg));
   }
 
+  private buildTrackingUrl(trackingToken: string): string {
+    const trackingBase = (process.env.PUBLIC_TRACKING_URL || process.env.FRONTEND_URL || 'https://track.hired.com').replace(/\/$/, '');
+    return `${trackingBase}/t/${trackingToken}`;
+  }
+
   async createB2CTrip(dto: CreateB2CTripDto): Promise<B2CTripResponse> {
     let initialPrice: number | undefined;
     let pkg: B2CPackage | null = null;
@@ -80,22 +89,26 @@ export class B2CTripsService implements IB2CTripsService {
       initialPrice = Number(pkg.fixedPrice);
     }
 
+    const tripType = dto.tripType ?? 'ONE_WAY';
+    const effectiveDropAddress = tripType === 'ROUND_TRIP' ? dto.pickupAddress : (dto.dropAddress ?? dto.pickupAddress);
     const tripCode = `B2C-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 999)}`;
-    const dropOtp = Math.floor(1000 + Math.random() * 9000).toString();
+    const dropOtp = crypto.randomInt(1000, 10000).toString();
     const trackingToken = crypto.randomBytes(16).toString('hex');
-    const trackingBase = (process.env.PUBLIC_TRACKING_URL || process.env.FRONTEND_URL || 'https://track.hired.com').replace(/\/$/, '');
-    const trackingUrl = `${trackingBase}/t/${trackingToken}`;
+    const trackingUrl = this.buildTrackingUrl(trackingToken);
 
     const created = await this.repository.createB2CTripWithDetails({
       tripCode,
+      tripType,
       driverId: dto.driverId,
       pickupRegionId: dto.pickupRegionId,
       scheduledAt: new Date(dto.scheduledAt),
       notes: dto.notes,
       customerName: dto.customerName,
       customerPhone: dto.customerPhone,
+      customerEmail: dto.customerEmail,
+      extraContactPhone: dto.extraContactPhone,
       pickupAddress: dto.pickupAddress,
-      dropAddress: dto.dropAddress,
+      dropAddress: effectiveDropAddress,
       dropOtp,
       packageId: dto.packageId,
       trackingToken,
@@ -105,11 +118,14 @@ export class B2CTripsService implements IB2CTripsService {
     return {
       tripId: created.trip.id,
       tripCode: created.trip.code,
+      tripType,
       trackingToken,
       trackingUrl,
       dropOtp,
       customerName: created.b2cDetail.customerName,
       customerPhone: created.b2cDetail.customerPhone,
+      customerEmail: created.b2cDetail.customerEmail ?? null,
+      extraContactPhone: created.b2cDetail.extraContactPhone ?? null,
       package: created.package ? this.mapPackageResponse(created.package) : null,
       driver: {
         id: created.driver.id,
@@ -118,10 +134,32 @@ export class B2CTripsService implements IB2CTripsService {
         phone: created.driver.user.phone ?? '',
       },
       pickupAddress: created.route?.pickupAddress ?? dto.pickupAddress,
-      dropAddress: created.route?.dropAddress ?? dto.dropAddress,
+      dropAddress: created.route?.dropAddress ?? effectiveDropAddress,
       scheduledAt: created.trip.scheduledAt,
       status: created.trip.status,
       createdAt: created.trip.createdAt,
+    };
+  }
+
+  async getOtpLink(tripId: string): Promise<B2COtpLinkResponse> {
+    const trip = await this.repository.findTripById(tripId);
+    if (!trip) {
+      throw new NotFoundError('Trip', tripId);
+    }
+    if (!trip.b2cDetail) {
+      throw new BadRequestError('Trip is not a B2C retail trip');
+    }
+
+    return {
+      tripId: trip.id,
+      tripCode: trip.code,
+      status: trip.status,
+      tripType: trip.b2cType ?? 'ONE_WAY',
+      customerName: trip.b2cDetail.customerName,
+      customerPhone: trip.b2cDetail.customerPhone,
+      trackingToken: trip.b2cDetail.trackingToken,
+      trackingUrl: this.buildTrackingUrl(trip.b2cDetail.trackingToken),
+      otp: trip.execution?.b2cLinkOtp ?? trip.execution?.dropOtp ?? null,
     };
   }
 

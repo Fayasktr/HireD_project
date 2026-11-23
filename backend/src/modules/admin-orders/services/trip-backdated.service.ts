@@ -1,0 +1,160 @@
+import { INotificationService } from '@modules/notifications/index.js';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '@shared/errors/app.error.js';
+import { logger } from '@shared/utils/logger.util.js';
+import {
+  BackdatedReviewItemDto,
+  BackdatedTripRecord,
+  CreateBackdatedTripDto,
+  IAdminOrdersRepository,
+  PendingBackdatedReviewsResponseDto,
+} from '../types/admin-orders.types.js';
+
+// back-dated trip creation and maker-checker review workflow
+export class TripBackdatedService {
+  constructor(
+    private readonly repo: IAdminOrdersRepository,
+    private readonly notificationService: INotificationService,
+  ) {}
+
+  public async createBackdatedTrip(
+    dto: CreateBackdatedTripDto,
+    creatorAdminId: string,
+  ): Promise<BackdatedReviewItemDto> {
+    if (!this.repo.createBackdatedTrip) {
+      throw new Error('Backdated trip creation repository method is not configured');
+    }
+
+    const scheduledAt = dto.scheduledAt instanceof Date ? dto.scheduledAt : new Date(dto.scheduledAt);
+    if (scheduledAt.getTime() >= Date.now()) {
+      throw new BadRequestError('Back-dated trip scheduledAt must be in the past');
+    }
+    if (dto.endOdometerReading <= dto.startOdometerReading) {
+      throw new BadRequestError('endOdometerReading must be greater than startOdometerReading');
+    }
+
+    const driver = await this.repo.findDriverForDispatch(dto.driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', dto.driverId);
+    }
+
+    const created = await this.repo.createBackdatedTrip(dto, creatorAdminId);
+
+    // notify other admins for maker-checker review
+    if (this.repo.findReviewerAdminUserIds) {
+      try {
+        const reviewerIds = await this.repo.findReviewerAdminUserIds(creatorAdminId);
+        await Promise.allSettled(
+          reviewerIds.map((userId) =>
+            this.notificationService.sendToAdmin({
+              userId,
+              title: 'Back-Dated Trip Pending Review',
+              body: `Back-dated trip ${created.code} (${created.odometerDistanceKm} km) requires second-admin approval.`,
+              type: 'BACKDATED_TRIP_REVIEW_REQUIRED',
+              data: {
+                tripId: created.id,
+                tripCode: created.code,
+                creatorAdminId,
+              },
+            }),
+          ),
+        );
+      } catch (err) {
+        logger.warn({ err, tripId: created.id }, 'Failed to send back-dated trip review alerts');
+      }
+    }
+
+    return created;
+  }
+
+  public async listPendingReviews(
+    page = 1,
+    limit = 20,
+  ): Promise<PendingBackdatedReviewsResponseDto> {
+    if (!this.repo.findPendingBackdatedReviews) {
+      throw new Error('Pending backdated reviews repository method is not configured');
+    }
+    const { items, total } = await this.repo.findPendingBackdatedReviews(page, limit);
+    return {
+      items,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    };
+  }
+
+  public async approveBackdatedTrip(
+    tripId: string,
+    approverAdminId: string,
+  ): Promise<BackdatedTripRecord> {
+    const trip = (await this.repo.findDirectTripById?.(tripId)) ?? (await this.repo.findTripById(tripId));
+    if (!trip) {
+      throw new NotFoundError('Trip', tripId);
+    }
+    if (!trip.isBackdated) {
+      throw new ConflictError('Trip is not flagged as backdated');
+    }
+    if ('backdatedRejectedById' in trip && trip.backdatedRejectedById) {
+      throw new ConflictError('Rejected backdated trip cannot be approved');
+    }
+    if (trip.creatorAdminId && trip.creatorAdminId === approverAdminId) {
+      throw new ForbiddenError('Anti-self-approval violation: Creator admin cannot approve their own backdated trip');
+    }
+    // idempotent repeat approval
+    if (trip.backdatedApprovedById) {
+      return {
+        id: trip.id,
+        code: trip.code,
+        isBackdated: trip.isBackdated,
+        creatorAdminId: trip.creatorAdminId,
+        backdatedApprovedById: trip.backdatedApprovedById,
+      };
+    }
+
+    return this.repo.approveBackdatedTrip(tripId, approverAdminId);
+  }
+
+  public async rejectBackdatedTrip(
+    tripId: string,
+    reviewerAdminId: string,
+    reason: string,
+  ): Promise<BackdatedTripRecord> {
+    if (!this.repo.rejectBackdatedTrip) {
+      throw new Error('Reject backdated trip repository method is not configured');
+    }
+    const trip = (await this.repo.findDirectTripById?.(tripId)) ?? (await this.repo.findTripById(tripId));
+    if (!trip) {
+      throw new NotFoundError('Trip', tripId);
+    }
+    if (!trip.isBackdated) {
+      throw new ConflictError('Trip is not flagged as backdated');
+    }
+    if (trip.backdatedApprovedById) {
+      throw new ConflictError('Approved backdated trip cannot be rejected');
+    }
+    if (trip.creatorAdminId && trip.creatorAdminId === reviewerAdminId) {
+      throw new ForbiddenError('Anti-self-review violation: Creator admin cannot reject their own backdated trip');
+    }
+    // idempotent repeat rejection
+    if ('backdatedRejectedById' in trip && trip.backdatedRejectedById) {
+      return {
+        id: trip.id,
+        code: trip.code,
+        isBackdated: trip.isBackdated,
+        creatorAdminId: trip.creatorAdminId,
+        backdatedApprovedById: trip.backdatedApprovedById,
+        backdatedRejectedById: trip.backdatedRejectedById,
+        backdatedRejectionReason: trip.backdatedRejectionReason,
+      };
+    }
+
+    return this.repo.rejectBackdatedTrip(tripId, reviewerAdminId, reason.trim());
+  }
+}

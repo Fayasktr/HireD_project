@@ -142,9 +142,19 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
     const trips = await this.prisma.trip.findMany({
       where: {
         status: 'CLOSED',
-        OR: [
-          { order: { companyId } },
-          { order: { companyId: null }, company: companyName },
+        AND: [
+          {
+            OR: [
+              { isBackdated: false },
+              { isBackdated: true, backdatedApprovedById: { not: null } },
+            ],
+          },
+          {
+            OR: [
+              { order: { companyId } },
+              { order: { companyId: null }, company: companyName },
+            ],
+          },
         ],
         execution: {
           completedAt: {

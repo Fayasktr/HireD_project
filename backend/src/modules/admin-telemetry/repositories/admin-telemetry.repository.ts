@@ -34,6 +34,8 @@ const liveTripInclude = {
   route: true,
   contact: true,
   execution: true,
+  commercial: true,
+  b2cDetail: true,
   order: {
     select: {
       id: true,
@@ -193,6 +195,42 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       concernRaisedAt: latestConcern?.createdAt ?? null,
       startSelfiePath: execution?.startSelfiePath ?? null,
       dropOtp: execution?.dropOtp ?? null,
+      yardReceiverOtp: execution?.yardReceiverOtp ?? null,
+      b2cLinkOtp: execution?.b2cLinkOtp ?? null,
+      entityType: row.entityType,
+      category: row.category,
+      b2cType: row.b2cType ?? null,
+      otpRequired: row.otpRequired,
+      customChecklistConfig: row.customChecklistConfig ?? null,
+      vehiclePhotos: execution?.vehiclePhotos ?? null,
+      secondaryVehiclePhotos: execution?.secondaryVehiclePhotos ?? null,
+      handoverChecklist: execution?.handoverChecklist ?? null,
+      customChecklistItems: execution?.customChecklistItems ?? null,
+      isBackdated: row.isBackdated,
+      manualEvidence: row.manualEvidence,
+      backdatedApprovedById: row.backdatedApprovedById ?? null,
+      backdatedRejectedById: row.backdatedRejectedById ?? null,
+      backdatedJustification: row.backdatedJustification ?? null,
+      backdatedRejectionReason: row.backdatedRejectionReason ?? null,
+      commercial: row.commercial
+        ? {
+            tripAmount: row.commercial.tripAmount,
+            driverSplitPercent: row.commercial.driverSplitPercent,
+            companySplitPercent: row.commercial.companySplitPercent,
+            walletCreditAmount: row.commercial.walletCreditAmount,
+            payoutStatus: row.commercial.payoutStatus,
+            payoutHoldStatus: row.commercial.payoutHoldStatus,
+          }
+        : null,
+      b2cDetail: row.b2cDetail
+        ? {
+            customerName: row.b2cDetail.customerName,
+            customerPhone: row.b2cDetail.customerPhone,
+            customerEmail: row.b2cDetail.customerEmail ?? null,
+            extraContactPhone: row.b2cDetail.extraContactPhone ?? null,
+            trackingToken: row.b2cDetail.trackingToken,
+          }
+        : null,
       startLatitude: execution?.startLatitude ?? null,
       startLongitude: execution?.startLongitude ?? null,
       startedAt: execution?.startedAt ?? null,

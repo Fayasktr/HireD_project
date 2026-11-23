@@ -44,6 +44,8 @@ export type DriverGearCapability = (typeof DRIVER_GEAR_CAPABILITIES)[number];
 
 export interface UpdateDriverLocationDto {
   zone: string;
+  /** When set, must reference an active row in `regions`; also stored on `drivers.region_id`. */
+  regionId?: string;
   vehicleTypes?: DriverVehicleCapability[];
   fuelTypes?: DriverFuelCapability[];
   gearTypes?: DriverGearCapability[];

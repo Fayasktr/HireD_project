@@ -44,7 +44,8 @@ export class PrismaRegionRepository implements IRegionRepository {
         where,
         skip: (query.page - 1) * query.limit,
         take: query.limit,
-        orderBy: { createdAt: 'desc' },
+        // Name order keeps staff and public dropdowns predictable.
+        orderBy: { name: 'asc' },
       }),
       this.prisma.region.count({ where }),
     ]);

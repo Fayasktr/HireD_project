@@ -48,6 +48,7 @@ export interface IDriverDetailsRepository {
     driverId: string,
     data: {
       zone?: string;
+      regionId?: string | null;
       vehicleTypes?: any[];
       fuelTypes?: any[];
       gearTypes?: any[];
@@ -67,6 +68,7 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
         driverCode: true,
         status: true,
         zone: true,
+        regionId: true,
         vehicleTypes: true,
         fuelTypes: true,
         gearTypes: true,
@@ -253,6 +255,7 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
     driverId: string,
     data: {
       zone?: string;
+      regionId?: string | null;
       vehicleTypes?: any[];
       fuelTypes?: any[];
       gearTypes?: any[];
@@ -278,6 +281,7 @@ export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
       phone: record.user?.phone ?? '',
       status: record.status,
       zone: record.zone,
+      regionId: record.regionId ?? null,
       vehicleTypes: record.vehicleTypes ?? [],
       fuelTypes: record.fuelTypes ?? [],
       gearTypes: record.gearTypes ?? [],

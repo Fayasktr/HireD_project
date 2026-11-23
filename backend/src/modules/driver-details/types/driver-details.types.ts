@@ -24,6 +24,7 @@ export interface DriverDetailsRecord {
   phone: string;
   status: 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';
   zone: string | null;
+  regionId: string | null;
   vehicleTypes: DriverVehicleCapability[];
   fuelTypes: DriverFuelCapability[];
   gearTypes: DriverGearCapability[];
@@ -55,7 +56,7 @@ export type DriverPersonalInfo = Pick<
 >;
 
 export interface DriverVehicleInfo {
-  location: Pick<DriverDetailsRecord, 'zone'>;
+  location: Pick<DriverDetailsRecord, 'zone' | 'regionId'>;
   vehicle: Pick<DriverDetailsRecord, 'vehicleTypes' | 'fuelTypes' | 'gearTypes'>;
 }
 

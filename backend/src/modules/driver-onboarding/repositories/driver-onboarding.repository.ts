@@ -60,6 +60,7 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
     const data: any = {
       zone: dto.zone,
     };
+    if (dto.regionId !== undefined) data.regionId = dto.regionId;
     if (dto.vehicleTypes) data.vehicleTypes = dto.vehicleTypes;
     if (dto.fuelTypes) data.fuelTypes = dto.fuelTypes;
     if (dto.gearTypes) data.gearTypes = dto.gearTypes;

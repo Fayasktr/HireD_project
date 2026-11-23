@@ -91,6 +91,7 @@ export class DriverDetailsService implements IDriverDetailsService {
       emailVerified: driver.emailVerified,
       phone: driver.phone,
       status: driver.status,
+      driverType: driver.driverType,
       profileImageUrl: driver.profileImageUrl,
       createdAt: driver.createdAt,
       updatedAt: driver.updatedAt,

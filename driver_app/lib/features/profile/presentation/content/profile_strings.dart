@@ -9,6 +9,10 @@ class ProfileStrings {
   static const String activeBadge = 'Active';
   static const String pendingBadge = 'Pending';
   static const String driverIdLabel = 'Driver ID';
+  static const String driverTypeLabel = 'Driver type';
+  static const String driverTypeSalaried = 'Salaried';
+  static const String driverTypeCommission = 'Commission';
+  static const String driverTypeOutsourced = 'Outsourced';
   static const String editProfilePhoto = 'Edit profile photo';
   static const String profilePhotoUpdated = 'Profile photo updated';
   static const String profilePhotoUpdateFailed =

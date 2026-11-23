@@ -1,0 +1,110 @@
+import { NextFunction, Request, Response } from 'express';
+import { AppError } from '../../../shared/errors/app.error.js';
+import { sendError, sendSuccess } from '../../../shared/utils/response.util.js';
+import { PriceChartsService } from '../services/price-charts.service.js';
+
+export class PriceChartsController {
+  constructor(private readonly service: PriceChartsService) {}
+
+  private async execute(
+    res: Response,
+    next: NextFunction,
+    action: () => Promise<unknown>,
+    message: string,
+    statusCode = 200
+  ): Promise<void> {
+    try {
+      sendSuccess(res, await action(), message, statusCode);
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      next(error);
+    }
+  }
+
+  getClientPriceChart = (req: Request, res: Response, next: NextFunction) =>
+    this.execute(
+      res,
+      next,
+      () => this.service.getClientPriceChart(req.query.companyId as string | undefined),
+      'Client price chart retrieved successfully.'
+    );
+
+  upsertClientPriceChart = (req: Request, res: Response, next: NextFunction) => {
+    const user = (req as any).user;
+    const companyId = (req.body.companyId || req.params.id) as string | null;
+    return this.execute(
+      res,
+      next,
+      () => this.service.upsertClientPriceChart(companyId, req.body, user),
+      'Price chart saved successfully.'
+    );
+  };
+
+  getDriverPayoutChart = (_req: Request, res: Response, next: NextFunction) =>
+    this.execute(
+      res,
+      next,
+      () => this.service.getDriverPayoutChart(),
+      'Driver payout chart retrieved successfully.'
+    );
+
+  upsertDriverPayoutChart = (req: Request, res: Response, next: NextFunction) => {
+    const user = (req as any).user;
+    return this.execute(
+      res,
+      next,
+      () => this.service.upsertDriverPayoutChart(req.body, user),
+      'Driver payout chart saved successfully.'
+    );
+  };
+
+  getCompanyCreditStatus = (req: Request, res: Response, next: NextFunction) =>
+    this.execute(
+      res,
+      next,
+      () => this.service.getCompanyCreditStatus(req.params.id),
+      'Company credit status retrieved successfully.'
+    );
+
+  updateCompanyCreditLimit = (req: Request, res: Response, next: NextFunction) => {
+    const user = (req as any).user;
+    return this.execute(
+      res,
+      next,
+      () => this.service.updateCompanyCreditLimit(req.params.id, req.body.creditLimit, user),
+      'Company credit limit updated successfully.'
+    );
+  };
+
+  // B2B Partner Portal Endpoints
+  getCompanyOwnPriceChart = (req: Request, res: Response, next: NextFunction) => {
+    const companyId =
+      (req as any).company?.companyId ??
+      (req as any).company?.sub ??
+      res.locals.companyId ??
+      (req as any).user?.companyId;
+    return this.execute(
+      res,
+      next,
+      () => this.service.getClientPriceChart(companyId),
+      'Price chart retrieved successfully.'
+    );
+  };
+
+  getCompanyOwnCreditStatus = (req: Request, res: Response, next: NextFunction) => {
+    const companyId =
+      (req as any).company?.companyId ??
+      (req as any).company?.sub ??
+      res.locals.companyId ??
+      (req as any).user?.companyId;
+    return this.execute(
+      res,
+      next,
+      () => this.service.getCompanyCreditStatus(companyId),
+      'Credit status retrieved successfully.'
+    );
+  };
+}

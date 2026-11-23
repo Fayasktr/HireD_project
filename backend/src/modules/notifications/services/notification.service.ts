@@ -1,24 +1,11 @@
-/**
- * ==============================================================================
- * Unified Notification Service
- * File: notification.service.ts
- *
- * Coordinates cross-actor persistent in-app notifications and Firebase push alerts.
- * Fail-Safe Invariant: Push alert network failures never interrupt or fail operations.
- * ==============================================================================
- */
-
-import { Messaging, MulticastMessage } from 'firebase-admin/messaging';
-import { logger } from '../../../shared/utils/logger.util.js';
-import { firebaseMessaging as defaultMessaging } from '../../../config/firebase.config.js';
-import { NotFoundError } from '../../../shared/errors/app.error.js';
+import { Messaging } from 'firebase-admin/messaging';
+import { firebaseMessaging as defaultMessaging } from '@config/firebase.config.js';
+import { logger } from '@shared/utils/logger.util.js';
 import {
   IDriverDeviceRepository,
   PrismaDriverDeviceRepository,
 } from '../repositories/driver-device.repository.js';
-import {
-  PrismaNotificationRepository,
-} from '../repositories/notification.repository.js';
+import { PrismaNotificationRepository } from '../repositories/notification.repository.js';
 import {
   INotificationRepository,
   INotificationService,
@@ -30,6 +17,15 @@ import {
   SendCompanyNotificationPayload,
   SendDriverNotificationPayload,
 } from '../types/notification.types.js';
+import {
+  buildMulticastFcmMessage,
+  collectStaleFcmTokens,
+  noopDriverDeviceRepository,
+  noopNotificationRepository,
+  toMarkAllNotificationsReadResult,
+  toMarkNotificationReadResult,
+  toNotificationListResponse,
+} from './notification.helpers.js';
 
 export class NotificationService implements INotificationService {
   private readonly notificationRepo: INotificationRepository;
@@ -40,24 +36,25 @@ export class NotificationService implements INotificationService {
     notificationRepoOrMessaging?: INotificationRepository | Messaging,
     messaging?: Messaging,
   ) {
+    const defaultRepo =
+      deviceRepo instanceof PrismaDriverDeviceRepository
+        ? new PrismaNotificationRepository()
+        : noopNotificationRepository;
+
     if (notificationRepoOrMessaging && 'sendEachForMulticast' in notificationRepoOrMessaging) {
       this.messaging = notificationRepoOrMessaging as Messaging;
-      this.notificationRepo = new PrismaNotificationRepository();
+      this.notificationRepo = defaultRepo;
     } else {
       this.notificationRepo =
-        (notificationRepoOrMessaging as INotificationRepository) ??
-        new PrismaNotificationRepository();
+        (notificationRepoOrMessaging as INotificationRepository) ?? defaultRepo;
       this.messaging = messaging ?? defaultMessaging;
     }
   }
 
-  /**
-   * Persists in-app notification and dispatches FCM push alerts to active driver devices.
-   */
+  // persist in-app notification and dispatch FCM push alert to driver devices
   async sendToDriver(payload: SendDriverNotificationPayload): Promise<boolean> {
     const notificationType = payload.type ?? payload.data?.type ?? 'GENERAL';
 
-    // 1. In-App Persistence (Fail-Closed to DB error, or logged defensively)
     try {
       await this.notificationRepo.create({
         driverId: payload.driverId,
@@ -73,13 +70,9 @@ export class NotificationService implements INotificationService {
       );
     }
 
-    // 2. FCM Push Notification (Fail-Safe, never throws)
     try {
       if (!this.messaging) {
-        logger.warn(
-          { driverId: payload.driverId },
-          'Firebase Messaging is not initialized; skipping push notification',
-        );
+        logger.warn({ driverId: payload.driverId }, 'Firebase Messaging is not initialized; skipping push notification');
         return false;
       }
 
@@ -96,17 +89,12 @@ export class NotificationService implements INotificationService {
       const successCount = await this.dispatchMulticast(tokens, payload.title, payload.body, payload.data);
       return successCount > 0;
     } catch (err) {
-      logger.error(
-        { err, driverId: payload.driverId },
-        'Non-blocking error during driver push notification dispatch',
-      );
+      logger.error({ err, driverId: payload.driverId }, 'Non-blocking error during driver push notification dispatch');
       return false;
     }
   }
 
-  /**
-   * Broadcasts notification to multiple drivers with persistence and multicast FCM.
-   */
+  // broadcast notification to multiple drivers
   async sendToDrivers(
     driverIds: string[],
     title: string,
@@ -117,20 +105,12 @@ export class NotificationService implements INotificationService {
     if (driverIds.length === 0) return 0;
     const notificationType = type ?? data?.type ?? 'GENERAL';
 
-    // 1. In-App Persistence for each driver
     await Promise.allSettled(
       driverIds.map((driverId) =>
-        this.notificationRepo.create({
-          driverId,
-          title,
-          body,
-          type: notificationType,
-          data,
-        })
+        this.notificationRepo.create({ driverId, title, body, type: notificationType, data })
       )
     );
 
-    // 2. FCM Multicast
     try {
       if (!this.messaging) {
         logger.warn('Firebase Messaging is not initialized; skipping broadcast push');
@@ -143,17 +123,12 @@ export class NotificationService implements INotificationService {
       const tokens = devices.map((d) => d.fcmToken);
       return await this.dispatchMulticast(tokens, title, body, data);
     } catch (err) {
-      logger.error(
-        { err, driverCount: driverIds.length },
-        'Non-blocking error during batch driver push notification dispatch',
-      );
+      logger.error({ err, driverCount: driverIds.length }, 'Non-blocking error during batch driver push notification dispatch');
       return 0;
     }
   }
 
-  /**
-   * Ingests in-app notification for a registered Company.
-   */
+  // persist in-app notification for company
   async sendToCompany(payload: SendCompanyNotificationPayload): Promise<boolean> {
     try {
       await this.notificationRepo.create({
@@ -170,9 +145,7 @@ export class NotificationService implements INotificationService {
     }
   }
 
-  /**
-   * Ingests in-app notification for an Admin user.
-   */
+  // persist in-app notification for admin
   async sendToAdmin(payload: SendAdminNotificationPayload): Promise<boolean> {
     try {
       await this.notificationRepo.create({
@@ -189,147 +162,65 @@ export class NotificationService implements INotificationService {
     }
   }
 
-  // ============================================================================
-  // Driver Notification Operations
-  // ============================================================================
-
-  async getDriverNotifications(
-    driverId: string,
-    query?: ListNotificationsQuery
-  ): Promise<NotificationListResponse> {
+  async getDriverNotifications(driverId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse> {
     const page = query?.page ?? 1;
     const limit = query?.limit ?? 20;
-
-    const { notifications, totalCount, unreadCount } = await this.notificationRepo.findByDriverId(
-      driverId,
-      {
-        page,
-        limit,
-        isMarkAsRead: query?.isMarkAsRead,
-        type: query?.type,
-      }
-    );
-
-    return {
-      notifications,
-      totalCount,
-      unreadCount,
+    const result = await this.notificationRepo.findByDriverId(driverId, {
       page,
       limit,
-      hasMore: page * limit < totalCount,
-    };
+      isMarkAsRead: query?.isMarkAsRead,
+      type: query?.type,
+    });
+    return toNotificationListResponse(result, page, limit);
   }
 
-  async getDriverUnreadNotifications(
-    driverId: string,
-    query?: ListNotificationsQuery
-  ): Promise<NotificationListResponse> {
+  async getDriverUnreadNotifications(driverId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse> {
     return this.getDriverNotifications(driverId, { ...query, isMarkAsRead: false });
   }
 
-  async getDriverReadNotifications(
-    driverId: string,
-    query?: ListNotificationsQuery
-  ): Promise<NotificationListResponse> {
+  async getDriverReadNotifications(driverId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse> {
     return this.getDriverNotifications(driverId, { ...query, isMarkAsRead: true });
   }
 
-  async markDriverNotificationRead(
-    driverId: string,
-    notificationId: string
-  ): Promise<MarkNotificationReadResult> {
+  async markDriverNotificationRead(driverId: string, notificationId: string): Promise<MarkNotificationReadResult> {
     const updated = await this.notificationRepo.markAsRead(notificationId, { driverId });
-    if (!updated) {
-      throw new NotFoundError('Notification not found or access denied');
-    }
-
-    return {
-      id: updated.id,
-      isMarkAsRead: true,
-      readAt: updated.readAt ?? new Date().toISOString(),
-    };
+    return toMarkNotificationReadResult(updated);
   }
 
   async markAllDriverNotificationsRead(driverId: string): Promise<MarkAllNotificationsReadResult> {
     const affectedCount = await this.notificationRepo.markAllAsRead({ driverId });
-    return {
-      affectedCount,
-      markedAt: new Date().toISOString(),
-    };
+    return toMarkAllNotificationsReadResult(affectedCount);
   }
 
-  // ============================================================================
-  // Company Notification Operations
-  // ============================================================================
-
-  async getCompanyNotifications(
-    companyId: string,
-    query?: ListNotificationsQuery
-  ): Promise<NotificationListResponse> {
+  async getCompanyNotifications(companyId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse> {
     const page = query?.page ?? 1;
     const limit = query?.limit ?? 20;
-
-    const { notifications, totalCount, unreadCount } = await this.notificationRepo.findByCompanyId(
-      companyId,
-      {
-        page,
-        limit,
-        isMarkAsRead: query?.isMarkAsRead,
-        type: query?.type,
-      }
-    );
-
-    return {
-      notifications,
-      totalCount,
-      unreadCount,
+    const result = await this.notificationRepo.findByCompanyId(companyId, {
       page,
       limit,
-      hasMore: page * limit < totalCount,
-    };
+      isMarkAsRead: query?.isMarkAsRead,
+      type: query?.type,
+    });
+    return toNotificationListResponse(result, page, limit);
   }
 
-  async getCompanyUnreadNotifications(
-    companyId: string,
-    query?: ListNotificationsQuery
-  ): Promise<NotificationListResponse> {
+  async getCompanyUnreadNotifications(companyId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse> {
     return this.getCompanyNotifications(companyId, { ...query, isMarkAsRead: false });
   }
 
-  async getCompanyReadNotifications(
-    companyId: string,
-    query?: ListNotificationsQuery
-  ): Promise<NotificationListResponse> {
+  async getCompanyReadNotifications(companyId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse> {
     return this.getCompanyNotifications(companyId, { ...query, isMarkAsRead: true });
   }
 
-  async markCompanyNotificationRead(
-    companyId: string,
-    notificationId: string
-  ): Promise<MarkNotificationReadResult> {
+  async markCompanyNotificationRead(companyId: string, notificationId: string): Promise<MarkNotificationReadResult> {
     const updated = await this.notificationRepo.markAsRead(notificationId, { companyId });
-    if (!updated) {
-      throw new NotFoundError('Notification not found or access denied');
-    }
-
-    return {
-      id: updated.id,
-      isMarkAsRead: true,
-      readAt: updated.readAt ?? new Date().toISOString(),
-    };
+    return toMarkNotificationReadResult(updated);
   }
 
   async markAllCompanyNotificationsRead(companyId: string): Promise<MarkAllNotificationsReadResult> {
     const affectedCount = await this.notificationRepo.markAllAsRead({ companyId });
-    return {
-      affectedCount,
-      markedAt: new Date().toISOString(),
-    };
+    return toMarkAllNotificationsReadResult(affectedCount);
   }
-
-  // ============================================================================
-  // Admin Notification Operations
-  // ============================================================================
 
   async getAdminNotifications(
     userId: string,
@@ -337,11 +228,9 @@ export class NotificationService implements INotificationService {
   ): Promise<NotificationListResponse> {
     const page = query?.page ?? 1;
     const limit = query?.limit ?? 20;
-
-    // If query.all is true or specific driver/company target is specified, query all admin-visible records
     const isGlobalQuery = query?.all || Boolean(query?.driverId || query?.companyId);
 
-    const { notifications, totalCount, unreadCount } = isGlobalQuery
+    const result = isGlobalQuery
       ? await this.notificationRepo.findAllAdmin({
           driverId: query?.driverId,
           companyId: query?.companyId,
@@ -358,57 +247,26 @@ export class NotificationService implements INotificationService {
           type: query?.type,
         });
 
-    return {
-      notifications,
-      totalCount,
-      unreadCount,
-      page,
-      limit,
-      hasMore: page * limit < totalCount,
-    };
+    return toNotificationListResponse(result, page, limit);
   }
 
-  async getAdminUnreadNotifications(
-    userId: string,
-    query?: ListNotificationsQuery
-  ): Promise<NotificationListResponse> {
+  async getAdminUnreadNotifications(userId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse> {
     return this.getAdminNotifications(userId, { ...query, isMarkAsRead: false });
   }
 
-  async getAdminReadNotifications(
-    userId: string,
-    query?: ListNotificationsQuery
-  ): Promise<NotificationListResponse> {
+  async getAdminReadNotifications(userId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse> {
     return this.getAdminNotifications(userId, { ...query, isMarkAsRead: true });
   }
 
-  async markAdminNotificationRead(
-    userId: string,
-    notificationId: string
-  ): Promise<MarkNotificationReadResult> {
+  async markAdminNotificationRead(userId: string, notificationId: string): Promise<MarkNotificationReadResult> {
     const updated = await this.notificationRepo.markAsRead(notificationId, { userId });
-    if (!updated) {
-      throw new NotFoundError('Notification not found or access denied');
-    }
-
-    return {
-      id: updated.id,
-      isMarkAsRead: true,
-      readAt: updated.readAt ?? new Date().toISOString(),
-    };
+    return toMarkNotificationReadResult(updated);
   }
 
   async markAllAdminNotificationsRead(userId: string): Promise<MarkAllNotificationsReadResult> {
     const affectedCount = await this.notificationRepo.markAllAsRead({ userId });
-    return {
-      affectedCount,
-      markedAt: new Date().toISOString(),
-    };
+    return toMarkAllNotificationsReadResult(affectedCount);
   }
-
-  // ============================================================================
-  // Private Multicast Dispatcher
-  // ============================================================================
 
   private async dispatchMulticast(
     tokens: string[],
@@ -416,48 +274,9 @@ export class NotificationService implements INotificationService {
     body: string,
     data?: Record<string, string>,
   ): Promise<number> {
-    const message: MulticastMessage = {
-      tokens,
-      notification: {
-        title,
-        body,
-      },
-      data: data ?? {},
-      android: {
-        priority: 'high',
-        notification: {
-          channelId: 'hired_high_importance',
-          sound: 'default',
-        },
-      },
-      apns: {
-        payload: {
-          aps: {
-            alert: {
-              title,
-              body,
-            },
-            sound: 'default',
-            badge: 1,
-          },
-        },
-      },
-    };
-
+    const message = buildMulticastFcmMessage(tokens, title, body, data);
     const response = await this.messaging.sendEachForMulticast(message);
-    const staleTokens: string[] = [];
-
-    response.responses.forEach((resp, idx) => {
-      if (!resp.success && resp.error) {
-        const code = resp.error.code;
-        if (
-          code === 'messaging/invalid-registration-token' ||
-          code === 'messaging/registration-token-not-registered'
-        ) {
-          staleTokens.push(tokens[idx]);
-        }
-      }
-    });
+    const staleTokens = collectStaleFcmTokens(response, tokens);
 
     if (staleTokens.length > 0) {
       logger.info({ staleCount: staleTokens.length }, 'Deactivating unregistered FCM tokens');
@@ -471,3 +290,8 @@ export class NotificationService implements INotificationService {
 }
 
 export const notificationService = new NotificationService();
+export const noopNotificationService: INotificationService = new NotificationService(
+  noopDriverDeviceRepository,
+  noopNotificationRepository,
+  undefined as unknown as Messaging,
+);

@@ -103,6 +103,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       sendEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-brevo-adv-001' }),
       sendCompanyWelcomeEmail: vi.fn().mockResolvedValue({ success: true }),
       sendCompanyPasswordResetEmail: vi.fn().mockResolvedValue({ success: true }),
+      sendOrderRejectionEmail: vi.fn().mockResolvedValue({ success: true }),
     };
 
     const statementsModule = createAdminStatementsModule(repository, mockEmailService);
@@ -128,7 +129,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       for (const invalidMonth of malformedMonths) {
         const res = await request(app)
-          .post('/api/v1/admin/statements/generate')
+          .post('/api/v1/staff/statements/generate')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({ companyId, month: invalidMonth });
 
@@ -142,7 +143,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       const adminToken = generateAdminToken(admin1Id);
 
       const resNumeric = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ companyId, month: 202610 });
 
@@ -150,7 +151,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       expect(resNumeric.body.error.code).toBe('VALIDATION_ERROR');
 
       const resObject = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ companyId, month: { year: 2026, month: 10 } });
 
@@ -163,7 +164,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // Non-UUID in body
       const resBody = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ companyId: 'not-a-uuid-12345', month: '2026-10' });
       expect(resBody.status).toBe(400);
@@ -171,11 +172,11 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // Non-UUID in path params across endpoints
       const endpoints = [
-        { method: 'get', url: '/api/v1/admin/statements/123-invalid-uuid' },
-        { method: 'get', url: '/api/v1/admin/statements/123-invalid-uuid/line-items' },
-        { method: 'post', url: '/api/v1/admin/statements/123-invalid-uuid/sign-off' },
-        { method: 'post', url: '/api/v1/admin/statements/123-invalid-uuid/verify' },
-        { method: 'post', url: '/api/v1/admin/statements/123-invalid-uuid/publish' },
+        { method: 'get', url: '/api/v1/staff/statements/123-invalid-uuid' },
+        { method: 'get', url: '/api/v1/staff/statements/123-invalid-uuid/line-items' },
+        { method: 'post', url: '/api/v1/staff/statements/123-invalid-uuid/sign-off' },
+        { method: 'post', url: '/api/v1/staff/statements/123-invalid-uuid/verify' },
+        { method: 'post', url: '/api/v1/staff/statements/123-invalid-uuid/publish' },
       ];
 
       for (const ep of endpoints) {
@@ -195,7 +196,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       const invalidStatementLimits = [-5, 0, 101, 9999];
       for (const limit of invalidStatementLimits) {
         const res = await request(app)
-          .get(`/api/v1/admin/statements?limit=${limit}`)
+          .get(`/api/v1/staff/statements?limit=${limit}`)
           .set('Authorization', `Bearer ${adminToken}`);
         expect(res.status).toBe(400);
         expect(res.body.error.code).toBe('VALIDATION_ERROR');
@@ -203,7 +204,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // Generate a statement to test line-items endpoint
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ companyId, month: '2026-10' });
       const stmtId = genRes.body.data.id;
@@ -212,7 +213,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       const invalidLineItemLimits = [-1, 0, 201, 1000];
       for (const limit of invalidLineItemLimits) {
         const res = await request(app)
-          .get(`/api/v1/admin/statements/${stmtId}/line-items?limit=${limit}`)
+          .get(`/api/v1/staff/statements/${stmtId}/line-items?limit=${limit}`)
           .set('Authorization', `Bearer ${adminToken}`);
         expect(res.status).toBe(400);
         expect(res.body.error.code).toBe('VALIDATION_ERROR');
@@ -224,7 +225,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // Tampered POST /generate
       const resGen = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           companyId,
@@ -239,14 +240,14 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // Generate a legitimate statement
       const legitGen = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ companyId, month: '2026-10' });
       const stmtId = legitGen.body.data.id;
 
       // Tampered POST /:id/sign-off
       const resSignOff = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ notes: 'Note', status: 'VERIFIED', verifierAdminId: admin1Id });
       expect(resSignOff.status).toBe(400);
@@ -254,7 +255,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // Tampered POST /:id/verify
       const resVerify = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/verify`)
+        .post(`/api/v1/staff/statements/${stmtId}/verify`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ action: 'APPROVE', bypassAudit: true, status: 'PUBLISHED' });
       expect(resVerify.status).toBe(400);
@@ -262,7 +263,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // Tampered POST /:id/publish
       const resPublish = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/publish`)
+        .post(`/api/v1/staff/statements/${stmtId}/publish`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ emailDispatched: true, forcePublish: true });
       expect(resPublish.status).toBe(400);
@@ -273,9 +274,9 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       const adminToken = generateAdminToken(admin1Id);
 
       const protoPollutionUrls = [
-        '/api/v1/admin/statements?__proto__[polluted]=true',
-        '/api/v1/admin/statements?constructor.prototype.isAdmin=true',
-        '/api/v1/admin/statements?page=1&__proto__[admin]=1',
+        '/api/v1/staff/statements?__proto__[polluted]=true',
+        '/api/v1/staff/statements?constructor.prototype.isAdmin=true',
+        '/api/v1/staff/statements?page=1&__proto__[admin]=1',
       ];
 
       for (const url of protoPollutionUrls) {
@@ -295,13 +296,13 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
   describe('Suite 2: Authentication, Authorization & RBAC Attack Vectors', () => {
     it('blocks unauthenticated requests with 401 UNAUTHORIZED across all endpoints', async () => {
       const endpoints = [
-        { method: 'post', url: '/api/v1/admin/statements/generate', body: { companyId, month: '2026-10' } },
-        { method: 'get', url: '/api/v1/admin/statements' },
-        { method: 'get', url: `/api/v1/admin/statements/${sampleTrip.id}` },
-        { method: 'get', url: `/api/v1/admin/statements/${sampleTrip.id}/line-items` },
-        { method: 'post', url: `/api/v1/admin/statements/${sampleTrip.id}/sign-off`, body: {} },
-        { method: 'post', url: `/api/v1/admin/statements/${sampleTrip.id}/verify`, body: { action: 'APPROVE' } },
-        { method: 'post', url: `/api/v1/admin/statements/${sampleTrip.id}/publish`, body: {} },
+        { method: 'post', url: '/api/v1/staff/statements/generate', body: { companyId, month: '2026-10' } },
+        { method: 'get', url: '/api/v1/staff/statements' },
+        { method: 'get', url: `/api/v1/staff/statements/${sampleTrip.id}` },
+        { method: 'get', url: `/api/v1/staff/statements/${sampleTrip.id}/line-items` },
+        { method: 'post', url: `/api/v1/staff/statements/${sampleTrip.id}/sign-off`, body: {} },
+        { method: 'post', url: `/api/v1/staff/statements/${sampleTrip.id}/verify`, body: { action: 'APPROVE' } },
+        { method: 'post', url: `/api/v1/staff/statements/${sampleTrip.id}/publish`, body: {} },
       ];
 
       for (const ep of endpoints) {
@@ -326,7 +327,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       for (const header of malformedHeaders) {
         const res = await request(app)
-          .get('/api/v1/admin/statements')
+          .get('/api/v1/staff/statements')
           .set('Authorization', header);
 
         expect(res.status).toBe(401);
@@ -338,7 +339,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       // 1. Expired JWT
       const expiredToken = generateAdminToken(admin1Id, 'SUPER_ADMIN', true, '-10s');
       const resExpired = await request(app)
-        .get('/api/v1/admin/statements')
+        .get('/api/v1/staff/statements')
         .set('Authorization', `Bearer ${expiredToken}`);
       expect(resExpired.status).toBe(401);
       expect(resExpired.body.error.code).toBe('UNAUTHORIZED');
@@ -346,14 +347,14 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       // 2. Token signed with wrong secret (forgery attempt)
       const forgedToken = generateAdminToken(admin1Id, 'SUPER_ADMIN', true, '15m', 'malicious-attacker-secret');
       const resForged = await request(app)
-        .get('/api/v1/admin/statements')
+        .get('/api/v1/staff/statements')
         .set('Authorization', `Bearer ${forgedToken}`);
       expect(resForged.status).toBe(401);
       expect(resForged.body.error.code).toBe('UNAUTHORIZED');
 
       // 3. Garbage token
       const resGarbage = await request(app)
-        .get('/api/v1/admin/statements')
+        .get('/api/v1/staff/statements')
         .set('Authorization', 'Bearer eyJhbGciOiJIUzI1NiJ9.corrupted.payload');
       expect(resGarbage.status).toBe(401);
       expect(resGarbage.body.error.code).toBe('UNAUTHORIZED');
@@ -366,7 +367,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
         const token = generateNonAdminToken(role);
 
         const res = await request(app)
-          .post('/api/v1/admin/statements/generate')
+          .post('/api/v1/staff/statements/generate')
           .set('Authorization', `Bearer ${token}`)
           .send({ companyId, month: '2026-10' });
 
@@ -386,7 +387,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
         const token = generateAdminToken(admin1Id, r.role, r.isSuperAdmin);
 
         const res = await request(app)
-          .get('/api/v1/admin/statements')
+          .get('/api/v1/staff/statements')
           .set('Authorization', `Bearer ${token}`);
 
         expect(res.status).toBe(200);
@@ -404,19 +405,19 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // Admin 1 creates and signs off
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ companyId, month: '2026-10' });
       const stmtId = genRes.body.data.id;
 
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ notes: 'Admin 1 signed off' });
 
       // Admin 1 attempts self-verification
       const selfVerifyRes = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/verify`)
+        .post(`/api/v1/staff/statements/${stmtId}/verify`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ action: 'APPROVE', notes: 'Trying to approve my own ledger' });
 
@@ -435,19 +436,19 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // Generate & sign off
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ companyId, month: '2026-10' });
       const stmtId = genRes.body.data.id;
 
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
       // Admin 1 attempts to verify by spoofing another admin id in body (blocked by .strict() schema)
       const spoofRes = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/verify`)
+        .post(`/api/v1/staff/statements/${stmtId}/verify`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ action: 'APPROVE', verifierAdminId: admin2Id });
 
@@ -463,20 +464,20 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // Step 1: Draft
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ companyId, month: '2026-10' });
       const stmtId = genRes.body.data.id;
 
       // Step 2: Sign-off
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
       // Step 3: Admin 2 verifies (transitions to VERIFIED)
       const v2Res = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/verify`)
+        .post(`/api/v1/staff/statements/${stmtId}/verify`)
         .set('Authorization', `Bearer ${admin2Token}`)
         .send({ action: 'APPROVE' });
       expect(v2Res.status).toBe(200);
@@ -484,7 +485,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // Step 4: Admin 3 attempts duplicate verification -> 409 Conflict
       const v3Res = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/verify`)
+        .post(`/api/v1/staff/statements/${stmtId}/verify`)
         .set('Authorization', `Bearer ${admin3Token}`)
         .send({ action: 'APPROVE' });
       expect(v3Res.status).toBe(409);
@@ -500,13 +501,13 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       const admin1Token = generateAdminToken(admin1Id);
 
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ companyId, month: '2026-10' });
       const stmtId = genRes.body.data.id;
 
       const pubRes = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/publish`)
+        .post(`/api/v1/staff/statements/${stmtId}/publish`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
@@ -518,18 +519,18 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       const admin1Token = generateAdminToken(admin1Id);
 
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ companyId, month: '2026-10' });
       const stmtId = genRes.body.data.id;
 
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
       const pubRes = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/publish`)
+        .post(`/api/v1/staff/statements/${stmtId}/publish`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
@@ -542,24 +543,24 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       const admin2Token = generateAdminToken(admin2Id);
 
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ companyId, month: '2026-10' });
       const stmtId = genRes.body.data.id;
 
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/verify`)
+        .post(`/api/v1/staff/statements/${stmtId}/verify`)
         .set('Authorization', `Bearer ${admin2Token}`)
         .send({ action: 'APPROVE' });
 
       // Attempt sign-off on VERIFIED statement
       const signOffVerified = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
       expect(signOffVerified.status).toBe(409);
@@ -567,13 +568,13 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // Publish it
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/publish`)
+        .post(`/api/v1/staff/statements/${stmtId}/publish`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
       // Attempt sign-off on PUBLISHED statement
       const signOffPublished = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
       expect(signOffPublished.status).toBe(409);
@@ -585,13 +586,13 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       const admin2Token = generateAdminToken(admin2Id);
 
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ companyId, month: '2026-10' });
       const stmtId = genRes.body.data.id;
 
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
@@ -599,7 +600,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       for (const action of fuzzedActions) {
         const res = await request(app)
-          .post(`/api/v1/admin/statements/${stmtId}/verify`)
+          .post(`/api/v1/staff/statements/${stmtId}/verify`)
           .set('Authorization', `Bearer ${admin2Token}`)
           .send({ action });
 
@@ -614,20 +615,20 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // 1. Generate Draft
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ companyId, month: '2026-10' });
       const stmtId = genRes.body.data.id;
 
       // 2. Sign off
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
       // 3. Admin 2 rejects statement
       const rejectRes = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/verify`)
+        .post(`/api/v1/staff/statements/${stmtId}/verify`)
         .set('Authorization', `Bearer ${admin2Token}`)
         .send({ action: 'REJECT', notes: 'Disputed commission calculation' });
 
@@ -638,7 +639,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // 4. Admin 1 re-signs off statement
       const resignRes = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ notes: 'Commission dispute resolved' });
       expect(resignRes.status).toBe(200);
@@ -646,7 +647,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // 5. Admin 2 now approves statement
       const approveRes = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/verify`)
+        .post(`/api/v1/staff/statements/${stmtId}/verify`)
         .set('Authorization', `Bearer ${admin2Token}`)
         .send({ action: 'APPROVE', notes: 'Audit verified' });
       expect(approveRes.status).toBe(200);
@@ -663,14 +664,14 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // First generation succeeds
       const firstRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ companyId, month: '2026-10' });
       expect(firstRes.status).toBe(201);
 
       // Second generation attempt for exact same month throws Conflict
       const secondRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ companyId, month: '2026-10' });
 
@@ -683,14 +684,14 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // Generate October statement (consumes sampleTrip)
       const octRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ companyId, month: '2026-10' });
       expect(octRes.status).toBe(201);
 
       // Attempting to generate another statement for November with no new trips fails with 400
       const novRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ companyId, month: '2026-11' });
 
@@ -751,7 +752,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       repository.seedTrips(testTrips);
 
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ companyId: multiCompanyId, month: '2026-10' });
 
@@ -796,24 +797,24 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // 1. Generate & sign off & verify
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ companyId, month: '2026-10' });
       const stmtId = genRes.body.data.id;
 
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/verify`)
+        .post(`/api/v1/staff/statements/${stmtId}/verify`)
         .set('Authorization', `Bearer ${admin2Token}`)
         .send({ action: 'APPROVE' });
 
       // 2. Publish statement under network outage
       const pubRes = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/publish`)
+        .post(`/api/v1/staff/statements/${stmtId}/publish`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
@@ -836,23 +837,23 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
       mockEmailService.sendEmail = vi.fn().mockRejectedValue(new Error('Brevo HTTP 500 Internal Server Error'));
 
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ companyId, month: '2026-10' });
       const stmtId = genRes.body.data.id;
 
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/verify`)
+        .post(`/api/v1/staff/statements/${stmtId}/verify`)
         .set('Authorization', `Bearer ${admin2Token}`)
         .send({ action: 'APPROVE' });
 
       const pubRes = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/publish`)
+        .post(`/api/v1/staff/statements/${stmtId}/publish`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
@@ -906,7 +907,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // 1. Generate Draft
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ companyId, month: '2026-10' });
       expect(genRes.status).toBe(201);
@@ -916,28 +917,28 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // 2. List statements
       const listRes = await request(app)
-        .get('/api/v1/admin/statements')
+        .get('/api/v1/staff/statements')
         .set('Authorization', `Bearer ${admin1Token}`);
       expect(listRes.status).toBe(200);
       assertNoCredentialLeakage(listRes.body);
 
       // 3. Get statement by ID
       const getRes = await request(app)
-        .get(`/api/v1/admin/statements/${stmtId}`)
+        .get(`/api/v1/staff/statements/${stmtId}`)
         .set('Authorization', `Bearer ${admin1Token}`);
       expect(getRes.status).toBe(200);
       assertNoCredentialLeakage(getRes.body);
 
       // 4. Get line items
       const linesRes = await request(app)
-        .get(`/api/v1/admin/statements/${stmtId}/line-items`)
+        .get(`/api/v1/staff/statements/${stmtId}/line-items`)
         .set('Authorization', `Bearer ${admin1Token}`);
       expect(linesRes.status).toBe(200);
       assertNoCredentialLeakage(linesRes.body);
 
       // 5. Sign off
       const signRes = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
       expect(signRes.status).toBe(200);
@@ -945,7 +946,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // 6. Verify
       const verifyRes = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/verify`)
+        .post(`/api/v1/staff/statements/${stmtId}/verify`)
         .set('Authorization', `Bearer ${admin2Token}`)
         .send({ action: 'APPROVE' });
       expect(verifyRes.status).toBe(200);
@@ -953,7 +954,7 @@ describe('Adversarial & Security Penetration Suite: Admin Statements (EPIC-16)',
 
       // 7. Publish
       const pubRes = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/publish`)
+        .post(`/api/v1/staff/statements/${stmtId}/publish`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
       expect(pubRes.status).toBe(200);

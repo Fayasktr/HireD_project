@@ -35,6 +35,8 @@ The test suite follows a standard three-tier testing pyramid:
 
 ### 1. Unit & Domain Invariant Tests
 - **In-Memory Repositories**: Repositories implement domain interfaces using in-memory JavaScript maps. This isolates business logic in services from database connectivity.
+- **Cross-Module Notification Isolation**: Services that trigger background push/in-app notifications (`AdminDriversService`, `AdminOrdersService`) automatically select `noopNotificationService` when instantiated with an in-memory repository (`InMemoryAdminDriversRepository`, `InMemoryAdminOrdersRepository`) unless an explicit `INotificationService` spy is passed. Likewise, `NotificationService` selects `noopNotificationRepository` when given a non-Prisma `IDriverDeviceRepository` double, ensuring unit and integration tests never leak writes with synthetic driver IDs to PostgreSQL (`notifications_driver_id_fkey`).
+- **Path Alias Parity**: `backend/vitest.config.ts` resolves `@config/*`, `@shared/*`, and `@modules/*` to `backend/src/*`, matching `tsconfig.json` and `tsconfig.build.json`.
 - **State Machine Verification**: Verifies valid and invalid lifecycle transitions across Orders (`RECEIVED -> ACCEPTED -> CANCELLED`), Trips (`UNASSIGNED -> ASSIGNED -> ONGOING -> CLOSED`), and Driver KYC (`DRAFT -> SUBMITTED -> APPROVED / REJECTED`).
 - **Validation Schemas**: Tests Zod schemas with valid payloads and edge-case invalid inputs (empty strings, out-of-range numbers, malformed UUIDs, unexpected properties rejected by `.strict()`).
 
@@ -55,15 +57,15 @@ The test suite follows a standard three-tier testing pyramid:
 
 ## 3. Test Suite Metrics (Current Baseline)
 
-As of October 2026, the backend test suite executes with **100% pass rate and zero regressions**:
+The backend test suite executes with **100% pass rate and zero regressions**:
 
 | Metric | Target | Current Status |
 | :--- | :--- | :--- |
-| **Total Test Files** | >= 115 | **118 files passed** |
-| **Total Automated Tests** | >= 2,300 | **2,390 tests passed** |
+| **Total Test Files** | >= 115 | **154 files passed** (+1 opt-in PostgreSQL ledger suite) |
+| **Total Automated Tests** | >= 2,300 | **2,757 tests passed** |
 | **Pass Rate** | 100% | **100%** |
-| **Average Suite Duration** | < 90 seconds | **~78 seconds** |
-| **TypeScript Compilation** | 0 errors | **0 errors** (`tsc -p tsconfig.build.json`) |
+| **Prisma Error Leaks (`prisma:error`)** | 0 | **0** |
+| **TypeScript Compilation** | 0 errors | **0 errors** (`tsc --noEmit` & `tsc -p tsconfig.build.json`) |
 
 ---
 

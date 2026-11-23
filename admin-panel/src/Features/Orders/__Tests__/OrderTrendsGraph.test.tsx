@@ -113,7 +113,7 @@ describe('OrderTrendsGraph & OrderAnalyticsKpiCards (Recharts Royal Violet Theme
     const { http, HttpResponse } = await import('msw')
 
     server.use(
-      http.get('/api/v1/admin/orders/analytics', () => {
+      http.get('/api/v1/staff/orders/analytics', () => {
         return HttpResponse.json(
           { status: 'error', message: 'Failed to fetch analytics' },
           { status: 500 }
@@ -145,7 +145,7 @@ describe('OrderTrendsGraph & OrderAnalyticsKpiCards (Recharts Royal Violet Theme
 
     let capturedUrl: URL | null = null
     server.use(
-      http.get('/api/v1/admin/orders/analytics', ({ request }) => {
+      http.get('/api/v1/staff/orders/analytics', ({ request }) => {
         capturedUrl = new URL(request.url)
         return HttpResponse.json({
           status: 'success',

@@ -22,7 +22,7 @@ describe('Support contacts after backend normalization', () => {
     app = express();
     app.use(express.json());
     app.use('/api/v1', createPublicSupportContactRouter(controller));
-    app.use('/api/v1/admin/support-contact', createAdminSupportContactRouter(controller));
+    app.use('/api/v1/staff/support-contact', createAdminSupportContactRouter(controller));
     app.use(errorHandlerMiddleware);
   });
 
@@ -32,22 +32,22 @@ describe('Support contacts after backend normalization', () => {
   });
 
   it('does not expose an admin read endpoint and requires authentication for updates', async () => {
-    await request(app).get('/api/v1/admin/support-contact').expect(404);
-    await request(app).put('/api/v1/admin/support-contact').send(contact).expect(401);
+    await request(app).get('/api/v1/staff/support-contact').expect(404);
+    await request(app).put('/api/v1/staff/support-contact').send(contact).expect(401);
     expect(stored).toEqual(contact);
   });
 
   it.each(['ADMIN', 'SUPER_ADMIN'])('allows %s to update contacts', async (role) => {
     const token = jwt.sign({ role }, env.JWT_ACCESS_SECRET, { expiresIn: '5m' });
     const updated = { ...contact, email: 'updated@example.com' };
-    await request(app).put('/api/v1/admin/support-contact')
+    await request(app).put('/api/v1/staff/support-contact')
       .set('Authorization', `Bearer ${token}`).send(updated).expect(200);
     expect(stored).toEqual(updated);
   });
 
   it('rejects a driver token without modifying contacts', async () => {
     const token = jwt.sign({ role: 'DRIVER' }, env.JWT_ACCESS_SECRET, { expiresIn: '5m' });
-    await request(app).put('/api/v1/admin/support-contact')
+    await request(app).put('/api/v1/staff/support-contact')
       .set('Authorization', `Bearer ${token}`).send(contact).expect(403);
     expect(stored).toEqual(contact);
   });

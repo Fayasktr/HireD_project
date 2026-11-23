@@ -47,15 +47,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
   void initState() {
     super.initState();
     _sendOtpUseCase = SendOtpUseCase(AuthInjector.createAuthRepository());
-    for (final c in [
-      _fullNameController,
-      _mobileController,
-      _emailController,
-      _passwordController,
-      _confirmPasswordController,
-    ]) {
-      c.addListener(() => setState(() {}));
-    }
   }
 
   @override
@@ -259,11 +250,20 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
             ),
           ),
-          PrimaryBottomBar(
-            label: 'Create account',
-            enabled: _isFormFilled,
-            isLoading: _isSubmitting,
-            onPressed: _onCreateAccount,
+          ListenableBuilder(
+            listenable: Listenable.merge([
+              _fullNameController,
+              _mobileController,
+              _emailController,
+              _passwordController,
+              _confirmPasswordController,
+            ]),
+            builder: (context, _) => PrimaryBottomBar(
+              label: 'Create account',
+              enabled: _isFormFilled,
+              isLoading: _isSubmitting,
+              onPressed: _onCreateAccount,
+            ),
           ),
         ],
       ),

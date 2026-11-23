@@ -47,7 +47,7 @@ class WalletLoadedView extends StatelessWidget {
       children: [
         WalletSummaryCard(summary: summary),
         const SizedBox(height: AppDimensions.space16),
-        const WalletShareNotice(),
+        WalletShareNotice(message: summary.shareNotice),
         const SizedBox(height: AppDimensions.space24),
         WalletTransactionsHeader(
           recentCount: isTransactionsLoading ? 0 : summary.transactions.length,
@@ -103,15 +103,21 @@ class WalletLoadedView extends StatelessWidget {
     }
 
     if (summary.transactions.isEmpty) {
-      return const [
-        _EmptyCopy(),
-        SizedBox(height: AppDimensions.space24),
+      return [
+        _EmptyCopy(title: summary.emptyTitle, body: summary.emptyBody),
+        const SizedBox(height: AppDimensions.space24),
       ];
     }
 
     return [
       for (final transaction in summary.transactions) ...[
-        WalletTransactionTile(transaction: transaction),
+        WalletTransactionTile(
+          key: ValueKey(
+            '${transaction.tripLabel}-${transaction.whenLabel}-'
+            '${transaction.amountLabel}',
+          ),
+          transaction: transaction,
+        ),
         const SizedBox(height: AppDimensions.space12),
       ],
     ];
@@ -119,7 +125,10 @@ class WalletLoadedView extends StatelessWidget {
 }
 
 class _EmptyCopy extends StatelessWidget {
-  const _EmptyCopy();
+  const _EmptyCopy({required this.title, required this.body});
+
+  final String title;
+  final String body;
 
   @override
   Widget build(BuildContext context) {
@@ -134,13 +143,13 @@ class _EmptyCopy extends StatelessWidget {
           ),
           const SizedBox(height: AppDimensions.space12),
           Text(
-            EarningsStrings.emptyTitle,
+            title,
             textAlign: TextAlign.center,
             style: AppTextStyles.titleSmall(color: AppColors.textPrimary),
           ),
           const SizedBox(height: AppDimensions.space8),
           Text(
-            EarningsStrings.emptyBody,
+            body,
             textAlign: TextAlign.center,
             style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
           ),

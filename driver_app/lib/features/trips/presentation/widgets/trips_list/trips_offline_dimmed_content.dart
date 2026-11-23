@@ -28,33 +28,32 @@ class TripsOfflineDimmedContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!isOffline) {
+      return child;
+    }
+
     return Stack(
       fit: StackFit.expand,
       children: [
         AbsorbPointer(
-          absorbing: isOffline,
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeInOut,
-            opacity: isOffline ? 0.45 : 1,
+          absorbing: true,
+          child: RepaintBoundary(
             child: ColorFiltered(
-              colorFilter: isOffline
-                  ? const ColorFilter.matrix(_grayscale)
-                  : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
-              child: child,
+              colorFilter: const ColorFilter.matrix(_grayscale),
+              child: Opacity(
+                opacity: 0.45,
+                child: child,
+              ),
             ),
           ),
         ),
         IgnorePointer(
-          ignoring: !isOffline,
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeInOut,
-            opacity: isOffline ? 1 : 0,
+          ignoring: false,
+          child: RepaintBoundary(
             child: AnimatedScale(
               duration: AppMotion.base,
               curve: AppMotion.enter,
-              scale: isOffline ? 1 : 0.96,
+              scale: 1,
               child: const _OfflineStatusCard(),
             ),
           ),

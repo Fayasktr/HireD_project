@@ -160,8 +160,9 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
                 children: [
                   _TripSummaryCard(trip: trip),
                   const SizedBox(height: AppDimensions.space16),
-                  Opacity(
-                    opacity: _formEnabled ? 1 : 0.45,
+                  AnimatedOpacity(
+                    duration: const Duration(milliseconds: 200),
+                    opacity: _formEnabled ? 1.0 : 0.45,
                     child: IgnorePointer(
                       ignoring: !_formEnabled,
                       child: Container(

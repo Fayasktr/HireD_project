@@ -10,10 +10,11 @@ import { AdminOrdersService } from '../../src/modules/admin-orders/services/admi
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 import {
   AdminOrderEntity,
+  AdminOrderProps,
   OrderStatus,
   OrderSource,
 } from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+import { NotFoundError } from '../../src/shared/errors/app.error.js';
 
 describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', () => {
   let repository: InMemoryAdminOrdersRepository;
@@ -24,6 +25,39 @@ describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', 
   const companyId = '33333333-3333-3333-3333-333333333333';
   const driverId = '44444444-4444-4444-4444-444444444444';
   const adminId = 'aaaa-bbbb-cccc-dddd';
+
+  const makeOrder = (overrides: Partial<AdminOrderProps>) =>
+    new AdminOrderEntity({
+      id: validOrderId,
+      code: 'ORD-TEST-001',
+      status: OrderStatus.ACCEPTED,
+      source: OrderSource.B2B_PORTAL,
+      companyId,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup A',
+      pickupLatitude: 10,
+      pickupLongitude: 76,
+      dropAddress: 'Drop B',
+      dropLatitude: 10.1,
+      dropLongitude: 76.1,
+      scheduledAt: new Date(),
+      vehicleNeeded: 'HATCHBACK',
+      automatic: false,
+      isElectric: false,
+      contactName: 'Client A',
+      contactPhone: '+919876543210',
+      notes: null,
+      distanceKm: 10,
+      etaMinutes: 20,
+      amount: 500,
+      fareConfirmedAt: null,
+      fareConfirmedBy: null,
+      fareAdjustmentNote: null,
+      deliveryOtp: '1234',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...overrides,
+    });
 
   beforeEach(() => {
     repository = new InMemoryAdminOrdersRepository();
@@ -47,19 +81,11 @@ describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', 
       OrderStatus.REJECTED,
       OrderStatus.CANCELLED,
     ])('throws BadRequestError when order status is %s', async (disallowedStatus) => {
-      const order = new AdminOrderEntity({
-        id: validOrderId,
+      const order = makeOrder({
         code: 'ORD-TEST-001',
         status: disallowedStatus,
-        source: OrderSource.B2B_PORTAL,
-        companyId,
-        tripType: 'POINT_TO_POINT',
         vehicleNeeded: 'HATCHBACK',
-        automatic: false,
-        isElectric: false,
         deliveryOtp: '1234',
-        createdAt: new Date(),
-        updatedAt: new Date(),
       });
 
       repository.seedOrder(order);
@@ -78,19 +104,11 @@ describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', 
     it.each(['CLOSED', 'CANCELLED', 'MISSED', 'RELEASED'])(
       'throws BadRequestError when linked trip has terminal status %s',
       async (terminalTripStatus) => {
-        const order = new AdminOrderEntity({
-          id: validOrderId,
+        const order = makeOrder({
           code: 'ORD-TEST-002',
           status: OrderStatus.ACCEPTED,
-          source: OrderSource.B2B_PORTAL,
-          companyId,
-          tripType: 'POINT_TO_POINT',
           vehicleNeeded: 'SEDAN',
-          automatic: false,
-          isElectric: false,
           deliveryOtp: '4321',
-          createdAt: new Date(),
-          updatedAt: new Date(),
         });
 
         repository.seedOrder(order);
@@ -120,19 +138,11 @@ describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', 
   describe('Invariant 2 & 3: Cryptographic Regeneration, Non-Identity & Dual-Sync', () => {
     it('successfully regenerates OTP for ACCEPTED order without linked trip', async () => {
       const initialOtp = '5555';
-      const order = new AdminOrderEntity({
-        id: validOrderId,
+      const order = makeOrder({
         code: 'ORD-TEST-003',
         status: OrderStatus.ACCEPTED,
-        source: OrderSource.B2B_PORTAL,
-        companyId,
-        tripType: 'POINT_TO_POINT',
         vehicleNeeded: 'HATCHBACK',
-        automatic: false,
-        isElectric: false,
         deliveryOtp: initialOtp,
-        createdAt: new Date(),
-        updatedAt: new Date(),
       });
 
       repository.seedOrder(order);
@@ -162,19 +172,11 @@ describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', 
       const initialOtp = '1122';
       const initialTripNotes = 'Driver departed hub on schedule.';
 
-      const order = new AdminOrderEntity({
-        id: validOrderId,
+      const order = makeOrder({
         code: 'ORD-TEST-004',
         status: OrderStatus.ACCEPTED,
-        source: OrderSource.B2B_PORTAL,
-        companyId,
-        tripType: 'POINT_TO_POINT',
         vehicleNeeded: 'SEDAN',
-        automatic: false,
-        isElectric: false,
         deliveryOtp: initialOtp,
-        createdAt: new Date(),
-        updatedAt: new Date(),
       });
 
       repository.seedOrder(order);
@@ -213,19 +215,11 @@ describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', 
 
     it('successfully regenerates OTP and synchronizes with linked assigned trip', async () => {
       const initialOtp = '7890';
-      const order = new AdminOrderEntity({
-        id: validOrderId,
+      const order = makeOrder({
         code: 'ORD-TEST-005',
         status: OrderStatus.ACCEPTED,
-        source: OrderSource.B2B_PORTAL,
-        companyId,
-        tripType: 'POINT_TO_POINT',
         vehicleNeeded: 'SEDAN',
-        automatic: false,
-        isElectric: false,
         deliveryOtp: initialOtp,
-        createdAt: new Date(),
-        updatedAt: new Date(),
       });
 
       repository.seedOrder(order);

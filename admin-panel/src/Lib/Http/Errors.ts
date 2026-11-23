@@ -117,8 +117,33 @@ export function humanizeErrorMessage(rawMsg?: string | null, field?: string): st
     return 'Please check the entered information and try again.'
   }
 
-  // 6. Security / tampering errors
-  if (lower.includes('prototype tampering') || lower.includes('unrecognized key')) {
+  // 6. Zod literal & enum mismatches (e.g. 'Invalid literal value, expected "ADMIN"', 'Invalid enum value')
+  if (
+    lower.includes('invalid literal') ||
+    lower.includes('invalid_literal') ||
+    lower.includes('invalid enum value') ||
+    (lower.includes('expected') && (lower.includes('"admin"') || lower.includes('"super_admin"')))
+  ) {
+    const targetField = field?.toLowerCase()
+    if (targetField === 'role' || lower.includes('admin') || lower.includes('role')) {
+      return 'The selected role is currently not supported by the server. Only standard Admin accounts can be created at this time.'
+    }
+    const friendlyField = field
+      ? field.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').trim().toLowerCase()
+      : 'this field'
+    return `The selected value for ${friendlyField} is not valid.`
+  }
+
+  // 7. Unrecognized keys or schema mismatches
+  if (lower.includes('unrecognized key')) {
+    if (lower.includes('region') || lower.includes('canviewprices')) {
+      return 'Regional assignments and custom permissions are not yet supported for new accounts.'
+    }
+    return 'The submitted form contained unsupported fields. Please review and try again.'
+  }
+
+  // 8. Security / tampering errors
+  if (lower.includes('prototype tampering')) {
     return 'The submitted form contained invalid data. Please refresh and try again.'
   }
 
@@ -148,7 +173,7 @@ export function toApiError(error: unknown): ApiError {
             | {
                 code?: string
                 message?: string
-                details?: Array<{ field?: string; message?: string; msg?: string }> | string | null
+                details?: Array<{ field?: string; path?: Array<string | number>; message?: string; msg?: string }> | string | null
               }
             | string
         }
@@ -162,10 +187,13 @@ export function toApiError(error: unknown): ApiError {
     if (Array.isArray(rawDetails) && rawDetails.length > 0) {
       for (const d of rawDetails) {
         if (d && typeof d === 'object') {
-          const rawItemMsg = d.message || d.msg || ''
-          const humanMsg = humanizeErrorMessage(rawItemMsg, d.field)
+          const rawItem = d as { field?: string; path?: Array<string | number>; message?: string; msg?: string }
+          const pathField = Array.isArray(rawItem.path) && rawItem.path.length > 0 ? String(rawItem.path[0]) : undefined
+          const field = rawItem.field || pathField
+          const rawItemMsg = rawItem.message || rawItem.msg || ''
+          const humanMsg = humanizeErrorMessage(rawItemMsg, field)
           parsedDetails.push({
-            field: d.field,
+            field,
             message: humanMsg,
           })
         } else if (typeof d === 'string') {
@@ -178,10 +206,15 @@ export function toApiError(error: unknown): ApiError {
 
     let detailMsg: string | undefined
     if (parsedDetails.length > 0) {
-      detailMsg = parsedDetails
-        .map((d) => d.message)
-        .filter(Boolean)
-        .join(' ')
+      const uniqueMessages = Array.from(new Set(parsedDetails.map((d) => d.message).filter(Boolean)))
+      const specificMessages = uniqueMessages.filter(
+        (m) =>
+          !m.includes('The submitted form contained') &&
+          !m.includes('unsupported fields') &&
+          !m.includes('Please check the entered information') &&
+          !m.includes('Please check the information entered')
+      )
+      detailMsg = (specificMessages.length > 0 ? specificMessages : uniqueMessages).join(' ')
     } else if (typeof rawDetails === 'string') {
       detailMsg = humanizeErrorMessage(rawDetails)
     }

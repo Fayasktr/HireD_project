@@ -19,6 +19,8 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useLogout } from '@/Features/Auth/Hooks/UseLogout'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import type { Permission } from '@/Features/Auth/Utils/Permissions'
 import { Modal, Button } from '@/Components/Ui'
 import { TopNavbar } from '@/Components/Layout/TopNavbar'
 import { ChangePasswordModal } from '@/Features/Auth/Components/ChangePasswordModal'
@@ -27,7 +29,7 @@ import {
   ORDERS,
   TRIPS,
   LIVE_MONITOR,
-  ADMINS,
+  USER_MANAGEMENT,
   COMPANIES,
   DRIVERS,
   DRIVER_ONBOARDING,
@@ -42,6 +44,7 @@ interface NavItem {
   label: string
   icon: LucideIcon
   path?: string
+  permission?: Permission
   disabled?: boolean
 }
 
@@ -55,25 +58,25 @@ const baseNavSections: NavSection[] = [
     title: 'OPERATIONS',
     items: [
       { label: 'Dashboard', icon: LayoutDashboard, path: DASHBOARD },
-      { label: 'Orders Inbox', icon: Inbox, path: ORDERS },
-      { label: 'Trips Management', icon: Truck, path: TRIPS },
-      { label: 'Concern Handling Desk', icon: ShieldAlert, path: LIVE_MONITOR },
-      { label: 'Driver Directory', icon: Users, path: DRIVERS },
-      { label: 'Driver Onboarding', icon: UserPlus, path: DRIVER_ONBOARDING },
+      { label: 'Orders Inbox', icon: Inbox, path: ORDERS, permission: 'orders:view' },
+      { label: 'Trips Management', icon: Truck, path: TRIPS, permission: 'trips:view' },
+      { label: 'Concern Handling Desk', icon: ShieldAlert, path: LIVE_MONITOR, permission: 'live_monitor:view' },
+      { label: 'Driver Directory', icon: Users, path: DRIVERS, permission: 'drivers:view' },
+      { label: 'Driver Onboarding', icon: UserPlus, path: DRIVER_ONBOARDING, permission: 'drivers:onboard' },
     ],
   },
   {
     title: 'MANAGEMENT',
     items: [
-      { label: 'Companies', icon: Building2, path: COMPANIES },
-      { label: 'Payroll Settings', icon: CreditCard, path: PAYROLL },
-      { label: 'Invoices & Statements', icon: FileText, path: INVOICES },
+      { label: 'Companies', icon: Building2, path: COMPANIES, permission: 'companies:view' },
+      { label: 'Payroll Settings', icon: CreditCard, path: PAYROLL, permission: 'payroll:view' },
+      { label: 'Invoices & Statements', icon: FileText, path: INVOICES, permission: 'invoices:view' },
     ],
   },
   {
     title: 'REPORTS',
     items: [
-      { label: 'Reports', icon: BarChart3, path: REPORTS },
+      { label: 'Reports', icon: BarChart3, path: REPORTS, permission: 'reports:view' },
     ],
   },
 ]
@@ -113,20 +116,36 @@ export function AppShell() {
     }
   }, [isMobileSidebarOpen])
 
-  const navSections: NavSection[] = useMemo(() => [
-    ...baseNavSections,
-    ...(admin?.isSuperAdmin
-      ? [
-        {
-          title: 'ADMINISTRATION',
-          items: [
-            { label: 'Admin Management', icon: ShieldCheck, path: ADMINS },
-            { label: 'Profile', icon: User, path: PROFILE },
-          ],
-        },
-      ]
-      : []),
-  ], [admin?.isSuperAdmin])
+  const { can, isSuperAdmin } = usePermission()
+
+  const navSections: NavSection[] = useMemo(() => {
+    const sections: NavSection[] = baseNavSections
+      .map((section) => ({
+        ...section,
+        items: section.items.filter((item) => {
+          if (!item.permission) return true
+          if (isSuperAdmin) return true
+          return can(item.permission)
+        }),
+      }))
+      .filter((section) => section.items.length > 0)
+
+    const adminItems = []
+    if (isSuperAdmin || can('users:manage')) {
+      adminItems.push({ label: 'User Management', icon: ShieldCheck, path: USER_MANAGEMENT, permission: 'users:manage' as const })
+    }
+    if (isSuperAdmin) {
+      adminItems.push({ label: 'Profile', icon: User, path: PROFILE })
+    }
+    if (adminItems.length > 0) {
+      sections.push({
+        title: 'ADMINISTRATION',
+        items: adminItems,
+      })
+    }
+
+    return sections
+  }, [can, isSuperAdmin])
 
   const allNavPaths = useMemo(() => {
     return navSections
@@ -271,11 +290,11 @@ export function AppShell() {
           onOpenSignOut={() => setIsSignOutModalOpen(true)}
           onSignOutClick={() => setIsSignOutModalOpen(true)}
           onToggleMobileSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
-          onOpenProfile={() => {
-            if (admin?.isSuperAdmin) {
-              navigate(PROFILE)
-            }
-          }}
+          onOpenProfile={
+            isSuperAdmin
+              ? () => navigate(PROFILE)
+              : undefined
+          }
         />
         <main className="flex-1 min-w-0 p-3.5 sm:p-5 md:p-6">
           <Suspense fallback={<PageLoader />}>

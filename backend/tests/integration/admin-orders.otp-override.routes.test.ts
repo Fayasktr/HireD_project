@@ -3,7 +3,7 @@
  * Integration Tests: Admin Orders Telephone Verification & OTP Lockout Override API
  * File: tests/integration/admin-orders.otp-override.routes.test.ts
  *
- * Validates HTTP transport for POST /api/v1/admin/orders/:id/otp/override-lockout:
+ * Validates HTTP transport for POST /api/v1/staff/orders/:id/otp/override-lockout:
  * RBAC authentication (401/403), RFC 4122 UUID parameter validation (400),
  * strict payload boundary validation (400), telephoneVerified requirement (400),
  * phone formatting (400), active lifecycle state guards (400), 404 entity handling,
@@ -77,9 +77,25 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
         source: OrderSource.B2B_PORTAL,
         companyId,
         tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Pickup A',
+        pickupLatitude: 10,
+        pickupLongitude: 76,
+        dropAddress: 'Drop B',
+        dropLatitude: 10.1,
+        dropLongitude: 76.1,
+        scheduledAt: new Date(),
         vehicleNeeded: 'HATCHBACK',
         automatic: false,
         isElectric: false,
+        contactName: 'Client A',
+        contactPhone: '+919876543210',
+        notes: null,
+        distanceKm: 10,
+        etaMinutes: 20,
+        amount: 500,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
         deliveryOtp: '1234',
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -95,9 +111,25 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
         source: OrderSource.B2B_PORTAL,
         companyId,
         tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Pickup A',
+        pickupLatitude: 10,
+        pickupLongitude: 76,
+        dropAddress: 'Drop B',
+        dropLatitude: 10.1,
+        dropLongitude: 76.1,
+        scheduledAt: new Date(),
         vehicleNeeded: 'SEDAN',
         automatic: false,
         isElectric: false,
+        contactName: 'Client B',
+        contactPhone: '+919876543211',
+        notes: null,
+        distanceKm: 12,
+        etaMinutes: 25,
+        amount: 600,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
         deliveryOtp: '5678',
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -123,9 +155,25 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
         source: OrderSource.B2B_PORTAL,
         companyId,
         tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Pickup A',
+        pickupLatitude: 10,
+        pickupLongitude: 76,
+        dropAddress: 'Drop B',
+        dropLatitude: 10.1,
+        dropLongitude: 76.1,
+        scheduledAt: new Date(),
         vehicleNeeded: 'SUV',
         automatic: false,
         isElectric: false,
+        contactName: 'Client C',
+        contactPhone: '+919876543212',
+        notes: null,
+        distanceKm: 15,
+        etaMinutes: 30,
+        amount: 800,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
         deliveryOtp: null,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -136,7 +184,7 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
   describe('Suite 1: Authentication & RBAC Authorization (401 / 403)', () => {
     it('returns 401 Unauthorized when Authorization header is missing', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .send({
           telephoneVerified: true,
           receiverPhone: '+919876543210',
@@ -153,7 +201,7 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
       ['COMPANY_ADMIN', companyAdminToken],
     ])('returns 403 Forbidden for non-administrative role %s', async (_, token) => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${token}`)
         .send({
           telephoneVerified: true,
@@ -171,7 +219,7 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
       ['ADMIN', adminToken],
     ])('allows authorized administrative role %s', async (_, token) => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${token}`)
         .send({
           telephoneVerified: true,
@@ -188,7 +236,7 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
   describe('Suite 2: Boundary Validations (400 Bad Request)', () => {
     it('returns 400 when order ID is not a valid UUID', async () => {
       const response = await request(app)
-        .post('/api/v1/admin/orders/not-a-valid-uuid/otp/override-lockout')
+        .post('/api/v1/staff/orders/not-a-valid-uuid/otp/override-lockout')
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           telephoneVerified: true,
@@ -203,7 +251,7 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
 
     it('returns 400 when telephoneVerified is false or not a boolean true', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           telephoneVerified: false,
@@ -218,7 +266,7 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
 
     it('returns 400 when receiverPhone is invalid format', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           telephoneVerified: true,
@@ -233,7 +281,7 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
 
     it('returns 400 when notes is shorter than 10 characters', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           telephoneVerified: true,
@@ -248,7 +296,7 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
 
     it('returns 400 when unexpected extra fields are provided (.strict() check)', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           telephoneVerified: true,
@@ -266,7 +314,7 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
   describe('Suite 3: Domain Invariants & State Guards (404 / 400)', () => {
     it('returns 404 when order ID does not exist', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${nonExistentOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${nonExistentOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           telephoneVerified: true,
@@ -281,7 +329,7 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
 
     it('returns 400 when order is in RECEIVED status (inactive lifecycle)', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${receivedOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${receivedOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           telephoneVerified: true,
@@ -300,7 +348,7 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
   describe('Suite 4: Successful Override & Audit Persistence (200 OK)', () => {
     it('returns 200 OK, resets lockout, and appends immutable audit note', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${ongoingOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${ongoingOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           telephoneVerified: true,

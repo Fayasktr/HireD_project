@@ -102,7 +102,7 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
           r.company.toLowerCase().includes(term) ||
           r.driver?.fullName?.toLowerCase().includes(term) ||
           r.driver?.driverCode?.toLowerCase().includes(term) ||
-          r.driver?.vehicleNumber?.toLowerCase().includes(term) ||
+          r.order?.vehicle?.registrationNumber?.toLowerCase().includes(term) ||
           r.order?.code?.toLowerCase().includes(term)
         );
       });

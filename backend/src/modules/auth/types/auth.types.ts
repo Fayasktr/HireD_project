@@ -6,12 +6,15 @@
  * ==============================================================================
  */
 
-/**
- * System-wide authorization roles mapped to the PostgreSQL/Prisma enum
- */
+import { isStaffRole as checkStaffRole } from '../../../shared/constants/staff-roles.js';
+
 export enum UserRole {
   SUPER_ADMIN = 'SUPER_ADMIN',
   ADMIN = 'ADMIN',
+  OPERATIONS_EXECUTIVE = 'OPERATIONS_EXECUTIVE',
+  HR = 'HR',
+  ACCOUNTS = 'ACCOUNTS',
+  LEAD_HEAD = 'LEAD_HEAD',
   COMPANY_ADMIN = 'COMPANY_ADMIN',
   DRIVER = 'DRIVER',
 }
@@ -33,19 +36,17 @@ export interface UserProps {
   id: string;
   email: string;
   phone?: string | null;
-  /** Display name from users.full_name; included in toJSON as name and fullName */
   fullName?: string | null;
   name?: string | null;
   passwordHash: string;
   role: UserRole;
   status: UserStatus;
+  regionIds?: string[];
+  canViewPrices?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
 
-/**
- * Core User domain entity encapsulating identity invariants
- */
 export class UserEntity {
   public readonly id: string;
   public readonly email: string;
@@ -55,6 +56,8 @@ export class UserEntity {
   public readonly passwordHash: string;
   public readonly role: UserRole;
   public readonly status: UserStatus;
+  public readonly regionIds: string[];
+  public readonly canViewPrices: boolean;
   public readonly createdAt: Date;
   public readonly updatedAt: Date;
 
@@ -67,43 +70,32 @@ export class UserEntity {
     this.passwordHash = props.passwordHash;
     this.role = props.role;
     this.status = props.status;
+    this.regionIds = props.regionIds ?? [];
+    this.canViewPrices = Boolean(props.canViewPrices);
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
   }
 
-  /**
-   * Check if the user account is eligible for active sessions
-   */
   public isActive(): boolean {
     return this.status === UserStatus.ACTIVE;
   }
 
-  /**
-   * Check if the user account has been administrative suspended
-   */
   public isSuspended(): boolean {
     return this.status === UserStatus.SUSPENDED;
   }
 
-  /**
-   * Check if the user has an administrative role (SUPER_ADMIN or ADMIN)
-   */
-  public isAdminRole(): boolean {
-    return (
-      this.role === UserRole.SUPER_ADMIN || this.role === UserRole.ADMIN
-    );
+  public isStaffRole(): boolean {
+    return checkStaffRole(this.role);
   }
 
-  /**
-   * Check if user matches a specific target role
-   */
+  public isAdminRole(): boolean {
+    return this.isStaffRole();
+  }
+
   public hasRole(role: UserRole): boolean {
     return this.role === role;
   }
 
-  /**
-   * Sanitized view of the user entity safe for HTTP responses
-   */
   public toJSON(): Omit<UserProps, 'passwordHash'> {
     return {
       id: this.id,
@@ -113,6 +105,8 @@ export class UserEntity {
       phone: this.phone,
       role: this.role,
       status: this.status,
+      regionIds: this.regionIds,
+      canViewPrices: this.canViewPrices,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
     };
@@ -188,6 +182,8 @@ export interface AdminAuthResult {
     name: string;
     role: UserRole;
     isSuperAdmin: boolean;
+    regionIds: string[];
+    canViewPrices: boolean;
   };
 }
 
@@ -196,6 +192,8 @@ export interface JwtTokenPayload {
   email: string;
   role: UserRole;
   isSuperAdmin: boolean;
+  regionIds?: string[];
+  canViewPrices?: boolean;
   companyId?: string;
 }
 

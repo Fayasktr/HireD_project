@@ -6,7 +6,7 @@ import 'package:driver_app/features/availability/presentation/content/availabili
 import 'package:driver_app/features/availability/presentation/widgets/availability_surface_card.dart';
 import 'package:flutter/material.dart';
 
-/// Month calendar. Blank leading cells keep the week starting on Monday.
+/// Read-only month calendar. Blank leading cells keep the week starting on Monday.
 class AvailabilityCalendar extends StatelessWidget {
   const AvailabilityCalendar({
     super.key,
@@ -14,14 +14,12 @@ class AvailabilityCalendar extends StatelessWidget {
     required this.cells,
     required this.onPreviousMonth,
     required this.onNextMonth,
-    required this.onDayTapped,
   });
 
   final String monthLabel;
   final List<AvailabilityDay?> cells;
   final VoidCallback onPreviousMonth;
   final VoidCallback onNextMonth;
-  final ValueChanged<DateTime> onDayTapped;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +48,7 @@ class AvailabilityCalendar extends StatelessWidget {
                 if (day == null) {
                   return const SizedBox(height: AppDimensions.minTouchTarget);
                 }
-                return AvailabilityDayCell(day: day, onTap: onDayTapped);
+                return AvailabilityDayCell(day: day);
               },
             ),
           ],
@@ -134,16 +132,11 @@ class _WeekdayLetter extends StatelessWidget {
   }
 }
 
-/// One tappable day. The painted marker sits inside a 48dp target.
+/// One read-only day cell.
 class AvailabilityDayCell extends StatelessWidget {
-  const AvailabilityDayCell({
-    super.key,
-    required this.day,
-    required this.onTap,
-  });
+  const AvailabilityDayCell({super.key, required this.day});
 
   final AvailabilityDay day;
-  final ValueChanged<DateTime> onTap;
 
   static const double _markerSize =
       AppDimensions.minTouchTarget - AppDimensions.space12;
@@ -151,20 +144,12 @@ class AvailabilityDayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      button: true,
       label: _label,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: () => onTap(day.date),
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            height: AppDimensions.minTouchTarget,
-            width: double.infinity,
-            child: Center(
-              child: _DayMarker(day: day, size: _markerSize),
-            ),
-          ),
+      child: SizedBox(
+        height: AppDimensions.minTouchTarget,
+        width: double.infinity,
+        child: Center(
+          child: _DayMarker(day: day, size: _markerSize),
         ),
       ),
     );
@@ -172,11 +157,14 @@ class AvailabilityDayCell extends StatelessWidget {
 
   String get _label {
     final date = AvailabilityStrings.chipLabel(day.date);
-    if (day.isPendingUnavailable) {
-      return '$date, ${AvailabilityStrings.selected}';
-    }
-    if (day.isSavedUnavailable) {
+    if (day.isUnavailable) {
       return '$date, ${AvailabilityStrings.unavailable}';
+    }
+    if (day.isLeavePending) {
+      return '$date, ${AvailabilityStrings.leavePending}';
+    }
+    if (day.isLeaveRejected) {
+      return '$date, ${AvailabilityStrings.leaveRejected}';
     }
     if (day.isTripAssigned) {
       return '$date, ${AvailabilityStrings.tripAssigned}';
@@ -211,33 +199,33 @@ class _DayMarker extends StatelessWidget {
   }
 
   Color get _textColor {
-    if (day.isPendingUnavailable) return AppColors.primary;
-    if (day.isSavedUnavailable) return AppColors.error;
+    if (day.isUnavailable) return AppColors.error;
+    if (day.isLeavePending) return AppColors.warningDark;
+    if (day.isLeaveRejected) return AppColors.textSecondary;
     if (day.isTripAssigned) return AppColors.successDark;
-    if (day.isPastOrToday && !day.isToday) return AppColors.textMuted;
+    if (day.isPast && !day.isToday) return AppColors.textMuted;
     return AppColors.textPrimary;
   }
 
   BoxDecoration? get _decoration {
-    // Pending (unsaved) selection — purple ring + soft brand fill.
-    if (day.isPendingUnavailable) {
-      return BoxDecoration(
-        color: AppColors.brandLight,
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: AppColors.primary,
-          width: AppDimensions.space2,
-        ),
-      );
-    }
-    // Already saved unavailable — soft red fill, no purple ring.
-    if (day.isSavedUnavailable) {
+    if (day.isUnavailable) {
       return const BoxDecoration(
         color: AppColors.errorContainer,
         shape: BoxShape.circle,
       );
     }
-    // Trip-assigned — soft green fill (same shape language as unavailable).
+    if (day.isLeavePending) {
+      return const BoxDecoration(
+        color: AppColors.warningLight,
+        shape: BoxShape.circle,
+      );
+    }
+    if (day.isLeaveRejected) {
+      return BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.textMuted),
+      );
+    }
     if (day.isTripAssigned) {
       return const BoxDecoration(
         color: AppColors.successLight,

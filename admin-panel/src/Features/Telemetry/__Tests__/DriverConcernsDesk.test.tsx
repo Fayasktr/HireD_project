@@ -360,7 +360,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
 
     // Override the concerns endpoint with paginated mock data
     server.use(
-      http.get('/api/v1/admin/trips/concerns', ({ request }) => {
+      http.get(/\/api\/v1\/(staff|admin)\/trips\/concerns/, ({ request }) => {
         const url = new URL(request.url)
         const page = Math.max(1, Number(url.searchParams.get('page')) || 1)
         const limit = Math.max(1, Number(url.searchParams.get('limit')) || 10)

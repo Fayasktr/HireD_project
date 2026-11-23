@@ -2,7 +2,7 @@
  * ==============================================================================
  * Adversarial QA & Bug Bounty Penetration Test Suite
  * Feature: Consignee Telephone Verification & OTP Lockout Override (ADM-025 / US-061)
- * Endpoint: POST /api/v1/admin/orders/:id/otp/override-lockout
+ * Endpoint: POST /api/v1/staff/orders/:id/otp/override-lockout
  * File: tests/integration/admin-orders.otp-override.adversarial.test.ts
  *
  * Exhaustive attack vector testing covering 4 penetration test suites:
@@ -73,9 +73,25 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
         source: OrderSource.B2B_PORTAL,
         companyId,
         tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Pickup A',
+        pickupLatitude: 10,
+        pickupLongitude: 76,
+        dropAddress: 'Drop B',
+        dropLatitude: 10.1,
+        dropLongitude: 76.1,
+        scheduledAt: new Date('2026-10-23T06:00:00.000Z'),
         vehicleNeeded: 'HATCHBACK',
         automatic: false,
         isElectric: false,
+        contactName: 'Client A',
+        contactPhone: '+919876543210',
+        notes: null,
+        distanceKm: 10,
+        etaMinutes: 20,
+        amount: 500,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
         deliveryOtp: '2468',
         createdAt: new Date('2026-10-23T06:00:00.000Z'),
         updatedAt: new Date('2026-10-23T06:00:00.000Z'),
@@ -91,9 +107,25 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
         source: OrderSource.B2B_PORTAL,
         companyId,
         tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Pickup A',
+        pickupLatitude: 10,
+        pickupLongitude: 76,
+        dropAddress: 'Drop B',
+        dropLatitude: 10.1,
+        dropLongitude: 76.1,
+        scheduledAt: new Date('2026-10-23T07:00:00.000Z'),
         vehicleNeeded: 'SEDAN',
         automatic: false,
         isElectric: false,
+        contactName: 'Client B',
+        contactPhone: '+919876543211',
+        notes: null,
+        distanceKm: 12,
+        etaMinutes: 25,
+        amount: 600,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
         deliveryOtp: '1357',
         createdAt: new Date('2026-10-23T07:00:00.000Z'),
         updatedAt: new Date('2026-10-23T07:00:00.000Z'),
@@ -123,7 +155,7 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
       ['00000000-0000-0000-0000-00000000000Z'],
     ])('rejects malformed route param UUID %s with 400 VALIDATION_ERROR', async (malformedId) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${malformedId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${malformedId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           telephoneVerified: true,
@@ -145,7 +177,7 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
       }).replace('"extraPollute":"polluted"', '"constructor":{"prototype":{"polluted":true}}');
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawConstructorPayload);
@@ -158,7 +190,7 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
 
     it('rejects mass-assignment attempts injecting bypass roles or custom status', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           telephoneVerified: true,
@@ -175,7 +207,7 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
 
     it('rejects receiverPhone with letters or invalid characters', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           telephoneVerified: true,
@@ -191,7 +223,7 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
     it('rejects notes exceeding 2000 characters', async () => {
       const longNotes = 'X'.repeat(2001);
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           telephoneVerified: true,
@@ -208,7 +240,7 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
   describe('Suite 2: Authentication, Authorization & RBAC Attack Vectors', () => {
     it('rejects missing Authorization header with 401', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .send({
           telephoneVerified: true,
           receiverPhone: '+919876543210',
@@ -223,7 +255,7 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
     it('rejects expired token with 401', async () => {
       const expiredToken = generateToken({}, { expiresIn: '-10s' });
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${expiredToken}`)
         .send({
           telephoneVerified: true,
@@ -239,7 +271,7 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
     it('rejects forged token signature with 401', async () => {
       const forgedToken = generateToken({}, { expiresIn: '15m' }, 'fake-attacker-secret');
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${forgedToken}`)
         .send({
           telephoneVerified: true,
@@ -261,7 +293,7 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
     ])('rejects non-administrative role %s with 403 FORBIDDEN', async (role) => {
       const token = generateToken({ role, isSuperAdmin: false });
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${token}`)
         .send({
           telephoneVerified: true,
@@ -278,7 +310,7 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
   describe('Suite 3: Domain Invariants, State Subversion & Malicious Injection Resilience', () => {
     it('returns 404 NOT_FOUND when order does not exist in database', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${nonExistentOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${nonExistentOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           telephoneVerified: true,
@@ -296,7 +328,7 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
       const xssTicket = "<img src=x onerror=alert('hack')>";
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${ongoingOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${ongoingOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           telephoneVerified: true,
@@ -315,7 +347,7 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
 
     it('adheres to Commandment 5: Zero Credential & Token Leakage in response envelope', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${ongoingOrderId}/otp/override-lockout`)
+        .post(`/api/v1/staff/orders/${ongoingOrderId}/otp/override-lockout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           telephoneVerified: true,
@@ -339,7 +371,7 @@ describe('Adversarial QA & Security Penetration Suite: OTP Lockout Emergency Ove
       'rejects invalid HTTP method %s on /otp/override-lockout without state mutation',
       async (method) => {
         const res = await (request(app) as any)[method](
-          `/api/v1/admin/orders/${validOrderId}/otp/override-lockout`
+          `/api/v1/staff/orders/${validOrderId}/otp/override-lockout`
         ).set('Authorization', `Bearer ${adminToken}`);
 
         expect([404, 405]).toContain(res.status);

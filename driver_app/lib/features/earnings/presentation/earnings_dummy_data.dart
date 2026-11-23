@@ -1,9 +1,11 @@
+import 'package:driver_app/features/earnings/domain/entities/wallet_driver_type.dart';
+import 'package:driver_app/features/earnings/domain/entities/wallet_entry_type.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 
 /// Visual states the wallet screen can show before any backend exists.
 enum WalletPreviewStatus { loading, empty, error, disabled, loaded }
 
-/// One credited trip share, formatted for display.
+/// One ledger line, formatted for display.
 class WalletTransactionPreview {
   const WalletTransactionPreview({
     required this.tripLabel,
@@ -12,6 +14,12 @@ class WalletTransactionPreview {
     required this.amountLabel,
     required this.balanceLabel,
     this.marksLatest = false,
+    this.entryType = WalletEntryType.tripEarning,
+    this.badgeLabel,
+    this.detailLabel,
+    this.showBalanceAfter = true,
+    this.isDebit = false,
+    this.isHeld = false,
   });
 
   final String tripLabel;
@@ -20,6 +28,14 @@ class WalletTransactionPreview {
   final String amountLabel;
   final String balanceLabel;
   final bool marksLatest;
+  final WalletEntryType entryType;
+  final String? badgeLabel;
+  final String? detailLabel;
+  final bool showBalanceAfter;
+  final bool isDebit;
+  final bool isHeld;
+
+  bool get isSalaryLine => entryType.isSalary;
 }
 
 /// Month earnings, lifetime total, and the recent credit list.
@@ -29,27 +45,48 @@ class WalletSummaryPreview {
     required this.totalEarned,
     required this.lastCredited,
     required this.transactions,
+    this.driverType,
+    this.showSalaryBreakdown = false,
+    this.monthSalary,
+    this.monthTripEarnings,
+    this.monthTotalCompensation,
+    this.salaryStatusLabel,
+    this.shareNotice = EarningsStrings.shareNotice,
+    this.emptyTitle = EarningsStrings.emptyTitle,
+    this.emptyBody = EarningsStrings.emptyBody,
+    this.heroLabel = EarningsStrings.thisMonthEarnings,
+    this.lifetimeLabel = EarningsStrings.totalEarned,
   });
 
   final String monthEarnings;
   final String totalEarned;
   final String lastCredited;
   final List<WalletTransactionPreview> transactions;
+  final WalletDriverType? driverType;
+  final bool showSalaryBreakdown;
+  final String? monthSalary;
+  final String? monthTripEarnings;
+  final String? monthTotalCompensation;
+  final String? salaryStatusLabel;
+  final String shareNotice;
+  final String emptyTitle;
+  final String emptyBody;
+  final String heroLabel;
+  final String lifetimeLabel;
 }
 
-/// Hard-coded wallet figures. Remove when the earnings API is wired.
+/// Hard-coded wallet figures for local previews.
 class EarningsDummyData {
   EarningsDummyData._();
 
-  /// Change this to preview loading, empty, error, disabled, or loaded.
-  static const WalletPreviewStatus status =
-      WalletPreviewStatus.loaded; // PHASE1-DUMMY
+  static const WalletPreviewStatus status = WalletPreviewStatus.loaded;
 
   static const WalletSummaryPreview loaded = WalletSummaryPreview(
-    // PHASE1-DUMMY
     monthEarnings: '₹4,105',
     totalEarned: '₹48,750',
     lastCredited: 'Today, 11:26 AM',
+    driverType: WalletDriverType.commission,
+    shareNotice: EarningsStrings.shareNoticeCommission,
     transactions: [
       WalletTransactionPreview(
         tripLabel: 'Trip #HD-1024',
@@ -76,8 +113,44 @@ class EarningsDummyData {
     ],
   );
 
+  static const WalletSummaryPreview loadedSalaried = WalletSummaryPreview(
+    monthEarnings: '₹4,625',
+    totalEarned: '₹1,25,000',
+    lastCredited: 'Today, 2:30 PM',
+    driverType: WalletDriverType.salaried,
+    showSalaryBreakdown: true,
+    monthSalary: '₹25,000',
+    monthTripEarnings: '₹4,625',
+    monthTotalCompensation: '₹29,625',
+    salaryStatusLabel: EarningsStrings.salaryStatusAccrued,
+    shareNotice: EarningsStrings.shareNoticeSalaried,
+    emptyBody: EarningsStrings.emptyBodySalaried,
+    heroLabel: EarningsStrings.thisMonthCompensation,
+    lifetimeLabel: EarningsStrings.lifetimeTripEarnings,
+    transactions: [
+      WalletTransactionPreview(
+        tripLabel: 'November salary',
+        routeLabel: EarningsStrings.salaryInformationalHint,
+        whenLabel: '01 Nov · Payroll',
+        amountLabel: '+₹25,000',
+        balanceLabel: '₹4,625',
+        marksLatest: true,
+        entryType: WalletEntryType.salaryAccrual,
+        badgeLabel: EarningsStrings.payrollBadge,
+        showBalanceAfter: false,
+      ),
+      WalletTransactionPreview(
+        tripLabel: 'Trip #HD-VC-3368',
+        routeLabel: 'Marine Drive → Infopark',
+        whenLabel: 'Today · 2:30 PM',
+        amountLabel: '+₹463',
+        balanceLabel: '₹4,625',
+        detailLabel: '25% of ₹1,850',
+      ),
+    ],
+  );
+
   static const WalletSummaryPreview empty = WalletSummaryPreview(
-    // PHASE1-DUMMY
     monthEarnings: '₹0',
     totalEarned: '₹0',
     lastCredited: EarningsStrings.unavailable,

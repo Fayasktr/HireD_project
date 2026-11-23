@@ -37,6 +37,15 @@ void main() {
     );
   }
 
+  Future<void> reveal(WidgetTester tester, Finder target) async {
+    await tester.scrollUntilVisible(
+      target,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+  }
+
   group('WalletScreen', () {
     testWidgets('should show a loading label when the wallet is loading', (
       tester,
@@ -71,6 +80,107 @@ void main() {
         expect(find.text('Trip #HD-1024'), findsOneWidget);
         expect(find.byType(PopupMenuButton<WalletPeriod>), findsOneWidget);
         expect(find.text(EarningsStrings.thisMonth), findsOneWidget);
+        expect(find.text(EarningsStrings.thisMonthEarnings), findsOneWidget);
+        expect(
+          find.text(EarningsStrings.shareNoticeCommission),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'should show salary and trip breakdown when the driver is salaried',
+      (tester) async {
+        repository.earningsResult = Right(salariedSummary);
+        repository.monthTransactionsResult = Right([
+          salaryAccrual,
+          salariedTripCredit,
+        ]);
+
+        await pump(tester);
+        await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+        await tester.pump();
+
+        expect(find.text(EarningsStrings.thisMonthCompensation), findsOneWidget);
+        expect(find.text(EarningsStrings.monthSalary), findsOneWidget);
+        expect(find.text(EarningsStrings.monthTripEarnings), findsOneWidget);
+        expect(find.text('₹29,625'), findsOneWidget);
+        expect(find.text('₹25,000'), findsWidgets);
+        expect(find.text(EarningsStrings.shareNoticeSalaried), findsOneWidget);
+        expect(find.text(EarningsStrings.lifetimeTripEarnings), findsOneWidget);
+        expect(find.text(EarningsStrings.salaryStatusAccrued), findsOneWidget);
+
+        await reveal(tester, find.text('November salary'));
+        expect(find.text(EarningsStrings.payrollBadge), findsOneWidget);
+        expect(find.text(EarningsStrings.notInWalletBalance), findsOneWidget);
+
+        await reveal(tester, find.text('Trip #HD-VC-3368'));
+        expect(find.text('25% of ₹1,850'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should show payout debit and held trip badges in the ledger',
+      (tester) async {
+        repository.earningsResult = Right(salariedSummary);
+        repository.monthTransactionsResult = Right([
+          payoutDebit,
+          heldTripCredit,
+          salariedTripCredit,
+          salaryAccrual,
+        ]);
+
+        await pump(tester);
+        await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+        await tester.pump();
+
+        await reveal(tester, find.text('Driver payout settlement'));
+        expect(find.text('-₹500'), findsOneWidget);
+        expect(find.text(EarningsStrings.payoutBadge), findsOneWidget);
+
+        await reveal(tester, find.text('Trip #HD-VC-3370'));
+        expect(find.text(EarningsStrings.onHoldBadge), findsOneWidget);
+
+        await reveal(tester, find.text('November salary'));
+        expect(find.text(EarningsStrings.payrollBadge), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should show outsourced notice and agreed-share trip detail',
+      (tester) async {
+        repository.earningsResult = Right(outsourcedSummary);
+        repository.monthTransactionsResult = Right([outsourcedTripCredit]);
+
+        await pump(tester);
+        await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+        await tester.pump();
+
+        expect(find.text(EarningsStrings.thisMonthEarnings), findsOneWidget);
+        expect(
+          find.text(EarningsStrings.shareNoticeOutsourced),
+          findsOneWidget,
+        );
+        expect(find.text('Trip #HD-OUT-1'), findsOneWidget);
+        expect(find.text(EarningsStrings.agreedShare), findsOneWidget);
+        expect(find.text('+₹750'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should show salaried empty-body copy when there are no ledger rows',
+      (tester) async {
+        repository.earningsResult = Right(salariedSummary);
+        repository.monthTransactionsResult = const Right([]);
+
+        await pump(tester);
+        await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+        await tester.pump();
+
+        expect(find.text(EarningsStrings.emptyTitle), findsOneWidget);
+        expect(find.text(EarningsStrings.emptyBodySalaried), findsOneWidget);
+        expect(find.text(EarningsStrings.thisMonthCompensation), findsOneWidget);
+        expect(find.text('₹29,625'), findsOneWidget);
       },
     );
 

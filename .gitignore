@@ -4,7 +4,6 @@ dist
 *.js.map
 *.d.ts.map
 secrets/
-AGENTS.md
 SOLID_RULES.md
 RULES.md
 
@@ -13,3 +12,5 @@ SOLID_RULES_SERVER.md
 .DS_Store
 **/.DS_Store
 test-screenshots/
+
+prd/

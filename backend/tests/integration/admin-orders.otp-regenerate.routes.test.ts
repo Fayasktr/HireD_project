@@ -3,7 +3,7 @@
  * Integration Tests: Admin Orders Delivery OTP Invalidation & Re-issuance API
  * File: tests/integration/admin-orders.otp-regenerate.routes.test.ts
  *
- * Validates HTTP transport for POST /api/v1/admin/orders/:id/otp/regenerate:
+ * Validates HTTP transport for POST /api/v1/staff/orders/:id/otp/regenerate:
  * RBAC authentication (401/403), RFC 4122 UUID parameter validation (400),
  * strict payload boundary validation (400), active lifecycle state guards (400),
  * 404 entity handling, successful regeneration, and standard JSON envelopes.
@@ -76,9 +76,25 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
         source: OrderSource.B2B_PORTAL,
         companyId,
         tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Pickup A',
+        pickupLatitude: 10,
+        pickupLongitude: 76,
+        dropAddress: 'Drop B',
+        dropLatitude: 10.1,
+        dropLongitude: 76.1,
+        scheduledAt: new Date(),
         vehicleNeeded: 'HATCHBACK',
         automatic: false,
         isElectric: false,
+        contactName: 'Client A',
+        contactPhone: '+919876543210',
+        notes: null,
+        distanceKm: 10,
+        etaMinutes: 20,
+        amount: 500,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
         deliveryOtp: '1234',
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -94,9 +110,25 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
         source: OrderSource.B2B_PORTAL,
         companyId,
         tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Pickup A',
+        pickupLatitude: 10,
+        pickupLongitude: 76,
+        dropAddress: 'Drop B',
+        dropLatitude: 10.1,
+        dropLongitude: 76.1,
+        scheduledAt: new Date(),
         vehicleNeeded: 'SEDAN',
         automatic: false,
         isElectric: false,
+        contactName: 'Client B',
+        contactPhone: '+919876543211',
+        notes: null,
+        distanceKm: 12,
+        etaMinutes: 25,
+        amount: 600,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
         deliveryOtp: '5678',
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -123,9 +155,25 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
         source: OrderSource.B2B_PORTAL,
         companyId,
         tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Pickup A',
+        pickupLatitude: 10,
+        pickupLongitude: 76,
+        dropAddress: 'Drop B',
+        dropLatitude: 10.1,
+        dropLongitude: 76.1,
+        scheduledAt: new Date(),
         vehicleNeeded: 'SUV',
         automatic: false,
         isElectric: false,
+        contactName: 'Client C',
+        contactPhone: '+919876543212',
+        notes: null,
+        distanceKm: 15,
+        etaMinutes: 30,
+        amount: 800,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
         deliveryOtp: null,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -136,7 +184,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
   describe('Suite 1: Authentication & RBAC Authorization (401 / 403)', () => {
     it('returns 401 Unauthorized when Authorization header is missing', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .send({ reason: 'Consignee phone compromised' });
 
       expect(response.status).toBe(401);
@@ -146,7 +194,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
 
     it('returns 401 Unauthorized when token signature is invalid', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', 'Bearer invalid-token-signature')
         .send({ reason: 'Consignee phone compromised' });
 
@@ -160,7 +208,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
       ['COMPANY_ADMIN', companyAdminToken],
     ])('returns 403 Forbidden for non-administrative role %s', async (_, token) => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${token}`)
         .send({ reason: 'Consignee phone compromised' });
 
@@ -174,7 +222,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
       ['ADMIN', adminToken],
     ])('allows authorized administrative role %s', async (_, token) => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${token}`)
         .send({ reason: 'Regular security protocol re-issue' });
 
@@ -187,7 +235,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
   describe('Suite 2: Boundary Validations (400 Bad Request)', () => {
     it('returns 400 when order ID is not a valid UUID', async () => {
       const response = await request(app)
-        .post('/api/v1/admin/orders/not-a-valid-uuid/otp/regenerate')
+        .post('/api/v1/staff/orders/not-a-valid-uuid/otp/regenerate')
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({ reason: 'Consignee phone compromised' });
 
@@ -198,7 +246,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
 
     it('returns 400 when reason is missing', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({});
 
@@ -209,7 +257,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
 
     it('returns 400 when reason is shorter than 5 characters', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({ reason: 'bad' });
 
@@ -220,7 +268,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
 
     it('returns 400 when extra unknown fields are supplied (.strict() enforcement)', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${validOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${validOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           reason: 'Valid security reason for re-issue',
@@ -236,7 +284,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
   describe('Suite 3: Domain Invariants & State Guards (404 / 400)', () => {
     it('returns 404 when order ID does not exist', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${nonExistentOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${nonExistentOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({ reason: 'Consignee phone compromised' });
 
@@ -248,7 +296,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
 
     it('returns 400 when order is in RECEIVED status (inactive lifecycle)', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${receivedOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${receivedOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({ reason: 'Early re-issuance attempt before acceptance' });
 
@@ -263,7 +311,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
   describe('Suite 4: Successful Regeneration & Dual-Sync (200 OK)', () => {
     it('returns 200 OK and regenerates OTP for in-flight ongoing order with trip sync', async () => {
       const response = await request(app)
-        .post(`/api/v1/admin/orders/${ongoingOrderId}/otp/regenerate`)
+        .post(`/api/v1/staff/orders/${ongoingOrderId}/otp/regenerate`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           reason: 'Consignee stated driver revealed code prematurely',

@@ -17,7 +17,7 @@ import { createAdminRecoveryModule } from '../../src/modules/admin-recovery/inde
 import { AdminTripRecoveryEntity } from '../../src/modules/admin-recovery/types/admin-recovery.types.js';
 import { env } from '../../src/config/env.config.js';
 
-describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-026)', () => {
+describe('Admin Recovery — POST /api/v1/staff/trips/:id/interrupt Routes (ADM-026)', () => {
   let repository: InMemoryAdminRecoveryRepository;
   let app: any;
 
@@ -120,7 +120,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-
   describe('Authentication & RBAC', () => {
     it('returns 401 UNAUTHORIZED if Authorization header is missing', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .send({ reason: 'Accident on expressway' });
 
       expect(res.status).toBe(401);
@@ -129,7 +129,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-
 
     it('returns 403 FORBIDDEN if token belongs to a DRIVER', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${driverToken}`)
         .send({ reason: 'Accident on expressway' });
 
@@ -139,7 +139,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-
 
     it('returns 403 FORBIDDEN if token belongs to a COMPANY_ADMIN', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${companyToken}`)
         .send({ reason: 'Accident on expressway' });
 
@@ -151,7 +151,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${dispatcherToken}`)
         .send({ reason: 'Mechanical issue: steering lock malfunction' });
 
@@ -164,7 +164,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${financeToken}`)
         .send({ reason: 'Commercial dispute halted vehicle at toll' });
 
@@ -177,7 +177,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-
   describe('Validation & Payload Boundaries', () => {
     it('returns 400 VALIDATION_ERROR if :id is not a valid UUID', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/trips/invalid-uuid-format/interrupt')
+        .post('/api/v1/staff/trips/invalid-uuid-format/interrupt')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'Mechanical breakdown' });
 
@@ -188,7 +188,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-
 
     it('returns 400 VALIDATION_ERROR if reason is missing', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({});
 
@@ -198,7 +198,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-
 
     it('returns 400 VALIDATION_ERROR if reason is less than 5 characters', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'fail' });
 
@@ -208,7 +208,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-
 
     it('returns 400 VALIDATION_ERROR if latitude is out of bounds', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'Accident breakdown', latitude: 95.0 });
 
@@ -218,7 +218,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-
 
     it('returns 400 VALIDATION_ERROR if unknown fields are supplied (.strict())', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           reason: 'Mechanical breakdown',
@@ -233,7 +233,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-
   describe('Domain Invariants & Happy Paths', () => {
     it('returns 404 NOT_FOUND if trip does not exist', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'Engine overheating on highway' });
 
@@ -249,7 +249,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-
       });
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'Driver vehicle won’t start at hub' });
 
@@ -262,7 +262,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/interrupt Routes (ADM-
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/interrupt`)
+        .post(`/api/v1/staff/trips/${validTripId}/interrupt`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           reason: 'Severe axle fracture on highway bypass',

@@ -6,7 +6,7 @@
  * ==============================================================================
  */
 
-import { randomBytes, randomUUID, createHash } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
 import { IAuthRepository } from '../repositories/auth.repository.js';
 import { IPasswordHasher } from '../../../shared/security/password-hasher.js';
 import { Argon2PasswordHasher } from './argon2-password-hasher.js';
@@ -139,12 +139,14 @@ export class AuthService implements IAuthService {
       email: user.email,
       role: user.role,
       isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
+      regionIds: user.regionIds,
+      canViewPrices: user.canViewPrices,
     };
 
     const accessToken = this.tokenIssuer.issue(tokenPayload, this.jwtExpirySeconds);
 
     // 7. Refresh Token Generation & Storage
-    const rawRefreshToken = randomUUID();
+    const rawRefreshToken = randomBytes(32).toString('hex');
     const tokenHash = this.hashToken(rawRefreshToken);
     const expiresAt = new Date(Date.now() + this.refreshExpiryDays * 24 * 60 * 60 * 1000);
 
@@ -166,6 +168,8 @@ export class AuthService implements IAuthService {
         name: user.fullName || user.email.split('@')[0],
         role: user.role,
         isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
+        regionIds: user.regionIds,
+        canViewPrices: user.canViewPrices,
       },
     };
   }
@@ -244,11 +248,13 @@ export class AuthService implements IAuthService {
       email: user.email,
       role: user.role,
       isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
+      regionIds: user.regionIds,
+      canViewPrices: user.canViewPrices,
     };
 
     const newAccessToken = this.tokenIssuer.issue(tokenPayload, this.jwtExpirySeconds);
 
-    const newRawRefreshToken = randomUUID();
+    const newRawRefreshToken = randomBytes(32).toString('hex');
     const newTokenHash = this.hashToken(newRawRefreshToken);
     const expiresAt = new Date(Date.now() + this.refreshExpiryDays * 24 * 60 * 60 * 1000);
 

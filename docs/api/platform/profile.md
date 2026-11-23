@@ -13,16 +13,16 @@ Provides identity inspection, password update, and session activity tracking for
 
 | Method | Path | Summary | Operation ID |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/admin/profile` | Get authenticated admin profile, contact info, and operational zones | `getAdminProfile` |
-| `POST` | `/api/v1/admin/profile/zones` | Add a new regional operational logistics zone/depot (Super Admin Only) | `addAdminZone` |
-| `PATCH` | `/api/v1/admin/profile/zones/{zoneId}/status` | Update status of an operational zone (Super Admin Only) | `updateAdminZoneStatus` |
-| `PATCH` | `/api/v1/admin/profile/contact` | Update administrative operational point of contact (Super Admin Only) | `updateAdminContact` |
+| `GET` | `/api/v1/staff/profile` | Get authenticated admin profile, contact info, and operational zones | `getAdminProfile` |
+| `POST` | `/api/v1/staff/profile/zones` | Add a new regional operational logistics zone/depot (Super Admin Only) | `addAdminZone` |
+| `PATCH` | `/api/v1/staff/profile/zones/{zoneId}/status` | Update status of an operational zone (Super Admin Only) | `updateAdminZoneStatus` |
+| `PATCH` | `/api/v1/staff/profile/contact` | Update administrative operational point of contact (Super Admin Only) | `updateAdminContact` |
 
 ---
 
 ## Endpoint Specifications
 
-### GET `/api/v1/admin/profile`
+### GET `/api/v1/staff/profile`
 
 **Operation ID:** `getAdminProfile`  
 **Summary:** Get authenticated admin profile, contact info, and operational zones  
@@ -55,7 +55,7 @@ Provides identity inspection, password update, and session activity tracking for
 
 ---
 
-### POST `/api/v1/admin/profile/zones`
+### POST `/api/v1/staff/profile/zones`
 
 **Operation ID:** `addAdminZone`  
 **Summary:** Add a new regional operational logistics zone/depot (Super Admin Only)  
@@ -99,7 +99,7 @@ Content-Type: `application/json`
 
 ---
 
-### PATCH `/api/v1/admin/profile/zones/{zoneId}/status`
+### PATCH `/api/v1/staff/profile/zones/{zoneId}/status`
 
 **Operation ID:** `updateAdminZoneStatus`  
 **Summary:** Update status of an operational zone (Super Admin Only)  
@@ -150,7 +150,7 @@ Content-Type: `application/json`
 
 ---
 
-### PATCH `/api/v1/admin/profile/contact`
+### PATCH `/api/v1/staff/profile/contact`
 
 **Operation ID:** `updateAdminContact`  
 **Summary:** Update administrative operational point of contact (Super Admin Only)  

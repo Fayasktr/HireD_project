@@ -84,7 +84,7 @@ describe('AdminDriversService - Suspension, Activation & Profile Inspector (ADM-
   });
 
   // ============================================================================
-  // Suite 1: Driver Suspension (POST /api/v1/admin/drivers/:id/suspend)
+  // Suite 1: Driver Suspension (POST /api/v1/staff/drivers/:id/suspend)
   // ============================================================================
   describe('suspendDriver', () => {
     it('QA-SUS-05: should throw NotFoundError when driver does not exist', async () => {
@@ -244,7 +244,7 @@ describe('AdminDriversService - Suspension, Activation & Profile Inspector (ADM-
   });
 
   // ============================================================================
-  // Suite 2: 1-Click Driver Activation (POST /api/v1/admin/drivers/:id/activate)
+  // Suite 2: 1-Click Driver Activation (POST /api/v1/staff/drivers/:id/activate)
   // ============================================================================
   describe('activateDriver', () => {
     it('QA-ACT-05: should throw NotFoundError if driver does not exist', async () => {
@@ -341,7 +341,7 @@ describe('AdminDriversService - Suspension, Activation & Profile Inspector (ADM-
   });
 
   // ============================================================================
-  // Suite 3: Driver Profile & Fleet Audit Inspector (GET /api/v1/admin/drivers/:id)
+  // Suite 3: Driver Profile & Fleet Audit Inspector (GET /api/v1/staff/drivers/:id)
   // ============================================================================
   describe('getDriverProfile', () => {
     it('QA-GET-04: should throw NotFoundError when driver does not exist', async () => {

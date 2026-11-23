@@ -30,7 +30,7 @@ describe('CompanyApi Unit Tests (Enterprise B2B Client)', () => {
             },
           },
         },
-      } as any)
+      } as never)
 
       const result = await companyApi.updateCompany('comp-101', {
         name: 'Zenith Retail Ltd',
@@ -109,7 +109,7 @@ describe('CompanyApi Unit Tests (Enterprise B2B Client)', () => {
             },
           },
         },
-      } as any)
+      } as never)
 
       const result = await companyApi.scheduleCommissionUpdate('comp-101', {
         driverSharePct: 80,

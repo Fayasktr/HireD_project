@@ -15,7 +15,8 @@ import {
   Pencil,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
-import { formatPhoneNumber } from '@/Components/Ui/PhoneInput'
+import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
+import { formatPhoneNumber } from '@/Components/Ui'
 import { useOrderDetail } from '@/Features/Orders/Hooks/UseOrderQueries'
 import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
 import { getVehicleCardLabel } from '../Utils/OrderFormatters'
@@ -31,15 +32,6 @@ interface OrderDetailDrawerProps {
   onEditOrder?: (order: Order) => void
 }
 
-
-function formatCurrency(amount?: number | null): string {
-  if (amount == null) return 'Not quoted'
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(amount)
-}
 
 export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
   order,
@@ -275,7 +267,9 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                   <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-center justify-between">
                     <div>
                       <span className="text-[11px] font-semibold text-emerald-800 uppercase">Confirmed Price</span>
-                      <p className="text-lg font-bold text-emerald-950 mt-0.5">{formatCurrency(activeOrder.fare)}</p>
+                      <p className="text-lg font-bold text-emerald-950 mt-0.5">
+                        <MaskedAmount amount={activeOrder.fare} showLockIcon />
+                      </p>
                     </div>
                     {activeOrder.deliveryOtp && (
                       <div className="text-right">

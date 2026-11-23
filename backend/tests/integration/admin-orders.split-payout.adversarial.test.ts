@@ -2,7 +2,7 @@
  * ==============================================================================
  * Adversarial QA & Security Penetration Test Suite
  * Feature: Multi-Driver Interrupted Trip Payout Pool Allocation Desk (ADM-032 / US-071)
- * Endpoint: POST /api/v1/admin/orders/:id/split-payout
+ * Endpoint: POST /api/v1/staff/orders/:id/split-payout
  * File: tests/integration/admin-orders.split-payout.adversarial.test.ts
  *
  * Exhaustive attack vector testing covering 4 penetration test suites:
@@ -140,7 +140,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       ['; DROP TABLE orders; --'],
     ])('rejects non-RFC-4122 UUID path param (%s) with 400 VALIDATION_ERROR', async (malformedId) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${encodeURIComponent(malformedId)}/split-payout`)
+        .post(`/api/v1/staff/orders/${encodeURIComponent(malformedId)}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -158,7 +158,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       const rawPayload = `{"allocations":[{"driverId":"${driver1Id}","tripId":"${trip1Id}","amount":1050.0},{"driverId":"${driver2Id}","tripId":"${trip2Id}","amount":1050.0}],"__proto__":{"polluted":true}}`;
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawPayload);
@@ -173,7 +173,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       const rawConstructorPayload = `{"allocations":[{"driverId":"${driver1Id}","tripId":"${trip1Id}","amount":1050.0},{"driverId":"${driver2Id}","tripId":"${trip2Id}","amount":1050.0}],"constructor":{"prototype":{"polluted":true}}}`;
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawConstructorPayload);
@@ -188,7 +188,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       const rawPayload = `{"allocations":[{"driverId":"${driver1Id}","tripId":"${trip1Id}","amount":1050.0,"__proto__":{"polluted":true}},{"driverId":"${driver2Id}","tripId":"${trip2Id}","amount":1050.0}]}`;
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawPayload);
@@ -210,7 +210,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       ['orderStatus', 'DELIVERED'],
     ])('rejects mass assignment attempt injecting root key %s with 400 VALIDATION_ERROR', async (field, val) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -234,7 +234,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       ['isCompleted', true],
     ])('rejects mass assignment attempt injecting allocation item key %s with 400 VALIDATION_ERROR', async (field, val) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -255,7 +255,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
 
     it('rejects empty allocations array with 400 VALIDATION_ERROR via .min(1)', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ allocations: [] });
 
@@ -266,7 +266,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
 
     it('rejects missing allocations property with 400 VALIDATION_ERROR', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ notes: 'Allocation notes without allocations array' });
 
@@ -278,7 +278,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
     it('accepts root notes with boundary length of exactly 1000 characters with 200 OK', async () => {
       const maxNotes = 'N'.repeat(1000);
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           notes: maxNotes,
@@ -297,7 +297,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
     it('rejects root notes exceeding 1000 characters (1001 chars) with 400 VALIDATION_ERROR', async () => {
       const oversizedNotes = 'N'.repeat(1001);
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           notes: oversizedNotes,
@@ -315,7 +315,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
     it('accepts allocation item notes with boundary length of exactly 1000 characters with 200 OK', async () => {
       const maxItemNotes = 'I'.repeat(1000);
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -332,7 +332,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
     it('rejects allocation item notes exceeding 1000 characters (1001 chars) with 400 VALIDATION_ERROR', async () => {
       const oversizedItemNotes = 'I'.repeat(1001);
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -360,7 +360,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       ['notes as array', { driverId: driver1Id, tripId: trip1Id, amount: 1050.0, notes: ['exploit'] }],
     ])('rejects type confusion in allocation element (%s) with 400 VALIDATION_ERROR', async (_desc, malformedItem) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -381,7 +381,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       ['allocations as boolean', true],
     ])('rejects type confusion for root allocations property (%s) with 400 VALIDATION_ERROR', async (_desc, val) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ allocations: val });
 
@@ -397,7 +397,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
   describe('Suite 2: Authentication, Authorization & RBAC Attack Vectors', () => {
     it('rejects request with missing Authorization header with 401 UNAUTHORIZED', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .send({
           allocations: [
             { driverId: driver1Id, tripId: trip1Id, amount: 1050.0 },
@@ -419,7 +419,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       ['Malformed header string', 'BearerInvalidFormatToken'],
     ])('rejects malformed auth header (%s) with 401 UNAUTHORIZED', async (_desc, headerValue) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', headerValue)
         .send({
           allocations: [
@@ -436,7 +436,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
     it('rejects expired JWT token with 401 UNAUTHORIZED', async () => {
       const expiredToken = generateToken({}, { expiresIn: '-1s' });
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${expiredToken}`)
         .send({
           allocations: [
@@ -453,7 +453,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
     it('rejects forged JWT signed with an untrusted adversary secret with 401 UNAUTHORIZED', async () => {
       const forgedToken = generateToken({}, { expiresIn: '15m' }, 'adversary-untrusted-secret-key-12345');
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${forgedToken}`)
         .send({
           allocations: [
@@ -474,7 +474,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       const tamperedToken = `${parts[0]}.${parts[1]}.${tamperedSignature}`;
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${tamperedToken}`)
         .send({
           allocations: [
@@ -497,7 +497,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
     ])('rejects unauthorized role %s with 403 FORBIDDEN', async (role) => {
       const nonAdminToken = generateToken({ role, isSuperAdmin: false });
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${nonAdminToken}`)
         .send({
           allocations: [
@@ -520,7 +520,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
 
       const authorizedToken = generateToken(tokenPayload);
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${orderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${orderId}/split-payout`)
         .set('Authorization', `Bearer ${authorizedToken}`)
         .send({
           allocations: [
@@ -541,7 +541,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
   describe('Suite 3: Domain Invariants, Financial Integrity & Penny Conservation Stress', () => {
     it('returns 404 NOT_FOUND when order does not exist', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${nonExistentOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${nonExistentOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -560,7 +560,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       repository.seedOrderSplitPayout(createSeededRecord({ id: unfrozenOrderId, isPayrollFrozen: false }));
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${unfrozenOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${unfrozenOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -579,7 +579,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       repository.seedOrderSplitPayout(createSeededRecord({ id: alreadyAllocatedOrderId, splitPayoutAllocated: true }));
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${alreadyAllocatedOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${alreadyAllocatedOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -596,7 +596,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
     it('returns 400 BAD_REQUEST on consecutive duplicate split-payout attempt (idempotency defense)', async () => {
       // First call succeeds
       const res1 = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -609,7 +609,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
 
       // Second consecutive call is rejected
       const res2 = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -636,7 +636,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${testOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${testOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -652,7 +652,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
 
     it('returns 400 BAD_REQUEST when under-allocated by 1 paisa (₹2099.99 vs ₹2100.00)', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -670,7 +670,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
 
     it('returns 400 BAD_REQUEST when over-allocated by 1 paisa (₹2100.01 vs ₹2100.00)', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -692,7 +692,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       ['four decimal places 500.1234', 500.1234],
     ])('rejects sub-cent precision tampering (%s) with 400 VALIDATION_ERROR', async (_desc, invalidAmount) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -713,7 +713,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       ['negative cent (-0.01)', -0.01],
     ])('rejects non-positive allocation amount (%s) with 400 VALIDATION_ERROR', async (_desc, invalidAmount) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -730,7 +730,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
 
     it('returns 400 BAD_REQUEST when duplicate tripId is detected in allocations', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -746,7 +746,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
 
     it('returns 400 BAD_REQUEST when duplicate driverId is detected in allocations', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -763,7 +763,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
     it('returns 400 BAD_REQUEST when tripId does not belong to the order recovery tree', async () => {
       const foreignTripId = 'c8888888-8888-4888-a888-888888888888';
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -780,7 +780,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
     it('returns 400 BAD_REQUEST when driverId is not assigned to the specified tripId', async () => {
       // Driver 3 is assigned to trip 3, but we pass trip 2 (which is assigned to driver 2)
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           allocations: [
@@ -805,7 +805,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${oddPoolOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${oddPoolOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           notes: 'Penny-perfect 3-way split allocation',
@@ -829,7 +829,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
 
     it('successfully processes uneven 2-way split with odd cents (₹700.01 + ₹1399.99 = ₹2100.00) with 200 OK', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           notes: 'Uneven 2-way split with odd cents',
@@ -848,7 +848,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
 
     it('enforces Commandment 5 Zero Credential Leakage via deep recursive audit of split-payout response payload', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           notes: 'Zero credential leakage verification',
@@ -937,7 +937,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
         expect(orderBefore?.splitPayoutAllocated).toBe(false);
 
         const res = await (request(app) as any)
-          [method](`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+          [method](`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             allocations: [
@@ -961,7 +961,7 @@ describe('Adversarial QA & Security Penetration Suite: Multi-Driver Split Payout
       const itemNotesMalicious = `Driver compensation note: <svg/onload=alert('driver_xss')> -- ' OR 1=1;`;
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/split-payout`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/split-payout`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           notes: combinedMaliciousNotes,

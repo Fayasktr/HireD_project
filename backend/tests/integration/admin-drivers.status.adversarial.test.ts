@@ -28,7 +28,6 @@ import {
   AdminDriverDocumentEntity,
   DriverStatus,
   DriverDocumentType,
-  DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
@@ -108,7 +107,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       ['%20', 'URL-encoded whitespace string'],
     ])('should reject malformed UUID in PATCH :id: %s (%s) with 400 VALIDATION_ERROR', async (malformedId) => {
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${malformedId}/status`)
+        .patch(`/api/v1/staff/drivers/${malformedId}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Fuzzing invalid UUID path parameter',
@@ -130,7 +129,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       ['\' OR \'\'=\'', 'SQL Empty String Equivalence'],
     ])('should block SQL injection in PATCH :id: %s (%s) with 400 VALIDATION_ERROR', async (attackId) => {
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${encodeURIComponent(attackId)}/status`)
+        .patch(`/api/v1/staff/drivers/${encodeURIComponent(attackId)}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Attempting SQL injection via path parameter',
@@ -147,7 +146,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       ['..\\..\\windows\\system32\\cmd.exe', 'Windows path traversal sequence'],
     ])('should block path traversal sequences in PATCH :id: %s (%s) with 400 VALIDATION_ERROR', async (traversalPath) => {
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${encodeURIComponent(traversalPath)}/status`)
+        .patch(`/api/v1/staff/drivers/${encodeURIComponent(traversalPath)}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Attempting path traversal exploit in ID',
@@ -161,7 +160,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
     it('should reject 5000-character extreme buffer overflow string in :id with 400 VALIDATION_ERROR', async () => {
       const longBuffer = 'a'.repeat(5000);
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${longBuffer}/status`)
+        .patch(`/api/v1/staff/drivers/${longBuffer}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Extreme length buffer overflow testing',
@@ -184,7 +183,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       );
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send(pollutedPayload)
         .expect(400);
 
@@ -201,7 +200,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Valid suspension reason at least 10 chars',
@@ -229,7 +228,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Attempting unauthorized field injection',
@@ -259,11 +258,11 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       [true, 'Boolean true'],
       [false, 'Boolean false'],
       [null, 'Literal null'],
-    ])('should reject invalid status value: %s (%s) with 400 VALIDATION_ERROR', async (invalidStatus) => {
+    ])('should reject invalid status value: %s (%s) with 400 VALIDATION_ERROR', async (invalidStatus, _description) => {
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: invalidStatus,
           reason: 'Reason meeting minimum length requirements',
@@ -278,7 +277,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({})
         .expect(400);
 
@@ -290,7 +289,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: ['ACTIVE'],
         })
@@ -309,7 +308,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
         })
@@ -326,7 +325,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: null,
@@ -344,7 +343,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: '',
@@ -363,7 +362,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: whitespace,
@@ -382,7 +381,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: nineChars,
@@ -401,7 +400,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const tenCharReason = '1234567890';
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: tenCharReason,
@@ -418,7 +417,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const exact1000Chars = 'A'.repeat(1000);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: exact1000Chars,
@@ -435,7 +434,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const overLimitReason = 'B'.repeat(1001);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: overLimitReason,
@@ -452,7 +451,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const extremeOverflow = 'X'.repeat(10000);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: extremeOverflow,
@@ -473,7 +472,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: hostilePayload,
@@ -497,7 +496,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
 
       // 1. Activation with omitted reason
       const res1 = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'ACTIVE',
         })
@@ -509,7 +508,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
 
       // Suspend driver again for second test
       await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Temporary suspension for re-testing activation',
@@ -518,7 +517,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
 
       // 2. Activation with explicit null reason
       const res2 = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'ACTIVE',
           reason: null,
@@ -539,7 +538,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const nonExistentId = randomUUID();
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${nonExistentId}/status`)
+        .patch(`/api/v1/staff/drivers/${nonExistentId}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Attempting suspension on missing record',
@@ -554,7 +553,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'ACTIVE',
         })
@@ -569,7 +568,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(DriverStatus.SUSPENDED);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Attempting duplicate suspension on already suspended driver',
@@ -587,7 +586,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       repository.seedRefreshToken(driver.id, false);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Customer complaint while on duty trip',
@@ -608,7 +607,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       repository.seedActiveTrips(driver.id, 0);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Disciplinary review during driver off-duty hours',
@@ -623,7 +622,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(DriverStatus.PENDING_ONBOARDING);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'ACTIVE',
         })
@@ -648,7 +647,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       repository.seedDocument(rejectedDoc);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'ACTIVE',
         })
@@ -670,7 +669,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(currentStatus);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'PENDING_ONBOARDING',
         })
@@ -688,7 +687,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       const driver = createTestDriver(currentStatus);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'PENDING_REVIEW',
         })
@@ -713,7 +712,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       repository.seedRefreshToken(driver.id, false);
 
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Revoking all active sessions for disciplinary suspension',
@@ -739,7 +738,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
       // Fire 5 simultaneous concurrent requests to suspend the same driver
       const requests = Array.from({ length: 5 }, () =>
         request(app)
-          .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+          .patch(`/api/v1/staff/drivers/${driver.id}/status`)
           .send({
             status: 'SUSPENDED',
             reason: 'Concurrent race condition testing reason',
@@ -785,7 +784,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
 
       // Attempt activation -> Should fail 400
       const failRes = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'ACTIVE',
         })
@@ -804,7 +803,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
 
       // Attempt activation -> Should succeed 200
       const passRes = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'ACTIVE',
           reason: 'All 6 KYC slots verified and approved after inquiry',
@@ -835,7 +834,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
         // Execute concurrently to overlap the 2,500ms tarpit delay efficiently
         const requests = botTraps.map((bot) =>
           request(app)
-            .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+            .patch(`/api/v1/staff/drivers/${driver.id}/status`)
             .send({
               status: 'SUSPENDED',
               reason: 'Valid length reason for suspension test',
@@ -864,7 +863,7 @@ describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition
 
       const startTime = Date.now();
       const res = await request(app)
-        .patch(`/api/v1/admin/drivers/${driver.id}/status`)
+        .patch(`/api/v1/staff/drivers/${driver.id}/status`)
         .send({
           status: 'SUSPENDED',
           reason: 'Legitimate admin suspension reason for testing',

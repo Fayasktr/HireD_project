@@ -4,11 +4,11 @@
  * File: tests/integration/admin-statements.export.routes.test.ts
  *
  * Verifies:
- * - GET /api/v1/admin/statements/:id/export/pdf (Binary PDF 1.4 generation)
- * - GET /api/v1/admin/statements/:id/export/csv (RFC 4180 CSV export)
- * - GET /api/v1/admin/statements/:id/export/excel (SpreadsheetML XML Excel export)
- * - GET /api/v1/admin/statements/:id/export?format=... (Parametric export)
- * - GET /api/v1/admin/statements/export?format=... (Multi-statement batch export)
+ * - GET /api/v1/staff/statements/:id/export/pdf (Binary PDF 1.4 generation)
+ * - GET /api/v1/staff/statements/:id/export/csv (RFC 4180 CSV export)
+ * - GET /api/v1/staff/statements/:id/export/excel (SpreadsheetML XML Excel export)
+ * - GET /api/v1/staff/statements/:id/export?format=... (Parametric export)
+ * - GET /api/v1/staff/statements/export?format=... (Multi-statement batch export)
  * - Security, RBAC authentication (401, 403), and 404 handling.
  * ==============================================================================
  */
@@ -127,7 +127,7 @@ describe('Admin Invoices & Statements Export Suite Integration Tests', () => {
         driverId: randomUUID(),
         driverName: 'Rajesh Nair',
         driverCode: 'DRV-101',
-        tripFare: '15000.00' as any,
+        tripAmount: '15000.00' as any,
         driverSplitPercent: '80' as any,
         companySplitPercent: '20' as any,
         driverShare: '12000.00' as any,
@@ -145,7 +145,7 @@ describe('Admin Invoices & Statements Export Suite Integration Tests', () => {
         driverId: randomUUID(),
         driverName: 'Suresh Menon',
         driverCode: 'DRV-102',
-        tripFare: '10000.00' as any,
+        tripAmount: '10000.00' as any,
         driverSplitPercent: '80' as any,
         companySplitPercent: '20' as any,
         driverShare: '8000.00' as any,
@@ -170,7 +170,7 @@ describe('Admin Invoices & Statements Export Suite Integration Tests', () => {
   describe('Security & RBAC Protection', () => {
     it('rejects unauthenticated requests to export endpoints with 401', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/statements/${statementId}/export/pdf`)
+        .get(`/api/v1/staff/statements/${statementId}/export/pdf`)
         .expect(401);
 
       expect(res.body.success).toBe(false);
@@ -180,7 +180,7 @@ describe('Admin Invoices & Statements Export Suite Integration Tests', () => {
     it('rejects unauthorized roles (e.g. DRIVER) with 403 Forbidden', async () => {
       const token = generateDriverToken();
       const res = await request(app)
-        .get(`/api/v1/admin/statements/${statementId}/export/pdf`)
+        .get(`/api/v1/staff/statements/${statementId}/export/pdf`)
         .set('Authorization', `Bearer ${token}`)
         .expect(403);
 
@@ -190,10 +190,10 @@ describe('Admin Invoices & Statements Export Suite Integration Tests', () => {
   });
 
   describe('Single Invoice Document Exports (PDF, CSV, Excel)', () => {
-    it('GET /api/v1/admin/statements/:id/export/pdf returns a valid binary PDF 1.4 document', async () => {
+    it('GET /api/v1/staff/statements/:id/export/pdf returns a valid binary PDF 1.4 document', async () => {
       const token = generateAdminToken();
       const res = await request(app)
-        .get(`/api/v1/admin/statements/${statementId}/export/pdf`)
+        .get(`/api/v1/staff/statements/${statementId}/export/pdf`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -210,10 +210,10 @@ describe('Admin Invoices & Statements Export Suite Integration Tests', () => {
       expect(pdfString).toContain('STM-202610-0042');
     });
 
-    it('GET /api/v1/admin/statements/:id/export/csv returns full RFC 4180 CSV ledger with line items', async () => {
+    it('GET /api/v1/staff/statements/:id/export/csv returns full RFC 4180 CSV ledger with line items', async () => {
       const token = generateAdminToken();
       const res = await request(app)
-        .get(`/api/v1/admin/statements/${statementId}/export/csv`)
+        .get(`/api/v1/staff/statements/${statementId}/export/csv`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -228,10 +228,10 @@ describe('Admin Invoices & Statements Export Suite Integration Tests', () => {
       expect(res.text).toContain('"Rajesh Nair"');
     });
 
-    it('GET /api/v1/admin/statements/:id/export/excel returns formatted SpreadsheetML XML workbook', async () => {
+    it('GET /api/v1/staff/statements/:id/export/excel returns formatted SpreadsheetML XML workbook', async () => {
       const token = generateAdminToken();
       const res = await request(app)
-        .get(`/api/v1/admin/statements/${statementId}/export/excel`)
+        .get(`/api/v1/staff/statements/${statementId}/export/excel`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -245,26 +245,26 @@ describe('Admin Invoices & Statements Export Suite Integration Tests', () => {
       expect(res.text).toContain('TRP-202610-0101');
     });
 
-    it('GET /api/v1/admin/statements/:id/export?format=... handles format overrides gracefully', async () => {
+    it('GET /api/v1/staff/statements/:id/export?format=... handles format overrides gracefully', async () => {
       const token = generateAdminToken();
 
       // Test format=csv
       const csvRes = await request(app)
-        .get(`/api/v1/admin/statements/${statementId}/export?format=csv`)
+        .get(`/api/v1/staff/statements/${statementId}/export?format=csv`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
       expect(csvRes.headers['content-type']).toContain('text/csv');
 
       // Test format=excel
       const excelRes = await request(app)
-        .get(`/api/v1/admin/statements/${statementId}/export?format=excel`)
+        .get(`/api/v1/staff/statements/${statementId}/export?format=excel`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
       expect(excelRes.headers['content-type']).toContain('application/vnd.ms-excel');
 
       // Test format=pdf (default)
       const pdfRes = await request(app)
-        .get(`/api/v1/admin/statements/${statementId}/export?format=pdf`)
+        .get(`/api/v1/staff/statements/${statementId}/export?format=pdf`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
       expect(pdfRes.headers['content-type']).toBe('application/pdf');
@@ -275,7 +275,7 @@ describe('Admin Invoices & Statements Export Suite Integration Tests', () => {
       const nonExistentId = randomUUID();
 
       const res = await request(app)
-        .get(`/api/v1/admin/statements/${nonExistentId}/export/pdf`)
+        .get(`/api/v1/staff/statements/${nonExistentId}/export/pdf`)
         .set('Authorization', `Bearer ${token}`)
         .expect(404);
 
@@ -285,10 +285,10 @@ describe('Admin Invoices & Statements Export Suite Integration Tests', () => {
   });
 
   describe('Multi-Statement Batch Ledger Exports', () => {
-    it('GET /api/v1/admin/statements/export?format=csv returns batch CSV ledger', async () => {
+    it('GET /api/v1/staff/statements/export?format=csv returns batch CSV ledger', async () => {
       const token = generateAdminToken();
       const res = await request(app)
-        .get('/api/v1/admin/statements/export?format=csv')
+        .get('/api/v1/staff/statements/export?format=csv')
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -299,10 +299,10 @@ describe('Admin Invoices & Statements Export Suite Integration Tests', () => {
       expect(res.text).toContain('Apex Supply Chain Solutions');
     });
 
-    it('GET /api/v1/admin/statements/export?format=excel returns batch Excel workbook', async () => {
+    it('GET /api/v1/staff/statements/export?format=excel returns batch Excel workbook', async () => {
       const token = generateAdminToken();
       const res = await request(app)
-        .get('/api/v1/admin/statements/export?format=excel')
+        .get('/api/v1/staff/statements/export?format=excel')
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 

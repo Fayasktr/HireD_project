@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { phoneSchema } from '../../../shared/validation/phone.js';
+import { MANAGEABLE_STAFF_ROLES } from '../../../shared/constants/staff-roles.js';
 
 const adminFullNameSchema = z
   .string({ invalid_type_error: 'Full name must be a text value' })
@@ -41,21 +42,41 @@ const adminPhoneSchema = z
     return val;
   });
 
-export const adminIdParamSchema = z.object({ id: z.string().uuid('Invalid admin ID format') });
+const manageableStaffRoleSchema = z.enum(MANAGEABLE_STAFF_ROLES);
+
+const regionIdsSchema = z
+  .array(z.string().uuid('Invalid region ID format'))
+  .transform((ids) => [...new Set(ids)])
+  .optional();
+
+export const adminIdParamSchema = z.object({ id: z.string().uuid('Invalid staff ID format') });
+
 export const listAdminsQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(100).default(10),
-  search: z.string().trim().min(1).max(255).optional(), status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED', 'DEACTIVATED']).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+  search: z.string().trim().min(1).max(255).optional(),
+  status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED', 'DEACTIVATED']).optional(),
+  role: manageableStaffRoleSchema.optional(),
+  regionId: z.string().uuid('Invalid region ID format').optional(),
 });
+
 export const createAdminSchema = z.object({
   fullName: adminFullNameSchema.optional(),
   email: z.string().trim().toLowerCase().email().max(255),
   phone: adminPhoneSchema,
-  role: z.literal('ADMIN').optional(),
+  role: manageableStaffRoleSchema.optional(),
+  regionIds: regionIdsSchema,
+  canViewPrices: z.boolean().optional(),
 }).strict();
+
 export const updateAdminSchema = z.object({
   fullName: adminFullNameSchema.optional(),
   phone: adminPhoneSchema,
+  role: manageableStaffRoleSchema.optional(),
+  regionIds: regionIdsSchema,
+  canViewPrices: z.boolean().optional(),
 }).strict();
+
 export const updateAdminStatusSchema = z.object({
   isActive: z.boolean(),
   deactivationReason: deactivationReasonSchema.optional(),

@@ -70,6 +70,7 @@ function makeRepository(overrides: Record<string, unknown> = {}): IDriverDetails
     completeProfileImageUpload: vi.fn(),
     completePassbookUpload: vi.fn(),
     completeDocumentUpload: vi.fn(),
+    updateOperationalDetails: vi.fn(),
   };
 }
 

@@ -1,0 +1,461 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Prisma } from '@prisma/client';
+import { BadRequestError } from '@shared/errors/app.error.js';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
+import type { INotificationService } from '@modules/notifications/index.js';
+import {
+  IDriverTripsRepository,
+  PrismaDriverTripsRepository,
+  TripRecord,
+} from '@modules/driver-trips/repositories/driver-trips.repository.js';
+import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service.js';
+import { TripCategoryPolicyService } from '@modules/driver-trips/services/trip-category-policy.service.js';
+import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service.js';
+import { TripPayoutSnapshotService } from '@modules/driver-trips/services/trip-payout-snapshot.service.js';
+
+const DRIVER_ID = '3a15a7da-3dc1-4772-b218-150e6376fc88';
+const TRIP_ID = '1d52b7b5-4595-47b2-a31d-4b53f2503e89';
+const evidenceKey = (suffix: string) =>
+  `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee${suffix}`;
+
+const fourPhotos = {
+  front: evidenceKey('1'),
+  back: evidenceKey('2'),
+  left: evidenceKey('3'),
+  right: evidenceKey('4'),
+};
+
+const secondaryFourPhotos = {
+  front: evidenceKey('5'),
+  back: evidenceKey('6'),
+  left: evidenceKey('7'),
+  right: evidenceKey('8'),
+};
+
+const baseTrip: TripRecord = {
+  id: TRIP_ID,
+  code: 'TRP-20261121-1001',
+  orderId: null,
+  driverId: DRIVER_ID,
+  status: 'ASSIGNED',
+  entityType: 'B2B',
+  category: 'DELIVERY',
+  b2cType: null,
+  otpRequired: true,
+  customChecklistConfig: null,
+  scheduledAt: new Date('2026-10-12T05:00:00.000Z'),
+  pickupLatitude: '9.977200',
+  pickupLongitude: '76.275600',
+  destinationLatitude: '10.006700',
+  destinationLongitude: '76.362600',
+  pickupAddress: 'Marine Drive, Ernakulam',
+  dropAddress: 'Infopark, Kakkanad',
+  routeShortLabel: 'Marine Drive -> Infopark',
+  company: 'Sharma Travels',
+  vehicleNeeded: 'Sedan (AC)',
+  distanceKm: '45.00',
+  etaMinutes: 60,
+  contactName: 'Nikhil Menon',
+  contactPhone: '+919847012345',
+  contactCompanyLabel: 'Sharma Travels',
+  notes: null,
+  concernPending: false,
+  latestConcern: null,
+  dropOtp: '482193',
+  yardReceiverOtp: null,
+  b2cLinkOtp: null,
+  closeSelfiePath: null,
+  startOdometerReading: null,
+  endOdometerReading: null,
+  odometerDistanceKm: null,
+  gpsDistanceKm: null,
+  discrepancyPercent: null,
+  payoutHoldStatus: 'NONE',
+  startedAt: null,
+  completedAt: null,
+  walletCreditAmount: null,
+};
+
+function makeStorage(): PrivateObjectStorage {
+  return {
+    createUploadUrl: vi.fn().mockResolvedValue({ uploadUrl: 'https://s3.test/put', expiresAt: '2026-10-12T05:15:00.000Z' }),
+    createDownloadUrl: vi.fn().mockResolvedValue({ viewUrl: 'https://s3.test/get', expiresAt: '2026-10-12T05:15:00.000Z' }),
+    getObjectMetadata: vi.fn().mockResolvedValue({ contentType: 'image/jpeg', sizeBytes: 2048 }),
+  };
+}
+
+function makeRepo(overrides: Partial<IDriverTripsRepository> = {}): IDriverTripsRepository {
+  return {
+    findActiveByDriverId: vi.fn().mockResolvedValue([]),
+    findByIdForDriver: vi.fn().mockResolvedValue(null),
+    findById: vi.fn().mockResolvedValue(null),
+    markConcernPending: vi.fn().mockResolvedValue(true),
+    setCloseSelfiePath: vi.fn().mockResolvedValue(true),
+    startAssignedTrip: vi.fn().mockResolvedValue(null),
+    closeOngoingTrip: vi.fn().mockResolvedValue(null),
+    hasPendingConcernOfType: vi.fn().mockResolvedValue(false),
+    findDriverConcernById: vi.fn().mockResolvedValue(null),
+    createDriverConcern: vi.fn().mockResolvedValue(null),
+    createTripExpense: vi.fn().mockResolvedValue(true),
+    findHistoryByDriverId: vi.fn().mockResolvedValue([]),
+    findHistoryDetailsById: vi.fn().mockResolvedValue(null),
+    findAccountsAdminUserIds: vi.fn().mockResolvedValue([]),
+    ...overrides,
+  };
+}
+
+describe('TripCategoryPolicyService', () => {
+  const policy = new TripCategoryPolicyService();
+
+  it('enforces dual vehicle photos and key handover confirmation for VEHICLE_CHANGE', () => {
+    const trip = { entityType: 'B2B' as const, category: 'VEHICLE_CHANGE' as const, otpRequired: true, customChecklistConfig: null };
+
+    expect(() => policy.validateStartEvidence(trip, {
+      startOdometerReading: 1000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      vehiclePhotos: fourPhotos,
+    })).toThrow(BadRequestError);
+
+    expect(() => policy.validateStartEvidence(trip, {
+      startOdometerReading: 1000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      vehiclePhotos: fourPhotos,
+      secondaryVehiclePhotos: secondaryFourPhotos,
+      handoverChecklist: { keyHandoverConfirmed: false },
+    })).toThrow(BadRequestError);
+
+    const keys = policy.validateStartEvidence(trip, {
+      startOdometerReading: 1000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      vehiclePhotos: fourPhotos,
+      secondaryVehiclePhotos: secondaryFourPhotos,
+      handoverChecklist: { keyHandoverConfirmed: true, notes: 'Keys exchanged' },
+    });
+    expect(keys).toHaveLength(9);
+  });
+
+  it('enforces required admin checklist items for OTHER_WORKS and supports optional OTP', () => {
+    const trip = {
+      entityType: 'B2B' as const,
+      category: 'OTHER_WORKS' as const,
+      otpRequired: false,
+      customChecklistConfig: [
+        { id: 'c1', label: 'Job card signed', required: true },
+        { id: 'c2', label: 'Optional wash', required: false },
+      ],
+      dropOtp: '123456',
+    };
+
+    expect(() => policy.validateStartEvidence(trip, {
+      startOdometerReading: 5000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      customChecklistItems: [{ id: 'c1', label: 'Job card signed', completed: false }],
+    })).toThrow(BadRequestError);
+
+    const keys = policy.validateStartEvidence(trip, {
+      startOdometerReading: 5000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      customChecklistItems: [{ id: 'c1', label: 'Job card signed', completed: true }],
+    });
+    expect(keys).toEqual([evidenceKey('0')]);
+
+    const otpResult = policy.validateCloseOtp(trip, {
+      endOdometerReading: 5012,
+      endOdometerPhotoPath: evidenceKey('9'),
+    });
+    expect(otpResult).toEqual({ otpRequired: false, otpChannel: 'NONE', expectedOtp: null });
+  });
+
+  it('validates yardReceiverOtp for RETURN and b2cLinkOtp for B2C trips', () => {
+    const returnTrip = {
+      entityType: 'B2B' as const,
+      category: 'RETURN' as const,
+      otpRequired: true,
+      customChecklistConfig: null,
+      dropOtp: '111111',
+      yardReceiverOtp: '222222',
+    };
+    expect(() => policy.validateCloseOtp(returnTrip, {
+      otp: '111111',
+      endOdometerReading: 1200,
+      endOdometerPhotoPath: evidenceKey('9'),
+    })).toThrow(BadRequestError);
+    expect(policy.validateCloseOtp(returnTrip, {
+      otp: '222222',
+      endOdometerReading: 1200,
+      endOdometerPhotoPath: evidenceKey('9'),
+    })).toEqual({ otpRequired: true, otpChannel: 'YARD_RECEIVER_OTP', expectedOtp: '222222' });
+
+    const b2cTrip = {
+      entityType: 'B2C' as const,
+      category: 'DELIVERY' as const,
+      otpRequired: true,
+      customChecklistConfig: null,
+      dropOtp: '111111',
+      b2cLinkOtp: '333333',
+    };
+    expect(policy.validateCloseOtp(b2cTrip, {
+      otp: '333333',
+      endOdometerReading: 1200,
+      endOdometerPhotoPath: evidenceKey('9'),
+    })).toEqual({ otpRequired: true, otpChannel: 'B2C_LINK_OTP', expectedOtp: '333333' });
+  });
+});
+
+describe('TripOdometerCrosscheckService', () => {
+  const crosscheck = new TripOdometerCrosscheckService();
+
+  it('rejects end odometer lower than start odometer', () => {
+    expect(() => crosscheck.evaluate({
+      startOdometerReading: 42100,
+      endOdometerReading: 42050,
+      gpsDistanceKm: 40,
+    })).toThrow(BadRequestError);
+  });
+
+  it('marks clean when discrepancy is within 10%', () => {
+    const result = crosscheck.evaluate({
+      startOdometerReading: 42100,
+      endOdometerReading: 42144,
+      gpsDistanceKm: 40,
+    });
+    expect(result).toEqual({
+      odometerDistanceKm: 44,
+      gpsDistanceKm: 40,
+      discrepancyPercent: 10,
+      gpsSignalPoor: false,
+      flagged: false,
+      payoutHoldStatus: 'NONE',
+      payoutStatus: 'CREDITED',
+      driverExplanation: null,
+    });
+  });
+
+  it('requires driverExplanation when discrepancy exceeds 10% and flags PENDING_REVIEW when provided', () => {
+    expect(() => crosscheck.evaluate({
+      startOdometerReading: 42100,
+      endOdometerReading: 42150,
+      gpsDistanceKm: 40,
+    })).toThrow(BadRequestError);
+
+    const flagged = crosscheck.evaluate({
+      startOdometerReading: 42100,
+      endOdometerReading: 42150,
+      gpsDistanceKm: 40,
+      driverExplanation: 'Detour due to highway construction near toll plaza.',
+    });
+    expect(flagged).toMatchObject({
+      odometerDistanceKm: 50,
+      discrepancyPercent: 25,
+      flagged: true,
+      payoutHoldStatus: 'PENDING_REVIEW',
+      payoutStatus: 'DECIDED_BY_ADMIN',
+    });
+  });
+
+  it('requires driverExplanation and holds payout when GPS signal is poor or missing', () => {
+    expect(() => crosscheck.evaluate({
+      startOdometerReading: 1000,
+      endOdometerReading: 1020,
+      gpsDistanceKm: null,
+    })).toThrow(BadRequestError);
+
+    const flagged = crosscheck.evaluate({
+      startOdometerReading: 1000,
+      endOdometerReading: 1020,
+      gpsSignalPoor: true,
+      gpsDistanceKm: 20,
+      driverExplanation: 'Underground parking and tunnel caused GPS signal drop.',
+    });
+    expect(flagged.payoutHoldStatus).toBe('PENDING_REVIEW');
+    expect(flagged.gpsSignalPoor).toBe(true);
+  });
+});
+
+describe('TripPayoutSnapshotService', () => {
+  const snapshotService = new TripPayoutSnapshotService();
+  const calculatedAt = new Date('2026-11-21T09:00:00.000Z');
+
+  it('calculates and freezes snapshot for SALARIED, COMMISSION, and OUTSOURCED drivers', () => {
+    const salaried = snapshotService.calculateAndSnapshot({
+      driverType: 'SALARIED',
+      rateConfig: { perTripAllowance: 150 },
+      tripAmount: '2000.00',
+      odometerDistanceKm: 50,
+      calculatedAt,
+    });
+    expect(salaried.walletCreditAmount.toFixed(2)).toBe('150.00');
+    expect(salaried.payoutSnapshot).toMatchObject({
+      driverType: 'SALARIED',
+      perTripAllowance: '150.00',
+      appliedCredit: '150.00',
+    });
+
+    const commission = snapshotService.calculateAndSnapshot({
+      driverType: 'COMMISSION',
+      rateConfig: { commissionPercent: 65 },
+      tripAmount: '1000.00',
+      driverSplitPercent: '70.00',
+      companySplitPercent: '30.00',
+      odometerDistanceKm: 50,
+      calculatedAt,
+    });
+    expect(commission.walletCreditAmount.toFixed(2)).toBe('650.00');
+    expect(commission.companyShareAmount?.toFixed(2)).toBe('350.00');
+    expect(commission.payoutSnapshot.driverSplitPercent).toBe('65.00');
+
+    const outsourced = snapshotService.calculateAndSnapshot({
+      driverType: 'OUTSOURCED',
+      rateConfig: { baseRate: 300, perKmRate: 12.5 },
+      tripAmount: '2000.00',
+      odometerDistanceKm: 40,
+      calculatedAt,
+    });
+    expect(outsourced.walletCreditAmount.toFixed(2)).toBe('800.00');
+    expect(outsourced.payoutSnapshot).toMatchObject({
+      driverType: 'OUTSOURCED',
+      baseRate: '300.00',
+      perKmRate: '12.50',
+      odometerDistanceKm: '40.00',
+      appliedCredit: '800.00',
+    });
+  });
+});
+
+describe('B2C auto-alert & Payout hold ledger behavior', () => {
+  it('notifies all active ACCOUNTS admins when a B2C trip completes', async () => {
+    const serverTime = new Date('2026-10-16T00:55:00.000Z');
+    const ongoingB2c: TripRecord = {
+      ...baseTrip,
+      status: 'ONGOING',
+      entityType: 'B2C',
+      b2cType: 'ROUND_TRIP',
+      b2cLinkOtp: '998877',
+      startOdometerReading: '10000',
+      startedAt: new Date('2026-10-15T23:00:00.000Z'),
+    };
+    const closedB2c: TripRecord = {
+      ...ongoingB2c,
+      status: 'CLOSED',
+      endOdometerReading: '10042',
+      odometerDistanceKm: '42',
+      completedAt: serverTime,
+    };
+    const sendToAdmin = vi.fn().mockResolvedValue(true);
+    const notificationService = { sendToAdmin } as unknown as INotificationService;
+    const repo = makeRepo({
+      findByIdForDriver: vi.fn().mockResolvedValue(ongoingB2c),
+      closeOngoingTrip: vi.fn().mockResolvedValue(closedB2c),
+      findAccountsAdminUserIds: vi.fn().mockResolvedValue(['acc-admin-1', 'acc-admin-2']),
+    });
+
+    const service = new DriverTripsService(repo, makeStorage(), () => serverTime, notificationService);
+    await service.closeTrip(DRIVER_ID, TRIP_ID, {
+      otp: '998877',
+      endOdometerReading: 10042,
+      endOdometerPhotoPath: evidenceKey('9'),
+      gpsDistanceKm: 41,
+      confirmZeroExpenses: true,
+    });
+
+    expect(sendToAdmin).toHaveBeenCalledTimes(2);
+    expect(sendToAdmin).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 'acc-admin-1',
+      type: 'B2C_TRIP_COMPLETED',
+      data: expect.objectContaining({ tripId: TRIP_ID, b2cType: 'ROUND_TRIP' }),
+    }));
+  });
+
+  it('holds ledger posting and saves frozen payoutSnapshot when payoutHoldStatus is PENDING_REVIEW', async () => {
+    const completedAt = new Date('2026-10-16T00:55:00.000Z');
+    const findFirst = vi.fn().mockResolvedValue({
+      id: TRIP_ID,
+      orderId: null,
+      commercial: { tripAmount: new Prisma.Decimal(2000), payoutStatus: 'NONE', payoutBatchId: null },
+      driver: { driverType: 'OUTSOURCED', payoutRateConfig: { baseRate: 250, perKmRate: 10 } },
+      expenses: [{ id: 'exp-1' }],
+      order: null,
+    });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const update = vi.fn().mockResolvedValue({
+      id: TRIP_ID,
+      code: baseTrip.code,
+      driverId: DRIVER_ID,
+      status: 'CLOSED',
+      entityType: 'B2B',
+      category: 'DELIVERY',
+      b2cType: null,
+      otpRequired: true,
+      customChecklistConfig: null,
+      scheduledAt: baseTrip.scheduledAt,
+      company: baseTrip.company,
+      notes: null,
+      route: baseTrip,
+      contact: baseTrip,
+      execution: { completedAt, endOdometerReading: 1050, odometerDistanceKm: 50 },
+      closure: { outcome: 'COMPLETED', closedBy: 'DRIVER' },
+      commercial: { walletCreditAmount: 750, payoutHoldStatus: 'PENDING_REVIEW' },
+      concerns: [],
+    });
+    const createMany = vi.fn();
+    const upsertSnapshot = vi.fn().mockResolvedValue({});
+    const repository = new PrismaDriverTripsRepository({
+      $transaction: async (cb: any) => cb({
+        trip: { findFirst, updateMany, update },
+        financialTransaction: { createMany },
+        tripPayoutSnapshot: { upsert: upsertSnapshot },
+      }),
+    } as any);
+
+    await repository.closeOngoingTrip({
+      tripId: TRIP_ID,
+      driverId: DRIVER_ID,
+      otp: '482193',
+      otpChannel: 'RECEIVER_OTP',
+      endOdometerReading: 1050,
+      endOdometerPhotoPath: evidenceKey('9'),
+      odometerDistanceKm: 50,
+      gpsDistanceKm: 30,
+      discrepancyPercent: 66.67,
+      gpsSignalPoor: false,
+      driverExplanation: 'Major detour due to flooded main highway.',
+      payoutHoldStatus: 'PENDING_REVIEW',
+      completedAt,
+      outcome: 'COMPLETED',
+      closedBy: 'DRIVER',
+      payoutStatus: 'DECIDED_BY_ADMIN',
+    });
+
+    expect(createMany).not.toHaveBeenCalled();
+    expect(upsertSnapshot).toHaveBeenCalledWith(expect.objectContaining({
+      where: { tripId: TRIP_ID },
+      create: expect.objectContaining({
+        driverType: 'OUTSOURCED',
+        calculatedAmount: new Prisma.Decimal('750.00'),
+        isHeldForReview: true,
+      }),
+    }));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        commercial: {
+          upsert: {
+            create: expect.objectContaining({
+              payoutHoldStatus: 'PENDING_REVIEW',
+              payoutStatus: 'DECIDED_BY_ADMIN',
+              appliedDriverType: 'OUTSOURCED',
+              payoutCreditedAt: null,
+              payoutSnapshot: expect.objectContaining({
+                driverType: 'OUTSOURCED',
+                appliedCredit: '750.00',
+              }),
+            }),
+            update: expect.objectContaining({
+              payoutHoldStatus: 'PENDING_REVIEW',
+              payoutStatus: 'DECIDED_BY_ADMIN',
+            }),
+          },
+        },
+      }),
+    }));
+  });
+});

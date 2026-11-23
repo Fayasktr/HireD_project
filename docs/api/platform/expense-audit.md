@@ -13,16 +13,16 @@ Enforces dual-verification auditing of in-transit fuel, toll, parking, and repai
 
 | Method | Path | Summary | Operation ID |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/admin/expenses` | List In-Transit Trip Expenses | `N/A` |
-| `GET` | `/api/v1/admin/expenses/{id}` | Inspect Expense Details & Receipt | `N/A` |
-| `POST` | `/api/v1/admin/expenses/{id}/review` | Submit Expense Audit Decision | `N/A` |
-| `PATCH` | `/api/v1/admin/expenses/{id}/review` | Update Expense Audit Decision | `N/A` |
+| `GET` | `/api/v1/staff/expenses` | List In-Transit Trip Expenses | `N/A` |
+| `GET` | `/api/v1/staff/expenses/{id}` | Inspect Expense Details & Receipt | `N/A` |
+| `POST` | `/api/v1/staff/expenses/{id}/review` | Submit Expense Audit Decision | `N/A` |
+| `PATCH` | `/api/v1/staff/expenses/{id}/review` | Update Expense Audit Decision | `N/A` |
 
 ---
 
 ## Endpoint Specifications
 
-### GET `/api/v1/admin/expenses`
+### GET `/api/v1/staff/expenses`
 
 **Operation ID:** `N/A`  
 **Summary:** List In-Transit Trip Expenses  
@@ -54,7 +54,7 @@ Enforces dual-verification auditing of in-transit fuel, toll, parking, and repai
 
 ---
 
-### GET `/api/v1/admin/expenses/{id}`
+### GET `/api/v1/staff/expenses/{id}`
 
 **Operation ID:** `N/A`  
 **Summary:** Inspect Expense Details & Receipt  
@@ -92,7 +92,7 @@ Enforces dual-verification auditing of in-transit fuel, toll, parking, and repai
 
 ---
 
-### POST `/api/v1/admin/expenses/{id}/review`
+### POST `/api/v1/staff/expenses/{id}/review`
 
 **Operation ID:** `N/A`  
 **Summary:** Submit Expense Audit Decision  
@@ -142,7 +142,7 @@ Content-Type: `application/json`
 
 ---
 
-### PATCH `/api/v1/admin/expenses/{id}/review`
+### PATCH `/api/v1/staff/expenses/{id}/review`
 
 **Operation ID:** `N/A`  
 **Summary:** Update Expense Audit Decision  

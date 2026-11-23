@@ -3,7 +3,7 @@
  * Integration Tests: Admin Orders Recovery Tree API Routes (ADM-030 / US-067)
  * File: tests/integration/admin-orders.recovery-tree.routes.test.ts
  *
- * Validates HTTP transport for GET /api/v1/admin/orders/:id/recovery-tree:
+ * Validates HTTP transport for GET /api/v1/staff/orders/:id/recovery-tree:
  * RBAC authentication (401/403), UUID path validation (400), 404 Not Found,
  * clean empty tree response, multi-hop rescue tree response, and zero credential leakage.
  * ==============================================================================
@@ -215,7 +215,7 @@ describe('Admin Orders Recovery Tree Routes Integration Tests (ADM-030 / US-067)
 
   describe('Authentication & RBAC Authorization Guard', () => {
     it('returns 401 Unauthorized when Authorization header is absent', async () => {
-      const res = await request(app).get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`);
+      const res = await request(app).get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`);
 
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
@@ -224,7 +224,7 @@ describe('Admin Orders Recovery Tree Routes Integration Tests (ADM-030 / US-067)
 
     it('returns 401 Unauthorized when Bearer token is malformed', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
         .set('Authorization', 'Bearer malformed-token-string');
 
       expect(res.status).toBe(401);
@@ -234,7 +234,7 @@ describe('Admin Orders Recovery Tree Routes Integration Tests (ADM-030 / US-067)
 
     it('returns 403 Forbidden when a DRIVER attempts access', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${driverToken}`);
 
       expect(res.status).toBe(403);
@@ -244,7 +244,7 @@ describe('Admin Orders Recovery Tree Routes Integration Tests (ADM-030 / US-067)
 
     it('returns 403 Forbidden when a COMPANY_ADMIN attempts access', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${companyAdminToken}`);
 
       expect(res.status).toBe(403);
@@ -254,7 +254,7 @@ describe('Admin Orders Recovery Tree Routes Integration Tests (ADM-030 / US-067)
 
     it('allows access for SUPER_ADMIN', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(res.status).toBe(200);
@@ -263,7 +263,7 @@ describe('Admin Orders Recovery Tree Routes Integration Tests (ADM-030 / US-067)
 
     it('allows access for ADMIN', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${dispatcherToken}`);
 
       expect(res.status).toBe(200);
@@ -272,7 +272,7 @@ describe('Admin Orders Recovery Tree Routes Integration Tests (ADM-030 / US-067)
 
     it('allows access for ADMIN using a distinct session', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${financeAdminToken}`);
 
       expect(res.status).toBe(200);
@@ -283,7 +283,7 @@ describe('Admin Orders Recovery Tree Routes Integration Tests (ADM-030 / US-067)
   describe('Route Parameter Validation', () => {
     it('returns 400 Bad Request when :id is not a valid RFC 4122 UUID', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/orders/not-a-valid-uuid/recovery-tree')
+        .get('/api/v1/staff/orders/not-a-valid-uuid/recovery-tree')
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(res.status).toBe(400);
@@ -302,7 +302,7 @@ describe('Admin Orders Recovery Tree Routes Integration Tests (ADM-030 / US-067)
   describe('Entity Existence & Empty State Handling', () => {
     it('returns 404 Not Found when order does not exist', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${nonExistentOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${nonExistentOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(res.status).toBe(404);
@@ -313,7 +313,7 @@ describe('Admin Orders Recovery Tree Routes Integration Tests (ADM-030 / US-067)
 
     it('returns 200 with clean empty recovery tree when order has no trips dispatched', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${emptyOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${emptyOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(res.status).toBe(200);
@@ -340,7 +340,7 @@ describe('Admin Orders Recovery Tree Routes Integration Tests (ADM-030 / US-067)
   describe('Full Recovery Lifecycle Tree & Timeline HTTP Response', () => {
     it('returns 200 with full tree structure, metrics, and sorted timeline events', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(res.status).toBe(200);
@@ -392,7 +392,7 @@ describe('Admin Orders Recovery Tree Routes Integration Tests (ADM-030 / US-067)
 
     it('enforces Invariant 7: zero credential leakage in HTTP response payload', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/recovery-tree`)
+        .get(`/api/v1/staff/orders/${validOrderId}/recovery-tree`)
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(res.status).toBe(200);

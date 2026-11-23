@@ -244,7 +244,7 @@ describe('Unified Notifications Route Integration Tests', () => {
   // ADMIN NOTIFICATIONS
   // ============================================================================
 
-  describe('Admin Notifications (/api/v1/admin/notifications)', () => {
+  describe('Admin Notifications (/api/v1/staff/notifications)', () => {
     let adminNotifId: string;
     let driverNotifId: string;
 
@@ -266,9 +266,9 @@ describe('Unified Notifications Route Integration Tests', () => {
       driverNotifId = n2.id;
     });
 
-    it('GET /api/v1/admin/notifications - returns admin personal notifications by default', async () => {
+    it('GET /api/v1/staff/notifications - returns admin personal notifications by default', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/notifications')
+        .get('/api/v1/staff/notifications')
         .set('x-admin-id', 'another-admin')
         .set('Authorization', `Bearer ${jwt.sign({ sub: adminId, role: 'ADMIN' }, env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026')}`)
         .expect(200);
@@ -278,9 +278,9 @@ describe('Unified Notifications Route Integration Tests', () => {
       expect(res.body.data.notifications[0].id).toBe(adminNotifId);
     });
 
-    it('GET /api/v1/admin/notifications?all=true - returns all system notifications across all actors', async () => {
+    it('GET /api/v1/staff/notifications?all=true - returns all system notifications across all actors', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/notifications?all=true')
+        .get('/api/v1/staff/notifications?all=true')
         .set('Authorization', `Bearer ${jwt.sign({ sub: adminId, role: 'ADMIN' }, env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026')}`)
         .expect(200);
 
@@ -288,9 +288,9 @@ describe('Unified Notifications Route Integration Tests', () => {
       expect(res.body.data.totalCount).toBe(2);
     });
 
-    it('GET /api/v1/admin/notifications?driverId=... - filters by specific driverId', async () => {
+    it('GET /api/v1/staff/notifications?driverId=... - filters by specific driverId', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/notifications?driverId=${driverAId}`)
+        .get(`/api/v1/staff/notifications?driverId=${driverAId}`)
         .set('Authorization', `Bearer ${jwt.sign({ sub: adminId, role: 'ADMIN' }, env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026')}`)
         .expect(200);
 
@@ -299,9 +299,9 @@ describe('Unified Notifications Route Integration Tests', () => {
       expect(res.body.data.notifications[0].id).toBe(driverNotifId);
     });
 
-    it('PATCH /api/v1/admin/notifications/:id/read - marks admin notification as read', async () => {
+    it('PATCH /api/v1/staff/notifications/:id/read - marks admin notification as read', async () => {
       const res = await request(app)
-        .patch(`/api/v1/admin/notifications/${adminNotifId}/read`)
+        .patch(`/api/v1/staff/notifications/${adminNotifId}/read`)
         .set('Authorization', `Bearer ${jwt.sign({ sub: adminId, role: 'ADMIN' }, env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026')}`)
         .expect(200);
 
@@ -309,9 +309,9 @@ describe('Unified Notifications Route Integration Tests', () => {
       expect(res.body.data.isMarkAsRead).toBe(true);
     });
 
-    it('PATCH /api/v1/admin/notifications/mark-all-read - marks all admin unread notifications as read', async () => {
+    it('PATCH /api/v1/staff/notifications/mark-all-read - marks all admin unread notifications as read', async () => {
       const res = await request(app)
-        .patch('/api/v1/admin/notifications/mark-all-read')
+        .patch('/api/v1/staff/notifications/mark-all-read')
         .set('Authorization', `Bearer ${jwt.sign({ sub: adminId, role: 'ADMIN' }, env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026')}`)
         .expect(200);
 

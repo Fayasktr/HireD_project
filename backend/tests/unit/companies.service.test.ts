@@ -183,6 +183,18 @@ class MockEmailService implements IEmailService {
   public shouldFail = false;
   public shouldThrow = false;
 
+  public async sendEmail(): Promise<SendEmailResult> {
+    return { success: true, messageId: 'msg_test_email' };
+  }
+
+  public async sendCompanyPasswordResetEmail(): Promise<SendEmailResult> {
+    return { success: true, messageId: 'msg_test_reset' };
+  }
+
+  public async sendOrderRejectionEmail(): Promise<SendEmailResult> {
+    return { success: true, messageId: 'msg_test_reject' };
+  }
+
   public async sendCompanyWelcomeEmail(input: SendCompanyWelcomeEmailInput): Promise<SendEmailResult> {
     this.dispatchedEmails.push(input);
     if (this.shouldThrow) {

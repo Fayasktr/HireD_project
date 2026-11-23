@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import {
   Users,
   UserCheck,
@@ -24,9 +24,11 @@ import { AdminStatCard } from '@/Features/AdminManagement/Components/AdminStatCa
 import { CreateAdminModal } from '@/Features/AdminManagement/Components/CreateAdminModal'
 import { EditAdminModal } from '@/Features/AdminManagement/Components/EditAdminModal'
 import { DeactivateAdminModal } from '@/Features/AdminManagement/Components/DeactivateAdminModal'
+import { RegionFilterDropdown } from '@/Features/AdminManagement/Components/RegionFilterDropdown'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import type { AdminUser } from '@/Features/AdminManagement/Types'
 import type { ApiError } from '@/Lib/Http/Errors'
+import { ROLE_PROFILES_METADATA, normalizeRole } from '@/Features/Auth/Utils/Permissions'
 
 export function AdminManagementPage() {
   const currentAdmin = useAuthStore((state) => state.admin)
@@ -35,6 +37,7 @@ export function AdminManagementPage() {
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL')
+  const [selectedRegionIds, setSelectedRegionIds] = useState<string[]>([])
   const [page, setPage] = useState(1)
   const limit = 10
 
@@ -51,6 +54,7 @@ export function AdminManagementPage() {
   const { data, isLoading, isError, error, refetch } = useAdmins({
     search: debouncedSearch || undefined,
     status: statusFilter === 'ALL' ? undefined : statusFilter,
+    regionId: selectedRegionIds.length === 1 ? selectedRegionIds[0] : undefined,
     page,
     limit,
   })
@@ -69,20 +73,6 @@ export function AdminManagementPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   const updateStatusMutation = useUpdateAdminStatus()
-
-  function formatDate(isoString?: string) {
-    if (!isoString) return '-'
-    try {
-      const d = new Date(isoString)
-      return d.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-      })
-    } catch {
-      return isoString
-    }
-  }
 
   function getInitials(name: string) {
     return name
@@ -134,8 +124,22 @@ export function AdminManagementPage() {
     }
   }
 
-  const items = data?.items || []
-  const total = data?.total || 0
+  const items = useMemo(() => {
+    const rawItems = data?.items || []
+    if (selectedRegionIds.length <= 1) return rawItems
+    return rawItems.filter((admin) => {
+      if (admin.isSuperAdmin) return true
+      const adminRegIds =
+        admin.regionIds ||
+        admin.regions
+          ?.map((r) => (typeof r === 'string' ? r : r.id))
+          .filter((id): id is string => Boolean(id)) ||
+        []
+      return adminRegIds.some((id) => selectedRegionIds.includes(id))
+    })
+  }, [data?.items, selectedRegionIds])
+
+  const total = selectedRegionIds.length > 1 ? items.length : data?.total || 0
   const totalPages = Math.max(1, Math.ceil(total / limit))
 
   return (
@@ -148,7 +152,7 @@ export function AdminManagementPage() {
           leftIcon={<Plus className="h-4 w-4" />}
           onClick={() => setIsCreateOpen(true)}
         >
-          Create Admin
+          Add Staff
         </Button>
       </div>
 
@@ -188,9 +192,9 @@ export function AdminManagementPage() {
         />
       </div>
 
-      {/* Controls Bar: Search & Status Pills Card */}
-      <div className="bg-surface rounded-2xl border border-border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
-        <div className="w-full sm:w-80">
+      {/* Controls Bar: Search, Region Filter & Status Pills */}
+      <div className="bg-surface rounded-2xl border border-border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-2xs">
+        <div className="w-full lg:w-72">
           <Input
             placeholder="Search by name or email..."
             value={searchInput}
@@ -199,25 +203,36 @@ export function AdminManagementPage() {
           />
         </div>
 
-        {/* Status Filter Pills */}
-        <div className="flex items-center gap-1.5 p-1 bg-page rounded-xl border border-border">
-          {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => {
-                setStatusFilter(st)
-                setPage(1)
-              }}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer capitalize ${
-                statusFilter === st
-                  ? 'bg-primary text-white shadow-xs font-bold'
-                  : 'text-text-muted hover:text-text'
-              }`}
-            >
-              {st.toLowerCase()}
-            </button>
-          ))}
+        {/* Region & Status Filters */}
+        <div className="flex flex-wrap items-center gap-3">
+          <RegionFilterDropdown
+            selectedRegionIds={selectedRegionIds}
+            onChange={(ids) => {
+              setSelectedRegionIds(ids)
+              setPage(1)
+            }}
+          />
+
+          {/* Status Filter Pills */}
+          <div className="flex items-center gap-1.5 p-1 bg-page rounded-xl border border-border">
+            {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(st)
+                  setPage(1)
+                }}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer capitalize ${
+                  statusFilter === st
+                    ? 'bg-primary text-white shadow-xs font-bold'
+                    : 'text-text-muted hover:text-text'
+                }`}
+              >
+                {st.toLowerCase()}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -259,9 +274,9 @@ export function AdminManagementPage() {
           </div>
           <p className="text-base font-semibold text-text">No administrators found</p>
           <p className="text-xs text-text-muted max-w-sm mx-auto">
-            {debouncedSearch || statusFilter !== 'ALL'
+            {debouncedSearch || statusFilter !== 'ALL' || selectedRegionIds.length > 0
               ? 'Try adjusting your search criteria or clearing your filters.'
-              : 'Click "+ Create Admin" to invite your first team member.'}
+              : 'Click "+ Add Staff" to invite your first team member.'}
           </p>
         </div>
       ) : (
@@ -278,7 +293,7 @@ export function AdminManagementPage() {
               >
                 {/* Grid of Essential Admin Details */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 flex-1 items-center">
-                  {/* 1. Admin Avatar & Identity */}
+                  {/* 1. Admin Avatar & Identity (Staff Details with Active/Inactive Status) */}
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div className="h-11 w-11 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-sm shrink-0 select-none border border-primary/20">
                       {getInitials(admin.fullName)}
@@ -288,6 +303,11 @@ export function AdminManagementPage() {
                         <span className="font-bold text-text text-base truncate">
                           {admin.fullName}
                         </span>
+                        {admin.isActive ? (
+                          <Badge variant="active">Active</Badge>
+                        ) : (
+                          <Badge variant="inactive">Inactive</Badge>
+                        )}
                       </div>
                       <span className="text-xs text-text-muted truncate block mt-0.5">
                         {admin.email}
@@ -300,31 +320,50 @@ export function AdminManagementPage() {
                     <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
                       Role & Permissions
                     </span>
-                    <div className="mt-1 flex items-center gap-2">
-                      {admin.isSuperAdmin ? (
-                        <Badge variant="super-admin">Super Admin</Badge>
-                      ) : (
-                        <Badge variant="admin">Admin</Badge>
-                      )}
-                      {admin.isActive ? (
-                        <Badge variant="active">Active</Badge>
-                      ) : (
-                        <Badge variant="inactive">Inactive</Badge>
-                      )}
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {(() => {
+                        const profile = admin.isSuperAdmin
+                          ? ROLE_PROFILES_METADATA.SUPER_ADMIN
+                          : ROLE_PROFILES_METADATA[normalizeRole(admin.role)]
+                        return (
+                          <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${profile.badgeColor}`}>
+                            {profile.label}
+                          </span>
+                        )
+                      })()}
                     </div>
                     <span className="text-xs text-text-muted block mt-1">
                       Phone: {admin.phone || '—'}
                     </span>
                   </div>
 
-                  {/* 3. Account Activity */}
+                  {/* 3. Regions (Displayed in place of Created At) */}
                   <div>
                     <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
-                      Account Activity
+                      Regions
                     </span>
-                    <span className="text-xs text-text font-medium block mt-1">
-                      Created: {formatDate(admin.createdAt)}
-                    </span>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {admin.isSuperAdmin ? (
+                        <span className="text-xs px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 font-medium">
+                          All Regions
+                        </span>
+                      ) : admin.regions && admin.regions.length > 0 ? (
+                        admin.regions.map((reg) => {
+                          const name = typeof reg === 'string' ? reg : reg.name || reg.code || 'Region'
+                          const id = typeof reg === 'string' ? reg : reg.id
+                          return (
+                            <span
+                              key={id}
+                              className="text-xs px-2 py-0.5 rounded-md bg-surface-muted text-text font-medium border border-border"
+                            >
+                              {name}
+                            </span>
+                          )
+                        })
+                      ) : (
+                        <span className="text-xs text-text-muted italic">No regions assigned</span>
+                      )}
+                    </div>
                   </div>
                 </div>
 

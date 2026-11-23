@@ -85,7 +85,7 @@ describe('Admin onboarding batch submit with bank document', () => {
       })
     );
 
-  const submitUrl = () => `/api/v1/admin/driver-onboarding/${driverId}/submit`;
+  const submitUrl = () => `/api/v1/staff/driver-onboarding/${driverId}/submit`;
 
   it('approves passbook via batch submit without activating the driver', async () => {
     seedPassbook();
@@ -180,7 +180,7 @@ describe('Admin onboarding batch submit with bank document', () => {
     });
 
     const res = await request(app)
-      .get(`/api/v1/admin/driver-onboarding/${driverId}/documents`)
+      .get(`/api/v1/staff/driver-onboarding/${driverId}/documents`)
       .expect(200);
 
     expect(res.body.data.bankDocument.status).toBe('APPROVED');
@@ -236,7 +236,7 @@ describe('Admin onboarding batch submit with bank document', () => {
     );
 
     const inspection = await request(app)
-      .get(`/api/v1/admin/driver-onboarding/${driverId}/documents`)
+      .get(`/api/v1/staff/driver-onboarding/${driverId}/documents`)
       .expect(200);
     expect(inspection.body.data.bankDocument).toMatchObject({
       status: 'REJECTED',
@@ -267,7 +267,7 @@ describe('Admin onboarding batch submit with bank document', () => {
     });
 
     const res = await request(app)
-      .patch(`/api/v1/admin/drivers/${driverId}/bank`)
+      .patch(`/api/v1/staff/drivers/${driverId}/bank`)
       .send({ status: 'APPROVED' })
       .expect(200);
 
@@ -300,7 +300,7 @@ describe('Admin onboarding batch submit with bank document', () => {
     });
 
     const res = await request(app)
-      .patch(`/api/v1/admin/drivers/${driverId}/bank`)
+      .patch(`/api/v1/staff/drivers/${driverId}/bank`)
       .send({
         status: 'REJECTED',
         rejectedFields: ['PASSBOOK'],
@@ -364,7 +364,7 @@ describe('Admin onboarding batch submit with bank document', () => {
   it('no longer exposes the dedicated bank-document route', async () => {
     seedPassbook();
     await request(app)
-      .patch(`/api/v1/admin/driver-onboarding/${driverId}/bank-document`)
+      .patch(`/api/v1/staff/driver-onboarding/${driverId}/bank-document`)
       .send({ status: 'APPROVED' })
       .expect(404);
   });

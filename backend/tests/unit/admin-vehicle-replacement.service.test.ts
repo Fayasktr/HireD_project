@@ -13,7 +13,7 @@ import {
   TripForReplacementRecord,
   VehicleForReplacementRecord,
 } from '../../src/modules/admin-telemetry/types/admin-vehicle-replacement.types.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+import { NotFoundError } from '../../src/shared/errors/app.error.js';
 
 describe('AdminVehicleReplacementService Unit Tests (ADM-021 / US-051)', () => {
   let repository: InMemoryAdminVehicleReplacementRepository;

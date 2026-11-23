@@ -25,7 +25,7 @@ function makeRepository(): IDriverDetailsRepository {
       createdAt: new Date('2026-10-01T00:00:00.000Z'), updatedAt: new Date('2026-10-10T00:00:00.000Z'),
     }),
     findDocuments: vi.fn().mockResolvedValue([...documents]),
-    findDocument: vi.fn().mockImplementation(async (driverId: string, documentType: string, side: string) => {
+    findDocument: vi.fn().mockImplementation(async (_driverId: string, documentType: string, side: string) => {
       return documents.find((document) => document.documentType === documentType && document.side === side) ?? null;
     }),
     updateBankDetails: vi.fn(),

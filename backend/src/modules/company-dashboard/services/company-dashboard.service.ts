@@ -159,6 +159,7 @@ function statusLabel(status: OrderStatus): string {
     [OrderStatus.REJECTED]: 'Rejected',
     [OrderStatus.CANCELLED]: 'Cancelled',
     [OrderStatus.COMPLETED]: 'Completed',
+    [OrderStatus.HELD_FOR_CREDIT_APPROVAL]: 'Held for credit approval',
   };
   return labels[status];
 }

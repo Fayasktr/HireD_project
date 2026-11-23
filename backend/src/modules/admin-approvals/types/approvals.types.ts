@@ -1,0 +1,76 @@
+import { ApprovalRequest, ApprovalRequestType, ApprovalStatus, Prisma } from '@prisma/client';
+
+export { ApprovalRequestType, ApprovalStatus };
+
+export type ApprovalRequestRecord = ApprovalRequest;
+
+export interface CreateApprovalRequestDto {
+  requestType: ApprovalRequestType;
+  targetType: string;
+  targetId: string;
+  payloadJson: Record<string, unknown> | Prisma.InputJsonValue;
+}
+
+export interface DecideApprovalRequestDto {
+  decision: 'APPROVE' | 'REJECT';
+  rejectionReason?: string;
+}
+
+export interface ListApprovalsQuery {
+  page: number;
+  limit: number;
+  status?: ApprovalStatus;
+  requestType?: ApprovalRequestType;
+  targetType?: string;
+}
+
+export interface ApprovalResponse {
+  id: string;
+  requestType: ApprovalRequestType;
+  targetType: string;
+  targetId: string;
+  requestedById: string;
+  reviewedById: string | null;
+  status: ApprovalStatus;
+  payloadJson: unknown;
+  rejectionReason: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApprovalListResponse {
+  items: ApprovalResponse[];
+  page: number;
+  limit: number;
+  total: number;
+}
+
+export interface IApprovalsRepository {
+  findById(id: string): Promise<ApprovalRequestRecord | null>;
+  findAndCount(query: ListApprovalsQuery): Promise<{ items: ApprovalRequestRecord[]; total: number }>;
+  create(input: {
+    requestType: ApprovalRequestType;
+    targetType: string;
+    targetId: string;
+    requestedById: string;
+    payloadJson: Prisma.InputJsonValue;
+  }): Promise<ApprovalRequestRecord>;
+  decide(
+    id: string,
+    reviewedById: string,
+    status: ApprovalStatus,
+    rejectionReason?: string
+  ): Promise<ApprovalRequestRecord>;
+}
+
+export interface IApprovalsService {
+  createApprovalRequest(requestedById: string, dto: CreateApprovalRequestDto): Promise<ApprovalResponse>;
+  listApprovals(query: ListApprovalsQuery): Promise<ApprovalListResponse>;
+  getApprovalById(id: string): Promise<ApprovalResponse>;
+  decideApproval(
+    id: string,
+    reviewerAdminId: string,
+    dto: DecideApprovalRequestDto
+  ): Promise<ApprovalResponse>;
+}

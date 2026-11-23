@@ -12,9 +12,11 @@ import { MonthlyPayoutRepository } from './payouts/monthly-payout.repository.js'
 import { MonthlyPayoutService } from './payouts/monthly-payout.service.js';
 import { monthlyPayoutRouter } from './payouts/monthly-payout.routes.js';
 import { authenticateAdmin } from './middlewares/admin-drivers.middleware.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
+import { prisma as defaultPrisma } from '@shared/database/prisma.js';
+import { INotificationService } from '@modules/notifications/index.js';
 import {
   IAdminDriversRepository,
   IAdminDriversService,
@@ -46,20 +48,21 @@ export interface AdminDriversModule {
 
 export function createAdminDriversModule(
   dbClientOrRepository: PrismaClient | IAdminDriversRepository = defaultPrisma,
-  authMiddleware?: RequestHandler
+  authMiddleware?: RequestHandler,
+  notificationService?: INotificationService
 ): AdminDriversModule {
   const repository =
     typeof (dbClientOrRepository as IAdminDriversRepository).createDriver === 'function'
       ? (dbClientOrRepository as IAdminDriversRepository)
       : new PrismaAdminDriversRepository(dbClientOrRepository as PrismaClient);
 
-  const service = new AdminDriversService(repository);
+  const service = new AdminDriversService(repository, undefined, notificationService);
   const controller = new AdminDriversController(service);
   const router = Router();
   if (typeof (dbClientOrRepository as PrismaClient).$transaction === 'function') {
     router.use('/payouts/monthly', monthlyPayoutRouter(
       new MonthlyPayoutService(new MonthlyPayoutRepository(dbClientOrRepository as PrismaClient)),
-      authMiddleware ?? authenticateAdmin()
+      authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE })
     ));
   }
   router.use(createAdminDriversRouter(controller, authMiddleware));

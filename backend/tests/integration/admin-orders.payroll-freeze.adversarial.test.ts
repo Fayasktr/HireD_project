@@ -2,7 +2,7 @@
  * ==============================================================================
  * Adversarial QA & Bug Bounty Penetration Test Suite
  * Feature: Freeze Commercial Order Amount & Revenue Snapshot for Payroll (ADM-031 / US-068)
- * Endpoint: POST /api/v1/admin/orders/:id/payroll-freeze
+ * Endpoint: POST /api/v1/staff/orders/:id/payroll-freeze
  * File: tests/integration/admin-orders.payroll-freeze.adversarial.test.ts
  *
  * Exhaustive attack vector testing covering 4 penetration test suites:
@@ -147,7 +147,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       ["' OR '1'='1"],
     ])('rejects non-UUID route param %s with 400 VALIDATION_ERROR', async (malformedId) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${malformedId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${malformedId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ notes: 'Audit review note' });
 
@@ -160,7 +160,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       const rawPayload = '{"notes":"testing proto","__proto__":{"polluted":true}}';
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawPayload);
@@ -175,7 +175,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       const rawConstructorPayload = '{"notes":"testing constructor","constructor":{"prototype":{"polluted":true}}}';
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawConstructorPayload);
@@ -197,7 +197,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       ['splitPayoutAllocated', true],
     ])('rejects mass assignment attempt injecting %s with 400 VALIDATION_ERROR', async (field, val) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           notes: 'Attempting mass assignment injection',
@@ -212,7 +212,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
     it('accepts notes with boundary length of exactly 1000 characters with 200 OK', async () => {
       const maxNotes = 'M'.repeat(1000);
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ notes: maxNotes });
 
@@ -225,7 +225,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
     it('rejects notes exceeding 1000 characters (1001 chars) with 400 VALIDATION_ERROR', async () => {
       const oversizedNotes = 'M'.repeat(1001);
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ notes: oversizedNotes });
 
@@ -241,7 +241,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       ['object', { nested: 'exploit' }],
     ])('rejects type confusion for notes parameter (%s) with 400 VALIDATION_ERROR', async (_type, malformedNotes) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ notes: malformedNotes });
 
@@ -252,7 +252,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
 
     it('accepts null notes and freezes successfully with 200 OK', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${closedOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${closedOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ notes: null });
 
@@ -268,7 +268,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
   describe('Suite 2: Authentication, Authorization & RBAC Attack Vectors', () => {
     it('rejects request with missing Authorization header with 401 UNAUTHORIZED', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .send({ notes: 'Missing auth header' });
 
       expect(res.status).toBe(401);
@@ -284,7 +284,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       ['Unknown token scheme', 'Token abc12345xyz'],
     ])('rejects malformed auth header (%s) with 401 UNAUTHORIZED', async (_desc, headerValue) => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', headerValue)
         .send({ notes: 'Testing malformed auth header' });
 
@@ -296,7 +296,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
     it('rejects expired JWT token with 401 UNAUTHORIZED', async () => {
       const expiredToken = generateToken({}, { expiresIn: '-10s' });
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${expiredToken}`)
         .send({ notes: 'Expired token attempt' });
 
@@ -308,7 +308,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
     it('rejects forged JWT signed with an untrusted secret with 401 UNAUTHORIZED', async () => {
       const forgedToken = generateToken({}, { expiresIn: '15m' }, 'adversary-forged-secret-key-12345');
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${forgedToken}`)
         .send({ notes: 'Forged token attempt' });
 
@@ -324,7 +324,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       const tamperedToken = `${parts[0]}.${parts[1]}.${tamperedSignature}`;
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${tamperedToken}`)
         .send({ notes: 'Tampered signature attempt' });
 
@@ -342,7 +342,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
     ])('rejects non-administrative role %s with 403 FORBIDDEN', async (role) => {
       const nonAdminToken = generateToken({ role, isSuperAdmin: false });
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${nonAdminToken}`)
         .send({ notes: 'Privilege escalation attempt' });
 
@@ -360,7 +360,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
 
       const authorizedToken = generateToken(tokenPayload);
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${orderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${orderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${authorizedToken}`)
         .send({ notes: 'Authorized admin payroll freeze' });
 
@@ -376,7 +376,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
   describe('Suite 3: Domain Invariants, Financial Integrity & Penny Conservation Stress', () => {
     it('returns 404 NOT_FOUND when order does not exist', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${nonExistentOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${nonExistentOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ notes: 'Attempt on missing order' });
 
@@ -395,7 +395,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${cancelledOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${cancelledOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({});
 
@@ -421,7 +421,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${testOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${testOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({});
 
@@ -444,7 +444,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${testOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${testOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({});
 
@@ -463,7 +463,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${testOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${testOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({});
 
@@ -475,7 +475,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
     it('returns 400 BAD_REQUEST on double-freeze attempt when calling endpoint twice consecutively', async () => {
       // First freeze: succeeds
       const firstRes = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ notes: 'First valid freeze' });
 
@@ -484,7 +484,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
 
       // Second freeze attempt: rejected
       const secondRes = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ notes: 'Duplicate freeze exploit attempt' });
 
@@ -529,7 +529,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
           );
 
           const res = await request(app)
-            .post(`/api/v1/admin/orders/${customOrderId}/payroll-freeze`)
+            .post(`/api/v1/staff/orders/${customOrderId}/payroll-freeze`)
             .set('Authorization', `Bearer ${adminToken}`)
             .send({ notes: `Penny conservation verification for fare ${amount}` });
 
@@ -581,7 +581,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${poisonedOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${poisonedOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ notes: 'Zero credential leakage test' });
 
@@ -665,7 +665,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
         expect(orderBefore?.isPayrollFrozen).toBe(false);
 
         const res = await (request(app) as any)
-          [method](`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+          [method](`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({ notes: 'Invalid HTTP method exploit' });
 
@@ -684,7 +684,7 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       const combinedMaliciousNotes = `${sqliPayload} | ${xssPayload}`;
 
       const res = await request(app)
-        .post(`/api/v1/admin/orders/${defaultOrderId}/payroll-freeze`)
+        .post(`/api/v1/staff/orders/${defaultOrderId}/payroll-freeze`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ notes: combinedMaliciousNotes });
 

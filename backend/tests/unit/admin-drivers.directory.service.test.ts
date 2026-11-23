@@ -20,8 +20,6 @@ import {
   AdminDriverEntity,
   AdminDriverDocumentEntity,
   DriverStatus,
-  DriverDocumentType,
-  DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
   DriverDirectoryQueryDto,
@@ -383,7 +381,7 @@ describe('AdminDriversService - Driver Directory Desk (ADM-011)', () => {
       });
 
       expect(result.drivers.length).toBe(2);
-      expect(result.totalDriversFound ?? result.pagination.total).toBe(2);
+      expect(result.pagination.total).toBe(2);
       expect(result.drivers.every((d) => d.status === DriverStatus.ACTIVE)).toBe(true);
     });
 

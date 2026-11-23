@@ -1,4 +1,4 @@
-﻿-- Vehicle Change parent/child legs (self-referential trips)
+-- Vehicle Change parent/child legs (self-referential trips)
 ALTER TABLE "trips" ADD COLUMN IF NOT EXISTS "parent_trip_id" UUID;
 ALTER TABLE "trips" ADD COLUMN IF NOT EXISTS "leg_index" INTEGER;
 

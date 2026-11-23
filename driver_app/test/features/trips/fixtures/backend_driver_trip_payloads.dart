@@ -88,12 +88,12 @@ Map<String, dynamic> backendDriverTripBase({
     'gpsDistanceKm': gpsDistanceKm,
     'discrepancyPercent': discrepancyPercent,
     'payoutHoldStatus': payoutHoldStatus,
-    if (explanationRequired != null) 'explanationRequired': explanationRequired,
+    'explanationRequired': ?explanationRequired,
     'walletCreditAmount': walletCreditAmount,
     'hasCloseSelfie': hasCloseSelfie,
     'parentTripId': parentTripId,
     'legIndex': legIndex,
-    if (legs != null) 'legs': legs,
+    'legs': ?legs,
   };
 }
 
@@ -134,8 +134,8 @@ Map<String, dynamic> backendDriverTripLeg({
     'startedAt': startedAt,
     'completedAt': completedAt,
     'payoutHoldStatus': payoutHoldStatus,
-    if (hasExpenses != null) 'hasExpenses': hasExpenses,
-    if (expensesTotal != null) 'expensesTotal': expensesTotal,
+    'hasExpenses': ?hasExpenses,
+    'expensesTotal': ?expensesTotal,
   };
 }
 

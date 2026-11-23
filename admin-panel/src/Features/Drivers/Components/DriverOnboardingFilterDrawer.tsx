@@ -4,7 +4,6 @@ import {
   SlidersHorizontal,
   RotateCcw,
   Check,
-  MapPin,
   FileCheck2,
   Layers,
 } from 'lucide-react'
@@ -12,13 +11,12 @@ import { Button } from '@/Components/Ui/Button'
 import { Select } from '@/Components/Ui/Select'
 import {
   STATUS_FILTER_OPTIONS,
-  ZONE_FILTER_OPTIONS,
   LIMIT_FILTER_OPTIONS,
 } from '../Constants/FilterOptions'
 
 export interface DriverOnboardingFilterValues {
   status: string
-  zone: string
+  zone?: string
   limit?: number
 }
 
@@ -38,7 +36,6 @@ const DriverOnboardingFilterDrawerContent: React.FC<DriverOnboardingFilterDrawer
 }) => {
   // Local draft state — only committed when admin clicks "Apply Filters"
   const [draftStatus, setDraftStatus] = useState<string>(filters.status || 'ALL')
-  const [draftZone, setDraftZone] = useState<string>(filters.zone || 'ALL')
   const [draftLimit, setDraftLimit] = useState<number>(filters.limit || 10)
 
   // Escape key handler
@@ -52,12 +49,11 @@ const DriverOnboardingFilterDrawerContent: React.FC<DriverOnboardingFilterDrawer
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
-  const hasActiveFilters = draftStatus !== 'ALL' || draftZone !== 'ALL' || draftLimit !== 10
+  const hasActiveFilters = draftStatus !== 'ALL' || draftLimit !== 10
 
   const handleApply = () => {
     onApply({
       status: draftStatus,
-      zone: draftZone,
       limit: draftLimit,
     })
     onClose()
@@ -65,7 +61,6 @@ const DriverOnboardingFilterDrawerContent: React.FC<DriverOnboardingFilterDrawer
 
   const handleResetInternal = () => {
     setDraftStatus('ALL')
-    setDraftZone('ALL')
     setDraftLimit(10)
     onReset()
     onClose()
@@ -134,31 +129,7 @@ const DriverOnboardingFilterDrawerContent: React.FC<DriverOnboardingFilterDrawer
               </p>
             </div>
 
-            {/* 2. Preferred Zone Dropdown */}
-            <div className="space-y-2">
-              <label
-                htmlFor="filter-zone-select"
-                className="text-xs font-semibold uppercase tracking-wider text-slate-600 flex items-center gap-1.5"
-              >
-                <MapPin className="w-3.5 h-3.5 text-[#6F2794]" />
-                Preferred Zone
-              </label>
-
-              <Select
-                id="filter-zone-select"
-                value={draftZone}
-                onChange={(val) => setDraftZone(val)}
-                options={ZONE_FILTER_OPTIONS}
-                placeholder="Select Preferred Zone"
-                size="md"
-              />
-
-              <p className="text-[11px] text-slate-500">
-                {ZONE_FILTER_OPTIONS.find((opt) => opt.value === draftZone)?.description}
-              </p>
-            </div>
-
-            {/* 3. Applicants Per Page */}
+            {/* 2. Applicants Per Page */}
             <div className="space-y-2.5">
               <label
                 className="text-xs font-semibold uppercase tracking-wider text-slate-600 flex items-center gap-1.5"
@@ -225,7 +196,7 @@ export const DriverOnboardingFilterDrawer: React.FC<DriverOnboardingFilterDrawer
   if (!props.isOpen) return null
   return (
     <DriverOnboardingFilterDrawerContent
-      key={`${props.filters.status}:${props.filters.zone}:${props.filters.limit}`}
+      key={`${props.filters.status}:${props.filters.limit}`}
       {...props}
     />
   )

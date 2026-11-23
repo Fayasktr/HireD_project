@@ -164,6 +164,25 @@ class InMemoryAuthTestRepository implements IAuthRepository {
     return this.refreshTokens.get(tokenHash) ?? null;
   }
 
+  public async rotateRefreshToken(
+    oldTokenHash: string,
+    userId: string,
+    newTokenHash: string,
+    expiresAt: Date,
+    ipAddress?: string | null,
+    userAgent?: string | null
+  ): Promise<RefreshTokenEntity | null> {
+    const existing = this.refreshTokens.get(oldTokenHash);
+    if (!existing || existing.userId !== userId || existing.isRevoked || existing.isExpired()) {
+      return null;
+    }
+    this.refreshTokens.set(
+      oldTokenHash,
+      new RefreshTokenEntity({ ...existing, isRevoked: true, updatedAt: new Date() })
+    );
+    return this.createRefreshToken(userId, newTokenHash, expiresAt, ipAddress, userAgent);
+  }
+
   public async revokeRefreshToken(tokenHash: string): Promise<boolean> {
     const token = this.refreshTokens.get(tokenHash);
     if (!token) return false;
@@ -320,11 +339,69 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     const rotatedCookie = (refresh.headers['set-cookie'] as unknown as string[]).find((cookie) => cookie.startsWith('staff_refresh='));
 
     expect(refresh.body.data.accessToken).toEqual(expect.any(String));
+    expect(refresh.body.data.expiresIn).toBe(900);
+    expect(refresh.body.data.user).toMatchObject({
+      id: 'adm_12345678',
+      email: 'ops@hired.com',
+      role: UserRole.SUPER_ADMIN,
+      isSuperAdmin: true,
+      regionIds: [],
+      canViewPrices: false,
+    });
     expect(refresh.body.data).not.toHaveProperty('refreshToken');
     expect(rotatedCookie).toBeDefined();
     expect(rotatedCookie!.split(';')[0]).not.toBe(loginCookie!.split(';')[0]);
     expect(rotatedCookie).toContain('Path=/api/v1/staff/auth');
     expect(rotatedCookie).toContain('HttpOnly');
+
+    // old refresh token cannot be replayed after rotation
+    const replay = await request(app)
+      .post('/api/v1/staff/auth/refresh')
+      .set('Cookie', loginCookie!.split(';')[0])
+      .expect(401);
+    expect(replay.body.error.code).toBe('INVALID_CREDENTIALS');
+  });
+
+  it('deduplicates concurrent staff refresh requests using the same cookie', async () => {
+    const login = await request(app)
+      .post('/api/v1/staff/auth/login')
+      .send({ email: 'ops@hired.com', password: testPassword })
+      .expect(200);
+    const loginCookie = (login.headers['set-cookie'] as unknown as string[])
+      .find((cookie) => cookie.startsWith('staff_refresh='))!
+      .split(';')[0];
+
+    // simulate real DB latency so both HTTP requests overlap in flight
+    const originalRotate = inMemoryRepo.rotateRefreshToken.bind(inMemoryRepo);
+    inMemoryRepo.rotateRefreshToken = async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      return originalRotate(...args);
+    };
+
+    const [first, second] = await Promise.all([
+      request(app).post('/api/v1/staff/auth/refresh').set('Cookie', loginCookie),
+      request(app).post('/api/v1/staff/auth/refresh').set('Cookie', loginCookie),
+    ]);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(first.body.data.accessToken).toBe(second.body.data.accessToken);
+  });
+
+  it('sets SameSite=Strict for same-site HTTPS subdomains behind a reverse proxy', async () => {
+    const res = await request(app)
+      .post('/api/v1/staff/auth/login')
+      .set('Origin', 'https://admin.hired.com')
+      .set('X-Forwarded-Host', 'api.hired.com')
+      .set('X-Forwarded-Proto', 'https')
+      .send({ email: 'ops@hired.com', password: testPassword })
+      .expect(200);
+
+    const refreshCookie = (res.headers['set-cookie'] as unknown as string[]).find((cookie) =>
+      cookie.startsWith('staff_refresh=')
+    );
+    expect(refreshCookie).toContain('SameSite=Strict');
+    expect(refreshCookie).toContain('Secure');
   });
 
   it('does not accept a refresh token from the staff refresh request body', async () => {
@@ -358,6 +435,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     expect(res.body.data.user.id).toBe('adm_12345678');
     expect(res.body.data.user.email).toBe('ops@hired.com');
     expect(res.body.data.user.name).toBe('Operations Admin');
+    expect(res.body.data.user.isSuperAdmin).toBe(true);
     expect(res.body.data.name).toBe('Operations Admin');
   });
 

@@ -10,7 +10,7 @@ export class MonthlyPayoutRepository {
         if (!driver)
             throw new NotFoundError('Driver', driverId);
         const { start, end } = monthRange(month);
-        const trips = await tx.trip.findMany({ where: { driverId, status: 'CLOSED', closure: { outcome: 'COMPLETED' }, execution: { completedAt: { gte: start, lt: end } } }, include: { execution: true, commercial: true, expenses: true }, orderBy: { execution: { completedAt: 'asc' } } });
+        const trips = await tx.trip.findMany({ where: { driverId, status: 'CLOSED', OR: [{ isBackdated: false }, { isBackdated: true, backdatedApprovedById: { not: null } }], closure: { outcome: 'COMPLETED' }, execution: { completedAt: { gte: start, lt: end } } }, include: { execution: true, commercial: true, expenses: true }, orderBy: { execution: { completedAt: 'asc' } } });
         const state = await tx.driverMonthlyPayout.findUnique({ where: { driverId_month: { driverId, month } } });
         const movement = await tx.financialTransaction.groupBy({ by: ['type'], where: { partyType: 'DRIVER', partyId: driverId }, _sum: { amount: true } });
         const wallet = movement.reduce((sum, row) => row.type === 'CREDIT' ? sum.plus(row._sum.amount ?? 0) : sum.minus(row._sum.amount ?? 0), new Prisma.Decimal(0));

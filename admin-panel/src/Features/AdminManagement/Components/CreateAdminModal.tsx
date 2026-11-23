@@ -136,7 +136,7 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
             }
           }
 
-          const msg = apiErr.message || 'Failed to create admin.'
+          const msg = apiErr.message || 'Failed to create staff member.'
           if (!fieldErrorAssigned) {
             setGeneralError(msg)
           }
@@ -150,7 +150,7 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      title="Create Admin"
+      title="Create Staff Member"
       description="Invite a new user to the HireD Ops portal and assign their role profile and regions."
       bodyClassName="overflow-visible"
     >

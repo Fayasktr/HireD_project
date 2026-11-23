@@ -71,50 +71,42 @@ export class AdminDriversContractRepository {
     driverId: string,
     input: UpdateDriverContractPersistenceInput
   ): Promise<DriverContractRecord> {
-    return await this.prisma.$transaction(async (tx: any) => {
-      const updated = await tx.driver.update({
-        where: { id: driverId },
-        data: {
-          driverType: input.driverType,
-          monthlySalary: input.monthlySalary,
-          salaryPayoutPercent: input.salaryPayoutPercent,
-          regionId: input.regionId,
+    const updated = await this.db.driver.update({
+      where: { id: driverId },
+      data: {
+        driverType: input.driverType,
+        monthlySalary: input.monthlySalary,
+        salaryPayoutPercent: input.salaryPayoutPercent,
+      },
+      select: {
+        id: true,
+        driverType: true,
+        monthlySalary: true,
+        salaryPayoutPercent: true,
+        regionId: true,
+        updatedAt: true,
+        assignedRegions: {
+          select: { regionId: true },
+          orderBy: { assignedAt: 'asc' },
         },
-        select: {
-          id: true,
-          driverType: true,
-          monthlySalary: true,
-          salaryPayoutPercent: true,
-          regionId: true,
-          updatedAt: true,
-        },
-      });
-
-      await tx.driverRegion.deleteMany({
-        where: {
-          driverId,
-          ...(input.assignedRegions.length > 0
-            ? { regionId: { notIn: input.assignedRegions } }
-            : {}),
-        },
-      });
-
-      if (input.assignedRegions.length > 0) {
-        await tx.driverRegion.createMany({
-          data: input.assignedRegions.map((regionId) => ({ driverId, regionId })),
-          skipDuplicates: true,
-        });
-      }
-
-      return {
-        driverId: updated.id,
-        driverType: updated.driverType as DriverType,
-        monthlySalary: formatDecimal(updated.monthlySalary),
-        salaryPayoutPercent: formatDecimal(updated.salaryPayoutPercent) ?? '25.00',
-        regionId: updated.regionId ?? null,
-        assignedRegions: input.assignedRegions,
-        updatedAt: updated.updatedAt,
-      };
+      },
     });
+
+    const assignedRegions: string[] = (updated.assignedRegions || []).map(
+      (r: { regionId: string }) => r.regionId
+    );
+    if (updated.regionId && !assignedRegions.includes(updated.regionId)) {
+      assignedRegions.unshift(updated.regionId);
+    }
+
+    return {
+      driverId: updated.id,
+      driverType: updated.driverType as DriverType,
+      monthlySalary: formatDecimal(updated.monthlySalary),
+      salaryPayoutPercent: formatDecimal(updated.salaryPayoutPercent) ?? '25.00',
+      regionId: updated.regionId ?? null,
+      assignedRegions,
+      updatedAt: updated.updatedAt,
+    };
   }
 }

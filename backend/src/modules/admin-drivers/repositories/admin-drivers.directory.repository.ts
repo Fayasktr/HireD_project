@@ -89,10 +89,22 @@ export class AdminDriversDirectoryRepository {
       where.verificationStage = verificationStage;
     }
 
-    if (query.regionId) {
-      where.regionId = query.regionId;
-    } else if (query.regionIds && query.regionIds.length > 0) {
-      where.regionId = { in: query.regionIds };
+    const scopedRegionIds = query.regionId
+      ? [query.regionId]
+      : query.regionIds && query.regionIds.length > 0
+        ? query.regionIds
+        : [];
+
+    if (scopedRegionIds.length > 0) {
+      if (!where.AND) {
+        where.AND = [];
+      }
+      where.AND.push({
+        OR: [
+          { regionId: { in: scopedRegionIds } },
+          { assignedRegions: { some: { regionId: { in: scopedRegionIds } } } },
+        ],
+      });
     }
 
     // filter by regions
@@ -147,6 +159,16 @@ export class AdminDriversDirectoryRepository {
     const orderBy =
       sortBy === 'fullName' ? { user: { fullName: sortOrder } } : { [sortBy]: sortOrder };
 
+    const summaryRegionFilter =
+      scopedRegionIds.length > 0
+        ? {
+            OR: [
+              { regionId: { in: scopedRegionIds } },
+              { assignedRegions: { some: { regionId: { in: scopedRegionIds } } } },
+            ],
+          }
+        : {};
+
     const [total, records, pendingVerification, onBoardings, reUploads] = await Promise.all([
       this.db.driver.count({ where }),
       this.db.driver.findMany({
@@ -182,10 +204,15 @@ export class AdminDriversDirectoryRepository {
           },
         },
       }),
-      this.db.driver.count({ where: { status: DriverStatus.PENDING_REVIEW } }),
-      this.db.driver.count({ where: { status: DriverStatus.PENDING_ONBOARDING } }),
+      this.db.driver.count({
+        where: { ...summaryRegionFilter, status: DriverStatus.PENDING_REVIEW },
+      }),
+      this.db.driver.count({
+        where: { ...summaryRegionFilter, status: DriverStatus.PENDING_ONBOARDING },
+      }),
       this.db.driver.count({
         where: {
+          ...summaryRegionFilter,
           status: { in: [...ONBOARDING_QUEUE_STATUSES] },
           documents: { some: { status: DriverDocumentStatus.REJECTED } },
         },

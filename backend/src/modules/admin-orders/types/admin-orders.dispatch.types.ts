@@ -242,4 +242,105 @@ export interface BackdatedTripRecord {
   isBackdated: boolean;
   creatorAdminId?: string | null;
   backdatedApprovedById: string | null;
+  backdatedRejectedById?: string | null;
+  backdatedRejectionReason?: string | null;
+}
+
+export interface TripEditAuditEntry {
+  editedByAdminId: string;
+  editedAt: string;
+  changes: Record<string, { from: unknown; to: unknown }>;
+}
+
+export interface PreStartTripRecord {
+  id: string;
+  code: string;
+  status: string;
+  driverId: string;
+  scheduledAt: Date;
+  notes: string | null;
+  companyId: string | null;
+  editAuditLog: TripEditAuditEntry[];
+  route: {
+    vehicleNeeded: string;
+    pickupAddress: string;
+    pickupLatitude: number;
+    pickupLongitude: number;
+    dropAddress: string;
+    destinationLatitude: number;
+    destinationLongitude: number;
+  } | null;
+}
+
+export interface EditPreStartTripDto {
+  vehicleNeeded?: string;
+  pickupAddress?: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropAddress?: string;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  driverId?: string;
+  scheduledAt?: Date;
+  notes?: string | null;
+  opsOverrideConfirm?: boolean;
+}
+
+export interface CreateBackdatedTripDto {
+  scheduledAt: Date | string;
+  driverId: string;
+  clientName: string;
+  companyId?: string | null;
+  contactPersonName: string;
+  contactPersonPhone: string;
+  pickupAddress: string;
+  dropAddress: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  vehicleNeeded: string;
+  startOdometerReading: number;
+  endOdometerReading: number;
+  justification: string;
+  evidencePhotos?: string[];
+  tripAmount?: number;
+  driverSplitPercent?: number;
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+}
+
+export interface BackdatedReviewItemDto {
+  id: string;
+  code: string;
+  status: string;
+  isBackdated: boolean;
+  manualEvidence: boolean;
+  reviewStatus: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
+  creatorAdminId: string | null;
+  backdatedApprovedById: string | null;
+  backdatedRejectedById: string | null;
+  justification: string | null;
+  rejectionReason: string | null;
+  evidencePhotos: string[];
+  scheduledAt: string;
+  startOdometerReading: number | null;
+  endOdometerReading: number | null;
+  odometerDistanceKm: number | null;
+  vehicleNeeded: string;
+  driver: {
+    id: string;
+    driverCode: string;
+    fullName: string;
+  };
+  createdAt: string;
+}
+
+export interface PendingBackdatedReviewsResponseDto {
+  items: BackdatedReviewItemDto[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
 }

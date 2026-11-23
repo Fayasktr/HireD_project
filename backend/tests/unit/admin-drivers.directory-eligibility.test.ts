@@ -36,4 +36,48 @@ describe('admin driver directory eligibility', () => {
     expect(response.drivers).toEqual([]);
     expect(response).not.toHaveProperty('items');
   });
+
+  it('matches both primary regionId and assignedRegions while preserving search and summary scoping', async () => {
+    const { db, repository } = setup();
+    const regionA = '11111111-1111-4111-8111-111111111111';
+    const regionB = '22222222-2222-4222-8222-222222222222';
+
+    await repository.findDriversDirectory({
+      ...query,
+      onboardingQueue: true,
+      regionIds: [regionA, regionB],
+      search: 'Ravi',
+    });
+
+    const expectedRegionFilter = {
+      OR: [
+        { regionId: { in: [regionA, regionB] } },
+        { assignedRegions: { some: { regionId: { in: [regionA, regionB] } } } },
+      ],
+    };
+
+    const findManyWhere = db.driver.findMany.mock.calls[0][0].where;
+    expect(findManyWhere.AND).toEqual([expectedRegionFilter]);
+    expect(findManyWhere.OR).toEqual([
+      { user: { fullName: { contains: 'Ravi', mode: 'insensitive' } } },
+      { user: { phone: { contains: 'Ravi' } } },
+      { user: { email: { contains: 'Ravi', mode: 'insensitive' } } },
+      { driverCode: { contains: 'Ravi', mode: 'insensitive' } },
+    ]);
+
+    // summary counts should also be region-scoped
+    expect(db.driver.count.mock.calls[1][0].where).toEqual({
+      ...expectedRegionFilter,
+      status: 'PENDING_REVIEW',
+    });
+    expect(db.driver.count.mock.calls[2][0].where).toEqual({
+      ...expectedRegionFilter,
+      status: 'PENDING_ONBOARDING',
+    });
+    expect(db.driver.count.mock.calls[3][0].where).toEqual({
+      ...expectedRegionFilter,
+      status: { in: ['PENDING_ONBOARDING', 'PENDING_REVIEW'] },
+      documents: { some: { status: 'REJECTED' } },
+    });
+  });
 });

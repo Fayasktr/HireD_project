@@ -7,14 +7,17 @@ import {
   AdminOrderDetailEntity,
   AdminOrderEntity,
   AdminTripEntity,
+  BackdatedReviewItemDto,
   BackdatedTripRecord,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
+  CreateBackdatedTripDto,
   CreateDirectTripDto,
   CreateTripFromOrderRepoInput,
   DirectTripResponseDto,
   DispatchCandidateDriverDto,
   DispatchedOrderResult,
+  EditPreStartTripDto,
   FindTriageOrdersParams,
   FreezeOrderPayrollRepoInput,
   FreezeOrderPayrollResult,
@@ -28,6 +31,7 @@ import {
   OrderSplitPayoutDbRecord,
   OverrideOtpLockoutRepoInput,
   OverrideOtpLockoutResult,
+  PreStartTripRecord,
   ReassignedTripDriverDto,
   ReassignTripRepoInput,
   RegenerateOrderOtpRepoInput,
@@ -37,7 +41,17 @@ import {
   SplitPayoutResponseDto,
   SuggestedDriverDto,
   TriageOrderEntity,
+  TripEditAuditEntry,
 } from '../types/admin-orders.types.js';
+import {
+  applyPreStartTripEdit,
+  approveBackdatedTripAtomic,
+  createBackdatedTripRecord,
+  findPendingBackdatedReviews,
+  findPreStartTripById,
+  findReviewerAdminUserIds,
+  rejectBackdatedTripAtomic,
+} from './admin-orders-backdated.repository.js';
 import {
   acceptOrder,
   adjustFare,
@@ -173,23 +187,52 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         isBackdated: true,
         creatorAdminId: true,
         backdatedApprovedById: true,
+        backdatedRejectedById: true,
+        backdatedRejectionReason: true,
       },
     });
   }
 
   public async approveBackdatedTrip(id: string, approverStaffId: string): Promise<BackdatedTripRecord> {
-    return this.prisma.trip.update({
-      where: { id },
-      data: {
-        backdatedApprovedById: approverStaffId,
-      },
-      select: {
-        id: true,
-        code: true,
-        isBackdated: true,
-        backdatedApprovedById: true,
-      },
-    });
+    return approveBackdatedTripAtomic(this.prisma, id, approverStaffId);
+  }
+
+  public async rejectBackdatedTrip(
+    id: string,
+    reviewerStaffId: string,
+    reason: string,
+  ): Promise<BackdatedTripRecord> {
+    return rejectBackdatedTripAtomic(this.prisma, id, reviewerStaffId, reason);
+  }
+
+  public createBackdatedTrip(
+    dto: CreateBackdatedTripDto,
+    creatorAdminId: string,
+  ): Promise<BackdatedReviewItemDto> {
+    return createBackdatedTripRecord(this.prisma, dto, creatorAdminId);
+  }
+
+  public findPendingBackdatedReviews(
+    page: number,
+    limit: number,
+  ): Promise<{ items: BackdatedReviewItemDto[]; total: number }> {
+    return findPendingBackdatedReviews(this.prisma, page, limit);
+  }
+
+  public findReviewerAdminUserIds(excludeAdminId: string): Promise<string[]> {
+    return findReviewerAdminUserIds(this.prisma, excludeAdminId);
+  }
+
+  public findPreStartTripById(tripId: string): Promise<PreStartTripRecord | null> {
+    return findPreStartTripById(this.prisma, tripId);
+  }
+
+  public applyPreStartTripEdit(
+    tripId: string,
+    dto: EditPreStartTripDto,
+    auditLog: TripEditAuditEntry[],
+  ): Promise<PreStartTripRecord> {
+    return applyPreStartTripEdit(this.prisma, tripId, dto, auditLog);
   }
 
   public reassignTripDriver(

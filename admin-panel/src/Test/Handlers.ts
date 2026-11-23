@@ -20,6 +20,8 @@ import type {
 } from '@/Features/Profile/Types'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
 import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
+import { NOTIFICATION_ENDPOINTS } from '@/Features/Notifications/Api/NotificationEndpoints'
+import type { NotificationItem } from '@/Features/Notifications/Types'
 import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
 import { REFERENCE_ORDERS, REFERENCE_DRIVERS as ORDER_REFERENCE_DRIVERS } from '@/Test/Fixtures/ReferenceOrders'
 import { REFERENCE_TRIPS } from '@/Features/Trips/Api/ReferenceTrips'
@@ -297,6 +299,56 @@ let inMemoryLocations: OperatingLocation[] = JSON.parse(JSON.stringify(REFERENCE
 let inMemoryPointOfContact: PointOfContactConfig = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
 let inMemoryAdminProfile: AdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
 let inMemoryConcerns: DriverConcernItem[] = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
+
+export const REFERENCE_ADMIN_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: 'notif-1',
+    userId: 'admin-1',
+    driverId: 'onb-drv-101',
+    companyId: null,
+    title: 'New Driver Leave Request',
+    body: 'Ramesh Pillai requested leave for 2026-11-25.',
+    type: 'DRIVER_LEAVE_REQUESTED',
+    data: { leaveRequestId: 'leave-101', driverId: 'onb-drv-101', forDate: '2026-11-25' },
+    isMarkAsRead: false,
+    isRead: false,
+    readAt: null,
+    createdAt: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+    updatedAt: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+  },
+  {
+    id: 'notif-2',
+    userId: 'admin-1',
+    driverId: null,
+    companyId: null,
+    title: 'B2C Trip Completed — Ready for Accounts',
+    body: 'B2C trip TRP-502 completed (24 km). Payout status: PENDING.',
+    type: 'B2C_TRIP_COMPLETED',
+    data: { tripId: 'trip-502', tripCode: 'TRP-502' },
+    isMarkAsRead: false,
+    isRead: false,
+    readAt: null,
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
+    updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
+  },
+  {
+    id: 'notif-3',
+    userId: 'admin-1',
+    driverId: 'onb-drv-102',
+    companyId: null,
+    title: 'Driver Document Re-uploaded',
+    body: 'Manoj Kumar re-uploaded Aadhaar Card for review.',
+    type: 'DRIVER_DOCUMENT_REUPLOADED',
+    data: { driverId: 'onb-drv-102', documentType: 'AADHAAR' },
+    isMarkAsRead: true,
+    isRead: true,
+    readAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
+    updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
+  },
+]
+
+let inMemoryAdminNotifications: NotificationItem[] = JSON.parse(JSON.stringify(REFERENCE_ADMIN_NOTIFICATIONS))
 let currentActiveAdmin: MockAdminRecord | null = null
 
 export function resetTestDatabase(): void {
@@ -312,6 +364,7 @@ export function resetTestDatabase(): void {
   inMemoryPointOfContact = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
   inMemoryAdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
   inMemoryConcerns = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
+  inMemoryAdminNotifications = JSON.parse(JSON.stringify(REFERENCE_ADMIN_NOTIFICATIONS))
   currentActiveAdmin = null
 }
 
@@ -1414,6 +1467,11 @@ export const handlers = [
         filtered = filtered.filter(
           (d) => d.status === 'PENDING_ONBOARDING' || d.documents?.some((doc) => doc.status === 'REJECTED')
         )
+      } else if (status === 'APPROVED') {
+        filtered = filtered.filter(
+          (d) =>
+            Boolean(d.documents && d.documents.filter((doc) => doc.status === 'APPROVED').length >= 4)
+        )
       } else {
         filtered = filtered.filter((d) => d.status === status)
       }
@@ -1488,6 +1546,75 @@ export const handlers = [
       return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
     }
     return HttpResponse.json({ status: 'success', data: driver })
+  }),
+
+  // --- UPDATE DRIVER PROFILE / CONTRACT ---
+  http.patch('/api/v1/staff/drivers/:id/profile', async ({ params, request }) => {
+    const { id } = params
+    const body = (await request.json()) as {
+      driverType?: Driver['driverType']
+      monthlySalary?: number | null
+      salaryPayoutPercent?: number
+      assignedRegions?: string[]
+      regionId?: string | null
+    }
+    const driver =
+      inMemoryRosterDrivers.find((d) => d.id === id) ||
+      inMemoryOnboardingDrivers.find((d) => d.id === id)
+    if (driver) {
+      if (body.driverType) driver.driverType = body.driverType
+      if (body.monthlySalary !== undefined) driver.monthlySalary = body.monthlySalary
+      if (body.salaryPayoutPercent !== undefined) driver.salaryPercentageOverride = body.salaryPayoutPercent
+      if (body.assignedRegions) driver.assignedRegions = body.assignedRegions
+      if (body.regionId) driver.regionId = body.regionId
+      return HttpResponse.json({ status: 'success', data: driver })
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        id,
+        driverType: body.driverType || 'COMMISSION',
+        monthlySalary: body.monthlySalary,
+        salaryPayoutPercent: body.salaryPayoutPercent,
+        assignedRegions: body.assignedRegions || [],
+        regionId: body.regionId || null,
+        updatedAt: new Date().toISOString(),
+      },
+    })
+  }),
+
+  http.patch('/api/v1/staff/drivers/:id', async ({ params, request }) => {
+    const { id } = params
+    const body = (await request.json()) as {
+      driverType?: Driver['driverType']
+      monthlySalary?: number | null
+      salaryPayoutPercent?: number
+      assignedRegions?: string[]
+      regionId?: string | null
+    }
+    const driver =
+      inMemoryRosterDrivers.find((d) => d.id === id) ||
+      inMemoryOnboardingDrivers.find((d) => d.id === id)
+    if (driver) {
+      if (body.driverType) driver.driverType = body.driverType
+      if (body.monthlySalary !== undefined) driver.monthlySalary = body.monthlySalary
+      if (body.salaryPayoutPercent !== undefined) driver.salaryPercentageOverride = body.salaryPayoutPercent
+      if (body.assignedRegions) driver.assignedRegions = body.assignedRegions
+      if (body.regionId) driver.regionId = body.regionId
+      return HttpResponse.json({ status: 'success', data: driver })
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        id,
+        driverType: body.driverType || 'COMMISSION',
+        monthlySalary: body.monthlySalary,
+        salaryPayoutPercent: body.salaryPayoutPercent,
+        assignedRegions: body.assignedRegions || [],
+        regionId: body.regionId || null,
+        updatedAt: new Date().toISOString(),
+      },
+    })
   }),
 
   // --- DRIVER AVAILABILITY ---
@@ -4045,6 +4172,102 @@ export const handlers = [
       statusCode: 200,
       message: 'Region updated successfully.',
       data: region,
+    })
+  }),
+
+  // --- STAFF NOTIFICATIONS ---
+  http.get(NOTIFICATION_ENDPOINTS.BASE, ({ request }) => {
+    const url = new URL(request.url)
+    const isUnreadOnly = url.searchParams.get('isMarkAsRead') === 'false'
+    const isReadOnly = url.searchParams.get('isMarkAsRead') === 'true'
+
+    let filtered = [...inMemoryAdminNotifications]
+    if (isUnreadOnly) {
+      filtered = filtered.filter((n) => !n.isMarkAsRead && !n.isRead)
+    } else if (isReadOnly) {
+      filtered = filtered.filter((n) => n.isMarkAsRead || n.isRead)
+    }
+
+    const unreadCount = inMemoryAdminNotifications.filter((n) => !n.isMarkAsRead && !n.isRead).length
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        notifications: filtered,
+        totalCount: inMemoryAdminNotifications.length,
+        unreadCount,
+        page: 1,
+        limit: 20,
+        hasMore: false,
+      },
+    })
+  }),
+
+  http.get(NOTIFICATION_ENDPOINTS.UNREAD, () => {
+    const unread = inMemoryAdminNotifications.filter((n) => !n.isMarkAsRead && !n.isRead)
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        notifications: unread,
+        totalCount: unread.length,
+        unreadCount: unread.length,
+        page: 1,
+        limit: 20,
+        hasMore: false,
+      },
+    })
+  }),
+
+  http.get(NOTIFICATION_ENDPOINTS.READ, () => {
+    const read = inMemoryAdminNotifications.filter((n) => n.isMarkAsRead || n.isRead)
+    const unreadCount = inMemoryAdminNotifications.filter((n) => !n.isMarkAsRead && !n.isRead).length
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        notifications: read,
+        totalCount: read.length,
+        unreadCount,
+        page: 1,
+        limit: 20,
+        hasMore: false,
+      },
+    })
+  }),
+
+  http.patch('/api/v1/staff/notifications/mark-all-read', () => {
+    const now = new Date().toISOString()
+    let count = 0
+    inMemoryAdminNotifications = inMemoryAdminNotifications.map((n) => {
+      if (!n.isMarkAsRead && !n.isRead) {
+        count++
+        return { ...n, isMarkAsRead: true, isRead: true, readAt: now }
+      }
+      return n
+    })
+
+    return HttpResponse.json({
+      status: 'success',
+      data: { affectedCount: count },
+    })
+  }),
+
+  http.patch('/api/v1/staff/notifications/:id/read', ({ params }) => {
+    const { id } = params
+    const notif = inMemoryAdminNotifications.find((n) => n.id === id)
+    const now = new Date().toISOString()
+    if (notif) {
+      notif.isMarkAsRead = true
+      notif.isRead = true
+      notif.readAt = now
+    }
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        id,
+        isMarkAsRead: true,
+        readAt: now,
+      },
     })
   }),
 ]

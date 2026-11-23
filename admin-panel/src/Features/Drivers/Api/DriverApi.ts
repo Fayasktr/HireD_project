@@ -14,6 +14,10 @@ import type {
   DriverBankDetails,
   ReviewDriverBankInput,
   DriverAvailabilityData,
+  LeaveRequestListResponse,
+  LeaveRequestRecord,
+  ReviewLeaveRequestInput,
+  SetFirstWeekAvailabilityInput,
 } from '../Types'
 
 export function resetDriverTestStore(): void {
@@ -47,6 +51,40 @@ export function normalizeDriver(raw: unknown): Driver {
     ? (r.tripAssignedDates as unknown[]).map(String)
     : []
 
+  const rawAssigned =
+    (Array.isArray(r.assignedRegions) && r.assignedRegions) ||
+    (Array.isArray(r.regions) && r.regions) ||
+    (Array.isArray(r.operatingRegions) && r.operatingRegions) ||
+    (Array.isArray(r.interestedRegions) && r.interestedRegions) ||
+    []
+
+  const assignedRegions: string[] = []
+  for (const item of rawAssigned) {
+    if (typeof item === 'string' && item.trim()) {
+      assignedRegions.push(item.trim())
+    } else if (item && typeof item === 'object') {
+      const obj = item as Record<string, unknown>
+      if (typeof obj.regionId === 'string' && obj.regionId.trim()) {
+        assignedRegions.push(obj.regionId.trim())
+      } else if (typeof obj.id === 'string' && obj.id.trim()) {
+        assignedRegions.push(obj.id.trim())
+      } else if (typeof obj.name === 'string' && obj.name.trim()) {
+        assignedRegions.push(obj.name.trim())
+      } else if (obj.region && typeof obj.region === 'object') {
+        const sub = obj.region as Record<string, unknown>
+        if (typeof sub.name === 'string' && sub.name.trim()) {
+          assignedRegions.push(sub.name.trim())
+        } else if (typeof sub.id === 'string' && sub.id.trim()) {
+          assignedRegions.push(sub.id.trim())
+        }
+      }
+    }
+  }
+
+  if (typeof r.regionId === 'string' && r.regionId.trim() && !assignedRegions.includes(r.regionId.trim())) {
+    assignedRegions.unshift(r.regionId.trim())
+  }
+
   return {
     ...r,
     fullName,
@@ -55,6 +93,13 @@ export function normalizeDriver(raw: unknown): Driver {
     profileImageUrl,
     unavailableDates,
     tripAssignedDates,
+    assignedRegions:
+      assignedRegions.length > 0
+        ? assignedRegions
+        : Array.isArray(r.assignedRegions)
+        ? (r.assignedRegions as string[])
+        : undefined,
+    regionId: typeof r.regionId === 'string' ? r.regionId : assignedRegions[0] || null,
   } as Driver
 }
 
@@ -187,7 +232,7 @@ export const driverApi = {
           : typeof rawSummary.correctionsNeeded === 'number'
           ? (rawSummary.correctionsNeeded as number)
           : items.filter((d: Driver) =>
-              d.documents?.some((doc) => doc.status === 'REJECTED')
+              d.documents?.some((doc) => doc.status === 'RE_UPLOADED' || doc.status === 'REJECTED')
             ).length
 
       const totalOnboarding =
@@ -231,7 +276,24 @@ export const driverApi = {
   getDriverById: async (id: string): Promise<Driver> => {
     try {
       const res = await httpClient.get(DRIVER_ENDPOINTS.DRIVER_BY_ID(id))
-      return normalizeDriver(res.data?.data || res.data)
+      return normalizeDriver(res.data?.data?.driver || res.data?.data || res.data)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  updateDriverProfile: async (
+    driverId: string,
+    payload: {
+      driverType: string
+      monthlySalary?: number | string | null
+      salaryPayoutPercent?: number | string
+    }
+  ): Promise<Driver> => {
+    try {
+      const res = await httpClient.patch(DRIVER_ENDPOINTS.UPDATE_DRIVER_PROFILE(driverId), payload)
+      const data = res.data?.data || res.data
+      return normalizeDriver(data?.driver || data)
     } catch (err) {
       throw toApiError(err)
     }
@@ -420,6 +482,36 @@ export const driverApi = {
           ? raw.tripAssignedDates.map(String)
           : [],
       }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  getLeaveRequests: async (params?: { page?: number; limit?: number; regionId?: string }): Promise<LeaveRequestListResponse> => {
+    try {
+      const res = await httpClient.get(DRIVER_ENDPOINTS.LEAVE_REQUESTS, { params })
+      const data = res.data?.data || res.data
+      return {
+        items: Array.isArray(data?.items) ? data.items : [],
+        pagination: data?.pagination || { page: 1, limit: 20, total: 0, totalPages: 1 },
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  reviewLeaveRequest: async (id: string, input: ReviewLeaveRequestInput): Promise<LeaveRequestRecord> => {
+    try {
+      const res = await httpClient.patch(DRIVER_ENDPOINTS.REVIEW_LEAVE_REQUEST(id), input)
+      return res.data?.data || res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  setFirstWeekAvailability: async (input: SetFirstWeekAvailabilityInput): Promise<void> => {
+    try {
+      await httpClient.put(DRIVER_ENDPOINTS.FIRST_WEEK_AVAILABILITY, input)
     } catch (err) {
       throw toApiError(err)
     }

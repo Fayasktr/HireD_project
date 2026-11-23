@@ -1283,13 +1283,16 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
       throw new NotFoundError('Driver', driverId);
     }
     const now = new Date();
+    const existingContract = this.contracts.get(driverId);
+    const assignedRegions =
+      existingContract?.assignedRegions ?? (driver.regionId ? [driver.regionId] : []);
     const record: DriverContractRecord = {
       driverId,
       driverType: input.driverType,
       monthlySalary: input.monthlySalary,
       salaryPayoutPercent: input.salaryPayoutPercent,
-      regionId: input.regionId,
-      assignedRegions: [...input.assignedRegions],
+      regionId: driver.regionId,
+      assignedRegions: [...assignedRegions],
       updatedAt: now,
     };
     this.contracts.set(driverId, record);
@@ -1305,7 +1308,7 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
         status: driver.status,
         verificationStage: driver.verificationStage,
         zone: driver.zone,
-        regionId: input.regionId,
+        regionId: driver.regionId,
         pincode: driver.pincode,
         locality: driver.locality,
         vehicleType: driver.vehicleType,

@@ -70,6 +70,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
       : (customAuthModuleOrOptions as AppCustomModules) || {};
 
   const app = express();
+  app.set('trust proxy', 1);
 
   // Basic Security & Parsing Middlewares
   app.use(
@@ -175,12 +176,12 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/driver/wallet', createDriverWalletModule().router);
   app.use('/api/v1/driver', driverDetailsModule.router);
 
-  // Staff Telemetry and Operations (Mount telemetry first so /live takes precedence over :id)
+  // Staff Operations & Telemetry (Mount tripsRouter first so /pending-reviews and /backdated precede :id)
+  app.use('/api/v1/staff/trips', adminOrdersModule.tripsRouter);
   app.use(
     '/api/v1/staff/trips',
     customModules.customAdminTelemetryModule?.router ?? createAdminTelemetryModule().router
   );
-  app.use('/api/v1/staff/trips', adminOrdersModule.tripsRouter);
   app.use(
     '/api/v1/staff/trips',
     customModules.customAdminRecoveryModule?.router ?? createAdminRecoveryModule().router

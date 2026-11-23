@@ -1,6 +1,8 @@
 import React from 'react'
 import { Users, ChevronRight, MapPin, ShieldAlert, CheckCircle2, Calendar } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
+import { getDriverRegionNames } from '../Utils/DriverRegionUtils'
 import type { Driver } from '../Types'
 
 interface DriversTableProps {
@@ -18,6 +20,9 @@ export const DriversTable: React.FC<DriversTableProps> = ({
   selectedDate,
   onClearDate,
 }) => {
+  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const availableRegions = regionsData?.items || []
+
   if (isLoading) {
     return (
       <div className="bg-surface rounded-2xl border border-border p-12 flex flex-col items-center justify-center space-y-3">
@@ -59,6 +64,11 @@ export const DriversTable: React.FC<DriversTableProps> = ({
     <div className="space-y-4" data-testid="drivers-list">
       {drivers.map((driver) => {
         const isSuspended = driver.status === 'SUSPENDED'
+        const driverRegions = getDriverRegionNames(driver, availableRegions)
+        const regionDisplay =
+          driverRegions.length > 0
+            ? driverRegions.join(', ')
+            : driver.zone || driver.preferredZone || driver.district || '—'
 
         return (
           <div
@@ -135,11 +145,24 @@ export const DriversTable: React.FC<DriversTableProps> = ({
             {/* Column 2 (Center): Operating Area */}
             <div className="md:text-center">
               <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
-                Operating Area
+                {driverRegions.length > 1 ? 'Operating Regions' : 'Operating Area'}
               </span>
-              <div className="flex items-center md:justify-center gap-1.5 text-text font-semibold text-sm mt-1">
+              <div className="flex items-center md:justify-center gap-1.5 text-text font-semibold text-sm mt-1 flex-wrap">
                 <MapPin className="w-4 h-4 text-primary shrink-0" />
-                <span>{driver.zone || driver.preferredZone || driver.district || '—'}</span>
+                {driverRegions.length > 1 ? (
+                  <div className="flex flex-wrap items-center md:justify-center gap-1">
+                    {driverRegions.map((regionName) => (
+                      <span
+                        key={regionName}
+                        className="text-xs font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-primary border border-purple-200"
+                      >
+                        {regionName}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <span>{regionDisplay}</span>
+                )}
               </div>
               {driver.locality && (
                 <span className="text-text-muted text-xs block mt-0.5 truncate">

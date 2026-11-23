@@ -22,15 +22,6 @@ export const updateDriverContractSchema = z
       .nullable()
       .optional(),
     salaryPayoutPercent: decimalStringSchema(100, 'salaryPayoutPercent').optional(),
-    regionId: z.string().uuid('regionId must be a valid UUID').nullable().optional(),
-    assignedRegions: z
-      .array(z.string().uuid('Each assigned region must be a valid UUID'))
-      .max(50, 'At most 50 assigned regions are allowed')
-      .optional()
-      .refine(
-        (arr) => !arr || new Set(arr).size === arr.length,
-        'assignedRegions must not contain duplicate region IDs'
-      ),
   })
   .strict()
   .superRefine((data, ctx) => {

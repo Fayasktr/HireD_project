@@ -22,6 +22,8 @@ import {
   useOnboardingDocuments,
   useSubmitBatchReview,
 } from '../Hooks/UseDriverQueries'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
+import { getDriverRegionNames } from '../Utils/DriverRegionUtils'
 import { RejectDocumentDraftModal } from './RejectDocumentDraftModal'
 import { DocumentViewerModal } from './DocumentViewerModal'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -111,6 +113,9 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
 
   const batchReviewMutation = useSubmitBatchReview()
 
+  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const availableRegions = regionsData?.items || []
+
   const { data: onboardingData, refetch } = useOnboardingDocuments(driver?.id || '', {
     enabled: isOpen && Boolean(driver?.id),
   })
@@ -138,6 +143,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
     ...(onboardingData?.driver || {}),
     profileImageUrl: effectiveProfileImageUrl,
   } as Driver
+  const driverRegions = getDriverRegionNames(activeDriver, availableRegions)
   const activeDocuments = onboardingData?.documents ?? activeDriver.documents ?? []
   const bankAccount = onboardingData?.bankAccount
   const bankDocument = onboardingData?.bankDocument
@@ -318,6 +324,14 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
       // Rejection status already shown via the rejection reason banner and edit button
       return null
     }
+    if (status === 'RE_UPLOADED') {
+      return (
+        <span className="text-[10px] font-bold px-2.5 py-1 rounded-full border bg-indigo-50 text-indigo-700 border-indigo-200 inline-flex items-center gap-1 shrink-0">
+          <RotateCcw className="w-3.5 h-3.5 text-indigo-600" />
+          Re-uploaded{isDraft ? ' (Draft)' : ''}
+        </span>
+      )
+    }
     return (
       <span className="text-[10px] font-bold px-2.5 py-1 rounded-full border bg-amber-50 text-amber-700 border-amber-200 inline-flex items-center gap-1 shrink-0">
         <Clock className="w-3.5 h-3.5 text-amber-600" />
@@ -450,11 +464,24 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
               </div>
               <div className="min-w-0">
                 <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">
-                  Preferred Zone
+                  {driverRegions.length > 1 ? 'Operating Regions' : 'Preferred Zone'}
                 </span>
-                <p className="text-sm font-bold text-text">
-                  {activeDriver.zone || activeDriver.preferredZone || activeDriver.district || '—'}
-                </p>
+                {driverRegions.length > 1 ? (
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {driverRegions.map((reg) => (
+                      <span
+                        key={reg}
+                        className="text-xs font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-primary border border-purple-200"
+                      >
+                        {reg}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm font-bold text-text">
+                    {driverRegions[0] || activeDriver.zone || activeDriver.preferredZone || activeDriver.district || '—'}
+                  </p>
+                )}
                 {activeDriver.locality && (
                   <p className="text-xs text-text-muted truncate">
                     {activeDriver.locality}
@@ -576,16 +603,31 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
 
                   {/* Rejection Reason if any */}
                   {effective.rejectionReason && (
-                    <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-900 flex items-start gap-2">
-                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold">
-                          {isDraft ? 'Draft Rejection Reason: ' : 'Rejection Reason: '}
-                        </span>
-                        <span>{effective.rejectionReason}</span>
-                        <p className="text-[11px] text-rose-600 font-medium mt-0.5">Driver must re-upload a valid document.</p>
+                    status === 'RE_UPLOADED' && !isDraft ? (
+                      <div className="p-2.5 bg-indigo-50/80 border border-indigo-200 rounded-lg text-xs text-indigo-950 flex items-start gap-2">
+                        <RotateCcw className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-bold text-indigo-900">
+                            Previous Rejection Reason:{' '}
+                          </span>
+                          <span className="text-indigo-800">{effective.rejectionReason}</span>
+                          <p className="text-[11px] text-indigo-600 font-medium mt-0.5">
+                            Driver submitted a new replacement document. Please inspect and verify.
+                          </p>
+                        </div>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-900 flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-bold">
+                            {isDraft ? 'Draft Rejection Reason: ' : 'Rejection Reason: '}
+                          </span>
+                          <span>{effective.rejectionReason}</span>
+                          <p className="text-[11px] text-rose-600 font-medium mt-0.5">Driver must re-upload a valid document.</p>
+                        </div>
+                      </div>
+                    )
                   )}
 
                   {/* Document Decision Actions & Status in Bottom Right */}
@@ -743,6 +785,35 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                     </button>
                   )}
                 </div>
+
+                {/* Rejection reason banner for passbook if any */}
+                {(draftBankDecision?.rejectionReason || bankDocument.rejectionReason) && (
+                  (draftBankDecision?.status || bankDocument.status) === 'RE_UPLOADED' && !draftBankDecision ? (
+                    <div className="p-2.5 bg-indigo-50/80 border border-indigo-200 rounded-lg text-xs text-indigo-950 flex items-start gap-2">
+                      <RotateCcw className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold text-indigo-900">
+                          Previous Rejection Reason:{' '}
+                        </span>
+                        <span className="text-indigo-800">{bankDocument.rejectionReason}</span>
+                        <p className="text-[11px] text-indigo-600 font-medium mt-0.5">
+                          Driver submitted a new replacement passbook. Please inspect and verify.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-900 flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold">
+                          {draftBankDecision ? 'Draft Rejection Reason: ' : 'Rejection Reason: '}
+                        </span>
+                        <span>{draftBankDecision?.rejectionReason || bankDocument.rejectionReason}</span>
+                        <p className="text-[11px] text-rose-600 font-medium mt-0.5">Driver must re-upload a valid document.</p>
+                      </div>
+                    </div>
+                  )
+                )}
 
                 {/* Bottom Actions & Status in Bottom Right */}
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">

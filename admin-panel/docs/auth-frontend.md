@@ -129,7 +129,7 @@ Used by admins with password reset links accessing `/set-password?token=<one-tim
   - `400 Bad Request` when the token is invalid, expired, or already used
   - `400 Bad Request` with code `WEAK_PASSWORD` (`"Password does not meet complexity requirements."`)
 
-#### 2. `POST /api/v1/auth/change-password`
+#### 2. `POST /api/v1/staff/auth/change-password`
 Authenticated endpoint accessible from the App Shell user menu modal.
 - **Request Headers**: `Authorization: Bearer <accessToken>`
 - **Request Body**:

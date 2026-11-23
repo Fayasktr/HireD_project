@@ -96,7 +96,7 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
       },
       {
         onSuccess: () => {
-          toast.edit(`Admin ${trimmedName} updated successfully`)
+          toast.edit(`Staff member ${trimmedName} updated successfully`)
           onClose()
         },
         onError: (err) => {
@@ -114,7 +114,7 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
               }
             }
           }
-          const msg = apiErr.message || 'Failed to update admin.'
+          const msg = apiErr.message || 'Failed to update staff member.'
           if (!fieldErrorAssigned) {
             setGeneralError(msg)
           }
@@ -256,7 +256,7 @@ export function EditAdminModal({ isOpen, onClose, admin }: EditAdminModalProps) 
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Edit Admin"
+      title="Edit Staff Member"
       description="Update staff profile details, role profile, and assigned regions."
       bodyClassName="overflow-visible"
     >

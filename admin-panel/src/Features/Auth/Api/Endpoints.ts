@@ -7,5 +7,5 @@ export const AUTH_ENDPOINTS = {
   ME: `${API_PREFIX}/staff/auth/me`,
   SET_PASSWORD: `${API_PREFIX}/auth/set-password`,
   FORGOT_PASSWORD: `${API_PREFIX}/auth/staff/forgot-password`,
-  CHANGE_PASSWORD: `${API_PREFIX}/auth/staff/change-password`,
+  CHANGE_PASSWORD: `${API_PREFIX}/staff/auth/change-password`,
 } as const

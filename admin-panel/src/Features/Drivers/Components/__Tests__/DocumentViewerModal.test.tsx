@@ -223,4 +223,39 @@ describe('DocumentViewerModal Mobile-Responsive Inspection Suite', () => {
 
     expect(handleClose).toHaveBeenCalledTimes(1)
   })
+
+  it('renders RE_UPLOADED status badge and previous rejection reason banner', () => {
+    const mockReuploadedDoc: DriverDocumentItem = {
+      id: 'doc-reuploaded',
+      documentType: 'AADHAAR',
+      side: 'FRONT',
+      status: 'RE_UPLOADED',
+      originalFileName: 'aadhaar_front_resubmitted.jpg',
+      contentType: 'image/jpeg',
+      sizeBytes: 180000,
+      submittedAt: '2026-03-02T10:00:00.000Z',
+      reviewedAt: null,
+      rejectionReason: 'Previous photo was blurry and unreadable',
+      viewUrl: 'https://storage.example.com/drivers/drv-1/aadhaar_new.jpg',
+    }
+
+    render(
+      <DocumentViewerModal
+        isOpen={true}
+        documentItem={mockReuploadedDoc}
+        driverName="Amit Kumar"
+        onClose={vi.fn()}
+      />
+    )
+
+    // Should display Re-uploaded badge
+    expect(screen.getByText('Re-uploaded')).toBeInTheDocument()
+
+    // Should display the previous rejection reason in header
+    expect(screen.getByText(/Previous Reason: Previous photo was blurry and unreadable/i)).toBeInTheDocument()
+
+    // Should display the informative re-upload banner
+    expect(screen.getByText('Document Re-uploaded by Driver')).toBeInTheDocument()
+    expect(screen.getByText(/Please verify that the replacement file addresses the issue above/i)).toBeInTheDocument()
+  })
 })

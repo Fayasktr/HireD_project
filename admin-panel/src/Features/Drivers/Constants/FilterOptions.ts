@@ -15,14 +15,39 @@ export const VEHICLE_OPTIONS = [
 export const STATUS_FILTER_OPTIONS = [
   { value: 'ALL', label: 'All Applications', description: 'Show all applicant driver records' },
   {
+    value: 'PENDING_ONBOARDING',
+    label: 'Submitted / New',
+    description: 'Newly registered drivers with pending profile setup',
+  },
+  {
     value: 'PENDING_REVIEW',
     label: 'Awaiting Verification',
     description: 'Drivers with pending document reviews',
   },
   {
+    value: 'RE_UPLOADED',
+    label: 'Re-uploaded Documents',
+    description: 'Drivers with re-uploaded documents awaiting re-inspection',
+  },
+  {
     value: 'CORRECTIONS',
     label: 'Requires Re-upload',
     description: 'Drivers with rejected documents or pending onboarding',
+  },
+  {
+    value: 'APPROVED',
+    label: 'Approved',
+    description: 'Drivers with all KYC documents approved, ready for activation',
+  },
+  {
+    value: 'ACTIVE',
+    label: 'Active Fleet',
+    description: 'Activated operational drivers',
+  },
+  {
+    value: 'SUSPENDED',
+    label: 'Suspended',
+    description: 'Restricted or suspended driver accounts',
   },
 ]
 

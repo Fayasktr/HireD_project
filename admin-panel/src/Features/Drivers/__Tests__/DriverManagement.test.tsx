@@ -76,6 +76,30 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       expect(screen.getByText('Rajesh Varma')).toBeInTheDocument()
     })
 
+    it('hides Daily Availability & Leave Requests tab for HR role, and displays it for ADMIN', async () => {
+      const { unmount } = renderApp('/drivers')
+      expect(await screen.findByRole('heading', { name: /Driver Fleet Directory/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Daily Availability & Leave Requests/i })).toBeInTheDocument()
+      unmount()
+
+      useAuthStore.getState().setSession({
+        accessToken: 'valid_hr_token',
+        expiresIn: 900,
+        admin: {
+          id: 'hr_001',
+          email: 'hr@hired.com',
+          name: 'Fleet HR Specialist',
+          role: 'HR',
+          isSuperAdmin: false,
+        },
+      })
+
+      renderApp('/drivers')
+      expect(await screen.findByRole('heading', { name: /Driver Fleet Directory/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Fleet Directory' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Daily Availability & Leave Requests/i })).not.toBeInTheDocument()
+    })
+
     it('filters drivers by search query', async () => {
       const user = userEvent.setup()
       renderApp('/drivers')
@@ -448,7 +472,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       })
     })
 
-    it('filters applicant queue using the filter drawer by status and preferred zone', async () => {
+    it('filters applicant queue using the filter drawer by application status', async () => {
       const user = userEvent.setup()
       renderApp('/driver-onboarding')
 
@@ -460,12 +484,9 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
 
       expect(await screen.findByRole('heading', { name: /Filter Applications/i })).toBeInTheDocument()
 
-      // Select status and zone
+      // Select application status
       const statusSelect = screen.getByLabelText(/Application Status/i)
       await user.selectOptions(statusSelect, 'PENDING_REVIEW')
-
-      const zoneSelect = screen.getByLabelText(/Preferred Zone/i)
-      await user.selectOptions(zoneSelect, 'Kochi')
 
       // Click Apply Filters
       const applyBtn = screen.getByRole('button', { name: /Apply Filters/i })
@@ -474,12 +495,11 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       // Drawer closes, active filter tags render
       await waitFor(() => {
         expect(screen.getByText(/Status: Awaiting Verification/i)).toBeInTheDocument()
-        expect(screen.getByText(/Zone: Kochi/i)).toBeInTheDocument()
       })
 
-      // Verify Ernakulam/Kochi applicants are visible, others are not
+      // Verify pending review applicants are visible, other statuses are not
       expect(screen.getByText('Ramesh Pillai')).toBeInTheDocument()
-      expect(screen.queryByText('Deepu Thomas')).not.toBeInTheDocument()
+      expect(screen.queryByText('Akhil George')).not.toBeInTheDocument()
 
       // Click Clear all
       const clearAllBtn = screen.getByRole('button', { name: /Clear all/i })
@@ -487,7 +507,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
 
       await waitFor(() => {
         expect(screen.queryByText(/Status: Awaiting Verification/i)).not.toBeInTheDocument()
-        expect(screen.getByText('Deepu Thomas')).toBeInTheDocument()
+        expect(screen.getByText('Akhil George')).toBeInTheDocument()
       })
     })
 
@@ -707,6 +727,156 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
         'src',
         expect.stringContaining('images.unsplash.com')
       )
+    })
+
+    it('displays Re-uploaded badge and previous rejection reason when document is RE_UPLOADED', async () => {
+      const user = userEvent.setup()
+      server.use(
+        http.get(DRIVER_ENDPOINTS.ONBOARDING, () => {
+          return HttpResponse.json({
+            success: true,
+            statusCode: 200,
+            message: 'Drivers directory retrieved successfully.',
+            data: {
+              drivers: [
+                {
+                  id: 'onb-drv-reup',
+                  driverCode: 'DRV-ONB-999',
+                  fullName: 'Suresh Kumar',
+                  phone: '9847998877',
+                  email: 'suresh.kumar@gmail.com',
+                  status: 'PENDING_REVIEW',
+                  district: 'Ernakulam',
+                  pincode: '682030',
+                  locality: 'Kaloor',
+                  vehicleType: 'SEDAN',
+                  vehicleNumber: 'KL-07-EF-1234',
+                  vehicleModel: 'Maruti Dzire',
+                  rating: 4.8,
+                  totalTrips: 0,
+                  walletBalance: 0,
+                  bankAccountNumber: '123456789012',
+                  bankIfscCode: 'SBIN0001234',
+                  bankAccountName: 'Suresh Kumar',
+                  isBankVerified: true,
+                  documents: [
+                    {
+                      id: 'doc-pcc-reup',
+                      documentType: 'PCC',
+                      side: 'SINGLE',
+                      status: 'RE_UPLOADED',
+                      originalFileName: 'new_pcc_scan.pdf',
+                      contentType: 'application/pdf',
+                      sizeBytes: 250000,
+                      submittedAt: '2026-10-25T10:00:00.000Z',
+                      reviewedAt: null,
+                      rejectionReason: 'Previous certificate was older than 6 months',
+                      viewUrl: 'https://storage.example.com/pcc.pdf',
+                    },
+                    {
+                      id: 'doc-pan',
+                      documentType: 'PAN',
+                      side: 'SINGLE',
+                      status: 'APPROVED',
+                      originalFileName: 'pan.jpg',
+                      contentType: 'image/jpeg',
+                      sizeBytes: 150000,
+                      submittedAt: '2026-10-25T10:00:00.000Z',
+                      reviewedAt: '2026-10-25T11:00:00.000Z',
+                      rejectionReason: null,
+                      viewUrl: 'https://storage.example.com/pan.jpg',
+                    },
+                  ],
+                  createdAt: '2026-10-25T10:00:00.000Z',
+                  updatedAt: '2026-10-25T12:00:00.000Z',
+                },
+              ],
+              pagination: {
+                page: 1,
+                limit: 10,
+                total: 1,
+                totalPages: 1,
+                hasNextPage: false,
+                hasPrevPage: false,
+              },
+              summary: {
+                pending_verification: 1,
+                on_boardings: 1,
+                're-uploads': 1,
+              },
+            },
+          })
+        }),
+        http.get(DRIVER_ENDPOINTS.DOCUMENTS(':id'), () => {
+          return HttpResponse.json({
+            success: true,
+            statusCode: 200,
+            data: {
+              driver: {
+                id: 'onb-drv-reup',
+                driverCode: 'DRV-ONB-999',
+                fullName: 'Suresh Kumar',
+                phone: '9847998877',
+                email: 'suresh.kumar@gmail.com',
+                status: 'PENDING_REVIEW',
+              },
+              documents: [
+                {
+                  id: 'doc-pcc-reup',
+                  documentType: 'PCC',
+                  side: 'SINGLE',
+                  status: 'RE_UPLOADED',
+                  originalFileName: 'new_pcc_scan.pdf',
+                  contentType: 'application/pdf',
+                  sizeBytes: 250000,
+                  submittedAt: '2026-10-25T10:00:00.000Z',
+                  reviewedAt: null,
+                  rejectionReason: 'Previous certificate was older than 6 months',
+                  viewUrl: 'https://storage.example.com/pcc.pdf',
+                },
+              ],
+              bankAccount: {
+                accountHolderName: 'Suresh Kumar',
+                accountNumber: '123456789012',
+                ifscCode: 'SBIN0001234',
+                bankName: 'State Bank of India',
+                verificationStatus: 'APPROVED',
+              },
+              bankDocument: {
+                id: 'doc-bank-reup',
+                documentType: 'PASSBOOK',
+                side: 'SINGLE',
+                status: 'APPROVED',
+                originalFileName: 'passbook.jpg',
+                contentType: 'image/jpeg',
+                viewUrl: 'https://storage.example.com/passbook.jpg',
+              },
+              compliance: {
+                approvedCount: 1,
+                totalRequired: 7,
+                allApproved: false,
+              },
+            },
+          })
+        })
+      )
+
+      renderApp('/driver-onboarding')
+
+      // Card list shows Re-uploaded indicator
+      expect(await screen.findByText('Suresh Kumar')).toBeInTheDocument()
+      expect(screen.getByText('Re-uploaded')).toBeInTheDocument()
+
+      // Open KYC inspection drawer
+      const row = screen.getByText('DRV-ONB-999').closest('[data-testid^="applicant-card"]') as HTMLElement
+      const reviewBtn = within(row).getByRole('button', { name: /Review KYC/i })
+      await user.click(reviewBtn)
+
+      // PCC slot shows Re-uploaded badge and previous rejection reason banner
+      expect(await screen.findByText('Document Inspection Checklist (7 Items)')).toBeInTheDocument()
+      expect(screen.getByText('Previous Rejection Reason:')).toBeInTheDocument()
+      expect(screen.getByText('Previous certificate was older than 6 months')).toBeInTheDocument()
+      expect(screen.getByText(/Driver submitted a new replacement document/i)).toBeInTheDocument()
     })
   })
 })

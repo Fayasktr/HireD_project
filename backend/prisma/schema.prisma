@@ -226,6 +226,18 @@ enum DriverDevicePlatform {
   IOS
 }
 
+enum AvailabilityResponseStatus {
+  NOT_MARKED
+  YES
+  NO
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum CompanyLoginMethod {
   PASSWORD
   PASSKEY
@@ -273,12 +285,6 @@ enum DriverVerificationStage {
   DOCUMENTS_VERIFIED
   APPROVED
   ACTIVE
-}
-
-enum LeaveRequestStatus {
-  PENDING
-  APPROVED
-  REJECTED
 }
 
 // ------------------------------------------------------------------------------
@@ -342,7 +348,6 @@ model Admin {
   ledgerTransactions FinancialTransaction[] @relation("LedgerAuthor")
   requestedApprovals            ApprovalRequest[]          @relation("ApprovalRequester")
   reviewedApprovals             ApprovalRequest[]          @relation("ApprovalReviewer")
-  reviewedLeaves                DriverLeaveRequest[]       @relation("LeaveReviewer")
   updatedCreditLimits           CompanyCreditLimit[]       @relation("CreditLimitUpdater")
   createdTrips                  Trip[]                     @relation("TripCreator")
   approvedBackdatedTrips        Trip[]                     @relation("BackdatedTripApprover")
@@ -353,6 +358,7 @@ model Admin {
   @@map("admins")
   heldMonthlyPayouts DriverMonthlyPayout[] @relation("MonthlyPayoutHolder")
   settledMonthlyPayouts DriverMonthlyPayout[] @relation("MonthlyPayoutSettler")
+  reviewedLeaveRequests LeaveRequest[] @relation("LeaveRequestReviewer")
 }
 
 model AdminZone {
@@ -432,6 +438,7 @@ model Driver {
   userId                String                    @unique @map("user_id") @db.Uuid
   driverCode            String                    @unique @map("driver_code") @db.VarChar(30)
   zone                  String?                   @db.VarChar(100)
+  regionId              String?                   @map("region_id") @db.Uuid
   vehicleTypes          DriverVehicleCapability[] @default([]) @map("vehicle_types")
   fuelTypes             DriverFuelCapability[]    @default([]) @map("fuel_types")
   gearTypes             DriverGearCapability[]    @default([]) @map("gear_types")
@@ -440,7 +447,6 @@ model Driver {
   isOnline              Boolean                   @default(false) @map("is_online")
   lastSeenAt            DateTime?                 @map("last_seen_at") @db.Timestamptz(6)
   status                DriverStatus              @default(PENDING_ONBOARDING)
-  regionId              String?                   @map("region_id") @db.Uuid
   driverType            DriverType                @default(COMMISSION) @map("driver_type")
   payoutRateConfig      Json?                     @default("{}") @map("payout_rate_config")
   monthlySalary         Decimal?                  @map("monthly_salary") @db.Decimal(10, 2)
@@ -453,8 +459,7 @@ model Driver {
   region                Region?                    @relation(fields: [regionId], references: [id], onDelete: SetNull)
   bankAccount           DriverBankAccount?
   documents             DriverDocument[]
-  unavailableDates      DriverAvailability[]
-  leaveRequests         DriverLeaveRequest[]
+  leaveRequests         LeaveRequest[]
   refreshTokens         DriverRefreshToken[]
   trips                 Trip[]
   tripExpenses          TripExpense[]
@@ -462,6 +467,7 @@ model Driver {
   concerns              Concern[]
   statementLineItems    StatementLineItem[]
   monthlyPayouts        DriverMonthlyPayout[]
+  salaryAccruals        DriverSalaryAccrual[]
   payoutBatchItems      DriverPayoutBatchItem[]
   reviews               DriverReview[]
   devices               DriverDevice[]
@@ -534,17 +540,28 @@ model DriverReview {
   @@map("driver_reviews")
 }
 
-model DriverAvailability {
-  id              String   @id @default(uuid()) @db.Uuid
-  driverId        String   @map("driver_id") @db.Uuid
-  unavailableDate DateTime @map("unavailable_date") @db.Date
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+model LeaveRequest {
+  id                String                     @id @default(uuid()) @db.Uuid
+  driverId          String                     @map("driver_id") @db.Uuid
+  forDate           DateTime                   @map("for_date") @db.Date
+  responseStatus    AvailabilityResponseStatus @default(NOT_MARKED) @map("response_status")
+  requestStatus     LeaveRequestStatus         @default(PENDING) @map("request_status")
+  reason            String?                    @db.VarChar(1000)
+  reviewedByAdminId String?                    @map("reviewed_by_admin_id") @db.Uuid
+  reviewedAt        DateTime?                  @map("reviewed_at") @db.Timestamptz(6)
+  reviewReason      String?                    @map("review_reason") @db.VarChar(1000)
+  promptSentAt      DateTime?                  @map("prompt_sent_at") @db.Timestamptz(6)
+  escalatedAt       DateTime?                  @map("escalated_at") @db.Timestamptz(6)
+  createdAt         DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  driver          Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  reviewedByAdmin Admin? @relation("LeaveRequestReviewer", fields: [reviewedByAdminId], references: [userId], onDelete: SetNull)
 
-  @@unique([driverId, unavailableDate])
-  @@index([driverId, unavailableDate])
-  @@map("driver_availability")
+  @@unique([driverId, forDate])
+  @@index([forDate, responseStatus, requestStatus])
+  @@index([responseStatus, requestStatus, escalatedAt, createdAt])
+  @@map("leave_requests")
 }
 
 model DriverRefreshToken {
@@ -1259,6 +1276,25 @@ model DriverMonthlyPayout {
   @@map("driver_monthly_payouts")
 }
 
+enum SalaryAccrualStatus {
+  ACCRUED
+  PAID
+  ON_HOLD
+}
+
+model DriverSalaryAccrual {
+  id        String              @id @default(uuid()) @db.Uuid
+  driverId  String              @map("driver_id") @db.Uuid
+  month     String              @db.VarChar(7)
+  amount    Decimal             @db.Decimal(12, 2)
+  status    SalaryAccrualStatus @default(ACCRUED)
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  driver    Driver              @relation(fields: [driverId], references: [id], onDelete: Restrict)
+
+  @@unique([driverId, month])
+  @@map("driver_salary_accruals")
+}
+
 // ------------------------------------------------------------------------------
 // Notifications (Unified user inbox for Drivers, Companies, and Admins)
 // ------------------------------------------------------------------------------
@@ -1358,33 +1394,6 @@ model ApprovalRequest {
   @@index([requestedById])
   @@index([reviewedById])
   @@map("approval_requests")
-}
-
-// ------------------------------------------------------------------------------
-// Phase 2: Driver Availability & Leave Requests
-// ------------------------------------------------------------------------------
-
-model DriverLeaveRequest {
-  id              String             @id @default(uuid()) @db.Uuid
-  driverId        String             @map("driver_id") @db.Uuid
-  date            DateTime           @db.Date
-  reason          String?            @db.VarChar(1000)
-  status          LeaveRequestStatus @default(PENDING)
-  reviewedById    String?            @map("reviewed_by_id") @db.Uuid
-  rejectionReason String?            @map("rejection_reason") @db.VarChar(1000)
-  isEscalated     Boolean            @default(false) @map("is_escalated")
-  escalatedAt     DateTime?          @map("escalated_at") @db.Timestamptz(6)
-  slaExpiresAt    DateTime?          @map("sla_expires_at") @db.Timestamptz(6)
-  reviewedAt      DateTime?          @map("reviewed_at") @db.Timestamptz(6)
-  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  driver     Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
-  reviewedBy Admin? @relation("LeaveReviewer", fields: [reviewedById], references: [userId], onDelete: SetNull)
-
-  @@index([driverId, date])
-  @@index([status, slaExpiresAt])
-  @@map("driver_leave_requests")
 }
 
 // ------------------------------------------------------------------------------

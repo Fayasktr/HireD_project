@@ -323,6 +323,7 @@ export interface AcceptAdminOrderDto {
   amount: number;
   note?: string | null;
   driverId?: string | null;
+  opsOverrideConfirm?: boolean;
 }
 
 export interface AcceptOrderRepoInput {
@@ -342,6 +343,11 @@ export interface AcceptedOrderResponseDto {
   fareConfirmedAt: string;
   fareAdjustmentNote: string | null;
   trip?: DispatchedTripDetailsDto;
+  availabilityWarning?: {
+    code: 'DRIVER_LEAVE_PENDING' | 'DRIVER_AVAILABILITY_OVERRIDDEN';
+    message: string;
+    leaveRequestId?: string;
+  };
 }
 
 export interface RejectAdminOrderDto {

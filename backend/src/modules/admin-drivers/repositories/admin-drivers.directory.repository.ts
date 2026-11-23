@@ -122,9 +122,10 @@ export class AdminDriversDirectoryRepository {
             where: { status: { in: ['ASSIGNED', 'ONGOING', 'CLOSED'] } },
             select: { status: true, scheduledAt: true },
           },
-          unavailableDates: {
-            select: { unavailableDate: true },
-            orderBy: { unavailableDate: 'asc' },
+          leaveRequests: {
+            where: { responseStatus: 'NO', requestStatus: 'APPROVED' },
+            select: { forDate: true },
+            orderBy: { forDate: 'asc' },
           },
         },
       }),
@@ -207,10 +208,10 @@ export class AdminDriversDirectoryRepository {
       viewUrl: null,
     }));
 
-    const unavailableDates: string[] = (record.unavailableDates || []).map((u: any) =>
-      u.unavailableDate instanceof Date
-        ? u.unavailableDate.toISOString().slice(0, 10)
-        : String(u.unavailableDate).slice(0, 10)
+    const unavailableDates: string[] = (record.leaveRequests || []).map((u: any) =>
+      u.forDate instanceof Date
+        ? u.forDate.toISOString().slice(0, 10)
+        : String(u.forDate).slice(0, 10)
     );
 
     const tripAssignedDates: string[] = Array.from(

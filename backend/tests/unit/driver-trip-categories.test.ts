@@ -398,10 +398,12 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
       concerns: [],
     });
     const createMany = vi.fn();
+    const upsertSnapshot = vi.fn().mockResolvedValue({});
     const repository = new PrismaDriverTripsRepository({
       $transaction: async (cb: any) => cb({
         trip: { findFirst, updateMany, update },
         financialTransaction: { createMany },
+        tripPayoutSnapshot: { upsert: upsertSnapshot },
       }),
     } as any);
 
@@ -425,6 +427,14 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
     });
 
     expect(createMany).not.toHaveBeenCalled();
+    expect(upsertSnapshot).toHaveBeenCalledWith(expect.objectContaining({
+      where: { tripId: TRIP_ID },
+      create: expect.objectContaining({
+        driverType: 'OUTSOURCED',
+        calculatedAmount: new Prisma.Decimal('750.00'),
+        isHeldForReview: true,
+      }),
+    }));
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         commercial: {

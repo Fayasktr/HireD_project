@@ -75,6 +75,12 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     vehicleNumber?: string | null;
     vehicleModel?: string | null;
     unavailableDates?: (Date | string)[];
+    leaveRequests?: Array<{
+      id: string;
+      forDate: Date | string;
+      responseStatus: 'NOT_MARKED' | 'YES' | 'NO';
+      requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+    }>;
     trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
   }>();
   private detailedTrips = new Map<string, {
@@ -165,6 +171,12 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     vehicleNumber?: string | null;
     vehicleModel?: string | null;
     unavailableDates?: (Date | string)[];
+    leaveRequests?: Array<{
+      id: string;
+      forDate: Date | string;
+      responseStatus: 'NOT_MARKED' | 'YES' | 'NO';
+      requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+    }>;
     trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
   }): void {
     this.drivers.set(driver.id, driver);
@@ -805,6 +817,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       vehicleNumber: driver.vehicleNumber ?? null,
       status: driver.status,
       unavailableDates: unavail,
+      leaveRequests: driver.leaveRequests ?? [],
       activeTrips: trips,
     };
   }

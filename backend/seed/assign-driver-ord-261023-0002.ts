@@ -131,8 +131,8 @@ export async function assignActiveDriverToTargetOrder(
     },
     include: {
       user: true,
-      unavailableDates: {
-        where: { unavailableDate },
+      leaveRequests: {
+        where: { forDate: unavailableDate, responseStatus: 'NO', requestStatus: 'APPROVED' },
         select: { id: true },
       },
       trips: {
@@ -150,8 +150,8 @@ export async function assignActiveDriverToTargetOrder(
       where: { status: DriverStatus.ACTIVE },
       include: {
         user: true,
-        unavailableDates: {
-          where: { unavailableDate },
+        leaveRequests: {
+          where: { forDate: unavailableDate, responseStatus: 'NO', requestStatus: 'APPROVED' },
           select: { id: true },
         },
         trips: {
@@ -166,7 +166,7 @@ export async function assignActiveDriverToTargetOrder(
   }
 
   let selectedDriver = candidates.find(
-    (driver) => driver.unavailableDates.length === 0 && driver.trips.length === 0,
+    (driver) => driver.leaveRequests.length === 0 && driver.trips.length === 0,
   ) ?? candidates[0];
 
   if (!selectedDriver) {
@@ -185,7 +185,7 @@ export async function assignActiveDriverToTargetOrder(
 
     selectedDriver = {
       ...fallback,
-      unavailableDates: [],
+      leaveRequests: [],
       trips: [],
     };
   }

@@ -1,5 +1,12 @@
+import { NotFoundError } from '@shared/errors/app.error.js';
 import { IDriverWalletRepository } from '../repositories/driver-wallet.repository.js';
-import { WalletEarningsResult, WalletTransactionsResult } from '../types/driver-wallet.types.js';
+import {
+  WalletDriverProfile,
+  WalletEarningsResult,
+  WalletTransactionsResult,
+} from '../types/driver-wallet.types.js';
+import { buildEarningsSummary, buildLedgerTransactions } from './driver-wallet.mapper.js';
+import { currentIstMonthRange, istMonthOf, istMonthsStartingInRange } from './driver-wallet.period.js';
 
 export interface IDriverWalletService {
   getEarnings(driverId: string): Promise<WalletEarningsResult>;
@@ -14,72 +21,114 @@ export class DriverWalletService implements IDriverWalletService {
   ) {}
 
   async getEarnings(driverId: string): Promise<WalletEarningsResult> {
-    const result = await this.walletForCurrentMonth(driverId);
-    return {
-      totalEarned: result.totalEarned,
-      monthEarnings: result.monthEarnings,
-      lastCreditedAt: result.lastCreditedAt,
-    };
+    const profile = await this.requireProfile(driverId);
+    const current = currentIstMonthRange(this.now());
+
+    if (profile.driverType === 'SALARIED' && profile.monthlySalary?.greaterThan(0)) {
+      await this.repository.ensureSalaryAccrual(driverId, current.month, profile.monthlySalary);
+    }
+
+    const [lifetimeTripEarnings, periodTripEarnings, lastCreditedAt, salaryAccruals] = await Promise.all([
+      this.repository.sumTripEarnings(driverId),
+      this.repository.sumTripEarnings(driverId, { from: current.from, to: current.to }),
+      this.repository.findLastCreditedAt(driverId),
+      profile.driverType === 'SALARIED'
+        ? this.repository.findSalaryAccruals(driverId, [current.month])
+        : Promise.resolve([]),
+    ]);
+
+    return buildEarningsSummary({
+      profile,
+      payrollMonth: current.month,
+      lifetimeTripEarnings,
+      periodTripEarnings,
+      lastCreditedAt,
+      salaryAccruals,
+    });
   }
 
   async getTransactions(driverId: string): Promise<WalletTransactionsResult> {
-    return this.walletForCurrentMonth(driverId);
+    const current = currentIstMonthRange(this.now());
+    return this.walletForRange(driverId, { from: current.from, to: current.to }, current.month);
   }
 
   async getTransactionsForRange(driverId: string, range: { from: Date; to: Date }): Promise<WalletTransactionsResult> {
-    return this.walletForRange(driverId, range);
+    return this.walletForRange(driverId, range, istMonthOf(this.now()));
   }
 
-  private async walletForCurrentMonth(driverId: string): Promise<WalletTransactionsResult> {
-    return this.walletForRange(driverId, this.currentIstMonthRange());
+  private async requireProfile(driverId: string): Promise<WalletDriverProfile> {
+    const profile = await this.repository.findDriverProfile(driverId);
+    if (!profile) throw new NotFoundError('Driver', driverId);
+    return profile;
   }
 
-  private async walletForRange(driverId: string, range: { from: Date; to: Date }): Promise<WalletTransactionsResult> {
-    const [credits, totalEarned, openingBalance, lastCreditedAt] = await Promise.all([
-      this.repository.findCreditsInRange(driverId, range),
-      this.repository.sumCredits(driverId),
-      this.repository.sumCreditsBefore(driverId, range.from),
-      this.repository.findLastCreditedAt(driverId),
-    ]);
+  private async walletForRange(
+    driverId: string,
+    range: { from: Date; to: Date },
+    currentMonth: string,
+  ): Promise<WalletTransactionsResult> {
+    const profile = await this.requireProfile(driverId);
+    const monthsInRange = istMonthsStartingInRange(range);
 
-    let balance = openingBalance;
-    let monthEarnings = 0;
-    const transactions = [];
-
-    for (const credit of credits) {
-      const amount = Number(credit.walletCreditAmount);
-      balance += amount;
-      monthEarnings += amount;
-      transactions.push({
-        tripCode: credit.code,
-        route: credit.routeShortLabel ?? `${credit.pickupAddress} → ${credit.dropAddress}`,
-        creditedAt: credit.completedAt.toISOString(),
-        amount,
-        balanceAfter: balance,
-      });
+    if (
+      profile.driverType === 'SALARIED' &&
+      profile.monthlySalary?.greaterThan(0) &&
+      monthsInRange.includes(currentMonth)
+    ) {
+      await this.repository.ensureSalaryAccrual(driverId, currentMonth, profile.monthlySalary);
     }
 
-    return {
-      totalEarned,
-      monthEarnings,
-      lastCreditedAt: lastCreditedAt?.toISOString() ?? null,
-      transactions: transactions.reverse(),
-    };
-  }
+    const [
+      ledgerRows,
+      openingBalance,
+      lifetimeTripEarnings,
+      periodTripEarnings,
+      lastCreditedAt,
+      heldTrips,
+      salaryAccruals,
+    ] = await Promise.all([
+      this.repository.findLedgerEntriesInRange(driverId, range),
+      this.repository.getNetBalanceBefore(driverId, range.from),
+      this.repository.sumTripEarnings(driverId),
+      this.repository.sumTripEarnings(driverId, range),
+      this.repository.findLastCreditedAt(driverId),
+      this.repository.findHeldTripsInRange(driverId, range),
+      profile.driverType === 'SALARIED'
+        ? this.repository.findSalaryAccruals(driverId, monthsInRange)
+        : Promise.resolve([]),
+    ]);
 
-  private currentIstMonthRange(): { from: Date; to: Date } {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Kolkata',
-      year: 'numeric',
-      month: 'numeric',
-    }).formatToParts(this.now());
-    const part = (type: 'year' | 'month'): number => Number(parts.find((value) => value.type === type)?.value);
-    const year = part('year');
-    const month = part('month');
+    const tripIds = Array.from(
+      new Set(
+        ledgerRows
+          .filter((row) => row.referenceType === 'TRIP' && row.category === 'TRIP_EARNING' && row.type === 'CREDIT')
+          .map((row) => row.referenceId),
+      ),
+    );
+    const tripMetaList = await this.repository.findTripsByIds(driverId, tripIds);
+    const tripMetaById = new Map(tripMetaList.map((trip) => [trip.id, trip]));
+
+    const transactions = buildLedgerTransactions({
+      driverType: profile.driverType,
+      openingBalance,
+      ledgerRows,
+      tripMetaById,
+      heldTrips,
+      salaryAccruals,
+    });
+
+    const summary = buildEarningsSummary({
+      profile,
+      payrollMonth: currentMonth,
+      lifetimeTripEarnings,
+      periodTripEarnings,
+      lastCreditedAt,
+      salaryAccruals,
+    });
 
     return {
-      from: new Date(Date.UTC(year, month - 1, 1, -5, -30)),
-      to: new Date(Date.UTC(year, month, 1, -5, -30)),
+      ...summary,
+      transactions,
     };
   }
 }

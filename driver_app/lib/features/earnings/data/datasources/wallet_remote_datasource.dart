@@ -94,9 +94,7 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
         },
       );
 
-      final decoded = response.body.isNotEmpty
-          ? jsonDecode(response.body) as Map<String, dynamic>
-          : <String, dynamic>{};
+      final decoded = _decodeObject(response.body);
       final message = _messageFrom(decoded, failureMessage);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -121,6 +119,15 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
     } catch (_) {
       throw const NetworkException();
     }
+  }
+
+  Map<String, dynamic> _decodeObject(String body) {
+    if (body.isEmpty) return <String, dynamic>{};
+    final decoded = jsonDecode(body);
+    if (decoded is! Map) {
+      throw const FormatException('Invalid response from server');
+    }
+    return Map<String, dynamic>.from(decoded);
   }
 
   String _apiUtc(DateTime value) => value.toUtc().toIso8601String();

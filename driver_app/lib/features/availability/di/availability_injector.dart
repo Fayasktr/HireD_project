@@ -51,7 +51,8 @@ class AvailabilityInjector {
   static void reset() {
     _remote = null;
     _repository = null;
-    _actionStore?.reset();
+    // Drop the cached store; do not call AvailabilityActionStore.reset()
+    // (it is @visibleForTesting and only for in-test instance reuse).
     _actionStore = null;
   }
 }

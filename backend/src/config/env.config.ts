@@ -41,6 +41,11 @@ const envSchema = z.object({
   COMPANY_STATEMENT_VIEW_URL: z.string().url().refine((value) => /^https?:\/\//i.test(value), 'Must be an HTTP or HTTPS URL').default('https://portal.hiredlogistics.com/statements'),
   MAP_API: z.string().min(1).optional(),
   GOOGLE_MAPS_API_KEY: z.string().min(1).optional(),
+  AVAILABILITY_TIMEZONE: z.string().min(1).default('Asia/Kolkata'),
+  AVAILABILITY_PROMPT_TIME: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Must be HH:MM (24h)').default('18:00'),
+  OPERATING_HOURS_START: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Must be HH:MM (24h)').default('09:00'),
+  OPERATING_HOURS_END: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Must be HH:MM (24h)').default('21:00'),
+  LEAVE_ESCALATION_SLA_MINUTES: z.coerce.number().int().min(1).max(1440).default(180),
 }).superRefine((value, context) => {
   if (value.NODE_ENV !== 'production') return;
   for (const field of ['ONBOARDING_JWT_SECRET', 'AWS_REGION', 'S3_DRIVER_DOCUMENTS_BUCKET', 'S3_DRIVER_PROFILE_BUCKET'] as const) {

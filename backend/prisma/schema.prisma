@@ -457,6 +457,7 @@ model Driver {
 
   user                  User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
   region                Region?                    @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  assignedRegions       DriverRegion[]
   bankAccount           DriverBankAccount?
   documents             DriverDocument[]
   leaveRequests         LeaveRequest[]
@@ -1332,14 +1333,28 @@ model Region {
   createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  admins    AdminRegion[]
-  companies CompanyRegion[]
-  drivers   Driver[]
-  orders    Order[]         @relation("OrderPickupRegion")
-  trips     Trip[]          @relation("TripPickupRegion")
+  admins          AdminRegion[]
+  companies       CompanyRegion[]
+  drivers         Driver[]
+  assignedDrivers DriverRegion[]
+  orders          Order[]         @relation("OrderPickupRegion")
+  trips           Trip[]          @relation("TripPickupRegion")
 
   @@index([isActive])
   @@map("regions")
+}
+
+model DriverRegion {
+  driverId   String   @map("driver_id") @db.Uuid
+  regionId   String   @map("region_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
+
+  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  region Region @relation(fields: [regionId], references: [id], onDelete: Cascade)
+
+  @@id([driverId, regionId])
+  @@index([regionId])
+  @@map("driver_regions")
 }
 
 model AdminRegion {

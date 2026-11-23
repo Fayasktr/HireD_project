@@ -27,12 +27,15 @@ import {
   CreatePayoutBatchPersistenceInput,
   DriverPayoutBatchWithRelations,
   AdminDriverAvailabilityDto,
+  DriverContractRecord,
+  UpdateDriverContractPersistenceInput,
 } from '../types/admin-drivers.types.js';
 import { AdminDriversKycRepository } from './admin-drivers.kyc.repository.js';
 import { AdminDriversStatusRepository } from './admin-drivers.status.repository.js';
 import { AdminDriversDirectoryRepository } from './admin-drivers.directory.repository.js';
 import { AdminDriversOnboardingRepository } from './admin-drivers.onboarding.repository.js';
 import { AdminDriversPayoutRepository } from './admin-drivers.payout.repository.js';
+import { AdminDriversContractRepository } from './admin-drivers.contract.repository.js';
 
 export class PrismaAdminDriversRepository implements IAdminDriversRepository {
   private readonly kycRepo: AdminDriversKycRepository;
@@ -40,6 +43,7 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
   private readonly directoryRepo: AdminDriversDirectoryRepository;
   private readonly onboardingRepo: AdminDriversOnboardingRepository;
   private readonly payoutRepo: AdminDriversPayoutRepository;
+  private readonly contractRepo: AdminDriversContractRepository;
 
   constructor(public readonly prisma: PrismaClient) {
     this.kycRepo = new AdminDriversKycRepository(prisma);
@@ -47,6 +51,7 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
     this.directoryRepo = new AdminDriversDirectoryRepository(prisma);
     this.onboardingRepo = new AdminDriversOnboardingRepository(prisma);
     this.payoutRepo = new AdminDriversPayoutRepository(prisma);
+    this.contractRepo = new AdminDriversContractRepository(prisma);
   }
 
   public findByPhone(phone: string): Promise<AdminDriverEntity | null> {
@@ -236,5 +241,20 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
 
   public getDriverAvailability(driverId: string): Promise<AdminDriverAvailabilityDto> {
     return this.kycRepo.getDriverAvailability(driverId);
+  }
+
+  public findDriverContract(driverId: string): Promise<DriverContractRecord | null> {
+    return this.contractRepo.findDriverContract(driverId);
+  }
+
+  public findActiveRegionIds(regionIds: string[]): Promise<string[]> {
+    return this.contractRepo.findActiveRegionIds(regionIds);
+  }
+
+  public updateDriverContract(
+    driverId: string,
+    input: UpdateDriverContractPersistenceInput
+  ): Promise<DriverContractRecord> {
+    return this.contractRepo.updateDriverContract(driverId, input);
   }
 }

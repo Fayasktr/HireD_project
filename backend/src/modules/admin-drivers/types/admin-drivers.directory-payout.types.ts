@@ -1,3 +1,4 @@
+import type { DriverVerificationStage } from '@prisma/client';
 import type {
   AdminDriverDocumentEntity,
   AdminDriverEntity,
@@ -27,6 +28,7 @@ export interface DriverDirectoryQueryDto {
   page: number;
   limit: number;
   status?: DriverStatus | 'CORRECTIONS';
+  verificationStage?: DriverVerificationStage;
   vehicleType?: string;
   zone?: string;
   search?: string;
@@ -39,8 +41,16 @@ export interface DriverDirectoryQueryDto {
 
 export type OnboardingDirectoryQueryDto = Pick<
   DriverDirectoryQueryDto,
-  'page' | 'limit' | 'status' | 'search' | 'zone' | 'regionId' | 'regionIds'
+  'page' | 'limit' | 'status' | 'verificationStage' | 'search' | 'zone' | 'regionId' | 'regionIds'
 >;
+
+export interface OnboardingCardDocumentDto {
+  id: string;
+  documentType: DriverDocumentType;
+  side: DriverDocumentSide;
+  status: DriverDocumentStatus;
+  rejectionReason: string | null;
+}
 
 export interface DriverDocumentItemDto {
   id: string;
@@ -71,7 +81,9 @@ export interface AdminDriverListItemDto {
   phone: string;
   email: string | null;
   status: DriverStatus;
+  verificationStage?: DriverVerificationStage;
   zone: string | null;
+  regionId?: string | null;
   pincode: string | null;
   locality: string | null;
   vehicleType: string | null;
@@ -141,7 +153,9 @@ export interface DriverOnboardingInspectionRecord {
 export type AdminOnboardingDriverDto = Omit<
   AdminDriverListItemDto,
   'vehicleType' | 'vehicleNumber' | 'vehicleModel' | 'documents' | 'fleetStats'
->;
+> & {
+  documents?: OnboardingCardDocumentDto[];
+};
 
 export interface DriverDirectoryResponseDto {
   drivers: AdminDriverListItemDto[];

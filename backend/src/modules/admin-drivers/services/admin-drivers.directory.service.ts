@@ -21,8 +21,11 @@ export async function fetchOnboardingDirectory(
     page: query.page,
     limit: query.limit,
     status: query.status,
+    verificationStage: query.verificationStage,
     search: query.search,
     zone: query.zone,
+    regionId: query.regionId,
+    regionIds: query.regionIds,
     onboardingQueue: true,
     sortBy: 'createdAt',
     sortOrder: 'desc',
@@ -32,10 +35,19 @@ export async function fetchOnboardingDirectory(
       vehicleType: _vehicleType,
       vehicleNumber: _vehicleNumber,
       vehicleModel: _vehicleModel,
-      documents: _documents,
+      documents,
       fleetStats: _fleetStats,
       ...driver
-    }) => driver
+    }) => ({
+      ...driver,
+      documents: (documents ?? []).map(({ id, documentType, side, status, rejectionReason }) => ({
+        id,
+        documentType,
+        side,
+        status,
+        rejectionReason,
+      })),
+    })
   );
   return {
     drivers,

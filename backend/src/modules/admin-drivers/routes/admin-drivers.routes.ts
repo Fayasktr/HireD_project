@@ -1,6 +1,8 @@
 import { RequestHandler, Router } from 'express';
 import { IAdminDriversController } from '../types/admin-drivers.types.js';
+import { AdminDriversContractController } from '../controllers/admin-drivers.contract.controller.js';
 import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
+import { updateDriverContractSchema } from '../validations/admin-drivers.contract.validation.js';
 import {
   createAdminDriverSchema,
   driverIdParamSchema,
@@ -26,13 +28,16 @@ import {
 
 export function createAdminDriversRouter(
   controller: IAdminDriversController,
-  authMiddleware?: RequestHandler
+  authMiddleware?: RequestHandler,
+  contractController?: AdminDriversContractController
 ): Router {
   const router = Router();
   const readAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_DIRECTORY_READ });
   const manageAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_MANAGEMENT });
+  const approvalAuth =
+    authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_ADMIN_APPROVAL });
   const adminLevelAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.ADMIN_LEVEL });
   const financeAuth =
@@ -90,6 +95,16 @@ export function createAdminDriversRouter(
   router.get('/:id/availability', readAuth, idParams, (req, res, next) =>
     controller.getDriverAvailability(req, res, next)
   );
+  if (contractController) {
+    router.patch(
+      '/:id/profile',
+      approvalAuth,
+      idParams,
+      honeypotTrap,
+      validateBody(updateDriverContractSchema),
+      (req, res, next) => contractController.updateDriverContract(req, res, next)
+    );
+  }
   router.get('/:id', readAuth, idParams, (req, res, next) =>
     controller.getDriverProfile(req, res, next)
   );

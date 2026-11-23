@@ -70,6 +70,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
       : (customAuthModuleOrOptions as AppCustomModules) || {};
 
   const app = express();
+  app.set('trust proxy', 1);
 
   // Basic Security & Parsing Middlewares
   app.use(

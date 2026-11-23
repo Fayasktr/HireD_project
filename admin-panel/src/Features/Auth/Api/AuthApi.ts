@@ -19,6 +19,9 @@ interface RawAdminData {
   fullName?: string
   role?: string
   isSuperAdmin?: boolean
+  regionIds?: string[]
+  regions?: Array<{ id: string; name: string }>
+  canViewPrices?: boolean
 }
 
 interface RawAuthData {
@@ -45,6 +48,9 @@ function mapRawAdmin(raw: RawAdminData | undefined): AuthAdmin | undefined {
       raw.isSuperAdmin || raw.role === 'super_admin' || raw.role === 'superadmin' || raw.role === 'SUPER_ADMIN'
     ),
     role: raw.role,
+    regionIds: Array.isArray(raw.regionIds) ? raw.regionIds : undefined,
+    regions: Array.isArray(raw.regions) ? raw.regions : undefined,
+    canViewPrices: typeof raw.canViewPrices === 'boolean' ? raw.canViewPrices : undefined,
   }
 }
 

@@ -47,6 +47,7 @@ export const listLeaveRequestsQuerySchema = z
     status: z.nativeEnum(LeaveRequestStatus).optional(),
     forDate: isoDateSchema.optional(),
     driverId: z.string().uuid('driverId must be a valid UUID').optional(),
+    regionId: z.string().uuid('regionId must be a valid UUID').optional(),
     escalatedOnly: z
       .preprocess((val) => {
         if (val === 'true' || val === true) return true;

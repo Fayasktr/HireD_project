@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DriverVerificationStage } from '@prisma/client';
 import { DriverStatus } from '../types/admin-drivers.types.js';
 
 export * from './admin-drivers.onboarding.validation.js';
@@ -263,6 +264,8 @@ export const onboardingDirectoryQuerySchema = z
       .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
 
     regionId: z.string().uuid('Invalid region ID format').optional(),
+
+    verificationStage: z.nativeEnum(DriverVerificationStage).optional(),
   })
   .strict();
 

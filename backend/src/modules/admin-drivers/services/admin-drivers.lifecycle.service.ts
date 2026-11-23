@@ -2,6 +2,7 @@ import {
   ActivateDriverResponseDto,
   AdminDriverKYCOverviewDto,
   AdminDriverProfileDetailDto,
+  DriverContractActor,
   DriverDocumentStatus,
   DriverStatus,
   IAdminDriversRepository,
@@ -11,6 +12,7 @@ import {
   UpdateDriverStatusDto,
   UpdateDriverStatusResult,
 } from '../types/admin-drivers.types.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
 import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
 import { logger } from '@shared/utils/logger.util.js';
 import { INotificationService } from '@modules/notifications/index.js';
@@ -289,31 +291,45 @@ export async function executeDriverReactivation(
 // fetch driver profile and fleet audit summary
 export async function fetchDriverProfileDetails(
   host: LifecycleServiceHost,
-  driverId: string
+  driverId: string,
+  actor?: DriverContractActor
 ): Promise<AdminDriverProfileDetailDto> {
   const driver = await host.repository.findById(driverId);
   if (!driver) {
     throw new NotFoundError('Driver', driverId);
   }
 
-  const [kycOverview, ongoingTrip, upcomingAssignedTrips, totalCompletedTripsCount, availability] =
-    await Promise.all([
-      host.getDriverDocuments(driverId),
-      host.repository.findOngoingTripByDriverId(driverId),
-      host.repository.findUpcomingAssignedTripsByDriverId(driverId),
-      host.repository.countCompletedTripsByDriverId(driverId),
-      host.repository.getDriverAvailability(driverId).catch(() => ({
-        driverId,
-        unavailableDates: [],
-        tripAssignedDates: [],
-      })),
-    ]);
+  const [
+    kycOverview,
+    ongoingTrip,
+    upcomingAssignedTrips,
+    totalCompletedTripsCount,
+    availability,
+    contract,
+  ] = await Promise.all([
+    host.getDriverDocuments(driverId),
+    host.repository.findOngoingTripByDriverId(driverId),
+    host.repository.findUpcomingAssignedTripsByDriverId(driverId),
+    host.repository.countCompletedTripsByDriverId(driverId),
+    host.repository.getDriverAvailability(driverId).catch(() => ({
+      driverId,
+      unavailableDates: [],
+      tripAssignedDates: [],
+    })),
+    host.repository.findDriverContract(driverId),
+  ]);
 
   const isAvailableForDispatch = driver.status === DriverStatus.ACTIVE && ongoingTrip === null;
+  const canSeePay = actor ? hasPriceVisibility(actor) : true;
 
   return {
     driver: {
       ...driver.toJSON(),
+      driverType: contract?.driverType,
+      monthlySalary: canSeePay ? (contract?.monthlySalary ?? null) : null,
+      salaryPayoutPercent: canSeePay ? (contract?.salaryPayoutPercent ?? null) : null,
+      regionId: contract?.regionId ?? driver.regionId,
+      assignedRegions: contract?.assignedRegions ?? (driver.regionId ? [driver.regionId] : []),
       unavailableDates: availability.unavailableDates,
       tripAssignedDates: availability.tripAssignedDates,
     },

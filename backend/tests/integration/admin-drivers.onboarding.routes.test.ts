@@ -41,7 +41,9 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       phone: props.phone || `+9198765${Math.floor(10000 + Math.random() * 90000)}`,
       passwordHash: 'argon2id$v=19$m=65536,t=3,p=4$dummyhash',
       status: props.status || DriverStatus.PENDING_REVIEW,
+      verificationStage: props.verificationStage,
       zone: props.zone ?? 'Ernakulam',
+      regionId: props.regionId ?? null,
       pincode: props.pincode ?? '682001',
       locality: props.locality ?? 'Kakkanad',
       vehicleType: props.vehicleType ?? 'TATA_ACE',
@@ -98,20 +100,36 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
     app = createApp({ customAdminDriversModule: module });
   });
 
-  it('omits vehicle, documents, and fleetStats from onboarding list/detail driver cards', async () => {
+  it('omits vehicle and fleetStats while returning verificationStage, regionId, and slim documents on onboarding list cards', async () => {
+    const regionId = randomUUID();
     const driver = createDriverFixture({
+      regionId,
       profileImageUrl: 'https://cdn.example.com/driver-profile-images/demo.jpg',
     });
     seedAllSixDocuments(driver.id, DriverDocumentStatus.PENDING_REVIEW);
     const listing = await request(app).get('/api/v1/staff/driver-onboarding').expect(200);
     const detail = await request(app).get(`/api/v1/staff/driver-onboarding/${driver.id}/documents`).expect(200);
     expect(listing.body.data).not.toHaveProperty('items');
+
+    const card = listing.body.data.drivers[0];
+    expect(card).not.toHaveProperty('vehicleType');
+    expect(card).not.toHaveProperty('vehicleNumber');
+    expect(card).not.toHaveProperty('vehicleModel');
+    expect(card).not.toHaveProperty('fleetStats');
+    expect(card.verificationStage).toBe('SUBMITTED');
+    expect(card.regionId).toBe(regionId);
+    expect(Array.isArray(card.documents)).toBe(true);
+    expect(card.documents.length).toBe(6);
+    expect(Object.keys(card.documents[0]).sort()).toEqual([
+      'documentType',
+      'id',
+      'rejectionReason',
+      'side',
+      'status',
+    ]);
+
+    expect(detail.body.data.driver).not.toHaveProperty('documents');
     for (const item of [...listing.body.data.drivers, detail.body.data.driver]) {
-      expect(item).not.toHaveProperty('vehicleType');
-      expect(item).not.toHaveProperty('vehicleNumber');
-      expect(item).not.toHaveProperty('vehicleModel');
-      expect(item).not.toHaveProperty('documents');
-      expect(item).not.toHaveProperty('fleetStats');
       expect(item.profileImageUrl).toBe('https://cdn.example.com/driver-profile-images/demo.jpg');
       expect(item.kycSummary).toMatchObject({
         totalRequired: 7,
@@ -591,6 +609,89 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.data.activated).toBe(true);
       expect(res.body.data.driver.status).toBe(DriverStatus.ACTIVE);
+    });
+
+    it('advances verificationStage through UNDER_REVIEW, DOCUMENTS_VERIFIED, and ACTIVE', async () => {
+      const driver = createDriverFixture({ status: DriverStatus.PENDING_ONBOARDING });
+      seedAllSixDocuments(driver.id, DriverDocumentStatus.PENDING_REVIEW);
+
+      // Partial review moves SUBMITTED -> UNDER_REVIEW
+      await request(app)
+        .post(`/api/v1/staff/driver-onboarding/${driver.id}/submit`)
+        .send({
+          reviews: [{ documentType: 'PCC', side: 'SINGLE', status: 'APPROVED' }],
+          autoActivate: false,
+        })
+        .expect(200);
+
+      expect((await repository.findById(driver.id))?.verificationStage).toBe('UNDER_REVIEW');
+
+      // Approving all 6 required slots with autoActivate: false moves to DOCUMENTS_VERIFIED
+      await request(app)
+        .post(`/api/v1/staff/driver-onboarding/${driver.id}/submit`)
+        .send({
+          reviews: [
+            { documentType: 'PAN', side: 'SINGLE', status: 'APPROVED' },
+            { documentType: 'AADHAAR', side: 'FRONT', status: 'APPROVED' },
+            { documentType: 'AADHAAR', side: 'BACK', status: 'APPROVED' },
+            { documentType: 'DRIVING_LICENCE', side: 'FRONT', status: 'APPROVED' },
+            { documentType: 'DRIVING_LICENCE', side: 'BACK', status: 'APPROVED' },
+          ],
+          autoActivate: false,
+        })
+        .expect(200);
+
+      expect((await repository.findById(driver.id))?.verificationStage).toBe('DOCUMENTS_VERIFIED');
+
+      // Filter onboarding directory by verificationStage
+      const filtered = await request(app)
+        .get('/api/v1/staff/driver-onboarding?verificationStage=DOCUMENTS_VERIFIED')
+        .expect(200);
+      expect(filtered.body.data.drivers).toHaveLength(1);
+      expect(filtered.body.data.drivers[0].verificationStage).toBe('DOCUMENTS_VERIFIED');
+    });
+
+    it('enforces region scoping on GET /driver-onboarding and rejects out-of-scope regionId with 403', async () => {
+      const regA = randomUUID();
+      const regB = randomUUID();
+      const dA = createDriverFixture({ regionId: regA, fullName: 'Driver A' });
+      createDriverFixture({ regionId: regB, fullName: 'Driver B' });
+
+      const authModule = createAdminDriversModule(repository);
+      const authApp = createApp({ customAdminDriversModule: authModule });
+
+      const hrRegionA = jwt.sign(
+        { sub: randomUUID(), role: 'HR', regionIds: [regA] },
+        env.JWT_ACCESS_SECRET,
+        { expiresIn: '15m' }
+      );
+      const hrNoRegions = jwt.sign(
+        { sub: randomUUID(), role: 'HR', regionIds: [] },
+        env.JWT_ACCESS_SECRET,
+        { expiresIn: '15m' }
+      );
+
+      // Scoped to regA only
+      const scopedRes = await request(authApp)
+        .get('/api/v1/staff/driver-onboarding')
+        .set('Authorization', `Bearer ${hrRegionA}`)
+        .expect(200);
+      expect(scopedRes.body.data.drivers).toHaveLength(1);
+      expect(scopedRes.body.data.drivers[0].id).toBe(dA.id);
+
+      // Requesting regB -> 403
+      await request(authApp)
+        .get(`/api/v1/staff/driver-onboarding?regionId=${regB}`)
+        .set('Authorization', `Bearer ${hrRegionA}`)
+        .expect(403);
+
+      // HR with no assigned regions -> empty list
+      const emptyRes = await request(authApp)
+        .get('/api/v1/staff/driver-onboarding')
+        .set('Authorization', `Bearer ${hrNoRegions}`)
+        .expect(200);
+      expect(emptyRes.body.data.drivers).toEqual([]);
+      expect(emptyRes.body.data.pagination.total).toBe(0);
     });
   });
 });

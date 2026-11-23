@@ -142,9 +142,11 @@ describe('Driver Availability Calendar & Staff Leave Request Routes', () => {
     } as unknown as ILeaveRequestService;
 
     const app = buildTestApp(leaveService);
-    const hrToken = signStaffToken({ userId: 'hr-1', role: 'HR', regionIds: ['reg-1'] });
-    const accountsToken = signStaffToken({ userId: 'acc-1', role: 'ACCOUNTS', regionIds: ['reg-1'] });
-    const opsToken = signStaffToken({ userId: 'ops-1', role: 'OPERATIONS_EXECUTIVE', regionIds: ['reg-1'] });
+    const reg1 = '55555555-5555-4555-8555-555555555555';
+    const hrToken = signStaffToken({ userId: 'hr-1', role: 'HR', regionIds: [reg1] });
+    const adminToken = signStaffToken({ userId: 'adm-1', role: 'ADMIN', regionIds: [reg1] });
+    const accountsToken = signStaffToken({ userId: 'acc-1', role: 'ACCOUNTS', regionIds: [reg1] });
+    const opsToken = signStaffToken({ userId: 'ops-1', role: 'OPERATIONS_EXECUTIVE', regionIds: [reg1] });
 
     // Unauthenticated -> 401
     expect((await request(app).get('/api/v1/staff/leave-requests')).status).toBe(401);
@@ -158,14 +160,25 @@ describe('Driver Availability Calendar & Staff Leave Request Routes', () => {
       ).status,
     ).toBe(403);
 
-    // OPERATIONS_EXECUTIVE can read, but cannot review -> 403 on review
+    // OPERATIONS_EXECUTIVE and HR can read (including regionId filter), but cannot review -> 403 on review
     expect(
       (
         await request(app)
-          .get('/api/v1/staff/leave-requests?status=PENDING')
+          .get(`/api/v1/staff/leave-requests?status=PENDING&regionId=${reg1}`)
           .set('Authorization', `Bearer ${opsToken}`)
       ).status,
     ).toBe(200);
+    expect(leaveService.listLeaveRequests).toHaveBeenCalledWith(
+      { userId: 'ops-1', role: 'OPERATIONS_EXECUTIVE', regionIds: [reg1] },
+      expect.objectContaining({ status: 'PENDING', regionId: reg1 }),
+    );
+    expect(
+      (
+        await request(app)
+          .get('/api/v1/staff/leave-requests?regionId=not-a-uuid')
+          .set('Authorization', `Bearer ${hrToken}`)
+      ).status,
+    ).toBe(400);
     expect(
       (
         await request(app)
@@ -174,16 +187,24 @@ describe('Driver Availability Calendar & Staff Leave Request Routes', () => {
           .send({ action: 'APPROVE' })
       ).status,
     ).toBe(403);
+    expect(
+      (
+        await request(app)
+          .patch('/api/v1/staff/leave-requests/44444444-4444-4444-8444-444444444444/review')
+          .set('Authorization', `Bearer ${hrToken}`)
+          .send({ action: 'APPROVE' })
+      ).status,
+    ).toBe(403);
 
-    // HR can review with valid payload
+    // ADMIN can review with valid payload
     const reviewRes = await request(app)
       .patch('/api/v1/staff/leave-requests/44444444-4444-4444-8444-444444444444/review')
-      .set('Authorization', `Bearer ${hrToken}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({ action: 'APPROVE', reviewReason: 'Confirmed' });
     expect(reviewRes.status).toBe(200);
     expect(reviewRes.body.data.requestStatus).toBe('APPROVED');
     expect(leaveService.reviewLeaveRequest).toHaveBeenCalledWith(
-      { userId: 'hr-1', role: 'HR', regionIds: ['reg-1'] },
+      { userId: 'adm-1', role: 'ADMIN', regionIds: [reg1] },
       '44444444-4444-4444-8444-444444444444',
       { action: 'APPROVE', reviewReason: 'Confirmed' },
     );
@@ -191,7 +212,7 @@ describe('Driver Availability Calendar & Staff Leave Request Routes', () => {
     // Invalid action rejected by Zod
     const badReview = await request(app)
       .patch('/api/v1/staff/leave-requests/44444444-4444-4444-8444-444444444444/review')
-      .set('Authorization', `Bearer ${hrToken}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({ action: 'CANCEL' });
     expect(badReview.status).toBe(400);
   });

@@ -122,6 +122,7 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
   Future<Either<Failure, Unit>> updateLocation({
     required String zone,
     String? regionId,
+    List<String> regionIds = const [],
   }) async {
     try {
       final accessToken = await _requireAccessToken();
@@ -129,6 +130,7 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
         accessToken: accessToken,
         zone: zone,
         regionId: regionId,
+        regionIds: regionIds,
       );
       return const Right(unit);
     } on UnauthorizedException catch (e) {

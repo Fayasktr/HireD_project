@@ -25,6 +25,8 @@ export interface DriverDetailsRecord {
   status: 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';
   zone: string | null;
   regionId: string | null;
+  /** Interested regions from `driver_regions` (FR-302). */
+  regionIds: string[];
   vehicleTypes: DriverVehicleCapability[];
   fuelTypes: DriverFuelCapability[];
   gearTypes: DriverGearCapability[];
@@ -56,7 +58,7 @@ export type DriverPersonalInfo = Pick<
 >;
 
 export interface DriverVehicleInfo {
-  location: Pick<DriverDetailsRecord, 'zone' | 'regionId'>;
+  location: Pick<DriverDetailsRecord, 'zone' | 'regionId' | 'regionIds'>;
   vehicle: Pick<DriverDetailsRecord, 'vehicleTypes' | 'fuelTypes' | 'gearTypes'>;
 }
 

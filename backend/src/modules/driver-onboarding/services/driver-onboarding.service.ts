@@ -272,18 +272,35 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   }
 
   private async resolveLocationDto(dto: UpdateDriverLocationDto): Promise<UpdateDriverLocationDto> {
-    if (!dto.regionId) return dto;
+    const regionIds = this.normalizeRegionIds(dto);
+    if (regionIds.length === 0) return dto;
     if (!this.regions) {
       throw new BadRequestError('Region selection is not available');
     }
-    const region = await this.regions.findById(dto.regionId);
-    if (!region || !region.isActive) {
-      throw new BadRequestError('Selected region is invalid or inactive');
+
+    const resolved = [];
+    for (const id of regionIds) {
+      const region = await this.regions.findById(id);
+      if (!region || !region.isActive) {
+        throw new BadRequestError('Selected region is invalid or inactive');
+      }
+      resolved.push(region);
     }
+
+    const primary = resolved[0];
     return {
       ...dto,
-      regionId: region.id,
-      zone: region.name,
+      regionId: primary.id,
+      regionIds: resolved.map((region) => region.id),
+      zone: primary.name,
     };
+  }
+
+  private normalizeRegionIds(dto: Pick<UpdateDriverLocationDto, 'regionId' | 'regionIds'>): string[] {
+    if (dto.regionIds && dto.regionIds.length > 0) {
+      return [...new Set(dto.regionIds)];
+    }
+    if (dto.regionId) return [dto.regionId];
+    return [];
   }
 }

@@ -5,14 +5,18 @@ class PreferredLocation {
   const PreferredLocation({
     this.zone,
     this.regionId,
+    this.regionIds = const [],
     this.pincode,
     this.locality,
   });
 
   final String? zone;
 
-  /// FK to `regions.id` when the driver selected an operating region.
+  /// Primary FK to `regions.id` (`drivers.region_id`).
   final String? regionId;
+
+  /// Interested region UUIDs from `driver_regions` (FR-302).
+  final List<String> regionIds;
 
   final String? pincode;
   final String? locality;

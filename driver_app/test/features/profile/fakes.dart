@@ -81,6 +81,7 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
   DriverVehicleCapabilities? lastUpdatedCapabilities;
   String? lastUpdatedZone;
   String? lastUpdatedRegionId;
+  List<String> lastUpdatedRegionIds = const [];
   int bankCalls = 0;
   int updateBankCalls = 0;
   BankAccountUpdate? lastBankUpdate;
@@ -132,10 +133,12 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
   Future<Either<Failure, Unit>> updateLocation({
     required String zone,
     String? regionId,
+    List<String> regionIds = const [],
   }) async {
     updateLocationCalls++;
     lastUpdatedZone = zone;
     lastUpdatedRegionId = regionId;
+    lastUpdatedRegionIds = List.unmodifiable(regionIds);
     await _wait();
     return updateLocationResult;
   }
@@ -361,6 +364,7 @@ class FakeDriverProfileRemoteDataSource
   List<String>? lastPatchedGearTypes;
   String? lastUpdatedZone;
   String? lastUpdatedRegionId;
+  List<String> lastUpdatedRegionIds = const [];
 
   @override
   Future<DriverVehicleCapabilitiesModel> getVehicleCapabilities({
@@ -397,11 +401,13 @@ class FakeDriverProfileRemoteDataSource
     required String accessToken,
     required String zone,
     String? regionId,
+    List<String> regionIds = const [],
   }) async {
     updateLocationCalls++;
     lastAccessToken = accessToken;
     lastUpdatedZone = zone;
     lastUpdatedRegionId = regionId;
+    lastUpdatedRegionIds = List.unmodifiable(regionIds);
     _throwIfNeeded();
   }
 

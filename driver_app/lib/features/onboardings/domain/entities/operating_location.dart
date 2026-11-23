@@ -5,6 +5,7 @@ class OperatingLocation {
     this.pincode = '',
     this.locality,
     this.regionId,
+    this.regionIds = const [],
   });
 
   final String zone;
@@ -13,6 +14,9 @@ class OperatingLocation {
   final String pincode;
   final String? locality;
 
-  /// UUID from `GET /regions` — sets `drivers.region_id` when provided.
+  /// Primary region UUID (`drivers.region_id`) — first of [regionIds].
   final String? regionId;
+
+  /// Interested region UUIDs (FR-302). Synced to `driver_regions`.
+  final List<String> regionIds;
 }

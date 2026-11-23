@@ -56,14 +56,14 @@ class OnboardingStrings {
   static const String vehicleCapabilitiesRequired =
       'Please select at least one option in every section before continuing.';
 
-  // Operating location (HireD office city)
+  // Operating location (HireD interested regions — FR-302)
   static const String locationTitle = 'Where do you want to drive?';
   static const String locationSubtitle =
-      'Pick the HireD office city closest to where you prefer to work. '
-      'We use it to assign nearby trips.';
-  static const String officeZoneLabel = 'Operating location';
-  static const String officeZoneHint = 'Select a city';
-  static const String selectOfficeZoneTitle = 'Select operating location';
+      'Pick the HireD office cities where you prefer to work. '
+      'Your first selection is your primary area for nearby trips.';
+  static const String officeZoneLabel = 'Interested regions';
+  static const String officeZoneHint = 'Select one or more cities';
+  static const String selectOfficeZoneTitle = 'Select interested regions';
   static const String districtLabel = 'District *';
   static const String districtHint = 'Select your district';
   static const String pincodeLabel = 'Pincode *';
@@ -73,14 +73,15 @@ class OnboardingStrings {
   static const String localityHint = 'e.g. Kakkanad';
   static const String locationWhyTitle = 'Why do we ask?';
   static const String locationWhyMessage =
-      'This is not your home address. It is the HireD office area where you '
-      'prefer to work so admins can assign nearby trips.';
+      'These are not your home address. They are the HireD office areas where '
+      'you prefer to work so admins can assign nearby trips.';
   static const String selectDistrictTitle = 'Select district';
   static const String searchDistrictHint = 'Search district';
   static const String officeZoneRequired =
-      'Please select an operating location before continuing.';
+      'Please select at least one interested region before continuing.';
   static const String officeZonesLoadFailed =
       'Could not load operating locations. Please try again.';
+  static String regionsSelectedCount(int count) => '$count regions selected';
 
   // Profile picture
   static const String profilePictureTitle = 'Add a profile photo';

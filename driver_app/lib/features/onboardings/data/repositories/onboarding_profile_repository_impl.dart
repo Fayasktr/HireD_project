@@ -170,6 +170,7 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
         pincode: location.pincode,
         locality: location.locality,
         regionId: location.regionId,
+        regionIds: location.regionIds,
       );
       await _local.setOperatingLocationSaved(value: true);
       return const Right(unit);

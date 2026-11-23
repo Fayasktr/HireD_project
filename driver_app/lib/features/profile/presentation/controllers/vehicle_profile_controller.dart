@@ -47,7 +47,7 @@ class VehicleProfileController extends ChangeNotifier {
   int _requestSerial = 0;
 
   List<HiredOfficeZone> _zones = const [];
-  HiredOfficeZone? _selectedZone;
+  List<HiredOfficeZone> _selectedZones = const [];
   final Set<VehicleType> _vehicleTypes = {};
   final Set<FuelType> _fuelTypes = {};
   final Set<GearType> _gearTypes = {};
@@ -57,7 +57,10 @@ class VehicleProfileController extends ChangeNotifier {
   ProfileLoadPhase get phase => _phase;
   String? get errorMessage => _errorMessage;
   List<HiredOfficeZone> get zones => _zones;
-  HiredOfficeZone? get selectedZone => _selectedZone;
+  List<HiredOfficeZone> get selectedZones =>
+      List.unmodifiable(_selectedZones);
+  HiredOfficeZone? get selectedZone =>
+      _selectedZones.isEmpty ? null : _selectedZones.first;
   Set<VehicleType> get vehicleTypes => Set.unmodifiable(_vehicleTypes);
   Set<FuelType> get fuelTypes => Set.unmodifiable(_fuelTypes);
   Set<GearType> get gearTypes => Set.unmodifiable(_gearTypes);
@@ -73,7 +76,7 @@ class VehicleProfileController extends ChangeNotifier {
   bool get canSave =>
       !_isSaving &&
       _phase == ProfileLoadPhase.loaded &&
-      _selectedZone != null &&
+      _selectedZones.isNotEmpty &&
       capabilities.isComplete;
 
   Future<void> load() {
@@ -134,7 +137,7 @@ class VehicleProfileController extends ChangeNotifier {
 
       _zones = zones;
       _zonesLoadFailed = zonesFailed || zones.isEmpty;
-      _selectedZone = _matchZone(zones, profile!.location);
+      _selectedZones = _matchZones(zones, profile!.location);
       _vehicleTypes
         ..clear()
         ..addAll(caps!.vehicleTypes);
@@ -161,9 +164,14 @@ class VehicleProfileController extends ChangeNotifier {
 
   Future<void> refresh() => load();
 
-  void selectZone(HiredOfficeZone zone) {
-    _selectedZone = zone;
+  void selectZones(List<HiredOfficeZone> zones) {
+    _selectedZones = List.unmodifiable(zones);
     notifyListeners();
+  }
+
+  /// Kept for single-zone call sites; replaces the full selection.
+  void selectZone(HiredOfficeZone zone) {
+    selectZones([zone]);
   }
 
   void toggleVehicleType(VehicleType type) {
@@ -197,13 +205,14 @@ class VehicleProfileController extends ChangeNotifier {
   Future<String?> save() async {
     if (!canSave) return 'Please complete all required fields before saving.';
 
-    final zone = _selectedZone!;
+    final primary = _selectedZones.first;
     _isSaving = true;
     notifyListeners();
 
     final locationResult = await _updateLocation(
-      zone: zone.name,
-      regionId: zone.id,
+      zone: primary.name,
+      regionId: primary.id,
+      regionIds: _selectedZones.map((zone) => zone.id).toList(),
     );
     final locationError = locationResult.fold((f) => f.message, (_) => null);
     if (locationError != null) {
@@ -219,23 +228,41 @@ class VehicleProfileController extends ChangeNotifier {
     return capabilitiesResult.fold((failure) => failure.message, (_) => null);
   }
 
-  HiredOfficeZone? _matchZone(
+  List<HiredOfficeZone> _matchZones(
     List<HiredOfficeZone> zones,
     PreferredLocation location,
   ) {
-    final regionId = location.regionId?.trim();
-    if (regionId != null && regionId.isNotEmpty) {
-      for (final zone in zones) {
-        if (zone.id == regionId) return zone;
-      }
+    final ids = <String>[];
+    for (final id in location.regionIds) {
+      final trimmed = id.trim();
+      if (trimmed.isEmpty || ids.contains(trimmed)) continue;
+      ids.add(trimmed);
     }
+    final primary = location.regionId?.trim();
+    if (primary != null && primary.isNotEmpty && !ids.contains(primary)) {
+      ids.insert(0, primary);
+    }
+
+    if (ids.isNotEmpty) {
+      final matched = <HiredOfficeZone>[];
+      for (final id in ids) {
+        for (final zone in zones) {
+          if (zone.id == id) {
+            matched.add(zone);
+            break;
+          }
+        }
+      }
+      if (matched.isNotEmpty) return matched;
+    }
+
     final zoneName = location.zone;
-    if (zoneName == null || zoneName.trim().isEmpty) return null;
+    if (zoneName == null || zoneName.trim().isEmpty) return const [];
     final normalized = zoneName.trim().toLowerCase();
     for (final zone in zones) {
-      if (zone.name.toLowerCase() == normalized) return zone;
+      if (zone.name.toLowerCase() == normalized) return [zone];
     }
-    return null;
+    return const [];
   }
 
   ProfileLoadPhase _mapFailure(Failure failure) {

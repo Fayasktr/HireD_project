@@ -8,6 +8,7 @@ import {
   toLocalIsoDate,
 } from '@shared/utils/operating-hours.util.js';
 import { INotificationService } from '@modules/notifications/index.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import {
   DriverCalendarData,
   EscalationSweepResult,
@@ -161,7 +162,8 @@ export class LeaveRequestService implements ILeaveRequestService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 
-    if (actor.role !== 'SUPER_ADMIN' && actor.regionIds.length === 0) {
+    const scope = resolveRegionScope(actor, query.regionId);
+    if (scope.empty) {
       return {
         items: [],
         pagination: { page, limit, total: 0, totalPages: 0 },
@@ -169,7 +171,7 @@ export class LeaveRequestService implements ILeaveRequestService {
     }
 
     const { items, total } = await this.repository.findLeaveRequests({
-      regionIds: actor.role === 'SUPER_ADMIN' ? undefined : actor.regionIds,
+      regionIds: scope.regionIds,
       status: query.status,
       forDate: query.forDate,
       driverId: query.driverId,

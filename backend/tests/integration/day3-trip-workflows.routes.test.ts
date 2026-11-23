@@ -92,7 +92,7 @@ describe('Day 3 Staff Trip & B2C Routes RBAC and Validation', () => {
     expect(lockedRes.body.error?.message ?? lockedRes.body.message).toBe(PRESTART_EDIT_LOCKED_MESSAGE);
   });
 
-  it('Back-dated endpoints require ADMIN_LEVEL and validate inputs', async () => {
+  it('Offline trip endpoints require ADMIN_LEVEL and validate inputs', async () => {
     const { app } = buildTripsApp();
     const pastIso = new Date(Date.now() - 86_400_000).toISOString();
     const payload = {
@@ -110,13 +110,13 @@ describe('Day 3 Staff Trip & B2C Routes RBAC and Validation', () => {
     };
 
     const opsForbidden = await request(app)
-      .post('/api/v1/staff/trips/backdated')
+      .post('/api/v1/staff/trips/offline')
       .set('Authorization', `Bearer ${signStaffToken('OPERATIONS_EXECUTIVE')}`)
       .send(payload);
     expect(opsForbidden.status).toBe(403);
 
     const created = await request(app)
-      .post('/api/v1/staff/trips/backdated')
+      .post('/api/v1/staff/trips/offline')
       .set('Authorization', `Bearer ${signStaffToken('ADMIN')}`)
       .send(payload);
     expect(created.status).toBe(201);
@@ -127,7 +127,7 @@ describe('Day 3 Staff Trip & B2C Routes RBAC and Validation', () => {
     expect(queue.status).toBe(200);
 
     const rejected = await request(app)
-      .post(`/api/v1/staff/trips/${TRIP_ID}/backdated-rejection`)
+      .post(`/api/v1/staff/trips/${TRIP_ID}/offline-rejection`)
       .set('Authorization', `Bearer ${signStaffToken('ADMIN')}`)
       .send({ reason: 'Missing odometer evidence' });
     expect(rejected.status).toBe(200);
@@ -136,7 +136,7 @@ describe('Day 3 Staff Trip & B2C Routes RBAC and Validation', () => {
       approveBackdatedTrip: vi.fn().mockRejectedValue(new ForbiddenError('Anti-self-approval violation')),
     }).app;
     const selfRes = await request(selfApproveApp)
-      .post(`/api/v1/staff/trips/${TRIP_ID}/backdated-approval`)
+      .post(`/api/v1/staff/trips/${TRIP_ID}/offline-approval`)
       .set('Authorization', `Bearer ${signStaffToken('ADMIN')}`);
     expect(selfRes.status).toBe(403);
   });

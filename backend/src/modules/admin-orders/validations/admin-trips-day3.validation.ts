@@ -78,7 +78,7 @@ export const createBackdatedTripSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['scheduledAt'],
-        message: 'scheduledAt must be in the past for a back-dated trip',
+        message: 'scheduledAt must be in the past for an offline trip',
       });
     }
   });

@@ -31,7 +31,7 @@ export class TripBackdatedService {
 
     const scheduledAt = dto.scheduledAt instanceof Date ? dto.scheduledAt : new Date(dto.scheduledAt);
     if (scheduledAt.getTime() >= Date.now()) {
-      throw new BadRequestError('Back-dated trip scheduledAt must be in the past');
+      throw new BadRequestError('Offline trip scheduledAt must be in the past');
     }
     if (dto.endOdometerReading <= dto.startOdometerReading) {
       throw new BadRequestError('endOdometerReading must be greater than startOdometerReading');
@@ -52,9 +52,9 @@ export class TripBackdatedService {
           reviewerIds.map((userId) =>
             this.notificationService.sendToAdmin({
               userId,
-              title: 'Back-Dated Trip Pending Review',
-              body: `Back-dated trip ${created.code} (${created.odometerDistanceKm} km) requires second-admin approval.`,
-              type: 'BACKDATED_TRIP_REVIEW_REQUIRED',
+              title: 'Offline Trip Pending Review',
+              body: `Offline trip ${created.code} (${created.odometerDistanceKm} km) requires second-admin approval.`,
+              type: 'OFFLINE_TRIP_REVIEW_REQUIRED',
               data: {
                 tripId: created.id,
                 tripCode: created.code,
@@ -64,7 +64,7 @@ export class TripBackdatedService {
           ),
         );
       } catch (err) {
-        logger.warn({ err, tripId: created.id }, 'Failed to send back-dated trip review alerts');
+        logger.warn({ err, tripId: created.id }, 'Failed to send offline trip review alerts');
       }
     }
 
@@ -99,13 +99,13 @@ export class TripBackdatedService {
       throw new NotFoundError('Trip', tripId);
     }
     if (!trip.isBackdated) {
-      throw new ConflictError('Trip is not flagged as backdated');
+      throw new ConflictError('Trip is not flagged as an offline trip');
     }
     if ('backdatedRejectedById' in trip && trip.backdatedRejectedById) {
-      throw new ConflictError('Rejected backdated trip cannot be approved');
+      throw new ConflictError('Rejected offline trip cannot be approved');
     }
     if (trip.creatorAdminId && trip.creatorAdminId === approverAdminId) {
-      throw new ForbiddenError('Anti-self-approval violation: Creator admin cannot approve their own backdated trip');
+      throw new ForbiddenError('Anti-self-approval violation: Creator admin cannot approve their own offline trip');
     }
     // idempotent repeat approval
     if (trip.backdatedApprovedById) {
@@ -134,13 +134,13 @@ export class TripBackdatedService {
       throw new NotFoundError('Trip', tripId);
     }
     if (!trip.isBackdated) {
-      throw new ConflictError('Trip is not flagged as backdated');
+      throw new ConflictError('Trip is not flagged as an offline trip');
     }
     if (trip.backdatedApprovedById) {
-      throw new ConflictError('Approved backdated trip cannot be rejected');
+      throw new ConflictError('Approved offline trip cannot be rejected');
     }
     if (trip.creatorAdminId && trip.creatorAdminId === reviewerAdminId) {
-      throw new ForbiddenError('Anti-self-review violation: Creator admin cannot reject their own backdated trip');
+      throw new ForbiddenError('Anti-self-review violation: Creator admin cannot reject their own offline trip');
     }
     // idempotent repeat rejection
     if ('backdatedRejectedById' in trip && trip.backdatedRejectedById) {

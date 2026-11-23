@@ -45,7 +45,7 @@ export function createAdminTripsRouter(
   );
 
   router.post(
-    '/backdated',
+    '/offline',
     adminOnlyAuth,
     validateBody(createBackdatedTripSchema),
     (req, res, next) => controller.createBackdatedTrip(req, res, next),
@@ -68,6 +68,14 @@ export function createAdminTripsRouter(
   );
 
   router.post(
+    '/:id/offline-approval',
+    adminOnlyAuth,
+    validateParams(tripIdParamSchema),
+    (req, res, next) => controller.approveBackdatedTrip(req, res, next),
+  );
+
+  // legacy alias for offline trip approval
+  router.post(
     '/:id/backdated-approval',
     adminOnlyAuth,
     validateParams(tripIdParamSchema),
@@ -75,7 +83,7 @@ export function createAdminTripsRouter(
   );
 
   router.post(
-    '/:id/backdated-rejection',
+    '/:id/offline-rejection',
     adminOnlyAuth,
     validateParams(tripIdParamSchema),
     validateBody(rejectBackdatedTripSchema),

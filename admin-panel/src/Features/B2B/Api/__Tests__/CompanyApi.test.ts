@@ -133,4 +133,65 @@ describe('CompanyApi Unit Tests (Enterprise B2B Client)', () => {
       expect(result.companySplitPercent).toBe(20)
     })
   })
+
+  describe('getClientPriceChart', () => {
+    it('returns parsed client price chart when backend returns 200 OK', async () => {
+      vi.spyOn(httpClient, 'get').mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: {
+            id: 'chart-101',
+            name: 'Corporate Custom Rate Chart',
+            companyId: 'comp-101',
+            isDefault: false,
+            bands: [
+              { id: 'b1', minDistanceKm: 0, maxDistanceKm: 15, ratePerKm: 28, baseFare: 200 },
+              { id: 'b2', minDistanceKm: 15, maxDistanceKm: null, ratePerKm: 22, baseFare: 200 },
+            ],
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        },
+      } as never)
+
+      const result = await companyApi.getClientPriceChart('comp-101')
+      expect(result).not.toBeNull()
+      expect(result?.id).toBe('chart-101')
+      expect(result?.bands).toHaveLength(2)
+      expect(result?.bands[0].ratePerKm).toBe(28)
+    })
+
+    it('returns null when backend returns 404 NOT_FOUND (no active price chart created yet)', async () => {
+      vi.spyOn(httpClient, 'get').mockRejectedValueOnce({
+        response: {
+          status: 404,
+          data: {
+            success: false,
+            statusCode: 404,
+            error: {
+              code: 'NOT_FOUND',
+              message: 'No active price chart found',
+            },
+          },
+        },
+      })
+
+      const result = await companyApi.getClientPriceChart()
+      expect(result).toBeNull()
+    })
+
+    it('propagates non-404 server errors', async () => {
+      vi.spyOn(httpClient, 'get').mockRejectedValueOnce({
+        response: {
+          status: 500,
+          data: {
+            success: false,
+            message: 'Database connection failure',
+          },
+        },
+      })
+
+      await expect(companyApi.getClientPriceChart()).rejects.toThrow()
+    })
+  })
 })

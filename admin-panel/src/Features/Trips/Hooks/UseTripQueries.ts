@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { tripsApi } from '../Api/TripsApi'
 import { useActiveRegions } from '@/Hooks/UseActiveRegions'
+import { useRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import type { TripStatus, CreateTripInput } from '../Types'
 
 export const TRIP_QUERY_KEYS = {
@@ -12,6 +13,7 @@ export const TRIP_QUERY_KEYS = {
     status?: TripStatus
     page?: number
     limit?: number
+    regionId?: string
     region?: string
     regions?: string
   }) => [...TRIP_QUERY_KEYS.lists(), params] as const,
@@ -24,15 +26,44 @@ export function useTripsList(params?: {
   status?: TripStatus
   page?: number
   limit?: number
+  regionId?: string
   region?: string
   regions?: string
 }) {
-  const { regionQueryParam } = useActiveRegions()
+  const { activeRegions, availableRegions } = useActiveRegions()
+  const { data: regionsData } = useRegionsQuery({ isActive: true, limit: 100 })
 
-  const effectiveParams = useMemo(() => ({
-    ...params,
-    regions: params?.regions || (regionQueryParam ? regionQueryParam : undefined),
-  }), [params, regionQueryParam])
+  const effectiveRegionId = useMemo(() => {
+    if (params?.regionId) return params.regionId
+    // If exactly one region is selected and it is not the full set of available regions, map to regionId
+    if (activeRegions.length === 1 && activeRegions.length < availableRegions.length) {
+      const singleName = activeRegions[0].toLowerCase()
+      const found = regionsData?.items?.find(
+        (r) => r.name.toLowerCase() === singleName || r.id === activeRegions[0]
+      )
+      if (found) return found.id
+    }
+    return undefined
+  }, [params?.regionId, activeRegions, availableRegions, regionsData?.items])
+
+  const effectiveParams = useMemo(() => {
+    const p: {
+      search?: string
+      status?: TripStatus
+      page?: number
+      limit?: number
+      regionId?: string
+    } = {
+      search: params?.search,
+      status: params?.status,
+      page: params?.page,
+      limit: params?.limit,
+    }
+    if (effectiveRegionId) {
+      p.regionId = effectiveRegionId
+    }
+    return p
+  }, [params?.search, params?.status, params?.page, params?.limit, effectiveRegionId])
 
   return useQuery({
     queryKey: TRIP_QUERY_KEYS.list(effectiveParams),

@@ -33,6 +33,9 @@ function createMockPrismaTx(record: any, overrides: Record<string, any> = {}) {
     driver: {
       update: vi.fn().mockResolvedValue({}),
     },
+    driverSalaryAccrual: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
     trip: {
       findUnique: vi.fn().mockResolvedValue({
         id: record.targetId,
@@ -214,6 +217,13 @@ describe('Phase 2 Workstream 1 & 7: Approval Side-Effects & Price Chart Versioni
         monthlySalary: new Prisma.Decimal(22000),
         salaryPayoutPercent: new Prisma.Decimal(30),
       },
+    });
+    expect(tx2.driverSalaryAccrual.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        driverId,
+        status: { not: 'PAID' },
+      }),
+      data: { amount: new Prisma.Decimal(22000) },
     });
   });
 

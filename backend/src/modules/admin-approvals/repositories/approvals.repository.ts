@@ -186,6 +186,18 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
           where: { id: record.targetId },
           data: updateData,
         });
+        if (payload.monthlySalary !== undefined && payload.monthlySalary !== null) {
+          const parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'Asia/Kolkata',
+            year: 'numeric',
+            month: '2-digit',
+          }).formatToParts(now);
+          const month = `${parts.find((p) => p.type === 'year')?.value}-${parts.find((p) => p.type === 'month')?.value}`;
+          await tx.driverSalaryAccrual.updateMany({
+            where: { driverId: record.targetId, month, status: { not: 'PAID' } },
+            data: { amount: new Prisma.Decimal(Number(payload.monthlySalary)) },
+          });
+        }
       }
       return;
     }

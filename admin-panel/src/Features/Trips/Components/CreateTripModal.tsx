@@ -65,6 +65,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const [tripAmount, setTripAmount] = useState<number | ''>('')
   const [driverSplitPercent, setDriverSplitPercent] = useState<number | ''>('')
   const [selectedDriverId, setSelectedDriverId] = useState<string>('')
+  const [outsourcedAmount, setOutsourcedAmount] = useState<number | ''>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
@@ -195,6 +196,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         tripAmount: Number(tripAmount),
         driverSplitPercent: Number(driverSplitPercent),
         driverId: selectedDriverId || undefined,
+        outsourcedAmount: outsourcedAmount !== '' ? Number(outsourcedAmount) : undefined,
       })
 
       toast.success('Trip created and dispatched successfully')
@@ -495,6 +497,36 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                   No drivers currently available for {derivedVehicleType} at this scheduled slot.
                 </span>
               )}
+
+              {/* Outsourced Share configuration if outsourced driver selected */}
+              {(() => {
+                const selDriver = eligibleDrivers.find((d) => d.id === selectedDriverId)
+                if (selDriver?.driverType !== 'OUTSOURCED') return null
+
+                return (
+                  <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg space-y-1">
+                    <label className="text-[11px] font-semibold text-amber-900 block">
+                      Outsourced Agreed Share (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      step={10}
+                      value={outsourcedAmount}
+                      onChange={(e) =>
+                        setOutsourcedAmount(e.target.value === '' ? '' : Number(e.target.value))
+                      }
+                      placeholder="e.g. 800"
+                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg text-gray-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    />
+                    {Number(outsourcedAmount) > 1000 && (
+                      <span className="text-[10px] text-amber-800 font-medium block">
+                        Amounts above ₹1,000 will be held for Lead/Head review.
+                      </span>
+                    )}
+                  </div>
+                )
+              })()}
             </div>
           </div>
         </div>

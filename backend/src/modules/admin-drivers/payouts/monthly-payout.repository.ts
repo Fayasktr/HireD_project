@@ -6,15 +6,43 @@ import { monthRange } from './monthly-payout.validation.js';
 export class MonthlyPayoutRepository {
     constructor(private readonly db: PrismaClient) { }
     private async read(tx: Prisma.TransactionClient, driverId: string, month: string) {
-        const driver = await tx.driver.findUnique({ where: { id: driverId }, select: { id: true, user: { select: { fullName: true } } } });
+        const driver = await tx.driver.findUnique({
+            where: { id: driverId },
+            select: {
+                id: true,
+                driverType: true,
+                monthlySalary: true,
+                salaryPayoutPercent: true,
+                user: { select: { fullName: true } },
+            },
+        });
         if (!driver)
             throw new NotFoundError('Driver', driverId);
         const { start, end } = monthRange(month);
-        const trips = await tx.trip.findMany({ where: { driverId, status: 'CLOSED', OR: [{ isBackdated: false }, { isBackdated: true, backdatedApprovedById: { not: null } }], closure: { outcome: 'COMPLETED' }, execution: { completedAt: { gte: start, lt: end } } }, include: { execution: true, commercial: true, expenses: true }, orderBy: { execution: { completedAt: 'asc' } } });
+        const trips = await tx.trip.findMany({
+            where: {
+                driverId,
+                status: 'CLOSED',
+                OR: [{ isBackdated: false }, { isBackdated: true, backdatedApprovedById: { not: null } }],
+                closure: { outcome: 'COMPLETED' },
+                execution: { completedAt: { gte: start, lt: end } },
+            },
+            include: {
+                execution: true,
+                commercial: true,
+                expenses: true,
+                odometerVerification: true,
+                payoutSnapshot: true,
+            },
+            orderBy: { execution: { completedAt: 'asc' } },
+        });
         const state = await tx.driverMonthlyPayout.findUnique({ where: { driverId_month: { driverId, month } } });
+        const salaryAccrual = (tx as any).driverSalaryAccrual?.findUnique
+            ? await tx.driverSalaryAccrual.findUnique({ where: { driverId_month: { driverId, month } } })
+            : null;
         const movement = await tx.financialTransaction.groupBy({ by: ['type'], where: { partyType: 'DRIVER', partyId: driverId }, _sum: { amount: true } });
         const wallet = movement.reduce((sum, row) => row.type === 'CREDIT' ? sum.plus(row._sum.amount ?? 0) : sum.minus(row._sum.amount ?? 0), new Prisma.Decimal(0));
-        return { driver, trips, state, wallet };
+        return { driver, trips, state, wallet, salaryAccrual };
     }
     async detail(driverId: string, month: string) { return this.db.$transaction(tx => this.read(tx, driverId, month), { isolationLevel: 'RepeatableRead' }); }
     async driverIds(search?: string) {

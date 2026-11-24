@@ -12,6 +12,7 @@ export interface ClientPriceChartBandDto {
 export interface UpsertClientPriceChartDto {
   name: string;
   isDefault?: boolean;
+  effectiveFrom?: string | Date;
   bands: ClientPriceChartBandDto[];
 }
 
@@ -24,6 +25,7 @@ export interface DriverPayoutChartBandDto {
 
 export interface UpsertDriverPayoutChartDto {
   name: string;
+  effectiveFrom?: string | Date;
   bands: DriverPayoutChartBandDto[];
 }
 
@@ -34,6 +36,15 @@ export interface UpdateCreditLimitDto {
 export interface ProposeOutsourcedShareDto {
   tripId: string;
   outsourcedAmount: number;
+  notes?: string;
+}
+
+export interface StaffEvidenceDto {
+  startOdometerReading: number;
+  endOdometerReading: number;
+  startOdometerPhotoKey?: string;
+  endOdometerPhotoKey?: string;
+  vehiclePhotos?: string[];
   notes?: string;
 }
 

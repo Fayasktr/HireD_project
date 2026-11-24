@@ -5,6 +5,7 @@ import {
   resolveVehicleChangeParentHold,
   shouldCreditVehicleChangeParentWallet,
 } from '../services/vehicle-change-payout.policy.js';
+import { convertReservedToUsedCredit } from '@shared/credit/revolving-credit.helper.js';
 import { BadRequestError, ConflictError } from '@shared/errors/app.error.js';
 import {
   B2cTripType, CreateDriverConcernDto, CustomChecklistConfigItem, CustomChecklistItemDto,
@@ -372,6 +373,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           expenses: { select: { id: true }, take: 1 },
           order: {
             select: {
+              companyId: true,
               fare: { select: { amount: true } },
               company: { select: { driverSplitPercent: true, companySplitPercent: true } },
             },
@@ -504,6 +506,11 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       }
       if (!input.skipOrderCompletion && trip.orderId) {
         await tx.order.update({ where: { id: trip.orderId }, data: { status: 'COMPLETED' } });
+        if (trip.order?.companyId && (tx as any).companyCreditLimit?.findUnique) {
+          const reservedAmt = trip.order.fare?.amount ?? commercial?.tripAmount ?? new Prisma.Decimal(0);
+          const finalAmt = commercial?.tripAmount ?? trip.order.fare?.amount ?? new Prisma.Decimal(0);
+          await convertReservedToUsedCredit(tx, trip.order.companyId, reservedAmt, finalAmt);
+        }
       }
       return toTripRecord(closedTrip);
     });
@@ -604,6 +611,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           execution: { select: { startedAt: true } },
           order: {
             select: {
+              companyId: true,
               fare: { select: { amount: true } },
               company: { select: { driverSplitPercent: true, companySplitPercent: true } },
             },
@@ -765,6 +773,11 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       }
       if (parent.orderId) {
         await tx.order.update({ where: { id: parent.orderId }, data: { status: 'COMPLETED' } });
+        if (parent.order?.companyId && (tx as any).companyCreditLimit?.findUnique) {
+          const reservedAmt = parent.order.fare?.amount ?? snapshotResult.tripAmount ?? new Prisma.Decimal(0);
+          const finalAmt = snapshotResult.tripAmount ?? parent.order.fare?.amount ?? new Prisma.Decimal(0);
+          await convertReservedToUsedCredit(tx, parent.order.companyId, reservedAmt, finalAmt);
+        }
       }
 
       const settled = await tx.trip.findFirst({

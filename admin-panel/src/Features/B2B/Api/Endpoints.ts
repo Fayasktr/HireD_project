@@ -11,3 +11,15 @@ export const COMPANY_ENDPOINTS = {
   COMMISSION_CONFIG: (id: string) => `${API_PREFIX}/staff/companies/${id}/commission-config`,
   COMMISSION_UPDATE: (id: string) => `${API_PREFIX}/staff/companies/${id}/commission-config/update`,
 } as const
+
+export const PRICE_CHART_ENDPOINTS = {
+  CLIENT_PRICE_CHART: (companyId?: string) =>
+    companyId
+      ? `${API_PREFIX}/staff/price-charts/client?companyId=${encodeURIComponent(companyId)}`
+      : `${API_PREFIX}/staff/price-charts/client`,
+  UPSERT_GLOBAL_CLIENT_PRICE_CHART: `${API_PREFIX}/staff/price-charts/client`,
+  UPSERT_COMPANY_CLIENT_PRICE_CHART: (companyId: string) =>
+    `${API_PREFIX}/staff/price-charts/client/${companyId}`,
+  COMPANY_CREDIT: (companyId: string) => `${API_PREFIX}/staff/price-charts/credit/${companyId}`,
+} as const
+

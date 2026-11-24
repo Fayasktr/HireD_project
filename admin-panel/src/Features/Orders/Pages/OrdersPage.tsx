@@ -24,6 +24,8 @@ function formatStatusBadge(status?: string): string {
   switch (status) {
     case 'RECEIVED':
       return 'New'
+    case 'HELD_FOR_CREDIT_APPROVAL':
+      return 'Credit Held'
     case 'ACCEPTED':
       return 'Confirmed'
     case 'ASSIGNED':

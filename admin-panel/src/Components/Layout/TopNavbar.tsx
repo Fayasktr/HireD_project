@@ -12,6 +12,7 @@ import type { AuthAdmin } from '@/Features/Auth/Types'
 import { ROLE_PROFILES_METADATA, normalizeRole } from '@/Features/Auth/Utils/Permissions'
 import { PendingApprovalsQueue } from '@/Features/Approvals/Components/PendingApprovalsQueue'
 import { NotificationDropdown } from '@/Features/Notifications/Components/NotificationDropdown'
+import { usePendingApprovalsCount } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
 
 interface TopNavbarProps {
   admin?: AuthAdmin | null
@@ -33,6 +34,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const location = useLocation()
   const [isAccountOpen, setIsAccountOpen] = useState(false)
   const [isApprovalsOpen, setIsApprovalsOpen] = useState(false)
+  const { count: pendingCount } = usePendingApprovalsCount()
 
   const accountRef = useRef<HTMLDivElement>(null)
 
@@ -133,9 +135,11 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           className="p-2 rounded-xl border border-border text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors relative cursor-pointer"
         >
           <ShieldCheck className="w-4 h-4 text-primary" />
-          <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-primary text-white text-[9px] font-bold">
-            3
-          </span>
+          {pendingCount > 0 && (
+            <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-primary text-white text-[9px] font-bold">
+              {pendingCount > 99 ? '99+' : pendingCount}
+            </span>
+          )}
         </button>
 
         {/* Notifications Dropdown */}

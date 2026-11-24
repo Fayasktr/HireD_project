@@ -142,4 +142,54 @@ describe('PrismaAdminManagementRepository', () => {
       })
     ).rejects.toBeInstanceOf(DuplicateError);
   });
+
+  it('records admin status audit via Prisma model in updateStatus', async () => {
+    const adminId = '31e91ee3-ca9e-4e78-8b7f-471fb088e701';
+    const actorId = '62593f69-54a0-46fb-9be6-db83fb560be8';
+    const tx = {
+      user: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ status: PrismaUserStatus.DEACTIVATED }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      adminStatusAudit: {
+        create: vi.fn().mockResolvedValue({}),
+      },
+      refreshToken: {
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+      admin: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue(
+          makeRawAdmin({
+            userId: adminId,
+            user: { ...makeRawAdmin().user, id: adminId, status: PrismaUserStatus.ACTIVE },
+          })
+        ),
+      },
+    };
+    const repository = new PrismaAdminManagementRepository({
+      $transaction: (fn: (client: typeof tx) => unknown) => fn(tx),
+    } as any);
+
+    const updated = await repository.updateStatus({
+      adminId,
+      changedByAdminId: actorId,
+      status: UserStatus.ACTIVE,
+    });
+
+    expect(tx.user.update).toHaveBeenCalledWith({
+      where: { id: adminId },
+      data: { status: PrismaUserStatus.ACTIVE },
+    });
+    expect(tx.adminStatusAudit.create).toHaveBeenCalledWith({
+      data: {
+        adminId,
+        changedByAdminId: actorId,
+        previousStatus: PrismaUserStatus.DEACTIVATED,
+        newStatus: PrismaUserStatus.ACTIVE,
+        deactivationReason: null,
+      },
+    });
+    expect(tx.refreshToken.updateMany).not.toHaveBeenCalled();
+    expect(updated.status).toBe(UserStatus.ACTIVE);
+  });
 });

@@ -530,6 +530,91 @@ let inMemoryAdminNotifications: NotificationItem[] = JSON.parse(JSON.stringify(R
 let inMemoryOdometer: MockOdometerRecord[] = JSON.parse(JSON.stringify(INITIAL_ODOMETER_VERIFICATIONS))
 let currentActiveAdmin: MockAdminRecord | null = null
 
+interface MockPriceChartBand {
+  id?: string
+  minDistanceKm: number
+  maxDistanceKm: number | null
+  ratePerKm: number
+  baseFare: number
+}
+
+interface MockClientPriceChart {
+  id: string
+  name: string
+  companyId: string | null
+  isDefault: boolean
+  bands: MockPriceChartBand[]
+  createdAt?: string
+  updatedAt?: string
+}
+
+interface MockCompanyCreditRecord {
+  companyId: string
+  creditLimit: number
+  usedCredit: number
+  reservedCredit: number
+  availableCredit: number
+  isCreditExceeded: boolean
+  updatedAt?: string
+}
+
+const INITIAL_GLOBAL_CLIENT_PRICE_CHART: MockClientPriceChart = {
+  id: 'chart-global-001',
+  name: 'Global Standard Per-Km Chart',
+  companyId: null,
+  isDefault: true,
+  bands: [
+    { id: 'band-g1', minDistanceKm: 0, maxDistanceKm: 10, ratePerKm: 25, baseFare: 250 },
+    { id: 'band-g2', minDistanceKm: 10, maxDistanceKm: null, ratePerKm: 20, baseFare: 250 },
+  ],
+}
+
+const INITIAL_COMPANY_PRICE_CHARTS: Record<string, MockClientPriceChart> = {
+  'cmp_001': {
+    id: 'chart-cmp-001',
+    name: 'Metro Retail Custom Rate Chart',
+    companyId: 'cmp_001',
+    isDefault: false,
+    bands: [
+      { id: 'band-c1', minDistanceKm: 0, maxDistanceKm: 15, ratePerKm: 22, baseFare: 300 },
+      { id: 'band-c2', minDistanceKm: 15, maxDistanceKm: null, ratePerKm: 18, baseFare: 300 },
+    ],
+  },
+  'comp_001': {
+    id: 'chart-comp-001',
+    name: 'Metro Retail Custom Rate Chart',
+    companyId: 'comp_001',
+    isDefault: false,
+    bands: [
+      { id: 'band-c1', minDistanceKm: 0, maxDistanceKm: 15, ratePerKm: 22, baseFare: 300 },
+      { id: 'band-c2', minDistanceKm: 15, maxDistanceKm: null, ratePerKm: 18, baseFare: 300 },
+    ],
+  },
+}
+
+const INITIAL_COMPANY_CREDIT_LIMITS: Record<string, MockCompanyCreditRecord> = {
+  'cmp_001': {
+    companyId: 'cmp_001',
+    creditLimit: 100000,
+    usedCredit: 45000,
+    reservedCredit: 15000,
+    availableCredit: 40000,
+    isCreditExceeded: false,
+  },
+  'comp_001': {
+    companyId: 'comp_001',
+    creditLimit: 100000,
+    usedCredit: 45000,
+    reservedCredit: 15000,
+    availableCredit: 40000,
+    isCreditExceeded: false,
+  },
+}
+
+let inMemoryGlobalClientPriceChart: MockClientPriceChart = JSON.parse(JSON.stringify(INITIAL_GLOBAL_CLIENT_PRICE_CHART))
+let inMemoryCompanyClientPriceCharts: Record<string, MockClientPriceChart> = JSON.parse(JSON.stringify(INITIAL_COMPANY_PRICE_CHARTS))
+let inMemoryCompanyCreditLimits: Record<string, MockCompanyCreditRecord> = JSON.parse(JSON.stringify(INITIAL_COMPANY_CREDIT_LIMITS))
+
 export function resetTestDatabase(): void {
   inMemoryAdmins = JSON.parse(JSON.stringify(INITIAL_ADMINS))
   inMemoryCompanies = JSON.parse(JSON.stringify(INITIAL_COMPANIES))
@@ -546,6 +631,9 @@ export function resetTestDatabase(): void {
   inMemoryConcerns = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
   inMemoryAdminNotifications = JSON.parse(JSON.stringify(REFERENCE_ADMIN_NOTIFICATIONS))
   inMemoryOdometer = JSON.parse(JSON.stringify(INITIAL_ODOMETER_VERIFICATIONS))
+  inMemoryGlobalClientPriceChart = JSON.parse(JSON.stringify(INITIAL_GLOBAL_CLIENT_PRICE_CHART))
+  inMemoryCompanyClientPriceCharts = JSON.parse(JSON.stringify(INITIAL_COMPANY_PRICE_CHARTS))
+  inMemoryCompanyCreditLimits = JSON.parse(JSON.stringify(INITIAL_COMPANY_CREDIT_LIMITS))
   currentActiveAdmin = null
 }
 
@@ -3230,6 +3318,226 @@ export const handlers = [
       data: updated,
     })
   }),
+
+  // --- CLIENT PRICE CHARTS & REVOLVING CREDIT (Workstream 3: FR-1001 to FR-1010) ---
+  http.get('/api/v1/staff/price-charts/client', ({ request }) => {
+    const url = new URL(request.url)
+    const companyId = url.searchParams.get('companyId')
+
+    if (companyId && inMemoryCompanyClientPriceCharts[companyId]) {
+      return HttpResponse.json({
+        success: true,
+        data: inMemoryCompanyClientPriceCharts[companyId],
+      })
+    }
+
+    return HttpResponse.json({
+      success: true,
+      data: inMemoryGlobalClientPriceChart,
+    })
+  }),
+
+  http.post('/api/v1/staff/price-charts/client', async ({ request }) => {
+    const body = (await request.json()) as { name?: string; bands?: MockPriceChartBand[] }
+    const role = currentActiveAdmin?.role || 'ADMIN'
+    const isMakerCheckerRequired = ['HR', 'ACCOUNTS', 'LEAD_HEAD', 'OPERATIONS_EXECUTIVE'].includes(role)
+
+    if (isMakerCheckerRequired) {
+      const approvalId = `appr-chart-${Date.now()}`
+      inMemoryApprovals.unshift({
+        id: approvalId,
+        requestType: 'CLIENT_PRICE_CHART',
+        targetType: 'PRICE_CHART',
+        targetId: inMemoryGlobalClientPriceChart.id,
+        requestedById: currentActiveAdmin?.id || 'admin-user',
+        reviewedById: null,
+        status: 'PENDING',
+        payloadJson: {
+          name: body.name || inMemoryGlobalClientPriceChart.name,
+          bands: body.bands || inMemoryGlobalClientPriceChart.bands,
+        },
+        rejectionReason: null,
+        reviewedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      })
+
+      return HttpResponse.json({
+        success: true,
+        data: {
+          isPendingApproval: true,
+          approvalRequestId: approvalId,
+          message: 'Price chart changes submitted for Admin approval.',
+          chart: inMemoryGlobalClientPriceChart,
+        },
+      })
+    }
+
+    inMemoryGlobalClientPriceChart = {
+      ...inMemoryGlobalClientPriceChart,
+      name: body.name || inMemoryGlobalClientPriceChart.name,
+      bands: body.bands || inMemoryGlobalClientPriceChart.bands,
+    }
+
+    return HttpResponse.json({
+      success: true,
+      data: {
+        isPendingApproval: false,
+        message: 'Global client price chart updated successfully.',
+        chart: inMemoryGlobalClientPriceChart,
+      },
+    })
+  }),
+
+  http.put('/api/v1/staff/price-charts/client/:id', async ({ params, request }) => {
+    const companyId = String(params.id)
+    const body = (await request.json()) as { name?: string; bands?: MockPriceChartBand[] }
+    const role = currentActiveAdmin?.role || 'ADMIN'
+    const isMakerCheckerRequired = ['HR', 'ACCOUNTS', 'LEAD_HEAD', 'OPERATIONS_EXECUTIVE'].includes(role)
+
+    if (isMakerCheckerRequired) {
+      const approvalId = `appr-chart-${companyId}-${Date.now()}`
+      inMemoryApprovals.unshift({
+        id: approvalId,
+        requestType: 'CLIENT_PRICE_CHART',
+        targetType: 'PRICE_CHART',
+        targetId: companyId,
+        requestedById: currentActiveAdmin?.id || 'admin-user',
+        reviewedById: null,
+        status: 'PENDING',
+        payloadJson: {
+          companyId,
+          name: body.name || `${companyId} Custom Price Chart`,
+          bands: body.bands || [],
+        },
+        rejectionReason: null,
+        reviewedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      })
+
+      return HttpResponse.json({
+        success: true,
+        data: {
+          isPendingApproval: true,
+          approvalRequestId: approvalId,
+          message: 'Company price chart changes submitted for Admin approval.',
+          chart: inMemoryCompanyClientPriceCharts[companyId] || inMemoryGlobalClientPriceChart,
+        },
+      })
+    }
+
+    const updatedChart = {
+      id: inMemoryCompanyClientPriceCharts[companyId]?.id || `chart-${companyId}`,
+      companyId,
+      isDefault: false,
+      name: body.name || `${companyId} Custom Price Chart`,
+      bands: body.bands || [],
+    }
+
+    inMemoryCompanyClientPriceCharts[companyId] = updatedChart
+
+    return HttpResponse.json({
+      success: true,
+      data: {
+        isPendingApproval: false,
+        message: 'Company price chart updated successfully.',
+        chart: updatedChart,
+      },
+    })
+  }),
+
+  http.get('/api/v1/staff/price-charts/credit/:id', ({ params }) => {
+    const companyId = String(params.id)
+    if (!inMemoryCompanyCreditLimits[companyId]) {
+      inMemoryCompanyCreditLimits[companyId] = {
+        companyId,
+        creditLimit: 50000,
+        usedCredit: 0,
+        reservedCredit: 0,
+        availableCredit: 50000,
+        isCreditExceeded: false,
+      }
+    }
+
+    return HttpResponse.json({
+      success: true,
+      data: inMemoryCompanyCreditLimits[companyId],
+    })
+  }),
+
+  http.put('/api/v1/staff/price-charts/credit/:id', async ({ params, request }) => {
+    const companyId = String(params.id)
+    const body = (await request.json()) as { creditLimit?: number }
+    const creditLimit = Number(body.creditLimit ?? 0)
+    const role = currentActiveAdmin?.role || 'ADMIN'
+    const isMakerCheckerRequired = ['HR', 'ACCOUNTS', 'LEAD_HEAD', 'OPERATIONS_EXECUTIVE'].includes(role)
+
+    const existing = inMemoryCompanyCreditLimits[companyId] || {
+      companyId,
+      creditLimit: 50000,
+      usedCredit: 0,
+      reservedCredit: 0,
+      availableCredit: 50000,
+      isCreditExceeded: false,
+    }
+
+    if (isMakerCheckerRequired) {
+      const approvalId = `appr-credit-${companyId}-${Date.now()}`
+      inMemoryApprovals.unshift({
+        id: approvalId,
+        requestType: 'COMPANY_CREDIT_LIMIT',
+        targetType: 'COMPANY',
+        targetId: companyId,
+        requestedById: currentActiveAdmin?.id || 'admin-user',
+        reviewedById: null,
+        status: 'PENDING',
+        payloadJson: {
+          companyId,
+          previousCreditLimit: existing.creditLimit,
+          newCreditLimit: creditLimit,
+        },
+        rejectionReason: null,
+        reviewedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      })
+
+      return HttpResponse.json({
+        success: true,
+        data: {
+          isPendingApproval: true,
+          approvalRequestId: approvalId,
+          message: 'Credit limit change submitted for Admin approval.',
+          record: existing,
+        },
+      })
+    }
+
+    const used = Number(existing.usedCredit ?? 0)
+    const reserved = Number(existing.reservedCredit ?? 0)
+    const available = Math.max(0, creditLimit - (used + reserved))
+    const isCreditExceeded = (used + reserved) > creditLimit
+
+    const updated = {
+      ...existing,
+      creditLimit,
+      availableCredit: available,
+      isCreditExceeded,
+    }
+
+    inMemoryCompanyCreditLimits[companyId] = updated
+
+    return HttpResponse.json({
+      success: true,
+      data: {
+        isPendingApproval: false,
+        message: 'Company credit limit updated successfully.',
+        record: updated,
+      },
+    })
+  }),
+
   // --- STATEMENTS & INVOICES DESK ---
   http.get('/api/v1/staff/statements', ({ request }) => {
     const url = new URL(request.url)

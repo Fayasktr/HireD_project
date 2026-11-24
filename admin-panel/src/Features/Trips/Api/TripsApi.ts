@@ -100,7 +100,7 @@ export const tripsApi = {
         }
         if (params?.page) queryParams.page = params.page
         if (params?.search) queryParams.search = params.search
-        if (params?.status && params.status !== 'ALL') queryParams.status = params.status
+        if (params?.status) queryParams.status = params.status
         if (params?.regionId) queryParams.regionId = params.regionId
 
         const res = await httpClient.get(TRIP_ENDPOINTS.TRIPS, { params: queryParams })

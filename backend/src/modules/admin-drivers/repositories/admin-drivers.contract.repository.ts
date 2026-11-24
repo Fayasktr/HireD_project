@@ -13,6 +13,18 @@ function formatDecimal(value: unknown): string | null {
   return Number.isFinite(num) ? num.toFixed(2) : String(value);
 }
 
+// get current IST YYYY-MM key
+function currentIstMonth(date: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(date);
+  const year = parts.find((p) => p.type === 'year')?.value;
+  const month = parts.find((p) => p.type === 'month')?.value;
+  return `${year}-${month}`;
+}
+
 // driver contract and multi-region persistence helpers
 export class AdminDriversContractRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -91,6 +103,21 @@ export class AdminDriversContractRepository {
         },
       },
     });
+
+    // sync current month unpaid salary accrual
+    const month = currentIstMonth();
+    if (this.db.driverSalaryAccrual) {
+      if (input.driverType === DriverType.SALARIED && input.monthlySalary !== null) {
+        await this.db.driverSalaryAccrual.updateMany({
+          where: { driverId, month, status: { not: 'PAID' } },
+          data: { amount: input.monthlySalary },
+        });
+      } else if (input.driverType !== DriverType.SALARIED) {
+        await this.db.driverSalaryAccrual.deleteMany({
+          where: { driverId, month, status: { not: 'PAID' } },
+        });
+      }
+    }
 
     const assignedRegions: string[] = (updated.assignedRegions || []).map(
       (r: { regionId: string }) => r.regionId

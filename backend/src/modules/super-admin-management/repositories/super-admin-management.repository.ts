@@ -253,17 +253,15 @@ export class PrismaAdminManagementRepository implements IAdminManagementReposito
         where: { id: input.adminId },
         data: { status: input.status as PrismaUserStatus },
       });
-      await tx.$executeRaw(Prisma.sql`
-        INSERT INTO "admin_status_audits" (
-          "admin_id", "changed_by_admin_id", "previous_status", "new_status", "deactivation_reason"
-        ) VALUES (
-          ${input.adminId}::uuid,
-          ${input.changedByAdminId}::uuid,
-          ${existing.status}::"UserStatus",
-          ${input.status}::"UserStatus",
-          ${input.deactivationReason ?? null}
-        )
-      `);
+      await tx.adminStatusAudit.create({
+        data: {
+          adminId: input.adminId,
+          changedByAdminId: input.changedByAdminId,
+          previousStatus: existing.status,
+          newStatus: input.status as PrismaUserStatus,
+          deactivationReason: input.deactivationReason ?? null,
+        },
+      });
       if (input.status === UserStatus.DEACTIVATED) {
         await tx.refreshToken.updateMany({
           where: { userId: input.adminId, isRevoked: false },

@@ -49,10 +49,6 @@ class OnboardingStrings {
       'As shown on your registration certificate.';
   static const String vehicleModelLabel = 'Vehicle model';
   static const String vehicleModelHint = 'Toyota Innova Crysta';
-  static const String vehicleWhyTitle = 'Why do we need this?';
-  static const String vehicleWhyMessage =
-      'HireD owns the fleet. Knowing what you can drive lets admins assign '
-      'the right trips to you.';
   static const String vehicleCapabilitiesRequired =
       'Please select at least one option in every section before continuing.';
 
@@ -71,10 +67,6 @@ class OnboardingStrings {
   static const String pincodeHelper = '6 digits';
   static const String localityLabel = 'Area / locality (optional)';
   static const String localityHint = 'e.g. Kakkanad';
-  static const String locationWhyTitle = 'Why do we ask?';
-  static const String locationWhyMessage =
-      'These are not your home address. They are the HireD office areas where '
-      'you prefer to work so admins can assign nearby trips.';
   static const String selectDistrictTitle = 'Select district';
   static const String searchDistrictHint = 'Search district';
   static const String officeZoneRequired =

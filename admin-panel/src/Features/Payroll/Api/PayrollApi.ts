@@ -18,6 +18,9 @@ import type {
   MonthlyDriverPayoutDetail,
   SettleMonthlyPayoutPayload,
   HoldMonthlyPayoutPayload,
+  DriverPayoutChart,
+  UpdateDriverPayoutChartPayload,
+  UpdateDriverPayoutChartResult,
 } from '../Types'
 
 export const payrollApi = {
@@ -43,6 +46,40 @@ export const payrollApi = {
     try {
       const res = await httpClient.put(PAYROLL_ENDPOINTS.SETTINGS, payload)
       return res.data?.data || res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async getDriverPayoutChart(): Promise<DriverPayoutChart> {
+    try {
+      const res = await httpClient.get(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART)
+      const data = res.data?.data || res.data
+      return data
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async updateDriverPayoutChart(
+    payload: UpdateDriverPayoutChartPayload
+  ): Promise<UpdateDriverPayoutChartResult> {
+    try {
+      const res = await httpClient
+        .put(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART, payload)
+        .catch(async (err) => {
+          // If PUT is not supported or returns 404/405, fallback to POST as specified in PRD
+          if (err?.response?.status === 404 || err?.response?.status === 405) {
+            return httpClient.post(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART, payload)
+          }
+          throw err
+        })
+      const data = res.data?.data || res.data
+      return {
+        chart: data?.chart || (data?.bands ? data : undefined),
+        isPendingApproval: Boolean(res.data?.isPendingApproval || data?.isPendingApproval),
+        message: res.data?.message || data?.message,
+      }
     } catch (err) {
       throw toApiError(err)
     }

@@ -20,6 +20,7 @@ import type {
 } from '@/Features/Profile/Types'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
 import { APPROVALS_ENDPOINTS } from '@/Features/Approvals/Api/ApprovalsEndpoints'
+import { PAYROLL_ENDPOINTS } from '@/Features/Payroll/Api/Endpoints'
 import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
 import { NOTIFICATION_ENDPOINTS } from '@/Features/Notifications/Api/NotificationEndpoints'
 import type { NotificationItem } from '@/Features/Notifications/Types'
@@ -507,6 +508,32 @@ export function isPasswordStrong(pw: string): boolean {
 const inMemoryLiveTrips = [...REFERENCE_LIVE_TRIPS]
 
 export const handlers = [
+  // Driver Per-Km Price Chart (Phase 2 FR-507-510)
+  http.get(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART, () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: 'default-driver-chart-id',
+        name: 'Standard Driver Per-Km Chart',
+        bands: [
+          { id: 'b1', minDistanceKm: 0, maxDistanceKm: 10, standardRate: 200, afterEightRate: 300 },
+          { id: 'b2', minDistanceKm: 10, maxDistanceKm: 15, standardRate: 250, afterEightRate: 350 },
+          { id: 'b3', minDistanceKm: 15, maxDistanceKm: null, standardRate: 350, afterEightRate: 450 },
+        ],
+      },
+    })
+  }),
+  http.put(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART, async ({ request }) => {
+    const body = (await request.json()) as { name?: string; bands?: unknown[] }
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: 'default-driver-chart-id',
+        name: body?.name || 'Standard Driver Per-Km Chart',
+        bands: body?.bands || [],
+      },
+    })
+  }),
   // Live Telemetry & Tracking Desk (Epic 09)
   http.get(TELEMETRY_ENDPOINTS.LIVE_TRIPS, ({ request }) => {
     const url = new URL(request.url)

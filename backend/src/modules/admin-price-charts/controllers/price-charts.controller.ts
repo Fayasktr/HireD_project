@@ -107,4 +107,25 @@ export class PriceChartsController {
       'Credit status retrieved successfully.'
     );
   };
+
+  updateOutsourcedShare = (req: Request, res: Response, next: NextFunction) => {
+    const user = (req as any).user;
+    return this.execute(
+      res,
+      next,
+      () => this.service.updateOutsourcedShare(req.params.id, req.body, user),
+      'Outsourced driver share updated successfully.'
+    );
+  };
+
+  recordStaffEvidence = (req: Request, res: Response, next: NextFunction) => {
+    const user = (req as any).user;
+    return this.execute(
+      res,
+      next,
+      () => this.service.recordStaffEvidence(req.params.id, req.body, user),
+      'Staff trip evidence recorded successfully.',
+      201
+    );
+  };
 }

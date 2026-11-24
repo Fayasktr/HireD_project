@@ -635,6 +635,23 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
       list = list.filter((d) => d.regionId !== null && allowed.has(d.regionId));
     }
 
+    // filter by regions
+    const requestedRegions: string[] = [];
+    if (query.region) {
+      requestedRegions.push(query.region);
+    }
+    if (query.regions && query.regions.length > 0) {
+      requestedRegions.push(...query.regions);
+    }
+    if (requestedRegions.length > 0) {
+      const lowerNames = new Set(requestedRegions.map((r) => r.toLowerCase().trim()));
+      list = list.filter((d) => {
+        const matchesZone = d.zone ? lowerNames.has(d.zone.toLowerCase().trim()) : false;
+        const matchesRegionId = d.regionId ? lowerNames.has(d.regionId.toLowerCase().trim()) : false;
+        return matchesZone || matchesRegionId;
+      });
+    }
+
     if (query.search && query.search.trim().length > 0) {
       const term = query.search.toLowerCase().trim();
       list = list.filter((d) => {
@@ -1266,13 +1283,16 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
       throw new NotFoundError('Driver', driverId);
     }
     const now = new Date();
+    const existingContract = this.contracts.get(driverId);
+    const assignedRegions =
+      existingContract?.assignedRegions ?? (driver.regionId ? [driver.regionId] : []);
     const record: DriverContractRecord = {
       driverId,
       driverType: input.driverType,
       monthlySalary: input.monthlySalary,
       salaryPayoutPercent: input.salaryPayoutPercent,
-      regionId: input.regionId,
-      assignedRegions: [...input.assignedRegions],
+      regionId: driver.regionId,
+      assignedRegions: [...assignedRegions],
       updatedAt: now,
     };
     this.contracts.set(driverId, record);
@@ -1288,7 +1308,7 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
         status: driver.status,
         verificationStage: driver.verificationStage,
         zone: driver.zone,
-        regionId: input.regionId,
+        regionId: driver.regionId,
         pincode: driver.pincode,
         locality: driver.locality,
         vehicleType: driver.vehicleType,

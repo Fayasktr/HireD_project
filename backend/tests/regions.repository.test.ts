@@ -65,7 +65,7 @@ describe('PrismaRegionRepository', () => {
       },
       skip: 5,
       take: 5,
-      orderBy: { createdAt: 'desc' },
+      orderBy: { name: 'asc' },
     });
     expect(prisma.region.count).toHaveBeenCalledWith({
       where: {

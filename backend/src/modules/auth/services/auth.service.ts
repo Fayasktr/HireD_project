@@ -35,7 +35,7 @@ export interface IAuthService {
   loginAdmin(input: AdminLoginInput, ip?: string, userAgent?: string): Promise<AdminAuthResult>;
   register(dto: CreateUserDto): Promise<UserEntity>;
   login(dto: LoginDto, ip?: string, userAgent?: string): Promise<{ user: UserEntity; tokens: TokenPairDto }>;
-  refreshToken(token: string): Promise<TokenPairDto>;
+  refreshToken(token: string, ip?: string, userAgent?: string): Promise<TokenPairDto>;
   logout(token: string): Promise<boolean>;
   getProfile(userId: string): Promise<UserEntity>;
   forgotPassword(input: { email: string }): Promise<void>;
@@ -48,6 +48,7 @@ export class AuthService implements IAuthService {
   private readonly passwordHasher: IPasswordHasher;
   private readonly tokenIssuer: IAccessTokenIssuer;
   private readonly lockoutStore: ILoginLockoutStore;
+  private readonly inFlightRefreshes = new Map<string, Promise<TokenPairDto>>();
 
   constructor(
     public readonly authRepository: IAuthRepository,
@@ -227,8 +228,19 @@ export class AuthService implements IAuthService {
     };
   }
 
-  public async refreshToken(token: string): Promise<TokenPairDto> {
+  public async refreshToken(token: string, ip?: string, userAgent?: string): Promise<TokenPairDto> {
     const tokenHash = this.hashToken(token);
+    const existing = this.inFlightRefreshes.get(tokenHash);
+    if (existing) return existing;
+
+    const pending = this.executeRefreshToken(tokenHash, ip, userAgent).finally(() => {
+      this.inFlightRefreshes.delete(tokenHash);
+    });
+    this.inFlightRefreshes.set(tokenHash, pending);
+    return pending;
+  }
+
+  private async executeRefreshToken(tokenHash: string, ip?: string, userAgent?: string): Promise<TokenPairDto> {
     const stored = await this.authRepository.findRefreshToken(tokenHash);
 
     if (!stored || !stored.isValid()) {
@@ -239,9 +251,6 @@ export class AuthService implements IAuthService {
     if (!user || !user.isActive()) {
       throw new InvalidCredentialsError('User session is no longer active.');
     }
-
-    // Rotate refresh token (revoke current, issue new)
-    await this.authRepository.revokeRefreshToken(tokenHash);
 
     const tokenPayload: JwtTokenPayload = {
       sub: user.id,
@@ -258,11 +267,36 @@ export class AuthService implements IAuthService {
     const newTokenHash = this.hashToken(newRawRefreshToken);
     const expiresAt = new Date(Date.now() + this.refreshExpiryDays * 24 * 60 * 60 * 1000);
 
-    await this.authRepository.createRefreshToken(user.id, newTokenHash, expiresAt);
+    if (this.authRepository.rotateRefreshToken) {
+      const rotated = await this.authRepository.rotateRefreshToken(
+        tokenHash,
+        user.id,
+        newTokenHash,
+        expiresAt,
+        ip ?? null,
+        userAgent ?? null
+      );
+      if (!rotated) {
+        throw new InvalidCredentialsError('Invalid or expired refresh token.');
+      }
+    } else {
+      await this.authRepository.revokeRefreshToken(tokenHash);
+      await this.authRepository.createRefreshToken(user.id, newTokenHash, expiresAt, ip ?? null, userAgent ?? null);
+    }
 
     return {
       accessToken: newAccessToken,
       refreshToken: newRawRefreshToken,
+      expiresIn: this.jwtExpirySeconds,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.fullName || user.email.split('@')[0],
+        role: user.role,
+        isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
+        regionIds: user.regionIds,
+        canViewPrices: user.canViewPrices,
+      },
     };
   }
 

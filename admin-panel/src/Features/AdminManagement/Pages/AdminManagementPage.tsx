@@ -374,7 +374,7 @@ export function AdminManagementPage() {
                       <button
                         type="button"
                         onClick={() => setEditingAdmin(admin)}
-                        title="Edit admin"
+                        title="Edit staff member"
                         aria-label={`Edit ${admin.fullName}`}
                         className="p-2 rounded-xl text-text-muted hover:text-text hover:bg-gray-100 transition-colors cursor-pointer"
                       >

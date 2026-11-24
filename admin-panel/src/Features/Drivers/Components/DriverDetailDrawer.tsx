@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import {
   X,
   CreditCard,
@@ -9,17 +9,26 @@ import {
   AlertTriangle,
   Eye,
   FileText,
+  Briefcase,
+  MapPin,
+  RotateCcw,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { SuspendDriverModal } from './SuspendDriverModal'
 import { ReactivateDriverModal } from './ReactivateDriverModal'
 import { DocumentViewerModal } from './DocumentViewerModal'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import {
   useDriverBankDetails,
   useReviewDriverBank,
   useOnboardingDocuments,
   useDriverAvailability,
+  useApproveDocument,
+  useRejectDocument,
+  useUpdateDriverProfile,
+  useDriverDetail,
 } from '../Hooks/UseDriverQueries'
+import { getDriverRegionNames } from '../Utils/DriverRegionUtils'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
 import type { Driver, DriverDocumentItem, DriverDocumentStatus } from '../Types'
@@ -43,6 +52,75 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
   const [viewingDoc, setViewingDoc] = useState<DriverDocumentItem | null>(null)
   const [isDocModalOpen, setIsDocModalOpen] = useState(false)
 
+  // Driver Type & Compensation Configuration State (Phase 2 FR-501, FR-504)
+  const [selectedDriverType, setSelectedDriverType] = useState<string>(
+    driver?.driverType || 'COMMISSION_FULL_TIME'
+  )
+  const [salaryAmount, setSalaryAmount] = useState<string>(
+    driver?.monthlySalary ? String(driver.monthlySalary) : ''
+  )
+  const [salaryPercentage, setSalaryPercentage] = useState<number>(
+    driver?.salaryPercentageOverride ?? 25
+  )
+
+  const [prevDriverId, setPrevDriverId] = useState(driver?.id)
+  if (driver?.id !== prevDriverId) {
+    setPrevDriverId(driver?.id)
+    if (driver) {
+      setSelectedDriverType(driver.driverType || 'COMMISSION_FULL_TIME')
+      setSalaryAmount(driver.monthlySalary ? String(driver.monthlySalary) : '')
+      setSalaryPercentage(driver.salaryPercentageOverride ?? 25)
+    }
+  }
+
+  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const availableRegionsList = useMemo(() => regionsData?.items || [], [regionsData?.items])
+
+  const { data: detailedDriver } = useDriverDetail(isOpen && driver?.id ? driver.id : '')
+  const effectiveDriver = useMemo(() => {
+    return detailedDriver ? { ...driver, ...detailedDriver } : driver
+  }, [driver, detailedDriver])
+
+  // Operating regions are completely driver's choice & preference - displays all selected regions
+  const driverRegions = useMemo(() => {
+    return getDriverRegionNames(effectiveDriver, availableRegionsList)
+  }, [effectiveDriver, availableRegionsList])
+
+  const updateProfileMutation = useUpdateDriverProfile()
+
+  const handleSaveConfiguration = async () => {
+    if (!driver?.id) return
+
+    let mappedType = selectedDriverType
+    if (mappedType === 'COMMISSION_FULL_TIME' || mappedType === 'COMMISSION_PART_TIME') {
+      mappedType = 'COMMISSION'
+    }
+
+    const isSalaried = mappedType === 'SALARIED'
+    const numericSalary = salaryAmount ? Number(salaryAmount) : null
+
+    if (isSalaried && (!numericSalary || numericSalary <= 0)) {
+      toast.error('Please enter a valid monthly salary greater than 0 for Salaried drivers.')
+      return
+    }
+
+    try {
+      // Admin/staff cannot assign or edit driver regions (driver choice & preference only)
+      const updated = await updateProfileMutation.mutateAsync({
+        driverId: driver.id,
+        payload: {
+          driverType: mappedType,
+          monthlySalary: isSalaried ? numericSalary : null,
+          salaryPayoutPercent: isSalaried ? salaryPercentage : undefined,
+        },
+      })
+      toast.success('Driver profile settings saved.')
+      onSuccess?.(updated?.id ? updated : undefined)
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to save driver profile settings.'))
+    }
+  }
+
   const { data: bankDetails } = useDriverBankDetails(driver?.id || '', {
     enabled: isOpen && Boolean(driver?.id),
   })
@@ -56,6 +134,43 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
     }
   )
   const reviewBankMutation = useReviewDriverBank()
+  const approveDocMutation = useApproveDocument()
+  const rejectDocMutation = useRejectDocument()
+
+  const handleApproveDocument = async (doc: DriverDocumentItem) => {
+    if (!driver?.id) return
+    try {
+      await approveDocMutation.mutateAsync({
+        driverId: driver.id,
+        documentType: doc.documentType,
+        side: doc.side,
+      })
+      toast.success(`${doc.documentType.replace(/_/g, ' ')} verified successfully.`)
+      setIsDocModalOpen(false)
+      setViewingDoc(null)
+      onSuccess?.()
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to verify document.'))
+    }
+  }
+
+  const handleRejectDocument = async (doc: DriverDocumentItem, reason: string) => {
+    if (!driver?.id) return
+    try {
+      await rejectDocMutation.mutateAsync({
+        driverId: driver.id,
+        documentType: doc.documentType,
+        side: doc.side,
+        rejectionReason: reason,
+      })
+      toast.success(`${doc.documentType.replace(/_/g, ' ')} rejected.`)
+      setIsDocModalOpen(false)
+      setViewingDoc(null)
+      onSuccess?.()
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to reject document.'))
+    }
+  }
 
   if (!isOpen || !driver) return null
 
@@ -175,10 +290,17 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
         </span>
       )
     }
+    if (norm === 'RE_UPLOADED') {
+      return (
+        <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200 uppercase tracking-wider inline-flex items-center gap-1 shrink-0">
+          <RotateCcw className="w-3 h-3 text-indigo-600" />
+          Re-uploaded
+        </span>
+      )
+    }
     if (
       norm === 'PENDING_REVIEW' ||
       norm === 'UPLOADED' ||
-      norm === 'RE_UPLOADED' ||
       norm === 'UNDER_REVIEW'
     ) {
       return (
@@ -302,12 +424,12 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-center">
                   <span className="text-[10px] font-semibold uppercase text-text-muted">Total Trips</span>
-                  <p className="text-lg font-bold text-text mt-0.5">{driver.totalTrips || 0}</p>
+                  <p className="text-lg font-bold text-text mt-0.5">{effectiveDriver?.totalTrips || 0}</p>
                 </div>
                 <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-center">
                   <span className="text-[10px] font-semibold uppercase text-text-muted">Wallet Balance</span>
                   <p className="text-lg font-bold text-primary mt-0.5">
-                    ₹{driver.walletBalance?.toLocaleString('en-IN') || '0'}
+                    ₹{effectiveDriver?.walletBalance?.toLocaleString('en-IN') || '0'}
                   </p>
                 </div>
               </div>
@@ -407,6 +529,126 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                         </Button>
                       </div>
                     )}
+                </div>
+              </div>
+
+              {/* Driver Type & Employment Configuration (Phase 2 FR-501, FR-504) */}
+              <div className="space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-gray-400" />
+                  Driver Type & Employment Configuration
+                </h3>
+                <div className="p-4 bg-surface rounded-xl border border-border space-y-4 text-xs">
+                  {/* Driver Type Selector */}
+                  <div>
+                    <label className="text-text-muted block font-medium mb-1.5">Employment & Payout Model:</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        { id: 'SALARIED', label: 'Salaried + %' },
+                        { id: 'COMMISSION_FULL_TIME', label: 'Commission (Full-Time)' },
+                        { id: 'COMMISSION_PART_TIME', label: 'Commission (Part-Time)' },
+                        { id: 'OUTSOURCED', label: 'Outsourced / Partner' },
+                      ].map((type) => (
+                        <button
+                          key={type.id}
+                          type="button"
+                          onClick={() => setSelectedDriverType(type.id)}
+                          className={`p-2.5 rounded-lg border text-left font-medium transition-all cursor-pointer ${
+                            selectedDriverType === type.id
+                              ? 'bg-purple-50 border-primary text-primary font-bold shadow-2xs'
+                              : 'border-border bg-page hover:bg-surface text-text'
+                          }`}
+                        >
+                          {type.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Salaried Configuration */}
+                  {selectedDriverType === 'SALARIED' && (
+                    <div className="p-3 bg-purple-50/50 border border-purple-200/80 rounded-lg space-y-3">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="text-[11px] text-text-muted font-medium block mb-1">
+                            Monthly Base Salary (₹)
+                          </label>
+                          <input
+                            type="number"
+                            value={salaryAmount}
+                            onChange={(e) => setSalaryAmount(e.target.value)}
+                            placeholder="e.g. 25000"
+                            className="w-full text-xs p-2 bg-white border border-border rounded-lg"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] text-text-muted font-medium block mb-1">
+                            Trip Payout % Override (FR-504)
+                          </label>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min="0"
+                              max="100"
+                              value={salaryPercentage}
+                              onChange={(e) => setSalaryPercentage(Number(e.target.value))}
+                              className="w-full text-xs p-2 bg-white border border-border rounded-lg"
+                            />
+                            <span className="font-bold text-text-muted">%</span>
+                          </div>
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-text-muted">
+                        Default is 25% of driver per-km rate chart plus fixed monthly salary.
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Operating Regions (Driver's Choice & Preference - Read-Only) */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-text-muted block font-medium">
+                        Operating Regions (Driver Preference):
+                      </label>
+                      <span className="text-[10px] text-text-muted">
+                        {driverRegions.length} region(s) selected
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 p-2.5 border border-border/70 rounded-lg bg-page">
+                      {driverRegions.length === 0 ? (
+                        <p className="text-[11px] text-text-muted italic px-1">
+                          No operating regions selected by driver.
+                        </p>
+                      ) : (
+                        driverRegions.map((regionName, idx) => (
+                          <span
+                            key={`${regionName}-${idx}`}
+                            className="text-xs px-2.5 py-1 rounded-md border font-medium flex items-center gap-1 bg-purple-50 text-primary border-purple-200/80 shadow-2xs"
+                          >
+                            <MapPin className="w-3 h-3 text-primary shrink-0" />
+                            <span>{regionName}</span>
+                          </span>
+                        ))
+                      )}
+                    </div>
+                    <p className="text-[11px] text-text-muted mt-1.5 flex items-center gap-1">
+                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                      Operating regions are chosen directly by the driver according to their preference and cannot be assigned or edited by admin or staff.
+                    </p>
+                  </div>
+
+                  {/* Save Configuration Button */}
+                  <div className="pt-2 flex justify-end">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={handleSaveConfiguration}
+                      disabled={updateProfileMutation.isPending}
+                      className="text-xs font-semibold"
+                    >
+                      {updateProfileMutation.isPending ? 'Saving...' : 'Save Profile Settings'}
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -647,6 +889,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
       <DocumentViewerModal
         documentItem={viewingDoc}
         driverName={displayName}
+        driverId={driver.id}
         bankDetails={{
           accountNumber: effectiveAccountNumber,
           accountHolderName: effectiveAccountHolder,
@@ -658,6 +901,9 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
           setIsDocModalOpen(false)
           setViewingDoc(null)
         }}
+        onApprove={handleApproveDocument}
+        onReject={handleRejectDocument}
+        isSubmitting={approveDocMutation.isPending || rejectDocMutation.isPending}
       />
     </>
   )

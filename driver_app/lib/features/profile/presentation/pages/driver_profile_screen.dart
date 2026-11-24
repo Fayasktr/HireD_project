@@ -10,6 +10,7 @@ import 'package:driver_app/features/online_status/di/online_status_injector.dart
 import 'package:driver_app/features/online_status/presentation/controllers/online_status_controller.dart';
 import 'package:driver_app/features/profile/di/profile_injector.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
+import 'package:driver_app/features/profile/domain/entities/driver_type.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/pages/bank_details_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/personal_info_screen.dart';
@@ -49,6 +50,10 @@ class DriverProfileScreen extends ConsumerStatefulWidget {
 class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
   late final OnlineStatusController _onlineStatus;
   late final bool _ownsOnlineStatus;
+  String? _operatingRegionTrailing;
+  DriverType? _driverType;
+  int _regionLoadSerial = 0;
+  int _driverTypeLoadSerial = 0;
 
   @override
   void initState() {
@@ -57,6 +62,8 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
     _ownsOnlineStatus = injected == null;
     _onlineStatus = injected ?? OnlineStatusInjector.controller();
     _onlineStatus.load();
+    _loadOperatingRegionTrailing();
+    _loadDriverType();
   }
 
   @override
@@ -65,6 +72,68 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
       _onlineStatus.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _loadOperatingRegionTrailing() async {
+    final serial = ++_regionLoadSerial;
+    final result =
+        await ProfileInjector.createGetDriverVehicleProfile()();
+    if (!mounted || serial != _regionLoadSerial) return;
+
+    result.fold(
+      (_) {
+        setState(() => _operatingRegionTrailing = null);
+      },
+      (profile) {
+        final zone = profile.location.zone?.trim();
+        setState(() {
+          _operatingRegionTrailing =
+              (zone == null || zone.isEmpty) ? null : zone;
+        });
+      },
+    );
+  }
+
+  Future<void> _loadDriverType() async {
+    final serial = ++_driverTypeLoadSerial;
+    final result = await ProfileInjector.createGetDriverPersonalInfo()();
+    if (!mounted || serial != _driverTypeLoadSerial) return;
+
+    result.fold(
+      (_) {
+        setState(() => _driverType = null);
+      },
+      (info) {
+        setState(() => _driverType = info.driverType);
+      },
+    );
+  }
+
+  Future<void> _openVehicleProfile() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => VehicleProfileScreen(
+          controller: ProfileInjector.createVehicleProfileController(),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _loadOperatingRegionTrailing();
+  }
+
+  Future<void> _openPersonalInfo({String? profileImageUrl}) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => PersonalInfoScreen(
+          controller: ProfileInjector.createPersonalInfoController(),
+          profileImageUrl: profileImageUrl,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _loadDriverType();
   }
 
   @override
@@ -139,6 +208,7 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                   driverName: displayName,
                   driverId: displayId,
                   accountStatus: accountStatus,
+                  driverType: _driverType,
                   profileImageUrl: driver?.profileImageUrl,
                 ),
                 const SizedBox(height: AppDimensions.space20),
@@ -148,18 +218,9 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                     ProfileMenuItem(
                       icon: Icons.person_outline_rounded,
                       label: ProfileStrings.personalInformation,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => PersonalInfoScreen(
-                              controller: ProfileInjector
-                                  .createPersonalInfoController(),
-                              profileImageUrl: driver?.profileImageUrl,
-                            ),
-                          ),
-                        );
-                      },
+                      onTap: () => _openPersonalInfo(
+                        profileImageUrl: driver?.profileImageUrl,
+                      ),
                     ),
                     ProfileMenuItem(
                       icon: Icons.description_outlined,
@@ -180,17 +241,9 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                     ProfileMenuItem(
                       icon: Icons.directions_car_outlined,
                       label: ProfileStrings.vehicleDetailsAndLocation,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => VehicleProfileScreen(
-                              controller: ProfileInjector
-                                  .createVehicleProfileController(),
-                            ),
-                          ),
-                        );
-                      },
+                      trailing: _operatingRegionTrailing ??
+                          ProfileStrings.operatingRegionUnset,
+                      onTap: _openVehicleProfile,
                     ),
                     ProfileMenuItem(
                       icon: Icons.account_balance_outlined,

@@ -19,7 +19,11 @@ import type {
   UpdateContactPayload,
 } from '@/Features/Profile/Types'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
+import { APPROVALS_ENDPOINTS } from '@/Features/Approvals/Api/ApprovalsEndpoints'
+import { PAYROLL_ENDPOINTS } from '@/Features/Payroll/Api/Endpoints'
 import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
+import { NOTIFICATION_ENDPOINTS } from '@/Features/Notifications/Api/NotificationEndpoints'
+import type { NotificationItem } from '@/Features/Notifications/Types'
 import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
 import { REFERENCE_ORDERS, REFERENCE_DRIVERS as ORDER_REFERENCE_DRIVERS } from '@/Test/Fixtures/ReferenceOrders'
 import { REFERENCE_TRIPS } from '@/Features/Trips/Api/ReferenceTrips'
@@ -292,11 +296,146 @@ export const INITIAL_REGIONS: MockRegionRecord[] = [
   },
 ]
 
+export interface MockApprovalRecord {
+  id: string
+  requestType:
+    | 'CLIENT_PRICE_CHART'
+    | 'COMPANY_CREDIT_LIMIT'
+    | 'OUTSOURCED_PAYOUT'
+    | 'BACKDATED_TRIP'
+    | 'DRIVER_SALARY_CHANGE'
+    | 'GENERAL'
+  targetType: string
+  targetId: string
+  requestedById: string
+  reviewedById: string | null
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  payloadJson: Record<string, unknown>
+  rejectionReason: string | null
+  reviewedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export const INITIAL_APPROVALS: MockApprovalRecord[] = [
+  {
+    id: 'e6a18d17-9097-4b68-b7eb-d1cf822cb54a',
+    requestType: 'COMPANY_CREDIT_LIMIT',
+    targetType: 'COMPANY',
+    targetId: 'f7d73981-8041-4543-9ce9-95232ffbf57a',
+    requestedById: '9cf3a5aa-2831-4cfa-8919-61f4fa2d89ee',
+    reviewedById: null,
+    status: 'PENDING',
+    payloadJson: {
+      creditLimit: 150000,
+      region: 'Bengaluru',
+      makerName: 'Kavita Nair',
+      makerRole: 'ACCOUNTS',
+      reason: 'Temporary credit increase for peak season',
+    },
+    rejectionReason: null,
+    reviewedAt: null,
+    createdAt: new Date(Date.now() - 3600000).toISOString(),
+    updatedAt: new Date(Date.now() - 3600000).toISOString(),
+  },
+  {
+    id: 'b8c29e18-8086-4c59-a6ea-e2be711ca63b',
+    requestType: 'BACKDATED_TRIP',
+    targetType: 'TRIP',
+    targetId: 'a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d',
+    requestedById: 'user-ops-2',
+    reviewedById: null,
+    status: 'PENDING',
+    payloadJson: {
+      tripAmount: 3200,
+      region: 'Mumbai',
+      makerName: 'Priya Patel',
+      makerRole: 'ADMIN',
+      reason: 'VIP emergency dispatch recorded manually',
+    },
+    rejectionReason: null,
+    reviewedAt: null,
+    createdAt: new Date(Date.now() - 7200000).toISOString(),
+    updatedAt: new Date(Date.now() - 7200000).toISOString(),
+  },
+  {
+    id: 'c9d30f29-9197-4d60-b7fb-f3cf822db74c',
+    requestType: 'CLIENT_PRICE_CHART',
+    targetType: 'PRICE_CHART',
+    targetId: 'chart-south-01',
+    requestedById: 'user-accounts-1',
+    reviewedById: null,
+    status: 'PENDING',
+    payloadJson: {
+      chartName: 'South Region',
+      region: 'NCR',
+      makerName: 'Sanjay Sharma',
+      makerRole: 'ACCOUNTS',
+      reason: 'Updated tariff rates for South Region',
+    },
+    rejectionReason: null,
+    reviewedAt: null,
+    createdAt: new Date(Date.now() - 1800000).toISOString(),
+    updatedAt: new Date(Date.now() - 1800000).toISOString(),
+  },
+]
+
+let inMemoryApprovals: MockApprovalRecord[] = JSON.parse(JSON.stringify(INITIAL_APPROVALS))
 let inMemoryRegions: MockRegionRecord[] = JSON.parse(JSON.stringify(INITIAL_REGIONS))
 let inMemoryLocations: OperatingLocation[] = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
 let inMemoryPointOfContact: PointOfContactConfig = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
 let inMemoryAdminProfile: AdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
 let inMemoryConcerns: DriverConcernItem[] = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
+
+export const REFERENCE_ADMIN_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: 'notif-1',
+    userId: 'admin-1',
+    driverId: 'onb-drv-101',
+    companyId: null,
+    title: 'New Driver Leave Request',
+    body: 'Ramesh Pillai requested leave for 2026-11-25.',
+    type: 'DRIVER_LEAVE_REQUESTED',
+    data: { leaveRequestId: 'leave-101', driverId: 'onb-drv-101', forDate: '2026-11-25' },
+    isMarkAsRead: false,
+    isRead: false,
+    readAt: null,
+    createdAt: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+    updatedAt: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+  },
+  {
+    id: 'notif-2',
+    userId: 'admin-1',
+    driverId: null,
+    companyId: null,
+    title: 'B2C Trip Completed — Ready for Accounts',
+    body: 'B2C trip TRP-502 completed (24 km). Payout status: PENDING.',
+    type: 'B2C_TRIP_COMPLETED',
+    data: { tripId: 'trip-502', tripCode: 'TRP-502' },
+    isMarkAsRead: false,
+    isRead: false,
+    readAt: null,
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
+    updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
+  },
+  {
+    id: 'notif-3',
+    userId: 'admin-1',
+    driverId: 'onb-drv-102',
+    companyId: null,
+    title: 'Driver Document Re-uploaded',
+    body: 'Manoj Kumar re-uploaded Aadhaar Card for review.',
+    type: 'DRIVER_DOCUMENT_REUPLOADED',
+    data: { driverId: 'onb-drv-102', documentType: 'AADHAAR' },
+    isMarkAsRead: true,
+    isRead: true,
+    readAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
+    updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
+  },
+]
+
+let inMemoryAdminNotifications: NotificationItem[] = JSON.parse(JSON.stringify(REFERENCE_ADMIN_NOTIFICATIONS))
 let currentActiveAdmin: MockAdminRecord | null = null
 
 export function resetTestDatabase(): void {
@@ -309,9 +448,11 @@ export function resetTestDatabase(): void {
   inMemoryStatements = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
   inMemoryLocations = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
   inMemoryRegions = JSON.parse(JSON.stringify(INITIAL_REGIONS))
+  inMemoryApprovals = JSON.parse(JSON.stringify(INITIAL_APPROVALS))
   inMemoryPointOfContact = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
   inMemoryAdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
   inMemoryConcerns = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
+  inMemoryAdminNotifications = JSON.parse(JSON.stringify(REFERENCE_ADMIN_NOTIFICATIONS))
   currentActiveAdmin = null
 }
 
@@ -367,6 +508,32 @@ export function isPasswordStrong(pw: string): boolean {
 const inMemoryLiveTrips = [...REFERENCE_LIVE_TRIPS]
 
 export const handlers = [
+  // Driver Per-Km Price Chart (Phase 2 FR-507-510)
+  http.get(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART, () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: 'default-driver-chart-id',
+        name: 'Standard Driver Per-Km Chart',
+        bands: [
+          { id: 'b1', minDistanceKm: 0, maxDistanceKm: 10, standardRate: 200, afterEightRate: 300 },
+          { id: 'b2', minDistanceKm: 10, maxDistanceKm: 15, standardRate: 250, afterEightRate: 350 },
+          { id: 'b3', minDistanceKm: 15, maxDistanceKm: null, standardRate: 350, afterEightRate: 450 },
+        ],
+      },
+    })
+  }),
+  http.put(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART, async ({ request }) => {
+    const body = (await request.json()) as { name?: string; bands?: unknown[] }
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: 'default-driver-chart-id',
+        name: body?.name || 'Standard Driver Per-Km Chart',
+        bands: body?.bands || [],
+      },
+    })
+  }),
   // Live Telemetry & Tracking Desk (Epic 09)
   http.get(TELEMETRY_ENDPOINTS.LIVE_TRIPS, ({ request }) => {
     const url = new URL(request.url)
@@ -1414,6 +1581,11 @@ export const handlers = [
         filtered = filtered.filter(
           (d) => d.status === 'PENDING_ONBOARDING' || d.documents?.some((doc) => doc.status === 'REJECTED')
         )
+      } else if (status === 'APPROVED') {
+        filtered = filtered.filter(
+          (d) =>
+            Boolean(d.documents && d.documents.filter((doc) => doc.status === 'APPROVED').length >= 4)
+        )
       } else {
         filtered = filtered.filter((d) => d.status === status)
       }
@@ -1488,6 +1660,75 @@ export const handlers = [
       return HttpResponse.json({ status: 'error', message: 'Driver not found' }, { status: 404 })
     }
     return HttpResponse.json({ status: 'success', data: driver })
+  }),
+
+  // --- UPDATE DRIVER PROFILE / CONTRACT ---
+  http.patch('/api/v1/staff/drivers/:id/profile', async ({ params, request }) => {
+    const { id } = params
+    const body = (await request.json()) as {
+      driverType?: Driver['driverType']
+      monthlySalary?: number | null
+      salaryPayoutPercent?: number
+      assignedRegions?: string[]
+      regionId?: string | null
+    }
+    const driver =
+      inMemoryRosterDrivers.find((d) => d.id === id) ||
+      inMemoryOnboardingDrivers.find((d) => d.id === id)
+    if (driver) {
+      if (body.driverType) driver.driverType = body.driverType
+      if (body.monthlySalary !== undefined) driver.monthlySalary = body.monthlySalary
+      if (body.salaryPayoutPercent !== undefined) driver.salaryPercentageOverride = body.salaryPayoutPercent
+      if (body.assignedRegions) driver.assignedRegions = body.assignedRegions
+      if (body.regionId) driver.regionId = body.regionId
+      return HttpResponse.json({ status: 'success', data: driver })
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        id,
+        driverType: body.driverType || 'COMMISSION',
+        monthlySalary: body.monthlySalary,
+        salaryPayoutPercent: body.salaryPayoutPercent,
+        assignedRegions: body.assignedRegions || [],
+        regionId: body.regionId || null,
+        updatedAt: new Date().toISOString(),
+      },
+    })
+  }),
+
+  http.patch('/api/v1/staff/drivers/:id', async ({ params, request }) => {
+    const { id } = params
+    const body = (await request.json()) as {
+      driverType?: Driver['driverType']
+      monthlySalary?: number | null
+      salaryPayoutPercent?: number
+      assignedRegions?: string[]
+      regionId?: string | null
+    }
+    const driver =
+      inMemoryRosterDrivers.find((d) => d.id === id) ||
+      inMemoryOnboardingDrivers.find((d) => d.id === id)
+    if (driver) {
+      if (body.driverType) driver.driverType = body.driverType
+      if (body.monthlySalary !== undefined) driver.monthlySalary = body.monthlySalary
+      if (body.salaryPayoutPercent !== undefined) driver.salaryPercentageOverride = body.salaryPayoutPercent
+      if (body.assignedRegions) driver.assignedRegions = body.assignedRegions
+      if (body.regionId) driver.regionId = body.regionId
+      return HttpResponse.json({ status: 'success', data: driver })
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        id,
+        driverType: body.driverType || 'COMMISSION',
+        monthlySalary: body.monthlySalary,
+        salaryPayoutPercent: body.salaryPayoutPercent,
+        assignedRegions: body.assignedRegions || [],
+        regionId: body.regionId || null,
+        updatedAt: new Date().toISOString(),
+      },
+    })
   }),
 
   // --- DRIVER AVAILABILITY ---
@@ -4045,6 +4286,224 @@ export const handlers = [
       statusCode: 200,
       message: 'Region updated successfully.',
       data: region,
+    })
+  }),
+
+  // --- STAFF NOTIFICATIONS ---
+  http.get(NOTIFICATION_ENDPOINTS.BASE, ({ request }) => {
+    const url = new URL(request.url)
+    const isUnreadOnly = url.searchParams.get('isMarkAsRead') === 'false'
+    const isReadOnly = url.searchParams.get('isMarkAsRead') === 'true'
+
+    let filtered = [...inMemoryAdminNotifications]
+    if (isUnreadOnly) {
+      filtered = filtered.filter((n) => !n.isMarkAsRead && !n.isRead)
+    } else if (isReadOnly) {
+      filtered = filtered.filter((n) => n.isMarkAsRead || n.isRead)
+    }
+
+    const unreadCount = inMemoryAdminNotifications.filter((n) => !n.isMarkAsRead && !n.isRead).length
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        notifications: filtered,
+        totalCount: inMemoryAdminNotifications.length,
+        unreadCount,
+        page: 1,
+        limit: 20,
+        hasMore: false,
+      },
+    })
+  }),
+
+  http.get(NOTIFICATION_ENDPOINTS.UNREAD, () => {
+    const unread = inMemoryAdminNotifications.filter((n) => !n.isMarkAsRead && !n.isRead)
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        notifications: unread,
+        totalCount: unread.length,
+        unreadCount: unread.length,
+        page: 1,
+        limit: 20,
+        hasMore: false,
+      },
+    })
+  }),
+
+  http.get(NOTIFICATION_ENDPOINTS.READ, () => {
+    const read = inMemoryAdminNotifications.filter((n) => n.isMarkAsRead || n.isRead)
+    const unreadCount = inMemoryAdminNotifications.filter((n) => !n.isMarkAsRead && !n.isRead).length
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        notifications: read,
+        totalCount: read.length,
+        unreadCount,
+        page: 1,
+        limit: 20,
+        hasMore: false,
+      },
+    })
+  }),
+
+  http.patch('/api/v1/staff/notifications/mark-all-read', () => {
+    const now = new Date().toISOString()
+    let count = 0
+    inMemoryAdminNotifications = inMemoryAdminNotifications.map((n) => {
+      if (!n.isMarkAsRead && !n.isRead) {
+        count++
+        return { ...n, isMarkAsRead: true, isRead: true, readAt: now }
+      }
+      return n
+    })
+
+    return HttpResponse.json({
+      status: 'success',
+      data: { affectedCount: count },
+    })
+  }),
+
+  http.patch('/api/v1/staff/notifications/:id/read', ({ params }) => {
+    const { id } = params
+    const notif = inMemoryAdminNotifications.find((n) => n.id === id)
+    const now = new Date().toISOString()
+    if (notif) {
+      notif.isMarkAsRead = true
+      notif.isRead = true
+      notif.readAt = now
+    }
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        id,
+        isMarkAsRead: true,
+        readAt: now,
+      },
+    })
+  }),
+
+  // Universal Maker-Checker Approvals (Workstream 1: FR-102, FR-103, FR-1202)
+  http.post(APPROVALS_ENDPOINTS.BASE, async ({ request }) => {
+    const body = (await request.json()) as {
+      requestType: MockApprovalRecord['requestType']
+      targetType: string
+      targetId: string
+      payloadJson: Record<string, unknown>
+    }
+
+    const newApproval: MockApprovalRecord = {
+      id: `appr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      requestType: body.requestType || 'GENERAL',
+      targetType: body.targetType || 'GENERAL',
+      targetId: body.targetId || `TRG-${Date.now()}`,
+      requestedById: currentActiveAdmin?.id || 'admin-creator-1',
+      reviewedById: null,
+      status: 'PENDING',
+      payloadJson: body.payloadJson || {},
+      rejectionReason: null,
+      reviewedAt: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+
+    inMemoryApprovals.unshift(newApproval)
+
+    return HttpResponse.json(
+      {
+        status: 'success',
+        data: newApproval,
+        message: 'Approval request submitted successfully.',
+      },
+      { status: 201 }
+    )
+  }),
+
+  http.get(APPROVALS_ENDPOINTS.BASE, ({ request }) => {
+    const url = new URL(request.url)
+    const status = url.searchParams.get('status')
+    const page = Number(url.searchParams.get('page') || '1')
+    const limit = Number(url.searchParams.get('limit') || '10')
+
+    let filtered = inMemoryApprovals
+    if (status) {
+      filtered = filtered.filter((item) => item.status === status)
+    }
+
+    const startIndex = (page - 1) * limit
+    const paginated = filtered.slice(startIndex, startIndex + limit)
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        items: paginated,
+        page,
+        limit,
+        total: filtered.length,
+      },
+      message: 'Approval requests retrieved successfully.',
+    })
+  }),
+
+  http.get('/api/v1/staff/approvals/:id', ({ params }) => {
+    const item = inMemoryApprovals.find((a) => a.id === params.id)
+    if (!item) {
+      return HttpResponse.json(
+        { status: 'error', message: 'Approval request not found', statusCode: 404 },
+        { status: 404 }
+      )
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: item,
+      message: 'Approval request retrieved successfully.',
+    })
+  }),
+
+  http.post('/api/v1/staff/approvals/:id/decide', async ({ params, request }) => {
+    const item = inMemoryApprovals.find((a) => a.id === params.id)
+    if (!item) {
+      return HttpResponse.json(
+        { status: 'error', message: 'Approval request not found', statusCode: 404 },
+        { status: 404 }
+      )
+    }
+
+    if (item.status !== 'PENDING') {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          message: `Approval request is already resolved with status ${item.status}`,
+          statusCode: 400,
+        },
+        { status: 400 }
+      )
+    }
+
+    const body = (await request.json()) as { decision: 'APPROVE' | 'REJECT'; rejectionReason?: string }
+
+    if (body.decision === 'REJECT' && (!body.rejectionReason || !body.rejectionReason.trim())) {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          message: 'Rejection reason is mandatory when rejecting an approval request',
+          statusCode: 400,
+        },
+        { status: 400 }
+      )
+    }
+
+    item.status = body.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED'
+    item.rejectionReason = body.rejectionReason || null
+    item.reviewedAt = new Date().toISOString()
+    item.updatedAt = new Date().toISOString()
+
+    return HttpResponse.json({
+      status: 'success',
+      data: item,
+      message: 'Approval decision recorded successfully.',
     })
   }),
 ]

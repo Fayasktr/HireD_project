@@ -15,6 +15,7 @@ import {
   UploadUrlRequest,
 } from '../types/driver-onboarding.types.js';
 import { DriverSessionIssuer } from '../../driver-auth/services/driver-session.service.js';
+import type { IRegionRepository } from '../../regions/types/region.types.js';
 
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
@@ -42,11 +43,12 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     private readonly repository: IDriverOnboardingRepository,
     private readonly storage: DriverDocumentStorage,
     private readonly sessionIssuer?: DriverSessionIssuer,
+    private readonly regions?: IRegionRepository,
   ) {}
 
   async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void> {
     await this.ensureProfileCanBeChanged(driverId);
-    await this.repository.updateLocation(driverId, dto);
+    await this.repository.updateLocation(driverId, await this.resolveLocationDto(dto));
   }
 
   async updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<void> {
@@ -229,7 +231,8 @@ export class DriverOnboardingService implements IDriverOnboardingService {
   }
 
   private hasLocation(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
-    return Boolean(driver.zone);
+    const hasRegion = Boolean(driver.regionId) || (Array.isArray(driver.regionIds) && driver.regionIds.length > 0);
+    return Boolean(driver.zone) && hasRegion;
   }
 
   private hasVehicle(driver: Awaited<ReturnType<DriverOnboardingService['requireDriver']>>): boolean {
@@ -267,5 +270,40 @@ export class DriverOnboardingService implements IDriverOnboardingService {
       throw new BadRequestError(`${documentType} only accepts one upload`);
     }
     return requiresBothSides ? side! : 'SINGLE';
+  }
+
+  private async resolveLocationDto(dto: UpdateDriverLocationDto): Promise<UpdateDriverLocationDto> {
+    const regionIds = this.normalizeRegionIds(dto);
+    if (regionIds.length === 0) {
+      throw new BadRequestError('At least one operating region is required');
+    }
+    if (!this.regions) {
+      throw new BadRequestError('Region selection is not available');
+    }
+
+    const resolved = [];
+    for (const id of regionIds) {
+      const region = await this.regions.findById(id);
+      if (!region || !region.isActive) {
+        throw new BadRequestError('Selected region is invalid or inactive');
+      }
+      resolved.push(region);
+    }
+
+    const primary = resolved[0];
+    return {
+      ...dto,
+      regionId: primary.id,
+      regionIds: resolved.map((region) => region.id),
+      zone: primary.name,
+    };
+  }
+
+  private normalizeRegionIds(dto: Pick<UpdateDriverLocationDto, 'regionId' | 'regionIds'>): string[] {
+    if (dto.regionIds && dto.regionIds.length > 0) {
+      return [...new Set(dto.regionIds)];
+    }
+    if (dto.regionId) return [dto.regionId];
+    return [];
   }
 }

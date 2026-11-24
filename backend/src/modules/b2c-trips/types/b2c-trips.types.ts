@@ -4,6 +4,8 @@ export interface CreateB2CPackageDto {
   fixedPrice: number;
   includedKm: number;
   extraKmRate: number;
+  includedWaitingMinutes?: number | null;
+  excessWaitingRatePerMin?: number | null;
 }
 
 export interface UpdateB2CPackageDto {
@@ -12,6 +14,8 @@ export interface UpdateB2CPackageDto {
   fixedPrice?: number;
   includedKm?: number;
   extraKmRate?: number;
+  includedWaitingMinutes?: number | null;
+  excessWaitingRatePerMin?: number | null;
   isActive?: boolean;
 }
 
@@ -22,17 +26,22 @@ export interface B2CPackageResponse {
   fixedPrice: number;
   includedKm: number;
   extraKmRate: number;
+  includedWaitingMinutes: number | null;
+  excessWaitingRatePerMin: number | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
 
 export interface CreateB2CTripDto {
+  tripType?: 'ONE_WAY' | 'ROUND_TRIP';
   customerName: string;
   customerPhone: string;
+  customerEmail?: string;
+  extraContactPhone?: string;
   packageId?: string;
   pickupAddress: string;
-  dropAddress: string;
+  dropAddress?: string;
   pickupRegionId?: string;
   driverId: string;
   scheduledAt: string; // ISO date
@@ -42,11 +51,14 @@ export interface CreateB2CTripDto {
 export interface B2CTripResponse {
   tripId: string;
   tripCode: string;
+  tripType: 'ONE_WAY' | 'ROUND_TRIP';
   trackingToken: string;
   trackingUrl: string;
   dropOtp: string;
   customerName: string;
   customerPhone: string;
+  customerEmail: string | null;
+  extraContactPhone: string | null;
   package: B2CPackageResponse | null;
   driver: {
     id: string;
@@ -59,6 +71,18 @@ export interface B2CTripResponse {
   scheduledAt: Date;
   status: string;
   createdAt: Date;
+}
+
+export interface B2COtpLinkResponse {
+  tripId: string;
+  tripCode: string;
+  status: string;
+  tripType: 'ONE_WAY' | 'ROUND_TRIP';
+  customerName: string;
+  customerPhone: string;
+  trackingToken: string;
+  trackingUrl: string;
+  otp: string | null;
 }
 
 export interface PublicTrackingResponse {

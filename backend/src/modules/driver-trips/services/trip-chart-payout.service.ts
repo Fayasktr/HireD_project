@@ -25,6 +25,7 @@ export async function applyChartPayout(
 
   let credit: Prisma.Decimal;
   let snapshot: Prisma.TripPayoutSnapshotUncheckedCreateInput;
+  let chartMeta: { chartId?: string; chartName?: string; chartEffectiveFrom?: string | null } = {};
 
   if (ctx.driverType === 'OUTSOURCED') {
     credit = legacy.walletCreditAmount;
@@ -42,7 +43,7 @@ export async function applyChartPayout(
   } else {
     const chart = await tx.driverPayoutChart.findFirst({
       where: { isActive: true },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ effectiveFrom: 'desc' }, { updatedAt: 'desc' }],
       include: { bands: true },
     });
     const result = chart
@@ -54,7 +55,16 @@ export async function applyChartPayout(
           salaryPayoutPercent: ctx.salaryPayoutPercent,
         })
       : null;
-    if (!result) return legacy;
+    if (!chart || !result) return legacy;
+
+    chartMeta = {
+      chartId: chart.id,
+      chartName: chart.name,
+      chartEffectiveFrom:
+        'effectiveFrom' in chart && chart.effectiveFrom instanceof Date
+          ? chart.effectiveFrom.toISOString()
+          : null,
+    };
 
     credit = result.calculatedAmount;
     snapshot = {
@@ -83,6 +93,7 @@ export async function applyChartPayout(
     companyShareAmount: legacy.tripAmount ? legacy.tripAmount.minus(credit).toDecimalPlaces(2) : null,
     payoutSnapshot: {
       ...legacy.payoutSnapshot,
+      ...chartMeta,
       baseRate: new Prisma.Decimal(snapshot.baseRate as Prisma.Decimal.Value).toFixed(2),
       driverSplitPercent: new Prisma.Decimal(snapshot.applicablePercent as Prisma.Decimal.Value).toFixed(2),
       appliedCredit: credit.toFixed(2),

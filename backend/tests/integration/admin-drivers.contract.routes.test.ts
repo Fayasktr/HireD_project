@@ -76,7 +76,7 @@ describe('Staff Driver Profile & Contract Configuration Routes', () => {
     repository.seedDriver(driver);
   });
 
-  it('updates driver contract to SALARIED, auto-includes regionId in assignedRegions, and persists idempotently', async () => {
+  it('updates driver contract to SALARIED without modifying regions and persists idempotently', async () => {
     const adminToken = signStaffToken({
       role: 'ADMIN',
       regionIds: [regionKochi, regionTrivandrum],
@@ -86,8 +86,6 @@ describe('Staff Driver Profile & Contract Configuration Routes', () => {
       driverType: 'SALARIED',
       monthlySalary: 25000,
       salaryPayoutPercent: 25,
-      regionId: regionKochi,
-      assignedRegions: [regionTrivandrum],
     };
 
     const res1 = await request(app)
@@ -103,7 +101,7 @@ describe('Staff Driver Profile & Contract Configuration Routes', () => {
       monthlySalary: '25000.00',
       salaryPayoutPercent: '25.00',
       regionId: regionKochi,
-      assignedRegions: [regionKochi, regionTrivandrum],
+      assignedRegions: [regionKochi],
     });
 
     // Idempotent replay produces identical state
@@ -113,7 +111,7 @@ describe('Staff Driver Profile & Contract Configuration Routes', () => {
       .send(payload);
 
     expect(res2.status).toBe(200);
-    expect(res2.body.data.assignedRegions).toEqual([regionKochi, regionTrivandrum]);
+    expect(res2.body.data.assignedRegions).toEqual([regionKochi]);
     expect(res2.body.data.monthlySalary).toBe('25000.00');
   });
 
@@ -157,8 +155,6 @@ describe('Staff Driver Profile & Contract Configuration Routes', () => {
         driverType: 'SALARIED',
         monthlySalary: '25000.00',
         salaryPayoutPercent: '25.00',
-        regionId: regionKochi,
-        assignedRegions: [regionKochi],
       })
       .expect(200);
 
@@ -224,10 +220,10 @@ describe('Staff Driver Profile & Contract Configuration Routes', () => {
       .send({ driverType: 'COMMISSION' })
       .expect(403);
 
-    // 403 when ADMIN tries to assign an unassigned region
+    // 400 when staff tries to modify driver regions (driver-controlled)
     const kochiOnlyAdmin = signStaffToken({
       role: 'ADMIN',
-      regionIds: [regionKochi],
+      regionIds: [regionKochi, regionKozhikode],
     });
     await request(app)
       .patch(`/api/v1/staff/drivers/${driver.id}/profile`)
@@ -236,7 +232,7 @@ describe('Staff Driver Profile & Contract Configuration Routes', () => {
         driverType: 'COMMISSION',
         assignedRegions: [regionKochi, regionKozhikode],
       })
-      .expect(403);
+      .expect(400);
 
     // 200 for LEAD_HEAD within assigned region
     const leadToken = signStaffToken({
@@ -281,23 +277,23 @@ describe('Staff Driver Profile & Contract Configuration Routes', () => {
       .send({ driverType: 'SALARIED', monthlySalary: '25000.123' })
       .expect(400);
 
-    // Duplicate assignedRegions
+    // Reject regionId modification even for SUPER_ADMIN
     await request(app)
       .patch(`/api/v1/staff/drivers/${driver.id}/profile`)
       .set('Authorization', `Bearer ${superToken}`)
       .send({
         driverType: 'COMMISSION',
-        assignedRegions: [regionKochi, regionKochi],
+        regionId: regionTrivandrum,
       })
       .expect(400);
 
-    // Inactive / nonexistent region UUID
+    // Reject assignedRegions modification even for SUPER_ADMIN
     await request(app)
       .patch(`/api/v1/staff/drivers/${driver.id}/profile`)
       .set('Authorization', `Bearer ${superToken}`)
       .send({
         driverType: 'COMMISSION',
-        regionId: randomUUID(),
+        assignedRegions: [regionTrivandrum],
       })
       .expect(400);
 

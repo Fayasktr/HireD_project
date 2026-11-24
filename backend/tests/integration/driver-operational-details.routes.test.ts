@@ -34,6 +34,8 @@ import { driverTokenService } from '../../src/modules/driver-auth/services/drive
 
 describe('Driver Operational Details & Location Routes Integration Tests', () => {
   const driverId = '11111111-2222-3333-4444-555555555555';
+  const kochiRegionId = 'aaaaaaaa-1111-4111-8111-111111111111';
+  const kozhikodeRegionId = 'bbbbbbbb-2222-4222-8222-222222222222';
   let onboardingToken: string;
   let driverAccessToken: string;
 
@@ -56,6 +58,7 @@ describe('Driver Operational Details & Location Routes Integration Tests', () =>
       fullName: 'Test Driver',
       status: 'PENDING_ONBOARDING' as const,
       zone: 'Ernakulam',
+      regionId: null as string | null,
       vehicleTypes: ['CAR'] as const,
       fuelTypes: ['FUEL'] as const,
       gearTypes: ['MANUAL'] as const,
@@ -90,7 +93,24 @@ describe('Driver Operational Details & Location Routes Integration Tests', () =>
       getObjectMetadata: vi.fn(),
     };
 
-    onboardingService = new DriverOnboardingService(mockOnboardingRepo, mockStorage);
+    const mockRegions: any = {
+      findById: vi.fn().mockImplementation(async (id: string) => {
+        if (id === kochiRegionId) {
+          return { id: kochiRegionId, name: 'Kochi Central', code: 'KCH', isActive: true, createdAt: new Date(), updatedAt: new Date() };
+        }
+        if (id === kozhikodeRegionId) {
+          return { id: kozhikodeRegionId, name: 'Kozhikode', code: 'KZD', isActive: true, createdAt: new Date(), updatedAt: new Date() };
+        }
+        return null;
+      }),
+      findByName: vi.fn(),
+      findByCode: vi.fn(),
+      findAndCount: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    };
+
+    onboardingService = new DriverOnboardingService(mockOnboardingRepo, mockStorage, undefined, mockRegions);
     onboardingController = new DriverOnboardingController(onboardingService);
 
     mockDetailsRepo = {
@@ -119,11 +139,16 @@ describe('Driver Operational Details & Location Routes Integration Tests', () =>
       completeDocumentUpload: vi.fn(),
     };
 
-    detailsService = new DriverDetailsService(mockDetailsRepo, mockStorage, {
-      createUploadUrl: vi.fn(),
-      getObjectMetadata: vi.fn(),
-      getPublicUrl: vi.fn(),
-    } as any);
+    detailsService = new DriverDetailsService(
+      mockDetailsRepo,
+      mockStorage,
+      {
+        createUploadUrl: vi.fn(),
+        getObjectMetadata: vi.fn(),
+        getPublicUrl: vi.fn(),
+      } as any,
+      mockRegions,
+    );
 
     detailsController = new DriverDetailsController(detailsService, {} as any, {} as any);
 
@@ -147,6 +172,8 @@ describe('Driver Operational Details & Location Routes Integration Tests', () =>
         fullName: 'Test Driver',
         status: 'PENDING_ONBOARDING',
         zone: null,
+        regionId: null,
+        regionIds: [],
         vehicleTypes: [],
         fuelTypes: [],
         gearTypes: [],
@@ -157,6 +184,7 @@ describe('Driver Operational Details & Location Routes Integration Tests', () =>
         .set('Authorization', `Bearer ${onboardingToken}`)
         .send({
           zone: 'Kochi Central',
+          regionIds: [kochiRegionId],
         });
 
       expect(response.status).toBe(200);
@@ -164,7 +192,22 @@ describe('Driver Operational Details & Location Routes Integration Tests', () =>
       expect(response.body.message).toBe('Location details saved');
       expect(mockOnboardingRepo.updateLocation).toHaveBeenCalledWith(driverId, {
         zone: 'Kochi Central',
+        regionId: kochiRegionId,
+        regionIds: [kochiRegionId],
       });
+    });
+
+    it('rejects location save when no operating region is selected', async () => {
+      const response = await request(app)
+        .put('/api/v1/driver-onboarding/profile/location')
+        .set('Authorization', `Bearer ${onboardingToken}`)
+        .send({
+          zone: 'Kochi Central',
+        });
+
+      expect(response.status).toBe(400);
+      expect(response.body.success).toBe(false);
+      expect(mockOnboardingRepo.updateLocation).not.toHaveBeenCalled();
     });
 
     it('accepts and ignores the legacy pincode field', async () => {
@@ -173,12 +216,15 @@ describe('Driver Operational Details & Location Routes Integration Tests', () =>
         .set('Authorization', `Bearer ${onboardingToken}`)
         .send({
           zone: 'Kochi Central',
+          regionIds: [kochiRegionId],
           pincode: '682001',
         });
 
       expect(response.status).toBe(200);
       expect(mockOnboardingRepo.updateLocation).toHaveBeenCalledWith(driverId, {
         zone: 'Kochi Central',
+        regionId: kochiRegionId,
+        regionIds: [kochiRegionId],
       });
     });
 
@@ -314,6 +360,7 @@ describe('Driver Operational Details & Location Routes Integration Tests', () =>
         .set('Authorization', `Bearer ${driverAccessToken}`)
         .send({
           zone: 'Kozhikode',
+          regionIds: [kozhikodeRegionId],
         });
 
       expect(response.status).toBe(200);
@@ -321,6 +368,8 @@ describe('Driver Operational Details & Location Routes Integration Tests', () =>
       expect(response.body.message).toBe('Driver service location updated');
       expect(mockDetailsRepo.updateOperationalDetails).toHaveBeenCalledWith(driverId, {
         zone: 'Kozhikode',
+        regionId: kozhikodeRegionId,
+        regionIds: [kozhikodeRegionId],
       });
     });
   });

@@ -1,4 +1,10 @@
 import { PrismaClient } from '@prisma/client';
+import {
+  checkCreditAvailability,
+  estimateClientCharge,
+  notifyCreditHoldAdmins,
+  reserveCompanyCredit,
+} from '@shared/credit/revolving-credit.helper.js';
 import { prismaService } from '../../../shared/database/prisma.js';
 import {
   AcceptOrderRepoInput,
@@ -7,14 +13,17 @@ import {
   AdminOrderDetailEntity,
   AdminOrderEntity,
   AdminTripEntity,
+  BackdatedReviewItemDto,
   BackdatedTripRecord,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
+  CreateBackdatedTripDto,
   CreateDirectTripDto,
   CreateTripFromOrderRepoInput,
   DirectTripResponseDto,
   DispatchCandidateDriverDto,
   DispatchedOrderResult,
+  EditPreStartTripDto,
   FindTriageOrdersParams,
   FreezeOrderPayrollRepoInput,
   FreezeOrderPayrollResult,
@@ -28,6 +37,7 @@ import {
   OrderSplitPayoutDbRecord,
   OverrideOtpLockoutRepoInput,
   OverrideOtpLockoutResult,
+  PreStartTripRecord,
   ReassignedTripDriverDto,
   ReassignTripRepoInput,
   RegenerateOrderOtpRepoInput,
@@ -37,11 +47,22 @@ import {
   SplitPayoutResponseDto,
   SuggestedDriverDto,
   TriageOrderEntity,
+  TripEditAuditEntry,
 } from '../types/admin-orders.types.js';
+import {
+  applyPreStartTripEdit,
+  approveBackdatedTripAtomic,
+  createBackdatedTripRecord,
+  findPendingBackdatedReviews,
+  findPreStartTripById,
+  findReviewerAdminUserIds,
+  rejectBackdatedTripAtomic,
+} from './admin-orders-backdated.repository.js';
 import {
   acceptOrder,
   adjustFare,
   createOrder,
+  decideCreditHoldOrder,
   existsByCode,
   findCompanyById,
   findOrderById,
@@ -173,23 +194,52 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
         isBackdated: true,
         creatorAdminId: true,
         backdatedApprovedById: true,
+        backdatedRejectedById: true,
+        backdatedRejectionReason: true,
       },
     });
   }
 
   public async approveBackdatedTrip(id: string, approverStaffId: string): Promise<BackdatedTripRecord> {
-    return this.prisma.trip.update({
-      where: { id },
-      data: {
-        backdatedApprovedById: approverStaffId,
-      },
-      select: {
-        id: true,
-        code: true,
-        isBackdated: true,
-        backdatedApprovedById: true,
-      },
-    });
+    return approveBackdatedTripAtomic(this.prisma, id, approverStaffId);
+  }
+
+  public async rejectBackdatedTrip(
+    id: string,
+    reviewerStaffId: string,
+    reason: string,
+  ): Promise<BackdatedTripRecord> {
+    return rejectBackdatedTripAtomic(this.prisma, id, reviewerStaffId, reason);
+  }
+
+  public createBackdatedTrip(
+    dto: CreateBackdatedTripDto,
+    creatorAdminId: string,
+  ): Promise<BackdatedReviewItemDto> {
+    return createBackdatedTripRecord(this.prisma, dto, creatorAdminId);
+  }
+
+  public findPendingBackdatedReviews(
+    page: number,
+    limit: number,
+  ): Promise<{ items: BackdatedReviewItemDto[]; total: number }> {
+    return findPendingBackdatedReviews(this.prisma, page, limit);
+  }
+
+  public findReviewerAdminUserIds(excludeAdminId: string): Promise<string[]> {
+    return findReviewerAdminUserIds(this.prisma, excludeAdminId);
+  }
+
+  public findPreStartTripById(tripId: string): Promise<PreStartTripRecord | null> {
+    return findPreStartTripById(this.prisma, tripId);
+  }
+
+  public applyPreStartTripEdit(
+    tripId: string,
+    dto: EditPreStartTripDto,
+    auditLog: TripEditAuditEntry[],
+  ): Promise<PreStartTripRecord> {
+    return applyPreStartTripEdit(this.prisma, tripId, dto, auditLog);
   }
 
   public reassignTripDriver(
@@ -241,5 +291,42 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     input: SplitPayoutRepoInput,
   ): Promise<SplitPayoutResponseDto> {
     return allocateSplitPayout(this.prisma, orderId, input);
+  }
+
+  public async checkCompanyCredit(
+    companyId: string,
+    distanceKm: number | null,
+    explicitAmount?: number | null,
+  ) {
+    const estimatedCharge =
+      explicitAmount != null && explicitAmount > 0
+        ? explicitAmount
+        : await estimateClientCharge(this.prisma, companyId, distanceKm);
+    const result = await checkCreditAvailability(this.prisma, companyId, estimatedCharge);
+    return {
+      exceedsCredit: result.exceedsCredit,
+      estimatedCharge,
+      availableCredit: result.availableCredit,
+    };
+  }
+
+  public reserveCompanyCredit(companyId: string, amount: number): Promise<void> {
+    return reserveCompanyCredit(this.prisma, companyId, amount);
+  }
+
+  public notifyCreditHold(
+    companyId: string,
+    orderCode: string,
+    estimatedCharge: number,
+    availableCredit: number,
+  ): Promise<void> {
+    return notifyCreditHoldAdmins(this.prisma, companyId, orderCode, estimatedCharge, availableCredit);
+  }
+
+  public decideCreditHoldOrder(
+    orderId: string,
+    input: Parameters<typeof decideCreditHoldOrder>[2],
+  ): Promise<AdminOrderEntity> {
+    return decideCreditHoldOrder(this.prisma, orderId, input);
   }
 }

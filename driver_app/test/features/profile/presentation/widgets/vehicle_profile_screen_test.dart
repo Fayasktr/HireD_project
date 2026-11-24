@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/onboardings/data/datasources/office_zones_datasource.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_profile.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_location.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/vehicle_profile_controller.dart';
@@ -25,6 +27,8 @@ void main() {
       getVehicleProfile: GetDriverVehicleProfile(repository),
       getVehicleCapabilities: GetDriverVehicleCapabilities(repository),
       updateVehicleCapabilities: UpdateDriverVehicleCapabilities(repository),
+      updateLocation: UpdateDriverLocation(repository),
+      officeZonesDataSource: MockOfficeZonesDataSource(),
     );
   });
 
@@ -72,6 +76,42 @@ void main() {
       expect(find.text('Car'), findsOneWidget);
       expect(find.text('Van'), findsOneWidget);
       expect(find.text(ProfileStrings.vehicleSaveCta), findsOneWidget);
+    });
+
+    testWidgets('should save location then capabilities and show success',
+        (tester) async {
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(ProfileStrings.vehicleSaveCta));
+      await tester.pumpAndSettle();
+
+      expect(repository.updateLocationCalls, 1);
+      expect(repository.lastUpdatedZone, 'Kochi');
+      expect(
+        repository.lastUpdatedRegionId,
+        '22222222-2222-4222-8222-222222222222',
+      );
+      expect(repository.updateVehicleCapabilitiesCalls, 1);
+      expect(
+        find.text(ProfileStrings.vehicleCapabilitiesUpdated),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('should show error snackbar when location save fails',
+        (tester) async {
+      repository.updateLocationResult =
+          const Left(ValidationFailure('Selected region is invalid'));
+
+      await pumpScreen(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(ProfileStrings.vehicleSaveCta));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Selected region is invalid'), findsOneWidget);
+      expect(repository.updateVehicleCapabilitiesCalls, 0);
     });
 
     testWidgets('should show no-internet state with retry when offline',

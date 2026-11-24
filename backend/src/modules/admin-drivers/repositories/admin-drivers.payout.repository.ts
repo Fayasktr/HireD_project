@@ -67,6 +67,10 @@ export class AdminDriversPayoutRepository {
     driverIds?: string[]
   ): Promise<PendingCreditedTripDto[]> {
     const whereClause: any = {
+      OR: [
+        { isBackdated: false },
+        { isBackdated: true, backdatedApprovedById: { not: null } },
+      ],
       commercial: {
         walletCreditAmount: { gt: 0 },
         payoutBatchId: null,

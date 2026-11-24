@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import type { DriverDocumentStorage } from '../../shared/storage/private-object-storage.js';
 import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage.js';
+import { PrismaRegionRepository } from '../regions/repositories/region.repository.js';
 import { DriverDetailsController } from './controllers/driver-details.controller.js';
 import { PrismaDriverAccountSecurityRepository } from './repositories/driver-account-security.repository.js';
 import { PrismaDriverDetailsRepository } from './repositories/driver-details.repository.js';
@@ -24,7 +25,8 @@ export function createDriverDetailsModule(
   const repository = new PrismaDriverDetailsRepository(db);
   const documentStorage = deps.documentStorage ?? new S3DriverDocumentStorage();
   const profileImageStorage = deps.profileImageStorage ?? new S3DriverProfileImageStorage();
-  const service = new DriverDetailsService(repository, documentStorage, profileImageStorage);
+  const regions = new PrismaRegionRepository(db);
+  const service = new DriverDetailsService(repository, documentStorage, profileImageStorage, regions);
   const vehicleCapabilities = new DriverVehicleCapabilitiesService(
     new PrismaDriverVehicleCapabilitiesRepository(db),
   );

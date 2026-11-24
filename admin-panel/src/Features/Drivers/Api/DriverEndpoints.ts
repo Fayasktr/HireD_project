@@ -2,6 +2,8 @@ export const DRIVER_ENDPOINTS = {
   ROSTER: '/api/v1/staff/drivers',
   ONBOARDING: '/api/v1/staff/driver-onboarding',
   DRIVER_BY_ID: (id: string) => `/api/v1/staff/drivers/${id}`,
+  UPDATE_DRIVER_PROFILE: (id: string) => `/api/v1/staff/drivers/${id}/profile`,
+  UPDATE_DRIVER: (id: string) => `/api/v1/staff/drivers/${id}`,
   DRIVER_BANK: (id: string) => `/api/v1/staff/drivers/${id}/bank`,
   DRIVER_AVAILABILITY: (id: string) => `/api/v1/staff/drivers/${id}/availability`,
   DOCUMENTS: (driverId: string) => `/api/v1/staff/driver-onboarding/${driverId}/documents`,
@@ -11,4 +13,7 @@ export const DRIVER_ENDPOINTS = {
   ACTIVATE_DRIVER: (driverId: string) => `/api/v1/staff/driver-onboarding/${driverId}/activate`,
   SUSPEND_DRIVER: (id: string) => `/api/v1/staff/drivers/${id}/suspend`,
   REACTIVATE_DRIVER: (id: string) => `/api/v1/staff/drivers/${id}/reactivate`,
+  LEAVE_REQUESTS: '/api/v1/staff/leave-requests',
+  REVIEW_LEAVE_REQUEST: (id: string) => `/api/v1/staff/leave-requests/${id}/review`,
+  FIRST_WEEK_AVAILABILITY: '/api/v1/staff/leave-requests/first-week',
 } as const

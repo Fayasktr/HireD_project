@@ -185,6 +185,28 @@ export const driverDirectoryQuerySchema = z
 
     regionId: z.string().uuid('Invalid region ID format').optional(),
 
+    region: z
+      .string()
+      .trim()
+      .max(120, 'Region must not exceed 120 characters')
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+
+    regions: z
+      .union([z.string(), z.array(z.string())])
+      .optional()
+      .nullable()
+      .transform((val) => {
+        if (!val) return undefined;
+        const rawList = Array.isArray(val) ? val : val.split(',');
+        const cleaned = rawList
+          .map((item) => item.trim())
+          .filter((item) => item.length > 0);
+        return cleaned.length > 0 ? cleaned : undefined;
+      }),
+
     search: z
       .string()
       .trim()
@@ -264,6 +286,28 @@ export const onboardingDirectoryQuerySchema = z
       .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
 
     regionId: z.string().uuid('Invalid region ID format').optional(),
+
+    region: z
+      .string()
+      .trim()
+      .max(120, 'Region must not exceed 120 characters')
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+
+    regions: z
+      .union([z.string(), z.array(z.string())])
+      .optional()
+      .nullable()
+      .transform((val) => {
+        if (!val) return undefined;
+        const rawList = Array.isArray(val) ? val : val.split(',');
+        const cleaned = rawList
+          .map((item) => item.trim())
+          .filter((item) => item.length > 0);
+        return cleaned.length > 0 ? cleaned : undefined;
+      }),
 
     verificationStage: z.nativeEnum(DriverVerificationStage).optional(),
   })

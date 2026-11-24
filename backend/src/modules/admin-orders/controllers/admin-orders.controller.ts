@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import { sendSuccess } from '@shared/utils/response.util.js';
 import { IAdminOrdersController, IAdminOrdersService } from '../types/admin-orders.types.js';
 
@@ -35,7 +36,26 @@ export class AdminOrdersController implements IAdminOrdersController {
 
   public async getTriageOrders(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getTriageOrders(req.query as any);
+      const rawQuery = (req.query ?? {}) as any;
+      const actor = (req as any).admin ?? (req as any).user;
+      let query = rawQuery;
+      if (rawQuery.regionId || Array.isArray(actor?.regionIds)) {
+        const scope = resolveRegionScope(actor, rawQuery.regionId);
+        if (scope.empty) {
+          res.status(200).json({
+            status: 'success',
+            data: {
+              items: [],
+              pagination: { page: rawQuery.page ?? 1, limit: rawQuery.limit ?? 20, total: 0, totalPages: 0 },
+            },
+          });
+          return;
+        }
+        if (scope.regionIds) {
+          query = { ...rawQuery, regionIds: scope.regionIds };
+        }
+      }
+      const result = await this.service.getTriageOrders(query);
       res.status(200).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
@@ -123,6 +143,7 @@ export class AdminOrdersController implements IAdminOrdersController {
     try {
       const { id } = req.params;
       const approverStaffId =
+        (req as any).admin?.id ||
         (req as any).user?.id ||
         (req as any).user?.sub ||
         (res.locals as any)?.user?.id ||
@@ -131,9 +152,57 @@ export class AdminOrdersController implements IAdminOrdersController {
 
       res.status(200).json({
         status: 'success',
-        message: 'Backdated trip verified and approved successfully',
+        message: 'Offline trip verified and approved successfully',
         data: result,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public async rejectBackdatedTrip(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const reviewerStaffId =
+        (req as any).admin?.id ||
+        (req as any).user?.id ||
+        (req as any).user?.sub ||
+        (res.locals as any)?.user?.id ||
+        (res.locals as any)?.user?.sub;
+      const result = await this.service.rejectBackdatedTrip(req.params.id, reviewerStaffId, req.body.reason);
+      sendSuccess(res, result, 'Offline trip rejected successfully', 200, 'success');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public async editPreStartTrip(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const editorAdminId =
+        (req as any).admin?.id || this.getAdminId(req, res);
+      const result = await this.service.editPreStartTrip(req.params.id, req.body, editorAdminId);
+      sendSuccess(res, result, 'Trip updated successfully before start', 200, 'success');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public async createBackdatedTrip(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const creatorAdminId =
+        (req as any).admin?.id || this.getAdminId(req, res);
+      const result = await this.service.createBackdatedTrip(req.body, creatorAdminId);
+      sendSuccess(res, result, 'Offline trip created and queued for second-admin review', 201, 'success');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public async listPendingBackdatedReviews(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const page = Number(req.query.page ?? 1);
+      const limit = Number(req.query.limit ?? 20);
+      const result = await this.service.listPendingBackdatedReviews(page, limit);
+      sendSuccess(res, result, 'Pending offline trip reviews retrieved successfully', 200, 'success');
     } catch (error) {
       next(error);
     }
@@ -187,6 +256,15 @@ export class AdminOrdersController implements IAdminOrdersController {
     try {
       const result = await this.service.allocateSplitPayout(req.params.id, req.body, this.getAdminId(req, res));
       sendSuccess(res, result, 'Multi-driver split payout pool allocated successfully.', 200, 'success');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public async decideCreditHold(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.service.decideCreditHold(req.params.id, req.body, this.getAdminId(req, res));
+      sendSuccess(res, result, 'Order credit hold decision recorded successfully.', 200, 'success');
     } catch (error) {
       next(error);
     }

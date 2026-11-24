@@ -213,6 +213,8 @@ export interface LoginDto {
 export interface TokenPairDto {
   accessToken: string;
   refreshToken: string;
+  expiresIn?: number;
+  user?: AdminAuthResult['user'];
 }
 
 export interface AuthUserDto {

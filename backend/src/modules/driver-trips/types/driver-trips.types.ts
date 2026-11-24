@@ -63,6 +63,9 @@ export interface PayoutSnapshot {
   odometerDistanceKm: string;
   appliedCredit: string;
   calculatedAt: string;
+  chartId?: string;
+  chartName?: string;
+  chartEffectiveFrom?: string | null;
 }
 
 export interface DriverTrip {

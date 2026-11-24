@@ -6,6 +6,7 @@ import { PrismaPriceChartsRepository } from './repositories/price-charts.reposit
 import {
   createCompanyPriceChartsRouter,
   createStaffPriceChartsRouter,
+  createStaffTripCommercialsRouter,
 } from './routes/price-charts.routes.js';
 import { PriceChartsService } from './services/price-charts.service.js';
 
@@ -24,12 +25,14 @@ export function createPriceChartsModule(
   controller: PriceChartsController;
   staffRouter: Router;
   companyRouter: Router;
+  tripsRouter: Router;
 } {
   const repository = new PrismaPriceChartsRepository(prisma);
   const service = new PriceChartsService(repository, approvalsService);
   const controller = new PriceChartsController(service);
   const staffRouter = createStaffPriceChartsRouter(controller);
   const companyRouter = createCompanyPriceChartsRouter(controller);
+  const tripsRouter = createStaffTripCommercialsRouter(controller);
 
-  return { repository, service, controller, staffRouter, companyRouter };
+  return { repository, service, controller, staffRouter, companyRouter, tripsRouter };
 }

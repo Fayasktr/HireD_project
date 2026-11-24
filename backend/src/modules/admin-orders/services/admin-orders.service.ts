@@ -11,11 +11,17 @@ import {
   AdjustAdminOrderFareDto,
   AdjustedFareResponseDto,
   AdminOrderResponseDto,
+  BackdatedReviewItemDto,
+  BackdatedTripRecord,
   CreateAdminOrderDto,
+  CreateBackdatedTripDto,
   CreateDirectTripDto,
+  CreditDecisionDto,
+  CreditDecisionResponseDto,
   DirectTripResponseDto,
   DispatchAdminOrderDto,
   DispatchOrderResponseDto,
+  EditPreStartTripDto,
   FreezeOrderPayrollDto,
   FreezeOrderPayrollResponseDto,
   IAdminOrdersRepository,
@@ -28,6 +34,8 @@ import {
   OrderRecoveryTreeResponseDto,
   OverrideOtpLockoutDto,
   OverrideOtpLockoutResponseDto,
+  PendingBackdatedReviewsResponseDto,
+  PreStartTripRecord,
   ReassignTripDto,
   ReassignedTripResponseDto,
   RegenerateOrderOtpDto,
@@ -45,6 +53,8 @@ import { OrderIntakeTriageService } from './order-intake-triage.service.js';
 import { OrderOtpService } from './order-otp.service.js';
 import { OrderPayrollService } from './order-payroll.service.js';
 import { OrderRecoveryTreeService } from './order-recovery-tree.service.js';
+import { TripBackdatedService } from './trip-backdated.service.js';
+import { TripPreStartEditService } from './trip-prestart-edit.service.js';
 
 // thin facade delegating to focused admin-orders domain services
 export class AdminOrdersService implements IAdminOrdersService {
@@ -55,6 +65,8 @@ export class AdminOrdersService implements IAdminOrdersService {
   private readonly recoveryTree: OrderRecoveryTreeService;
   private readonly otp: OrderOtpService;
   private readonly payroll: OrderPayrollService;
+  private readonly preStartEdit: TripPreStartEditService;
+  private readonly backdated: TripBackdatedService;
 
   constructor(
     repo: IAdminOrdersRepository,
@@ -74,6 +86,8 @@ export class AdminOrdersService implements IAdminOrdersService {
     this.recoveryTree = new OrderRecoveryTreeService(repo);
     this.otp = new OrderOtpService(repo);
     this.payroll = new OrderPayrollService(repo);
+    this.preStartEdit = new TripPreStartEditService(repo, this.dispatch, resolvedNotifier);
+    this.backdated = new TripBackdatedService(repo, resolvedNotifier);
   }
 
   public getOrderAnalytics(query: OrderAnalyticsQueryDto, now?: Date): Promise<OrderAnalyticsResponseDto> {
@@ -112,11 +126,49 @@ export class AdminOrdersService implements IAdminOrdersService {
     return this.dispatch.createDirectTrip(dto);
   }
 
+  public editPreStartTrip(
+    tripId: string,
+    dto: EditPreStartTripDto,
+    editorAdminId: string,
+  ): Promise<PreStartTripRecord> {
+    return this.preStartEdit.editPreStartTrip(tripId, dto, editorAdminId);
+  }
+
+  public createBackdatedTrip(
+    dto: CreateBackdatedTripDto,
+    creatorAdminId: string,
+  ): Promise<BackdatedReviewItemDto> {
+    return this.backdated.createBackdatedTrip(dto, creatorAdminId);
+  }
+
+  public listPendingBackdatedReviews(
+    page = 1,
+    limit = 20,
+  ): Promise<PendingBackdatedReviewsResponseDto> {
+    return this.backdated.listPendingReviews(page, limit);
+  }
+
   public approveBackdatedTrip(
     tripId: string,
-    approverAdminId: string
-  ): Promise<{ id: string; code: string; isBackdated: boolean; backdatedApprovedById: string | null }> {
-    return this.dispatch.approveBackdatedTrip(tripId, approverAdminId);
+    approverAdminId: string,
+  ): Promise<BackdatedTripRecord> {
+    return this.backdated.approveBackdatedTrip(tripId, approverAdminId);
+  }
+
+  public rejectBackdatedTrip(
+    tripId: string,
+    reviewerAdminId: string,
+    reason: string,
+  ): Promise<BackdatedTripRecord> {
+    return this.backdated.rejectBackdatedTrip(tripId, reviewerAdminId, reason);
+  }
+
+  public decideCreditHold(
+    orderId: string,
+    dto: CreditDecisionDto,
+    adminId: string,
+  ): Promise<CreditDecisionResponseDto> {
+    return this.intakeTriage.decideCreditHold(orderId, dto, adminId);
   }
 
   public reassignTrip(tripId: string, dto: ReassignTripDto): Promise<ReassignedTripResponseDto> {

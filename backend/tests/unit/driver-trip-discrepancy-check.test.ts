@@ -49,6 +49,8 @@ function buildTrip(overrides: Partial<TripRecord> = {}): TripRecord {
     b2cLinkOtp: null,
     closeSelfiePath: null,
     startOdometerReading: '10000',
+    startLatitude: null,
+    startLongitude: null,
     endOdometerReading: null,
     odometerDistanceKm: null,
     gpsDistanceKm: null,

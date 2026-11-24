@@ -186,6 +186,8 @@ export function toTripRecord(trip: any): TripRecord {
     b2cLinkOtp: execution.b2cLinkOtp ?? null,
     closeSelfiePath: execution.closeSelfiePath ?? null,
     startOdometerReading: execution.startOdometerReading ?? null,
+    startLatitude: execution.startLatitude ?? null,
+    startLongitude: execution.startLongitude ?? null,
     endOdometerReading: execution.endOdometerReading ?? null,
     odometerDistanceKm: execution.odometerDistanceKm ?? null,
     gpsDistanceKm: execution.gpsDistanceKm ?? null,

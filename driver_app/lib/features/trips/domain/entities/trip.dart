@@ -21,6 +21,7 @@ class Trip {
     required this.scheduledAt,
     required this.pickup,
     required this.destination,
+    this.startLocation,
     this.latestConcern,
     this.startedAt,
     this.completedAt,
@@ -66,6 +67,9 @@ class Trip {
   final DateTime scheduledAt;
   final TripLocation pickup;
   final TripLocation destination;
+
+  /// Device GPS captured at trip start (null when unavailable / not yet started).
+  final TripLocation? startLocation;
   final TripLatestConcern? latestConcern;
   final DateTime? startedAt;
   final DateTime? completedAt;
@@ -150,6 +154,8 @@ class Trip {
 
   Trip copyWith({
     TripStatus? status,
+    TripLocation? startLocation,
+    bool clearStartLocation = false,
     TripLatestConcern? latestConcern,
     bool clearLatestConcern = false,
     DateTime? startedAt,
@@ -196,6 +202,9 @@ class Trip {
       scheduledAt: scheduledAt,
       pickup: pickup,
       destination: destination,
+      startLocation: clearStartLocation
+          ? null
+          : (startLocation ?? this.startLocation),
       latestConcern: clearLatestConcern
           ? null
           : (latestConcern ?? this.latestConcern),

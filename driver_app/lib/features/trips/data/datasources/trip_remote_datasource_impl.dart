@@ -305,19 +305,22 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
     }
 
     final trip = TripModel.fromJson(tripJson).toEntity();
-    final credit = _asDouble(data['walletCreditAmount']) ??
-        trip.walletCreditAmount ??
-        0;
     final hold = TripPayoutHoldStatus.fromApi(
       data['payoutHoldStatus'] as String? ?? trip.payoutHoldStatus.apiValue,
     );
     final explanationRequired = data['explanationRequired'] as bool? ??
         hold == TripPayoutHoldStatus.held;
+    final rawCredit = _asDouble(data['walletCreditAmount']) ??
+        trip.walletCreditAmount ??
+        0;
+    // Frozen/hold amounts must not be treated as wallet credits in the app.
+    final held = hold == TripPayoutHoldStatus.held || explanationRequired;
+    final credit = held ? 0.0 : rawCredit;
 
     return CloseTripResult(
       trip: trip,
       walletCreditAmount: credit,
-      newWalletBalance: _asDouble(data['newWalletBalance']),
+      newWalletBalance: held ? null : _asDouble(data['newWalletBalance']),
       durationLabel: data['durationLabel'] as String?,
       payoutHoldStatus: hold,
       explanationRequired: explanationRequired,

@@ -116,6 +116,8 @@ export interface DriverTrip {
   notes: string | null;
   startedAt: string | null;
   completedAt: string | null;
+  /** Device GPS captured at trip start (null when start location was unavailable). */
+  startLocation: Coordinates | null;
   startOdometerReading: number | null;
   endOdometerReading: number | null;
   odometerDistanceKm: number | null;

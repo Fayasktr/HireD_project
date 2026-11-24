@@ -242,6 +242,20 @@ class TripsStrings {
   static const String otpVerified = 'OTP verified successfully';
   static const String yourPayout = 'Your payout';
   static const String addedToWallet = 'Added to your wallet';
+  static const String payoutHeldTitle = 'Payout on hold';
+  static const String payoutHeldBadge = 'Pending review';
+  static const String payoutHeldSubtitle =
+      'One or more legs need admin review before wallet credit.';
+  static const String endOdometerUnchangedError =
+      'End odometer matches start, but this trip has a planned distance. Check the reading.';
+  static const String endOdometerBelowStartError =
+      'End odometer cannot be less than the start reading.';
+  static String endOdometerFarFromPlanError({
+    required double odometerKm,
+    required double plannedKm,
+  }) =>
+      'Odometer distance (${odometerKm.toStringAsFixed(1)} km) is far from the planned '
+      '${plannedKm.toStringAsFixed(1)} km. Check the reading before closing.';
   static const String viewTripReport = 'View trip report';
   static const String backToTrips = 'Back to trips';
   static const String tripReportTitle = 'Trip Report';

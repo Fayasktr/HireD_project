@@ -23,6 +23,8 @@ class TripModel {
     required this.pickupLng,
     required this.dropLat,
     required this.dropLng,
+    this.startLat,
+    this.startLng,
     required this.scheduledLabel,
     required this.isToday,
     required this.pickupAddress,
@@ -66,6 +68,8 @@ class TripModel {
   final double pickupLng;
   final double dropLat;
   final double dropLng;
+  final double? startLat;
+  final double? startLng;
   final String scheduledLabel;
   final bool isToday;
   final String pickupAddress;
@@ -104,6 +108,7 @@ class TripModel {
   factory TripModel.fromJson(Map<String, dynamic> json) {
     final pickup = _coord(json['pickup']);
     final destination = _coord(json['destination']);
+    final start = _optionalCoord(json['startLocation']);
 
     return TripModel(
       id: json['id'] as String? ?? '',
@@ -115,6 +120,8 @@ class TripModel {
       pickupLng: pickup.$2,
       dropLat: destination.$1,
       dropLng: destination.$2,
+      startLat: start?.$1,
+      startLng: start?.$2,
       scheduledLabel: json['scheduledLabel'] as String? ?? '',
       isToday: json['isToday'] as bool? ?? false,
       pickupAddress: json['pickupAddress'] as String? ?? '',
@@ -228,6 +235,9 @@ class TripModel {
       scheduledAt: scheduledAt,
       pickup: TripLocation(latitude: pickupLat, longitude: pickupLng),
       destination: TripLocation(latitude: dropLat, longitude: dropLng),
+      startLocation: startLat != null && startLng != null
+          ? TripLocation(latitude: startLat!, longitude: startLng!)
+          : null,
       latestConcern: latestConcern,
       startedAt: startedAt,
       completedAt: completedAt,
@@ -289,6 +299,8 @@ class TripModel {
       pickupLng: pickupLng,
       dropLat: dropLat,
       dropLng: dropLng,
+      startLat: startLat,
+      startLng: startLng,
       scheduledLabel: scheduledLabel,
       isToday: isToday,
       pickupAddress: pickupAddress,
@@ -361,13 +373,23 @@ class TripModel {
   }
 
   static (double, double) _coord(Object? value) {
-    if (value is Map<String, dynamic>) {
+    if (value is Map) {
+      final map = Map<String, dynamic>.from(value);
       return (
-        _asDouble(value['latitude']) ?? 0,
-        _asDouble(value['longitude']) ?? 0,
+        _asDouble(map['latitude']) ?? 0,
+        _asDouble(map['longitude']) ?? 0,
       );
     }
     return (0, 0);
+  }
+
+  static (double, double)? _optionalCoord(Object? value) {
+    if (value is! Map) return null;
+    final map = Map<String, dynamic>.from(value);
+    final lat = _asDouble(map['latitude']);
+    final lng = _asDouble(map['longitude']);
+    if (lat == null || lng == null) return null;
+    return (lat, lng);
   }
 
   static DateTime? _parseDate(Object? value) {

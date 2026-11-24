@@ -2,7 +2,6 @@ import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { env } from '@config/env.config.js';
 import { prisma as defaultPrisma } from '@shared/database/prisma.js';
-import { GoogleRoutesProvider } from '@shared/routing/google-routes.provider.js';
 import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import { asyncHandler } from '@shared/utils/async.handler.util.js';
@@ -12,6 +11,7 @@ import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private
 import { DriverTripsController } from './controllers/driver-trips.controller.js';
 import { PrismaDriverTripsRepository } from './repositories/driver-trips.repository.js';
 import { createDriverTripHistoryRouter, createDriverTripsRouter } from './routes/driver-trips.routes.js';
+import { resolveDriverTripRouteDistanceProvider } from './services/driver-trip-route-provider.js';
 import { DriverTripsService } from './services/driver-trips.service.js';
 
 export type DriverTripsModuleDeps = {
@@ -19,6 +19,8 @@ export type DriverTripsModuleDeps = {
   notificationService?: INotificationService;
   routeDistanceProvider?: IRouteDistanceProvider;
 };
+
+export { resolveDriverTripRouteDistanceProvider } from './services/driver-trip-route-provider.js';
 
 export function createDriverTripsModule(
   db: PrismaClient = defaultPrisma,
@@ -29,8 +31,7 @@ export function createDriverTripsModule(
   const notifier = deps.notificationService ?? defaultNotificationService;
   const mapsApiKey = env.MAP_API ?? env.GOOGLE_MAPS_API_KEY;
   const routeDistanceProvider =
-    deps.routeDistanceProvider ??
-    (mapsApiKey ? new GoogleRoutesProvider({ apiKey: mapsApiKey }) : undefined);
+    deps.routeDistanceProvider ?? resolveDriverTripRouteDistanceProvider(mapsApiKey);
   const service = new DriverTripsService(repository, storage, undefined, notifier, routeDistanceProvider);
   const controller = new DriverTripsController(service);
   return {

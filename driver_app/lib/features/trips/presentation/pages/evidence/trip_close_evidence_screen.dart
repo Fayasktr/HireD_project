@@ -7,6 +7,8 @@ import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart
 import 'package:driver_app/features/trips/domain/entities/evidence_capture_source.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
+import 'package:driver_app/features/trips/domain/services/end_odometer_input_validation.dart';
+import 'package:driver_app/features/trips/domain/services/trip_gps_distance.dart';
 import 'package:driver_app/features/trips/domain/services/trip_otp_resolution.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
@@ -43,6 +45,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   late final TripActionsController _actions;
   late final TextEditingController _odometerController;
   bool _gpsSignalPoor = false;
+  String? _odometerError;
 
   @override
   void initState() {
@@ -52,14 +55,29 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
       ..startOdometerReading = widget.trip.startOdometerReading;
     _actions = widget.actionsController ?? TripsInjector.tripActionsController();
     _odometerController = TextEditingController();
+    _odometerController.addListener(_revalidateOdometerInput);
     _flow.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
+    _odometerController.removeListener(_revalidateOdometerInput);
     _flow.dispose();
     _odometerController.dispose();
     super.dispose();
+  }
+
+  void _revalidateOdometerInput() {
+    final reading = double.tryParse(_odometerController.text.trim());
+    final error = reading == null
+        ? null
+        : EndOdometerInputValidation.validate(
+            endOdometerReading: reading,
+            startOdometerReading: widget.trip.startOdometerReading,
+            plannedDistanceKm: widget.trip.distanceKm,
+          );
+    if (error == _odometerError) return;
+    setState(() => _odometerError = error);
   }
 
   Future<void> _captureEndOdometer() async {
@@ -78,17 +96,35 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
       AppSnackBar.error(context, 'Enter a valid end odometer reading');
       return;
     }
+    final odometerError = EndOdometerInputValidation.validate(
+      endOdometerReading: reading,
+      startOdometerReading: widget.trip.startOdometerReading,
+      plannedDistanceKm: widget.trip.distanceKm,
+    );
+    if (odometerError != null) {
+      setState(() => _odometerError = odometerError);
+      AppSnackBar.error(context, odometerError);
+      return;
+    }
     _flow.endOdometerReading = reading;
     if (!_flow.canAdvanceFromEndOdometer) {
       AppSnackBar.error(context, 'Capture the end odometer photo');
       return;
     }
 
-    // Device GPS only at close — never continuous tracking.
+    // Device GPS only at start/close — never continuous tracking.
     final gps = await TripsInjector.deviceLocation().currentPosition();
-    _flow.gpsDistanceKm = null;
-    _flow.gpsSignalPoor = gps.gpsSignalPoor || gps.location == null;
-    _gpsSignalPoor = _flow.gpsSignalPoor;
+    final gpsDistanceKm = TripGpsDistance.startToEndKm(
+      start: widget.trip.startLocation,
+      end: gps.location,
+    );
+    final gpsSignalPoor = gps.gpsSignalPoor ||
+        gps.location == null ||
+        widget.trip.startLocation == null ||
+        gpsDistanceKm == null;
+    _flow.gpsDistanceKm = gpsDistanceKm;
+    _flow.gpsSignalPoor = gpsSignalPoor;
+    _gpsSignalPoor = gpsSignalPoor;
 
     _flow.advance();
     if (_flow.step == TripEvidenceFlowStep.otp) {
@@ -96,6 +132,20 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     } else if (_flow.step == TripEvidenceFlowStep.completed) {
       await _closeWithoutOtp(location: gps.location);
     }
+  }
+
+  CloseTripRequest _closeRequest({
+    required TripLocation? location,
+    String? otp,
+  }) {
+    return CloseTripRequest(
+      endOdometerReading: _flow.endOdometerReading!,
+      endOdometerPhotoPath: _flow.endOdometerPhotoPath!,
+      otp: otp,
+      gpsDistanceKm: _flow.gpsDistanceKm,
+      gpsSignalPoor: _gpsSignalPoor,
+      location: location,
+    );
   }
 
   Future<void> _runOtpAndClose({required TripLocation? location}) async {
@@ -111,14 +161,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
           onVerify: (otp) async {
             final outcome = await _actions.closeTrip(
               trip: widget.trip,
-              request: CloseTripRequest(
-                endOdometerReading: _flow.endOdometerReading!,
-                endOdometerPhotoPath: _flow.endOdometerPhotoPath!,
-                otp: otp,
-                gpsDistanceKm: null,
-                gpsSignalPoor: _gpsSignalPoor,
-                location: location,
-              ),
+              request: _closeRequest(location: location, otp: otp),
             );
             return outcome.fold(
               (failure) => failure.message.isNotEmpty
@@ -147,13 +190,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     );
     final outcome = await _actions.closeTrip(
       trip: widget.trip,
-      request: CloseTripRequest(
-        endOdometerReading: _flow.endOdometerReading!,
-        endOdometerPhotoPath: _flow.endOdometerPhotoPath!,
-        gpsDistanceKm: null,
-        gpsSignalPoor: _gpsSignalPoor,
-        location: location,
-      ),
+      request: _closeRequest(location: location),
     );
     if (mounted) {
       Navigator.of(context, rootNavigator: true).pop();
@@ -229,8 +266,10 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
             ],
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: TripsStrings.odometerReadingLabel,
+              errorText: _odometerError,
+              errorMaxLines: 3,
             ),
           ),
           const SizedBox(height: AppDimensions.space16),

@@ -150,7 +150,9 @@ Example mid-exchange parent payload (after Leg 1 close):
 - Leg closes: **no wallet credit** on the leg, but leg commercial still stores `payoutHoldStatus` so explanation submit works per leg.
 - Explanations stay **per child leg** (two sheets if both flagged).
 - Parent hold = **any** child leg `PENDING_REVIEW` (Leg 1 **or** Leg 2), not Leg 2 alone.
-- After Leg 2 close: `settleVehicleChangeParent` checks both legs closed + merges holds, then credits **once** on the parent only when neither leg is held.
+- After Leg 1 hold, parent may already be `payoutStatus = DECIDED_BY_ADMIN` via `syncParentHoldFromLegs`. That must **not** skip Leg 2 settlement — only `CREDITED` / `payoutBatchId` is treated as already paid.
+- After Leg 2 close: `settleVehicleChangeParent` checks both legs closed + merges holds, freezes the parent snapshot, and credits **once** on the parent **only when neither leg is held**. If any leg is `PENDING_REVIEW`, keep `DECIDED_BY_ADMIN` and **do not** post `TRIP_EARNING`.
+- Driver close UX must treat held parent payouts as **not credited** (show pending review, not “added to wallet”).
 - Parent `status` / `payoutHoldStatus` in the driver API follow both children (`syncParentHoldFromLegs` + presentation derive).
 
 ---

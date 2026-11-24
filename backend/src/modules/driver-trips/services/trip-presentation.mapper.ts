@@ -52,6 +52,13 @@ export class TripPresentationMapper {
       notes: record.notes,
       startedAt: record.startedAt?.toISOString() ?? null,
       completedAt: record.completedAt?.toISOString() ?? null,
+      startLocation:
+        record.startLatitude === null || record.startLongitude === null
+          ? null
+          : {
+            latitude: Number(record.startLatitude),
+            longitude: Number(record.startLongitude),
+          },
       startOdometerReading: record.startOdometerReading === null ? null : Number(record.startOdometerReading),
       endOdometerReading: record.endOdometerReading === null ? null : Number(record.endOdometerReading),
       odometerDistanceKm: record.odometerDistanceKm === null ? null : Number(record.odometerDistanceKm),

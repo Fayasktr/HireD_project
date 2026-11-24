@@ -10,13 +10,48 @@ import 'package:flutter/material.dart';
 /// Dominant payout block on the completion screen: the amount counts up on a
 /// brand gradient so it is the first thing the driver sees.
 class PayoutHero extends StatelessWidget {
-  const PayoutHero({super.key, required this.amount, this.newBalance});
+  const PayoutHero({
+    super.key,
+    required this.amount,
+    this.newBalance,
+    this.payoutHeld = false,
+  });
 
   final double amount;
   final double? newBalance;
+  final bool payoutHeld;
 
   @override
   Widget build(BuildContext context) {
+    if (payoutHeld) {
+      return Column(
+        children: [
+          Text(
+            TripsStrings.payoutHeldTitle,
+            style: AppTextStyles.bodyMedium(
+              color: AppColors.primaryFixed,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.space12),
+          const TripPill(
+            label: TripsStrings.payoutHeldBadge,
+            tone: TripPillTone.warning,
+            icon: Icons.hourglass_top_rounded,
+          ),
+          const SizedBox(height: AppDimensions.space12),
+          Text(
+            TripsStrings.payoutHeldSubtitle,
+            textAlign: TextAlign.center,
+            style: AppTextStyles.caption(
+              color: AppColors.primaryFixed,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      );
+    }
+
     return Column(
       children: [
         Text(

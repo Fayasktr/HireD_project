@@ -1,5 +1,10 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
+import {
+  isVehicleChangeParentAlreadyCredited,
+  resolveVehicleChangeParentHold,
+  shouldCreditVehicleChangeParentWallet,
+} from '../services/vehicle-change-payout.policy.js';
 import { BadRequestError, ConflictError } from '@shared/errors/app.error.js';
 import {
   B2cTripType, CreateDriverConcernDto, CustomChecklistConfigItem, CustomChecklistItemDto,
@@ -52,6 +57,8 @@ export interface TripRecord {
   b2cLinkOtp?: string | null;
   closeSelfiePath: string | null;
   startOdometerReading: DecimalLike | null;
+  startLatitude: DecimalLike | null;
+  startLongitude: DecimalLike | null;
   endOdometerReading: DecimalLike | null;
   odometerDistanceKm: DecimalLike | null;
   gpsDistanceKm: DecimalLike | null;
@@ -632,7 +639,12 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         return null;
       }
 
-      if (parent.commercial?.payoutBatchId || (parent.commercial?.payoutStatus && parent.commercial.payoutStatus !== 'NONE')) {
+      // Only skip settlement when wallet was already credited / batched.
+      // DECIDED_BY_ADMIN from an earlier leg hold must still settle (freeze amount, no credit).
+      if (isVehicleChangeParentAlreadyCredited({
+        payoutBatchId: parent.commercial?.payoutBatchId,
+        payoutStatus: parent.commercial?.payoutStatus,
+      })) {
         const claimed = await tx.trip.updateMany({
           where: { id: parent.id, status: { in: ['ONGOING', 'ASSIGNED'] } },
           data: { status: 'CLOSED' },
@@ -660,13 +672,10 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       }, 0);
 
       // Parent hold if Leg 1 or Leg 2 (or this close) is pending review.
-      const anyLegHeld = parent.childLegs.some(
-        (leg) => leg.commercial?.payoutHoldStatus === 'PENDING_REVIEW',
-      );
-      const effectiveHold: TripPayoutHoldStatus =
-        anyLegHeld || input.payoutHoldStatus === 'PENDING_REVIEW'
-          ? 'PENDING_REVIEW'
-          : 'NONE';
+      const effectiveHold = resolveVehicleChangeParentHold({
+        legHoldStatuses: parent.childLegs.map((leg) => leg.commercial?.payoutHoldStatus),
+        closingLegHold: input.payoutHoldStatus,
+      });
 
       const company = parent.order?.company;
       const driverType = (parent.driver?.driverType ?? 'COMMISSION') as DriverType;
@@ -681,7 +690,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         calculatedAt: input.completedAt,
       });
 
-      const isHeld = effectiveHold === 'PENDING_REVIEW';
+      const isHeld = !shouldCreditVehicleChangeParentWallet(effectiveHold);
       const earliestLegStartedAt = parent.childLegs
         .map((leg) => leg.execution?.startedAt)
         .filter((value): value is Date => value instanceof Date)

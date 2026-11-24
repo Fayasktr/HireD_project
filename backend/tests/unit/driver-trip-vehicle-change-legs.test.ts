@@ -47,6 +47,8 @@ function baseRecord(overrides: Partial<TripRecord> = {}): TripRecord {
     b2cLinkOtp: null,
     closeSelfiePath: null,
     startOdometerReading: null,
+    startLatitude: null,
+    startLongitude: null,
     endOdometerReading: null,
     odometerDistanceKm: null,
     gpsDistanceKm: null,
@@ -208,6 +210,8 @@ describe('DriverTripLifecycleService Vehicle Change legs', () => {
       status: 'CLOSED',
       parentTripId: null,
       legIndex: null,
+      // Frozen expected amount may exist while held — must not be treated as credited.
+      walletCreditAmount: '500.00',
       payoutHoldStatus: 'PENDING_REVIEW',
       legs: [
         baseRecord({
@@ -250,10 +254,17 @@ describe('DriverTripLifecycleService Vehicle Change legs', () => {
       gpsDistanceKm: 10,
     });
 
-    expect(repository.settleVehicleChangeParent).toHaveBeenCalled();
+    expect(repository.settleVehicleChangeParent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        parentTripId: 'parent-1',
+        // Leg 2 itself was clean; parent hold still comes from Leg 1.
+        payoutHoldStatus: 'NONE',
+      }),
+    );
     expect(repository.syncParentHoldFromLegs).toHaveBeenCalledWith('parent-1', 'driver-1');
     expect(result.id).toBe('parent-1');
     expect(result.payoutHoldStatus).toBe('PENDING_REVIEW');
+    expect(result.walletCreditAmount).toBe(500);
   });
 
   it('rejects closing the VC parent directly', async () => {

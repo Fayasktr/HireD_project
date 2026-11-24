@@ -12,6 +12,7 @@ import 'package:driver_app/features/expenses/presentation/pages/log_expenses_scr
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
+import 'package:driver_app/features/trips/domain/services/close_trip_payout_display.dart';
 import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
@@ -262,12 +263,14 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     final closed = resolveClosedTrip(updated, close);
     _emit(closed);
 
+    final payout = CloseTripPayoutDisplay.fromClose(close);
     await Navigator.of(context).push<Object?>(
       MaterialPageRoute<Object?>(
         builder: (_) => TripCompletedScreen(
           trip: closed,
-          walletCreditAmount: close.walletCreditAmount,
-          newWalletBalance: close.newWalletBalance,
+          walletCreditAmount: payout.creditedAmount,
+          newWalletBalance: payout.newWalletBalance,
+          payoutHeld: payout.isHeld,
           durationLabel: close.durationLabel,
           expensesTotal: draft.totalAmount,
           expenses: draft.expenses,

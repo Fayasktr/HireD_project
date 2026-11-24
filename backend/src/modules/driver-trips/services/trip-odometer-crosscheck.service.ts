@@ -67,6 +67,7 @@ export class TripOdometerCrosscheckService {
     let gpsSignalPoor: boolean;
 
     if (hasRouteDistances) {
+      // Prefer pickup→destination route alternatives; client GPS is secondary.
       const routeCheck = evaluateRouteDistanceTolerance(
         odometerDistanceKm,
         validRouteDistances,
@@ -76,6 +77,8 @@ export class TripOdometerCrosscheckService {
       matchedRouteDistanceKm = routeCheck.matchedRouteDistanceKm;
       gpsSignalPoor = Boolean(input.gpsSignalPoor);
     } else {
+      // GPS-only fallback when no route distances are available.
+      // 0/0 is clean only here — never when a meaningful route contradicts it.
       gpsSignalPoor =
         Boolean(input.gpsSignalPoor) ||
         gpsDistanceKm === null ||

@@ -339,10 +339,11 @@ export const companyApi = {
     }
   },
 
-  getClientPriceChart: async (companyId?: string): Promise<ClientPriceChart> => {
+  getClientPriceChart: async (companyId?: string): Promise<ClientPriceChart | null> => {
     try {
       const res = await httpClient.get(PRICE_CHART_ENDPOINTS.CLIENT_PRICE_CHART(companyId))
       const raw = res.data?.data || res.data
+      if (!raw) return null
       return {
         id: raw.id,
         name: raw.name,
@@ -360,8 +361,28 @@ export const companyApi = {
         createdAt: raw.createdAt,
         updatedAt: raw.updatedAt,
       }
-    } catch (err) {
-      throw toApiError(err)
+    } catch (err: unknown) {
+      if (typeof err === 'object' && err !== null) {
+        const errorRecord = err as {
+          response?: { status?: number }
+          status?: number
+          statusCode?: number
+          code?: string
+        }
+        if (
+          errorRecord.response?.status === 404 ||
+          errorRecord.status === 404 ||
+          errorRecord.statusCode === 404 ||
+          errorRecord.code === 'NOT_FOUND'
+        ) {
+          return null
+        }
+      }
+      const apiErr = toApiError(err)
+      if (apiErr.status === 404 || apiErr.code === 'NOT_FOUND') {
+        return null
+      }
+      throw apiErr
     }
   },
 

@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { routes } from '@/App/Router'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { resetTestDatabase, setActiveTestAdmin } from '@/Test/Handlers'
+import { server } from '@/Test/Setup'
+import { http, HttpResponse } from 'msw'
 import { OrderStatusBadge } from '@/Features/Orders/Components/OrderStatusBadge'
 import { OrderCardActions } from '@/Features/Orders/Components/OrderCardActions'
 import type { Order } from '@/Features/Orders/Types'
@@ -93,6 +95,35 @@ describe('Workstream 3: Client Per-Km Price Charts & Revolving Credit Limits (FR
     // Check that save button is present
     const saveBtn = screen.getByRole('button', { name: /Save Changes/i })
     expect(saveBtn).toBeInTheDocument()
+  })
+
+  it('gracefully renders default continuous bands in modal when backend returns 404 (no active chart created yet)', async () => {
+    server.use(
+      http.get('/api/v1/staff/price-charts/client', () => {
+        return HttpResponse.json(
+          {
+            success: false,
+            statusCode: 404,
+            error: { code: 'NOT_FOUND', message: 'No active price chart found' },
+          },
+          { status: 404 }
+        )
+      })
+    )
+
+    const user = userEvent.setup()
+    renderApp('/companies')
+
+    const globalChartBtn = await screen.findByRole('button', { name: /Global Client Price Chart/i })
+    await user.click(globalChartBtn)
+
+    // Modal should open without error alert
+    expect(await screen.findByRole('heading', { name: /Global Client Price Chart/i })).toBeInTheDocument()
+    expect(screen.queryByText(/Unable to load rate chart/i)).not.toBeInTheDocument()
+
+    // Form inputs and Add Band button should be displayed with default bands
+    expect(await screen.findByRole('button', { name: /Add Band/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Save Changes/i })).toBeInTheDocument()
   })
 
   it('renders Revolving Credit Status Card in Company Detail Drawer and allows updating limit', async () => {

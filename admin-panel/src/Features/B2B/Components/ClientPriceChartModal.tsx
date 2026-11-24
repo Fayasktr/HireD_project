@@ -49,6 +49,14 @@ export const ClientPriceChartModal: React.FC<ClientPriceChartModalProps> = ({
     refetch,
   } = useClientPriceChart(company?.id, { enabled: isOpen })
 
+  const errorRecord = error && typeof error === 'object'
+    ? (error as { status?: number; code?: string; statusCode?: number })
+    : null
+  const is404 =
+    errorRecord?.status === 404 ||
+    errorRecord?.code === 'NOT_FOUND' ||
+    errorRecord?.statusCode === 404
+
   const upsertGlobalMutation = useUpsertGlobalClientPriceChart()
   const upsertCompanyMutation = useUpsertCompanyClientPriceChart(company?.id || '')
 
@@ -289,7 +297,7 @@ export const ClientPriceChartModal: React.FC<ClientPriceChartModalProps> = ({
           <div className="inline-block animate-spin w-8 h-8 border-3 border-primary border-t-transparent rounded-full" />
           <p className="text-xs text-text-muted">Loading active price chart configuration...</p>
         </div>
-      ) : isError ? (
+      ) : isError && !is404 ? (
         <div className="space-y-4 py-4">
           <Alert variant="error" title="Unable to load rate chart">
             {getApiErrorMessage(error, 'Failed to load existing price chart from backend.')}

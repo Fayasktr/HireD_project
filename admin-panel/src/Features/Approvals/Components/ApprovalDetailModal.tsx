@@ -13,6 +13,63 @@ export interface ApprovalDetailModalProps {
   isMaker?: boolean
 }
 
+const CURRENCY_KEY_RE = /(fare|amount|salary|limit|rate|price|charge|fee|share)/i
+const PERCENT_KEY_RE = /percent/i
+const KM_KEY_RE = /(distance|km)$/i
+
+// convert camelCase or snake_case payload keys to readable labels
+function formatPayloadLabel(key: string): string {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase())
+}
+
+// format scalar payload values with currency, percent, or distance units
+function formatScalarValue(key: string, value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—'
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  if (typeof value === 'number') {
+    if (PERCENT_KEY_RE.test(key)) return `${value}%`
+    if (/perKmRate|ratePerKm/i.test(key)) return `₹${value.toLocaleString('en-IN')}/km`
+    if (KM_KEY_RE.test(key)) return `${value.toLocaleString('en-IN')} km`
+    if (CURRENCY_KEY_RE.test(key)) return `₹${value.toLocaleString('en-IN')}`
+    return value.toLocaleString('en-IN')
+  }
+  return String(value)
+}
+
+// format array or nested object entries without raw JSON syntax
+function formatPayloadEntry(key: string, value: unknown): string {
+  if (Array.isArray(value)) {
+    if (value.length === 0) return 'None'
+    return value
+      .map((entry, idx) => {
+        if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+          const rec = entry as Record<string, unknown>
+          if ('minDistanceKm' in rec) {
+            const range = `${rec.minDistanceKm}–${rec.maxDistanceKm ?? '∞'} km`
+            const parts = Object.entries(rec)
+              .filter(([k]) => k !== 'minDistanceKm' && k !== 'maxDistanceKm')
+              .map(([k, v]) => `${formatPayloadLabel(k)}: ${formatScalarValue(k, v)}`)
+            return `${range} (${parts.join(', ')})`
+          }
+          return Object.entries(rec)
+            .map(([k, v]) => `${formatPayloadLabel(k)}: ${formatScalarValue(k, v)}`)
+            .join(', ')
+        }
+        return formatScalarValue(`${key}_${idx}`, entry)
+      })
+      .join(' • ')
+  }
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+    if (entries.length === 0) return 'None'
+    return entries.map(([k, v]) => `${formatPayloadLabel(k)}: ${formatScalarValue(k, v)}`).join(' • ')
+  }
+  return formatScalarValue(key, value)
+}
+
 export function ApprovalDetailModal({
   isOpen,
   onClose,
@@ -141,15 +198,28 @@ export function ApprovalDetailModal({
               </div>
             </div>
 
-            {/* Payload JSON Inspector */}
+            {/* Submitted Payload Summary */}
             <div className="space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
                 <FileText className="w-3.5 h-3.5" />
                 <span>Submitted Payload Details</span>
               </div>
-              <pre className="p-2.5 bg-surface-muted border border-border rounded-xl text-[11px] font-mono text-text overflow-x-auto max-h-36">
-                {JSON.stringify(payload, null, 2)}
-              </pre>
+              <div className="bg-surface-muted/70 border border-border rounded-xl divide-y divide-border/60 text-xs max-h-44 overflow-y-auto">
+                {Object.keys(payload).length === 0 ? (
+                  <p className="p-3 text-text-muted italic">No additional parameters submitted.</p>
+                ) : (
+                  Object.entries(payload).map(([key, value]) => (
+                    <div key={key} className="px-3 py-2 flex items-start justify-between gap-4">
+                      <span className="text-text-muted font-medium shrink-0">
+                        {formatPayloadLabel(key)}
+                      </span>
+                      <span className="font-semibold text-text text-right break-words">
+                        {formatPayloadEntry(key, value)}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
 
             {/* Actions */}

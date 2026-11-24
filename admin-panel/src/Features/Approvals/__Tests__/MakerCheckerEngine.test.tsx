@@ -679,6 +679,70 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       expect(screen.getByText(/COMPANY_CREDIT_LIMIT/i)).toBeInTheDocument()
       expect(screen.getByText(sampleApprovalRecord.targetId)).toBeInTheDocument()
+      expect(screen.getByText('Credit Limit')).toBeInTheDocument()
+      expect(screen.getByText('₹1,50,000')).toBeInTheDocument()
+      expect(screen.getAllByText('Temporary credit increase for peak season').length).toBeGreaterThan(0)
+      expect(screen.queryByText(/"creditLimit":/)).not.toBeInTheDocument()
+    })
+
+    it('renders price chart payload bands and rates in readable rows instead of raw JSON', async () => {
+      useAuthStore.setState({
+        admin: {
+          id: 'admin-auditor-1',
+          name: 'Auditor Admin',
+          email: 'auditor@hired.com',
+          role: 'SUPER_ADMIN',
+          isSuperAdmin: true,
+        },
+        status: 'authenticated',
+      })
+
+      const priceChartId = 'b9b8b2c4-1111-4444-8888-222233334444'
+      server.use(
+        http.get(APPROVALS_ENDPOINTS.DETAIL(priceChartId), () =>
+          HttpResponse.json({
+            status: 'success',
+            data: {
+              ...sampleApprovalRecord,
+              id: priceChartId,
+              requestType: 'CLIENT_PRICE_CHART',
+              payloadJson: {
+                companyName: 'Google Inc',
+                baseFare: 650,
+                perKmRate: 18,
+                nightSurchargePercent: 15,
+                bands: [
+                  { minDistanceKm: 0, maxDistanceKm: 15, baseFare: 350, ratePerKm: 20 },
+                ],
+                reason: 'Q4 revised B2B delivery tariff',
+              },
+            },
+            message: 'Success',
+          })
+        )
+      )
+
+      const queryClient = createTestQueryClient()
+
+      render(
+        <QueryClientProvider client={queryClient}>
+          <ApprovalDetailModal
+            isOpen={true}
+            onClose={vi.fn()}
+            approvalId={priceChartId}
+          />
+        </QueryClientProvider>
+      )
+
+      await waitFor(() => {
+        expect(screen.getByText('Base Fare')).toBeInTheDocument()
+      })
+
+      expect(screen.getByText('₹650')).toBeInTheDocument()
+      expect(screen.getByText('₹18/km')).toBeInTheDocument()
+      expect(screen.getByText('15%')).toBeInTheDocument()
+      expect(screen.getByText(/0–15 km \(Base Fare: ₹350, Rate Per Km: ₹20\/km\)/)).toBeInTheDocument()
+      expect(screen.queryByText(/"baseFare":/)).not.toBeInTheDocument()
     })
   })
 

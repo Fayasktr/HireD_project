@@ -7,3 +7,10 @@ export const TRIP_ENDPOINTS = {
   REASSIGN: (id: string) => `/api/v1/staff/trips/${encodeURIComponent(id)}/reassign`,
   CANCEL: (id: string) => `/api/v1/staff/trips/${encodeURIComponent(id)}/cancel`,
 } as const
+
+export const ODOMETER_ENDPOINTS = {
+  VERIFICATION: (tripId: string) => `/api/v1/staff/odometer/${encodeURIComponent(tripId)}`,
+  DISCREPANCIES: '/api/v1/staff/odometer/discrepancies',
+  RESOLVE: (tripId: string) => `/api/v1/staff/odometer/${encodeURIComponent(tripId)}/resolve`,
+} as const
+

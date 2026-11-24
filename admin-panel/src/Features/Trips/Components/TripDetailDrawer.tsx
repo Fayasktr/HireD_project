@@ -15,6 +15,7 @@ import { formatPhoneNumber } from '@/Components/Ui'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useUpdateTripOutsourcedShare } from '../Hooks/UseTripQueries'
 import { toast } from '@/Store/UseToastStore'
+import { TripOdometerVerificationCard } from './TripOdometerVerificationCard'
 import type { Trip } from '../Types'
 
 interface TripDetailDrawerProps {
@@ -417,6 +418,9 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
               </div>
             )}
           </div>
+
+          {/* Odometer & Distance Verification (FR-601 – FR-610) */}
+          <TripOdometerVerificationCard trip={trip} />
         </div>
 
         {/* Footer */}

@@ -435,7 +435,99 @@ export const REFERENCE_ADMIN_NOTIFICATIONS: NotificationItem[] = [
   },
 ]
 
+export interface MockOdometerRecord {
+  id: string
+  tripId: string
+  startOdometerReading: number
+  startOdometerPhotoKey: string
+  endOdometerReading: number | null
+  endOdometerPhotoKey: string | null
+  odometerDistanceKm: number | null
+  gpsDistanceKm: number | null
+  discrepancyPercent: number | null
+  isDiscrepancyHeld: boolean
+  driverExplanation: string | null
+  resolvedById: string | null
+  resolutionNote: string | null
+  resolvedAt: string | null
+  createdAt: string
+  updatedAt: string
+  trip: {
+    id: string
+    code: string
+    company: string
+    driver: {
+      id: string
+      driverCode: string
+      user: {
+        fullName: string | null
+        phone: string | null
+      }
+    }
+  }
+}
+
+export const INITIAL_ODOMETER_VERIFICATIONS: MockOdometerRecord[] = [
+  {
+    id: 'odo-001',
+    tripId: 'trip-101',
+    startOdometerReading: 12400.0,
+    startOdometerPhotoKey: 'https://storage.hired.com/odometer/start-12400.jpg',
+    endOdometerReading: 12455.0,
+    endOdometerPhotoKey: 'https://storage.hired.com/odometer/end-12455.jpg',
+    odometerDistanceKm: 55.0,
+    gpsDistanceKm: 42.0,
+    discrepancyPercent: 23.64,
+    isDiscrepancyHeld: true,
+    driverExplanation: 'Highway flyover closure required 13km detour via service road.',
+    resolvedById: null,
+    resolutionNote: null,
+    resolvedAt: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    trip: {
+      id: 'trip-101',
+      code: 'TRP-1001',
+      company: 'Malabar Seafood Exporters',
+      driver: {
+        id: 'drv-101',
+        driverCode: 'DRV-101',
+        user: { fullName: 'Sunil Kulkarni', phone: '9842308819' },
+      },
+    },
+  },
+  {
+    id: 'odo-002',
+    tripId: 'trip-102',
+    startOdometerReading: 45000.0,
+    startOdometerPhotoKey: 'https://storage.hired.com/odometer/start-45000.jpg',
+    endOdometerReading: 45030.0,
+    endOdometerPhotoKey: 'https://storage.hired.com/odometer/end-45030.jpg',
+    odometerDistanceKm: 30.0,
+    gpsDistanceKm: 29.0,
+    discrepancyPercent: 3.33,
+    isDiscrepancyHeld: false,
+    driverExplanation: null,
+    resolvedById: null,
+    resolutionNote: null,
+    resolvedAt: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    trip: {
+      id: 'trip-102',
+      code: 'TRP-1002',
+      company: 'Priya Handlooms & Spices',
+      driver: {
+        id: 'drv-102',
+        driverCode: 'DRV-102',
+        user: { fullName: 'Manoj Kumar', phone: '9895223344' },
+      },
+    },
+  },
+]
+
 let inMemoryAdminNotifications: NotificationItem[] = JSON.parse(JSON.stringify(REFERENCE_ADMIN_NOTIFICATIONS))
+let inMemoryOdometer: MockOdometerRecord[] = JSON.parse(JSON.stringify(INITIAL_ODOMETER_VERIFICATIONS))
 let currentActiveAdmin: MockAdminRecord | null = null
 
 export function resetTestDatabase(): void {
@@ -453,6 +545,7 @@ export function resetTestDatabase(): void {
   inMemoryAdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
   inMemoryConcerns = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
   inMemoryAdminNotifications = JSON.parse(JSON.stringify(REFERENCE_ADMIN_NOTIFICATIONS))
+  inMemoryOdometer = JSON.parse(JSON.stringify(INITIAL_ODOMETER_VERIFICATIONS))
   currentActiveAdmin = null
 }
 
@@ -4504,6 +4597,100 @@ export const handlers = [
       status: 'success',
       data: item,
       message: 'Approval decision recorded successfully.',
+    })
+  }),
+
+  // Odometer & Distance Variance Review Desk (Workstream 4: FR-601-610, FR-904)
+  http.get('/api/v1/staff/odometer/discrepancies', ({ request }) => {
+    const url = new URL(request.url)
+    const isHeld = url.searchParams.get('isDiscrepancyHeld')
+    const page = Number(url.searchParams.get('page') || '1')
+    const limit = Number(url.searchParams.get('limit') || '20')
+
+    let filtered = inMemoryOdometer
+    if (isHeld !== null) {
+      const boolVal = isHeld === 'true'
+      filtered = filtered.filter((item: MockOdometerRecord) => item.isDiscrepancyHeld === boolVal)
+    }
+
+    const startIndex = (page - 1) * limit
+    const paginated = filtered.slice(startIndex, startIndex + limit)
+
+    return HttpResponse.json({
+      success: true,
+      data: {
+        items: paginated,
+        total: filtered.length,
+        page,
+        limit,
+      },
+    })
+  }),
+
+  http.get('/api/v1/staff/odometer/:tripId', ({ params }) => {
+    const record = inMemoryOdometer.find((o: MockOdometerRecord) => o.tripId === params.tripId)
+    if (!record) {
+      return HttpResponse.json(
+        { success: false, message: 'Odometer verification not found', statusCode: 404 },
+        { status: 404 }
+      )
+    }
+    return HttpResponse.json({
+      success: true,
+      data: record,
+    })
+  }),
+
+  http.post('/api/v1/staff/odometer/:tripId/resolve', async ({ params, request }) => {
+    const record = inMemoryOdometer.find((o: MockOdometerRecord) => o.tripId === params.tripId)
+    if (!record) {
+      return HttpResponse.json(
+        { success: false, message: 'Odometer verification not found', statusCode: 404 },
+        { status: 404 }
+      )
+    }
+
+    const body = (await request.json()) as {
+      action: 'ACCEPT' | 'ADJUST'
+      resolutionNotes: string
+      adjustedDistanceKm?: number
+    }
+
+    if (!body.resolutionNotes || body.resolutionNotes.trim().length < 5) {
+      return HttpResponse.json(
+        {
+          success: false,
+          message: 'Resolution notes are required and must be at least 5 characters',
+          statusCode: 400,
+        },
+        { status: 400 }
+      )
+    }
+
+    if (body.action === 'ADJUST' && (!body.adjustedDistanceKm || body.adjustedDistanceKm <= 0)) {
+      return HttpResponse.json(
+        {
+          success: false,
+          message: 'adjustedDistanceKm must be positive when action is ADJUST',
+          statusCode: 400,
+        },
+        { status: 400 }
+      )
+    }
+
+    record.isDiscrepancyHeld = false
+    record.resolutionNote = body.resolutionNotes
+    record.resolvedAt = new Date().toISOString()
+    record.resolvedById = currentActiveAdmin?.id || 'admin-test-resolver'
+    if (body.action === 'ADJUST' && body.adjustedDistanceKm) {
+      record.odometerDistanceKm = body.adjustedDistanceKm
+    }
+    record.updatedAt = new Date().toISOString()
+
+    return HttpResponse.json({
+      success: true,
+      message: 'Odometer discrepancy resolved and payout status released',
+      data: record,
     })
   }),
 ]

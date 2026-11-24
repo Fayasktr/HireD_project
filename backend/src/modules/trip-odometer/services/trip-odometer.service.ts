@@ -130,11 +130,19 @@ export class TripOdometerService implements ITripOdometerService {
     let discrepancyPercent: number | undefined;
     let isDiscrepancyHeld = false;
 
-    if (dto.gpsDistanceKm !== undefined && dto.gpsDistanceKm >= 0) {
+    const hasMissingGpsOrPhoto =
+      dto.gpsDistanceKm === undefined ||
+      dto.gpsDistanceKm === null ||
+      trip.gpsSignalPoor === true ||
+      !dto.photoKey?.trim();
+
+    if (hasMissingGpsOrPhoto) {
+      isDiscrepancyHeld = true;
+    } else if (dto.gpsDistanceKm !== undefined && dto.gpsDistanceKm >= 0) {
       const diff = Math.abs(odometerDistanceKm - dto.gpsDistanceKm);
       discrepancyPercent = clampDiscrepancyPercent((diff / odometerDistanceKm) * 100);
 
-      // 10% Discrepancy SLA rule
+      // 10% discrepancy SLA rule
       if (discrepancyPercent > ODOMETER_DISCREPANCY_THRESHOLD_PERCENT) {
         isDiscrepancyHeld = true;
       }
@@ -224,11 +232,17 @@ export class TripOdometerService implements ITripOdometerService {
       throw new NotFoundError('TripOdometerVerification', tripId);
     }
 
+    const originalDistanceKm =
+      existing.odometerDistanceKm !== null && existing.odometerDistanceKm !== undefined
+        ? Number(existing.odometerDistanceKm)
+        : null;
+
     const resolved = await this.repository.resolveDiscrepancy(tripId, {
       resolvedById: staffAdminId,
       resolutionNote: dto.resolutionNotes,
       resolvedAt: new Date(),
       adjustedDistanceKm: dto.action === 'ADJUST' ? dto.adjustedDistanceKm : undefined,
+      originalDistanceKm,
     });
 
     // Release payout from review to CREDITED

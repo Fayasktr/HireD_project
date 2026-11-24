@@ -1,38 +1,35 @@
-import { CreditCard, Receipt, Settings, GitFork, History, CalendarCheck } from 'lucide-react'
+import { Receipt, CalendarCheck, Route } from 'lucide-react'
 
 export type PayrollTabType =
-  | 'settlements'
   | 'monthly-payouts'
+  | 'driver-rate-chart'
   | 'expenses'
-  | 'settings'
-  | 'split-allocations'
-  | 'batches'
 
 interface PayrollTabsProps {
   activeTab: PayrollTabType
   onChange: (tab: PayrollTabType) => void
-  pendingSettlementsCount?: number
   pendingExpensesCount?: number
 }
 
 export function PayrollTabs({
   activeTab,
   onChange,
-  pendingSettlementsCount = 0,
   pendingExpensesCount = 0,
 }: PayrollTabsProps) {
   const tabs = [
     {
-      id: 'settlements' as const,
-      label: 'Driver Settlements',
-      icon: CreditCard,
-      badge: pendingSettlementsCount > 0 ? pendingSettlementsCount : null,
-      badgeColor: 'bg-amber-500/20 text-amber-700',
-    },
-    {
       id: 'monthly-payouts' as const,
       label: 'Monthly Payouts',
       icon: CalendarCheck,
+      badge: null,
+      badgeColor: '',
+    },
+    {
+      id: 'driver-rate-chart' as const,
+      label: 'Driver Rate Chart',
+      icon: Route,
+      badge: null,
+      badgeColor: '',
     },
     {
       id: 'expenses' as const,
@@ -40,21 +37,6 @@ export function PayrollTabs({
       icon: Receipt,
       badge: pendingExpensesCount > 0 ? pendingExpensesCount : null,
       badgeColor: 'bg-blue-500/20 text-blue-700',
-    },
-    {
-      id: 'settings' as const,
-      label: 'Split Rates & Rules',
-      icon: Settings,
-    },
-    {
-      id: 'split-allocations' as const,
-      label: 'Multi-Driver Splits',
-      icon: GitFork,
-    },
-    {
-      id: 'batches' as const,
-      label: 'Disbursement Batches',
-      icon: History,
     },
   ]
 

@@ -18,10 +18,11 @@ export const OrderCardActions: React.FC<OrderCardActionsProps> = ({
   onReassignDriver,
 }) => {
   const isReceived = order.status === 'RECEIVED'
+  const isCreditHeld = order.status === 'HELD_FOR_CREDIT_APPROVAL'
   const isAccepted = order.status === 'ACCEPTED'
   const isAssigned = order.status === 'ASSIGNED'
 
-  if (isReceived) {
+  if (isReceived || isCreditHeld) {
     return (
       <div className="flex items-center gap-2 w-full sm:w-auto">
         <button
@@ -32,7 +33,7 @@ export const OrderCardActions: React.FC<OrderCardActionsProps> = ({
           }}
           className="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs font-semibold bg-[#6F2794] hover:bg-[#5C1E7D] text-white shadow-xs transition-colors cursor-pointer text-center whitespace-nowrap"
         >
-          Approve Request
+          {isCreditHeld ? 'Approve (Credit Override)' : 'Approve Request'}
         </button>
         <button
           type="button"

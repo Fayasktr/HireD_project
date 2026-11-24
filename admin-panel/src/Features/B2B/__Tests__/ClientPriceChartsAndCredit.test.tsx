@@ -1,0 +1,297 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { routes } from '@/App/Router'
+import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { resetTestDatabase, setActiveTestAdmin } from '@/Test/Handlers'
+import { server } from '@/Test/Setup'
+import { http, HttpResponse } from 'msw'
+import { OrderStatusBadge } from '@/Features/Orders/Components/OrderStatusBadge'
+import { OrderCardActions } from '@/Features/Orders/Components/OrderCardActions'
+import type { Order } from '@/Features/Orders/Types'
+
+function renderApp(initialPath = '/companies') {
+  const testQueryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  })
+
+  const memoryRouter = createMemoryRouter(routes, {
+    initialEntries: [initialPath],
+  })
+
+  const renderResult = render(
+    <QueryClientProvider client={testQueryClient}>
+      <RouterProvider router={memoryRouter} />
+    </QueryClientProvider>
+  )
+
+  return {
+    ...renderResult,
+    queryClient: testQueryClient,
+    router: memoryRouter,
+  }
+}
+
+describe('Workstream 3: Client Per-Km Price Charts & Revolving Credit Limits (FR-1001 to FR-1010)', () => {
+  beforeEach(() => {
+    resetTestDatabase()
+    useAuthStore.getState().clearSession()
+
+    // Sign in active Admin by default
+    useAuthStore.getState().setSession({
+      accessToken: 'valid_admin_token',
+      expiresIn: 900,
+      admin: {
+        id: 'adm_001',
+        email: 'admin@hired.com',
+        name: 'Operations Admin',
+        role: 'ADMIN',
+        isSuperAdmin: false,
+        canViewPrices: true,
+      },
+    })
+    setActiveTestAdmin({
+      id: 'adm_001',
+      email: 'admin@hired.com',
+      name: 'Operations Admin',
+      fullName: 'Operations Admin',
+      role: 'ADMIN',
+      isActive: true,
+      isSuperAdmin: false,
+      createdAt: new Date().toISOString(),
+    })
+  })
+
+  it('renders Global Client Price Chart modal from B2B Accounts page and displays continuous bands', async () => {
+    const user = userEvent.setup()
+    renderApp('/companies')
+
+    // Find and click the Global Client Price Chart button in header
+    const globalChartBtn = await screen.findByRole('button', { name: /Global Client Price Chart/i })
+    expect(globalChartBtn).toBeInTheDocument()
+    await user.click(globalChartBtn)
+
+    // Modal should be open
+    expect(await screen.findByRole('heading', { name: /Global Client Price Chart/i })).toBeInTheDocument()
+
+    // Wait for price chart content to load
+    const addBandBtn = await screen.findByRole('button', { name: /Add Band/i })
+    expect(addBandBtn).toBeInTheDocument()
+
+    // Check distance bands table headers
+    expect(screen.getByText(/From \(km\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/To \(km\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/Base Fare \(₹\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/Rate\/km \(₹\)/i)).toBeInTheDocument()
+
+    // Add a distance band
+    await user.click(addBandBtn)
+
+    // Check that save button is present
+    const saveBtn = screen.getByRole('button', { name: /Save Changes/i })
+    expect(saveBtn).toBeInTheDocument()
+  })
+
+  it('gracefully renders default continuous bands in modal when backend returns 404 (no active chart created yet)', async () => {
+    server.use(
+      http.get('/api/v1/staff/price-charts/client', () => {
+        return HttpResponse.json(
+          {
+            success: false,
+            statusCode: 404,
+            error: { code: 'NOT_FOUND', message: 'No active price chart found' },
+          },
+          { status: 404 }
+        )
+      })
+    )
+
+    const user = userEvent.setup()
+    renderApp('/companies')
+
+    const globalChartBtn = await screen.findByRole('button', { name: /Global Client Price Chart/i })
+    await user.click(globalChartBtn)
+
+    // Modal should open without error alert
+    expect(await screen.findByRole('heading', { name: /Global Client Price Chart/i })).toBeInTheDocument()
+    expect(screen.queryByText(/Unable to load rate chart/i)).not.toBeInTheDocument()
+
+    // Form inputs and Add Band button should be displayed with default bands
+    expect(await screen.findByRole('button', { name: /Add Band/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Save Changes/i })).toBeInTheDocument()
+  })
+
+  it('renders Revolving Credit Status Card in Company Detail Drawer and allows updating limit', async () => {
+    const user = userEvent.setup()
+    renderApp('/companies')
+
+    // Wait for companies table to render and click View button for first company
+    const viewButtons = await screen.findAllByRole('button', { name: /^View$/i })
+    expect(viewButtons.length).toBeGreaterThan(0)
+    await user.click(viewButtons[0])
+
+    // Check Revolving Credit Status Card
+    expect(await screen.findByText('Revolving Credit Status')).toBeInTheDocument()
+    expect(screen.getAllByText('Credit Limit').length).toBeGreaterThan(0)
+    expect(screen.getByText('Available Credit')).toBeInTheDocument()
+    expect(screen.getByText('In-Flight Reserved')).toBeInTheDocument()
+
+    // Click Adjust Limit button
+    const adjustBtn = await screen.findByRole('button', { name: /Adjust Limit/i })
+    await user.click(adjustBtn)
+
+    // Modal should open
+    expect(await screen.findByRole('heading', { name: /Revolving Credit Limit/i })).toBeInTheDocument()
+    expect(await screen.findByText(/Current Revolving Position/i)).toBeInTheDocument()
+
+    // Enter a new credit limit
+    const limitInput = screen.getByLabelText(/New Revolving Credit Limit/i)
+    expect(limitInput).toBeInTheDocument()
+    await user.clear(limitInput)
+    await user.type(limitInput, '150000')
+
+    // Save adjustment
+    const submitBtn = screen.getByRole('button', { name: /Update Limit/i })
+    await user.click(submitBtn)
+
+    // Modal should close on success
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Revolving Credit Limit/i })).not.toBeInTheDocument()
+    })
+  })
+
+  it('renders Client Per-Km Rate Chart Card in Company Detail Drawer and opens override modal', async () => {
+    const user = userEvent.setup()
+    renderApp('/companies')
+
+    const viewButtons = await screen.findAllByRole('button', { name: /^View$/i })
+    await user.click(viewButtons[0])
+
+    // Find Client Per-Km Rate Chart Card
+    expect(await screen.findByText('Client Per-Km Rate Chart')).toBeInTheDocument()
+
+    // Click Configure Rate Chart button
+    const configBtn = await screen.findByRole('button', { name: /Configure Rate Chart/i })
+    await user.click(configBtn)
+
+    // Modal opens in Company Override mode
+    expect(await screen.findByRole('heading', { name: /Metro Retail Pvt Ltd Rate Chart/i })).toBeInTheDocument()
+    expect(await screen.findByText(/override the global default/i)).toBeInTheDocument()
+
+    // Verify distance bands exist
+    expect(screen.getByDisplayValue('22')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('18')).toBeInTheDocument()
+
+    // Save company chart
+    const saveBtn = screen.getByRole('button', { name: /Save Changes/i })
+    await user.click(saveBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Metro Retail Pvt Ltd Rate Chart/i })).not.toBeInTheDocument()
+    })
+  })
+
+  it('shows Dual-Control Maker-Checker notice when non-admin staff adjusts credit limit', async () => {
+    const user = userEvent.setup()
+
+    // Set non-admin ACCOUNTS role with required permissions to view companies
+    useAuthStore.getState().setSession({
+      accessToken: 'valid_accounts_token',
+      expiresIn: 900,
+      admin: {
+        id: 'acc_001',
+        email: 'accounts@hired.com',
+        name: 'Finance Accounts',
+        role: 'ACCOUNTS',
+        isSuperAdmin: false,
+        canViewPrices: true,
+      },
+    })
+    setActiveTestAdmin({
+      id: 'acc_001',
+      email: 'accounts@hired.com',
+      name: 'Finance Accounts',
+      fullName: 'Finance Accounts',
+      role: 'ACCOUNTS',
+      isActive: true,
+      isSuperAdmin: false,
+      createdAt: new Date().toISOString(),
+    })
+
+    renderApp('/companies')
+
+    const viewButtons = await screen.findAllByRole('button', { name: /^View$/i })
+    await user.click(viewButtons[0])
+
+    const adjustBtn = await screen.findByRole('button', { name: /Adjust Limit/i })
+    await user.click(adjustBtn)
+
+    // Notice should explain maker-checker dual-control
+    expect(await screen.findByText(/Maker-Checker Approval Required/i)).toBeInTheDocument()
+
+    // Submit button should indicate submission for approval
+    const submitBtn = screen.getByRole('button', { name: /Submit for Approval/i })
+    expect(submitBtn).toBeInTheDocument()
+
+    await user.click(submitBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Revolving Credit Limit/i })).not.toBeInTheDocument()
+    })
+  })
+
+  it('renders HELD_FOR_CREDIT_APPROVAL badge and actions correctly', () => {
+    // 1. Badge rendering
+    const { unmount } = render(
+      <OrderStatusBadge status="HELD_FOR_CREDIT_APPROVAL" />
+    )
+    expect(screen.getByText('Held for Credit Approval')).toBeInTheDocument()
+    unmount()
+
+    // 2. Actions rendering for Credit Held order
+    const mockOrder: Order = {
+      id: 'ord_credit_held_01',
+      orderCode: 'ORD-1001',
+      companyId: 'cmp_001',
+      companyName: 'Metro Retail Pvt Ltd',
+      contactName: 'John Doe',
+      contactPhone: '9876543210',
+      source: 'B2B_PORTAL',
+      pickupAddress: 'Whitefield, Bengaluru',
+      pickupLatitude: 12.9716,
+      pickupLongitude: 77.5946,
+      dropAddress: 'Electronic City, Bengaluru',
+      dropLatitude: 12.8452,
+      dropLongitude: 77.6602,
+      vehicleNeeded: 'SEDAN',
+      goodsType: 'PARCEL',
+      cargoWeightKg: 10,
+      distanceKm: 28,
+      etaMinutes: 45,
+      scheduledDate: '2026-11-25',
+      scheduledTime: '10:00',
+      status: 'HELD_FOR_CREDIT_APPROVAL',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+
+    render(
+      <OrderCardActions
+        order={mockOrder}
+        onAcceptOrder={() => {}}
+        onRejectOrder={() => {}}
+        onDispatchOrder={() => {}}
+        onReassignDriver={() => {}}
+      />
+    )
+
+    // Verify Admin buttons for held order
+    expect(screen.getByRole('button', { name: /Approve \(Credit Override\)/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Decline/i })).toBeInTheDocument()
+  })
+})

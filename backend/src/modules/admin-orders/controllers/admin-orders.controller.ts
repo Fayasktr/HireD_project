@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import { sendSuccess } from '@shared/utils/response.util.js';
 import { IAdminOrdersController, IAdminOrdersService } from '../types/admin-orders.types.js';
 
@@ -35,7 +36,26 @@ export class AdminOrdersController implements IAdminOrdersController {
 
   public async getTriageOrders(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getTriageOrders(req.query as any);
+      const rawQuery = (req.query ?? {}) as any;
+      const actor = (req as any).admin ?? (req as any).user;
+      let query = rawQuery;
+      if (rawQuery.regionId || Array.isArray(actor?.regionIds)) {
+        const scope = resolveRegionScope(actor, rawQuery.regionId);
+        if (scope.empty) {
+          res.status(200).json({
+            status: 'success',
+            data: {
+              items: [],
+              pagination: { page: rawQuery.page ?? 1, limit: rawQuery.limit ?? 20, total: 0, totalPages: 0 },
+            },
+          });
+          return;
+        }
+        if (scope.regionIds) {
+          query = { ...rawQuery, regionIds: scope.regionIds };
+        }
+      }
+      const result = await this.service.getTriageOrders(query);
       res.status(200).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
@@ -236,6 +256,15 @@ export class AdminOrdersController implements IAdminOrdersController {
     try {
       const result = await this.service.allocateSplitPayout(req.params.id, req.body, this.getAdminId(req, res));
       sendSuccess(res, result, 'Multi-driver split payout pool allocated successfully.', 200, 'success');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public async decideCreditHold(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.service.decideCreditHold(req.params.id, req.body, this.getAdminId(req, res));
+      sendSuccess(res, result, 'Order credit hold decision recorded successfully.', 200, 'success');
     } catch (error) {
       next(error);
     }

@@ -13,10 +13,67 @@ export function presentMonthlyPayout(data: PayoutData, month: string) {
         expenses = expenses.plus(expense);
         if (!t.commercial?.payoutBatchId && [null, 'CREDITED', 'DECIDED_BY_ADMIN'].includes(t.commercial?.payoutStatus ?? null))
             outstanding = outstanding.plus(amount);
-        return { tripId: t.id, completedAt: t.execution?.completedAt, driverEarnings: amount.toFixed(2), earningsSource: 'walletCreditAmount', expenses: tripExpenses, totalExpenses: expense.toFixed(2), netContribution: amount.toFixed(2) };
+        const odo = (t as any).odometerVerification ?? null;
+        const snap = (t as any).payoutSnapshot ?? null;
+        return {
+            tripId: t.id,
+            completedAt: t.execution?.completedAt,
+            driverEarnings: amount.toFixed(2),
+            earningsSource: 'walletCreditAmount',
+            expenses: tripExpenses,
+            totalExpenses: expense.toFixed(2),
+            netContribution: amount.toFixed(2),
+            startOdometerReading: odo?.startOdometerReading != null ? Number(odo.startOdometerReading) : null,
+            endOdometerReading: odo?.endOdometerReading != null ? Number(odo.endOdometerReading) : null,
+            startOdometerPhotoKey: odo?.startOdometerPhotoKey ?? null,
+            endOdometerPhotoKey: odo?.endOdometerPhotoKey ?? null,
+            odometerDistanceKm: odo?.odometerDistanceKm != null ? Number(odo.odometerDistanceKm) : null,
+            gpsDistanceKm: odo?.gpsDistanceKm != null ? Number(odo.gpsDistanceKm) : null,
+            discrepancyPercent: odo?.discrepancyPercent != null ? Number(odo.discrepancyPercent) : null,
+            isDiscrepancyHeld: odo?.isDiscrepancyHeld ?? false,
+            resolutionNote: odo?.resolutionNote ?? null,
+            payoutSnapshot: snap
+                ? {
+                    driverType: snap.driverType,
+                    baseRate: Number(snap.baseRate),
+                    applicablePercent: Number(snap.applicablePercent),
+                    isAfterEightPm: snap.isAfterEightPm,
+                    calculatedAmount: Number(snap.calculatedAmount),
+                    outsourcedAmount: snap.outsourcedAmount != null ? Number(snap.outsourcedAmount) : null,
+                    isHeldForReview: snap.isHeldForReview,
+                }
+                : null,
+        };
     });
     const fullySettled = !!data.trips.length && data.trips.every(t => !!t.commercial?.payoutBatchId);
-    return { driverId: data.driver.id, driverName: data.driver.user.fullName, period: { month, year: Number(month.slice(0, 4)) }, totalTrips: trips.length, totalTripEarnings: earnings.toFixed(2), totalExpenses: expenses.toFixed(2), netPayoutAmount: earnings.toFixed(2), outstandingAmount: outstanding.toFixed(2), status: data.state?.onHold ? 'ON_HOLD' : fullySettled ? 'SETTLED' : 'PENDING', walletBalance: data.wallet.toFixed(2), hold: data.state?.onHold ? { at: data.state.heldAt, adminId: data.state.heldByAdminId, reason: data.state.holdReason } : null, settlement: data.state?.settledAt ? { at: data.state.settledAt, adminId: data.state.settledByAdminId, amount: data.state.settlementAmount?.toFixed(2) } : null, trips };
+    const driver = data.driver as any;
+    const accrual = (data as any).salaryAccrual ?? null;
+    return {
+        driverId: data.driver.id,
+        driverName: data.driver.user.fullName,
+        driverType: driver.driverType ?? null,
+        monthlySalary: driver.monthlySalary != null ? Number(driver.monthlySalary).toFixed(2) : null,
+        salaryPayoutPercent: driver.salaryPayoutPercent != null ? Number(driver.salaryPayoutPercent).toFixed(2) : null,
+        salaryAccrual: accrual
+            ? {
+                id: accrual.id,
+                month: accrual.month,
+                amount: Number(accrual.amount).toFixed(2),
+                status: accrual.status,
+            }
+            : null,
+        period: { month, year: Number(month.slice(0, 4)) },
+        totalTrips: trips.length,
+        totalTripEarnings: earnings.toFixed(2),
+        totalExpenses: expenses.toFixed(2),
+        netPayoutAmount: earnings.toFixed(2),
+        outstandingAmount: outstanding.toFixed(2),
+        status: data.state?.onHold ? 'ON_HOLD' : fullySettled ? 'SETTLED' : 'PENDING',
+        walletBalance: data.wallet.toFixed(2),
+        hold: data.state?.onHold ? { at: data.state.heldAt, adminId: data.state.heldByAdminId, reason: data.state.holdReason } : null,
+        settlement: data.state?.settledAt ? { at: data.state.settledAt, adminId: data.state.settledByAdminId, amount: data.state.settlementAmount?.toFixed(2) } : null,
+        trips,
+    };
 }
 export class MonthlyPayoutService {
     constructor(private readonly repository: MonthlyPayoutRepository) { }

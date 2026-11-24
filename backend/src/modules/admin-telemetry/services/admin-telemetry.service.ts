@@ -193,6 +193,18 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       backdatedRejectionReason: record.backdatedRejectionReason ?? null,
       categoryView: buildTripCategoryView(record),
       commercial: mapCommercialForViewer(record, viewerRole),
+      ...(record.odometerVerification !== undefined
+        ? {
+            odometerVerification: record.odometerVerification
+              ? {
+                  isDiscrepancyHeld: record.odometerVerification.isDiscrepancyHeld,
+                  discrepancyPercent: this.toDecimalNumber(record.odometerVerification.discrepancyPercent),
+                  odometerDistanceKm: this.toDecimalNumber(record.odometerVerification.odometerDistanceKm),
+                  gpsDistanceKm: this.toDecimalNumber(record.odometerVerification.gpsDistanceKm),
+                }
+              : null,
+          }
+        : {}),
       createdAt: new Date(record.createdAt).toISOString(),
       updatedAt: new Date(record.updatedAt).toISOString(),
     };

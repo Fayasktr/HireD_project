@@ -1,5 +1,11 @@
 import { randomInt } from 'node:crypto';
 import {
+  checkCreditAvailability,
+  estimateClientCharge,
+  notifyCreditHoldAdmins,
+} from '@shared/credit/revolving-credit.helper.js';
+import { prisma as defaultPrisma } from '@shared/database/prisma.js';
+import {
   BadRequestError,
   ERROR_MESSAGES,
   NotFoundError,
@@ -8,7 +14,10 @@ import {
 } from '@shared/errors/app.error.js';
 import { formatLocalDate } from '@shared/utils/schedule-date.util.js';
 import { ICompanyVehicleLookupRepository } from '@modules/company-vehicles/repositories/company-vehicles.repository.js';
-import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
+import {
+  ICompanyTripRequestsRepository,
+  PrismaCompanyTripRequestsRepository,
+} from '../repositories/company-trip-requests.repository.js';
 import {
   CancelOrderRepoInput,
   CompanyTripRequestEntity,
@@ -116,9 +125,31 @@ export class CompanyTripRequestsService {
       scheduledAt,
     );
 
-    return this.orderCodeService.createWithUniqueCode(
-      buildCreateTripRequestInput(companyId, dto, vehicle, scheduledAt, secondaryVehicle)
-    );
+    const input = buildCreateTripRequestInput(companyId, dto, vehicle, scheduledAt, secondaryVehicle);
+    let creditHoldMeta: { estimatedCharge: number; availableCredit: number } | null = null;
+
+    if (this.repository instanceof PrismaCompanyTripRequestsRepository) {
+      const estimatedCharge = await estimateClientCharge(defaultPrisma, companyId, input.distanceKm);
+      const credit = await checkCreditAvailability(defaultPrisma, companyId, estimatedCharge);
+      if (credit.exceedsCredit) {
+        input.status = OrderStatus.HELD_FOR_CREDIT_APPROVAL;
+        input.isCreditHeld = true;
+        input.creditHeldReason = 'Order exceeds available revolving credit limit';
+        creditHoldMeta = { estimatedCharge, availableCredit: credit.availableCredit };
+      }
+    }
+
+    const created = await this.orderCodeService.createWithUniqueCode(input);
+    if (creditHoldMeta) {
+      await notifyCreditHoldAdmins(
+        defaultPrisma,
+        companyId,
+        created.code,
+        creditHoldMeta.estimatedCharge,
+        creditHoldMeta.availableCredit,
+      ).catch(() => {});
+    }
+    return created;
   }
 
   public async listTripRequests(

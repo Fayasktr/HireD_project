@@ -997,7 +997,7 @@ model Company {
   notifications Notification[]
   regions       CompanyRegion[]
   creditLimit   CompanyCreditLimit?
-  priceChart    ClientPriceChart?
+  priceCharts   ClientPriceChart[]
 
   ledgerTransactions FinancialTransaction[] @relation("CompanyLedger")
 
@@ -1436,14 +1436,16 @@ model ApprovalRequest {
 // ------------------------------------------------------------------------------
 
 model DriverPayoutChart {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String   @db.VarChar(100)
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String   @db.VarChar(100)
+  isActive      Boolean  @default(true) @map("is_active")
+  effectiveFrom DateTime @default(now()) @map("effective_from") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   bands DriverPayoutChartBand[]
 
+  @@index([isActive, effectiveFrom])
   @@map("driver_payout_charts")
 }
 
@@ -1468,17 +1470,20 @@ model DriverPayoutChartBand {
 // ------------------------------------------------------------------------------
 
 model ClientPriceChart {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String   @db.VarChar(100)
-  companyId String?  @unique @map("company_id") @db.Uuid
-  isDefault Boolean  @default(false) @map("is_default")
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String   @db.VarChar(100)
+  companyId     String?  @map("company_id") @db.Uuid
+  isDefault     Boolean  @default(false) @map("is_default")
+  isActive      Boolean  @default(true) @map("is_active")
+  effectiveFrom DateTime @default(now()) @map("effective_from") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   company Company?               @relation(fields: [companyId], references: [id], onDelete: Cascade)
   bands   ClientPriceChartBand[]
 
+  @@index([companyId, isActive, effectiveFrom])
+  @@index([isDefault, isActive, effectiveFrom])
   @@map("client_price_charts")
 }
 

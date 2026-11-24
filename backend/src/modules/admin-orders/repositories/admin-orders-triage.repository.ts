@@ -126,9 +126,40 @@ export function buildTriageWhere(params: CountTriageOrdersParams): Prisma.OrderW
   const andConditions: Prisma.OrderWhereInput[] = [];
   if (params.status && params.status !== 'ALL_TRIAGE') {
     andConditions.push({ status: toPrismaOrderStatus(params.status) });
+  } else if (params.includeCompleted === false) {
+    andConditions.push({ status: { not: 'COMPLETED' } });
   }
   if (params.companyId) {
     andConditions.push({ companyId: params.companyId });
+  }
+  if (params.entityType) {
+    andConditions.push({ entityType: params.entityType });
+  }
+  if (params.category) {
+    andConditions.push({ category: params.category });
+  }
+  if (params.b2cType) {
+    andConditions.push({ b2cType: params.b2cType });
+  }
+  if (Array.isArray(params.regionIds) && params.regionIds.length > 0) {
+    andConditions.push({ pickupRegionId: { in: params.regionIds } });
+  } else if (params.regionId) {
+    andConditions.push({ pickupRegionId: params.regionId });
+  }
+  if (typeof params.isBackdated === 'boolean') {
+    andConditions.push({ trip: { is: { isBackdated: params.isBackdated } } });
+  }
+  const discrepancyFilter = params.hasDiscrepancy ?? params.isDiscrepancyHeld;
+  if (typeof discrepancyFilter === 'boolean') {
+    andConditions.push({
+      trip: {
+        is: {
+          odometerVerification: discrepancyFilter
+            ? { is: { isDiscrepancyHeld: true } }
+            : { isNot: { isDiscrepancyHeld: true } },
+        },
+      },
+    });
   }
   if (params.vehicleNeeded) {
     andConditions.push({

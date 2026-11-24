@@ -878,6 +878,131 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       expect(screen.getByText('Previous certificate was older than 6 months')).toBeInTheDocument()
       expect(screen.getByText(/Driver submitted a new replacement document/i)).toBeInTheDocument()
     })
+
+    it('displays "Document not uploaded yet" without approve or reject actions for documents pending upload', async () => {
+      const user = userEvent.setup()
+      server.use(
+        http.get(DRIVER_ENDPOINTS.ONBOARDING, () => {
+          return HttpResponse.json({
+            success: true,
+            statusCode: 200,
+            message: 'Drivers directory retrieved successfully.',
+            data: {
+              drivers: [
+                {
+                  id: 'onb-drv-unuploaded',
+                  driverCode: 'DRV-ONB-777',
+                  fullName: 'Arjun Nair',
+                  phone: '9847112233',
+                  email: 'arjun.nair@gmail.com',
+                  status: 'PENDING_REVIEW',
+                  district: 'Ernakulam',
+                  pincode: '682030',
+                  locality: 'Palarivattom',
+                  vehicleType: 'SEDAN',
+                  vehicleNumber: 'KL-07-AB-5566',
+                  rating: 5.0,
+                  totalTrips: 0,
+                  walletBalance: 0,
+                  documents: [
+                    {
+                      id: 'doc-pcc-missing',
+                      documentType: 'PCC',
+                      side: 'SINGLE',
+                      status: 'PENDING_UPLOAD',
+                      viewUrl: null,
+                      submittedAt: null,
+                    },
+                    {
+                      id: 'doc-pan-missing',
+                      documentType: 'PAN',
+                      side: 'SINGLE',
+                      status: 'PENDING_UPLOAD',
+                      viewUrl: null,
+                      submittedAt: null,
+                    },
+                    {
+                      id: 'doc-aadhaar-front-missing',
+                      documentType: 'AADHAAR',
+                      side: 'FRONT',
+                      status: 'PENDING_UPLOAD',
+                      viewUrl: null,
+                      submittedAt: null,
+                    },
+                  ],
+                },
+              ],
+              meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+              counts: { pendingVerification: 1, newOnboardings: 0, reUploadPending: 0 },
+            },
+          })
+        }),
+        http.get('/api/v1/staff/driver-onboarding/:driverId/documents', () => {
+          return HttpResponse.json({
+            status: 'success',
+            data: {
+              driver: {
+                id: 'onb-drv-unuploaded',
+                driverCode: 'DRV-ONB-777',
+                fullName: 'Arjun Nair',
+                status: 'PENDING_REVIEW',
+              },
+              bankAccount: null,
+              bankDocument: null,
+              documents: [
+                {
+                  id: 'doc-pcc-missing',
+                  documentType: 'PCC',
+                  side: 'SINGLE',
+                  status: 'PENDING_UPLOAD',
+                  viewUrl: null,
+                  submittedAt: null,
+                },
+                {
+                  id: 'doc-pan-missing',
+                  documentType: 'PAN',
+                  side: 'SINGLE',
+                  status: 'PENDING_UPLOAD',
+                  viewUrl: null,
+                  submittedAt: null,
+                },
+                {
+                  id: 'doc-aadhaar-front-missing',
+                  documentType: 'AADHAAR',
+                  side: 'FRONT',
+                  status: 'PENDING_UPLOAD',
+                  viewUrl: null,
+                  submittedAt: null,
+                },
+              ],
+              compliance: {
+                approvedCount: 0,
+                totalRequired: 7,
+                allApproved: false,
+              },
+            },
+          })
+        })
+      )
+
+      renderApp('/driver-onboarding')
+
+      expect(await screen.findByText('Arjun Nair')).toBeInTheDocument()
+
+      const row = screen.getByText('DRV-ONB-777').closest('[data-testid^="applicant-card"]') as HTMLElement
+      const reviewBtn = within(row).getByRole('button', { name: /Review KYC/i })
+      await user.click(reviewBtn)
+
+      expect(await screen.findByText('Document Inspection Checklist (7 Items)')).toBeInTheDocument()
+
+      // Should display "Document not uploaded yet" for unuploaded documents
+      const notUploadedNotices = screen.getAllByText('Document not uploaded yet')
+      expect(notUploadedNotices.length).toBeGreaterThanOrEqual(3)
+
+      // No "Mark as Verified" or "Reject with Reason" options should be rendered when docs are not uploaded
+      expect(screen.queryByText('Mark as Verified')).not.toBeInTheDocument()
+      expect(screen.queryByText('Reject with Reason')).not.toBeInTheDocument()
+    })
   })
 })
 

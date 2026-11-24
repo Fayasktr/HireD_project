@@ -16,6 +16,8 @@ import {
   CreateAdminOrderDto,
   CreateBackdatedTripDto,
   CreateDirectTripDto,
+  CreditDecisionDto,
+  CreditDecisionResponseDto,
   DirectTripResponseDto,
   DispatchAdminOrderDto,
   DispatchOrderResponseDto,
@@ -159,6 +161,14 @@ export class AdminOrdersService implements IAdminOrdersService {
     reason: string,
   ): Promise<BackdatedTripRecord> {
     return this.backdated.rejectBackdatedTrip(tripId, reviewerAdminId, reason);
+  }
+
+  public decideCreditHold(
+    orderId: string,
+    dto: CreditDecisionDto,
+    adminId: string,
+  ): Promise<CreditDecisionResponseDto> {
+    return this.intakeTriage.decideCreditHold(orderId, dto, adminId);
   }
 
   public reassignTrip(tripId: string, dto: ReassignTripDto): Promise<ReassignedTripResponseDto> {

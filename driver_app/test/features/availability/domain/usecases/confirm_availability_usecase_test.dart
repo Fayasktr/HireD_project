@@ -15,7 +15,10 @@ void main() {
   });
 
   test('should confirm availability for an optional forDate', () async {
-    final result = await useCase(forDate: day(2026, 11, 24));
+    final result = await useCase(
+      forDate: day(2026, 11, 24),
+      today: kToday,
+    );
 
     expect(result.isRight(), isTrue);
     expect(repository.confirmCallCount, 1);
@@ -48,7 +51,10 @@ void main() {
   test('should return NetworkFailure when repository is offline', () async {
     repository.confirmResult = const Left(NetworkFailure());
 
-    final result = await useCase(forDate: day(2026, 11, 24));
+    final result = await useCase(
+      forDate: day(2026, 11, 24),
+      today: kToday,
+    );
 
     expect(result.fold((f) => f, (_) => null), isA<NetworkFailure>());
   });

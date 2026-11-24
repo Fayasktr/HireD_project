@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.hoisted(() => {
+  // Force Twilio OTP path so createVerification assertions exercise the real send wire.
+  // NODE_ENV=development would select DevFixedOtpVerifier (no Twilio calls).
+  process.env.NODE_ENV = 'test';
   process.env.TWILIO_ACCOUNT_SID = 'AC00000000000000000000000000000000';
   process.env.TWILIO_AUTH_TOKEN = 'test-token';
   process.env.TWILIO_VERIFY_SERVICE_SID = 'test-service';

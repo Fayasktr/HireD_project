@@ -1,11 +1,10 @@
 import React from 'react'
 import { ShieldCheck, Mail } from 'lucide-react'
 import type { AuthAdmin } from '@/Features/Auth/Types'
-import type { OperatingLocation, PointOfContactConfig } from '../Types'
+import type { PointOfContactConfig } from '../Types'
 
 interface SuperAdminHeaderProps {
   admin: AuthAdmin | null
-  locations?: OperatingLocation[]
   contact?: PointOfContactConfig
 }
 

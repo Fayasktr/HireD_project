@@ -1,6 +1,6 @@
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
-import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
+import { COMPANY_ENDPOINTS, PRICE_CHART_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
 import type {
   Company,
   CompanyDetails,
@@ -10,6 +10,10 @@ import type {
   UpdateCompanyPayload,
   UpdateCompanyStatusPayload,
   ScheduleCommissionPayload,
+  ClientPriceChart,
+  UpsertClientPriceChartPayload,
+  CompanyCreditStatus,
+  PriceChartMutationResponse,
 } from '@/Features/B2B/Types'
 
 /**
@@ -330,6 +334,112 @@ export const companyApi = {
       }
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  getClientPriceChart: async (companyId?: string): Promise<ClientPriceChart> => {
+    try {
+      const res = await httpClient.get(PRICE_CHART_ENDPOINTS.CLIENT_PRICE_CHART(companyId))
+      const raw = res.data?.data || res.data
+      return {
+        id: raw.id,
+        name: raw.name,
+        companyId: raw.companyId ?? null,
+        isDefault: Boolean(raw.isDefault),
+        bands: Array.isArray(raw.bands)
+          ? raw.bands.map((b: Record<string, unknown>) => ({
+              id: b.id ? String(b.id) : undefined,
+              minDistanceKm: Number(b.minDistanceKm ?? 0),
+              maxDistanceKm: b.maxDistanceKm !== null && b.maxDistanceKm !== undefined ? Number(b.maxDistanceKm) : null,
+              ratePerKm: Number(b.ratePerKm ?? 0),
+              baseFare: Number(b.baseFare ?? 0),
+            }))
+          : [],
+        createdAt: raw.createdAt,
+        updatedAt: raw.updatedAt,
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  upsertGlobalClientPriceChart: async (
+    payload: UpsertClientPriceChartPayload
+  ): Promise<PriceChartMutationResponse> => {
+    try {
+      const res = await httpClient.post(PRICE_CHART_ENDPOINTS.UPSERT_GLOBAL_CLIENT_PRICE_CHART, {
+        name: payload.name,
+        isDefault: true,
+        bands: payload.bands,
+      })
+      const data = res.data?.data || res.data || {}
+      return {
+        isPendingApproval: Boolean(data.isPendingApproval),
+        approvalRequestId: data.approvalRequestId ? String(data.approvalRequestId) : undefined,
+        message: data.message || 'Price chart updated successfully.',
+        chart: data.chart,
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  upsertCompanyClientPriceChart: async (
+    companyId: string,
+    payload: UpsertClientPriceChartPayload
+  ): Promise<PriceChartMutationResponse> => {
+    try {
+      const res = await httpClient.put(PRICE_CHART_ENDPOINTS.UPSERT_COMPANY_CLIENT_PRICE_CHART(companyId), {
+        name: payload.name,
+        isDefault: false,
+        bands: payload.bands,
+      })
+      const data = res.data?.data || res.data || {}
+      return {
+        isPendingApproval: Boolean(data.isPendingApproval),
+        approvalRequestId: data.approvalRequestId ? String(data.approvalRequestId) : undefined,
+        message: data.message || 'Company price chart updated successfully.',
+        chart: data.chart,
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  getCompanyCreditStatus: async (companyId: string): Promise<CompanyCreditStatus> => {
+    try {
+      const res = await httpClient.get(PRICE_CHART_ENDPOINTS.COMPANY_CREDIT(companyId))
+      const raw = res.data?.data || res.data
+      return {
+        companyId: raw.companyId,
+        creditLimit: Number(raw.creditLimit ?? 0),
+        usedCredit: Number(raw.usedCredit ?? 0),
+        reservedCredit: Number(raw.reservedCredit ?? 0),
+        availableCredit: Number(raw.availableCredit ?? 0),
+        isCreditExceeded: Boolean(raw.isCreditExceeded),
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  updateCompanyCreditLimit: async (
+    companyId: string,
+    creditLimit: number
+  ): Promise<PriceChartMutationResponse> => {
+    try {
+      const res = await httpClient.put(PRICE_CHART_ENDPOINTS.COMPANY_CREDIT(companyId), {
+        creditLimit,
+      })
+      const data = res.data?.data || res.data || {}
+      return {
+        isPendingApproval: Boolean(data.isPendingApproval),
+        approvalRequestId: data.approvalRequestId ? String(data.approvalRequestId) : undefined,
+        message: data.message || 'Company credit limit updated successfully.',
+        record: data.record,
+      }
     } catch (err) {
       throw toApiError(err)
     }

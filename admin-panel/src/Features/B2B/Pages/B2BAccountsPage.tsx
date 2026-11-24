@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import {
   Search,
   Plus,
+  IndianRupee,
 } from 'lucide-react'
 import { B2BMetricsCards } from '@/Features/B2B/Components/B2BMetricsCards'
 import { B2BTable } from '@/Features/B2B/Components/B2BTable'
@@ -10,6 +11,7 @@ import { EditCompanyModal } from '@/Features/B2B/Components/EditCompanyModal'
 import { SuspendCompanyModal } from '@/Features/B2B/Components/SuspendCompanyModal'
 import { CommissionConfigModal } from '@/Features/B2B/Components/CommissionConfigModal'
 import { CompanyDetailDrawer } from '@/Features/B2B/Components/CompanyDetailDrawer'
+import { ClientPriceChartModal } from '@/Features/B2B/Components/ClientPriceChartModal'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
@@ -39,6 +41,7 @@ export function B2BAccountsPage() {
 
   // Modals & Drawer State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [isGlobalPriceChartModalOpen, setIsGlobalPriceChartModalOpen] = useState(false)
   const [editingCompany, setEditingCompany] = useState<Company | null>(null)
   const [statusModalCompany, setStatusModalCompany] = useState<{
     company: Company
@@ -80,7 +83,17 @@ export function B2BAccountsPage() {
   return (
     <div className="space-y-6 font-sans">
       {/* Action Header */}
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-end gap-3">
+        <button
+          type="button"
+          aria-label="Global Client Price Chart"
+          onClick={() => setIsGlobalPriceChartModalOpen(true)}
+          className="bg-surface hover:bg-page border border-border text-text px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer"
+        >
+          <IndianRupee className="w-4 h-4 text-primary" />
+          <span>Global Client Price Chart</span>
+        </button>
+
         <button
           type="button"
           aria-label="Onboard Partner"
@@ -282,6 +295,13 @@ export function B2BAccountsPage() {
           setSelectedDrawerCompany(null)
           setStatusModalCompany({ company, targetStatus })
         }}
+      />
+
+      {/* Global Client Price Chart Modal */}
+      <ClientPriceChartModal
+        isOpen={isGlobalPriceChartModalOpen}
+        onClose={() => setIsGlobalPriceChartModalOpen(false)}
+        company={null}
       />
     </div>
   )

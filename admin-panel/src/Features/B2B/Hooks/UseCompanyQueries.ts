@@ -6,6 +6,7 @@ import type {
   UpdateCompanyPayload,
   UpdateCompanyStatusPayload,
   ScheduleCommissionPayload,
+  UpsertClientPriceChartPayload,
 } from '@/Features/B2B/Types'
 
 export const COMPANY_QUERY_KEYS = {
@@ -15,6 +16,10 @@ export const COMPANY_QUERY_KEYS = {
   details: () => [...COMPANY_QUERY_KEYS.all, 'detail'] as const,
   detail: (id: string) => [...COMPANY_QUERY_KEYS.details(), id] as const,
   overviewDetails: (id: string) => [...COMPANY_QUERY_KEYS.all, 'overview-details', id] as const,
+  clientPriceChart: (companyId?: string) =>
+    [...COMPANY_QUERY_KEYS.all, 'client-price-chart', companyId || 'global'] as const,
+  creditStatus: (companyId: string) =>
+    [...COMPANY_QUERY_KEYS.all, 'credit-status', companyId] as const,
 }
 
 export function useCompanies(params?: CompanyListParams, options?: { enabled?: boolean }) {
@@ -84,3 +89,55 @@ export function useScheduleCommissionUpdate(id: string) {
     },
   })
 }
+
+export function useClientPriceChart(companyId?: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: COMPANY_QUERY_KEYS.clientPriceChart(companyId),
+    queryFn: () => companyApi.getClientPriceChart(companyId),
+    enabled: options?.enabled ?? true,
+  })
+}
+
+export function useCompanyCreditStatus(companyId: string | null, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: COMPANY_QUERY_KEYS.creditStatus(companyId || ''),
+    queryFn: () => (companyId ? companyApi.getCompanyCreditStatus(companyId) : null),
+    enabled: Boolean(companyId) && (options?.enabled ?? true),
+  })
+}
+
+export function useUpsertGlobalClientPriceChart() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: UpsertClientPriceChartPayload) =>
+      companyApi.upsertGlobalClientPriceChart(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.clientPriceChart() })
+    },
+  })
+}
+
+export function useUpsertCompanyClientPriceChart(companyId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: UpsertClientPriceChartPayload) =>
+      companyApi.upsertCompanyClientPriceChart(companyId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.clientPriceChart(companyId) })
+    },
+  })
+}
+
+export function useUpdateCompanyCreditLimit(companyId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (creditLimit: number) =>
+      companyApi.updateCompanyCreditLimit(companyId, creditLimit),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.creditStatus(companyId) })
+      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.detail(companyId) })
+      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.overviewDetails(companyId) })
+    },
+  })
+}
+

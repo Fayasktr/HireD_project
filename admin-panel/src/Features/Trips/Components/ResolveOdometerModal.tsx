@@ -65,7 +65,7 @@ export const ResolveOdometerModal: React.FC<ResolveOdometerModalProps> = ({
         payload: {
           action,
           resolutionNotes: trimmedNotes,
-          adjustedDistanceKm: action === 'ADJUST' ? Number(adjustedDistanceKm) : undefined,
+          ...(action === 'ADJUST' ? { adjustedDistanceKm: Number(adjustedDistanceKm) } : {}),
         },
       })
 

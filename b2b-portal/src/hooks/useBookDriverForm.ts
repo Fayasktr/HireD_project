@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
+import { QUERY_KEYS } from '../config/queryKeys';
 import { toast } from '../store/useToastStore';
 import { incrementPendingRequestsCountInCache } from './useDashboardCounts';
 import { addTripRequestToCache } from './useTripRequests';
@@ -356,6 +357,7 @@ export function useBookDriverForm() {
         addTripRequestToCache(queryClient, tripRequest);
         incrementPendingRequestsCountInCache(queryClient, 1);
       }
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rateCard.creditStatusRoot });
 
       const submittedData: SubmittedBookingData = {
         bookingRef: orderRef,

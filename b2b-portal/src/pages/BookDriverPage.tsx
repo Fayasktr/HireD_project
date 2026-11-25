@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { ROUTES } from '../routes/paths';
+import { QUERY_KEYS } from '../config/queryKeys';
 import {
   createTripRequestApi,
   getTripRequestByIdApi,
@@ -687,6 +688,7 @@ export const BookDriverPage: React.FC = () => {
         // Direct in-memory badge count update: pending requests + 1 (no API fetch)
         incrementPendingRequests(1);
       }
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rateCard.creditStatusRoot });
 
       const orderRef = tripRequest?.code || tripRequest?.id || `#ORD-${Math.floor(8000 + Math.random() * 1000)}`;
 

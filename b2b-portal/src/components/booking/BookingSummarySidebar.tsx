@@ -6,7 +6,10 @@ import {
   Clock,
   Loader2,
   Navigation,
+  AlertTriangle,
+  IndianRupee,
 } from 'lucide-react';
+import { useTripFareEstimate } from '../../hooks/useRateCard';
 import {
   TRIP_CATEGORY_META,
   sanitizeChecklistItems,
@@ -77,6 +80,11 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
   const { distanceKm, formattedEta } = React.useMemo(() => {
     return calculateDistanceAndEta(pickupCoords, destinationCoords);
   }, [pickupCoords, destinationCoords]);
+
+  const hasRoute = Boolean(pickupLocation && destinationLocation && distanceKm > 0);
+  const { data: fareEstimate, isLoading: isEstimatingFare } = useTripFareEstimate(
+    hasRoute ? distanceKm : undefined
+  );
 
   return (
     <aside className="booking-summary-column" aria-label="Booking Summary">
@@ -253,7 +261,64 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
               {tripNotes ? (tripNotes.length > 25 ? `${tripNotes.slice(0, 25)}...` : tripNotes) : 'None specified'}
             </span>
           </div>
+
+          {hasRoute && (
+            <div className="summary-detail-row items-start">
+              <span className="summary-detail-label flex items-center gap-1">
+                <IndianRupee size={12} className="text-[#6F2794]" />
+                <span>Estimated Fare</span>
+              </span>
+              <div className="text-right">
+                {isEstimatingFare ? (
+                  <span className="text-xs text-slate-400 inline-flex items-center gap-1">
+                    <Loader2 size={11} className="animate-spin" />
+                    Calculating...
+                  </span>
+                ) : fareEstimate && typeof fareEstimate.estimatedFare === 'number' ? (
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-bold text-[#6F2794]">
+                      ₹{fareEstimate.estimatedFare.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                    </div>
+                    {fareEstimate.breakdown && (
+                      <div className="text-[11px] text-slate-500">
+                        Base ₹{fareEstimate.breakdown.baseFare.toLocaleString('en-IN')}
+                        {fareEstimate.breakdown.billableKm > 0 && fareEstimate.breakdown.ratePerKm > 0
+                          ? ` + ${fareEstimate.breakdown.billableKm} km × ₹${fareEstimate.breakdown.ratePerKm}`
+                          : ''}
+                      </div>
+                    )}
+                    {fareEstimate.breakdown?.tiers && fareEstimate.breakdown.tiers.length > 0 && (
+                      <div className="text-[10px] text-slate-400">
+                        {fareEstimate.breakdown.tiers.length} progressive tier
+                        {fareEstimate.breakdown.tiers.length === 1 ? '' : 's'}
+                      </div>
+                    )}
+                    <div className="text-[10px] text-slate-400">
+                      Map estimate; final bill uses verified odometer km
+                    </div>
+                  </div>
+                ) : (
+                  <span className="text-xs text-slate-400 italic">Fare estimate unavailable</span>
+                )}
+              </div>
+            </div>
+          )}
         </div>
+
+        {/* Non-blocking Credit Hold Warning */}
+        {fareEstimate?.creditCheck?.wouldExceedCredit && (
+          <div
+            role="alert"
+            className="mb-3 flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900"
+          >
+            <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
+            <span>
+              Estimated fare exceeds your available credit (₹
+              {Math.max(fareEstimate.creditCheck.availableCredit, 0).toLocaleString('en-IN')}).
+              Submitting will place this order on <strong>Credit Hold</strong> for Admin approval.
+            </span>
+          </div>
+        )}
 
         {/* Submit Booking Request Button */}
         <button

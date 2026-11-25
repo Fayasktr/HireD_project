@@ -48,6 +48,12 @@ export const API_ENDPOINTS = {
     SPENDING: (timeframe: string) =>
       `${API_BASE_URL}/api/v1/company/analytics/spending?timeframe=${encodeURIComponent(timeframe)}`,
   },
+  RATE_CARD: {
+    BASE: `${API_BASE_URL}/api/v1/company/rate-card`,
+    ESTIMATE: (distanceKm: number) =>
+      `${API_BASE_URL}/api/v1/company/rate-card/estimate?distanceKm=${encodeURIComponent(distanceKm)}`,
+    CREDIT_STATUS: `${API_BASE_URL}/api/v1/company/rate-card/credit-status`,
+  },
 } as const;
 
 export default API_ENDPOINTS;

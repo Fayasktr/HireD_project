@@ -17,6 +17,9 @@ export interface VehicleDropdownPickerProps {
   onAddVehicle?: () => void;
   isLoading?: boolean;
   error?: string;
+  label?: string;
+  placeholder?: string;
+  inputId?: string;
 }
 
 /**
@@ -42,6 +45,9 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
   onAddVehicle,
   isLoading = false,
   error,
+  label = 'SELECT THE VEHICLE',
+  placeholder = 'Select a vehicle from your company fleet...',
+  inputId = 'vehicle-selection-input',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -75,8 +81,8 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
   return (
     <div className="form-field-group">
       <div className="form-field-header">
-        <label htmlFor="vehicle-selection-input" className="form-field-label">
-          <span>SELECT THE VEHICLE</span>
+        <label htmlFor={inputId} className="form-field-label">
+          <span>{label}</span>
           <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
         </label>
       </div>
@@ -87,7 +93,7 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
           role="combobox"
           aria-expanded={isOpen}
           aria-haspopup="listbox"
-          aria-controls="vehicle-select-listbox"
+          aria-controls={`${inputId}-listbox`}
           tabIndex={0}
           onClick={() => setIsOpen((prev) => !prev)}
           onKeyDown={(e) => {
@@ -137,7 +143,7 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
                   ? 'Loading company fleet...'
                   : vehicles.length === 0
                   ? 'No vehicles registered in fleet. Please add a vehicle first.'
-                  : 'Select a vehicle from your company fleet...'}
+                  : placeholder}
               </span>
             )}
           </div>
@@ -190,8 +196,8 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
 
         {/* Accessible Native Select for Screen Readers / Test Runners */}
         <select
-          id="vehicle-selection-input"
-          name="selectedVehicle"
+          id={inputId}
+          name={inputId}
           value={selectedVehicleId || ''}
           onChange={(e) => {
             onSelectVehicle?.(e.target.value);
@@ -216,7 +222,7 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
         {/* Custom Dropdown Popover List */}
         {isOpen && (
           <div
-            id="vehicle-select-listbox"
+            id={`${inputId}-listbox`}
             role="listbox"
             aria-label="Company fleet vehicles"
             className="vehicle-select-menu"

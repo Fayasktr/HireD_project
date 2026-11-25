@@ -14,6 +14,7 @@ export const STATUS_MAP: Record<string, { variant: StatusVariant; label: string 
   // Authoritative Prisma OrderStatus enums
   DRAFT: { variant: 'pending', label: 'Draft' },
   RECEIVED: { variant: 'received', label: 'Received' },
+  HELD_FOR_CREDIT_APPROVAL: { variant: 'pending', label: 'Credit Hold' },
   ACCEPTED: { variant: 'accepted', label: 'Accepted' },
   DRIVER_ASSIGNED: { variant: 'assigned', label: 'Driver Assigned' },
   ONGOING: { variant: 'in-transit', label: 'In Transit' },

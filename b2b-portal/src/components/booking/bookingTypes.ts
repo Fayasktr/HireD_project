@@ -4,7 +4,12 @@ import type {
   TransmissionType,
   VehicleFuelType,
   FuelType,
-} from '../../types/vehicle';
+} from '@/types/vehicle';
+import type {
+  B2BTripCategory,
+  CustomChecklistItem,
+  TripCategoryConfig,
+} from '@/constants/tripCategories';
 
 export type {
   VehicleCategory,
@@ -12,6 +17,9 @@ export type {
   TransmissionType,
   VehicleFuelType,
   FuelType,
+  B2BTripCategory,
+  CustomChecklistItem,
+  TripCategoryConfig,
 };
 
 export type TransitMode = 'point-to-point' | 'full-day' | 'recurring';

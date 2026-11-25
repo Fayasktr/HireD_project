@@ -33,19 +33,36 @@ import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
 import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 
 // Modular Booking Components
-import { BookingTransitModeSection } from '../components/booking/BookingTransitModeSection';
-import { TripSpecialNotesSection } from '../components/booking/TripSpecialNotesSection';
-import type { CompanyVehicle, VehicleCategory } from '../components/dashboard/fleetTypes';
+import { ServiceCategorySelectorSection } from '@/components/booking/ServiceCategorySelectorSection';
+import { BookingTransitModeSection } from '@/components/booking/BookingTransitModeSection';
+import { VehicleChangePairSection } from '@/components/booking/VehicleChangePairSection';
+import { OtherWorksConfigSection } from '@/components/booking/OtherWorksConfigSection';
+import { CategoryReceiverSection } from '@/components/booking/CategoryReceiverSection';
+import { TripSpecialNotesSection } from '@/components/booking/TripSpecialNotesSection';
+import type { CompanyVehicle, VehicleCategory } from '@/components/dashboard/fleetTypes';
+import {
+  type B2BTripCategory,
+  type CustomChecklistItem,
+  type TripCategoryConfig,
+  DEFAULT_B2B_TRIP_CATEGORY,
+  TRIP_CATEGORY_META,
+  createDefaultTripCategoryConfig,
+  normalizeB2BTripCategory,
+  parseTripCategoryFromApiData,
+  sanitizeChecklistItems,
+  validateOptionalContactPhone,
+  validateTripCategoryConfig,
+} from '@/constants/tripCategories';
 import {
   type TransitMode,
   type LocationCoordinate,
   type TransmissionType,
   type FuelType,
-} from '../components/booking/bookingTypes';
-import { BookingSummarySidebar } from '../components/booking/BookingSummarySidebar';
-import { BookingSuccessModal } from '../components/booking/BookingSuccessModal';
-import { EmptyFleetState } from '../components/booking/EmptyFleetState';
-import { AddVehicleModal } from '../components/dashboard/AddVehicleModal';
+} from '@/components/booking/bookingTypes';
+import { BookingSummarySidebar } from '@/components/booking/BookingSummarySidebar';
+import { BookingSuccessModal } from '@/components/booking/BookingSuccessModal';
+import { EmptyFleetState } from '@/components/booking/EmptyFleetState';
+import { AddVehicleModal } from '@/components/dashboard/AddVehicleModal';
 
 // Stylesheets
 import '../components/dashboard/dashboard.css';
@@ -170,7 +187,11 @@ export const BookDriverPage: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // 1. Transit Mode State: Currently Point-to-Point only
+  // 1. Section 4.8 Trip Category & Transit State
+  const initialUrlCategory = searchParams.get('category');
+  const [categoryConfig, setCategoryConfig] = useState<TripCategoryConfig>(() =>
+    createDefaultTripCategoryConfig(normalizeB2BTripCategory(initialUrlCategory))
+  );
   const [transitMode, setTransitMode] = useState<TransitMode>('point-to-point');
   const [pickupLocation, setPickupLocation] = useState('');
   const [pickupCoords, setPickupCoords] = useState<LocationCoordinate | undefined>(undefined);
@@ -178,6 +199,8 @@ export const BookDriverPage: React.FC = () => {
   const [destinationCoords, setDestinationCoords] = useState<LocationCoordinate | undefined>(undefined);
   const [pickupDate, setPickupDate] = useState('');
   const [pickupTime, setPickupTime] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
 
   // 2. Special Notes & Trip Instructions State
   const [tripNotes, setTripNotes] = useState('');
@@ -186,6 +209,11 @@ export const BookDriverPage: React.FC = () => {
   const selectedVehicleName = selectedVehicle
     ? `${selectedVehicle.makeAndModel} (${selectedVehicle.registrationNumber})`
     : '';
+  const secondaryVehicle =
+    vehicles.find((v) => v.id === categoryConfig.secondaryVehicleId) || null;
+  const secondaryVehicleLabel = secondaryVehicle
+    ? `${secondaryVehicle.makeAndModel} (${secondaryVehicle.registrationNumber})`
+    : categoryConfig.secondaryVehicleLabel;
   const vehicleCategory: VehicleCategory = (selectedVehicle?.vehicleType as VehicleCategory) || 'suv';
   const transmission: TransmissionType = selectedVehicle?.transmission || 'automatic';
   const fuelType: FuelType = selectedVehicle?.fuelType === 'electric' ? 'electric' : 'non-electric';
@@ -198,6 +226,10 @@ export const BookDriverPage: React.FC = () => {
     pickupTime?: string;
     tripNotes?: string;
     vehicleId?: string;
+    secondaryVehicleId?: string;
+    workType?: string;
+    customChecklist?: string;
+    contactPhone?: string;
   }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedStatus, setSubmittedStatus] = useState<string>('RECEIVED');
@@ -206,6 +238,9 @@ export const BookDriverPage: React.FC = () => {
   const [submittedDetails, setSubmittedDetails] = useState<{
     bookingRef: string;
     status: string;
+    tripCategory?: B2BTripCategory;
+    secondaryVehicleName?: string;
+    workType?: string;
     vehicleName: string;
     transmission?: TransmissionType;
     fuelType?: FuelType;
@@ -217,6 +252,35 @@ export const BookDriverPage: React.FC = () => {
   } | null>(null);
 
   const queryClient = useQueryClient();
+
+  const handleSelectCategory = (nextCategory: B2BTripCategory) => {
+    const meta = TRIP_CATEGORY_META[nextCategory];
+    setCategoryConfig((prev) => ({
+      ...prev,
+      category: nextCategory,
+      secondaryVehicleId: nextCategory === 'VEHICLE_CHANGE' ? prev.secondaryVehicleId : '',
+      secondaryVehicleLabel:
+        nextCategory === 'VEHICLE_CHANGE' ? prev.secondaryVehicleLabel : undefined,
+      otpRequired:
+        nextCategory === 'OTHER_WORKS'
+          ? prev.category === 'OTHER_WORKS'
+            ? prev.otpRequired
+            : meta.defaultOtpRequired
+          : true,
+      yardRuleRequired:
+        nextCategory === 'OTHER_WORKS'
+          ? prev.category === 'OTHER_WORKS'
+            ? prev.yardRuleRequired
+            : meta.defaultYardRuleRequired
+          : true,
+    }));
+    setErrors((prev) => ({
+      ...prev,
+      secondaryVehicleId: undefined,
+      workType: undefined,
+      customChecklist: undefined,
+    }));
+  };
 
   // Live Draft Trip Requests Query
   const draftsQuery = useQuery({
@@ -235,12 +299,15 @@ export const BookDriverPage: React.FC = () => {
   const draftHighlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const resetForm = () => {
+    setCategoryConfig(createDefaultTripCategoryConfig(DEFAULT_B2B_TRIP_CATEGORY));
     setPickupLocation('');
     setPickupCoords(undefined);
     setDestinationLocation('');
     setDestinationCoords(undefined);
     setPickupDate('');
     setPickupTime('');
+    setContactName('');
+    setContactPhone('');
     setTripNotes('');
     setVehicleId('');
     setErrors({});
@@ -251,43 +318,34 @@ export const BookDriverPage: React.FC = () => {
   };
 
   /**
-   * When any draft is clicked, fill the form fields with that draft data.
+   * Shared hydration helper used cleanly by both Draft loading and Edit Request mode.
    */
-  const handleSelectDraft = (draft: TripRequestData) => {
-    setActiveDraftId(draft.id);
-
-    // 1. Pickup location
-    if (draft.pickupAddress) {
-      setPickupLocation(draft.pickupAddress);
-    }
-    if (draft.pickupLatitude && draft.pickupLongitude) {
+  const hydrateFormFromOrder = (record: TripRequestData) => {
+    setPickupLocation(record.pickupAddress || '');
+    if (record.pickupLatitude && record.pickupLongitude) {
       setPickupCoords({
-        lat: Number(draft.pickupLatitude),
-        lng: Number(draft.pickupLongitude),
-        address: draft.pickupAddress || '',
+        lat: Number(record.pickupLatitude),
+        lng: Number(record.pickupLongitude),
+        address: record.pickupAddress || '',
       });
     } else {
       setPickupCoords(undefined);
     }
 
-    // 2. Drop location
-    if (draft.dropAddress) {
-      setDestinationLocation(draft.dropAddress);
-    }
-    if (draft.dropLatitude && draft.dropLongitude) {
+    setDestinationLocation(record.dropAddress || '');
+    if (record.dropLatitude && record.dropLongitude) {
       setDestinationCoords({
-        lat: Number(draft.dropLatitude),
-        lng: Number(draft.dropLongitude),
-        address: draft.dropAddress || '',
+        lat: Number(record.dropLatitude),
+        lng: Number(record.dropLongitude),
+        address: record.dropAddress || '',
       });
     } else {
       setDestinationCoords(undefined);
     }
 
-    // 3. Date & Time from scheduledAt or direct fields
-    if (draft.scheduledAt) {
+    if (record.scheduledAt) {
       try {
-        const d = new Date(draft.scheduledAt);
+        const d = new Date(record.scheduledAt);
         if (!isNaN(d.getTime())) {
           const yyyy = d.getFullYear();
           const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -302,35 +360,38 @@ export const BookDriverPage: React.FC = () => {
         // Safe fallback
       }
     } else {
-      const anyDraft = draft as unknown as Record<string, unknown>;
-      if (typeof anyDraft.date === 'string') setPickupDate(anyDraft.date);
-      if (typeof anyDraft.time === 'string') setPickupTime(anyDraft.time);
+      const anyRecord = record as unknown as Record<string, unknown>;
+      if (typeof anyRecord.date === 'string') setPickupDate(anyRecord.date);
+      if (typeof anyRecord.time === 'string') setPickupTime(anyRecord.time);
     }
 
-    // 4. Vehicle Selection
-    if (draft.vehicleId) {
-      setVehicleId(draft.vehicleId);
-    } else if (draft.vehicleType && vehicles.length > 0) {
+    if (record.vehicleId) {
+      setVehicleId(record.vehicleId);
+    } else if (record.vehicleType && vehicles.length > 0) {
       const matched = vehicles.find(
-        (v) => v.vehicleType?.toLowerCase() === draft.vehicleType?.toLowerCase()
+        (v) => v.vehicleType?.toLowerCase() === record.vehicleType?.toLowerCase()
       );
       if (matched) setVehicleId(matched.id);
     }
 
-    // 5. Special Notes
-    const anyDraft = draft as unknown as Record<string, unknown>;
-    const noteText = draft.notes || (typeof anyDraft.note === 'string' ? anyDraft.note : '');
-    if (noteText) {
-      setTripNotes(noteText);
-    }
-
-    // 6. Clear errors for filled fields
+    const { config: parsedCategory, cleanNotes } = parseTripCategoryFromApiData(record);
+    setCategoryConfig(parsedCategory);
+    setTripNotes(cleanNotes);
+    setContactName(record.contactName || '');
+    setContactPhone(record.contactPhone || '');
     setErrors({});
+  };
 
-    // 7. Trigger the in-place glow animation instead of a toast
+  /**
+   * When any draft is clicked, fill the form fields with that draft data.
+   */
+  const handleSelectDraft = (draft: TripRequestData) => {
+    setActiveDraftId(draft.id);
+    hydrateFormFromOrder(draft);
+
+    // Trigger the in-place glow animation instead of a toast
     if (draftHighlightTimer.current) clearTimeout(draftHighlightTimer.current);
     setIsDraftHighlighted(false);
-    // tiny frame delay lets React flush the class removal so re-add re-triggers CSS animation
     requestAnimationFrame(() => {
       setIsDraftHighlighted(true);
       draftHighlightTimer.current = setTimeout(() => setIsDraftHighlighted(false), 1500);
@@ -342,76 +403,7 @@ export const BookDriverPage: React.FC = () => {
   if (editingRequest && editingRequest.id !== loadedEditRequestId) {
     setLoadedEditRequestId(editingRequest.id);
     setActiveDraftId(null);
-
-    // 1. Pickup location
-    if (editingRequest.pickupAddress) {
-      setPickupLocation(editingRequest.pickupAddress);
-    }
-    if (editingRequest.pickupLatitude && editingRequest.pickupLongitude) {
-      setPickupCoords({
-        lat: Number(editingRequest.pickupLatitude),
-        lng: Number(editingRequest.pickupLongitude),
-        address: editingRequest.pickupAddress || '',
-      });
-    } else {
-      setPickupCoords(undefined);
-    }
-
-    // 2. Drop location
-    if (editingRequest.dropAddress) {
-      setDestinationLocation(editingRequest.dropAddress);
-    }
-    if (editingRequest.dropLatitude && editingRequest.dropLongitude) {
-      setDestinationCoords({
-        lat: Number(editingRequest.dropLatitude),
-        lng: Number(editingRequest.dropLongitude),
-        address: editingRequest.dropAddress || '',
-      });
-    } else {
-      setDestinationCoords(undefined);
-    }
-
-    // 3. Date & Time from scheduledAt or direct fields
-    if (editingRequest.scheduledAt) {
-      try {
-        const d = new Date(editingRequest.scheduledAt);
-        if (!isNaN(d.getTime())) {
-          const yyyy = d.getFullYear();
-          const mm = String(d.getMonth() + 1).padStart(2, '0');
-          const dd = String(d.getDate()).padStart(2, '0');
-          setPickupDate(`${yyyy}-${mm}-${dd}`);
-
-          const hh = String(d.getHours()).padStart(2, '0');
-          const min = String(d.getMinutes()).padStart(2, '0');
-          setPickupTime(`${hh}:${min}`);
-        }
-      } catch {
-        // Safe fallback
-      }
-    } else {
-      const anyReq = editingRequest as unknown as Record<string, unknown>;
-      if (typeof anyReq.date === 'string') setPickupDate(anyReq.date);
-      if (typeof anyReq.time === 'string') setPickupTime(anyReq.time);
-    }
-
-    // 4. Vehicle Selection
-    if (editingRequest.vehicleId) {
-      setVehicleId(editingRequest.vehicleId);
-    } else if (editingRequest.vehicleType && vehicles.length > 0) {
-      const matched = vehicles.find(
-        (v) => v.vehicleType?.toLowerCase() === editingRequest.vehicleType?.toLowerCase()
-      );
-      if (matched) setVehicleId(matched.id);
-    }
-
-    // 5. Special Notes
-    const anyReq = editingRequest as unknown as Record<string, unknown>;
-    const noteText = editingRequest.notes || (typeof anyReq.note === 'string' ? anyReq.note : '');
-    if (noteText) {
-      setTripNotes(noteText);
-    }
-
-    setErrors({});
+    hydrateFormFromOrder(editingRequest);
   }
 
   /**
@@ -433,6 +425,26 @@ export const BookDriverPage: React.FC = () => {
     }
   };
 
+  const buildCategoryAndContactFields = () => ({
+    category: categoryConfig.category,
+    ...(categoryConfig.category === 'VEHICLE_CHANGE' && categoryConfig.secondaryVehicleId
+      ? {
+          secondaryVehicleId: categoryConfig.secondaryVehicleId,
+          secondaryVehicleLabel,
+        }
+      : {}),
+    ...(categoryConfig.category === 'OTHER_WORKS'
+      ? {
+          workType: categoryConfig.workType.trim(),
+          otpRequired: categoryConfig.otpRequired,
+          yardRuleRequired: categoryConfig.yardRuleRequired,
+          customChecklistConfig: sanitizeChecklistItems(categoryConfig.customChecklistItems),
+        }
+      : {}),
+    ...(contactName.trim() ? { contactName: contactName.trim() } : {}),
+    ...(contactPhone.trim() ? { contactPhone: contactPhone.trim() } : {}),
+  });
+
   /**
    * Save currently entered form state as a Draft Template.
    */
@@ -452,6 +464,7 @@ export const BookDriverPage: React.FC = () => {
 
       const draftPayload: SaveDraftPayload = {
         tripType: 'POINT_TO_POINT',
+        ...buildCategoryAndContactFields(),
         pickupAddress: pickupLocation.trim(),
         pickupLatitude: pickupCoords?.lat ?? 12.9716,
         pickupLongitude: pickupCoords?.lng ?? 77.5946,
@@ -546,6 +559,28 @@ export const BookDriverPage: React.FC = () => {
       }
     }
 
+    // 7. Section 4.8 Category invariants (Vehicle Change / Other Works)
+    const categoryErrors = validateTripCategoryConfig(
+      { ...categoryConfig, secondaryVehicleLabel },
+      effectiveVehicleId,
+      vehicles.length
+    );
+    if (categoryErrors.secondaryVehicleId) {
+      newErrors.secondaryVehicleId = categoryErrors.secondaryVehicleId;
+    }
+    if (categoryErrors.workType) {
+      newErrors.workType = categoryErrors.workType;
+    }
+    if (categoryErrors.customChecklist) {
+      newErrors.customChecklist = categoryErrors.customChecklist;
+    }
+
+    // 8. Optional receiver contact phone (must satisfy E.164 when provided)
+    const phoneErr = validateOptionalContactPhone(contactPhone);
+    if (phoneErr) {
+      newErrors.contactPhone = phoneErr;
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -587,6 +622,7 @@ export const BookDriverPage: React.FC = () => {
 
       const payload: CreateTripRequestPayload = {
         tripType: 'POINT_TO_POINT',
+        ...buildCategoryAndContactFields(),
         pickupAddress: pickupLocation.trim(),
         pickupLatitude: pickupCoords?.lat ?? 12.9716,
         pickupLongitude: pickupCoords?.lng ?? 77.5946,
@@ -657,6 +693,13 @@ export const BookDriverPage: React.FC = () => {
       setSubmittedDetails({
         bookingRef: orderRef,
         status,
+        tripCategory: categoryConfig.category,
+        secondaryVehicleName:
+          categoryConfig.category === 'VEHICLE_CHANGE' ? secondaryVehicleLabel : undefined,
+        workType:
+          categoryConfig.category === 'OTHER_WORKS'
+            ? categoryConfig.workType.trim() || undefined
+            : undefined,
         vehicleName: selectedVehicleName,
         transmission,
         fuelType,
@@ -691,6 +734,7 @@ export const BookDriverPage: React.FC = () => {
             if (item.field === 'time') mappedErrors.pickupTime = item.message;
             if (item.field === 'note' || item.field === 'notes') mappedErrors.tripNotes = item.message;
             if (item.field === 'vehicleId') mappedErrors.vehicleId = item.message;
+            if (item.field === 'contactPhone') mappedErrors.contactPhone = item.message;
           });
           setErrors((prev) => ({ ...prev, ...mappedErrors }));
         }
@@ -772,8 +816,16 @@ export const BookDriverPage: React.FC = () => {
                   </div>
                 )}
 
+                {/* Block 0: Section 4.8 Trip Category Selector */}
+                <ServiceCategorySelectorSection
+                  selectedCategory={categoryConfig.category}
+                  onSelectCategory={handleSelectCategory}
+                  disabled={isSubmitting}
+                />
+
                 {/* Block 1: Booking Transit Mode, Route, Schedule & Vehicle Allocation with Drafts popover */}
                 <BookingTransitModeSection
+                  category={categoryConfig.category}
                   transitMode={transitMode}
                   onSelectTransitMode={setTransitMode}
                   pickupLocation={pickupLocation}
@@ -832,8 +884,19 @@ export const BookDriverPage: React.FC = () => {
                   selectedVehicleId={effectiveVehicleId}
                   onSelectVehicle={(vehId) => {
                     setVehicleId(vehId);
-                    if (errors.vehicleId) {
-                      setErrors((prev) => ({ ...prev, vehicleId: undefined }));
+                    if (vehId === categoryConfig.secondaryVehicleId) {
+                      setCategoryConfig((prev) => ({
+                        ...prev,
+                        secondaryVehicleId: '',
+                        secondaryVehicleLabel: undefined,
+                      }));
+                    }
+                    if (errors.vehicleId || errors.secondaryVehicleId) {
+                      setErrors((prev) => ({
+                        ...prev,
+                        vehicleId: undefined,
+                        secondaryVehicleId: undefined,
+                      }));
                     }
                   }}
                   isLoadingVehicles={isFleetLoading}
@@ -854,7 +917,80 @@ export const BookDriverPage: React.FC = () => {
                   isDraftHighlighted={isDraftHighlighted}
                 />
 
-                {/* Block 2: Special Notes & Trip Instructions */}
+                {categoryConfig.category === 'VEHICLE_CHANGE' && (
+                  <VehicleChangePairSection
+                    vehicles={vehicles}
+                    primaryVehicleId={effectiveVehicleId}
+                    secondaryVehicleId={categoryConfig.secondaryVehicleId}
+                    onSelectSecondaryVehicle={(secId) => {
+                      const found = vehicles.find((v) => v.id === secId);
+                      setCategoryConfig((prev) => ({
+                        ...prev,
+                        secondaryVehicleId: secId,
+                        secondaryVehicleLabel: found
+                          ? `${found.makeAndModel} (${found.registrationNumber})`
+                          : undefined,
+                      }));
+                      if (errors.secondaryVehicleId) {
+                        setErrors((prev) => ({ ...prev, secondaryVehicleId: undefined }));
+                      }
+                    }}
+                    onAddVehicle={() => setIsAddVehicleModalOpen(true)}
+                    isLoadingVehicles={isFleetLoading}
+                    error={errors.secondaryVehicleId}
+                  />
+                )}
+
+                {categoryConfig.category === 'OTHER_WORKS' && (
+                  <OtherWorksConfigSection
+                    workType={categoryConfig.workType}
+                    onWorkTypeChange={(val) => {
+                      setCategoryConfig((prev) => ({ ...prev, workType: val }));
+                      if (errors.workType) {
+                        setErrors((prev) => ({ ...prev, workType: undefined }));
+                      }
+                    }}
+                    otpRequired={categoryConfig.otpRequired}
+                    onOtpRequiredChange={(val) =>
+                      setCategoryConfig((prev) => ({ ...prev, otpRequired: val }))
+                    }
+                    yardRuleRequired={categoryConfig.yardRuleRequired}
+                    onYardRuleRequiredChange={(val) =>
+                      setCategoryConfig((prev) => ({ ...prev, yardRuleRequired: val }))
+                    }
+                    checklistItems={categoryConfig.customChecklistItems}
+                    onChecklistItemsChange={(items: CustomChecklistItem[]) => {
+                      setCategoryConfig((prev) => ({ ...prev, customChecklistItems: items }));
+                      if (errors.customChecklist) {
+                        setErrors((prev) => ({ ...prev, customChecklist: undefined }));
+                      }
+                    }}
+                    errors={{
+                      workType: errors.workType,
+                      customChecklist: errors.customChecklist,
+                    }}
+                  />
+                )}
+
+                {/* Block 2: Receiver / Yard Receiver Contact */}
+                <CategoryReceiverSection
+                  category={categoryConfig.category}
+                  contactName={contactName}
+                  onContactNameChange={setContactName}
+                  contactPhone={contactPhone}
+                  onContactPhoneChange={(val) => {
+                    setContactPhone(val);
+                    if (errors.contactPhone) {
+                      setErrors((prev) => ({
+                        ...prev,
+                        contactPhone: validateOptionalContactPhone(val),
+                      }));
+                    }
+                  }}
+                  contactPhoneError={errors.contactPhone}
+                />
+
+                {/* Block 3: Special Notes & Trip Instructions */}
                 <TripSpecialNotesSection
                   notes={tripNotes}
                   onNotesChange={(val) => {
@@ -868,6 +1004,8 @@ export const BookDriverPage: React.FC = () => {
 
               {/* Right Column: Sticky Summary & Guarantees */}
               <BookingSummarySidebar
+                categoryConfig={{ ...categoryConfig, secondaryVehicleLabel }}
+                secondaryVehicle={secondaryVehicle}
                 vehicleName={selectedVehicleName}
                 vehicleCategory={vehicleCategory}
                 transmission={transmission}
@@ -900,6 +1038,9 @@ export const BookDriverPage: React.FC = () => {
         }}
         bookingRef={submittedDetails?.bookingRef || generatedBookingRef}
         status={submittedDetails?.status || submittedStatus}
+        tripCategory={submittedDetails?.tripCategory || categoryConfig.category}
+        secondaryVehicleName={submittedDetails?.secondaryVehicleName}
+        workType={submittedDetails?.workType}
         vehicleName={submittedDetails?.vehicleName || selectedVehicleName}
         transmission={submittedDetails?.transmission || transmission}
         fuelType={submittedDetails?.fuelType || fuelType}

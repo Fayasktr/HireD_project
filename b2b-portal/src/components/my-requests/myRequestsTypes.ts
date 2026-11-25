@@ -1,6 +1,9 @@
+import type { TripCategoryConfig } from '@/constants/tripCategories';
+
 export type RequestStatus =
   | 'ALL'
   | 'RECEIVED'
+  | 'HELD_FOR_CREDIT_APPROVAL'
   | 'ACCEPTED'
   | 'DRIVER_ASSIGNED'
   | 'ONGOING'
@@ -98,6 +101,7 @@ export interface TransportationRequestItem {
   requestedBy: string;
   createdOn: string;
   businessPurpose: string;
+  categoryMeta?: TripCategoryConfig;
   rawApiData?: any;
   tripAmount?: number;
   totalExpenses?: number;

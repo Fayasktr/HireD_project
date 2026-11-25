@@ -1,32 +1,42 @@
-# React + TypeScript + Vite
+# HireD B2B Corporate Portal (`b2b-portal`)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + TypeScript + Vite corporate mobility portal for B2B partners to book drivers, manage fleet vehicles, monitor live trips, inspect statements, and review trip history.
 
-Currently, two official plugins are available:
+## Tech Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Framework:** React 19, TypeScript, Vite 8
+- **Styling:** Tailwind CSS v4 + modular domain stylesheets
+- **State & Data Fetching:** TanStack Query v5 (server state) + Zustand v5 (auth & toast client state)
+- **Path Aliases:** `@/*` maps cleanly to `./src/*` (`tsconfig.app.json`, `vite.config.ts`, `vitest.config.ts`)
+- **Testing & Linting:** Vitest, Testing Library (React), `oxlint`
 
-## React Compiler
+## Getting Started
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Install dependencies:
+   ```powershell
+   npm ci
+   ```
+2. Configure environment variables in `.env` (see `.env.example`):
+   ```env
+   VITE_API_BASE_URL=http://localhost:3000
+   ```
+3. Run the development server:
+   ```powershell
+   npm run dev
+   ```
 
-## Expanding the Oxlint configuration
+## Scripts
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Start Vite development server (`http://localhost:5173`) |
+| `npm run build` | Type-check (`tsc -b`) and build production bundle |
+| `npm run lint` | Run `oxlint` across `src/` |
+| `npm test` | Run Vitest unit and RTL component tests |
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+## Documentation
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+- [Section 4.8 Trip Categories Developer Guide](./docs/b2b-trip-categories-guide.md)
+- [B2B Trip Categories API Specification](../docs/api/company/b2b-trip-categories.md)
+- [B2B Dashboard API Specification](./docs/b2b-dashboard-api-specification.md)
+- [Central B2B Company API Hub](../docs/api/company/README.md)

@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "..",
+    "paths": {
+      "@config/*": ["../src/config/*"],
+      "@shared/*": ["../src/shared/*"],
+      "@modules/*": ["../src/modules/*"]
+    }
+  },
+  "include": ["./**/*"],
+  "exclude": []
+}

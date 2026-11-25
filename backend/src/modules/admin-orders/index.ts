@@ -10,7 +10,8 @@
 
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
+import { prisma as defaultPrisma } from '@shared/database/prisma.js';
+import { INotificationService } from '@modules/notifications/index.js';
 import {
   IAdminOrdersRepository,
   IAdminOrdersService,
@@ -21,7 +22,7 @@ import { AdminOrdersService } from './services/admin-orders.service.js';
 import { AdminOrdersController } from './controllers/admin-orders.controller.js';
 import { createAdminOrdersRouter, createAdminDashboardRouter } from './routes/admin-orders.routes.js';
 import { createAdminTripsRouter } from './routes/admin-trips.routes.js';
-import { IEmailService } from '../../shared/utils/email.util.js';
+import { IEmailService } from '@shared/utils/email.util.js';
 
 export * from './types/admin-orders.types.js';
 export * from './validations/admin-orders.validation.js';
@@ -50,14 +51,15 @@ export interface AdminOrdersModule {
 export function createAdminOrdersModule(
   dbClientOrRepository: PrismaClient | IAdminOrdersRepository = defaultPrisma,
   emailService?: IEmailService,
-  authMiddleware?: RequestHandler
+  authMiddleware?: RequestHandler,
+  notificationService?: INotificationService
 ): AdminOrdersModule {
   const repository =
     typeof (dbClientOrRepository as IAdminOrdersRepository).createOrder === 'function'
       ? (dbClientOrRepository as IAdminOrdersRepository)
       : new PrismaAdminOrdersRepository(dbClientOrRepository as PrismaClient);
 
-  const service = new AdminOrdersService(repository, emailService);
+  const service = new AdminOrdersService(repository, emailService, notificationService);
   const controller = new AdminOrdersController(service);
   const router = createAdminOrdersRouter(controller, authMiddleware);
   const tripsRouter = createAdminTripsRouter(controller, authMiddleware);

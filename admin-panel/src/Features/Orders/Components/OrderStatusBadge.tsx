@@ -44,6 +44,13 @@ export const OrderStatusBadge: React.FC<OrderStatusBadgeProps> = ({ status, isMo
           Completed
         </span>
       )
+    case 'HELD_FOR_CREDIT_APPROVAL':
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 tracking-wide whitespace-nowrap">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
+          {isMobile ? 'Credit Held' : 'Held for Credit Approval'}
+        </span>
+      )
     default:
       return (
         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 tracking-wide whitespace-nowrap">

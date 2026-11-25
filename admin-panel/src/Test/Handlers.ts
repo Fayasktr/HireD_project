@@ -19,7 +19,11 @@ import type {
   UpdateContactPayload,
 } from '@/Features/Profile/Types'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
+import { APPROVALS_ENDPOINTS } from '@/Features/Approvals/Api/ApprovalsEndpoints'
+import { PAYROLL_ENDPOINTS } from '@/Features/Payroll/Api/Endpoints'
 import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
+import { NOTIFICATION_ENDPOINTS } from '@/Features/Notifications/Api/NotificationEndpoints'
+import type { NotificationItem } from '@/Features/Notifications/Types'
 import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
 import { REFERENCE_ORDERS, REFERENCE_DRIVERS as ORDER_REFERENCE_DRIVERS } from '@/Test/Fixtures/ReferenceOrders'
 import { REFERENCE_TRIPS } from '@/Features/Trips/Api/ReferenceTrips'
@@ -232,11 +236,384 @@ let inMemoryRosterDrivers: Driver[] = JSON.parse(JSON.stringify(REFERENCE_ROSTER
 let inMemoryOrders: Order[] = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
 let inMemoryTrips: Trip[] = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
 let inMemoryStatements: Statement[] = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
+export interface MockRegionRecord {
+  id: string
+  name: string
+  code: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export const INITIAL_REGIONS: MockRegionRecord[] = [
+  {
+    id: '11111111-1111-4111-8111-111111111111',
+    name: 'NCR',
+    code: 'NCR',
+    isActive: true,
+    createdAt: '2026-11-20T08:00:00.000Z',
+    updatedAt: '2026-11-20T08:00:00.000Z',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222222',
+    name: 'Mumbai',
+    code: 'MUM_01',
+    isActive: true,
+    createdAt: '2026-11-20T08:00:00.000Z',
+    updatedAt: '2026-11-20T08:00:00.000Z',
+  },
+  {
+    id: '33333333-3333-4333-8333-333333333333',
+    name: 'Bengaluru',
+    code: 'BLR_01',
+    isActive: true,
+    createdAt: '2026-11-20T08:00:00.000Z',
+    updatedAt: '2026-11-20T08:00:00.000Z',
+  },
+  {
+    id: '44444444-4444-4444-8444-444444444444',
+    name: 'Chennai',
+    code: 'MAA_01',
+    isActive: true,
+    createdAt: '2026-11-20T08:00:00.000Z',
+    updatedAt: '2026-11-20T08:00:00.000Z',
+  },
+  {
+    id: '55555555-5555-4555-8555-555555555555',
+    name: 'Hyderabad',
+    code: 'HYD_01',
+    isActive: true,
+    createdAt: '2026-11-20T08:00:00.000Z',
+    updatedAt: '2026-11-20T08:00:00.000Z',
+  },
+  {
+    id: '66666666-6666-4666-8666-666666666666',
+    name: 'Kolkata',
+    code: 'CCU_01',
+    isActive: true,
+    createdAt: '2026-11-20T08:00:00.000Z',
+    updatedAt: '2026-11-20T08:00:00.000Z',
+  },
+]
+
+export interface MockApprovalRecord {
+  id: string
+  requestType:
+    | 'CLIENT_PRICE_CHART'
+    | 'COMPANY_CREDIT_LIMIT'
+    | 'OUTSOURCED_PAYOUT'
+    | 'BACKDATED_TRIP'
+    | 'DRIVER_SALARY_CHANGE'
+    | 'GENERAL'
+  targetType: string
+  targetId: string
+  requestedById: string
+  reviewedById: string | null
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  payloadJson: Record<string, unknown>
+  rejectionReason: string | null
+  reviewedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export const INITIAL_APPROVALS: MockApprovalRecord[] = [
+  {
+    id: 'e6a18d17-9097-4b68-b7eb-d1cf822cb54a',
+    requestType: 'COMPANY_CREDIT_LIMIT',
+    targetType: 'COMPANY',
+    targetId: 'f7d73981-8041-4543-9ce9-95232ffbf57a',
+    requestedById: '9cf3a5aa-2831-4cfa-8919-61f4fa2d89ee',
+    reviewedById: null,
+    status: 'PENDING',
+    payloadJson: {
+      creditLimit: 150000,
+      region: 'Bengaluru',
+      makerName: 'Kavita Nair',
+      makerRole: 'ACCOUNTS',
+      reason: 'Temporary credit increase for peak season',
+    },
+    rejectionReason: null,
+    reviewedAt: null,
+    createdAt: new Date(Date.now() - 3600000).toISOString(),
+    updatedAt: new Date(Date.now() - 3600000).toISOString(),
+  },
+  {
+    id: 'b8c29e18-8086-4c59-a6ea-e2be711ca63b',
+    requestType: 'BACKDATED_TRIP',
+    targetType: 'TRIP',
+    targetId: 'a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d',
+    requestedById: 'user-ops-2',
+    reviewedById: null,
+    status: 'PENDING',
+    payloadJson: {
+      tripAmount: 3200,
+      region: 'Mumbai',
+      makerName: 'Priya Patel',
+      makerRole: 'ADMIN',
+      reason: 'VIP emergency dispatch recorded manually',
+    },
+    rejectionReason: null,
+    reviewedAt: null,
+    createdAt: new Date(Date.now() - 7200000).toISOString(),
+    updatedAt: new Date(Date.now() - 7200000).toISOString(),
+  },
+  {
+    id: 'c9d30f29-9197-4d60-b7fb-f3cf822db74c',
+    requestType: 'CLIENT_PRICE_CHART',
+    targetType: 'PRICE_CHART',
+    targetId: 'chart-south-01',
+    requestedById: 'user-accounts-1',
+    reviewedById: null,
+    status: 'PENDING',
+    payloadJson: {
+      chartName: 'South Region',
+      region: 'NCR',
+      makerName: 'Sanjay Sharma',
+      makerRole: 'ACCOUNTS',
+      reason: 'Updated tariff rates for South Region',
+    },
+    rejectionReason: null,
+    reviewedAt: null,
+    createdAt: new Date(Date.now() - 1800000).toISOString(),
+    updatedAt: new Date(Date.now() - 1800000).toISOString(),
+  },
+]
+
+let inMemoryApprovals: MockApprovalRecord[] = JSON.parse(JSON.stringify(INITIAL_APPROVALS))
+let inMemoryRegions: MockRegionRecord[] = JSON.parse(JSON.stringify(INITIAL_REGIONS))
 let inMemoryLocations: OperatingLocation[] = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
 let inMemoryPointOfContact: PointOfContactConfig = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
 let inMemoryAdminProfile: AdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
 let inMemoryConcerns: DriverConcernItem[] = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
+
+export const REFERENCE_ADMIN_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: 'notif-1',
+    userId: 'admin-1',
+    driverId: 'onb-drv-101',
+    companyId: null,
+    title: 'New Driver Leave Request',
+    body: 'Ramesh Pillai requested leave for 2026-11-25.',
+    type: 'DRIVER_LEAVE_REQUESTED',
+    data: { leaveRequestId: 'leave-101', driverId: 'onb-drv-101', forDate: '2026-11-25' },
+    isMarkAsRead: false,
+    isRead: false,
+    readAt: null,
+    createdAt: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+    updatedAt: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+  },
+  {
+    id: 'notif-2',
+    userId: 'admin-1',
+    driverId: null,
+    companyId: null,
+    title: 'B2C Trip Completed — Ready for Accounts',
+    body: 'B2C trip TRP-502 completed (24 km). Payout status: PENDING.',
+    type: 'B2C_TRIP_COMPLETED',
+    data: { tripId: 'trip-502', tripCode: 'TRP-502' },
+    isMarkAsRead: false,
+    isRead: false,
+    readAt: null,
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
+    updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
+  },
+  {
+    id: 'notif-3',
+    userId: 'admin-1',
+    driverId: 'onb-drv-102',
+    companyId: null,
+    title: 'Driver Document Re-uploaded',
+    body: 'Manoj Kumar re-uploaded Aadhaar Card for review.',
+    type: 'DRIVER_DOCUMENT_REUPLOADED',
+    data: { driverId: 'onb-drv-102', documentType: 'AADHAAR' },
+    isMarkAsRead: true,
+    isRead: true,
+    readAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
+    updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
+  },
+]
+
+export interface MockOdometerRecord {
+  id: string
+  tripId: string
+  startOdometerReading: number
+  startOdometerPhotoKey: string
+  endOdometerReading: number | null
+  endOdometerPhotoKey: string | null
+  odometerDistanceKm: number | null
+  gpsDistanceKm: number | null
+  discrepancyPercent: number | null
+  isDiscrepancyHeld: boolean
+  driverExplanation: string | null
+  resolvedById: string | null
+  resolutionNote: string | null
+  resolvedAt: string | null
+  createdAt: string
+  updatedAt: string
+  trip: {
+    id: string
+    code: string
+    company: string
+    driver: {
+      id: string
+      driverCode: string
+      user: {
+        fullName: string | null
+        phone: string | null
+      }
+    }
+  }
+}
+
+export const INITIAL_ODOMETER_VERIFICATIONS: MockOdometerRecord[] = [
+  {
+    id: 'odo-001',
+    tripId: 'trip-101',
+    startOdometerReading: 12400.0,
+    startOdometerPhotoKey: 'https://storage.hired.com/odometer/start-12400.jpg',
+    endOdometerReading: 12455.0,
+    endOdometerPhotoKey: 'https://storage.hired.com/odometer/end-12455.jpg',
+    odometerDistanceKm: 55.0,
+    gpsDistanceKm: 42.0,
+    discrepancyPercent: 23.64,
+    isDiscrepancyHeld: true,
+    driverExplanation: 'Highway flyover closure required 13km detour via service road.',
+    resolvedById: null,
+    resolutionNote: null,
+    resolvedAt: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    trip: {
+      id: 'trip-101',
+      code: 'TRP-1001',
+      company: 'Malabar Seafood Exporters',
+      driver: {
+        id: 'drv-101',
+        driverCode: 'DRV-101',
+        user: { fullName: 'Sunil Kulkarni', phone: '9842308819' },
+      },
+    },
+  },
+  {
+    id: 'odo-002',
+    tripId: 'trip-102',
+    startOdometerReading: 45000.0,
+    startOdometerPhotoKey: 'https://storage.hired.com/odometer/start-45000.jpg',
+    endOdometerReading: 45030.0,
+    endOdometerPhotoKey: 'https://storage.hired.com/odometer/end-45030.jpg',
+    odometerDistanceKm: 30.0,
+    gpsDistanceKm: 29.0,
+    discrepancyPercent: 3.33,
+    isDiscrepancyHeld: false,
+    driverExplanation: null,
+    resolvedById: null,
+    resolutionNote: null,
+    resolvedAt: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    trip: {
+      id: 'trip-102',
+      code: 'TRP-1002',
+      company: 'Priya Handlooms & Spices',
+      driver: {
+        id: 'drv-102',
+        driverCode: 'DRV-102',
+        user: { fullName: 'Manoj Kumar', phone: '9895223344' },
+      },
+    },
+  },
+]
+
+let inMemoryAdminNotifications: NotificationItem[] = JSON.parse(JSON.stringify(REFERENCE_ADMIN_NOTIFICATIONS))
+let inMemoryOdometer: MockOdometerRecord[] = JSON.parse(JSON.stringify(INITIAL_ODOMETER_VERIFICATIONS))
 let currentActiveAdmin: MockAdminRecord | null = null
+
+interface MockPriceChartBand {
+  id?: string
+  minDistanceKm: number
+  maxDistanceKm: number | null
+  ratePerKm: number
+  baseFare: number
+}
+
+interface MockClientPriceChart {
+  id: string
+  name: string
+  companyId: string | null
+  isDefault: boolean
+  bands: MockPriceChartBand[]
+  createdAt?: string
+  updatedAt?: string
+}
+
+interface MockCompanyCreditRecord {
+  companyId: string
+  creditLimit: number
+  usedCredit: number
+  reservedCredit: number
+  availableCredit: number
+  isCreditExceeded: boolean
+  updatedAt?: string
+}
+
+const INITIAL_GLOBAL_CLIENT_PRICE_CHART: MockClientPriceChart = {
+  id: 'chart-global-001',
+  name: 'Global Standard Per-Km Chart',
+  companyId: null,
+  isDefault: true,
+  bands: [
+    { id: 'band-g1', minDistanceKm: 0, maxDistanceKm: 10, ratePerKm: 25, baseFare: 250 },
+    { id: 'band-g2', minDistanceKm: 10, maxDistanceKm: null, ratePerKm: 20, baseFare: 250 },
+  ],
+}
+
+const INITIAL_COMPANY_PRICE_CHARTS: Record<string, MockClientPriceChart> = {
+  'cmp_001': {
+    id: 'chart-cmp-001',
+    name: 'Metro Retail Custom Rate Chart',
+    companyId: 'cmp_001',
+    isDefault: false,
+    bands: [
+      { id: 'band-c1', minDistanceKm: 0, maxDistanceKm: 15, ratePerKm: 22, baseFare: 300 },
+      { id: 'band-c2', minDistanceKm: 15, maxDistanceKm: null, ratePerKm: 18, baseFare: 300 },
+    ],
+  },
+  'comp_001': {
+    id: 'chart-comp-001',
+    name: 'Metro Retail Custom Rate Chart',
+    companyId: 'comp_001',
+    isDefault: false,
+    bands: [
+      { id: 'band-c1', minDistanceKm: 0, maxDistanceKm: 15, ratePerKm: 22, baseFare: 300 },
+      { id: 'band-c2', minDistanceKm: 15, maxDistanceKm: null, ratePerKm: 18, baseFare: 300 },
+    ],
+  },
+}
+
+const INITIAL_COMPANY_CREDIT_LIMITS: Record<string, MockCompanyCreditRecord> = {
+  'cmp_001': {
+    companyId: 'cmp_001',
+    creditLimit: 100000,
+    usedCredit: 45000,
+    reservedCredit: 15000,
+    availableCredit: 40000,
+    isCreditExceeded: false,
+  },
+  'comp_001': {
+    companyId: 'comp_001',
+    creditLimit: 100000,
+    usedCredit: 45000,
+    reservedCredit: 15000,
+    availableCredit: 40000,
+    isCreditExceeded: false,
+  },
+}
+
+let inMemoryGlobalClientPriceChart: MockClientPriceChart = JSON.parse(JSON.stringify(INITIAL_GLOBAL_CLIENT_PRICE_CHART))
+let inMemoryCompanyClientPriceCharts: Record<string, MockClientPriceChart> = JSON.parse(JSON.stringify(INITIAL_COMPANY_PRICE_CHARTS))
+let inMemoryCompanyCreditLimits: Record<string, MockCompanyCreditRecord> = JSON.parse(JSON.stringify(INITIAL_COMPANY_CREDIT_LIMITS))
 
 export function resetTestDatabase(): void {
   inMemoryAdmins = JSON.parse(JSON.stringify(INITIAL_ADMINS))
@@ -247,9 +624,16 @@ export function resetTestDatabase(): void {
   inMemoryTrips = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
   inMemoryStatements = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
   inMemoryLocations = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
+  inMemoryRegions = JSON.parse(JSON.stringify(INITIAL_REGIONS))
+  inMemoryApprovals = JSON.parse(JSON.stringify(INITIAL_APPROVALS))
   inMemoryPointOfContact = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
   inMemoryAdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
   inMemoryConcerns = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
+  inMemoryAdminNotifications = JSON.parse(JSON.stringify(REFERENCE_ADMIN_NOTIFICATIONS))
+  inMemoryOdometer = JSON.parse(JSON.stringify(INITIAL_ODOMETER_VERIFICATIONS))
+  inMemoryGlobalClientPriceChart = JSON.parse(JSON.stringify(INITIAL_GLOBAL_CLIENT_PRICE_CHART))
+  inMemoryCompanyClientPriceCharts = JSON.parse(JSON.stringify(INITIAL_COMPANY_PRICE_CHARTS))
+  inMemoryCompanyCreditLimits = JSON.parse(JSON.stringify(INITIAL_COMPANY_CREDIT_LIMITS))
   currentActiveAdmin = null
 }
 
@@ -305,6 +689,32 @@ export function isPasswordStrong(pw: string): boolean {
 const inMemoryLiveTrips = [...REFERENCE_LIVE_TRIPS]
 
 export const handlers = [
+  // Driver Per-Km Price Chart (Phase 2 FR-507-510)
+  http.get(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART, () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: 'default-driver-chart-id',
+        name: 'Standard Driver Per-Km Chart',
+        bands: [
+          { id: 'b1', minDistanceKm: 0, maxDistanceKm: 10, standardRate: 200, afterEightRate: 300 },
+          { id: 'b2', minDistanceKm: 10, maxDistanceKm: 15, standardRate: 250, afterEightRate: 350 },
+          { id: 'b3', minDistanceKm: 15, maxDistanceKm: null, standardRate: 350, afterEightRate: 450 },
+        ],
+      },
+    })
+  }),
+  http.put(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART, async ({ request }) => {
+    const body = (await request.json()) as { name?: string; bands?: unknown[] }
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: 'default-driver-chart-id',
+        name: body?.name || 'Standard Driver Per-Km Chart',
+        bands: body?.bands || [],
+      },
+    })
+  }),
   // Live Telemetry & Tracking Desk (Epic 09)
   http.get(TELEMETRY_ENDPOINTS.LIVE_TRIPS, ({ request }) => {
     const url = new URL(request.url)
@@ -375,7 +785,7 @@ export const handlers = [
   }),
 
 
-  http.get('/api/v1/admin/trips/concerns', ({ request }) => {
+  http.get('/api/v1/staff/trips/concerns', ({ request }) => {
     const url = new URL(request.url)
     const type = url.searchParams.get('type')
     const status = url.searchParams.get('status')
@@ -438,7 +848,7 @@ export const handlers = [
     })
   }),
 
-  http.patch('/api/v1/admin/trips/concerns/:id/approve', async ({ params, request }) => {
+  http.patch('/api/v1/staff/trips/concerns/:id/approve', async ({ params, request }) => {
     const { id } = params
     let body: { remark?: string } = {}
     try {
@@ -487,7 +897,7 @@ export const handlers = [
     })
   }),
 
-  http.patch('/api/v1/admin/trips/concerns/:id/reject', async ({ params, request }) => {
+  http.patch('/api/v1/staff/trips/concerns/:id/reject', async ({ params, request }) => {
     const { id } = params
     let body: { reason?: string } = {}
     try {
@@ -530,7 +940,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/trips/live/:id', ({ params }) => {
+  http.get('/api/v1/staff/trips/live/:id', ({ params }) => {
     const { id } = params
     const trip = REFERENCE_LIVE_TRIPS.find((t) => t.id === id)
     if (!trip) {
@@ -551,7 +961,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/trips/:id/close-without-otp', async ({ params, request }) => {
+  http.post('/api/v1/staff/trips/:id/close-without-otp', async ({ params, request }) => {
     const { id } = params
     const body = (await request.json().catch(() => ({}))) as { reason?: string; notes?: string }
 
@@ -590,7 +1000,7 @@ export const handlers = [
 
 
   // --- ORDERS DESK ---
-  http.get('/api/v1/admin/orders/triage', ({ request }) => {
+  http.get('/api/v1/staff/orders/triage', ({ request }) => {
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
     const status = url.searchParams.get('status')?.trim() || ''
@@ -676,7 +1086,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/orders', ({ request }) => {
+  http.get('/api/v1/staff/orders', ({ request }) => {
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
     const status = url.searchParams.get('status')?.trim() || ''
@@ -711,7 +1121,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/orders/analytics', ({ request }) => {
+  http.get('/api/v1/staff/orders/analytics', ({ request }) => {
     const url = new URL(request.url)
     const timeframeParam = (url.searchParams.get('timeframe') || 'WEEK').toUpperCase() as OrderAnalyticsTimeframe
     const validTimeframes: OrderAnalyticsTimeframe[] = ['DAY', 'WEEK', 'MONTH', 'YEAR']
@@ -723,7 +1133,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/orders/:id', ({ params }) => {
+  http.get('/api/v1/staff/orders/:id', ({ params }) => {
     const order = inMemoryOrders.find((o) => o.id === params.id || o.orderCode === params.id)
     if (!order) {
       return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
@@ -737,7 +1147,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/orders', async ({ request }) => {
+  http.post('/api/v1/staff/orders', async ({ request }) => {
     const body = (await request.json()) as Partial<Order> & {
       fare?: number
       amount?: number
@@ -780,7 +1190,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: { order: newOrder } }, { status: 201 })
   }),
 
-  http.post('/api/v1/admin/orders/:id/accept', async ({ params, request }) => {
+  http.post('/api/v1/staff/orders/:id/accept', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as {
       deliveryOtp?: string
       amount?: number
@@ -881,7 +1291,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/orders/:id/reject', async ({ params, request }) => {
+  http.post('/api/v1/staff/orders/:id/reject', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { rejectionReason?: string; reason?: string }
     const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
     if (orderIndex === -1) {
@@ -903,7 +1313,7 @@ export const handlers = [
     })
   }),
 
-  http.patch('/api/v1/admin/orders/:id/fare', async ({ params, request }) => {
+  http.patch('/api/v1/staff/orders/:id/fare', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { amount?: number; reason?: string; notes?: string }
     const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
     if (orderIndex === -1) {
@@ -926,7 +1336,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/orders/:id/dispatch', async ({ params, request }) => {
+  http.post('/api/v1/staff/orders/:id/dispatch', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { driverId?: string }
     const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
     if (orderIndex === -1) {
@@ -1089,7 +1499,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/trips/live/:id', ({ params }) => {
+  http.get('/api/v1/staff/trips/live/:id', ({ params }) => {
     const { id } = params
     const trip = REFERENCE_LIVE_TRIPS.find((t) => t.id === id)
     if (!trip) {
@@ -1110,7 +1520,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/trips', ({ request }) => {
+  http.get('/api/v1/staff/trips', ({ request }) => {
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
     const status = url.searchParams.get('status')?.trim() || ''
@@ -1152,7 +1562,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/trips/:id', ({ params }) => {
+  http.get('/api/v1/staff/trips/:id', ({ params }) => {
     const trip = inMemoryTrips.find((t) => t.id === params.id)
     if (!trip) {
       return HttpResponse.json({ status: 'error', message: 'Trip not found' }, { status: 404 })
@@ -1160,7 +1570,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: { trip } })
   }),
 
-  http.post('/api/v1/admin/trips', async ({ request }) => {
+  http.post('/api/v1/staff/trips', async ({ request }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as Partial<Trip> & {
       driverSplitPercent: number
@@ -1218,7 +1628,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: { trip: newTrip } }, { status: 201 })
   }),
 
-  http.post('/api/v1/admin/trips/:id/assign', async ({ params, request }) => {
+  http.post('/api/v1/staff/trips/:id/assign', async ({ params, request }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as {
       driverId?: string
@@ -1243,7 +1653,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: { trip: inMemoryTrips[tripIndex] } })
   }),
 
-  http.post('/api/v1/admin/trips/:id/reassign', async ({ params, request }) => {
+  http.post('/api/v1/staff/trips/:id/reassign', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { newDriverId?: string; driverId?: string }
     const tripIndex = inMemoryTrips.findIndex((t) => t.id === params.id)
     if (tripIndex !== -1) {
@@ -1270,7 +1680,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/trips/:id/cancel', ({ params }) => {
+  http.post('/api/v1/staff/trips/:id/cancel', ({ params }) => {
     const tripIndex = inMemoryTrips.findIndex((t) => t.id === params.id)
     if (tripIndex === -1) {
       return HttpResponse.json({ status: 'error', message: 'Trip not found' }, { status: 404 })
@@ -1352,6 +1762,11 @@ export const handlers = [
         filtered = filtered.filter(
           (d) => d.status === 'PENDING_ONBOARDING' || d.documents?.some((doc) => doc.status === 'REJECTED')
         )
+      } else if (status === 'APPROVED') {
+        filtered = filtered.filter(
+          (d) =>
+            Boolean(d.documents && d.documents.filter((doc) => doc.status === 'APPROVED').length >= 4)
+        )
       } else {
         filtered = filtered.filter((d) => d.status === status)
       }
@@ -1417,7 +1832,7 @@ export const handlers = [
   }),
 
   // --- DRIVER BY ID ---
-  http.get('/api/v1/admin/drivers/:id', ({ params }) => {
+  http.get('/api/v1/staff/drivers/:id', ({ params }) => {
     const { id } = params
     const driver =
       inMemoryRosterDrivers.find((d) => d.id === id) ||
@@ -1428,8 +1843,77 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: driver })
   }),
 
+  // --- UPDATE DRIVER PROFILE / CONTRACT ---
+  http.patch('/api/v1/staff/drivers/:id/profile', async ({ params, request }) => {
+    const { id } = params
+    const body = (await request.json()) as {
+      driverType?: Driver['driverType']
+      monthlySalary?: number | null
+      salaryPayoutPercent?: number
+      assignedRegions?: string[]
+      regionId?: string | null
+    }
+    const driver =
+      inMemoryRosterDrivers.find((d) => d.id === id) ||
+      inMemoryOnboardingDrivers.find((d) => d.id === id)
+    if (driver) {
+      if (body.driverType) driver.driverType = body.driverType
+      if (body.monthlySalary !== undefined) driver.monthlySalary = body.monthlySalary
+      if (body.salaryPayoutPercent !== undefined) driver.salaryPercentageOverride = body.salaryPayoutPercent
+      if (body.assignedRegions) driver.assignedRegions = body.assignedRegions
+      if (body.regionId) driver.regionId = body.regionId
+      return HttpResponse.json({ status: 'success', data: driver })
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        id,
+        driverType: body.driverType || 'COMMISSION',
+        monthlySalary: body.monthlySalary,
+        salaryPayoutPercent: body.salaryPayoutPercent,
+        assignedRegions: body.assignedRegions || [],
+        regionId: body.regionId || null,
+        updatedAt: new Date().toISOString(),
+      },
+    })
+  }),
+
+  http.patch('/api/v1/staff/drivers/:id', async ({ params, request }) => {
+    const { id } = params
+    const body = (await request.json()) as {
+      driverType?: Driver['driverType']
+      monthlySalary?: number | null
+      salaryPayoutPercent?: number
+      assignedRegions?: string[]
+      regionId?: string | null
+    }
+    const driver =
+      inMemoryRosterDrivers.find((d) => d.id === id) ||
+      inMemoryOnboardingDrivers.find((d) => d.id === id)
+    if (driver) {
+      if (body.driverType) driver.driverType = body.driverType
+      if (body.monthlySalary !== undefined) driver.monthlySalary = body.monthlySalary
+      if (body.salaryPayoutPercent !== undefined) driver.salaryPercentageOverride = body.salaryPayoutPercent
+      if (body.assignedRegions) driver.assignedRegions = body.assignedRegions
+      if (body.regionId) driver.regionId = body.regionId
+      return HttpResponse.json({ status: 'success', data: driver })
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        id,
+        driverType: body.driverType || 'COMMISSION',
+        monthlySalary: body.monthlySalary,
+        salaryPayoutPercent: body.salaryPayoutPercent,
+        assignedRegions: body.assignedRegions || [],
+        regionId: body.regionId || null,
+        updatedAt: new Date().toISOString(),
+      },
+    })
+  }),
+
   // --- DRIVER AVAILABILITY ---
-  http.get('/api/v1/admin/drivers/:id/availability', ({ params }) => {
+  http.get('/api/v1/staff/drivers/:id/availability', ({ params }) => {
     const { id } = params
     const driver =
       inMemoryRosterDrivers.find((d) => d.id === id) ||
@@ -1449,7 +1933,7 @@ export const handlers = [
   }),
 
   // --- ONBOARDING DOCUMENTS (DESK) ---
-  http.get('/api/v1/admin/driver-onboarding/:driverId/documents', ({ params }) => {
+  http.get('/api/v1/staff/driver-onboarding/:driverId/documents', ({ params }) => {
     const { driverId } = params
     const driver =
       inMemoryOnboardingDrivers.find((d) => d.id === driverId) ||
@@ -1529,7 +2013,7 @@ export const handlers = [
   }),
 
   // --- DRIVER BANK DETAILS (payout verificationStatus) ---
-  http.get('/api/v1/admin/drivers/:id/bank', ({ params }) => {
+  http.get('/api/v1/staff/drivers/:id/bank', ({ params }) => {
     const { id } = params
     const driver =
       inMemoryRosterDrivers.find((d) => d.id === id) ||
@@ -1561,7 +2045,7 @@ export const handlers = [
     })
   }),
 
-  http.patch('/api/v1/admin/drivers/:id/bank', async ({ params, request }) => {
+  http.patch('/api/v1/staff/drivers/:id/bank', async ({ params, request }) => {
     const { id } = params
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as {
@@ -1612,7 +2096,7 @@ export const handlers = [
   }),
 
   // --- SUBMIT BATCH REVIEW ---
-  http.post('/api/v1/admin/driver-onboarding/:driverId/submit', async ({ params, request }) => {
+  http.post('/api/v1/staff/driver-onboarding/:driverId/submit', async ({ params, request }) => {
     const { driverId } = params
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any
@@ -1709,7 +2193,7 @@ export const handlers = [
   }),
 
   // --- APPROVE DOCUMENT ---
-  http.post('/api/v1/admin/driver-onboarding/:driverId/documents/approve', async ({ params, request }) => {
+  http.post('/api/v1/staff/driver-onboarding/:driverId/documents/approve', async ({ params, request }) => {
     const { driverId } = params
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as { documentId?: string; documentType?: string; side?: string }
@@ -1730,7 +2214,7 @@ export const handlers = [
   }),
 
   // --- REJECT DOCUMENT ---
-  http.post('/api/v1/admin/driver-onboarding/:driverId/documents/reject', async ({ params, request }) => {
+  http.post('/api/v1/staff/driver-onboarding/:driverId/documents/reject', async ({ params, request }) => {
     const { driverId } = params
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as { documentId?: string; documentType?: string; side?: string; rejectionReason?: string }
@@ -1756,7 +2240,7 @@ export const handlers = [
   }),
 
   // --- ACTIVATE DRIVER ---
-  http.post('/api/v1/admin/driver-onboarding/:driverId/activate', ({ params }) => {
+  http.post('/api/v1/staff/driver-onboarding/:driverId/activate', ({ params }) => {
     const { driverId } = params
     const driverIndex = inMemoryOnboardingDrivers.findIndex((d) => d.id === driverId)
     if (driverIndex === -1) {
@@ -1773,7 +2257,7 @@ export const handlers = [
   }),
 
   // --- SUSPEND DRIVER ---
-  http.post('/api/v1/admin/drivers/:id/suspend', async ({ params, request }) => {
+  http.post('/api/v1/staff/drivers/:id/suspend', async ({ params, request }) => {
     const { id } = params
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as { reason?: string }
@@ -1793,7 +2277,7 @@ export const handlers = [
   }),
 
   // --- REACTIVATE DRIVER ---
-  http.post('/api/v1/admin/drivers/:id/reactivate', ({ params }) => {
+  http.post('/api/v1/staff/drivers/:id/reactivate', ({ params }) => {
     const { id } = params
     const driverIndex = inMemoryRosterDrivers.findIndex((d) => d.id === id)
     if (driverIndex === -1) {
@@ -2567,7 +3051,13 @@ export const handlers = [
 
   http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id`, async ({ params, request }) => {
     const { id } = params as { id: string }
-    const body = (await request.clone().json()) as UpdateCompanyPayload
+    type ExtendedUpdateCompanyPayload = UpdateCompanyPayload & {
+      companyName?: string
+      address?: string
+      contactPerson?: string
+      contactPhone?: string
+    }
+    const body = (await request.clone().json()) as ExtendedUpdateCompanyPayload
     const companyIndex = inMemoryCompanies.findIndex((c) => c.id === id)
 
     if (companyIndex === -1) {
@@ -2582,11 +3072,11 @@ export const handlers = [
     }
 
     const current = inMemoryCompanies[companyIndex]
-    const updatedName = (body as any).companyName !== undefined ? (body as any).companyName.trim() : (body.name !== undefined ? body.name.trim() : current.name)
+    const updatedName = body.companyName !== undefined ? body.companyName.trim() : (body.name !== undefined ? body.name.trim() : current.name)
     const updatedGstin = body.gstin !== undefined ? body.gstin.trim().toUpperCase() : current.gstin
-    const updatedAddress = (body as any).address !== undefined ? (body as any).address.trim() : (body.billingAddress !== undefined ? body.billingAddress.trim() : current.billingAddress)
-    const updatedContactPerson = (body as any).contactPerson !== undefined ? (body as any).contactPerson.trim() : (body.spocName !== undefined ? body.spocName.trim() : current.spoc.name)
-    const updatedContactPhone = (body as any).contactPhone !== undefined ? (body as any).contactPhone.trim() : (body.spocPhone !== undefined ? body.spocPhone.trim() : current.spoc.phone)
+    const updatedAddress = body.address !== undefined ? body.address.trim() : (body.billingAddress !== undefined ? body.billingAddress.trim() : current.billingAddress)
+    const updatedContactPerson = body.contactPerson !== undefined ? body.contactPerson.trim() : (body.spocName !== undefined ? body.spocName.trim() : current.spoc.name)
+    const updatedContactPhone = body.contactPhone !== undefined ? body.contactPhone.trim() : (body.spocPhone !== undefined ? body.spocPhone.trim() : current.spoc.phone)
     const updatedNotes = body.notes !== undefined ? (body.notes ? body.notes.trim() : undefined) : current.notes
 
     const legalChanged =
@@ -2828,8 +3318,228 @@ export const handlers = [
       data: updated,
     })
   }),
+
+  // --- CLIENT PRICE CHARTS & REVOLVING CREDIT (Workstream 3: FR-1001 to FR-1010) ---
+  http.get('/api/v1/staff/price-charts/client', ({ request }) => {
+    const url = new URL(request.url)
+    const companyId = url.searchParams.get('companyId')
+
+    if (companyId && inMemoryCompanyClientPriceCharts[companyId]) {
+      return HttpResponse.json({
+        success: true,
+        data: inMemoryCompanyClientPriceCharts[companyId],
+      })
+    }
+
+    return HttpResponse.json({
+      success: true,
+      data: inMemoryGlobalClientPriceChart,
+    })
+  }),
+
+  http.post('/api/v1/staff/price-charts/client', async ({ request }) => {
+    const body = (await request.json()) as { name?: string; bands?: MockPriceChartBand[] }
+    const role = currentActiveAdmin?.role || 'ADMIN'
+    const isMakerCheckerRequired = ['HR', 'ACCOUNTS', 'LEAD_HEAD', 'OPERATIONS_EXECUTIVE'].includes(role)
+
+    if (isMakerCheckerRequired) {
+      const approvalId = `appr-chart-${Date.now()}`
+      inMemoryApprovals.unshift({
+        id: approvalId,
+        requestType: 'CLIENT_PRICE_CHART',
+        targetType: 'PRICE_CHART',
+        targetId: inMemoryGlobalClientPriceChart.id,
+        requestedById: currentActiveAdmin?.id || 'admin-user',
+        reviewedById: null,
+        status: 'PENDING',
+        payloadJson: {
+          name: body.name || inMemoryGlobalClientPriceChart.name,
+          bands: body.bands || inMemoryGlobalClientPriceChart.bands,
+        },
+        rejectionReason: null,
+        reviewedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      })
+
+      return HttpResponse.json({
+        success: true,
+        data: {
+          isPendingApproval: true,
+          approvalRequestId: approvalId,
+          message: 'Price chart changes submitted for Admin approval.',
+          chart: inMemoryGlobalClientPriceChart,
+        },
+      })
+    }
+
+    inMemoryGlobalClientPriceChart = {
+      ...inMemoryGlobalClientPriceChart,
+      name: body.name || inMemoryGlobalClientPriceChart.name,
+      bands: body.bands || inMemoryGlobalClientPriceChart.bands,
+    }
+
+    return HttpResponse.json({
+      success: true,
+      data: {
+        isPendingApproval: false,
+        message: 'Global client price chart updated successfully.',
+        chart: inMemoryGlobalClientPriceChart,
+      },
+    })
+  }),
+
+  http.put('/api/v1/staff/price-charts/client/:id', async ({ params, request }) => {
+    const companyId = String(params.id)
+    const body = (await request.json()) as { name?: string; bands?: MockPriceChartBand[] }
+    const role = currentActiveAdmin?.role || 'ADMIN'
+    const isMakerCheckerRequired = ['HR', 'ACCOUNTS', 'LEAD_HEAD', 'OPERATIONS_EXECUTIVE'].includes(role)
+
+    if (isMakerCheckerRequired) {
+      const approvalId = `appr-chart-${companyId}-${Date.now()}`
+      inMemoryApprovals.unshift({
+        id: approvalId,
+        requestType: 'CLIENT_PRICE_CHART',
+        targetType: 'PRICE_CHART',
+        targetId: companyId,
+        requestedById: currentActiveAdmin?.id || 'admin-user',
+        reviewedById: null,
+        status: 'PENDING',
+        payloadJson: {
+          companyId,
+          name: body.name || `${companyId} Custom Price Chart`,
+          bands: body.bands || [],
+        },
+        rejectionReason: null,
+        reviewedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      })
+
+      return HttpResponse.json({
+        success: true,
+        data: {
+          isPendingApproval: true,
+          approvalRequestId: approvalId,
+          message: 'Company price chart changes submitted for Admin approval.',
+          chart: inMemoryCompanyClientPriceCharts[companyId] || inMemoryGlobalClientPriceChart,
+        },
+      })
+    }
+
+    const updatedChart = {
+      id: inMemoryCompanyClientPriceCharts[companyId]?.id || `chart-${companyId}`,
+      companyId,
+      isDefault: false,
+      name: body.name || `${companyId} Custom Price Chart`,
+      bands: body.bands || [],
+    }
+
+    inMemoryCompanyClientPriceCharts[companyId] = updatedChart
+
+    return HttpResponse.json({
+      success: true,
+      data: {
+        isPendingApproval: false,
+        message: 'Company price chart updated successfully.',
+        chart: updatedChart,
+      },
+    })
+  }),
+
+  http.get('/api/v1/staff/price-charts/credit/:id', ({ params }) => {
+    const companyId = String(params.id)
+    if (!inMemoryCompanyCreditLimits[companyId]) {
+      inMemoryCompanyCreditLimits[companyId] = {
+        companyId,
+        creditLimit: 50000,
+        usedCredit: 0,
+        reservedCredit: 0,
+        availableCredit: 50000,
+        isCreditExceeded: false,
+      }
+    }
+
+    return HttpResponse.json({
+      success: true,
+      data: inMemoryCompanyCreditLimits[companyId],
+    })
+  }),
+
+  http.put('/api/v1/staff/price-charts/credit/:id', async ({ params, request }) => {
+    const companyId = String(params.id)
+    const body = (await request.json()) as { creditLimit?: number }
+    const creditLimit = Number(body.creditLimit ?? 0)
+    const role = currentActiveAdmin?.role || 'ADMIN'
+    const isMakerCheckerRequired = ['HR', 'ACCOUNTS', 'LEAD_HEAD', 'OPERATIONS_EXECUTIVE'].includes(role)
+
+    const existing = inMemoryCompanyCreditLimits[companyId] || {
+      companyId,
+      creditLimit: 50000,
+      usedCredit: 0,
+      reservedCredit: 0,
+      availableCredit: 50000,
+      isCreditExceeded: false,
+    }
+
+    if (isMakerCheckerRequired) {
+      const approvalId = `appr-credit-${companyId}-${Date.now()}`
+      inMemoryApprovals.unshift({
+        id: approvalId,
+        requestType: 'COMPANY_CREDIT_LIMIT',
+        targetType: 'COMPANY',
+        targetId: companyId,
+        requestedById: currentActiveAdmin?.id || 'admin-user',
+        reviewedById: null,
+        status: 'PENDING',
+        payloadJson: {
+          companyId,
+          previousCreditLimit: existing.creditLimit,
+          newCreditLimit: creditLimit,
+        },
+        rejectionReason: null,
+        reviewedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      })
+
+      return HttpResponse.json({
+        success: true,
+        data: {
+          isPendingApproval: true,
+          approvalRequestId: approvalId,
+          message: 'Credit limit change submitted for Admin approval.',
+          record: existing,
+        },
+      })
+    }
+
+    const used = Number(existing.usedCredit ?? 0)
+    const reserved = Number(existing.reservedCredit ?? 0)
+    const available = Math.max(0, creditLimit - (used + reserved))
+    const isCreditExceeded = (used + reserved) > creditLimit
+
+    const updated = {
+      ...existing,
+      creditLimit,
+      availableCredit: available,
+      isCreditExceeded,
+    }
+
+    inMemoryCompanyCreditLimits[companyId] = updated
+
+    return HttpResponse.json({
+      success: true,
+      data: {
+        isPendingApproval: false,
+        message: 'Company credit limit updated successfully.',
+        record: updated,
+      },
+    })
+  }),
+
   // --- STATEMENTS & INVOICES DESK ---
-  http.get('/api/v1/admin/statements', ({ request }) => {
+  http.get('/api/v1/staff/statements', ({ request }) => {
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
     const status = url.searchParams.get('status')?.trim() || ''
@@ -2887,7 +3597,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/:id/line-items', ({ params }) => {
+  http.get('/api/v1/staff/statements/:id/line-items', ({ params }) => {
     const stmt = inMemoryStatements.find((s) => s.id === params.id)
     const lineItems = stmt?.lineItems || []
     return HttpResponse.json({
@@ -2899,7 +3609,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/export', ({ request }) => {
+  http.get('/api/v1/staff/statements/export', ({ request }) => {
     const url = new URL(request.url)
     const format = url.searchParams.get('format') || 'csv'
     if (format === 'excel' || format === 'xlsx') {
@@ -2918,7 +3628,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/:id/export/pdf', ({ params }) => {
+  http.get('/api/v1/staff/statements/:id/export/pdf', ({ params }) => {
     const stmt = inMemoryStatements.find((s) => s.id === params.id)
     if (!stmt) {
       return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
@@ -2931,7 +3641,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/:id/export/csv', ({ params }) => {
+  http.get('/api/v1/staff/statements/:id/export/csv', ({ params }) => {
     const stmt = inMemoryStatements.find((s) => s.id === params.id)
     if (!stmt) {
       return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
@@ -2944,7 +3654,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/:id/export/excel', ({ params }) => {
+  http.get('/api/v1/staff/statements/:id/export/excel', ({ params }) => {
     const stmt = inMemoryStatements.find((s) => s.id === params.id)
     if (!stmt) {
       return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
@@ -2957,7 +3667,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/:id/export', ({ params, request }) => {
+  http.get('/api/v1/staff/statements/:id/export', ({ params, request }) => {
     const stmt = inMemoryStatements.find((s) => s.id === params.id)
     if (!stmt) {
       return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
@@ -2979,7 +3689,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/statements/:id', ({ params }) => {
+  http.get('/api/v1/staff/statements/:id', ({ params }) => {
     const stmt = inMemoryStatements.find((s) => s.id === params.id)
     if (!stmt) {
       return HttpResponse.json({ status: 'error', message: 'Statement not found' }, { status: 404 })
@@ -2987,7 +3697,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: stmt })
   }),
 
-  http.post('/api/v1/admin/statements/generate', async ({ request }) => {
+  http.post('/api/v1/staff/statements/generate', async ({ request }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as { companyId: string; month: string; notes?: string }
     const duplicate = inMemoryStatements.find(
@@ -3033,7 +3743,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: newStatement }, { status: 201 })
   }),
 
-  http.post('/api/v1/admin/statements/:id/sign-off', async ({ params, request }) => {
+  http.post('/api/v1/staff/statements/:id/sign-off', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { notes?: string }
     const stmtIndex = inMemoryStatements.findIndex((s) => s.id === params.id)
     if (stmtIndex === -1) {
@@ -3050,7 +3760,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })
   }),
 
-  http.post('/api/v1/admin/statements/:id/verify', async ({ params, request }) => {
+  http.post('/api/v1/staff/statements/:id/verify', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { action?: string; notes?: string }
     const stmtIndex = inMemoryStatements.findIndex((s) => s.id === params.id)
     if (stmtIndex === -1) {
@@ -3087,7 +3797,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })
   }),
 
-  http.post('/api/v1/admin/statements/:id/publish', async ({ params, request }) => {
+  http.post('/api/v1/staff/statements/:id/publish', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { notes?: string }
     const stmtIndex = inMemoryStatements.findIndex((s) => s.id === params.id)
     if (stmtIndex === -1) {
@@ -3102,7 +3812,7 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })
   }),
 
-  http.post('/api/v1/admin/statements/:id/settle-bank-payment', async ({ params, request }) => {
+  http.post('/api/v1/staff/statements/:id/settle-bank-payment', async ({ params, request }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json().catch(() => ({}))) as any as {
       utrNumber: string
@@ -3131,19 +3841,19 @@ export const handlers = [
   }),
 
   // --- OPERATIONAL REPORTS DESK ---
-  http.get('/api/v1/admin/reports/trips-summary', () => {
+  http.get('/api/v1/staff/reports/trips-summary', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_TRIPS_SUMMARY })
   }),
-  http.get('/api/v1/admin/reports/fleet-kpis', () => {
+  http.get('/api/v1/staff/reports/fleet-kpis', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_TRIPS_SUMMARY })
   }),
-  http.get('/api/v1/admin/reports/orders-summary', () => {
+  http.get('/api/v1/staff/reports/orders-summary', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_ORDERS_SUMMARY })
   }),
-  http.get('/api/v1/admin/reports/order-channels', () => {
+  http.get('/api/v1/staff/reports/order-channels', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_ORDERS_SUMMARY })
   }),
-  http.get('/api/v1/admin/reports/billing-issues', ({ request }) => {
+  http.get('/api/v1/staff/reports/billing-issues', ({ request }) => {
     const url = new URL(request.url)
     const issueType = url.searchParams.get('issueType')
     let items = [...REFERENCE_BILLING_ISSUES.items]
@@ -3159,10 +3869,10 @@ export const handlers = [
       },
     })
   }),
-  http.get('/api/v1/admin/reports/billing-discrepancies', () => {
+  http.get('/api/v1/staff/reports/billing-discrepancies', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_BILLING_ISSUES })
   }),
-  http.get('/api/v1/admin/reports/driver-delays', ({ request }) => {
+  http.get('/api/v1/staff/reports/driver-delays', ({ request }) => {
     const url = new URL(request.url)
     const severity = url.searchParams.get('severity')
     let items = [...REFERENCE_DRIVER_DELAYS.items]
@@ -3178,13 +3888,13 @@ export const handlers = [
       },
     })
   }),
-  http.get('/api/v1/admin/reports/client-performance', () => {
+  http.get('/api/v1/staff/reports/client-performance', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_CLIENT_PERFORMANCE })
   }),
-  http.get('/api/v1/admin/reports/client-volumes', () => {
+  http.get('/api/v1/staff/reports/client-volumes', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_CLIENT_PERFORMANCE })
   }),
-  http.get('/api/v1/admin/reports/driver-payouts', ({ request }) => {
+  http.get('/api/v1/staff/reports/driver-payouts', ({ request }) => {
     const url = new URL(request.url)
     const payoutStatus = url.searchParams.get('payoutStatus')
     let items = [...REFERENCE_DRIVER_PAYOUTS.items]
@@ -3259,7 +3969,7 @@ export const handlers = [
     )
   }),
 
-  http.patch('/api/v1/admin/profile/zones/:zoneId/status', async ({ params, request }) => {
+  http.patch('/api/v1/staff/profile/zones/:zoneId/status', async ({ params, request }) => {
     const { zoneId } = params as { zoneId: string }
     const body = (await request.json()) as UpdateZoneStatusPayload
     const zoneIndex = inMemoryAdminProfile.zones.findIndex((z) => z.id === zoneId)
@@ -3449,7 +4159,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/reports/driver-work-activity', ({ request }) => {
+  http.get('/api/v1/staff/reports/driver-work-activity', ({ request }) => {
     const url = new URL(request.url)
     const vehicleType = url.searchParams.get('vehicleType')?.toLowerCase()
     let items = REFERENCE_DRIVER_WORK_ACTIVITY.items
@@ -3466,7 +4176,7 @@ export const handlers = [
   }),
 
   // Monthly Driver Payouts
-  http.get('/api/v1/admin/drivers/payouts/monthly', ({ request }) => {
+  http.get('/api/v1/staff/drivers/payouts/monthly', ({ request }) => {
     const url = new URL(request.url)
     const month = url.searchParams.get('month') || '2026-10'
     const search = url.searchParams.get('search')?.toLowerCase()
@@ -3562,7 +4272,7 @@ export const handlers = [
     })
   }),
 
-  http.get('/api/v1/admin/drivers/payouts/monthly/:driverId', ({ params, request }) => {
+  http.get('/api/v1/staff/drivers/payouts/monthly/:driverId', ({ params, request }) => {
     const url = new URL(request.url)
     const month = url.searchParams.get('month') || '2026-10'
     const driverId = params.driverId as string
@@ -3633,7 +4343,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/drivers/payouts/monthly/:driverId/settle', async ({ params, request }) => {
+  http.post('/api/v1/staff/drivers/payouts/monthly/:driverId/settle', async ({ params, request }) => {
     const body = (await request.json()) as { month: string }
     return HttpResponse.json({
       status: 'success',
@@ -3651,7 +4361,7 @@ export const handlers = [
     })
   }),
 
-  http.post('/api/v1/admin/drivers/payouts/monthly/:driverId/hold', async ({ params, request }) => {
+  http.post('/api/v1/staff/drivers/payouts/monthly/:driverId/hold', async ({ params, request }) => {
     const body = (await request.json()) as { month: string; reason?: string }
     return HttpResponse.json({
       status: 'success',
@@ -3667,6 +4377,628 @@ export const handlers = [
           reason: body.reason,
         },
       },
+    })
+  }),
+
+  // Platform Staff - Regions Management API (docs/api/platform/regions.md & roles-and-rbac.md)
+  http.get('/api/v1/staff/regions', ({ request }) => {
+    const url = new URL(request.url)
+    const search = url.searchParams.get('search')?.toLowerCase()
+    const isActiveParam = url.searchParams.get('isActive')
+    const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10))
+    const limit = Math.max(1, parseInt(url.searchParams.get('limit') || '20', 10))
+
+    let filtered = [...inMemoryRegions]
+    if (search) {
+      filtered = filtered.filter(
+        (r) => r.name.toLowerCase().includes(search) || r.code.toLowerCase().includes(search)
+      )
+    }
+    if (isActiveParam !== null && isActiveParam !== undefined) {
+      const boolVal = isActiveParam === 'true'
+      filtered = filtered.filter((r) => r.isActive === boolVal)
+    }
+
+    const start = (page - 1) * limit
+    const items = filtered.slice(start, start + limit)
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Regions retrieved successfully.',
+      data: {
+        items,
+        page,
+        limit,
+        total: filtered.length,
+      },
+    })
+  }),
+
+  // Backward compatibility alias for /api/v1/admin/regions
+  http.get('/api/v1/staff/regions', ({ request }) => {
+    const url = new URL(request.url)
+    const search = url.searchParams.get('search')?.toLowerCase()
+    const isActiveParam = url.searchParams.get('isActive')
+    const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10))
+    const limit = Math.max(1, parseInt(url.searchParams.get('limit') || '20', 10))
+
+    let filtered = [...inMemoryRegions]
+    if (search) {
+      filtered = filtered.filter(
+        (r) => r.name.toLowerCase().includes(search) || r.code.toLowerCase().includes(search)
+      )
+    }
+    if (isActiveParam !== null && isActiveParam !== undefined) {
+      const boolVal = isActiveParam === 'true'
+      filtered = filtered.filter((r) => r.isActive === boolVal)
+    }
+
+    const start = (page - 1) * limit
+    const items = filtered.slice(start, start + limit)
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Regions retrieved successfully.',
+      data: {
+        items,
+        page,
+        limit,
+        total: filtered.length,
+      },
+    })
+  }),
+
+  http.get('/api/v1/staff/regions/:id', ({ params }) => {
+    const region = inMemoryRegions.find((r) => r.id === params.id)
+    if (!region) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Region not found' },
+        },
+        { status: 404 }
+      )
+    }
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Region retrieved successfully.',
+      data: region,
+    })
+  }),
+
+  http.get('/api/v1/staff/regions/:id', ({ params }) => {
+    const region = inMemoryRegions.find((r) => r.id === params.id)
+    if (!region) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Region not found' },
+        },
+        { status: 404 }
+      )
+    }
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Region retrieved successfully.',
+      data: region,
+    })
+  }),
+
+  http.post('/api/v1/staff/regions', async ({ request }) => {
+    const body = (await request.json()) as { name?: string; code?: string; isActive?: boolean }
+    const name = body.name?.trim() || ''
+    const code = body.code?.trim().toUpperCase() || ''
+
+    if (inMemoryRegions.some((r) => r.name.toLowerCase() === name.toLowerCase())) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 409,
+          error: { code: 'DUPLICATE_ENTITY', message: `Region with name '${name}' already exists` },
+        },
+        { status: 409 }
+      )
+    }
+
+    if (inMemoryRegions.some((r) => r.code.toLowerCase() === code.toLowerCase())) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 409,
+          error: { code: 'DUPLICATE_ENTITY', message: `Region with code '${code}' already exists` },
+        },
+        { status: 409 }
+      )
+    }
+
+    const newRegion: MockRegionRecord = {
+      id: `reg-${Date.now()}`,
+      name,
+      code,
+      isActive: body.isActive ?? true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryRegions.unshift(newRegion)
+
+    return HttpResponse.json(
+      {
+        success: true,
+        statusCode: 201,
+        message: 'Region created successfully.',
+        data: newRegion,
+      },
+      { status: 201 }
+    )
+  }),
+
+  http.post('/api/v1/staff/regions', async ({ request }) => {
+    const body = (await request.json()) as { name?: string; code?: string; isActive?: boolean }
+    const name = body.name?.trim() || ''
+    const code = body.code?.trim().toUpperCase() || ''
+
+    if (inMemoryRegions.some((r) => r.name.toLowerCase() === name.toLowerCase())) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 409,
+          error: { code: 'DUPLICATE_ENTITY', message: `Region with name '${name}' already exists` },
+        },
+        { status: 409 }
+      )
+    }
+
+    if (inMemoryRegions.some((r) => r.code.toLowerCase() === code.toLowerCase())) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 409,
+          error: { code: 'DUPLICATE_ENTITY', message: `Region with code '${code}' already exists` },
+        },
+        { status: 409 }
+      )
+    }
+
+    const newRegion: MockRegionRecord = {
+      id: `reg-${Date.now()}`,
+      name,
+      code,
+      isActive: body.isActive ?? true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryRegions.unshift(newRegion)
+
+    return HttpResponse.json(
+      {
+        success: true,
+        statusCode: 201,
+        message: 'Region created successfully.',
+        data: newRegion,
+      },
+      { status: 201 }
+    )
+  }),
+
+  http.patch('/api/v1/staff/regions/:id', async ({ params, request }) => {
+    const region = inMemoryRegions.find((r) => r.id === params.id)
+    if (!region) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Region not found' },
+        },
+        { status: 404 }
+      )
+    }
+    const body = (await request.json()) as { name?: string; code?: string; isActive?: boolean }
+    if (body.name !== undefined) region.name = body.name.trim()
+    if (body.code !== undefined) region.code = body.code.trim().toUpperCase()
+    if (body.isActive !== undefined) region.isActive = body.isActive
+    region.updatedAt = new Date().toISOString()
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Region updated successfully.',
+      data: region,
+    })
+  }),
+
+  http.patch('/api/v1/staff/regions/:id', async ({ params, request }) => {
+    const region = inMemoryRegions.find((r) => r.id === params.id)
+    if (!region) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Region not found' },
+        },
+        { status: 404 }
+      )
+    }
+    const body = (await request.json()) as { name?: string; code?: string; isActive?: boolean }
+    if (body.name !== undefined) region.name = body.name.trim()
+    if (body.code !== undefined) region.code = body.code.trim().toUpperCase()
+    if (body.isActive !== undefined) region.isActive = body.isActive
+    region.updatedAt = new Date().toISOString()
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Region updated successfully.',
+      data: region,
+    })
+  }),
+
+  http.put('/api/v1/staff/regions/:id', async ({ params, request }) => {
+    const region = inMemoryRegions.find((r) => r.id === params.id)
+    if (!region) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Region not found' },
+        },
+        { status: 404 }
+      )
+    }
+    const body = (await request.json()) as { name?: string; code?: string; isActive?: boolean }
+    if (body.name !== undefined) region.name = body.name.trim()
+    if (body.code !== undefined) region.code = body.code.trim().toUpperCase()
+    if (body.isActive !== undefined) region.isActive = body.isActive
+    region.updatedAt = new Date().toISOString()
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Region updated successfully.',
+      data: region,
+    })
+  }),
+
+  http.put('/api/v1/staff/regions/:id', async ({ params, request }) => {
+    const region = inMemoryRegions.find((r) => r.id === params.id)
+    if (!region) {
+      return HttpResponse.json(
+        {
+          success: false,
+          statusCode: 404,
+          error: { code: 'NOT_FOUND', message: 'Region not found' },
+        },
+        { status: 404 }
+      )
+    }
+    const body = (await request.json()) as { name?: string; code?: string; isActive?: boolean }
+    if (body.name !== undefined) region.name = body.name.trim()
+    if (body.code !== undefined) region.code = body.code.trim().toUpperCase()
+    if (body.isActive !== undefined) region.isActive = body.isActive
+    region.updatedAt = new Date().toISOString()
+
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Region updated successfully.',
+      data: region,
+    })
+  }),
+
+  // --- STAFF NOTIFICATIONS ---
+  http.get(NOTIFICATION_ENDPOINTS.BASE, ({ request }) => {
+    const url = new URL(request.url)
+    const isUnreadOnly = url.searchParams.get('isMarkAsRead') === 'false'
+    const isReadOnly = url.searchParams.get('isMarkAsRead') === 'true'
+
+    let filtered = [...inMemoryAdminNotifications]
+    if (isUnreadOnly) {
+      filtered = filtered.filter((n) => !n.isMarkAsRead && !n.isRead)
+    } else if (isReadOnly) {
+      filtered = filtered.filter((n) => n.isMarkAsRead || n.isRead)
+    }
+
+    const unreadCount = inMemoryAdminNotifications.filter((n) => !n.isMarkAsRead && !n.isRead).length
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        notifications: filtered,
+        totalCount: inMemoryAdminNotifications.length,
+        unreadCount,
+        page: 1,
+        limit: 20,
+        hasMore: false,
+      },
+    })
+  }),
+
+  http.get(NOTIFICATION_ENDPOINTS.UNREAD, () => {
+    const unread = inMemoryAdminNotifications.filter((n) => !n.isMarkAsRead && !n.isRead)
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        notifications: unread,
+        totalCount: unread.length,
+        unreadCount: unread.length,
+        page: 1,
+        limit: 20,
+        hasMore: false,
+      },
+    })
+  }),
+
+  http.get(NOTIFICATION_ENDPOINTS.READ, () => {
+    const read = inMemoryAdminNotifications.filter((n) => n.isMarkAsRead || n.isRead)
+    const unreadCount = inMemoryAdminNotifications.filter((n) => !n.isMarkAsRead && !n.isRead).length
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        notifications: read,
+        totalCount: read.length,
+        unreadCount,
+        page: 1,
+        limit: 20,
+        hasMore: false,
+      },
+    })
+  }),
+
+  http.patch('/api/v1/staff/notifications/mark-all-read', () => {
+    const now = new Date().toISOString()
+    let count = 0
+    inMemoryAdminNotifications = inMemoryAdminNotifications.map((n) => {
+      if (!n.isMarkAsRead && !n.isRead) {
+        count++
+        return { ...n, isMarkAsRead: true, isRead: true, readAt: now }
+      }
+      return n
+    })
+
+    return HttpResponse.json({
+      status: 'success',
+      data: { affectedCount: count },
+    })
+  }),
+
+  http.patch('/api/v1/staff/notifications/:id/read', ({ params }) => {
+    const { id } = params
+    const notif = inMemoryAdminNotifications.find((n) => n.id === id)
+    const now = new Date().toISOString()
+    if (notif) {
+      notif.isMarkAsRead = true
+      notif.isRead = true
+      notif.readAt = now
+    }
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        id,
+        isMarkAsRead: true,
+        readAt: now,
+      },
+    })
+  }),
+
+  // Universal Maker-Checker Approvals (Workstream 1: FR-102, FR-103, FR-1202)
+  http.post(APPROVALS_ENDPOINTS.BASE, async ({ request }) => {
+    const body = (await request.json()) as {
+      requestType: MockApprovalRecord['requestType']
+      targetType: string
+      targetId: string
+      payloadJson: Record<string, unknown>
+    }
+
+    const newApproval: MockApprovalRecord = {
+      id: `appr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      requestType: body.requestType || 'GENERAL',
+      targetType: body.targetType || 'GENERAL',
+      targetId: body.targetId || `TRG-${Date.now()}`,
+      requestedById: currentActiveAdmin?.id || 'admin-creator-1',
+      reviewedById: null,
+      status: 'PENDING',
+      payloadJson: body.payloadJson || {},
+      rejectionReason: null,
+      reviewedAt: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+
+    inMemoryApprovals.unshift(newApproval)
+
+    return HttpResponse.json(
+      {
+        status: 'success',
+        data: newApproval,
+        message: 'Approval request submitted successfully.',
+      },
+      { status: 201 }
+    )
+  }),
+
+  http.get(APPROVALS_ENDPOINTS.BASE, ({ request }) => {
+    const url = new URL(request.url)
+    const status = url.searchParams.get('status')
+    const page = Number(url.searchParams.get('page') || '1')
+    const limit = Number(url.searchParams.get('limit') || '10')
+
+    let filtered = inMemoryApprovals
+    if (status) {
+      filtered = filtered.filter((item) => item.status === status)
+    }
+
+    const startIndex = (page - 1) * limit
+    const paginated = filtered.slice(startIndex, startIndex + limit)
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        items: paginated,
+        page,
+        limit,
+        total: filtered.length,
+      },
+      message: 'Approval requests retrieved successfully.',
+    })
+  }),
+
+  http.get('/api/v1/staff/approvals/:id', ({ params }) => {
+    const item = inMemoryApprovals.find((a) => a.id === params.id)
+    if (!item) {
+      return HttpResponse.json(
+        { status: 'error', message: 'Approval request not found', statusCode: 404 },
+        { status: 404 }
+      )
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: item,
+      message: 'Approval request retrieved successfully.',
+    })
+  }),
+
+  http.post('/api/v1/staff/approvals/:id/decide', async ({ params, request }) => {
+    const item = inMemoryApprovals.find((a) => a.id === params.id)
+    if (!item) {
+      return HttpResponse.json(
+        { status: 'error', message: 'Approval request not found', statusCode: 404 },
+        { status: 404 }
+      )
+    }
+
+    if (item.status !== 'PENDING') {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          message: `Approval request is already resolved with status ${item.status}`,
+          statusCode: 400,
+        },
+        { status: 400 }
+      )
+    }
+
+    const body = (await request.json()) as { decision: 'APPROVE' | 'REJECT'; rejectionReason?: string }
+
+    if (body.decision === 'REJECT' && (!body.rejectionReason || !body.rejectionReason.trim())) {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          message: 'Rejection reason is mandatory when rejecting an approval request',
+          statusCode: 400,
+        },
+        { status: 400 }
+      )
+    }
+
+    item.status = body.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED'
+    item.rejectionReason = body.rejectionReason || null
+    item.reviewedAt = new Date().toISOString()
+    item.updatedAt = new Date().toISOString()
+
+    return HttpResponse.json({
+      status: 'success',
+      data: item,
+      message: 'Approval decision recorded successfully.',
+    })
+  }),
+
+  // Odometer & Distance Variance Review Desk (Workstream 4: FR-601-610, FR-904)
+  http.get('/api/v1/staff/odometer/discrepancies', ({ request }) => {
+    const url = new URL(request.url)
+    const isHeld = url.searchParams.get('isDiscrepancyHeld')
+    const page = Number(url.searchParams.get('page') || '1')
+    const limit = Number(url.searchParams.get('limit') || '20')
+
+    let filtered = inMemoryOdometer
+    if (isHeld !== null) {
+      const boolVal = isHeld === 'true'
+      filtered = filtered.filter((item: MockOdometerRecord) => item.isDiscrepancyHeld === boolVal)
+    }
+
+    const startIndex = (page - 1) * limit
+    const paginated = filtered.slice(startIndex, startIndex + limit)
+
+    return HttpResponse.json({
+      success: true,
+      data: {
+        items: paginated,
+        total: filtered.length,
+        page,
+        limit,
+      },
+    })
+  }),
+
+  http.get('/api/v1/staff/odometer/:tripId', ({ params }) => {
+    const record = inMemoryOdometer.find((o: MockOdometerRecord) => o.tripId === params.tripId)
+    if (!record) {
+      return HttpResponse.json(
+        { success: false, message: 'Odometer verification not found', statusCode: 404 },
+        { status: 404 }
+      )
+    }
+    return HttpResponse.json({
+      success: true,
+      data: record,
+    })
+  }),
+
+  http.post('/api/v1/staff/odometer/:tripId/resolve', async ({ params, request }) => {
+    const record = inMemoryOdometer.find((o: MockOdometerRecord) => o.tripId === params.tripId)
+    if (!record) {
+      return HttpResponse.json(
+        { success: false, message: 'Odometer verification not found', statusCode: 404 },
+        { status: 404 }
+      )
+    }
+
+    const body = (await request.json()) as {
+      action: 'ACCEPT' | 'ADJUST'
+      resolutionNotes: string
+      adjustedDistanceKm?: number
+    }
+
+    if (!body.resolutionNotes || body.resolutionNotes.trim().length < 5) {
+      return HttpResponse.json(
+        {
+          success: false,
+          message: 'Resolution notes are required and must be at least 5 characters',
+          statusCode: 400,
+        },
+        { status: 400 }
+      )
+    }
+
+    if (body.action === 'ADJUST' && (!body.adjustedDistanceKm || body.adjustedDistanceKm <= 0)) {
+      return HttpResponse.json(
+        {
+          success: false,
+          message: 'adjustedDistanceKm must be positive when action is ADJUST',
+          statusCode: 400,
+        },
+        { status: 400 }
+      )
+    }
+
+    record.isDiscrepancyHeld = false
+    record.resolutionNote = body.resolutionNotes
+    record.resolvedAt = new Date().toISOString()
+    record.resolvedById = currentActiveAdmin?.id || 'admin-test-resolver'
+    if (body.action === 'ADJUST' && body.adjustedDistanceKm) {
+      record.odometerDistanceKm = body.adjustedDistanceKm
+    }
+    record.updatedAt = new Date().toISOString()
+
+    return HttpResponse.json({
+      success: true,
+      message: 'Odometer discrepancy resolved and payout status released',
+      data: record,
     })
   }),
 ]

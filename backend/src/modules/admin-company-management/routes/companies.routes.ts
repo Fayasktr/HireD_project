@@ -8,7 +8,8 @@
 
 import { RequestHandler, Router } from 'express';
 import { ICompaniesController } from '../controllers/companies.controller.js';
-import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware.js';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import {
   createCompanySchema,
   companyIdParamSchema,
@@ -26,27 +27,23 @@ import {
 
 export function createCompaniesRouter(
   controller: ICompaniesController,
-  authMiddleware: RequestHandler = authenticateAdmin(),
+  authMiddleware?: RequestHandler,
 ): Router {
   const router = Router();
-  router.use(authMiddleware);
+  const readAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.ALL });
+  const writeAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.COMPANY_WRITE });
+  const splitsAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.COMPANY_SPLITS });
 
-  /**
-   * GET /api/v1/admin/companies
-   * List companies with pagination and filters
-   */
   router.get(
     '/',
+    readAuth,
     validateQuery(listCompaniesQuerySchema),
     (req, res, next) => controller.listCompanies(req, res, next)
   );
 
-  /**
-   * POST /api/v1/admin/companies
-   * Register a new B2B Company account
-   */
   router.post(
     '/',
+    writeAuth,
     honeypotTrap,
     validateBody(createCompanySchema),
     (req, res, next) => controller.createCompany(req, res, next)
@@ -54,48 +51,37 @@ export function createCompaniesRouter(
 
   router.get(
     '/:id/details',
+    readAuth,
     validateParams(companyIdParamSchema),
     (req, res, next) => controller.getCompanyDetails(req, res, next)
   );
 
-  /**
-   * GET /api/v1/admin/companies/:id
-   * Fetch company by ID
-   */
   router.get(
     '/:id',
+    readAuth,
     validateParams(companyIdParamSchema),
     (req, res, next) => controller.getCompanyById(req, res, next)
   );
 
-  /**
-   * PATCH /api/v1/admin/companies/:id
-   * Update company profile details (US-013)
-   */
   router.patch(
     '/:id',
+    writeAuth,
     validateParams(companyIdParamSchema),
     validateBody(updateCompanyDetailsSchema),
     (req, res, next) => controller.updateDetails(req, res, next)
   );
 
-  /**
-   * PATCH /api/v1/admin/companies/:id/status
-   * Activate / deactivate company status (US-014)
-   */
   router.patch(
     '/:id/status',
+    writeAuth,
     validateParams(companyIdParamSchema),
     validateBody(updateCompanyStatusSchema),
     (req, res, next) => controller.updateStatus(req, res, next)
   );
 
-  /**
-   * PATCH /api/v1/admin/companies/:id/splits
-   * Update commission split percentages (US-016 / US-ADM-12)
-   */
   router.patch(
     '/:id/splits',
+    splitsAuth,
     validateParams(companyIdParamSchema),
     validateBody(updateCompanySplitsSchema),
     (req, res, next) => controller.updateSplits(req, res, next)

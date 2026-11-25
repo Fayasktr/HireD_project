@@ -87,6 +87,15 @@ export interface EligibleTripEntity {
   companyShareAmount: string | null;
   /** Raw trip.walletCreditAmount; null when unset */
   walletCreditAmount: string | null;
+  /** Reviewed odometer distance in km; null when unset */
+  odometerDistanceKm?: string | null;
+  /** Active client price chart bands for company/global fallback */
+  clientPriceChartBands?: Array<{
+    minDistanceKm: number;
+    maxDistanceKm: number | null;
+    ratePerKm: number;
+    baseFare: number;
+  }>;
   expenses?: StatementLineItemEntity["expenses"];
   completedAt: Date;
 }

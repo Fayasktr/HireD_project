@@ -8,6 +8,19 @@
 
 import { z } from 'zod';
 
+const booleanQuerySchema = z.preprocess((val) => {
+  if (typeof val === 'string') {
+    const lower = val.toLowerCase().trim();
+    if (lower === 'true' || lower === '1') return true;
+    if (lower === 'false' || lower === '0') return false;
+  }
+  return val;
+}, z.boolean());
+
+const isoDateQuerySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format');
+
 /**
  * Zod schema for GET /api/v1/admin/trips/live query parameters
  */
@@ -43,6 +56,17 @@ export const liveTripsQuerySchema = z
         return val;
       }, z.boolean({ invalid_type_error: 'hasConcern must be a boolean' }).optional())
       .optional(),
+    entityType: z.enum(['B2B', 'B2C']).optional(),
+    category: z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS', 'B2C']).optional(),
+    b2cType: z.enum(['ONE_WAY', 'ROUND_TRIP']).optional(),
+    regionId: z.string().uuid({ message: 'regionId must be a valid RFC 4122 UUID' }).optional(),
+    date: isoDateQuerySchema.optional(),
+    fromDate: isoDateQuerySchema.optional(),
+    toDate: isoDateQuerySchema.optional(),
+    includeCompleted: booleanQuerySchema.optional(),
+    isBackdated: booleanQuerySchema.optional(),
+    hasDiscrepancy: booleanQuerySchema.optional(),
+    isDiscrepancyHeld: booleanQuerySchema.optional(),
     page: z
       .preprocess((val) => {
         if (typeof val === 'string' && val.trim() !== '') {

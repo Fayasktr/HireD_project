@@ -167,12 +167,19 @@ class _TripsScreenState extends State<TripsScreen> {
       backgroundColor: AppColors.scaffoldBackground,
       body: SafeArea(
         child: BlocBuilder<AuthUserBloc, AuthUserState>(
+          buildWhen: (previous, next) =>
+              previous.displayName != next.displayName ||
+              previous.driverOrNull?.profileImageUrl !=
+                  next.driverOrNull?.profileImageUrl ||
+              previous.driverOrNull?.status != next.driverOrNull?.status ||
+              (previous is AuthUserFailure) != (next is AuthUserFailure),
           builder: (context, state) {
             final driver = state.driverOrNull;
 
             return Column(
               children: [
                 TripsHomeHeader(
+                  driverProfileUrl: driver?.profileImageUrl,
                   driverName: state.displayName,
                   isOnline: _onlineStatus.isOnline,
                   onlineToggleEnabled: _onlineStatus.canToggle,

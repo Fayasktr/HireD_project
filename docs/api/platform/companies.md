@@ -13,19 +13,19 @@ Manages enterprise freight client accounts, contract billing splits, company sus
 
 | Method | Path | Summary | Operation ID |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/admin/companies` | List B2B Corporate Partners | `N/A` |
-| `POST` | `/api/v1/admin/companies` | Onboard B2B Corporate Partner | `N/A` |
-| `GET` | `/api/v1/admin/companies/{id}` | Get Corporate Partner Details | `N/A` |
-| `PATCH` | `/api/v1/admin/companies/{id}` | Update Corporate Partner Info | `N/A` |
-| `GET` | `/api/v1/admin/companies/{id}/details` | Get Detailed Corporate Profile & Fleet | `N/A` |
-| `PATCH` | `/api/v1/admin/companies/{id}/status` | Activate / Suspend Corporate Account | `N/A` |
-| `PATCH` | `/api/v1/admin/companies/{id}/splits` | Update Commercial Split Percentages | `N/A` |
+| `GET` | `/api/v1/staff/companies` | List B2B Corporate Partners | `N/A` |
+| `POST` | `/api/v1/staff/companies` | Onboard B2B Corporate Partner | `N/A` |
+| `GET` | `/api/v1/staff/companies/{id}` | Get Corporate Partner Details | `N/A` |
+| `PATCH` | `/api/v1/staff/companies/{id}` | Update Corporate Partner Info | `N/A` |
+| `GET` | `/api/v1/staff/companies/{id}/details` | Get Detailed Corporate Profile & Fleet | `N/A` |
+| `PATCH` | `/api/v1/staff/companies/{id}/status` | Activate / Suspend Corporate Account | `N/A` |
+| `PATCH` | `/api/v1/staff/companies/{id}/splits` | Update Commercial Split Percentages | `N/A` |
 
 ---
 
 ## Endpoint Specifications
 
-### GET `/api/v1/admin/companies`
+### GET `/api/v1/staff/companies`
 
 **Operation ID:** `N/A`  
 **Summary:** List B2B Corporate Partners  
@@ -57,7 +57,7 @@ Manages enterprise freight client accounts, contract billing splits, company sus
 
 ---
 
-### POST `/api/v1/admin/companies`
+### POST `/api/v1/staff/companies`
 
 **Operation ID:** `N/A`  
 **Summary:** Onboard B2B Corporate Partner  
@@ -106,7 +106,7 @@ Content-Type: `application/json`
 
 ---
 
-### GET `/api/v1/admin/companies/{id}`
+### GET `/api/v1/staff/companies/{id}`
 
 **Operation ID:** `N/A`  
 **Summary:** Get Corporate Partner Details  
@@ -144,7 +144,7 @@ Content-Type: `application/json`
 
 ---
 
-### PATCH `/api/v1/admin/companies/{id}`
+### PATCH `/api/v1/staff/companies/{id}`
 
 **Operation ID:** `N/A`  
 **Summary:** Update Corporate Partner Info  
@@ -182,7 +182,7 @@ Content-Type: `application/json`
 
 ---
 
-### GET `/api/v1/admin/companies/{id}/details`
+### GET `/api/v1/staff/companies/{id}/details`
 
 **Operation ID:** `N/A`  
 **Summary:** Get Detailed Corporate Profile & Fleet  
@@ -220,7 +220,7 @@ Content-Type: `application/json`
 
 ---
 
-### PATCH `/api/v1/admin/companies/{id}/status`
+### PATCH `/api/v1/staff/companies/{id}/status`
 
 **Operation ID:** `N/A`  
 **Summary:** Activate / Suspend Corporate Account  
@@ -258,7 +258,7 @@ Content-Type: `application/json`
 
 ---
 
-### PATCH `/api/v1/admin/companies/{id}/splits`
+### PATCH `/api/v1/staff/companies/{id}/splits`
 
 **Operation ID:** `N/A`  
 **Summary:** Update Commercial Split Percentages  

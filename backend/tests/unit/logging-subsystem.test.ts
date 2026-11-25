@@ -2,7 +2,7 @@
 // Unit Test Suite: Logging Subsystem & Backward Compatibility
 // ==============================================================================
 
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import {
   logger,
   flushLogs,

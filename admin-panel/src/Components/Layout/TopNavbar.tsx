@@ -1,15 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import {
-  Bell,
   User,
   KeyRound,
   LogOut,
   ChevronDown,
-  Clock,
   Menu,
+  ShieldCheck,
 } from 'lucide-react'
 import type { AuthAdmin } from '@/Features/Auth/Types'
+import { ROLE_PROFILES_METADATA, normalizeRole } from '@/Features/Auth/Utils/Permissions'
+import { PendingApprovalsQueue } from '@/Features/Approvals/Components/PendingApprovalsQueue'
+import { NotificationDropdown } from '@/Features/Notifications/Components/NotificationDropdown'
+import { usePendingApprovalsCount } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
 
 interface TopNavbarProps {
   admin?: AuthAdmin | null
@@ -19,16 +22,6 @@ interface TopNavbarProps {
   onOpenProfile?: () => void
   onToggleMobileSidebar?: () => void
 }
-
-interface NotificationItem {
-  id: string
-  title: string
-  time: string
-  read: boolean
-  type: 'order' | 'b2b' | 'system'
-}
-
-const INITIAL_NOTIFICATIONS: NotificationItem[] = []
 
 export const TopNavbar: React.FC<TopNavbarProps> = ({
   admin,
@@ -40,22 +33,25 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 }) => {
   const location = useLocation()
   const [isAccountOpen, setIsAccountOpen] = useState(false)
-  const [isNotifOpen, setIsNotifOpen] = useState(false)
-  const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS)
+  const [isApprovalsOpen, setIsApprovalsOpen] = useState(false)
+  const { count: pendingCount } = usePendingApprovalsCount()
 
   const accountRef = useRef<HTMLDivElement>(null)
-  const notifRef = useRef<HTMLDivElement>(null)
 
-  const unreadCount = notifications.filter((n) => !n.read).length
+  const isSuperAdmin = Boolean(
+    admin?.isSuperAdmin || admin?.role === 'SUPER_ADMIN' || admin?.role === 'super_admin',
+  )
+  const roleProfile = React.useMemo(() => {
+    if (isSuperAdmin) return ROLE_PROFILES_METADATA.SUPER_ADMIN
+    const normalized = normalizeRole(admin?.role)
+    return ROLE_PROFILES_METADATA[normalized] || ROLE_PROFILES_METADATA.ADMIN
+  }, [isSuperAdmin, admin?.role])
 
   // Close dropdowns on outside click
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (accountRef.current && !accountRef.current.contains(event.target as Node)) {
         setIsAccountOpen(false)
-      }
-      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
-        setIsNotifOpen(false)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -82,6 +78,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     if (p.startsWith('/companies') || p.startsWith('/b2b-accounts')) {
       return 'Companies'
     }
+    if (p.startsWith('/user-management')) {
+      return 'User Management'
+    }
     if (p.startsWith('/admin-management') || p.startsWith('/admins')) {
       return 'Admin Management'
     }
@@ -101,14 +100,6 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   }
 
   const pageTitle = getPageTitle()
-
-  const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
-  }
-
-  const markAsRead = (id: string) => {
-    setNotifications((prev) => prev.map((n) => (n.id === id ? ({ ...n, read: true }) : n)))
-  }
 
   const handleSignOut = () => {
     setIsAccountOpen(false)
@@ -135,70 +126,24 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
       {/* Right Controls */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-        {/* Notifications Dropdown */}
-        <div className="relative" ref={notifRef}>
-          <button
-            type="button"
-            onClick={() => setIsNotifOpen((prev) => !prev)}
-            aria-label="Notifications"
-            className="p-2 rounded-xl border border-border text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors relative cursor-pointer"
-          >
-            <Bell className="w-4 h-4" />
-            {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-            )}
-          </button>
-
-          {isNotifOpen && (
-            <div className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-surface border border-border rounded-2xl shadow-xl py-3 z-30 animate-in fade-in slide-in-from-top-2 duration-150">
-              <div className="px-4 pb-2 border-b border-border flex items-center justify-between">
-                <span className="text-xs font-bold text-foreground">Notifications</span>
-                {unreadCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={markAllAsRead}
-                    className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
-                  >
-                    Mark all read
-                  </button>
-                )}
-              </div>
-
-              <div className="max-h-72 overflow-y-auto divide-y divide-border">
-                {notifications.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-foreground-muted">
-                    No notifications
-                  </div>
-                ) : (
-                  notifications.map((n) => (
-                    <div
-                      key={n.id}
-                      onClick={() => markAsRead(n.id)}
-                      className={`px-4 py-3 flex gap-3 text-left hover:bg-surface-muted transition-colors cursor-pointer ${
-                        !n.read ? 'bg-primary/5' : ''
-                      }`}
-                    >
-                      <div className="mt-0.5">
-                        <Clock className="w-3.5 h-3.5 text-foreground-muted" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className={`text-xs ${!n.read ? 'font-semibold text-foreground' : 'text-foreground-muted'}`}>
-                          {n.title}
-                        </p>
-                        <span className="text-[10px] text-foreground-muted mt-1 block">
-                          {n.time}
-                        </span>
-                      </div>
-                      {!n.read && (
-                        <div className="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
+        {/* Pending Maker-Checker Approvals */}
+        <button
+          type="button"
+          onClick={() => setIsApprovalsOpen(true)}
+          aria-label="Pending Approvals"
+          title="Pending Maker-Checker Approvals"
+          className="p-2 rounded-xl border border-border text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors relative cursor-pointer"
+        >
+          <ShieldCheck className="w-4 h-4 text-primary" />
+          {pendingCount > 0 && (
+            <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-primary text-white text-[9px] font-bold">
+              {pendingCount > 99 ? '99+' : pendingCount}
+            </span>
           )}
-        </div>
+        </button>
+
+        {/* Notifications Dropdown */}
+        <NotificationDropdown />
 
         {/* Admin Account Dropdown */}
         <div className="relative" ref={accountRef}>
@@ -216,7 +161,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                 {admin?.name || 'Administrator'}
               </span>
               <span className="text-[10px] text-foreground-muted block leading-tight">
-                {admin?.isSuperAdmin ? 'Super Admin' : 'Admin'}
+                {roleProfile.label}
               </span>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-foreground-muted" />
@@ -233,13 +178,13 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                   {admin?.email || ''}
                 </p>
                 <span className="inline-block mt-1 text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary">
-                  {admin?.isSuperAdmin ? 'Super Admin' : 'Admin'}
+                  {roleProfile.label}
                 </span>
               </div>
 
               {/* Menu Actions */}
               <div className="p-1.5 space-y-0.5">
-                {onOpenProfile && (
+                {isSuperAdmin && onOpenProfile && (
                   <button
                     type="button"
                     onClick={() => {
@@ -281,6 +226,12 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           )}
         </div>
       </div>
+
+      {/* Pending Approvals Slide-Over Queue */}
+      <PendingApprovalsQueue
+        isOpen={isApprovalsOpen}
+        onClose={() => setIsApprovalsOpen(false)}
+      />
     </header>
   )
 }

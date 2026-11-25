@@ -190,7 +190,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
   describe('1. Authentication & RBAC Invariants', () => {
     it('rejects unauthenticated requests with 401 Unauthorized', async () => {
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .send({
           newVehicleId: replacementVehicleId,
           reason: 'Engine coolant leaking rapidly on state highway',
@@ -203,7 +203,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
 
     it('rejects malformed Bearer tokens with 401 Unauthorized', async () => {
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', 'Bearer corrupt-or-invalid-jwt-token')
         .send({
           newVehicleId: replacementVehicleId,
@@ -218,7 +218,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('rejects non-admin role tokens (e.g. DRIVER) with 403 Forbidden', async () => {
       const driverToken = generateDriverToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${driverToken}`)
         .send({
           newVehicleId: replacementVehicleId,
@@ -234,7 +234,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('permits authorized ADMIN tokens', async () => {
       const adminToken = generateAdminToken('ADMIN', false);
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: replacementVehicleId,
@@ -251,7 +251,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('rejects non-UUID trip ID in URL route param with 400 VALIDATION_ERROR', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch('/api/v1/admin/trips/not-a-valid-uuid/replace-vehicle')
+        .patch('/api/v1/staff/trips/not-a-valid-uuid/replace-vehicle')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: replacementVehicleId,
@@ -266,7 +266,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('rejects non-UUID newVehicleId in request body with 400 VALIDATION_ERROR', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: 'non-uuid-vehicle-id',
@@ -281,7 +281,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('rejects reason shorter than 10 characters with 400 VALIDATION_ERROR', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: replacementVehicleId,
@@ -297,7 +297,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('rejects reason longer than 500 characters with 400 VALIDATION_ERROR', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: replacementVehicleId,
@@ -313,7 +313,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('rejects payload with unexpected extra fields due to .strict() schema enforcement', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: replacementVehicleId,
@@ -329,7 +329,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('rejects out-of-bounds stranded coordinates with 400 VALIDATION_ERROR', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: replacementVehicleId,
@@ -347,7 +347,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('returns 404 NOT_FOUND if the trip does not exist', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${nonExistentTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${nonExistentTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: replacementVehicleId,
@@ -363,7 +363,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('returns 404 NOT_FOUND if the replacement vehicle does not exist', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: '00000000-0000-0000-0000-000000000404',
@@ -379,7 +379,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('returns 404 NOT_FOUND if replacement vehicle is soft-deleted', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: softDeletedVehicleId,
@@ -395,7 +395,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('returns 400 BAD_REQUEST if trip status is ASSIGNED (Invariant 1)', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${assignedTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${assignedTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: replacementVehicleId,
@@ -411,7 +411,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('returns 400 BAD_REQUEST if trip status is CLOSED (Invariant 1)', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${closedTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${closedTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: replacementVehicleId,
@@ -427,7 +427,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('returns 400 BAD_REQUEST if replacement vehicle belongs to another company (Invariant 2 - IDOR Defense)', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: otherCompanyVehicleId,
@@ -443,7 +443,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('returns 400 BAD_REQUEST if replacement vehicle is identical to current vehicle (Invariant 3)', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: currentVehicleId,
@@ -459,7 +459,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('returns 400 BAD_REQUEST if replacement vehicle is engaged in another active trip (Invariant 3)', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: engagedVehicleId,
@@ -477,7 +477,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('successfully executes atomic vehicle replacement with custom stranded coordinates', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: replacementVehicleId,
@@ -529,7 +529,7 @@ describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-0
     it('successfully executes atomic vehicle replacement with fallback trip coordinates when omitted', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .patch(`/api/v1/admin/trips/${ongoingTripId}/replace-vehicle`)
+        .patch(`/api/v1/staff/trips/${ongoingTripId}/replace-vehicle`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           newVehicleId: replacementVehicleId,

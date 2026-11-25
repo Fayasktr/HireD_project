@@ -14,7 +14,7 @@ import { createApp } from '../../src/app.js';
 import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 
-describe('Admin Direct Trips Route Integration Tests (POST /api/v1/admin/trips)', () => {
+describe('Admin Direct Trips Route Integration Tests (POST /api/v1/staff/trips)', () => {
   let repo: InMemoryAdminOrdersRepository;
   let app: ReturnType<typeof createApp>;
 
@@ -96,10 +96,10 @@ describe('Admin Direct Trips Route Integration Tests (POST /api/v1/admin/trips)'
     driverId: eligibleDriverId,
   };
 
-  describe('POST /api/v1/admin/trips - Success (201 Created)', () => {
+  describe('POST /api/v1/staff/trips - Success (201 Created)', () => {
     it('creates a direct trip and returns standard 201 envelope with populated trip entity', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/trips')
+        .post('/api/v1/staff/trips')
         .send(validPayload)
         .expect(201);
 
@@ -128,7 +128,7 @@ describe('Admin Direct Trips Route Integration Tests (POST /api/v1/admin/trips)'
     });
   });
 
-  describe('POST /api/v1/admin/trips - Boundary & Zod Validation Failures (400 Bad Request)', () => {
+  describe('POST /api/v1/staff/trips - Boundary & Zod Validation Failures (400 Bad Request)', () => {
     it('rejects payload missing required fields', async () => {
       const incompletePayload = {
         clientName: 'Apex Logistics Ltd',
@@ -136,7 +136,7 @@ describe('Admin Direct Trips Route Integration Tests (POST /api/v1/admin/trips)'
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/trips')
+        .post('/api/v1/staff/trips')
         .send(incompletePayload)
         .expect(400);
 
@@ -151,7 +151,7 @@ describe('Admin Direct Trips Route Integration Tests (POST /api/v1/admin/trips)'
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/trips')
+        .post('/api/v1/staff/trips')
         .send(payloadWithExtraneousField)
         .expect(400);
 
@@ -166,7 +166,7 @@ describe('Admin Direct Trips Route Integration Tests (POST /api/v1/admin/trips)'
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/trips')
+        .post('/api/v1/staff/trips')
         .send(invalidCoordsPayload)
         .expect(400);
 
@@ -181,7 +181,7 @@ describe('Admin Direct Trips Route Integration Tests (POST /api/v1/admin/trips)'
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/trips')
+        .post('/api/v1/staff/trips')
         .send(negativeAmountPayload)
         .expect(400);
 
@@ -190,7 +190,7 @@ describe('Admin Direct Trips Route Integration Tests (POST /api/v1/admin/trips)'
     });
   });
 
-  describe('POST /api/v1/admin/trips - Domain Invariants (400 Bad Request)', () => {
+  describe('POST /api/v1/staff/trips - Domain Invariants (400 Bad Request)', () => {
     it('rejects when driver is marked unavailable on scheduled date', async () => {
       const unavailablePayload = {
         ...validPayload,
@@ -198,7 +198,7 @@ describe('Admin Direct Trips Route Integration Tests (POST /api/v1/admin/trips)'
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/trips')
+        .post('/api/v1/staff/trips')
         .send(unavailablePayload)
         .expect(400);
 
@@ -214,7 +214,7 @@ describe('Admin Direct Trips Route Integration Tests (POST /api/v1/admin/trips)'
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/trips')
+        .post('/api/v1/staff/trips')
         .send(conflictingPayload)
         .expect(400);
 

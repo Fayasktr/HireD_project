@@ -67,14 +67,16 @@ class HistoryTripList extends StatelessWidget {
             );
           }
           final row = rows[index];
-          final card = TripHistoryCard(
-            key: ValueKey('history-${row.trip.id}'),
-            dateHeader: row.dateHeader,
-            viewModel: HistoryTripViewModel.fromEntity(row.trip),
-            onTap: () {
-              AppMotion.tap();
-              onTripTap(row.trip);
-            },
+          final card = RepaintBoundary(
+            child: TripHistoryCard(
+              key: ValueKey('history-${row.trip.id}'),
+              dateHeader: row.dateHeader,
+              viewModel: HistoryTripViewModel.fromEntity(row.trip),
+              onTap: () {
+                AppMotion.tap();
+                onTripTap(row.trip);
+              },
+            ),
           );
           if (index >= _animatedRows) return card;
           return FadeSlideIn(

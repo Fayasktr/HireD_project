@@ -13,28 +13,28 @@ Oversees commercial driver lifecycle, multi-document KYC review (Aadhaar, DL, PA
 
 | Method | Path | Summary | Operation ID |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/admin/drivers` | Driver Directory Multi-Filter Search | `N/A` |
-| `POST` | `/api/v1/admin/drivers` | Register Walk-In Driver | `N/A` |
-| `GET` | `/api/v1/admin/drivers/{id}` | Get Driver Detailed Dossier | `N/A` |
-| `PATCH` | `/api/v1/admin/drivers/{id}/status` | Driver Status Transition (Activate / Suspend) | `N/A` |
-| `POST` | `/api/v1/admin/drivers/{id}/suspend` | Suspend Commercial Driver | `N/A` |
-| `POST` | `/api/v1/admin/drivers/{id}/activate` | Activate Verified Driver | `N/A` |
-| `POST` | `/api/v1/admin/drivers/{id}/reactivate` | Reactivate Suspended Driver | `N/A` |
-| `GET` | `/api/v1/admin/drivers/{id}/documents` | Inspect Driver KYC Documents | `N/A` |
-| `PATCH` | `/api/v1/admin/drivers/{id}/documents/{docType}` | Verify or Reject KYC Document | `N/A` |
-| `POST` | `/api/v1/admin/drivers/payouts/settle` | Settle Batch Driver Wallet Payouts | `N/A` |
-| `GET` | `/api/v1/admin/driver-onboarding` | Driver Onboarding Queue | `N/A` |
-| `GET` | `/api/v1/admin/driver-onboarding/{id}/documents` | Inspect Applicant Onboarding Documents | `N/A` |
-| `POST` | `/api/v1/admin/driver-onboarding/{id}/submit` | Submit Onboarding Dossier for Review | `N/A` |
-| `POST` | `/api/v1/admin/driver-onboarding/{id}/review` | Approve or Reject Driver Application | `N/A` |
-| `GET` | `/api/v1/admin/drivers/{id}/bank` | Inspect Driver Bank Verification Details | `getAdminDriverBankDetails` |
-| `PATCH` | `/api/v1/admin/drivers/{id}/bank` | Review & Verify Driver Bank Account | `reviewAdminDriverBank` |
+| `GET` | `/api/v1/staff/drivers` | Driver Directory Multi-Filter Search | `N/A` |
+| `POST` | `/api/v1/staff/drivers` | Register Walk-In Driver | `N/A` |
+| `GET` | `/api/v1/staff/drivers/{id}` | Get Driver Detailed Dossier | `N/A` |
+| `PATCH` | `/api/v1/staff/drivers/{id}/status` | Driver Status Transition (Activate / Suspend) | `N/A` |
+| `POST` | `/api/v1/staff/drivers/{id}/suspend` | Suspend Commercial Driver | `N/A` |
+| `POST` | `/api/v1/staff/drivers/{id}/activate` | Activate Verified Driver | `N/A` |
+| `POST` | `/api/v1/staff/drivers/{id}/reactivate` | Reactivate Suspended Driver | `N/A` |
+| `GET` | `/api/v1/staff/drivers/{id}/documents` | Inspect Driver KYC Documents | `N/A` |
+| `PATCH` | `/api/v1/staff/drivers/{id}/documents/{docType}` | Verify or Reject KYC Document | `N/A` |
+| `POST` | `/api/v1/staff/drivers/payouts/settle` | Settle Batch Driver Wallet Payouts | `N/A` |
+| `GET` | `/api/v1/staff/driver-onboarding` | Driver Onboarding Queue | `N/A` |
+| `GET` | `/api/v1/staff/driver-onboarding/{id}/documents` | Inspect Applicant Onboarding Documents | `N/A` |
+| `POST` | `/api/v1/staff/driver-onboarding/{id}/submit` | Submit Onboarding Dossier for Review | `N/A` |
+| `POST` | `/api/v1/staff/driver-onboarding/{id}/review` | Approve or Reject Driver Application | `N/A` |
+| `GET` | `/api/v1/staff/drivers/{id}/bank` | Inspect Driver Bank Verification Details | `getAdminDriverBankDetails` |
+| `PATCH` | `/api/v1/staff/drivers/{id}/bank` | Review & Verify Driver Bank Account | `reviewAdminDriverBank` |
 
 ---
 
 ## Endpoint Specifications
 
-### GET `/api/v1/admin/drivers`
+### GET `/api/v1/staff/drivers`
 
 **Operation ID:** `N/A`  
 **Summary:** Driver Directory Multi-Filter Search  
@@ -66,7 +66,7 @@ Oversees commercial driver lifecycle, multi-document KYC review (Aadhaar, DL, PA
 
 ---
 
-### POST `/api/v1/admin/drivers`
+### POST `/api/v1/staff/drivers`
 
 **Operation ID:** `N/A`  
 **Summary:** Register Walk-In Driver  
@@ -98,7 +98,7 @@ Oversees commercial driver lifecycle, multi-document KYC review (Aadhaar, DL, PA
 
 ---
 
-### GET `/api/v1/admin/drivers/{id}`
+### GET `/api/v1/staff/drivers/{id}`
 
 **Operation ID:** `N/A`  
 **Summary:** Get Driver Detailed Dossier  
@@ -136,7 +136,7 @@ Oversees commercial driver lifecycle, multi-document KYC review (Aadhaar, DL, PA
 
 ---
 
-### PATCH `/api/v1/admin/drivers/{id}/status`
+### PATCH `/api/v1/staff/drivers/{id}/status`
 
 **Operation ID:** `N/A`  
 **Summary:** Driver Status Transition (Activate / Suspend)  
@@ -174,7 +174,7 @@ Oversees commercial driver lifecycle, multi-document KYC review (Aadhaar, DL, PA
 
 ---
 
-### POST `/api/v1/admin/drivers/{id}/suspend`
+### POST `/api/v1/staff/drivers/{id}/suspend`
 
 **Operation ID:** `N/A`  
 **Summary:** Suspend Commercial Driver  
@@ -222,7 +222,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/drivers/{id}/activate`
+### POST `/api/v1/staff/drivers/{id}/activate`
 
 **Operation ID:** `N/A`  
 **Summary:** Activate Verified Driver  
@@ -260,7 +260,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/drivers/{id}/reactivate`
+### POST `/api/v1/staff/drivers/{id}/reactivate`
 
 **Operation ID:** `N/A`  
 **Summary:** Reactivate Suspended Driver  
@@ -298,7 +298,7 @@ Content-Type: `application/json`
 
 ---
 
-### GET `/api/v1/admin/drivers/{id}/documents`
+### GET `/api/v1/staff/drivers/{id}/documents`
 
 **Operation ID:** `N/A`  
 **Summary:** Inspect Driver KYC Documents  
@@ -336,7 +336,7 @@ Content-Type: `application/json`
 
 ---
 
-### PATCH `/api/v1/admin/drivers/{id}/documents/{docType}`
+### PATCH `/api/v1/staff/drivers/{id}/documents/{docType}`
 
 **Operation ID:** `N/A`  
 **Summary:** Verify or Reject KYC Document  
@@ -375,7 +375,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/drivers/payouts/settle`
+### POST `/api/v1/staff/drivers/payouts/settle`
 
 **Operation ID:** `N/A`  
 **Summary:** Settle Batch Driver Wallet Payouts  
@@ -420,7 +420,7 @@ Content-Type: `application/json`
 
 ---
 
-### GET `/api/v1/admin/driver-onboarding`
+### GET `/api/v1/staff/driver-onboarding`
 
 **Operation ID:** `N/A`  
 **Summary:** Driver Onboarding Queue  
@@ -452,7 +452,7 @@ Content-Type: `application/json`
 
 ---
 
-### GET `/api/v1/admin/driver-onboarding/{id}/documents`
+### GET `/api/v1/staff/driver-onboarding/{id}/documents`
 
 **Operation ID:** `N/A`  
 **Summary:** Inspect Applicant Onboarding Documents  
@@ -490,7 +490,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/driver-onboarding/{id}/submit`
+### POST `/api/v1/staff/driver-onboarding/{id}/submit`
 
 **Operation ID:** `N/A`  
 **Summary:** Submit Onboarding Dossier for Review  
@@ -528,7 +528,7 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/admin/driver-onboarding/{id}/review`
+### POST `/api/v1/staff/driver-onboarding/{id}/review`
 
 **Operation ID:** `N/A`  
 **Summary:** Approve or Reject Driver Application  
@@ -577,7 +577,7 @@ Content-Type: `application/json`
 
 ---
 
-### GET `/api/v1/admin/drivers/{id}/bank`
+### GET `/api/v1/staff/drivers/{id}/bank`
 
 **Operation ID:** `getAdminDriverBankDetails`  
 **Summary:** Inspect Driver Bank Verification Details  
@@ -630,7 +630,7 @@ Content-Type: `application/json`
 
 ---
 
-### PATCH `/api/v1/admin/drivers/{id}/bank`
+### PATCH `/api/v1/staff/drivers/{id}/bank`
 
 **Operation ID:** `reviewAdminDriverBank`  
 **Summary:** Review & Verify Driver Bank Account  

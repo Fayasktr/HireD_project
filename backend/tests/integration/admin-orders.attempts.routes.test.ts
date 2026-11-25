@@ -3,7 +3,7 @@
  * Integration Tests: Admin Orders Attempt Tree API Routes (ADM-022 / US-052)
  * File: tests/integration/admin-orders.attempts.routes.test.ts
  *
- * Validates HTTP transport for GET /api/v1/admin/orders/:id/attempts:
+ * Validates HTTP transport for GET /api/v1/staff/orders/:id/attempts:
  * RBAC authentication (401/403), UUID path validation (400), 404 Not Found,
  * empty tree response, full tree reconstruction, and standard JSON envelope.
  * ==============================================================================
@@ -143,7 +143,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
 
   describe('Authentication & RBAC Authorization Guard', () => {
     it('returns 401 Unauthorized when Authorization header is absent', async () => {
-      const res = await request(app).get(`/api/v1/admin/orders/${validOrderId}/attempts`);
+      const res = await request(app).get(`/api/v1/staff/orders/${validOrderId}/attempts`);
 
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
@@ -153,7 +153,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
 
     it('returns 401 Unauthorized when Bearer token is malformed', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
         .set('Authorization', 'Bearer invalid-token-string');
 
       expect(res.status).toBe(401);
@@ -163,7 +163,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
 
     it('returns 403 Forbidden when a DRIVER attempts access', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
         .set('Authorization', `Bearer ${driverToken}`);
 
       expect(res.status).toBe(403);
@@ -174,7 +174,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
 
     it('returns 403 Forbidden when a COMPANY_ADMIN attempts access', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
         .set('Authorization', `Bearer ${companyAdminToken}`);
 
       expect(res.status).toBe(403);
@@ -184,7 +184,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
 
     it('allows access for SUPER_ADMIN', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(res.status).toBe(200);
@@ -193,7 +193,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
 
     it('allows access for ADMIN', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
         .set('Authorization', `Bearer ${dispatcherToken}`);
 
       expect(res.status).toBe(200);
@@ -202,7 +202,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
 
     it('allows access for ADMIN using a distinct session', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
         .set('Authorization', `Bearer ${financeAdminToken}`);
 
       expect(res.status).toBe(200);
@@ -213,7 +213,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
   describe('Route Parameter Validation', () => {
     it('returns 400 Bad Request when :id is not a valid RFC 4122 UUID', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/orders/not-a-valid-uuid/attempts')
+        .get('/api/v1/staff/orders/not-a-valid-uuid/attempts')
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(res.status).toBe(400);
@@ -233,7 +233,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
   describe('Entity Existence & Empty State Handling', () => {
     it('returns 404 Not Found when order does not exist', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${nonExistentOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${nonExistentOrderId}/attempts`)
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(res.status).toBe(404);
@@ -244,7 +244,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
 
     it('returns 200 with clean empty tree when order has no attempts dispatched', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${emptyOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${emptyOrderId}/attempts`)
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(res.status).toBe(200);
@@ -265,7 +265,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
   describe('Full Execution Tree & Multi-Attempt Visualizer Response', () => {
     it('returns 200 with reconstructed attempt tree and parsed timeline events', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(res.status).toBe(200);
@@ -312,7 +312,7 @@ describe('Admin Orders Attempt Tree Routes Integration Tests (ADM-022 / US-052)'
 
     it('enforces Invariant 5: zero credential leakage in HTTP response payload', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/orders/${validOrderId}/attempts`)
+        .get(`/api/v1/staff/orders/${validOrderId}/attempts`)
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(res.status).toBe(200);

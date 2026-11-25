@@ -49,11 +49,9 @@ describe('HireD B2B Portal Responsive & Browser Verification Tests', () => {
     );
   });
 
-  it('should verify tablet background asset exists and has valid dimensions', () => {
+  it('should verify background photography assets are cleaned up from public/', () => {
     const assetPath = path.join(process.cwd(), 'public/tablet-hero-bg.webp');
-    assert.ok(fs.existsSync(assetPath), 'public/tablet-hero-bg.webp exists');
-    const stat = fs.statSync(assetPath);
-    assert.ok(stat.size > 10000, 'Asset file size is valid and non-empty');
+    assert.ok(!fs.existsSync(assetPath), 'public/tablet-hero-bg.webp removed from public/');
   });
 
   it('should verify ratio of stats card text and "Welcome HireD Partner" for screens < 640px', () => {

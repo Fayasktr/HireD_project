@@ -77,7 +77,7 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
   }
 
   public async findEligibleTripsForBilling(
-    companyId: string,
+    _companyId: string,
     _companyName: string,
     startDate: Date,
     endDate: Date

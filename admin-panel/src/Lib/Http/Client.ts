@@ -66,17 +66,31 @@ async function doSilentRefresh(): Promise<string> {
   }
 
   const existingAdmin = useAuthStore.getState().admin
+  const jwtAdmin = decodeJwtAdmin(accessToken)
+  const role = adminData?.role || jwtAdmin?.role || existingAdmin?.role
   const admin: AuthAdmin = {
-    id: String(adminData?.id || adminData?._id || existingAdmin?.id || ''),
-    email: String(adminData?.email || existingAdmin?.email || ''),
+    id: String(adminData?.id || adminData?._id || jwtAdmin?.id || existingAdmin?.id || ''),
+    email: String(adminData?.email || jwtAdmin?.email || existingAdmin?.email || ''),
     name: String(adminData?.name || adminData?.fullName || existingAdmin?.name || adminData?.email || ''),
     isSuperAdmin: Boolean(
       adminData?.isSuperAdmin ??
-        (adminData?.role === 'super_admin' ||
-          adminData?.role === 'superadmin' ||
+        (role === 'SUPER_ADMIN' ||
+          role === 'super_admin' ||
+          role === 'superadmin' ||
+          jwtAdmin?.isSuperAdmin ||
           existingAdmin?.isSuperAdmin)
     ),
-    role: adminData?.role || existingAdmin?.role,
+    role,
+    regionIds: Array.isArray(adminData?.regionIds)
+      ? adminData.regionIds
+      : jwtAdmin?.regionIds ?? existingAdmin?.regionIds,
+    regions: Array.isArray(adminData?.regions)
+      ? adminData.regions
+      : jwtAdmin?.regions ?? existingAdmin?.regions,
+    canViewPrices:
+      typeof adminData?.canViewPrices === 'boolean'
+        ? adminData.canViewPrices
+        : jwtAdmin?.canViewPrices ?? existingAdmin?.canViewPrices,
   }
 
   if (getAuthEpoch() !== currentEpoch) {

@@ -118,6 +118,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       sendEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-brevo-999' }),
       sendCompanyWelcomeEmail: vi.fn().mockResolvedValue({ success: true }),
       sendCompanyPasswordResetEmail: vi.fn().mockResolvedValue({ success: true }),
+      sendOrderRejectionEmail: vi.fn().mockResolvedValue({ success: true }),
     };
 
     const statementsModule = createAdminStatementsModule(repository, mockEmailService);
@@ -149,7 +150,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
     // 1. Generate Draft
     const genRes = await request(app)
-      .post('/api/v1/admin/statements/generate')
+      .post('/api/v1/staff/statements/generate')
       .set('Authorization', `Bearer ${admin1Token}`)
       .send({
         companyId,
@@ -159,19 +160,19 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
     // 2. Sign Off
     await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/sign-off`)
+      .post(`/api/v1/staff/statements/${statementId}/sign-off`)
       .set('Authorization', `Bearer ${admin1Token}`)
       .send({});
 
     // 3. Verify
     await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/verify`)
+      .post(`/api/v1/staff/statements/${statementId}/verify`)
       .set('Authorization', `Bearer ${admin2Token}`)
       .send({ action: 'APPROVE' });
 
     // 4. Publish
     await request(app)
-      .post(`/api/v1/admin/statements/${statementId}/publish`)
+      .post(`/api/v1/staff/statements/${statementId}/publish`)
       .set('Authorization', `Bearer ${admin2Token}`)
       .send({});
 
@@ -195,7 +196,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       for (const invalidId of invalidPathParams) {
         const res = await request(app)
-          .post(`/api/v1/admin/statements/${encodeURIComponent(invalidId)}/settle-bank-payment`)
+          .post(`/api/v1/staff/statements/${encodeURIComponent(invalidId)}/settle-bank-payment`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             utrNumber: 'HDFC1234567890',
@@ -217,7 +218,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const rawPayload = `{"utrNumber":"HDFC1234567890","paymentDate":"2026-01-23T10:00:00.000Z","bankName":"HDFC Bank","amountPaid":${amount},"__proto__":{"polluted":true}}`;
 
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawPayload);
@@ -235,7 +236,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const rawPayload = `{"utrNumber":"HDFC1234567890","paymentDate":"2026-02-23T10:00:00.000Z","bankName":"HDFC Bank","amountPaid":${amount},"constructor":{"prototype":{"isAdmin":true}}}`;
 
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawPayload);
@@ -251,7 +252,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const adminToken = generateAdminToken(admin1Id);
 
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -275,7 +276,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const adminToken = generateAdminToken(admin1Id);
 
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -299,7 +300,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const adminToken = generateAdminToken(admin1Id);
 
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC202605230001',
@@ -320,7 +321,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // 1 char -> 400
       const res1 = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -333,7 +334,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // 101 chars -> 400
       const res101 = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -346,7 +347,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // 2 chars -> 200 OK
       const res2 = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC202606230001',
@@ -360,7 +361,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       // 100 chars -> 200 OK (tested on a fresh statement)
       const fresh = await createAndPublishStatement('2026-07');
       const res100 = await request(app)
-        .post(`/api/v1/admin/statements/${fresh.statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${fresh.statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC202607230001',
@@ -378,7 +379,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // 1001 chars -> 400
       const res1001 = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -392,7 +393,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // 1000 chars -> 200 OK
       const res1000 = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC202608230001',
@@ -421,7 +422,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       for (const utr of invalidUtrs) {
         const res = await request(app)
-          .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+          .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             utrNumber: utr,
@@ -436,7 +437,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // Exactly 12 chars -> 200 OK
       const res12 = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC12345678', // 12 chars
@@ -450,7 +451,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       // Exactly 22 chars -> 200 OK (on fresh statement)
       const fresh = await createAndPublishStatement('2025-01');
       const res22 = await request(app)
-        .post(`/api/v1/admin/statements/${fresh.statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${fresh.statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC123456789012345678', // 22 chars
@@ -477,7 +478,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       for (const d of invalidDates) {
         const res = await request(app)
-          .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+          .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             utrNumber: 'HDFC1234567890',
@@ -497,7 +498,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // Negative
       const resNeg = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -509,7 +510,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // Zero
       const resZero = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -521,7 +522,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // 3 decimals
       const res3Dec = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -533,7 +534,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // 4 decimals
       const res4Dec = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -545,7 +546,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // String amount (type confusion)
       const resString = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -565,7 +566,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const { statementId, amount } = await createAndPublishStatement('2025-04');
 
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .send({
           utrNumber: 'HDFC1234567890',
           paymentDate: '2025-04-23T10:00:00.000Z',
@@ -590,7 +591,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       for (const header of malformedHeaders) {
         const res = await request(app)
-          .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+          .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
           .set('Authorization', header)
           .send({
             utrNumber: 'HDFC1234567890',
@@ -610,7 +611,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       // 1. Expired token
       const expiredToken = generateAdminToken(admin1Id, 'SUPER_ADMIN', true, '-1s');
       const resExpired = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${expiredToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -630,7 +631,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
         'malicious-intruder-secret-key-2026'
       );
       const resForged = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${forgedToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -645,7 +646,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const validToken = generateAdminToken(admin1Id);
       const tamperedToken = validToken.slice(0, -6) + 'abc123';
       const resTampered = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${tamperedToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -664,7 +665,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       for (const role of nonAdminRoles) {
         const token = generateNonAdminToken(role);
         const res = await request(app)
-          .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+          .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
           .set('Authorization', `Bearer ${token}`)
           .send({
             utrNumber: 'HDFC1234567890',
@@ -692,7 +693,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
         const token = generateAdminToken(admin1Id, authConfig.role, authConfig.isSuperAdmin);
 
         const res = await request(app)
-          .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+          .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
           .set('Authorization', `Bearer ${token}`)
           .send({
             utrNumber: `HDFC2025${monthStr.replace('-', '')}001`,
@@ -717,7 +718,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const adminToken = generateAdminToken(admin1Id);
 
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${nonExistentId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${nonExistentId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -733,7 +734,6 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
     it('rejects settling statements in non-PUBLISHED states (DRAFT, PENDING_VERIFICATION, VERIFIED) with 400 BAD_REQUEST', async () => {
       const admin1Token = generateAdminToken(admin1Id);
-      const admin2Token = generateAdminToken(admin2Id);
 
       const trip: EligibleTripEntity = {
         id: randomUUID(),
@@ -752,13 +752,13 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // State 1: DRAFT
       const genRes = await request(app)
-        .post('/api/v1/admin/statements/generate')
+        .post('/api/v1/staff/statements/generate')
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({ companyId, month: '2024-01' });
       const stmtId = genRes.body.data.id;
 
       const resDraft = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${stmtId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -771,12 +771,12 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // State 2: PENDING_VERIFICATION
       await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/sign-off`)
+        .post(`/api/v1/staff/statements/${stmtId}/sign-off`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({});
 
       const resPending = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${stmtId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -791,7 +791,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       await repository.updateStatus(stmtId, { status: 'VERIFIED' });
 
       const resVerified = await request(app)
-        .post(`/api/v1/admin/statements/${stmtId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${stmtId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${admin1Token}`)
         .send({
           utrNumber: 'HDFC1234567890',
@@ -809,7 +809,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // First legitimate settlement
       const firstSettle = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC202402230001',
@@ -821,7 +821,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // Replay attempt with same UTR
       const replaySameUtr = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC202402230001',
@@ -834,7 +834,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // Replay attempt with different UTR
       const replayDiffUtr = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'ICIC202402239999',
@@ -851,7 +851,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const adminToken = generateAdminToken(admin1Id);
 
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC202403230001',
@@ -872,7 +872,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const adminToken = generateAdminToken(admin1Id);
 
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC202404230001',
@@ -898,7 +898,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // Settle Statement A with lowercase UTR
       const settleA = await request(app)
-        .post(`/api/v1/admin/statements/${stmtA.statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${stmtA.statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'hdfc202405230001',
@@ -910,7 +910,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       // Attempt to settle Statement B with UPPERCASE duplicate UTR
       const settleB = await request(app)
-        .post(`/api/v1/admin/statements/${stmtB.statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${stmtB.statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC202405230001',
@@ -932,7 +932,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const adminToken = generateAdminToken(admin1Id);
 
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'axis202407230099',
@@ -954,7 +954,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
       const customNotes = 'Corporate RTGS transaction approved by finance director';
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'SBIN202408230055',
@@ -977,7 +977,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const adminToken = generateAdminToken(admin1Id);
 
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC202409230001',
@@ -1003,7 +1003,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const methods = ['get', 'put', 'patch', 'delete'] as const;
       for (const m of methods) {
         const res = await (request(app) as any)
-          [m](`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+          [m](`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({});
 
@@ -1024,7 +1024,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const sqliNotes = "'; DROP TABLE statements; DROP TABLE users; --";
 
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC202411230001',
@@ -1053,7 +1053,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       const xssNotes = '<img src="x" onerror="document.cookie=leak" /><b>bold</b>';
 
       const res = await request(app)
-        .post(`/api/v1/admin/statements/${statementId}/settle-bank-payment`)
+        .post(`/api/v1/staff/statements/${statementId}/settle-bank-payment`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           utrNumber: 'HDFC202412230001',

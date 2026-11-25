@@ -1,16 +1,7 @@
-/**
- * ==============================================================================
- * Auth Controller: HTTP Presentation Layer (C in MVCS)
- * File: auth.controller.ts (Standardized Full Dot Notation per agent.md)
- * Strictly delegates to IAuthService (Dependency Inversion)
- * Translates domain results to standardized API envelopes via response.util.ts
- * ==============================================================================
- */
-
 import { Request, Response, NextFunction } from 'express';
+import { sendError, sendSuccess } from '@shared/utils/response.util.js';
 import { IAuthService } from '../services/auth.service.js';
 import { AccountSuspendedError, DomainError } from '../types/auth.types.js';
-import { sendSuccess, sendError } from '../../../shared/utils/response.util.js';
 
 export interface IAuthController {
   loginAdmin(req: Request, res: Response, next?: NextFunction): Promise<void>;
@@ -26,12 +17,31 @@ export interface IAuthController {
 export class AuthController implements IAuthController {
   constructor(public readonly authService: IAuthService) {}
 
-  private getRefreshCookieName(path: string): 'admin_refresh' | 'hired_refresh' {
-    return path === '/api/v1/admin/auth' ? 'admin_refresh' : 'hired_refresh';
+  private getRefreshCookieName(path: string): 'staff_refresh' | 'hired_refresh' {
+    return path === '/api/v1/staff/auth' ? 'staff_refresh' : 'hired_refresh';
   }
 
   private isAdminAuthRequest(req: Request): boolean {
-    return req.baseUrl === '/api/v1/admin/auth';
+    return req.baseUrl === '/api/v1/staff/auth';
+  }
+
+  private isSameSiteOrigin(originUrl: URL, req: Request, isHttps: boolean): boolean {
+    const originHost = originUrl.hostname.toLowerCase();
+    const requestHost = req.hostname.toLowerCase();
+    if (originHost === requestHost) return true;
+
+    const originIsHttps = originUrl.protocol === 'https:';
+    if (originIsHttps !== isHttps) return false;
+
+    // treat shared registrable subdomains (e.g. admin.example.com and api.example.com) as same-site
+    const isIpOrLocal = (h: string) => h === 'localhost' || /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.includes(':');
+    if (isIpOrLocal(originHost) || isIpOrLocal(requestHost)) return false;
+
+    const originParts = originHost.split('.');
+    const requestParts = requestHost.split('.');
+    if (originParts.length < 2 || requestParts.length < 2) return false;
+
+    return originParts.slice(-2).join('.') === requestParts.slice(-2).join('.');
   }
 
   private getAdminRefreshCookieSecurity(req?: Request): { sameSite: 'strict' | 'none'; secure: boolean } {
@@ -44,15 +54,12 @@ export class AuthController implements IAuthController {
 
     if (origin) {
       try {
-        // localhost vs 127.0.0.1 (and other host mismatches) count as cross-site.
-        isCrossSite = new URL(origin).hostname !== req.hostname;
+        isCrossSite = !this.isSameSiteOrigin(new URL(origin), req, isHttps);
       } catch {
-        // An invalid Origin is not trusted as a reason to relax the cookie policy.
+        // ignore invalid origin header
       }
     }
 
-    // Cross-site credentialed refresh XHRs only include the cookie with SameSite=None.
-    // Require Secure as well; Chromium treats localhost / 127.0.0.1 as a secure context.
     if (isCrossSite) {
       return { sameSite: 'none', secure: true };
     }
@@ -63,9 +70,7 @@ export class AuthController implements IAuthController {
     };
   }
 
-  /**
-   * Helper to set the standard 7-day HttpOnly refresh cookie
-   */
+  // set 7-day HttpOnly refresh cookie
   private setRefreshCookie(
     res: Response,
     token: string,
@@ -73,56 +78,41 @@ export class AuthController implements IAuthController {
     cookieName = this.getRefreshCookieName(path),
     req?: Request
   ): void {
-    const cookieSecurity = path === '/api/v1/admin/auth'
+    const cookieSecurity = path === '/api/v1/staff/auth'
       ? this.getAdminRefreshCookieSecurity(req)
       : { sameSite: 'strict' as const, secure: process.env.NODE_ENV === 'production' };
     res.cookie(cookieName, token, {
       httpOnly: true,
       ...cookieSecurity,
       path,
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in ms
+      maxAge: 7 * 24 * 60 * 60 * 1000,
     });
   }
 
-  /**
-   * Helper to clear the refresh cookie
-   */
+  // clear refresh cookie
   private clearRefreshCookie(
     res: Response,
     path = '/api/v1/auth',
     cookieName = this.getRefreshCookieName(path),
     req?: Request
   ): void {
-    const cookieSecurity = path === '/api/v1/admin/auth'
+    const cookieSecurity = path === '/api/v1/staff/auth'
       ? this.getAdminRefreshCookieSecurity(req)
       : { sameSite: 'strict' as const, secure: process.env.NODE_ENV === 'production' };
-    res.clearCookie(cookieName, {
-      httpOnly: true,
-      ...cookieSecurity,
-      path,
-    });
+    res.clearCookie(cookieName, { httpOnly: true, ...cookieSecurity, path });
   }
 
-  /**
-   * US-001: Admin Secure Login Handler
-   * POST /api/v1/admin/auth/login
-   */
+  // admin login handler
   public async loginAdmin(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const clientIp = req.ip || req.socket.remoteAddress;
       const userAgent = req.get('user-agent');
-
       const result = await this.authService.loginAdmin(req.body, clientIp, userAgent);
 
-      this.setRefreshCookie(res, result.refreshToken, '/api/v1/admin/auth', 'admin_refresh', req);
-
+      this.setRefreshCookie(res, result.refreshToken, '/api/v1/staff/auth', 'staff_refresh', req);
       sendSuccess(
         res,
-        {
-          accessToken: result.accessToken,
-          expiresIn: result.expiresIn,
-          user: result.user,
-        },
+        { accessToken: result.accessToken, expiresIn: result.expiresIn, user: result.user },
         'Admin authenticated successfully.',
         200
       );
@@ -131,17 +121,12 @@ export class AuthController implements IAuthController {
         sendError(res, error.code, error.message, error.statusCode);
         return;
       }
-
       if (error instanceof DomainError) {
         sendError(res, 'INVALID_CREDENTIALS', 'Invalid email or password.', 401);
         return;
       }
-
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal Server Error', 500);
-      }
+      if (next) next(error);
+      else sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal Server Error', 500);
     }
   }
 
@@ -162,16 +147,7 @@ export class AuthController implements IAuthController {
       const { user, tokens } = await this.authService.login(req.body, clientIp, userAgent);
 
       this.setRefreshCookie(res, tokens.refreshToken, req.baseUrl);
-
-      sendSuccess(
-        res,
-        {
-          accessToken: tokens.accessToken,
-          user: user.toJSON(),
-        },
-        'Authenticated successfully.',
-        200
-      );
+      sendSuccess(res, { accessToken: tokens.accessToken, user: user.toJSON() }, 'Authenticated successfully.', 200);
     } catch (error) {
       if (error instanceof DomainError) {
         sendError(res, error.code, error.message, error.statusCode);
@@ -195,10 +171,20 @@ export class AuthController implements IAuthController {
         return;
       }
 
-      const tokens = await this.authService.refreshToken(rawToken);
+      const clientIp = req.ip || req.socket.remoteAddress;
+      const userAgent = req.get('user-agent');
+      const tokens = await this.authService.refreshToken(rawToken, clientIp, userAgent);
       this.setRefreshCookie(res, tokens.refreshToken, req.baseUrl, cookieName, req);
-
-      sendSuccess(res, { accessToken: tokens.accessToken }, 'Token refreshed successfully.', 200);
+      sendSuccess(
+        res,
+        {
+          accessToken: tokens.accessToken,
+          ...(tokens.expiresIn !== undefined ? { expiresIn: tokens.expiresIn } : {}),
+          ...(tokens.user ? { user: tokens.user } : {}),
+        },
+        'Token refreshed successfully.',
+        200
+      );
     } catch (error) {
       if (error instanceof DomainError) {
         sendError(res, error.code, error.message, error.statusCode);
@@ -212,13 +198,11 @@ export class AuthController implements IAuthController {
   public async logout(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const cookieName = this.getRefreshCookieName(req.baseUrl);
-      const rawToken = req.cookies?.[cookieName] ||
-        (!this.isAdminAuthRequest(req) ? req.body?.refreshToken : undefined);
+      const rawToken = req.cookies?.[cookieName] || (!this.isAdminAuthRequest(req) ? req.body?.refreshToken : undefined);
       if (rawToken) {
         await this.authService.logout(rawToken);
       }
       this.clearRefreshCookie(res, req.baseUrl, cookieName, req);
-
       sendSuccess(res, null, 'Session invalidated successfully.', 200);
     } catch (error) {
       if (next) next(error);
@@ -235,7 +219,15 @@ export class AuthController implements IAuthController {
       }
       const user = await this.authService.getProfile(userId);
       const userJson = user.toJSON();
-      sendSuccess(res, { user: userJson, name: userJson.name }, 'Profile retrieved successfully.', 200);
+      sendSuccess(
+        res,
+        {
+          user: { ...userJson, isSuperAdmin: user.role === 'SUPER_ADMIN' },
+          name: userJson.name,
+        },
+        'Profile retrieved successfully.',
+        200
+      );
     } catch (error) {
       if (next) next(error);
       else sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error', 500);
@@ -245,14 +237,8 @@ export class AuthController implements IAuthController {
   public async forgotPassword(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       await this.authService.forgotPassword(req.body);
-      sendSuccess(
-        res,
-        {
-          message: 'If an account is associated with this email, password reset instructions have been sent.',
-        },
-        'If an account is associated with this email, password reset instructions have been sent.',
-        200
-      );
+      const msg = 'If an account is associated with this email, password reset instructions have been sent.';
+      sendSuccess(res, { message: msg }, msg, 200);
     } catch (error) {
       if (next) next(error);
       else sendError(res, 'BAD_REQUEST', (error as Error).message, 400);
@@ -262,7 +248,8 @@ export class AuthController implements IAuthController {
   public async setPassword(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       await this.authService.setPassword(req.body);
-      sendSuccess(res, { message: 'Password set successfully. You can now sign in.' }, 'Password set successfully. You can now sign in.', 200);
+      const msg = 'Password set successfully. You can now sign in.';
+      sendSuccess(res, { message: msg }, msg, 200);
     } catch (error) {
       if (next) next(error);
       else sendError(res, 'BAD_REQUEST', (error as Error).message, 400);

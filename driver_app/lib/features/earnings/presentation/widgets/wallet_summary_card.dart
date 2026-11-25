@@ -5,7 +5,7 @@ import 'package:driver_app/features/earnings/presentation/content/earnings_strin
 import 'package:driver_app/features/earnings/presentation/earnings_dummy_data.dart';
 import 'package:flutter/material.dart';
 
-/// Purple earnings card: this month, lifetime total, last credit.
+/// Brand earnings card: trip total, or salaried salary + trip breakdown.
 class WalletSummaryCard extends StatelessWidget {
   const WalletSummaryCard({super.key, required this.summary});
 
@@ -13,48 +13,115 @@ class WalletSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppDimensions.sheetTopRadius),
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              AppColors.primary,
-              AppColors.brandAubergine,
-              AppColors.primaryDark,
+    return RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppDimensions.sheetTopRadius),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColors.primary,
+                AppColors.brandAubergine,
+                AppColors.primaryDark,
+              ],
+            ),
+          ),
+          child: Stack(
+            children: [
+              const Positioned(
+                right: -AppDimensions.space32,
+                top: -AppDimensions.space24,
+                child: _Ring(diameter: 140),
+              ),
+              const Positioned(
+                right: AppDimensions.space24,
+                bottom: -AppDimensions.space32,
+                child: _Ring(diameter: 96),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppDimensions.space20),
+                child: summary.showSalaryBreakdown
+                    ? _SalariedBody(summary: summary)
+                    : _TripBody(summary: summary),
+              ),
             ],
           ),
         ),
-        child: Stack(
+      ),
+    );
+  }
+}
+
+class _TripBody extends StatelessWidget {
+  const _TripBody({required this.summary});
+
+  final WalletSummaryPreview summary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _PeriodLabel(label: summary.heroLabel),
+        const SizedBox(height: AppDimensions.space12),
+        _AmountRow(amount: summary.monthEarnings),
+        const SizedBox(height: AppDimensions.space20),
+        _TotalsRow(summary: summary),
+      ],
+    );
+  }
+}
+
+class _SalariedBody extends StatelessWidget {
+  const _SalariedBody({required this.summary});
+
+  final WalletSummaryPreview summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final compensation =
+        summary.monthTotalCompensation ?? summary.monthEarnings;
+    final status = summary.salaryStatusLabel;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _PeriodLabel(
+          label: summary.heroLabel,
+          trailing: status == null ? null : _StatusChip(label: status),
+        ),
+        const SizedBox(height: AppDimensions.space12),
+        _AmountRow(amount: compensation),
+        const SizedBox(height: AppDimensions.space16),
+        Row(
           children: [
-            const Positioned(
-              right: -AppDimensions.space32,
-              top: -AppDimensions.space24,
-              child: _Ring(diameter: 140),
+            Expanded(
+              child: _BreakdownTile(
+                label: EarningsStrings.monthSalary,
+                value: summary.monthSalary ?? '₹0',
+              ),
             ),
-            const Positioned(
-              right: AppDimensions.space24,
-              bottom: -AppDimensions.space32,
-              child: _Ring(diameter: 96),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(AppDimensions.space20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const _PeriodLabel(label: EarningsStrings.thisMonthEarnings),
-                  const SizedBox(height: AppDimensions.space12),
-                  _AmountRow(amount: summary.monthEarnings),
-                  const SizedBox(height: AppDimensions.space20),
-                  _TotalsRow(summary: summary),
-                ],
+            const SizedBox(width: AppDimensions.space12),
+            Expanded(
+              child: _BreakdownTile(
+                label: EarningsStrings.monthTripEarnings,
+                value: summary.monthTripEarnings ?? summary.monthEarnings,
               ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: AppDimensions.space16),
+        Text(
+          EarningsStrings.salaryInformationalHint,
+          style: AppTextStyles.caption(
+            color: AppColors.onPrimary.withValues(alpha: 0.72),
+          ),
+        ),
+        const SizedBox(height: AppDimensions.space16),
+        _TotalsRow(summary: summary),
+      ],
     );
   }
 }
@@ -81,9 +148,10 @@ class _Ring extends StatelessWidget {
 }
 
 class _PeriodLabel extends StatelessWidget {
-  const _PeriodLabel({required this.label});
+  const _PeriodLabel({required this.label, this.trailing});
 
   final String label;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +181,37 @@ class _PeriodLabel extends StatelessWidget {
             ),
           ),
         ),
+        ?trailing,
       ],
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.onPrimary.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.space10,
+          vertical: AppDimensions.space4,
+        ),
+        child: Text(
+          label,
+          style: AppTextStyles.caption(
+            color: AppColors.onPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -128,9 +226,11 @@ class _AmountRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          amount,
-          style: AppTextStyles.displayLarge(color: AppColors.onPrimary),
+        Flexible(
+          child: Text(
+            amount,
+            style: AppTextStyles.displayLarge(color: AppColors.onPrimary),
+          ),
         ),
         const SizedBox(width: AppDimensions.space8),
         Padding(
@@ -148,6 +248,44 @@ class _AmountRow extends StatelessWidget {
   }
 }
 
+class _BreakdownTile extends StatelessWidget {
+  const _BreakdownTile({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.onPrimary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppDimensions.space12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: AppTextStyles.caption(
+                color: AppColors.onPrimary.withValues(alpha: 0.72),
+              ),
+            ),
+            const SizedBox(height: AppDimensions.space4),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.titleSmall(color: AppColors.onPrimary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _TotalsRow extends StatelessWidget {
   const _TotalsRow({required this.summary});
 
@@ -159,7 +297,7 @@ class _TotalsRow extends StatelessWidget {
       children: [
         Expanded(
           child: _Stat(
-            label: EarningsStrings.totalEarned,
+            label: summary.lifetimeLabel,
             value: summary.totalEarned,
           ),
         ),

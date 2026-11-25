@@ -3,10 +3,10 @@
  * Adversarial QA & Bug Bounty Penetration Test Suite
  * Domain: In-Transit Trip Expense Audit & Receipt Approval/Rejection Desk (ADM-023 / US-055)
  * Endpoints:
- *   - GET /api/v1/admin/expenses
- *   - GET /api/v1/admin/expenses/:id
- *   - POST /api/v1/admin/expenses/:id/review
- *   - PATCH /api/v1/admin/expenses/:id/review (alias)
+ *   - GET /api/v1/staff/expenses
+ *   - GET /api/v1/staff/expenses/:id
+ *   - POST /api/v1/staff/expenses/:id/review
+ *   - PATCH /api/v1/staff/expenses/:id/review (alias)
  * File: tests/integration/admin-expenses.adversarial.test.ts
  *
  * Exhaustive attack vector testing covering 4 penetration test suites:
@@ -37,15 +37,12 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
   const defaultAdminId = 'a1111111-1111-4111-a111-111111111111';
   const dispatcherAdminId = 'a2222222-2222-4222-a222-222222222222';
-  const financeAdminId = 'a3333333-3333-4333-a333-333333333333';
-  const customAdminId = 'a4444444-4444-4444-a444-444444444444';
   const driverId = 'd1111111-1111-4111-a111-111111111111';
   const tripId = 't1111111-1111-4111-a111-111111111111';
   const validExpenseId = 'e1111111-1111-4111-a111-111111111111';
   const alreadyApprovedExpenseId = 'e2222222-2222-4222-a222-222222222222';
   const alreadyRejectedExpenseId = 'e3333333-3333-4333-a333-333333333333';
   const nonExistentExpenseId = '00000000-0000-4000-a000-000000000404';
-  const poisonedExpenseId = 'e9999999-9999-4999-a999-999999999999';
 
   const generateToken = (
     payloadOverrides: Record<string, unknown> = {},
@@ -159,7 +156,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const id of malformedIds) {
         const res = await request(app)
-          .get(`/api/v1/admin/expenses/${id}`)
+          .get(`/api/v1/staff/expenses/${id}`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(400);
@@ -175,7 +172,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const id of malformedIds) {
         const resPost = await request(app)
-          .post(`/api/v1/admin/expenses/${id}/review`)
+          .post(`/api/v1/staff/expenses/${id}/review`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({ decision: 'APPROVED' });
 
@@ -183,7 +180,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
         expect(resPost.body.error.code).toBe('VALIDATION_ERROR');
 
         const resPatch = await request(app)
-          .patch(`/api/v1/admin/expenses/${id}/review`)
+          .patch(`/api/v1/staff/expenses/${id}/review`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({ decision: 'APPROVED' });
 
@@ -194,7 +191,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
     it('rejects URL-encoded whitespace route param with 400 VALIDATION_ERROR', async () => {
       const res = await request(app)
-        .get(`/api/v1/admin/expenses/%20%20%20`)
+        .get(`/api/v1/staff/expenses/%20%20%20`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(400);
@@ -212,7 +209,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const query of malformedFilters) {
         const res = await request(app)
-          .get(`/api/v1/admin/expenses${query}`)
+          .get(`/api/v1/staff/expenses${query}`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(400);
@@ -226,7 +223,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const status of invalidStatuses) {
         const res = await request(app)
-          .get(`/api/v1/admin/expenses?status=${status}`)
+          .get(`/api/v1/staff/expenses?status=${status}`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(400);
@@ -240,7 +237,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const type of invalidTypes) {
         const res = await request(app)
-          .get(`/api/v1/admin/expenses?type=${type}`)
+          .get(`/api/v1/staff/expenses?type=${type}`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(400);
@@ -264,7 +261,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const query of invalidPaginationQueries) {
         const res = await request(app)
-          .get(`/api/v1/admin/expenses${query}`)
+          .get(`/api/v1/staff/expenses${query}`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(400);
@@ -285,7 +282,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const query of invalidSortingQueries) {
         const res = await request(app)
-          .get(`/api/v1/admin/expenses${query}`)
+          .get(`/api/v1/staff/expenses${query}`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(400);
@@ -305,7 +302,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const query of unknownQueries) {
         const res = await request(app)
-          .get(`/api/v1/admin/expenses${query}`)
+          .get(`/api/v1/staff/expenses${query}`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(400);
@@ -329,7 +326,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const payload of massAssignmentPayloads) {
         const res = await request(app)
-          .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+          .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send(payload);
 
@@ -346,7 +343,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
       }).replace('"extraPollute":"polluted"', '"__proto__":{"polluted":true}');
 
       const resProto = await request(app)
-        .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+        .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawProtoPayload);
@@ -362,7 +359,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
       }).replace('"extraPollute":"polluted"', '"constructor":{"prototype":{"polluted":true}}');
 
       const resConstructor = await request(app)
-        .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+        .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Content-Type', 'application/json')
         .send(rawConstructorPayload);
@@ -385,7 +382,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
         const results = await Promise.all(
           botPayloads.map((payload) =>
             request(app)
-              .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+              .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
               .set('Authorization', `Bearer ${adminToken}`)
               .send(payload)
           )
@@ -407,7 +404,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
     it('cleans empty honeypot fields from legitimate requests without tarpit delay and proceeds to 200 OK', async () => {
       const start = Date.now();
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+        .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'APPROVED',
@@ -430,10 +427,10 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
   describe('Suite 2: Authentication, Authorization & RBAC Attack Vectors', () => {
     it('rejects unauthenticated requests missing Authorization header with 401 UNAUTHORIZED across all endpoints', async () => {
       const endpoints = [
-        { method: 'get', path: '/api/v1/admin/expenses' },
-        { method: 'get', path: `/api/v1/admin/expenses/${validExpenseId}` },
-        { method: 'post', path: `/api/v1/admin/expenses/${validExpenseId}/review`, body: { decision: 'APPROVED' } },
-        { method: 'patch', path: `/api/v1/admin/expenses/${validExpenseId}/review`, body: { decision: 'APPROVED' } },
+        { method: 'get', path: '/api/v1/staff/expenses' },
+        { method: 'get', path: `/api/v1/staff/expenses/${validExpenseId}` },
+        { method: 'post', path: `/api/v1/staff/expenses/${validExpenseId}/review`, body: { decision: 'APPROVED' } },
+        { method: 'patch', path: `/api/v1/staff/expenses/${validExpenseId}/review`, body: { decision: 'APPROVED' } },
       ];
 
       for (const ep of endpoints) {
@@ -461,7 +458,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const header of malformedHeaders) {
         const res = await request(app)
-          .get('/api/v1/admin/expenses')
+          .get('/api/v1/staff/expenses')
           .set('Authorization', header);
 
         expect(res.status).toBe(401);
@@ -473,7 +470,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
     it('rejects expired JWTs with 401 UNAUTHORIZED', async () => {
       const expiredToken = generateToken({}, { expiresIn: '-1s' });
       const res = await request(app)
-        .get('/api/v1/admin/expenses')
+        .get('/api/v1/staff/expenses')
         .set('Authorization', `Bearer ${expiredToken}`);
 
       expect(res.status).toBe(401);
@@ -484,7 +481,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
     it('rejects forged JWTs signed with malicious secret with 401 UNAUTHORIZED', async () => {
       const forgedToken = generateToken({}, { expiresIn: '15m' }, 'attacker-forged-secret-key-999');
       const res = await request(app)
-        .get('/api/v1/admin/expenses')
+        .get('/api/v1/staff/expenses')
         .set('Authorization', `Bearer ${forgedToken}`);
 
       expect(res.status).toBe(401);
@@ -497,7 +494,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
       const tamperedJwt = validJwt.substring(0, validJwt.length - 6) + 'tamper';
 
       const res = await request(app)
-        .get('/api/v1/admin/expenses')
+        .get('/api/v1/staff/expenses')
         .set('Authorization', `Bearer ${tamperedJwt}`);
 
       expect(res.status).toBe(401);
@@ -521,7 +518,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
         // List endpoint
         const resList = await request(app)
-          .get('/api/v1/admin/expenses')
+          .get('/api/v1/staff/expenses')
           .set('Authorization', `Bearer ${token}`);
 
         expect(resList.status).toBe(403);
@@ -531,7 +528,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
         // Review endpoint
         const resReview = await request(app)
-          .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+          .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
           .set('Authorization', `Bearer ${token}`)
           .send({ decision: 'APPROVED' });
 
@@ -545,7 +542,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
       // 1. SUPER_ADMIN
       const superToken = generateToken({ sub: defaultAdminId, role: 'SUPER_ADMIN', isSuperAdmin: true });
       const resSuper = await request(app)
-        .get('/api/v1/admin/expenses')
+        .get('/api/v1/staff/expenses')
         .set('Authorization', `Bearer ${superToken}`);
       expect(resSuper.status).toBe(200);
       expect(resSuper.body.success).toBe(true);
@@ -553,7 +550,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
       // 2. ADMIN
       const adminToken = generateToken({ sub: dispatcherAdminId, role: 'ADMIN', isSuperAdmin: false });
       const resAdmin = await request(app)
-        .get('/api/v1/admin/expenses')
+        .get('/api/v1/staff/expenses')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(resAdmin.status).toBe(200);
       expect(resAdmin.body.success).toBe(true);
@@ -567,7 +564,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
     it('enforces Invariant 1: Expense existence guard returning 404 NOT_FOUND on non-existent ID', async () => {
       // GET non-existent
       const resGet = await request(app)
-        .get(`/api/v1/admin/expenses/${nonExistentExpenseId}`)
+        .get(`/api/v1/staff/expenses/${nonExistentExpenseId}`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(resGet.status).toBe(404);
@@ -576,7 +573,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       // POST review non-existent
       const resPost = await request(app)
-        .post(`/api/v1/admin/expenses/${nonExistentExpenseId}/review`)
+        .post(`/api/v1/staff/expenses/${nonExistentExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ decision: 'APPROVED' });
 
@@ -586,7 +583,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       // PATCH review non-existent
       const resPatch = await request(app)
-        .patch(`/api/v1/admin/expenses/${nonExistentExpenseId}/review`)
+        .patch(`/api/v1/staff/expenses/${nonExistentExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ decision: 'APPROVED' });
 
@@ -597,7 +594,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
     it('enforces Invariant 2: Review immutability (terminal FSM) returning 409 CONFLICT when reviewing already APPROVED expense', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${alreadyApprovedExpenseId}/review`)
+        .post(`/api/v1/staff/expenses/${alreadyApprovedExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'REJECTED',
@@ -617,7 +614,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
     it('enforces Invariant 2: Review immutability (terminal FSM) returning 409 CONFLICT when reviewing already REJECTED expense', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${alreadyRejectedExpenseId}/review`)
+        .post(`/api/v1/staff/expenses/${alreadyRejectedExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'APPROVED',
@@ -641,7 +638,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const approvedAmount of exceedingAmounts) {
         const res = await request(app)
-          .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+          .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             decision: 'APPROVED',
@@ -660,7 +657,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const approvedAmount of nonPositiveAmounts) {
         const res = await request(app)
-          .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+          .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             decision: 'APPROVED',
@@ -676,7 +673,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
     it('enforces Invariant 3: rejects approved decision accompanied by rejectionReason with 400 VALIDATION_ERROR', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+        .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'APPROVED',
@@ -698,7 +695,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
     it('enforces Invariant 3: successfully approves with omitted approvedAmount defaulting to full claimed amount', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+        .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'APPROVED',
@@ -724,7 +721,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${partialExpenseId}/review`)
+        .post(`/api/v1/staff/expenses/${partialExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'APPROVED',
@@ -749,7 +746,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const payload of emptyReasons) {
         const res = await request(app)
-          .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+          .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             decision: 'REJECTED',
@@ -773,7 +770,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       for (const rejectionReason of invalidLengthReasons) {
         const res = await request(app)
-          .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+          .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
             decision: 'REJECTED',
@@ -788,7 +785,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
     it('enforces Invariant 4: rejects rejection decision containing approvedAmount with 400 VALIDATION_ERROR', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+        .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'REJECTED',
@@ -819,7 +816,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${freshRejectId}/review`)
+        .post(`/api/v1/staff/expenses/${freshRejectId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'REJECTED',
@@ -849,7 +846,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
       const beforeTime = new Date(Date.now() - 1000);
 
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${testExpenseId}/review`)
+        .post(`/api/v1/staff/expenses/${testExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'APPROVED',
@@ -879,7 +876,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       // Approve with float 33.33
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${testPrecisionId}/review`)
+        .post(`/api/v1/staff/expenses/${testPrecisionId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'APPROVED',
@@ -892,7 +889,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       // Verify listing formats amounts to 2 decimals
       const resList = await request(app)
-        .get(`/api/v1/admin/expenses?status=APPROVED`)
+        .get(`/api/v1/staff/expenses?status=APPROVED`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(resList.status).toBe(200);
@@ -942,21 +939,21 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       // 1. Audit GET /expenses/:id
       const resGet = await request(app)
-        .get(`/api/v1/admin/expenses/${validExpenseId}`)
+        .get(`/api/v1/staff/expenses/${validExpenseId}`)
         .set('Authorization', `Bearer ${adminToken}`);
       expect(resGet.status).toBe(200);
       assertNoCredentialLeaks(resGet.body);
 
       // 2. Audit GET /expenses
       const resList = await request(app)
-        .get('/api/v1/admin/expenses')
+        .get('/api/v1/staff/expenses')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(resList.status).toBe(200);
       assertNoCredentialLeaks(resList.body);
 
       // 3. Audit POST review response
       const resReview = await request(app)
-        .post(`/api/v1/admin/expenses/${validExpenseId}/review`)
+        .post(`/api/v1/staff/expenses/${validExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ decision: 'APPROVED' });
       expect(resReview.status).toBe(200);
@@ -978,11 +975,11 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
   describe('Suite 4: HTTP Method Invariants, Malicious Strings & Route Aliases', () => {
     it('strictly disallows DELETE and PUT on /:id and /:id/review returning 404 or 405 without mutating state', async () => {
       const disallowedCalls = [
-        { method: 'delete', path: `/api/v1/admin/expenses/${validExpenseId}` },
-        { method: 'put', path: `/api/v1/admin/expenses/${validExpenseId}` },
-        { method: 'delete', path: `/api/v1/admin/expenses/${validExpenseId}/review` },
-        { method: 'put', path: `/api/v1/admin/expenses/${validExpenseId}/review` },
-        { method: 'post', path: '/api/v1/admin/expenses' }, // Collection is GET only
+        { method: 'delete', path: `/api/v1/staff/expenses/${validExpenseId}` },
+        { method: 'put', path: `/api/v1/staff/expenses/${validExpenseId}` },
+        { method: 'delete', path: `/api/v1/staff/expenses/${validExpenseId}/review` },
+        { method: 'put', path: `/api/v1/staff/expenses/${validExpenseId}/review` },
+        { method: 'post', path: '/api/v1/staff/expenses' }, // Collection is GET only
       ];
 
       for (const call of disallowedCalls) {
@@ -1014,7 +1011,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${freshSqliId}/review`)
+        .post(`/api/v1/staff/expenses/${freshSqliId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'REJECTED',
@@ -1046,7 +1043,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
       );
 
       const res = await request(app)
-        .post(`/api/v1/admin/expenses/${freshXssId}/review`)
+        .post(`/api/v1/staff/expenses/${freshXssId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'REJECTED',
@@ -1082,7 +1079,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       // Approval with Malayalam + Emoji
       const resApprove = await request(app)
-        .post(`/api/v1/admin/expenses/${unicodeApprovalId}/review`)
+        .post(`/api/v1/staff/expenses/${unicodeApprovalId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'APPROVED',
@@ -1094,7 +1091,7 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       // Rejection with Hindi + Emoji
       const resReject = await request(app)
-        .post(`/api/v1/admin/expenses/${unicodeRejectionId}/review`)
+        .post(`/api/v1/staff/expenses/${unicodeRejectionId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           decision: 'REJECTED',
@@ -1132,13 +1129,13 @@ describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk 
 
       // 1. Review via POST
       const resPost = await request(app)
-        .post(`/api/v1/admin/expenses/${postExpenseId}/review`)
+        .post(`/api/v1/staff/expenses/${postExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send(reviewPayload);
 
       // 2. Review via PATCH
       const resPatch = await request(app)
-        .patch(`/api/v1/admin/expenses/${patchExpenseId}/review`)
+        .patch(`/api/v1/staff/expenses/${patchExpenseId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send(reviewPayload);
 

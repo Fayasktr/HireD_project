@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { IDriverWalletService } from '../services/driver-wallet.service.js';
+import { WalletTransactionsResult } from '../types/driver-wallet.types.js';
 import { parseWalletDateRange } from '../validations/driver-wallet.validation.js';
 
 export class DriverWalletController {
@@ -27,14 +28,14 @@ export class DriverWalletController {
     this.sendTransactions(res, result);
   }
 
-  private sendTransactions(res: Response, result: Awaited<ReturnType<IDriverWalletService['getTransactions']>>): void {
+  private sendTransactions(res: Response, result: WalletTransactionsResult): void {
     res.status(200).json({
       success: true,
       message: 'Wallet transactions loaded',
       totalEarned: result.totalEarned,
       monthEarnings: result.monthEarnings,
       lastCreditedAt: result.lastCreditedAt,
-      data: { transactions: result.transactions },
+      data: result,
     });
   }
 }

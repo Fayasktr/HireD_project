@@ -57,14 +57,14 @@ describe('Admin Authentication Lifecycle & Route Modernization Suite', () => {
     dateNowSpy?.mockRestore?.()
   })
 
-  it('1. verifies all four endpoints resolve strictly to /api/v1/admin/auth/...', () => {
-    expect(AUTH_ENDPOINTS.LOGIN).toBe('/api/v1/admin/auth/login')
-    expect(AUTH_ENDPOINTS.REFRESH).toBe('/api/v1/admin/auth/refresh')
-    expect(AUTH_ENDPOINTS.LOGOUT).toBe('/api/v1/admin/auth/logout')
-    expect(AUTH_ENDPOINTS.ME).toBe('/api/v1/admin/auth/me')
+  it('1. verifies all four endpoints resolve strictly to /api/v1/staff/auth/...', () => {
+    expect(AUTH_ENDPOINTS.LOGIN).toBe('/api/v1/staff/auth/login')
+    expect(AUTH_ENDPOINTS.REFRESH).toBe('/api/v1/staff/auth/refresh')
+    expect(AUTH_ENDPOINTS.LOGOUT).toBe('/api/v1/staff/auth/logout')
+    expect(AUTH_ENDPOINTS.ME).toBe('/api/v1/staff/auth/me')
   })
 
-  it('2. sends login request to POST /api/v1/admin/auth/login and persists state and localStorage', async () => {
+  it('2. sends login request to POST /api/v1/staff/auth/login and persists state and localStorage', async () => {
     const user = userEvent.setup()
     useAuthStore.getState().setStatus('unauthenticated')
 
@@ -107,7 +107,7 @@ describe('Admin Authentication Lifecycle & Route Modernization Suite', () => {
     })
 
     const parsedUrl = new URL(capturedUrl)
-    expect(parsedUrl.pathname).toBe('/api/v1/admin/auth/login')
+    expect(parsedUrl.pathname).toBe('/api/v1/staff/auth/login')
     expect(oldRouteCalled).toBe(false)
 
     // Store state
@@ -140,7 +140,7 @@ describe('Admin Authentication Lifecycle & Route Modernization Suite', () => {
     )
   })
 
-  it('4. sends refresh request to POST /api/v1/admin/auth/refresh without Authorization header', async () => {
+  it('4. sends refresh request to POST /api/v1/staff/auth/refresh without Authorization header', async () => {
     let capturedUrl = ''
     let capturedAuthHeader: string | null = null
 
@@ -168,11 +168,11 @@ describe('Admin Authentication Lifecycle & Route Modernization Suite', () => {
     expect(session.accessToken).toBe('refreshed_access_token_456')
 
     const parsedUrl = new URL(capturedUrl)
-    expect(parsedUrl.pathname).toBe('/api/v1/admin/auth/refresh')
+    expect(parsedUrl.pathname).toBe('/api/v1/staff/auth/refresh')
     expect(capturedAuthHeader).toBeNull() // Cookies used for refresh; Authorization header stripped
   })
 
-  it('5. sends logout request to POST /api/v1/admin/auth/logout and clears in-memory and persisted state', async () => {
+  it('5. sends logout request to POST /api/v1/staff/auth/logout and clears in-memory and persisted state', async () => {
     const user = userEvent.setup()
     useAuthStore.getState().setSession({
       accessToken: 'valid_access_token',
@@ -202,13 +202,13 @@ describe('Admin Authentication Lifecycle & Route Modernization Suite', () => {
     })
 
     const parsed = new URL(logoutUrl)
-    expect(parsed.pathname).toBe('/api/v1/admin/auth/logout')
+    expect(parsed.pathname).toBe('/api/v1/staff/auth/logout')
     expect(useAuthStore.getState().status).toBe('unauthenticated')
     expect(useAuthStore.getState().accessToken).toBeNull()
     expect(typeof window !== 'undefined' ? window.localStorage?.getItem('hired_admin_user') : null).toBeNull()
   })
 
-  it('6. sends getMe request to GET /api/v1/admin/auth/me with Authorization header', async () => {
+  it('6. sends getMe request to GET /api/v1/staff/auth/me with Authorization header', async () => {
     useAuthStore.getState().setSession({
       accessToken: 'token_for_me_query',
       expiresIn: 900,
@@ -239,7 +239,7 @@ describe('Admin Authentication Lifecycle & Route Modernization Suite', () => {
 
     const admin = await authApi.getMe()
     const parsed = new URL(capturedUrl)
-    expect(parsed.pathname).toBe('/api/v1/admin/auth/me')
+    expect(parsed.pathname).toBe('/api/v1/staff/auth/me')
     expect(capturedAuth).toBe('Bearer token_for_me_query')
     expect(admin.name).toBe('Updated Admin Name')
     expect(admin.isSuperAdmin).toBe(true)
@@ -298,7 +298,14 @@ describe('Admin Authentication Lifecycle & Route Modernization Suite', () => {
           data: {
             accessToken: 'renewed_token_777',
             expiresIn: 900,
-            user: { id: 'adm_001', email: 'admin@hired.com', name: 'Admin', isSuperAdmin: false },
+            user: {
+              id: 'adm_001',
+              email: 'admin@hired.com',
+              name: 'Admin',
+              role: 'SUPER_ADMIN',
+              regionIds: ['reg-1'],
+              canViewPrices: true,
+            },
           },
         })
       })
@@ -308,5 +315,8 @@ describe('Admin Authentication Lifecycle & Route Modernization Suite', () => {
     expect(res.data.secret).toBe('accessible')
     expect(attempts).toBe(2)
     expect(useAuthStore.getState().accessToken).toBe('renewed_token_777')
+    expect(useAuthStore.getState().admin?.isSuperAdmin).toBe(true)
+    expect(useAuthStore.getState().admin?.regionIds).toEqual(['reg-1'])
+    expect(useAuthStore.getState().admin?.canViewPrices).toBe(true)
   })
 })

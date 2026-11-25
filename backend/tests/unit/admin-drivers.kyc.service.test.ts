@@ -81,7 +81,7 @@ describe('AdminDriversService - KYC Inspection & Review Desk (ADM-008)', () => {
   });
 
   // ============================================================================
-  // Suite 1: GET /api/v1/admin/drivers/:id/documents (getDriverDocuments)
+  // Suite 1: GET /api/v1/staff/drivers/:id/documents (getDriverDocuments)
   // ============================================================================
   describe('getDriverDocuments(driverId)', () => {
     it('Invariant 1: should throw NotFoundError if driver does not exist', async () => {
@@ -229,7 +229,7 @@ describe('AdminDriversService - KYC Inspection & Review Desk (ADM-008)', () => {
   });
 
   // ============================================================================
-  // Suite 2: PATCH /api/v1/admin/drivers/:id/documents/:docType (reviewDriverDocument)
+  // Suite 2: PATCH /api/v1/staff/drivers/:id/documents/:docType (reviewDriverDocument)
   // ============================================================================
   describe('reviewDriverDocument(driverId, docType, dto)', () => {
     it('Invariant 1: should throw NotFoundError if driver does not exist', async () => {

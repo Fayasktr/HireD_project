@@ -2,21 +2,31 @@ import React, { useState, useMemo } from 'react'
 import { Search, Calendar, X, SlidersHorizontal } from 'lucide-react'
 import { Input } from '@/Components/Ui/Input'
 import { Button } from '@/Components/Ui/Button'
+import { RegionFilterDropdown } from '@/Components/Ui/RegionFilterDropdown'
 import { DriversMetricsCards } from '../Components/DriversMetricsCards'
 import { DriversTable } from '../Components/DriversTable'
+import { DailyAvailabilityTable } from '../Components/DailyAvailabilityTable'
 import { DriverDetailDrawer } from '../Components/DriverDetailDrawer'
 import { DriverDirectoryFilterDrawer } from '../Components/DriverDirectoryFilterDrawer'
 import { STATUS_OPTIONS, VEHICLE_OPTIONS } from '../Constants/FilterOptions'
 import { useDrivers } from '../Hooks/UseDriverQueries'
 import { useDebounce } from '@/Hooks/UseDebounce'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import type { Driver, DriverDirectorySummary } from '../Types'
 
 export const DriverDirectoryPage: React.FC = () => {
+  const { role, isSuperAdmin } = usePermission()
+  const isHR = !isSuperAdmin && role === 'HR'
+  const showAvailabilityTab = !isHR
+
   const [search, setSearch] = useState<string>('')
   const debouncedSearch = useDebounce(search.trim(), 300)
+  const [mainTab, setMainTab] = useState<'FLEET' | 'AVAILABILITY'>('FLEET')
+  const currentTab = isHR ? 'FLEET' : mainTab
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
   const [vehicleFilter, setVehicleFilter] = useState<string>('ALL')
   const [availabilityDate, setAvailabilityDate] = useState<string>('')
+  const [selectedRegionIds, setSelectedRegionIds] = useState<string[]>([])
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false)
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false)
@@ -26,6 +36,7 @@ export const DriverDirectoryPage: React.FC = () => {
     status: statusFilter !== 'ALL' ? statusFilter : undefined,
     vehicleType: vehicleFilter !== 'ALL' ? vehicleFilter : undefined,
     availableDate: availabilityDate || undefined,
+    regions: isSuperAdmin && selectedRegionIds.length > 0 ? selectedRegionIds.join(',') : undefined,
   })
 
   const drivers = useMemo(() => data?.items || [], [data?.items])
@@ -82,8 +93,38 @@ export const DriverDirectoryPage: React.FC = () => {
       {/* KPI Metrics */}
       <DriversMetricsCards summary={summary} />
 
-      {/* Search Bar & Filter Drawer Trigger */}
-      <div className="space-y-3">
+      {/* Top Main Navigation Tabs */}
+      <div className="flex items-center gap-2 border-b border-border pb-1">
+        <button
+          type="button"
+          onClick={() => setMainTab('FLEET')}
+          className={`px-4 py-2 text-xs font-bold transition-all border-b-2 cursor-pointer ${
+            currentTab === 'FLEET'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-text-muted hover:text-text'
+          }`}
+        >
+          Fleet Directory
+        </button>
+        {showAvailabilityTab && (
+          <button
+            type="button"
+            onClick={() => setMainTab('AVAILABILITY')}
+            className={`px-4 py-2 text-xs font-bold transition-all border-b-2 cursor-pointer flex items-center gap-1.5 ${
+              currentTab === 'AVAILABILITY'
+                ? 'border-primary text-primary'
+                : 'border-transparent text-text-muted hover:text-text'
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Daily Availability & Leave Requests</span>
+          </button>
+        )}
+      </div>
+
+      {currentTab === 'FLEET' ? (
+        /* Search Bar & Filter Drawer Trigger */
+        <div className="space-y-3">
         <div className="flex items-center justify-between gap-2 sm:gap-2.5 bg-surface p-2.5 sm:p-3 rounded-2xl border border-border shadow-2xs">
           {/* Search Box on the Left */}
           <div className="relative flex-1 min-w-0">
@@ -108,8 +149,14 @@ export const DriverDirectoryPage: React.FC = () => {
             />
           </div>
 
-          {/* Filter Trigger Button on the Right */}
-          <div className="flex items-center shrink-0">
+          {/* Region Filter & Filter Drawer Trigger */}
+          <div className="flex items-center gap-2 shrink-0">
+            <RegionFilterDropdown
+              selectedRegionIds={selectedRegionIds}
+              onChange={setSelectedRegionIds}
+              label="Filter by region"
+              ariaLabel="Filter by region"
+            />
             <Button
               variant="outline"
               size="sm"
@@ -217,15 +264,23 @@ export const DriverDirectoryPage: React.FC = () => {
           </div>
         )}
 
-        {/* Fleet Cards Table */}
-        <DriversTable
-          drivers={drivers}
-          isLoading={isLoading}
-          onSelectDriver={handleSelectDriver}
-          selectedDate={availabilityDate}
-          onClearDate={() => setAvailabilityDate('')}
+          {/* Fleet Cards Table */}
+          <DriversTable
+            drivers={drivers}
+            isLoading={isLoading}
+            onSelectDriver={handleSelectDriver}
+            selectedDate={availabilityDate}
+            onClearDate={() => setAvailabilityDate('')}
+          />
+        </div>
+      ) : (
+        <DailyAvailabilityTable
+          onSelectDriverId={(driverId) => {
+            const found = drivers.find((d) => d.id === driverId)
+            if (found) handleSelectDriver(found)
+          }}
         />
-      </div>
+      )}
 
       {/* Driver Directory Filter Drawer */}
       <DriverDirectoryFilterDrawer

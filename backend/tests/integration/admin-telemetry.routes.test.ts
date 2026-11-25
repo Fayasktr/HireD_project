@@ -77,7 +77,6 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
       concernReason: null,
       concernDescription: null,
       concernRaisedAt: null,
-      pendingStartSelfiePath: 'selfies/start.jpg',
       startSelfiePath: 'selfies/start.jpg',
       dropOtp: '7412',
       startLatitude: 9.9400,
@@ -129,7 +128,7 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
 
   describe('Authentication & RBAC Invariants', () => {
     it('rejects unauthenticated requests with 401 Unauthorized', async () => {
-      const res = await request(app).get('/api/v1/admin/trips/live');
+      const res = await request(app).get('/api/v1/staff/trips/live');
 
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
@@ -139,7 +138,7 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
 
     it('rejects malformed Bearer tokens with 401 Unauthorized', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', 'Bearer invalid-token-string');
 
       expect(res.status).toBe(401);
@@ -151,7 +150,7 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
     it('rejects non-admin role tokens (e.g. DRIVER) with 403 Forbidden', async () => {
       const driverToken = generateDriverToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', `Bearer ${driverToken}`);
 
       expect(res.status).toBe(403);
@@ -163,7 +162,7 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
     it('permits authorized ADMIN tokens', async () => {
       const adminToken = generateAdminToken('ADMIN', false);
       const res = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -172,14 +171,14 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
     });
   });
 
-  describe('GET /api/v1/admin/trips/live - Validation & Responses', () => {
+  describe('GET /api/v1/staff/trips/live - Validation & Responses', () => {
     it('returns 200 with standard JSON envelope, summary counters, and live trips list', async () => {
       const sample = createSampleRecord();
       repository.addTrip(sample);
 
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live')
+        .get('/api/v1/staff/trips/live')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -217,7 +216,7 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
     it('rejects invalid query parameters with 400 VALIDATION_ERROR due to .strict()', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?unexpectedField=maliciousPayload')
+        .get('/api/v1/staff/trips/live?unexpectedField=maliciousPayload')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(400);
@@ -228,7 +227,7 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
     it('rejects invalid status filter with 400 VALIDATION_ERROR', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?status=COMPLETED')
+        .get('/api/v1/staff/trips/live?status=COMPLETED')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(400);
@@ -239,7 +238,7 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
     it('rejects invalid UUID for companyId filter with 400 VALIDATION_ERROR', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?companyId=not-a-uuid')
+        .get('/api/v1/staff/trips/live?companyId=not-a-uuid')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(400);
@@ -255,21 +254,21 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
       const adminToken = generateAdminToken();
 
       const ongoingRes = await request(app)
-        .get('/api/v1/admin/trips/live?status=ONGOING')
+        .get('/api/v1/staff/trips/live?status=ONGOING')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(ongoingRes.status).toBe(200);
       expect(ongoingRes.body.data.trips).toHaveLength(1);
       expect(ongoingRes.body.data.trips[0].status).toBe('ONGOING');
 
       const assignedRes = await request(app)
-        .get('/api/v1/admin/trips/live?status=ASSIGNED')
+        .get('/api/v1/staff/trips/live?status=ASSIGNED')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(assignedRes.status).toBe(200);
       expect(assignedRes.body.data.trips).toHaveLength(1);
       expect(assignedRes.body.data.trips[0].status).toBe('ASSIGNED');
 
       const allActiveRes = await request(app)
-        .get('/api/v1/admin/trips/live?status=ALL_ACTIVE')
+        .get('/api/v1/staff/trips/live?status=ALL_ACTIVE')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(allActiveRes.status).toBe(200);
       expect(allActiveRes.body.data.trips).toHaveLength(2);
@@ -294,7 +293,7 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
 
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live?search=Arun')
+        .get('/api/v1/staff/trips/live?search=Arun')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -303,14 +302,14 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
     });
   });
 
-  describe('GET /api/v1/admin/trips/live/:id - Single Trip Inspection', () => {
+  describe('GET /api/v1/staff/trips/live/:id - Single Trip Inspection', () => {
     it('returns 200 with complete live trip telemetry details', async () => {
       const sample = createSampleRecord({ id: 'a5555555-5555-5555-5555-555555555555' });
       repository.addTrip(sample);
 
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .get(`/api/v1/admin/trips/live/${sample.id}`)
+        .get(`/api/v1/staff/trips/live/${sample.id}`)
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -323,7 +322,7 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
     it('returns 404 NOT_FOUND when trip does not exist', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live/a0000000-0000-0000-0000-000000000404')
+        .get('/api/v1/staff/trips/live/a0000000-0000-0000-0000-000000000404')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(404);
@@ -334,7 +333,7 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
     it('returns 400 VALIDATION_ERROR when ID is not a valid UUID', async () => {
       const adminToken = generateAdminToken();
       const res = await request(app)
-        .get('/api/v1/admin/trips/live/invalid-uuid-format')
+        .get('/api/v1/staff/trips/live/invalid-uuid-format')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(400);

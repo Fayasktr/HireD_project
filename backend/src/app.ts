@@ -19,6 +19,7 @@ import { createDriverOnboardingModule } from './modules/driver-onboarding/index.
 import { createAdminCompanyManagementModule, AdminCompanyManagementModule } from './modules/admin-company-management/index.js';
 import { createCompanyAuthModule, CompanyAuthModule } from './modules/company-auth/index.js';
 import { createDriverAvailabilityModule } from './modules/driver-availability/index.js';
+import { createLeaveRequestsModule, LeaveRequestsModule } from './modules/leave-requests/index.js';
 import { createDriverOnlineStatusModule } from './modules/driver-online-status/index.js';
 import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
@@ -35,7 +36,12 @@ import { createAdminDriversModule, AdminDriversModule } from './modules/admin-dr
 import { createAdminExpensesModule, AdminExpensesModule } from './modules/admin-expenses/index.js';
 import { createAdminRecoveryModule, AdminRecoveryModule } from './modules/admin-recovery/index.js';
 import { createSuperAdminManagementModule, SuperAdminManagementModule } from './modules/super-admin-management/index.js';
+import { createRegionsModule, RegionsModule } from './modules/regions/index.js';
 import { createNotificationModule, NotificationModule } from './modules/notifications/index.js';
+import { createApprovalsModule } from './modules/admin-approvals/index.js';
+import { createPriceChartsModule } from './modules/admin-price-charts/index.js';
+import { createTripOdometerModule } from './modules/trip-odometer/index.js';
+import { createB2CTripsModule } from './modules/b2c-trips/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -52,7 +58,9 @@ export interface AppCustomModules {
   customAdminExpensesModule?: AdminExpensesModule;
   customAdminRecoveryModule?: AdminRecoveryModule;
   customSuperAdminManagementModule?: SuperAdminManagementModule;
+  customRegionsModule?: RegionsModule;
   customNotificationModule?: NotificationModule;
+  customLeaveRequestsModule?: LeaveRequestsModule;
 }
 
 export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
@@ -62,6 +70,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
       : (customAuthModuleOrOptions as AppCustomModules) || {};
 
   const app = express();
+  app.set('trust proxy', 1);
 
   // Basic Security & Parsing Middlewares
   app.use(
@@ -91,7 +100,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   // Request Correlation & Logging
   app.use(requestLoggerMiddleware);
   const ledger = createFinancialLedgerModule();
-  app.use('/api/v1/admin/transactions', ledger.adminRouter);
+  app.use('/api/v1/staff/transactions', ledger.adminRouter);
   app.use('/api/v1/company/transactions', ledger.companyRouter);
   app.use('/api/v1/driver/transactions', ledger.driverRouter);
 
@@ -99,7 +108,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     customModules.customNotificationModule ?? createNotificationModule();
   app.use('/api/v1/driver/notifications', notificationModule.driverRouter);
   app.use('/api/v1/company/notifications', notificationModule.companyRouter);
-  app.use('/api/v1/admin/notifications', notificationModule.adminRouter);
+  app.use('/api/v1/staff/notifications', notificationModule.adminRouter);
   const driverDetailsModule = createDriverDetailsModule();
   const supportContactsModule = createSupportContactsModule();
   const driverOnboardingModule = createDriverOnboardingModule(undefined, {
@@ -108,18 +117,18 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/driver-auth', createDriverAuthModule().router);
   app.use('/api/v1/driver-onboarding', driverOnboardingModule.router);
   app.use(
-    '/api/v1/admin/companies',
+    '/api/v1/staff/companies',
     customModules.customAdminCompanyModule?.router ?? createAdminCompanyManagementModule().router
   );
   const adminOrdersModule =
     customModules.customAdminOrdersModule ?? createAdminOrdersModule();
-  app.use('/api/v1/admin/orders', adminOrdersModule.router);
-  app.use('/api/v1/admin/dashboard', adminOrdersModule.dashboardRouter);
+  app.use('/api/v1/staff/orders', adminOrdersModule.router);
+  app.use('/api/v1/staff/dashboard', adminOrdersModule.dashboardRouter);
 
   const adminDriversModule =
     customModules.customAdminDriversModule ?? createAdminDriversModule();
-  app.use('/api/v1/admin/drivers', adminDriversModule.router);
-  app.use('/api/v1/admin/driver-onboarding', adminDriversModule.onboardingRouter);
+  app.use('/api/v1/staff/drivers', adminDriversModule.router);
+  app.use('/api/v1/staff/driver-onboarding', adminDriversModule.onboardingRouter);
 
   app.use(
     '/api/v1/company/auth',
@@ -148,9 +157,18 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     customModules.customCompanyDashboardModule?.analyticsRouter ?? createCompanyDashboardModule().analyticsRouter
   );
 
-  app.use('/api/v1/driver', createDriverAvailabilityModule().router);
+  const leaveRequestsModule =
+    customModules.customLeaveRequestsModule ??
+    createLeaveRequestsModule(prismaService.client, notificationModule.service);
+  app.use('/api/v1/driver', createDriverAvailabilityModule(prismaService.client, leaveRequestsModule.service).router);
+  app.use('/api/v1/staff/leave-requests', leaveRequestsModule.staffRouter);
   app.use('/api/v1/driver', createDriverOnlineStatusModule().router);
   app.use('/api/v1', supportContactsModule.publicRouter);
+  const tripOdometerModule = createTripOdometerModule(prismaService.client);
+  app.use('/api/v1/driver/trips', tripOdometerModule.driverRouter);
+  app.use('/api/v1/staff/odometer', tripOdometerModule.staffRouter);
+  app.use('/api/v1/admin/odometer', tripOdometerModule.staffRouter);
+
   const driverTripsModule = createDriverTripsModule();
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/drivers/me/trips', driverTripsModule.historyRouter);
@@ -158,34 +176,52 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/driver/wallet', createDriverWalletModule().router);
   app.use('/api/v1/driver', driverDetailsModule.router);
 
-  // Administrative Telemetry and Operations (Mount telemetry first so /live takes precedence over :id)
+  // Staff Operations & Telemetry (Mount tripsRouter first so /pending-reviews and /backdated precede :id)
+  app.use('/api/v1/staff/trips', adminOrdersModule.tripsRouter);
   app.use(
-    '/api/v1/admin/trips',
+    '/api/v1/staff/trips',
     customModules.customAdminTelemetryModule?.router ?? createAdminTelemetryModule().router
   );
-  app.use('/api/v1/admin/trips', adminOrdersModule.tripsRouter);
   app.use(
-    '/api/v1/admin/trips',
+    '/api/v1/staff/trips',
     customModules.customAdminRecoveryModule?.router ?? createAdminRecoveryModule().router
   );
 
   app.use(
-    '/api/v1/admin/statements',
+    '/api/v1/staff/statements',
     customModules.customAdminStatementsModule?.router ?? createAdminStatementsModule().router
   );
   app.use(
-    '/api/v1/admin/reports',
+    '/api/v1/staff/reports',
     customModules.customAdminReportsModule?.router ?? createAdminReportsModule().router
   );
   app.use(
-    '/api/v1/admin/expenses',
+    '/api/v1/staff/expenses',
     customModules.customAdminExpensesModule?.router ?? createAdminExpensesModule().router
   );
   app.use(
-    '/api/v1/admin/admins',
+    '/api/v1/staff/members',
     customModules.customSuperAdminManagementModule?.router ?? createSuperAdminManagementModule().router
   );
-  app.use('/api/v1/admin/support-contact', supportContactsModule.adminRouter);
+  const regionsModule = customModules.customRegionsModule ?? createRegionsModule();
+  app.use('/api/v1/regions', regionsModule.publicRouter);
+  app.use('/api/v1/staff/regions', regionsModule.router);
+  app.use('/api/v1/staff/support-contact', supportContactsModule.adminRouter);
+
+  const approvalsModule = createApprovalsModule(prismaService.client);
+  app.use('/api/v1/staff/approvals', approvalsModule.router);
+  app.use('/api/v1/admin/approvals', approvalsModule.router);
+
+  const priceChartsModule = createPriceChartsModule(prismaService.client, approvalsModule.service);
+  app.use('/api/v1/staff/price-charts', priceChartsModule.staffRouter);
+  app.use('/api/v1/admin/price-charts', priceChartsModule.staffRouter);
+  app.use('/api/v1/staff/trips', priceChartsModule.tripsRouter);
+  app.use('/api/v1/company/price-chart', priceChartsModule.companyRouter);
+
+  const b2cTripsModule = createB2CTripsModule(prismaService.client);
+  app.use('/api/v1/staff/b2c', b2cTripsModule.staffRouter);
+  app.use('/api/v1/admin/b2c', b2cTripsModule.staffRouter);
+  app.use('/api/v1/track', b2cTripsModule.trackingRouter);
 
   // Scaffolding Health Check Endpoint (Verifies Database Liveness)
   app.get('/health', async (_req: Request, res: Response) => {
@@ -206,8 +242,8 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   // Mount Auth Module Routes (EPIC-01: US-001)
   const authModule = customModules.customAuthModule ?? createAuthModule();
   app.use('/api/v1/auth', authModule.router);
-  app.use('/api/v1/admin/auth', authModule.adminRouter);
-  app.use('/api/v1/admin/profile', createAdminProfileRouter(prismaService.client));
+  app.use('/api/v1/staff/auth', authModule.adminRouter);
+  app.use('/api/v1/staff/profile', createAdminProfileRouter(prismaService.client));
 
   // Fallback 404 Handler for Unmounted Routes
   app.use((req: Request, res: Response) => {

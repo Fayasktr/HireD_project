@@ -4,9 +4,9 @@
  * File: tests/integration/admin-drivers.onboarding.routes.test.ts
  *
  * Exhaustive integration testing for the 3 focused onboarding desk endpoints:
- * 1. GET  /api/v1/admin/driver-onboarding          (Queue directory with pagination & KPI summary)
- * 2. GET  /api/v1/admin/driver-onboarding/:id/documents (KYC inspection with presigned URLs & slots)
- * 3. POST /api/v1/admin/driver-onboarding/:id/submit   (Checklist decision submit & auto-activation)
+ * 1. GET  /api/v1/staff/driver-onboarding          (Queue directory with pagination & KPI summary)
+ * 2. GET  /api/v1/staff/driver-onboarding/:id/documents (KYC inspection with presigned URLs & slots)
+ * 3. POST /api/v1/staff/driver-onboarding/:id/submit   (Checklist decision submit & auto-activation)
  * ==============================================================================
  */
 
@@ -41,7 +41,9 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       phone: props.phone || `+9198765${Math.floor(10000 + Math.random() * 90000)}`,
       passwordHash: 'argon2id$v=19$m=65536,t=3,p=4$dummyhash',
       status: props.status || DriverStatus.PENDING_REVIEW,
+      verificationStage: props.verificationStage,
       zone: props.zone ?? 'Ernakulam',
+      regionId: props.regionId ?? null,
       pincode: props.pincode ?? '682001',
       locality: props.locality ?? 'Kakkanad',
       vehicleType: props.vehicleType ?? 'TATA_ACE',
@@ -98,20 +100,36 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
     app = createApp({ customAdminDriversModule: module });
   });
 
-  it('omits vehicle, documents, and fleetStats from onboarding list/detail driver cards', async () => {
+  it('omits vehicle and fleetStats while returning verificationStage, regionId, and slim documents on onboarding list cards', async () => {
+    const regionId = randomUUID();
     const driver = createDriverFixture({
+      regionId,
       profileImageUrl: 'https://cdn.example.com/driver-profile-images/demo.jpg',
     });
     seedAllSixDocuments(driver.id, DriverDocumentStatus.PENDING_REVIEW);
-    const listing = await request(app).get('/api/v1/admin/driver-onboarding').expect(200);
-    const detail = await request(app).get(`/api/v1/admin/driver-onboarding/${driver.id}/documents`).expect(200);
+    const listing = await request(app).get('/api/v1/staff/driver-onboarding').expect(200);
+    const detail = await request(app).get(`/api/v1/staff/driver-onboarding/${driver.id}/documents`).expect(200);
     expect(listing.body.data).not.toHaveProperty('items');
+
+    const card = listing.body.data.drivers[0];
+    expect(card).not.toHaveProperty('vehicleType');
+    expect(card).not.toHaveProperty('vehicleNumber');
+    expect(card).not.toHaveProperty('vehicleModel');
+    expect(card).not.toHaveProperty('fleetStats');
+    expect(card.verificationStage).toBe('SUBMITTED');
+    expect(card.regionId).toBe(regionId);
+    expect(Array.isArray(card.documents)).toBe(true);
+    expect(card.documents.length).toBe(6);
+    expect(Object.keys(card.documents[0]).sort()).toEqual([
+      'documentType',
+      'id',
+      'rejectionReason',
+      'side',
+      'status',
+    ]);
+
+    expect(detail.body.data.driver).not.toHaveProperty('documents');
     for (const item of [...listing.body.data.drivers, detail.body.data.driver]) {
-      expect(item).not.toHaveProperty('vehicleType');
-      expect(item).not.toHaveProperty('vehicleNumber');
-      expect(item).not.toHaveProperty('vehicleModel');
-      expect(item).not.toHaveProperty('documents');
-      expect(item).not.toHaveProperty('fleetStats');
       expect(item.profileImageUrl).toBe('https://cdn.example.com/driver-profile-images/demo.jpg');
       expect(item.kycSummary).toMatchObject({
         totalRequired: 7,
@@ -120,41 +138,43 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       });
     }
     expect(detail.body.data.documents.length).toBe(6);
-    const general = await request(app).get('/api/v1/admin/drivers').expect(200);
+    const general = await request(app).get('/api/v1/staff/drivers').expect(200);
     expect(general.body.data.drivers[0]).toHaveProperty('vehicleNumber');
     expect(general.body.data.drivers[0]).toHaveProperty('documents');
     expect(general.body.data.drivers[0]).toHaveProperty('fleetStats');
     expect(general.body.data.drivers[0]).toHaveProperty('profileImageUrl');
   });
 
-  it.each(['SUPER_ADMIN', 'ADMIN', 'FINANCE_ADMIN'])('allows %s to inspect onboarding', async (role) => {
+  it.each(['SUPER_ADMIN', 'ADMIN', 'HR', 'LEAD_HEAD'])('allows %s to inspect onboarding', async (role) => {
     const secured = createApp({ customAdminDriversModule: createAdminDriversModule(repository) });
     const token = jwt.sign({ sub: randomUUID(), role }, env.JWT_ACCESS_SECRET);
-    await request(secured).get('/api/v1/admin/driver-onboarding').set('Authorization', `Bearer ${token}`).expect(200);
+    await request(secured).get('/api/v1/staff/driver-onboarding').set('Authorization', `Bearer ${token}`).expect(200);
   });
 
-  it('blocks dispatcher access to every onboarding endpoint', async () => {
+  it('blocks operations executive and accounts access to every onboarding endpoint', async () => {
     const secured = createApp({ customAdminDriversModule: createAdminDriversModule(repository) });
-    const token = jwt.sign({ sub: randomUUID(), role: 'DISPATCHER' }, env.JWT_ACCESS_SECRET);
-    const id = randomUUID();
-    await request(secured).get('/api/v1/admin/driver-onboarding').set('Authorization', `Bearer ${token}`).expect(403);
-    await request(secured).get(`/api/v1/admin/driver-onboarding/${id}/documents`).set('Authorization', `Bearer ${token}`).expect(403);
-    await request(secured).post(`/api/v1/admin/driver-onboarding/${id}/submit`).set('Authorization', `Bearer ${token}`).send({}).expect(403);
-    await request(secured).post(`/api/v1/admin/driver-onboarding/${id}/review`).set('Authorization', `Bearer ${token}`).send({}).expect(403);
+    for (const role of ['OPERATIONS_EXECUTIVE', 'ACCOUNTS']) {
+      const token = jwt.sign({ sub: randomUUID(), role }, env.JWT_ACCESS_SECRET);
+      const id = randomUUID();
+      await request(secured).get('/api/v1/staff/driver-onboarding').set('Authorization', `Bearer ${token}`).expect(403);
+      await request(secured).get(`/api/v1/staff/driver-onboarding/${id}/documents`).set('Authorization', `Bearer ${token}`).expect(403);
+      await request(secured).post(`/api/v1/staff/driver-onboarding/${id}/submit`).set('Authorization', `Bearer ${token}`).send({}).expect(403);
+      await request(secured).post(`/api/v1/staff/driver-onboarding/${id}/review`).set('Authorization', `Bearer ${token}`).send({}).expect(403);
+    }
   });
 
   // ============================================================================
-  // 1. GET /api/v1/admin/driver-onboarding (Queue Directory & KPI Summary)
+  // 1. GET /api/v1/staff/driver-onboarding (Queue Directory & KPI Summary)
   // ============================================================================
-  describe('GET /api/v1/admin/driver-onboarding', () => {
+  describe('GET /api/v1/staff/driver-onboarding', () => {
     it('should retrieve onboarding desk queue with pagination and KPI metrics', async () => {
       const d1 = createDriverFixture({ status: DriverStatus.PENDING_REVIEW });
-      const d2 = createDriverFixture({ status: DriverStatus.PENDING_ONBOARDING });
+      createDriverFixture({ status: DriverStatus.PENDING_ONBOARDING });
       createDriverFixture({ status: DriverStatus.ACTIVE, fullName: 'Already Active' });
       seedAllSixDocuments(d1.id, DriverDocumentStatus.PENDING_REVIEW);
 
       const res = await request(app)
-        .get('/api/v1/admin/driver-onboarding')
+        .get('/api/v1/staff/driver-onboarding')
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -181,7 +201,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       createDriverFixture({ status: DriverStatus.ACTIVE });
 
       const res = await request(app)
-        .get('/api/v1/admin/driver-onboarding?status=PENDING_REVIEW')
+        .get('/api/v1/staff/driver-onboarding?status=PENDING_REVIEW')
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -217,7 +237,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       );
 
       const res = await request(app)
-        .get('/api/v1/admin/driver-onboarding?status=CORRECTIONS')
+        .get('/api/v1/staff/driver-onboarding?status=CORRECTIONS')
         .expect(200);
 
       expect(res.body.data.drivers).toHaveLength(1);
@@ -241,7 +261,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       createDriverFixture({ status: DriverStatus.PENDING_ONBOARDING });
 
       const res = await request(app)
-        .get('/api/v1/admin/driver-onboarding')
+        .get('/api/v1/staff/driver-onboarding')
         .expect(200);
 
       expect(res.body.data.summary).toEqual({
@@ -266,18 +286,18 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       });
 
       const byName = await request(app)
-        .get('/api/v1/admin/driver-onboarding?search=manoharan')
+        .get('/api/v1/staff/driver-onboarding?search=manoharan')
         .expect(200);
       expect(byName.body.data.drivers).toHaveLength(1);
       expect(byName.body.data.drivers[0].fullName).toBe('Manoharan Krishnan');
 
       const byZone = await request(app)
-        .get('/api/v1/admin/driver-onboarding?search=cjjbx&status=PENDING_REVIEW&zone=Kochi')
+        .get('/api/v1/staff/driver-onboarding?search=cjjbx&status=PENDING_REVIEW&zone=Kochi')
         .expect(200);
       expect(byZone.body.data.drivers).toHaveLength(0);
 
       const byZoneMatch = await request(app)
-        .get('/api/v1/admin/driver-onboarding?zone=Kochi')
+        .get('/api/v1/staff/driver-onboarding?zone=Kochi')
         .expect(200);
       expect(byZoneMatch.body.data.drivers).toHaveLength(1);
       expect(byZoneMatch.body.data.drivers[0].zone).toBe('Kochi');
@@ -285,19 +305,19 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
 
     it('should reject ACTIVE status filter and unknown query params', async () => {
       await request(app)
-        .get('/api/v1/admin/driver-onboarding?status=ACTIVE')
+        .get('/api/v1/staff/driver-onboarding?status=ACTIVE')
         .expect(400);
       await request(app)
-        .get('/api/v1/admin/driver-onboarding?vehicleType=CAR')
+        .get('/api/v1/staff/driver-onboarding?vehicleType=CAR')
         .expect(400);
       await request(app)
-        .get('/api/v1/admin/driver-onboarding?sortBy=createdAt&sortOrder=asc')
+        .get('/api/v1/staff/driver-onboarding?sortBy=createdAt&sortOrder=asc')
         .expect(400);
     });
 
     it('should reject invalid pagination parameters with 400', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/driver-onboarding?page=0')
+        .get('/api/v1/staff/driver-onboarding?page=0')
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -306,15 +326,15 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
   });
 
   // ============================================================================
-  // 2. GET /api/v1/admin/driver-onboarding/:id/documents (KYC Documents Desk)
+  // 2. GET /api/v1/staff/driver-onboarding/:id/documents (KYC Documents Desk)
   // ============================================================================
-  describe('GET /api/v1/admin/driver-onboarding/:id/documents', () => {
+  describe('GET /api/v1/staff/driver-onboarding/:id/documents', () => {
     it('should fetch enriched KYC documents with presigned URLs and slots', async () => {
       const driver = createDriverFixture();
       seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
 
       const res = await request(app)
-        .get(`/api/v1/admin/driver-onboarding/${driver.id}/documents`)
+        .get(`/api/v1/staff/driver-onboarding/${driver.id}/documents`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -344,7 +364,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       seedDocumentFixture(driver.id, DriverDocumentType.PAN, DriverDocumentSide.SINGLE, DriverDocumentStatus.PENDING_REVIEW);
 
       const res = await request(app)
-        .get(`/api/v1/admin/driver-onboarding/${driver.id}/documents`)
+        .get(`/api/v1/staff/driver-onboarding/${driver.id}/documents`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -358,7 +378,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
 
     it('should return 400 for non-UUID parameter', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/driver-onboarding/invalid-uuid-format/documents')
+        .get('/api/v1/staff/driver-onboarding/invalid-uuid-format/documents')
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -368,7 +388,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
     it('should return 404 if driver is not found', async () => {
       const nonExistentId = randomUUID();
       const res = await request(app)
-        .get(`/api/v1/admin/driver-onboarding/${nonExistentId}/documents`)
+        .get(`/api/v1/staff/driver-onboarding/${nonExistentId}/documents`)
         .expect(404);
 
       expect(res.body.success).toBe(false);
@@ -377,9 +397,9 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
   });
 
   // ============================================================================
-  // 3. POST /api/v1/admin/driver-onboarding/:id/submit (Batch Decision & Auto-Activation)
+  // 3. POST /api/v1/staff/driver-onboarding/:id/submit (Batch Decision & Auto-Activation)
   // ============================================================================
-  describe('POST /api/v1/admin/driver-onboarding/:id/submit', () => {
+  describe('POST /api/v1/staff/driver-onboarding/:id/submit', () => {
     it('should auto-activate driver when all 6 required KYC slots become APPROVED', async () => {
       const driver = createDriverFixture({ status: DriverStatus.PENDING_REVIEW });
       seedAllSixDocuments(driver.id, DriverDocumentStatus.PENDING_REVIEW);
@@ -394,7 +414,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       ];
 
       const res = await request(app)
-        .post(`/api/v1/admin/driver-onboarding/${driver.id}/submit`)
+        .post(`/api/v1/staff/driver-onboarding/${driver.id}/submit`)
         .send({
           reviews: all6Reviews,
           autoActivate: true,
@@ -437,7 +457,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       ];
 
       const res = await request(app)
-        .post(`/api/v1/admin/driver-onboarding/${driver.id}/submit`)
+        .post(`/api/v1/staff/driver-onboarding/${driver.id}/submit`)
         .send({
           reviews,
           autoActivate: true,
@@ -459,7 +479,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       const driver = createDriverFixture();
 
       const res = await request(app)
-        .post(`/api/v1/admin/driver-onboarding/${driver.id}/submit`)
+        .post(`/api/v1/staff/driver-onboarding/${driver.id}/submit`)
         .send({
           reviews: [
             { documentType: 'PCC', side: 'SINGLE', status: 'REJECTED' },
@@ -475,7 +495,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       const driver = createDriverFixture();
 
       const res = await request(app)
-        .post(`/api/v1/admin/driver-onboarding/${driver.id}/submit`)
+        .post(`/api/v1/staff/driver-onboarding/${driver.id}/submit`)
         .send({
           reviews: [
             { documentType: 'PAN', side: 'SINGLE', status: 'APPROVED' },
@@ -492,7 +512,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       const driver = createDriverFixture();
 
       const res = await request(app)
-        .post(`/api/v1/admin/driver-onboarding/${driver.id}/submit`)
+        .post(`/api/v1/staff/driver-onboarding/${driver.id}/submit`)
         .send({
           reviews: [
             { documentType: 'PAN', side: 'FRONT', status: 'APPROVED' },
@@ -509,7 +529,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       // No documents seeded for driver
 
       const res = await request(app)
-        .post(`/api/v1/admin/driver-onboarding/${driver.id}/submit`)
+        .post(`/api/v1/staff/driver-onboarding/${driver.id}/submit`)
         .send({
           reviews: [
             { documentType: 'PCC', side: 'SINGLE', status: 'APPROVED' },
@@ -535,7 +555,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       ];
 
       const res = await request(app)
-        .post(`/api/v1/admin/driver-onboarding/${suspendedDriver.id}/submit`)
+        .post(`/api/v1/staff/driver-onboarding/${suspendedDriver.id}/submit`)
         .send({
           reviews: all6Reviews,
           autoActivate: true,
@@ -554,7 +574,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       const driver = createDriverFixture();
 
       const res = await request(app)
-        .post(`/api/v1/admin/driver-onboarding/${driver.id}/submit`)
+        .post(`/api/v1/staff/driver-onboarding/${driver.id}/submit`)
         .send({
           _hp_company_url: 'http://spam.bot',
           reviews: [{ documentType: 'PCC', side: 'SINGLE', status: 'APPROVED' }],
@@ -579,7 +599,7 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       ];
 
       const res = await request(app)
-        .post(`/api/v1/admin/driver-onboarding/${driver.id}/review`)
+        .post(`/api/v1/staff/driver-onboarding/${driver.id}/review`)
         .send({
           reviews: all6Reviews,
           autoActivate: true,
@@ -589,6 +609,89 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.data.activated).toBe(true);
       expect(res.body.data.driver.status).toBe(DriverStatus.ACTIVE);
+    });
+
+    it('advances verificationStage through UNDER_REVIEW, DOCUMENTS_VERIFIED, and ACTIVE', async () => {
+      const driver = createDriverFixture({ status: DriverStatus.PENDING_ONBOARDING });
+      seedAllSixDocuments(driver.id, DriverDocumentStatus.PENDING_REVIEW);
+
+      // Partial review moves SUBMITTED -> UNDER_REVIEW
+      await request(app)
+        .post(`/api/v1/staff/driver-onboarding/${driver.id}/submit`)
+        .send({
+          reviews: [{ documentType: 'PCC', side: 'SINGLE', status: 'APPROVED' }],
+          autoActivate: false,
+        })
+        .expect(200);
+
+      expect((await repository.findById(driver.id))?.verificationStage).toBe('UNDER_REVIEW');
+
+      // Approving all 6 required slots with autoActivate: false moves to DOCUMENTS_VERIFIED
+      await request(app)
+        .post(`/api/v1/staff/driver-onboarding/${driver.id}/submit`)
+        .send({
+          reviews: [
+            { documentType: 'PAN', side: 'SINGLE', status: 'APPROVED' },
+            { documentType: 'AADHAAR', side: 'FRONT', status: 'APPROVED' },
+            { documentType: 'AADHAAR', side: 'BACK', status: 'APPROVED' },
+            { documentType: 'DRIVING_LICENCE', side: 'FRONT', status: 'APPROVED' },
+            { documentType: 'DRIVING_LICENCE', side: 'BACK', status: 'APPROVED' },
+          ],
+          autoActivate: false,
+        })
+        .expect(200);
+
+      expect((await repository.findById(driver.id))?.verificationStage).toBe('DOCUMENTS_VERIFIED');
+
+      // Filter onboarding directory by verificationStage
+      const filtered = await request(app)
+        .get('/api/v1/staff/driver-onboarding?verificationStage=DOCUMENTS_VERIFIED')
+        .expect(200);
+      expect(filtered.body.data.drivers).toHaveLength(1);
+      expect(filtered.body.data.drivers[0].verificationStage).toBe('DOCUMENTS_VERIFIED');
+    });
+
+    it('enforces region scoping on GET /driver-onboarding and rejects out-of-scope regionId with 403', async () => {
+      const regA = randomUUID();
+      const regB = randomUUID();
+      const dA = createDriverFixture({ regionId: regA, fullName: 'Driver A' });
+      createDriverFixture({ regionId: regB, fullName: 'Driver B' });
+
+      const authModule = createAdminDriversModule(repository);
+      const authApp = createApp({ customAdminDriversModule: authModule });
+
+      const hrRegionA = jwt.sign(
+        { sub: randomUUID(), role: 'HR', regionIds: [regA] },
+        env.JWT_ACCESS_SECRET,
+        { expiresIn: '15m' }
+      );
+      const hrNoRegions = jwt.sign(
+        { sub: randomUUID(), role: 'HR', regionIds: [] },
+        env.JWT_ACCESS_SECRET,
+        { expiresIn: '15m' }
+      );
+
+      // Scoped to regA only
+      const scopedRes = await request(authApp)
+        .get('/api/v1/staff/driver-onboarding')
+        .set('Authorization', `Bearer ${hrRegionA}`)
+        .expect(200);
+      expect(scopedRes.body.data.drivers).toHaveLength(1);
+      expect(scopedRes.body.data.drivers[0].id).toBe(dA.id);
+
+      // Requesting regB -> 403
+      await request(authApp)
+        .get(`/api/v1/staff/driver-onboarding?regionId=${regB}`)
+        .set('Authorization', `Bearer ${hrRegionA}`)
+        .expect(403);
+
+      // HR with no assigned regions -> empty list
+      const emptyRes = await request(authApp)
+        .get('/api/v1/staff/driver-onboarding')
+        .set('Authorization', `Bearer ${hrNoRegions}`)
+        .expect(200);
+      expect(emptyRes.body.data.drivers).toEqual([]);
+      expect(emptyRes.body.data.pagination.total).toBe(0);
     });
   });
 });

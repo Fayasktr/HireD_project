@@ -10,10 +10,11 @@ import { AdminOrdersService } from '../../src/modules/admin-orders/services/admi
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 import {
   AdminOrderEntity,
+  AdminOrderProps,
   OrderStatus,
   OrderSource,
 } from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+import { NotFoundError } from '../../src/shared/errors/app.error.js';
 
 describe('AdminOrdersService.overrideOtpLockout Unit Tests (ADM-025 / US-061)', () => {
   let repository: InMemoryAdminOrdersRepository;
@@ -24,6 +25,39 @@ describe('AdminOrdersService.overrideOtpLockout Unit Tests (ADM-025 / US-061)', 
   const companyId = '33333333-3333-3333-3333-333333333333';
   const driverId = '44444444-4444-4444-4444-444444444444';
   const adminId = 'admin-usr-99';
+
+  const makeOrder = (overrides: Partial<AdminOrderProps>) =>
+    new AdminOrderEntity({
+      id: validOrderId,
+      code: 'ORD-LOCKOUT-001',
+      status: OrderStatus.ACCEPTED,
+      source: OrderSource.B2B_PORTAL,
+      companyId,
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup A',
+      pickupLatitude: 10,
+      pickupLongitude: 76,
+      dropAddress: 'Drop B',
+      dropLatitude: 10.1,
+      dropLongitude: 76.1,
+      scheduledAt: new Date(),
+      vehicleNeeded: 'HATCHBACK',
+      automatic: false,
+      isElectric: false,
+      contactName: 'Client A',
+      contactPhone: '+919876543210',
+      notes: null,
+      distanceKm: 10,
+      etaMinutes: 20,
+      amount: 500,
+      fareConfirmedAt: null,
+      fareConfirmedBy: null,
+      fareAdjustmentNote: null,
+      deliveryOtp: '1234',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...overrides,
+    });
 
   beforeEach(() => {
     repository = new InMemoryAdminOrdersRepository();
@@ -51,19 +85,11 @@ describe('AdminOrdersService.overrideOtpLockout Unit Tests (ADM-025 / US-061)', 
       OrderStatus.REJECTED,
       OrderStatus.CANCELLED,
     ])('throws BadRequestError when order is in inactive status %s', async (disallowedStatus) => {
-      const order = new AdminOrderEntity({
-        id: validOrderId,
+      const order = makeOrder({
         code: 'ORD-LOCKOUT-001',
         status: disallowedStatus,
-        source: OrderSource.B2B_PORTAL,
-        companyId,
-        tripType: 'POINT_TO_POINT',
         vehicleNeeded: 'HATCHBACK',
-        automatic: false,
-        isElectric: false,
         deliveryOtp: '1234',
-        createdAt: new Date(),
-        updatedAt: new Date(),
       });
 
       repository.seedOrder(order);
@@ -86,19 +112,11 @@ describe('AdminOrdersService.overrideOtpLockout Unit Tests (ADM-025 / US-061)', 
     it.each(['CLOSED', 'CANCELLED', 'MISSED', 'RELEASED'])(
       'throws BadRequestError when linked trip has terminal status %s',
       async (terminalTripStatus) => {
-        const order = new AdminOrderEntity({
-          id: validOrderId,
+        const order = makeOrder({
           code: 'ORD-LOCKOUT-002',
           status: OrderStatus.ACCEPTED,
-          source: OrderSource.B2B_PORTAL,
-          companyId,
-          tripType: 'POINT_TO_POINT',
           vehicleNeeded: 'SEDAN',
-          automatic: false,
-          isElectric: false,
           deliveryOtp: '4321',
-          createdAt: new Date(),
-          updatedAt: new Date(),
         });
 
         repository.seedOrder(order);
@@ -131,19 +149,11 @@ describe('AdminOrdersService.overrideOtpLockout Unit Tests (ADM-025 / US-061)', 
 
   describe('Invariant 2: Strict Telephone Verification Confirmation', () => {
     it('throws BadRequestError when telephoneVerified is false', async () => {
-      const order = new AdminOrderEntity({
-        id: validOrderId,
+      const order = makeOrder({
         code: 'ORD-LOCKOUT-003',
         status: OrderStatus.ACCEPTED,
-        source: OrderSource.B2B_PORTAL,
-        companyId,
-        tripType: 'POINT_TO_POINT',
         vehicleNeeded: 'SEDAN',
-        automatic: false,
-        isElectric: false,
         deliveryOtp: '4321',
-        createdAt: new Date(),
-        updatedAt: new Date(),
       });
 
       repository.seedOrder(order);
@@ -167,19 +177,11 @@ describe('AdminOrdersService.overrideOtpLockout Unit Tests (ADM-025 / US-061)', 
   describe('Invariant 3 & 4: Successful Override & Audit Note Persistence', () => {
     it('successfully overrides lockout on active ongoing trip and appends audit note', async () => {
       const initialNotes = 'Pre-trip departure inspection passed.';
-      const order = new AdminOrderEntity({
-        id: validOrderId,
+      const order = makeOrder({
         code: 'ORD-LOCKOUT-004',
         status: OrderStatus.ACCEPTED,
-        source: OrderSource.B2B_PORTAL,
-        companyId,
-        tripType: 'POINT_TO_POINT',
         vehicleNeeded: 'SEDAN',
-        automatic: false,
-        isElectric: false,
         deliveryOtp: '9876',
-        createdAt: new Date(),
-        updatedAt: new Date(),
       });
 
       repository.seedOrder(order);
@@ -226,19 +228,11 @@ describe('AdminOrdersService.overrideOtpLockout Unit Tests (ADM-025 / US-061)', 
     });
 
     it('defaults ticketReference to N/A if omitted or empty', async () => {
-      const order = new AdminOrderEntity({
-        id: validOrderId,
+      const order = makeOrder({
         code: 'ORD-LOCKOUT-005',
         status: OrderStatus.ACCEPTED,
-        source: OrderSource.B2B_PORTAL,
-        companyId,
-        tripType: 'POINT_TO_POINT',
         vehicleNeeded: 'HATCHBACK',
-        automatic: false,
-        isElectric: false,
         deliveryOtp: '5566',
-        createdAt: new Date(),
-        updatedAt: new Date(),
       });
 
       repository.seedOrder(order);

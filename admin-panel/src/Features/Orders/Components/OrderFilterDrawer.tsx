@@ -26,6 +26,7 @@ export interface OrderFilterDrawerProps {
 const STATUS_OPTIONS: { id: 'ALL_TRIAGE' | OrderStatus | ''; label: string; description: string }[] = [
   { id: '', label: 'All Statuses', description: 'Show orders in any stage' },
   { id: 'RECEIVED', label: 'New (Received)', description: 'Pending operations review' },
+  { id: 'HELD_FOR_CREDIT_APPROVAL', label: 'Credit Held', description: 'Credit limit exceeded, awaiting approval' },
   { id: 'ACCEPTED', label: 'Confirmed (Accepted)', description: 'Ready for driver assignment' },
   { id: 'ASSIGNED', label: 'Assigned', description: 'Driver assigned, en route' },
   { id: 'REJECTED', label: 'Declined (Rejected)', description: 'Rejected or cancelled by operations' },
@@ -86,16 +87,15 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
 
   // Fetch corporate companies for the company filter dropdown
   const { data: companiesData, isLoading: isLoadingCompanies } = useCompanies({ limit: 100 })
-  const companies = companiesData?.items || []
   const companyOptions = useMemo(
     () => [
       { value: '', label: 'All Companies' },
-      ...companies.map((c) => ({
+      ...(companiesData?.items || []).map((c) => ({
         value: c.id,
         label: c.name || c.companyName || 'Company',
       })),
     ],
-    [companies]
+    [companiesData?.items]
   )
 
   if (!isOpen) return null
@@ -358,7 +358,7 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
                 onChange={(val) => setCompanyId(val)}
                 options={companyOptions}
                 placeholder={isLoadingCompanies ? 'Loading companies...' : 'All Companies'}
-                searchable={companies.length > 5}
+                searchable={(companiesData?.items?.length ?? 0) > 5}
                 searchPlaceholder="Search company..."
                 size="md"
               />

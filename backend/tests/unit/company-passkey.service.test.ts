@@ -118,6 +118,11 @@ class InMemoryCompanyPasskeyRepository implements ICompanyAuthRepository {
   public async revokeRefreshToken(): Promise<void> {}
   public async revokeAllCompanyRefreshTokens(): Promise<void> {}
   public async createLoginLog(): Promise<void> {}
+  public async changePassword(): Promise<boolean> { return false; }
+  public async createPasswordResetToken(): Promise<any> { throw new Error('Not implemented'); }
+  public async findResetTokenByHash(): Promise<null> { return null; }
+  public async invalidatePendingResetTokens(): Promise<void> {}
+  public async executeAtomicPasswordReset(): Promise<CompanyEntity> { throw new Error('Not implemented'); }
   public async getLastLogin(): Promise<Date | null> { return null; }
 }
 

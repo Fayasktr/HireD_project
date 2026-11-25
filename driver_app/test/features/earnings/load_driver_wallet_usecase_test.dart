@@ -1,4 +1,5 @@
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/earnings/domain/entities/wallet_entry_type.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_summary.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_transaction.dart';
@@ -214,6 +215,77 @@ void main() {
       );
     });
 
+    test('should accept a salary accrual with an empty trip code', () async {
+      repository.monthTransactionsResult = Right([salaryAccrual]);
+
+      final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
+
+      expect(result.isRight(), isTrue);
+      expect(
+        result.fold((_) => null, (snapshot) => snapshot.transactions.single.title),
+        'November salary',
+      );
+    });
+
+    test('should accept payout debits and held trip rows', () async {
+      repository.earningsResult = Right(salariedSummary);
+      repository.monthTransactionsResult = Right([
+        payoutDebit,
+        heldTripCredit,
+        salariedTripCredit,
+        salaryAccrual,
+      ]);
+
+      final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
+
+      expect(result.isRight(), isTrue);
+      final snapshot = result.getOrElse((_) => throw StateError('snapshot'));
+      expect(snapshot.summary.isSalaried, isTrue);
+      expect(snapshot.transactions, hasLength(4));
+      expect(snapshot.transactions[0].isDebit, isTrue);
+      expect(snapshot.transactions[1].isHeldTrip, isTrue);
+    });
+
+    test('should reject a payout row without a title', () async {
+      repository.monthTransactionsResult = Right([
+        WalletTransaction(
+          entryType: WalletEntryType.payout,
+          tripCode: '',
+          routeLabel: '',
+          title: '   ',
+          creditedAtUtc: octoberCreditAt,
+          amountRupees: 500,
+          balanceAfterRupees: 500,
+        ),
+      ]);
+
+      final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
+
+      expect(
+        result.fold((failure) => failure, (_) => null),
+        isA<ValidationFailure>(),
+      );
+    });
+
+    test('should reject a negative salary total when the payload parsed', () async {
+      repository.earningsResult = const Right(
+        WalletSummary(
+          totalEarnedRupees: 0,
+          monthEarningsRupees: 0,
+          lastCreditedAtUtc: null,
+          monthSalaryRupees: -1,
+        ),
+      );
+      repository.monthTransactionsResult = const Right([]);
+
+      final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
+
+      expect(
+        result.fold((failure) => failure, (_) => null),
+        isA<ValidationFailure>(),
+      );
+    });
+
     test('should reject a negative credit when a transaction parsed', () async {
       repository.monthTransactionsResult = Right([
         WalletTransaction(
@@ -231,6 +303,18 @@ void main() {
         result.fold((failure) => failure, (_) => null),
         isA<ValidationFailure>(),
       );
+    });
+
+    test('should accept outsourced trip credits', () async {
+      repository.earningsResult = Right(outsourcedSummary);
+      repository.monthTransactionsResult = Right([outsourcedTripCredit]);
+
+      final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
+
+      expect(result.isRight(), isTrue);
+      final snapshot = result.getOrElse((_) => throw StateError('snapshot'));
+      expect(snapshot.summary.driverType?.name, 'outsourced');
+      expect(snapshot.transactions.single.tripCode, 'HD-OUT-1');
     });
   });
 }

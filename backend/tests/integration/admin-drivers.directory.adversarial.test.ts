@@ -1,7 +1,7 @@
 /**
  * ==============================================================================
  * Adversarial QA & Penetration Attack Test Suite for ADM-011 (US-023)
- * Driver Directory Search, Multi-Filter & Pagination Desk (GET /api/v1/admin/drivers)
+ * Driver Directory Search, Multi-Filter & Pagination Desk (GET /api/v1/staff/drivers)
  *
  * File: tests/integration/admin-drivers.directory.adversarial.test.ts
  *
@@ -29,13 +29,11 @@ import {
   AdminDriverEntity,
   AdminDriverDocumentEntity,
   DriverStatus,
-  DriverDocumentType,
-  DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
 } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 
-describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-011 / US-023)', () => {
+describe('Adversarial QA & Penetration Attacks: GET /api/v1/staff/drivers (ADM-011 / US-023)', () => {
   let repository: InMemoryAdminDriversRepository;
   let adminModule: AdminDriversModule;
   let app: ReturnType<typeof createApp>;
@@ -107,7 +105,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['10.99', 'Two-decimal floating point page number'],
     ])('should reject floating point page (%s - %s) with 400 VALIDATION_ERROR', async (pageVal) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?page=${pageVal}`)
+        .get(`/api/v1/staff/drivers?page=${pageVal}`)
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -129,7 +127,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['99.99', 'Near-max floating point limit (99.99)'],
     ])('should reject floating point limit (%s - %s) with 400 VALIDATION_ERROR', async (limitVal) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?limit=${limitVal}`)
+        .get(`/api/v1/staff/drivers?limit=${limitVal}`)
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -152,7 +150,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['-2147483648', 'Integer minimum negative page'],
     ])('should reject zero or negative page (%s - %s) with 400 VALIDATION_ERROR', async (pageVal) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?page=${pageVal}`)
+        .get(`/api/v1/staff/drivers?page=${pageVal}`)
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -173,7 +171,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['-50', 'Large negative limit (-50)'],
     ])('should reject zero or negative limit (%s - %s) with 400 VALIDATION_ERROR', async (limitVal) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?limit=${limitVal}`)
+        .get(`/api/v1/staff/drivers?limit=${limitVal}`)
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -194,7 +192,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['999999', 'Massive DOS limit attempt (999999)'],
     ])('should reject limit > 100 (%s - %s) with 400 VALIDATION_ERROR', async (limitVal) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?limit=${limitVal}`)
+        .get(`/api/v1/staff/drivers?limit=${limitVal}`)
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -214,7 +212,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       createDriverFixture({ fullName: 'Driver Beta' });
 
       const res = await request(app)
-        .get('/api/v1/admin/drivers?page=999999999999999&limit=10')
+        .get('/api/v1/staff/drivers?page=999999999999999&limit=10')
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -242,7 +240,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['limit', 'false', 'Boolean string for limit'],
     ])('should reject non-numeric string for %s (%s - %s) with 400 VALIDATION_ERROR', async (param, val) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?${param}=${val}`)
+        .get(`/api/v1/staff/drivers?${param}=${val}`)
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -253,25 +251,25 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
     it('should reject or safely handle repeated array query parameters with 400 VALIDATION_ERROR', async () => {
       // Repeated ?page=1&page=2 parses as ['1', '2'] which fails number coercion
       const pageRes = await request(app)
-        .get('/api/v1/admin/drivers?page=1&page=2')
+        .get('/api/v1/staff/drivers?page=1&page=2')
         .expect(400);
       expect(pageRes.body.error.code).toBe('VALIDATION_ERROR');
 
       // Repeated ?limit=10&limit=20
       const limitRes = await request(app)
-        .get('/api/v1/admin/drivers?limit=10&limit=20')
+        .get('/api/v1/staff/drivers?limit=10&limit=20')
         .expect(400);
       expect(limitRes.body.error.code).toBe('VALIDATION_ERROR');
 
       // Repeated ?status=ACTIVE&status=SUSPENDED parses as array which fails nativeEnum
       const statusRes = await request(app)
-        .get('/api/v1/admin/drivers?status=ACTIVE&status=SUSPENDED')
+        .get('/api/v1/staff/drivers?status=ACTIVE&status=SUSPENDED')
         .expect(400);
       expect(statusRes.body.error.code).toBe('VALIDATION_ERROR');
 
       // Repeated ?sortBy=fullName&sortBy=createdAt
       const sortRes = await request(app)
-        .get('/api/v1/admin/drivers?sortBy=fullName&sortBy=createdAt')
+        .get('/api/v1/staff/drivers?sortBy=fullName&sortBy=createdAt')
         .expect(400);
       expect(sortRes.body.error.code).toBe('VALIDATION_ERROR');
     });
@@ -306,7 +304,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ["' OR pg_sleep(5)--", 'Postgres Sleep Blind Injection'],
     ])('should safely neutralize SQL injection payload in search filter: %s (%s) without 500 or SQL leakage', async (sqlPayload) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?search=${encodeURIComponent(sqlPayload)}`)
+        .get(`/api/v1/staff/drivers?search=${encodeURIComponent(sqlPayload)}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -325,7 +323,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['%2e%2e%2f%2e%2e%2f', 'URL encoded directory traversal'],
     ])('should safely handle path traversal payload: %s (%s) without file system error or 500', async (pathPayload) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?zone=${encodeURIComponent(pathPayload)}`)
+        .get(`/api/v1/staff/drivers?zone=${encodeURIComponent(pathPayload)}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -341,7 +339,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['"><script src="https://evil.com/hook.js"></script>', 'Breaking out of double quote attribute'],
     ])('should safely encode and neutralize XSS payload in search: %s (%s)', async (xssPayload) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?search=${encodeURIComponent(xssPayload)}`)
+        .get(`/api/v1/staff/drivers?search=${encodeURIComponent(xssPayload)}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -358,32 +356,32 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
       // Wildcard regex .* should NOT match all drivers
       const wildcardRes = await request(app)
-        .get('/api/v1/admin/drivers?zone=.*')
+        .get('/api/v1/staff/drivers?zone=.*')
         .expect(200);
       expect(wildcardRes.body.data.drivers.length).toBe(0);
 
       // Anchored regex ^Ernakulam$ should NOT match Ernakulam
       const anchorRes = await request(app)
-        .get('/api/v1/admin/drivers?zone=^Ernakulam$')
+        .get('/api/v1/staff/drivers?zone=^Ernakulam$')
         .expect(200);
       expect(anchorRes.body.data.drivers.length).toBe(0);
 
       // Regex character classes [a-z]+ should NOT match
       const classRes = await request(app)
-        .get('/api/v1/admin/drivers?vehicleType=[a-z]+')
+        .get('/api/v1/staff/drivers?vehicleType=[a-z]+')
         .expect(200);
       expect(classRes.body.data.drivers.length).toBe(0);
 
       // Exact literal string containing parentheses should match strictly
       const literalDistRes = await request(app)
-        .get('/api/v1/admin/drivers?zone=Kozhikode%20(Special%20Zone)')
+        .get('/api/v1/staff/drivers?zone=Kozhikode%20(Special%20Zone)')
         .expect(200);
       expect(literalDistRes.body.data.drivers.length).toBe(1);
       expect(literalDistRes.body.data.drivers[0].fullName).toBe('Literal Regex Driver');
 
       // Exact literal string containing brackets should match strictly
       const literalVehRes = await request(app)
-        .get('/api/v1/admin/drivers?vehicleType=Auto%20[LPG-4S]')
+        .get('/api/v1/staff/drivers?vehicleType=Auto%20[LPG-4S]')
         .expect(200);
       expect(literalVehRes.body.data.drivers.length).toBe(1);
       expect(literalVehRes.body.data.drivers[0].fullName).toBe('Literal Regex Driver');
@@ -393,12 +391,12 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       // search: 100 characters max
       const search100 = 'A'.repeat(100);
       await request(app)
-        .get(`/api/v1/admin/drivers?search=${search100}`)
+        .get(`/api/v1/staff/drivers?search=${search100}`)
         .expect(200);
 
       const search101 = 'A'.repeat(101);
       const searchRes101 = await request(app)
-        .get(`/api/v1/admin/drivers?search=${search101}`)
+        .get(`/api/v1/staff/drivers?search=${search101}`)
         .expect(400);
       expect(searchRes101.body.error.code).toBe('VALIDATION_ERROR');
       expect(searchRes101.body.error.details).toEqual(
@@ -413,14 +411,14 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       // zone: 100 characters max
       const zone101 = 'D'.repeat(101);
       const distRes101 = await request(app)
-        .get(`/api/v1/admin/drivers?zone=${zone101}`)
+        .get(`/api/v1/staff/drivers?zone=${zone101}`)
         .expect(400);
       expect(distRes101.body.error.code).toBe('VALIDATION_ERROR');
 
       // vehicleType: 50 characters max
       const vehicleType51 = 'V'.repeat(51);
       const vehRes51 = await request(app)
-        .get(`/api/v1/admin/drivers?vehicleType=${vehicleType51}`)
+        .get(`/api/v1/staff/drivers?vehicleType=${vehicleType51}`)
         .expect(400);
       expect(vehRes51.body.error.code).toBe('VALIDATION_ERROR');
     });
@@ -442,7 +440,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['maliciousParam', 'exploit', 'Arbitrary unrecognized query parameter'],
     ])('should reject unrecognized query parameter ?%s=%s with 400 VALIDATION_ERROR due to .strict()', async (paramKey, paramVal) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?${paramKey}=${paramVal}`)
+        .get(`/api/v1/staff/drivers?${paramKey}=${paramVal}`)
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -453,7 +451,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
     it('should neutralize and reject prototype pollution attack in query string without polluting Object.prototype', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/drivers?__proto__[polluted]=true&constructor[prototype][polluted]=true')
+        .get('/api/v1/staff/drivers?__proto__[polluted]=true&constructor[prototype][polluted]=true')
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -507,7 +505,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['123', 'Numeric status value'],
     ])('should reject invalid status enum (?status=%s - %s) with 400 VALIDATION_ERROR', async (invalidStatus) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?status=${invalidStatus}`)
+        .get(`/api/v1/staff/drivers?status=${invalidStatus}`)
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -531,7 +529,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['none', 'Invalid sortOrder keyword'],
     ])('should reject invalid sortOrder (?sortOrder=%s - %s) with 400 VALIDATION_ERROR', async (invalidSortOrder) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?sortOrder=${invalidSortOrder}`)
+        .get(`/api/v1/staff/drivers?sortOrder=${invalidSortOrder}`)
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -556,7 +554,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['__proto__', 'Prototype pollution sorting attempt'],
     ])('should reject invalid sortBy (?sortBy=%s - %s) with 400 VALIDATION_ERROR', async (invalidSortBy) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?sortBy=${invalidSortBy}`)
+        .get(`/api/v1/staff/drivers?sortBy=${invalidSortBy}`)
         .expect(400);
 
       expect(res.body.success).toBe(false);
@@ -584,7 +582,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       ['status', 'desc', [DriverStatus.SUSPENDED, DriverStatus.PENDING_ONBOARDING, DriverStatus.ACTIVE]],
     ])('should correctly sort by %s in %s order', async (sortBy, sortOrder, expectedIdentifiers) => {
       const res = await request(app)
-        .get(`/api/v1/admin/drivers?sortBy=${sortBy}&sortOrder=${sortOrder}`)
+        .get(`/api/v1/staff/drivers?sortBy=${sortBy}&sortOrder=${sortOrder}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -599,39 +597,39 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
     it('should verify case-insensitivity on vehicleType, zone, and search query filters', async () => {
       // 1. vehicleType case-insensitivity: 'tata ace' and 'TATA ACE'
       const lowerVeh = await request(app)
-        .get('/api/v1/admin/drivers?vehicleType=tata%20ace')
+        .get('/api/v1/staff/drivers?vehicleType=tata%20ace')
         .expect(200);
       expect(lowerVeh.body.data.drivers.length).toBe(1);
       expect(lowerVeh.body.data.drivers[0].fullName).toBe('Aarav Nair');
 
       const upperVeh = await request(app)
-        .get('/api/v1/admin/drivers?vehicleType=TATA%20ACE')
+        .get('/api/v1/staff/drivers?vehicleType=TATA%20ACE')
         .expect(200);
       expect(upperVeh.body.data.drivers.length).toBe(1);
       expect(upperVeh.body.data.drivers[0].fullName).toBe('Aarav Nair');
 
       // 2. zone case-insensitivity: 'kozhikode' and 'KOZHIKODE'
       const lowerDist = await request(app)
-        .get('/api/v1/admin/drivers?zone=kozhikode')
+        .get('/api/v1/staff/drivers?zone=kozhikode')
         .expect(200);
       expect(lowerDist.body.data.drivers.length).toBe(1);
       expect(lowerDist.body.data.drivers[0].fullName).toBe('Deepak Pillai');
 
       const upperDist = await request(app)
-        .get('/api/v1/admin/drivers?zone=KOZHIKODE')
+        .get('/api/v1/staff/drivers?zone=KOZHIKODE')
         .expect(200);
       expect(upperDist.body.data.drivers.length).toBe(1);
       expect(upperDist.body.data.drivers[0].fullName).toBe('Deepak Pillai');
 
       // 3. search case-insensitivity: 'zara' and 'THOMAS'
       const lowerSearch = await request(app)
-        .get('/api/v1/admin/drivers?search=zara')
+        .get('/api/v1/staff/drivers?search=zara')
         .expect(200);
       expect(lowerSearch.body.data.drivers.length).toBe(1);
       expect(lowerSearch.body.data.drivers[0].fullName).toBe('Zara Thomas');
 
       const upperSearch = await request(app)
-        .get('/api/v1/admin/drivers?search=THOMAS')
+        .get('/api/v1/staff/drivers?search=THOMAS')
         .expect(200);
       expect(upperSearch.body.data.drivers.length).toBe(1);
       expect(upperSearch.body.data.drivers[0].fullName).toBe('Zara Thomas');
@@ -640,28 +638,28 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
     it('should correctly handle whitespace trimming and whitespace-only queries', async () => {
       // Padded search string '  Aarav  ' should match 'Aarav Nair'
       const searchRes = await request(app)
-        .get('/api/v1/admin/drivers?search=%20%20Aarav%20%20')
+        .get('/api/v1/staff/drivers?search=%20%20Aarav%20%20')
         .expect(200);
       expect(searchRes.body.data.drivers.length).toBe(1);
       expect(searchRes.body.data.drivers[0].fullName).toBe('Aarav Nair');
 
       // Padded vehicleType string '  Tata Ace  ' should match
       const vehRes = await request(app)
-        .get('/api/v1/admin/drivers?vehicleType=%20%20Tata%20Ace%20%20')
+        .get('/api/v1/staff/drivers?vehicleType=%20%20Tata%20Ace%20%20')
         .expect(200);
       expect(vehRes.body.data.drivers.length).toBe(1);
       expect(vehRes.body.data.drivers[0].fullName).toBe('Aarav Nair');
 
       // Padded zone string '  Ernakulam  ' should match
       const distRes = await request(app)
-        .get('/api/v1/admin/drivers?zone=%20%20Ernakulam%20%20')
+        .get('/api/v1/staff/drivers?zone=%20%20Ernakulam%20%20')
         .expect(200);
       expect(distRes.body.data.drivers.length).toBe(1);
       expect(distRes.body.data.drivers[0].fullName).toBe('Aarav Nair');
 
       // Whitespace-only search '?search=%20%20%20' should be trimmed to undefined and return all 3 drivers
       const emptySearchRes = await request(app)
-        .get('/api/v1/admin/drivers?search=%20%20%20%20')
+        .get('/api/v1/staff/drivers?search=%20%20%20%20')
         .expect(200);
       expect(emptySearchRes.body.data.drivers.length).toBe(3);
     });
@@ -672,7 +670,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       const freshApp = createApp({ customAdminDriversModule: freshModule });
 
       const res = await request(freshApp)
-        .get('/api/v1/admin/drivers')
+        .get('/api/v1/staff/drivers')
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -702,7 +700,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
       // 1. Audit full directory list
       const listRes = await request(app)
-        .get('/api/v1/admin/drivers')
+        .get('/api/v1/staff/drivers')
         .expect(200);
 
       const rawJson = JSON.stringify(listRes.body);
@@ -752,7 +750,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
       // 3. Audit 400 validation error response for stack trace or internal path leaks
       const errRes = await request(app)
-        .get('/api/v1/admin/drivers?page=invalid')
+        .get('/api/v1/staff/drivers?page=invalid')
         .expect(400);
 
       const errJson = JSON.stringify(errRes.body);
@@ -766,12 +764,12 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
   // Suite 6: Express Route Precedence & Collisions Invariant
   // ============================================================================
   describe('Suite 6: Express Route Precedence & Collisions Invariant', () => {
-    it('should verify GET /api/v1/admin/drivers never triggers /:id single driver inspector handler', async () => {
+    it('should verify GET /api/v1/staff/drivers never triggers /:id single driver inspector handler', async () => {
       const seededDriver = createDriverFixture({ fullName: 'Collision Guard Driver' });
 
-      // GET /api/v1/admin/drivers must resolve to directory desk, NOT profile inspector
+      // GET /api/v1/staff/drivers must resolve to directory desk, NOT profile inspector
       const res = await request(app)
-        .get('/api/v1/admin/drivers')
+        .get('/api/v1/staff/drivers')
         .expect(200);
 
       // Directory desk responds with data.drivers array & data.pagination
@@ -784,16 +782,16 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
       expect(res.body.data.ongoingTrip).toBeUndefined();
       expect(res.body.data.upcomingAssignedTrips).toBeUndefined();
 
-      // Trailing slash variant GET /api/v1/admin/drivers/ must also route cleanly to directory
+      // Trailing slash variant GET /api/v1/staff/drivers/ must also route cleanly to directory
       const trailingSlashRes = await request(app)
-        .get('/api/v1/admin/drivers/')
+        .get('/api/v1/staff/drivers/')
         .expect(200);
       expect(trailingSlashRes.body.data.drivers).toBeInstanceOf(Array);
       expect(trailingSlashRes.body.data.pagination).toBeDefined();
 
       // In contrast, calling /:id with the valid driver UUID must trigger the profile inspector
       const profileRes = await request(app)
-        .get(`/api/v1/admin/drivers/${seededDriver.id}`)
+        .get(`/api/v1/staff/drivers/${seededDriver.id}`)
         .expect(200);
       expect(profileRes.body.message).toBe('Driver profile and fleet audit details fetched successfully.');
       expect(profileRes.body.data.driver).toBeDefined();
@@ -801,7 +799,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
       // Calling /:id with an invalid non-UUID string triggers the UUID parameter validator on /:id
       const invalidUuidRes = await request(app)
-        .get('/api/v1/admin/drivers/not-a-valid-uuid')
+        .get('/api/v1/staff/drivers/not-a-valid-uuid')
         .expect(400);
       expect(invalidUuidRes.body.error.code).toBe('VALIDATION_ERROR');
       expect(invalidUuidRes.body.error.details).toEqual(
@@ -842,7 +840,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
       // Page 1: 7 drivers, hasNextPage: true, hasPrevPage: false
       const page1Res = await request(app)
-        .get(`/api/v1/admin/drivers?page=1&limit=${LIMIT}&sortBy=createdAt&sortOrder=asc`)
+        .get(`/api/v1/staff/drivers?page=1&limit=${LIMIT}&sortBy=createdAt&sortOrder=asc`)
         .expect(200);
 
       expect(page1Res.body.data.drivers.length).toBe(7);
@@ -860,7 +858,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
       // Page 2: 7 drivers, hasNextPage: true, hasPrevPage: true
       const page2Res = await request(app)
-        .get(`/api/v1/admin/drivers?page=2&limit=${LIMIT}&sortBy=createdAt&sortOrder=asc`)
+        .get(`/api/v1/staff/drivers?page=2&limit=${LIMIT}&sortBy=createdAt&sortOrder=asc`)
         .expect(200);
 
       expect(page2Res.body.data.drivers.length).toBe(7);
@@ -878,7 +876,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
       // Page 3: 7 drivers, hasNextPage: true, hasPrevPage: true
       const page3Res = await request(app)
-        .get(`/api/v1/admin/drivers?page=3&limit=${LIMIT}&sortBy=createdAt&sortOrder=asc`)
+        .get(`/api/v1/staff/drivers?page=3&limit=${LIMIT}&sortBy=createdAt&sortOrder=asc`)
         .expect(200);
 
       expect(page3Res.body.data.drivers.length).toBe(7);
@@ -896,7 +894,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
       // Page 4: 4 drivers, hasNextPage: false, hasPrevPage: true
       const page4Res = await request(app)
-        .get(`/api/v1/admin/drivers?page=4&limit=${LIMIT}&sortBy=createdAt&sortOrder=asc`)
+        .get(`/api/v1/staff/drivers?page=4&limit=${LIMIT}&sortBy=createdAt&sortOrder=asc`)
         .expect(200);
 
       expect(page4Res.body.data.drivers.length).toBe(4);
@@ -914,7 +912,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
       // Page 5: 0 drivers (beyond total pages), hasNextPage: false, hasPrevPage: true
       const page5Res = await request(app)
-        .get(`/api/v1/admin/drivers?page=5&limit=${LIMIT}&sortBy=createdAt&sortOrder=asc`)
+        .get(`/api/v1/staff/drivers?page=5&limit=${LIMIT}&sortBy=createdAt&sortOrder=asc`)
         .expect(200);
 
       expect(page5Res.body.data.drivers).toEqual([]);
@@ -942,7 +940,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
     it('should return all 25 drivers on page 1 when limit=25 with totalPages=1, hasNextPage=false', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/drivers?page=1&limit=25')
+        .get('/api/v1/staff/drivers?page=1&limit=25')
         .expect(200);
 
       expect(res.body.data.drivers.length).toBe(25);
@@ -958,7 +956,7 @@ describe('Adversarial QA & Penetration Attacks: GET /api/v1/admin/drivers (ADM-0
 
     it('should respect maximum allowed limit boundary (limit=100) and return single page', async () => {
       const res = await request(app)
-        .get('/api/v1/admin/drivers?page=1&limit=100')
+        .get('/api/v1/staff/drivers?page=1&limit=100')
         .expect(200);
 
       expect(res.body.data.drivers.length).toBe(25);

@@ -1,0 +1,269 @@
+import crypto from 'crypto';
+import { B2CPackage } from '@prisma/client';
+import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
+import { IB2CTripsRepository } from '../repositories/b2c-trips.repository.js';
+import {
+  B2CInvoiceResponse,
+  B2COtpLinkResponse,
+  B2CPackageResponse,
+  B2CTripResponse,
+  CreateB2CPackageDto,
+  CreateB2CTripDto,
+  PublicTrackingResponse,
+  SubmitCustomerFeedbackDto,
+  UpdateB2CPackageDto,
+} from '../types/b2c-trips.types.js';
+
+export const B2C_GST_TAX_RATE = 0.18;
+export const DEFAULT_B2C_BASE_PRICE = 500;
+export const DEFAULT_B2C_INCLUDED_KM = 10;
+export const DEFAULT_B2C_EXTRA_KM_RATE = 25;
+
+export interface IB2CTripsService {
+  createPackage(dto: CreateB2CPackageDto): Promise<B2CPackageResponse>;
+  updatePackage(id: string, dto: UpdateB2CPackageDto): Promise<B2CPackageResponse>;
+  listPackages(includeInactive?: boolean): Promise<B2CPackageResponse[]>;
+  createB2CTrip(dto: CreateB2CTripDto): Promise<B2CTripResponse>;
+  getOtpLink(tripId: string): Promise<B2COtpLinkResponse>;
+  getPublicTracking(trackingToken: string): Promise<PublicTrackingResponse>;
+  submitCustomerFeedback(
+    trackingToken: string,
+    dto: SubmitCustomerFeedbackDto
+  ): Promise<{ success: boolean; message: string }>;
+  generateB2CInvoice(tripId: string): Promise<B2CInvoiceResponse>;
+  listB2CTrips(page?: number, limit?: number): Promise<{ items: any[]; total: number; page: number; limit: number }>;
+}
+
+export class B2CTripsService implements IB2CTripsService {
+  constructor(private readonly repository: IB2CTripsRepository) {}
+
+  private mapPackageResponse(pkg: B2CPackage): B2CPackageResponse {
+    return {
+      id: pkg.id,
+      name: pkg.name,
+      description: pkg.description,
+      fixedPrice: Number(pkg.fixedPrice),
+      includedKm: Number(pkg.includedKm),
+      extraKmRate: Number(pkg.extraKmRate),
+      includedWaitingMinutes: pkg.includedWaitingMinutes ?? null,
+      excessWaitingRatePerMin: pkg.excessWaitingRatePerMin != null ? Number(pkg.excessWaitingRatePerMin) : null,
+      isActive: pkg.isActive,
+      createdAt: pkg.createdAt,
+      updatedAt: pkg.updatedAt,
+    };
+  }
+
+  async createPackage(dto: CreateB2CPackageDto): Promise<B2CPackageResponse> {
+    const pkg = await this.repository.createPackage(dto);
+    return this.mapPackageResponse(pkg);
+  }
+
+  async updatePackage(id: string, dto: UpdateB2CPackageDto): Promise<B2CPackageResponse> {
+    const existing = await this.repository.findPackageById(id);
+    if (!existing) {
+      throw new NotFoundError('B2CPackage', id);
+    }
+    const updated = await this.repository.updatePackage(id, dto);
+    return this.mapPackageResponse(updated);
+  }
+
+  async listPackages(includeInactive = false): Promise<B2CPackageResponse[]> {
+    const packages = (await this.repository.listPackages(includeInactive)) as unknown as B2CPackage[];
+    return packages.map((pkg) => this.mapPackageResponse(pkg));
+  }
+
+  private buildTrackingUrl(trackingToken: string): string {
+    const trackingBase = (process.env.PUBLIC_TRACKING_URL || process.env.FRONTEND_URL || 'https://track.hired.com').replace(/\/$/, '');
+    return `${trackingBase}/t/${trackingToken}`;
+  }
+
+  async createB2CTrip(dto: CreateB2CTripDto): Promise<B2CTripResponse> {
+    let initialPrice: number | undefined;
+    let pkg: B2CPackage | null = null;
+
+    if (dto.packageId) {
+      pkg = await this.repository.findPackageById(dto.packageId);
+      if (!pkg) {
+        throw new NotFoundError('B2CPackage', dto.packageId);
+      }
+      initialPrice = Number(pkg.fixedPrice);
+    }
+
+    const tripType = dto.tripType ?? 'ONE_WAY';
+    const effectiveDropAddress = tripType === 'ROUND_TRIP' ? dto.pickupAddress : (dto.dropAddress ?? dto.pickupAddress);
+    const tripCode = `B2C-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 999)}`;
+    const dropOtp = crypto.randomInt(1000, 10000).toString();
+    const trackingToken = crypto.randomBytes(16).toString('hex');
+    const trackingUrl = this.buildTrackingUrl(trackingToken);
+
+    const created = await this.repository.createB2CTripWithDetails({
+      tripCode,
+      tripType,
+      driverId: dto.driverId,
+      pickupRegionId: dto.pickupRegionId,
+      scheduledAt: new Date(dto.scheduledAt),
+      notes: dto.notes,
+      customerName: dto.customerName,
+      customerPhone: dto.customerPhone,
+      customerEmail: dto.customerEmail,
+      extraContactPhone: dto.extraContactPhone,
+      pickupAddress: dto.pickupAddress,
+      dropAddress: effectiveDropAddress,
+      dropOtp,
+      packageId: dto.packageId,
+      trackingToken,
+      initialPrice,
+    });
+
+    return {
+      tripId: created.trip.id,
+      tripCode: created.trip.code,
+      tripType,
+      trackingToken,
+      trackingUrl,
+      dropOtp,
+      customerName: created.b2cDetail.customerName,
+      customerPhone: created.b2cDetail.customerPhone,
+      customerEmail: created.b2cDetail.customerEmail ?? null,
+      extraContactPhone: created.b2cDetail.extraContactPhone ?? null,
+      package: created.package ? this.mapPackageResponse(created.package) : null,
+      driver: {
+        id: created.driver.id,
+        driverCode: created.driver.driverCode,
+        fullName: created.driver.user.fullName ?? '',
+        phone: created.driver.user.phone ?? '',
+      },
+      pickupAddress: created.route?.pickupAddress ?? dto.pickupAddress,
+      dropAddress: created.route?.dropAddress ?? effectiveDropAddress,
+      scheduledAt: created.trip.scheduledAt,
+      status: created.trip.status,
+      createdAt: created.trip.createdAt,
+    };
+  }
+
+  async getOtpLink(tripId: string): Promise<B2COtpLinkResponse> {
+    const trip = await this.repository.findTripById(tripId);
+    if (!trip) {
+      throw new NotFoundError('Trip', tripId);
+    }
+    if (!trip.b2cDetail) {
+      throw new BadRequestError('Trip is not a B2C retail trip');
+    }
+
+    return {
+      tripId: trip.id,
+      tripCode: trip.code,
+      status: trip.status,
+      tripType: trip.b2cType ?? 'ONE_WAY',
+      customerName: trip.b2cDetail.customerName,
+      customerPhone: trip.b2cDetail.customerPhone,
+      trackingToken: trip.b2cDetail.trackingToken,
+      trackingUrl: this.buildTrackingUrl(trip.b2cDetail.trackingToken),
+      otp: trip.execution?.b2cLinkOtp ?? trip.execution?.dropOtp ?? null,
+    };
+  }
+
+  async getPublicTracking(trackingToken: string): Promise<PublicTrackingResponse> {
+    const detail = await this.repository.findTripByTrackingToken(trackingToken);
+    if (!detail) {
+      throw new NotFoundError('Tracking details not found for token', trackingToken);
+    }
+
+    const trip = detail.trip;
+    return {
+      tripCode: trip.code,
+      status: trip.status,
+      customerName: detail.customerName,
+      pickupAddress: trip.route?.pickupAddress ?? '',
+      dropAddress: trip.route?.dropAddress ?? '',
+      scheduledAt: trip.scheduledAt,
+      driver: trip.driver
+        ? {
+            fullName: trip.driver.user.fullName,
+            phone: trip.driver.user.phone.slice(-4).padStart(trip.driver.user.phone.length, '*'),
+          }
+        : null,
+      package: detail.package
+        ? {
+            name: detail.package.name,
+            includedKm: Number(detail.package.includedKm),
+          }
+        : null,
+      customerRating: detail.customerRating,
+      customerFeedback: detail.customerFeedback,
+    };
+  }
+
+  async submitCustomerFeedback(
+    trackingToken: string,
+    dto: SubmitCustomerFeedbackDto
+  ): Promise<{ success: boolean; message: string }> {
+    const detail = await this.repository.findTripByTrackingToken(trackingToken);
+    if (!detail) {
+      throw new NotFoundError('Tracking details not found for token', trackingToken);
+    }
+
+    await this.repository.updateCustomerFeedback(trackingToken, dto.rating, dto.feedback);
+    return {
+      success: true,
+      message: 'Thank you for your rating and feedback!',
+    };
+  }
+
+  async generateB2CInvoice(tripId: string): Promise<B2CInvoiceResponse> {
+    const trip = await this.repository.findTripById(tripId);
+    if (!trip) {
+      throw new NotFoundError('Trip', tripId);
+    }
+    if (!trip.b2cDetail) {
+      throw new BadRequestError('Trip is not a B2C retail trip');
+    }
+
+    const pkg = trip.b2cDetail.package;
+    const basePrice = pkg ? Number(pkg.fixedPrice) : Number(trip.commercial?.tripAmount ?? DEFAULT_B2C_BASE_PRICE);
+    const includedKm = pkg ? Number(pkg.includedKm) : DEFAULT_B2C_INCLUDED_KM;
+    const extraKmRate = pkg ? Number(pkg.extraKmRate) : DEFAULT_B2C_EXTRA_KM_RATE;
+
+    const actualKm = Number(trip.odometerVerification?.odometerDistanceKm ?? 0);
+    const extraKm = Math.max(0, Number((actualKm - includedKm).toFixed(2)));
+    const extraKmAmount = Number((extraKm * extraKmRate).toFixed(2));
+    const totalAmount = Number((basePrice + extraKmAmount).toFixed(2));
+    const taxAmount = Number((totalAmount * B2C_GST_TAX_RATE).toFixed(2));
+    const netPayable = Number((totalAmount + taxAmount).toFixed(2));
+
+    const invoicedAt = new Date();
+    await this.repository.markTripInvoiced(tripId, invoicedAt);
+
+    return {
+      invoiceNumber: `INV-B2C-${trip.code}`,
+      tripId: trip.id,
+      tripCode: trip.code,
+      customerName: trip.b2cDetail.customerName,
+      customerPhone: trip.b2cDetail.customerPhone,
+      packageName: pkg ? pkg.name : 'Standard Retail Delivery',
+      basePrice,
+      includedKm,
+      actualKm,
+      extraKm,
+      extraKmRate,
+      extraKmAmount,
+      totalAmount,
+      taxAmount,
+      netPayable,
+      invoicedAt,
+    };
+  }
+
+  async listB2CTrips(
+    page = 1,
+    limit = 20
+  ): Promise<{ items: any[]; total: number; page: number; limit: number }> {
+    const result = await this.repository.listB2CTrips({ page, limit });
+    return {
+      items: result.items,
+      total: result.total,
+      page,
+      limit,
+    };
+  }
+}

@@ -1,4 +1,12 @@
-export type OrderStatus = 'DRAFT' | 'RECEIVED' | 'ACCEPTED' | 'ASSIGNED' | 'REJECTED' | 'CANCELLED' | 'COMPLETED'
+export type OrderStatus =
+  | 'DRAFT'
+  | 'RECEIVED'
+  | 'ACCEPTED'
+  | 'ASSIGNED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'COMPLETED'
+  | 'HELD_FOR_CREDIT_APPROVAL'
 
 export type OrderSource = 'PHONE_WHATSAPP' | 'B2B_PORTAL'
 
@@ -110,6 +118,8 @@ export interface OrderListParams {
   toDate?: string
   search?: string
   sort?: string
+  region?: string
+  regions?: string
 }
 
 export interface OrderListResponse {

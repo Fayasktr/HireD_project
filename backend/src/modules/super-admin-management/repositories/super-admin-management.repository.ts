@@ -5,13 +5,28 @@ import {
   AdminRole,
   IAdminManagementRepository,
   ManageableAdminRole,
+  UpdateAdminDto,
   UpdateAdminStatusInput,
 } from '../types/super-admin-management.types.js';
 import { UserStatus } from '../../auth/types/auth.types.js';
 import { DuplicateError } from '../../../shared/errors/app.error.js';
 
-const ADMIN_ROLES: PrismaAdminRole[] = [PrismaAdminRole.SUPER_ADMIN, PrismaAdminRole.ADMIN];
-const LISTABLE_ADMIN_ROLES: PrismaAdminRole[] = [PrismaAdminRole.ADMIN];
+const ADMIN_ROLES: PrismaAdminRole[] = [
+  PrismaAdminRole.SUPER_ADMIN,
+  PrismaAdminRole.ADMIN,
+  PrismaAdminRole.OPERATIONS_EXECUTIVE,
+  PrismaAdminRole.HR,
+  PrismaAdminRole.ACCOUNTS,
+  PrismaAdminRole.LEAD_HEAD,
+];
+
+const LISTABLE_ADMIN_ROLES: PrismaAdminRole[] = [
+  PrismaAdminRole.ADMIN,
+  PrismaAdminRole.OPERATIONS_EXECUTIVE,
+  PrismaAdminRole.HR,
+  PrismaAdminRole.ACCOUNTS,
+  PrismaAdminRole.LEAD_HEAD,
+];
 
 const adminWithUserInclude = {
   user: {
@@ -25,6 +40,18 @@ const adminWithUserInclude = {
       updatedAt: true,
     },
   },
+  regions: {
+    include: {
+      region: {
+        select: {
+          id: true,
+          name: true,
+          code: true,
+        },
+      },
+    },
+    orderBy: { assignedAt: 'asc' as const },
+  },
 } satisfies Prisma.AdminInclude;
 
 type AdminWithUser = Prisma.AdminGetPayload<{ include: typeof adminWithUserInclude }>;
@@ -33,12 +60,20 @@ export class PrismaAdminManagementRepository implements IAdminManagementReposito
   constructor(private readonly prisma: PrismaClient) {}
 
   private toRecord(raw: AdminWithUser): AdminRecord {
+    const regions = raw.regions.map((item) => ({
+      id: item.region.id,
+      name: item.region.name,
+      code: item.region.code,
+    }));
     return {
       id: raw.user.id,
       fullName: raw.user.fullName,
       email: raw.user.email,
       phone: raw.user.phone,
       role: raw.role as AdminRole,
+      canViewPrices: raw.canViewPrices,
+      regionIds: regions.map((r) => r.id),
+      regions,
       status: raw.user.status as UserStatus,
       createdAt: raw.user.createdAt,
       updatedAt: raw.user.updatedAt,
@@ -68,9 +103,19 @@ export class PrismaAdminManagementRepository implements IAdminManagementReposito
     return (await this.prisma.user.count({ where: { email } })) > 0;
   }
 
+  async findExistingRegionIds(regionIds: string[]): Promise<string[]> {
+    if (regionIds.length === 0) return [];
+    const rows = await this.prisma.region.findMany({
+      where: { id: { in: regionIds } },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
+  }
+
   async findAndCount(query: AdminListQuery): Promise<{ items: AdminRecord[]; total: number }> {
     const where: Prisma.AdminWhereInput = {
-      role: { in: LISTABLE_ADMIN_ROLES },
+      role: query.role ? (query.role as PrismaAdminRole) : { in: LISTABLE_ADMIN_ROLES },
+      ...(query.regionId ? { regions: { some: { regionId: query.regionId } } } : {}),
       user: {
         ...(query.status === 'INACTIVE'
           ? { status: { not: PrismaUserStatus.ACTIVE } }
@@ -82,6 +127,7 @@ export class PrismaAdminManagementRepository implements IAdminManagementReposito
               OR: [
                 { email: { contains: query.search, mode: 'insensitive' as const } },
                 { phone: { contains: query.search, mode: 'insensitive' as const } },
+                { fullName: { contains: query.search, mode: 'insensitive' as const } },
               ],
             }
           : {}),
@@ -106,6 +152,8 @@ export class PrismaAdminManagementRepository implements IAdminManagementReposito
     phone?: string | null;
     passwordHash: string;
     role: ManageableAdminRole;
+    regionIds?: string[];
+    canViewPrices?: boolean;
   }): Promise<AdminRecord> {
     try {
       const record = await this.prisma.$transaction(async (tx) => {
@@ -122,6 +170,16 @@ export class PrismaAdminManagementRepository implements IAdminManagementReposito
           data: {
             userId: user.id,
             role: input.role as PrismaAdminRole,
+            canViewPrices: input.canViewPrices ?? false,
+            ...(input.regionIds && input.regionIds.length > 0
+              ? {
+                  regions: {
+                    createMany: {
+                      data: input.regionIds.map((regionId) => ({ regionId })),
+                    },
+                  },
+                }
+              : {}),
           },
           include: adminWithUserInclude,
         });
@@ -133,18 +191,42 @@ export class PrismaAdminManagementRepository implements IAdminManagementReposito
     }
   }
 
-  async update(id: string, input: { fullName?: string; phone?: string | null }): Promise<AdminRecord> {
+  async update(id: string, input: UpdateAdminDto): Promise<AdminRecord> {
     try {
-      await this.prisma.user.update({
-        where: { id },
-        data: {
-          ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
-          ...(input.phone !== undefined ? { phone: input.phone } : {}),
-        },
-      });
-      const record = await this.prisma.admin.findUniqueOrThrow({
-        where: { userId: id },
-        include: adminWithUserInclude,
+      const record = await this.prisma.$transaction(async (tx) => {
+        if (input.fullName !== undefined || input.phone !== undefined) {
+          await tx.user.update({
+            where: { id },
+            data: {
+              ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
+              ...(input.phone !== undefined ? { phone: input.phone } : {}),
+            },
+          });
+        }
+
+        if (input.role !== undefined || input.canViewPrices !== undefined) {
+          await tx.admin.update({
+            where: { userId: id },
+            data: {
+              ...(input.role !== undefined ? { role: input.role as PrismaAdminRole } : {}),
+              ...(input.canViewPrices !== undefined ? { canViewPrices: input.canViewPrices } : {}),
+            },
+          });
+        }
+
+        if (input.regionIds !== undefined) {
+          await tx.adminRegion.deleteMany({ where: { adminId: id } });
+          if (input.regionIds.length > 0) {
+            await tx.adminRegion.createMany({
+              data: input.regionIds.map((regionId) => ({ adminId: id, regionId })),
+            });
+          }
+        }
+
+        return tx.admin.findUniqueOrThrow({
+          where: { userId: id },
+          include: adminWithUserInclude,
+        });
       });
       return this.toRecord(record);
     } catch (error) {
@@ -157,7 +239,7 @@ export class PrismaAdminManagementRepository implements IAdminManagementReposito
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') return;
     const targets = Array.isArray(error.meta?.target) ? error.meta.target : [];
     if (targets.includes('phone')) {
-      throw new DuplicateError('Admin', 'phone number', 'unique constraint violated', 'An administrator with this phone number already exists.');
+      throw new DuplicateError('Staff', 'phone number', 'unique constraint violated', 'A staff member with this phone number already exists.');
     }
   }
 

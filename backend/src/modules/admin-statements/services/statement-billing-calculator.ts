@@ -3,6 +3,7 @@
  * Extracted from admin-statements repository (SRP / DIP).
  */
 
+import { Prisma } from '@prisma/client';
 import {
   CompanyBillingInfoEntity,
   EligibleTripEntity,
@@ -36,12 +37,33 @@ export class StatementBillingCalculator {
   public resolveTripAmount(
     trip: Pick<
       EligibleTripEntity,
-      'tripAmount' | 'walletCreditAmount' | 'companyShareAmount' | 'driverSplitPercent'
+      | 'tripAmount'
+      | 'walletCreditAmount'
+      | 'companyShareAmount'
+      | 'driverSplitPercent'
+      | 'odometerDistanceKm'
+      | 'clientPriceChartBands'
     >,
     resolvedDriverSplitPercent: string
   ): string {
     if (trip.tripAmount) {
       return Number(trip.tripAmount).toFixed(2);
+    }
+
+    // compute from client price chart using reviewed odometer distance
+    if (trip.odometerDistanceKm != null && trip.clientPriceChartBands?.length) {
+      const distance = Number(trip.odometerDistanceKm);
+      if (Number.isFinite(distance) && distance >= 0) {
+        const band = trip.clientPriceChartBands.find(
+          (b) => distance >= b.minDistanceKm && (b.maxDistanceKm === null || distance < b.maxDistanceKm),
+        );
+        if (band) {
+          const amount = new Prisma.Decimal(band.baseFare).plus(
+            new Prisma.Decimal(distance).mul(new Prisma.Decimal(band.ratePerKm)),
+          );
+          return amount.toFixed(2);
+        }
+      }
     }
 
     if (trip.walletCreditAmount && trip.companyShareAmount) {

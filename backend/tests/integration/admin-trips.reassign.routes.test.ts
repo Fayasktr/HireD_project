@@ -120,14 +120,14 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
   });
 
   describe('Happy Path (200 OK)', () => {
-    it('POST /api/v1/admin/trips/:id/reassign - reassigns driver before departure and returns standard envelope', async () => {
+    it('POST /api/v1/staff/trips/:id/reassign - reassigns driver before departure and returns standard envelope', async () => {
       const payload = {
         newDriverId: replacementDriverId,
         reason: 'Original driver reported vehicle breakdown before departure',
       };
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${assignedTripId}/reassign`)
+        .post(`/api/v1/staff/trips/${assignedTripId}/reassign`)
         .send(payload)
         .expect(200);
 
@@ -153,14 +153,14 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
       });
     });
 
-    it('POST /api/v1/admin/trips/trp-current/reassign - resolves trp-current alias and reassigns driver', async () => {
+    it('POST /api/v1/staff/trips/trp-current/reassign - resolves trp-current alias and reassigns driver', async () => {
       const payload = {
         newDriverId: replacementDriverId,
         reason: 'fefweds',
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/trips/trp-current/reassign')
+        .post('/api/v1/staff/trips/trp-current/reassign')
         .send(payload)
         .expect(200);
 
@@ -173,7 +173,7 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
   describe('Validation Errors (400 Bad Request)', () => {
     it('rejects invalid UUID in trip ID param with 400', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/trips/invalid-uuid-id/reassign')
+        .post('/api/v1/staff/trips/invalid-uuid-id/reassign')
         .send({
           newDriverId: replacementDriverId,
           reason: 'Valid reason exceeding 10 chars',
@@ -186,7 +186,7 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
 
     it('rejects invalid newDriverId format (non-UUID) with 400', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${assignedTripId}/reassign`)
+        .post(`/api/v1/staff/trips/${assignedTripId}/reassign`)
         .send({
           newDriverId: 'non-uuid-driver-id',
           reason: 'Valid reason exceeding 10 chars',
@@ -199,7 +199,7 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
 
     it('rejects reason shorter than 5 characters with 400', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${assignedTripId}/reassign`)
+        .post(`/api/v1/staff/trips/${assignedTripId}/reassign`)
         .send({
           newDriverId: replacementDriverId,
           reason: 'Tiny',
@@ -212,7 +212,7 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
 
     it('rejects reason exceeding 500 characters with 400', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${assignedTripId}/reassign`)
+        .post(`/api/v1/staff/trips/${assignedTripId}/reassign`)
         .send({
           newDriverId: replacementDriverId,
           reason: 'a'.repeat(501),
@@ -225,7 +225,7 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
 
     it('rejects unknown fields via strict schema enforcement with 400', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${assignedTripId}/reassign`)
+        .post(`/api/v1/staff/trips/${assignedTripId}/reassign`)
         .send({
           newDriverId: replacementDriverId,
           reason: 'Valid reason exceeding 10 chars',
@@ -241,7 +241,7 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
   describe('Domain Invariants & Business Rule Violations (400 Bad Request)', () => {
     it('rejects reassignment if trip is ONGOING (driver already departed) with 400', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${ongoingTripId}/reassign`)
+        .post(`/api/v1/staff/trips/${ongoingTripId}/reassign`)
         .send({
           newDriverId: replacementDriverId,
           reason: 'Driver departed and request is invalid',
@@ -255,7 +255,7 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
 
     it('rejects reassignment if newDriverId is identical to current driverId with 400', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${assignedTripId}/reassign`)
+        .post(`/api/v1/staff/trips/${assignedTripId}/reassign`)
         .send({
           newDriverId: initialDriverId,
           reason: 'Attempting to reassign to currently assigned driver',
@@ -269,7 +269,7 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
 
     it('rejects reassignment if driver has conflicting trip within 3-hour window with 400', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${assignedTripId}/reassign`)
+        .post(`/api/v1/staff/trips/${assignedTripId}/reassign`)
         .send({
           newDriverId: conflictingDriverId,
           reason: 'Driver has existing delivery nearby in same window',
@@ -283,7 +283,7 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
 
     it('rejects reassignment if driver is marked unavailable on scheduled date with 400', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${assignedTripId}/reassign`)
+        .post(`/api/v1/staff/trips/${assignedTripId}/reassign`)
         .send({
           newDriverId: unavailableDriverId,
           reason: 'Driver scheduled for leave on dispatch date',
@@ -299,7 +299,7 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
   describe('Not Found (404)', () => {
     it('returns 404 when trip ID does not exist', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${nonExistentTripId}/reassign`)
+        .post(`/api/v1/staff/trips/${nonExistentTripId}/reassign`)
         .send({
           newDriverId: replacementDriverId,
           reason: 'Valid reassignment reason for non-existent trip',

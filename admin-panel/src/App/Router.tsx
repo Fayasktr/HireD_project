@@ -15,13 +15,13 @@ import {
   REPORTS,
   SET_PASSWORD,
   FORGOT_PASSWORD,
-  ADMINS,
+  USER_MANAGEMENT,
   PAYROLL,
   PAYROLL_MONTHLY_DRIVER,
   PROFILE,
   LANDING_ROUTE,
 } from '@/Lib/Constants'
-import { PublicRoute, PrivateRoute, RequireSuperAdmin } from '@/Features/Auth/Guards'
+import { PublicRoute, PrivateRoute, RequireSuperAdmin, RequirePermission } from '@/Features/Auth/Guards'
 import { ErrorFallback } from '@/Components/Error'
 import { AppShell } from '@/Components/Layout/AppShell'
 import { PageLoader } from '@/Components/Layout/PageLoader'
@@ -140,106 +140,167 @@ export const routes: RouteObject[] = [
             ),
           },
           {
-            path: ORDERS,
-            element: (
-              <Suspense fallback={<PageLoader />}>
-                <OrdersPage />
-              </Suspense>
-            ),
+            element: <RequirePermission permission="orders:view" />,
+            children: [
+              {
+                path: ORDERS,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <OrdersPage />
+                  </Suspense>
+                ),
+              },
+            ],
           },
           {
-            path: TRIPS,
-            element: (
-              <Suspense fallback={<PageLoader />}>
-                <TripsPage />
-              </Suspense>
-            ),
+            element: <RequirePermission permission="trips:view" />,
+            children: [
+              {
+                path: TRIPS,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <TripsPage />
+                  </Suspense>
+                ),
+              },
+            ],
           },
           {
-            path: LIVE_MONITOR,
-            element: (
-              <Suspense fallback={<PageLoader />}>
-                <LiveMonitorPage />
-              </Suspense>
-            ),
+            element: <RequirePermission permission="live_monitor:view" />,
+            children: [
+              {
+                path: LIVE_MONITOR,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <LiveMonitorPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: '/trips/live',
+                element: <Navigate to={LIVE_MONITOR} replace />,
+              },
+              {
+                path: '/live-monitor',
+                element: <Navigate to={LIVE_MONITOR} replace />,
+              },
+            ],
           },
           {
-            path: '/trips/live',
-            element: <Navigate to={LIVE_MONITOR} replace />,
+            element: <RequirePermission permission="drivers:view" />,
+            children: [
+              {
+                path: DRIVERS,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <DriverDirectoryPage />
+                  </Suspense>
+                ),
+              },
+            ],
           },
           {
-            path: '/live-monitor',
-            element: <Navigate to={LIVE_MONITOR} replace />,
+            element: <RequirePermission permission="drivers:onboard" />,
+            children: [
+              {
+                path: DRIVER_ONBOARDING,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <DriverOnboardingPage />
+                  </Suspense>
+                ),
+              },
+            ],
           },
           {
-            path: DRIVERS,
-            element: (
-              <Suspense fallback={<PageLoader />}>
-                <DriverDirectoryPage />
-              </Suspense>
-            ),
+            element: <RequirePermission permission="companies:view" />,
+            children: [
+              {
+                path: COMPANIES,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <B2BAccountsPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: B2B_ACCOUNTS,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <B2BAccountsPage />
+                  </Suspense>
+                ),
+              },
+            ],
           },
           {
-            path: DRIVER_ONBOARDING,
-            element: (
-              <Suspense fallback={<PageLoader />}>
-                <DriverOnboardingPage />
-              </Suspense>
-            ),
+            element: <RequirePermission permission="payroll:view" />,
+            children: [
+              {
+                path: PAYROLL,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <PayrollPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: PAYROLL_MONTHLY_DRIVER,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <DriverMonthlyPayoutPage />
+                  </Suspense>
+                ),
+              },
+            ],
           },
           {
-            path: COMPANIES,
-            element: (
-              <Suspense fallback={<PageLoader />}>
-                <B2BAccountsPage />
-              </Suspense>
-            ),
+            element: <RequirePermission permission="invoices:view" />,
+            children: [
+              {
+                path: INVOICES,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <InvoicesPage />
+                  </Suspense>
+                ),
+              },
+            ],
           },
           {
-            path: B2B_ACCOUNTS,
-            element: (
-              <Suspense fallback={<PageLoader />}>
-                <B2BAccountsPage />
-              </Suspense>
-            ),
-          },
-          {
-            path: PAYROLL,
-            element: (
-              <Suspense fallback={<PageLoader />}>
-                <PayrollPage />
-              </Suspense>
-            ),
-          },
-          {
-            path: PAYROLL_MONTHLY_DRIVER,
-            element: (
-              <Suspense fallback={<PageLoader />}>
-                <DriverMonthlyPayoutPage />
-              </Suspense>
-            ),
-          },
-          {
-            path: INVOICES,
-            element: (
-              <Suspense fallback={<PageLoader />}>
-                <InvoicesPage />
-              </Suspense>
-            ),
-          },
-          {
-            path: REPORTS,
-            element: (
-              <Suspense fallback={<PageLoader />}>
-                <ReportsPage />
-              </Suspense>
-            ),
+            element: <RequirePermission permission="reports:view" />,
+            children: [
+              {
+                path: REPORTS,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <ReportsPage />
+                  </Suspense>
+                ),
+              },
+            ],
           },
           {
             element: <RequireSuperAdmin />,
             children: [
               {
-                path: ADMINS,
+                path: USER_MANAGEMENT,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <AdminManagementPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: '/admin-management',
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <AdminManagementPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: '/admins',
                 element: (
                   <Suspense fallback={<PageLoader />}>
                     <AdminManagementPage />

@@ -17,7 +17,7 @@ import { createAdminRecoveryModule } from '../../src/modules/admin-recovery/inde
 import { AdminTripRecoveryEntity } from '../../src/modules/admin-recovery/types/admin-recovery.types.js';
 import { env } from '../../src/config/env.config.js';
 
-describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)', () => {
+describe('Admin Recovery — POST /api/v1/staff/trips/:id/fail Routes (ADM-027)', () => {
   let repository: InMemoryAdminRecoveryRepository;
   let app: any;
 
@@ -120,7 +120,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)'
   describe('Authentication & RBAC', () => {
     it('returns 401 UNAUTHORIZED if Authorization header is missing', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/fail`)
+        .post(`/api/v1/staff/trips/${validTripId}/fail`)
         .send({ reason: 'Cargo destroyed in transit', cargoStatus: 'TOTAL_LOSS' });
 
       expect(res.status).toBe(401);
@@ -129,7 +129,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)'
 
     it('returns 403 FORBIDDEN if token belongs to a DRIVER', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/fail`)
+        .post(`/api/v1/staff/trips/${validTripId}/fail`)
         .set('Authorization', `Bearer ${driverToken}`)
         .send({ reason: 'Cargo destroyed in transit', cargoStatus: 'TOTAL_LOSS' });
 
@@ -139,7 +139,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)'
 
     it('returns 403 FORBIDDEN if token belongs to a COMPANY_ADMIN', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/fail`)
+        .post(`/api/v1/staff/trips/${validTripId}/fail`)
         .set('Authorization', `Bearer ${companyToken}`)
         .send({ reason: 'Cargo destroyed in transit', cargoStatus: 'TOTAL_LOSS' });
 
@@ -151,7 +151,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)'
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/fail`)
+        .post(`/api/v1/staff/trips/${validTripId}/fail`)
         .set('Authorization', `Bearer ${dispatcherToken}`)
         .send({ reason: 'Vehicle rollover accident on expressway', cargoStatus: 'TOTAL_LOSS' });
 
@@ -165,7 +165,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)'
       repository.seedTrip(mockOngoingTrip);
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/fail`)
+        .post(`/api/v1/staff/trips/${validTripId}/fail`)
         .set('Authorization', `Bearer ${financeToken}`)
         .send({ reason: 'Total theft of container in transit', cargoStatus: 'LOST' });
 
@@ -179,7 +179,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)'
   describe('Validation & Payload Boundaries', () => {
     it('returns 400 VALIDATION_ERROR if :id is not a valid UUID', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/trips/bad-uuid/fail')
+        .post('/api/v1/staff/trips/bad-uuid/fail')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'Cargo lost', cargoStatus: 'LOST' });
 
@@ -190,7 +190,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)'
 
     it('returns 400 VALIDATION_ERROR if reason is missing', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/fail`)
+        .post(`/api/v1/staff/trips/${validTripId}/fail`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ cargoStatus: 'DAMAGED' });
 
@@ -200,7 +200,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)'
 
     it('returns 400 VALIDATION_ERROR if reason is less than 5 characters', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/fail`)
+        .post(`/api/v1/staff/trips/${validTripId}/fail`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'bad', cargoStatus: 'DAMAGED' });
 
@@ -210,7 +210,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)'
 
     it('returns 400 VALIDATION_ERROR if cargoStatus is invalid', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/fail`)
+        .post(`/api/v1/staff/trips/${validTripId}/fail`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'Goods broken in transit', cargoStatus: 'INVALID_ENUM' });
 
@@ -220,7 +220,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)'
 
     it('returns 400 VALIDATION_ERROR if unknown fields are supplied (.strict())', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/fail`)
+        .post(`/api/v1/staff/trips/${validTripId}/fail`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           reason: 'Mechanical failure',
@@ -236,7 +236,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)'
   describe('Domain Invariants & Happy Paths', () => {
     it('returns 404 NOT_FOUND if trip does not exist', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/fail`)
+        .post(`/api/v1/staff/trips/${validTripId}/fail`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'Cargo destroyed in fire', cargoStatus: 'TOTAL_LOSS' });
 
@@ -252,7 +252,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)'
       });
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/fail`)
+        .post(`/api/v1/staff/trips/${validTripId}/fail`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ reason: 'Delayed claim on finished trip', cargoStatus: 'DAMAGED' });
 
@@ -270,7 +270,7 @@ describe('Admin Recovery — POST /api/v1/admin/trips/:id/fail Routes (ADM-027)'
       });
 
       const res = await request(app)
-        .post(`/api/v1/admin/trips/${validTripId}/fail`)
+        .post(`/api/v1/staff/trips/${validTripId}/fail`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           reason: 'Fire spread to cargo bay, entire consignment lost',

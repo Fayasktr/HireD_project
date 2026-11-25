@@ -1,8 +1,71 @@
 export type TripStatus = 'assigned' | 'ongoing' | 'closed';
+export type TripEntityType = 'B2B' | 'B2C';
+export type TripCategory = 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+export type B2cTripType = 'ONE_WAY' | 'ROUND_TRIP';
+export type DriverType = 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
+export type TripPayoutHoldStatus = 'NONE' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
+
+export type TripEvidenceType =
+  | 'START_ODOMETER'
+  | 'END_ODOMETER'
+  | 'VEHICLE_FRONT'
+  | 'VEHICLE_BACK'
+  | 'VEHICLE_LEFT'
+  | 'VEHICLE_RIGHT'
+  | 'SECONDARY_VEHICLE_FRONT'
+  | 'SECONDARY_VEHICLE_BACK'
+  | 'SECONDARY_VEHICLE_LEFT'
+  | 'SECONDARY_VEHICLE_RIGHT';
 
 export interface Coordinates {
   latitude: number;
   longitude: number;
+}
+
+export interface VehicleAnglePhotosDto {
+  front: string;
+  back: string;
+  left: string;
+  right: string;
+}
+
+export interface HandoverChecklistDto {
+  keyHandoverConfirmed: boolean;
+  notes?: string | null;
+}
+
+export interface CustomChecklistConfigItem {
+  id: string;
+  label: string;
+  required: boolean;
+}
+
+export interface CustomChecklistItemDto {
+  id: string;
+  label: string;
+  completed: boolean;
+}
+
+export interface DriverPayoutRateConfig {
+  perTripAllowance?: number | null;
+  commissionPercent?: number | null;
+  baseRate?: number | null;
+  perKmRate?: number | null;
+}
+
+export interface PayoutSnapshot {
+  driverType: DriverType;
+  tripAmount: string | null;
+  driverSplitPercent: string | null;
+  perTripAllowance: string | null;
+  baseRate: string | null;
+  perKmRate: string | null;
+  odometerDistanceKm: string;
+  appliedCredit: string;
+  calculatedAt: string;
+  chartId?: string;
+  chartName?: string;
+  chartEffectiveFrom?: string | null;
 }
 
 export interface DriverTrip {
@@ -10,6 +73,11 @@ export interface DriverTrip {
   code: string;
   driverId: string;
   status: TripStatus;
+  entityType: TripEntityType;
+  category: TripCategory;
+  b2cType: B2cTripType | null;
+  otpRequired: boolean;
+  customChecklistConfig: CustomChecklistConfigItem[] | null;
   scheduledAt: string;
   scheduledLabel: string;
   isToday: boolean;
@@ -30,6 +98,13 @@ export interface DriverTrip {
   notes: string | null;
   startedAt: string | null;
   completedAt: string | null;
+  startOdometerReading: number | null;
+  endOdometerReading: number | null;
+  odometerDistanceKm: number | null;
+  gpsDistanceKm: number | null;
+  discrepancyPercent: number | null;
+  payoutHoldStatus: TripPayoutHoldStatus;
+  explanationRequired?: boolean;
   walletCreditAmount: number | null;
   hasCloseSelfie: boolean;
 }
@@ -39,14 +114,36 @@ export interface DriverTripsResult {
 }
 
 export interface StartTripDto {
-  selfiePath: string;
+  selfiePath?: string | null;
+  startOdometerReading: number;
+  startOdometerPhotoPath: string;
+  vehiclePhotos?: VehicleAnglePhotosDto;
+  secondaryVehiclePhotos?: VehicleAnglePhotosDto;
+  handoverChecklist?: HandoverChecklistDto;
+  customChecklistItems?: CustomChecklistItemDto[];
   location?: Coordinates | null;
 }
 
 export interface CloseTripDto {
-  otp: string;
+  otp?: string | null;
+  endOdometerReading: number;
+  endOdometerPhotoPath: string;
+  gpsDistanceKm?: number | null;
+  gpsSignalPoor?: boolean;
+  driverExplanation?: string | null;
   confirmZeroExpenses?: boolean;
   location?: Coordinates | null;
+}
+
+export interface RequestTripEvidenceUploadDto {
+  evidenceType: TripEvidenceType;
+  contentType: 'image/jpeg' | 'image/png' | 'image/webp';
+}
+
+export interface TripEvidenceUploadResult {
+  objectKey: string;
+  uploadUrl: string;
+  expiresAt: string;
 }
 
 export type TripConcernReason = 'scheduleConflict' | 'familyEmergency' | 'vehicleIssue' | 'unableToReachPickup' | 'other';
@@ -104,6 +201,16 @@ export interface CloseSelfieUploadResult {
 
 export interface VerifyCloseSelfieDto {
   selfiePath: string;
+}
+
+export interface SubmitDiscrepancyExplanationDto {
+  driverExplanation: string;
+}
+
+export interface SubmitDiscrepancyExplanationResult {
+  tripId: string;
+  payoutHoldStatus: TripPayoutHoldStatus;
+  driverExplanation: string;
 }
 
 export type TripExpenseType = 'fuel' | 'toll' | 'parking' | 'food' | 'accommodation';

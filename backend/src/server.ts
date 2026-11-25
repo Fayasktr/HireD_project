@@ -1,4 +1,6 @@
 import { startMonthlyStatementsJob } from './jobs/monthly-statements.job.js';
+import { startDriverAvailabilityPromptJob } from './jobs/driver-availability-prompt.job.js';
+import { startLeaveEscalationJob } from './jobs/leave-escalation.job.js';
 // ==============================================================================
 // Server Lifecycle & Startup Harness
 // Handles HTTP binding, database connectivity, and graceful shutdown
@@ -28,6 +30,8 @@ async function bootstrap(): Promise<void> {
   }
 
   const stopStatementsJob = startMonthlyStatementsJob(prismaService.client);
+  const stopAvailabilityPromptJob = startDriverAvailabilityPromptJob(prismaService.client);
+  const stopLeaveEscalationJob = startLeaveEscalationJob(prismaService.client);
 
   const server = app.listen(env.PORT, () => {
     logger.info(
@@ -43,6 +47,8 @@ async function bootstrap(): Promise<void> {
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'Graceful shutdown initiated');
     stopStatementsJob();
+    stopAvailabilityPromptJob();
+    stopLeaveEscalationJob();
 
     server.close(async () => {
       logger.info('HTTP server closed');

@@ -1,7 +1,21 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { postTripEarning } from '../../financial-ledger/repositories/ledger-posting.repository.js';
-import { CreateDriverConcernDto, DriverConcern, DriverConcernReason, RaiseTripConcernDto, TripConcernReason, TripHistoryQuery } from '../types/driver-trips.types.js';
-import { BadRequestError, ConflictError } from '../../../shared/errors/app.error.js';
+import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
+import { convertReservedToUsedCredit } from '@shared/credit/revolving-credit.helper.js';
+import { BadRequestError, ConflictError } from '@shared/errors/app.error.js';
+import {
+  B2cTripType, CreateDriverConcernDto, CustomChecklistConfigItem, CustomChecklistItemDto,
+  DriverConcern, DriverPayoutRateConfig, DriverType,
+  HandoverChecklistDto, RaiseTripConcernDto, TripCategory,
+  TripEntityType, TripHistoryQuery, TripPayoutHoldStatus, VehicleAnglePhotosDto,
+} from '../types/driver-trips.types.js';
+import { applyChartPayout } from '../services/trip-chart-payout.service.js';
+import { TripPayoutSnapshotService, tripPayoutSnapshotService } from '../services/trip-payout-snapshot.service.js';
+import {
+  ACTIVE_TRIP_INCLUDE, buildCloseExecutionUpdateData, buildCloseExecutionWhere,
+  buildHistoryWhere, buildStartExecutionData, fromLegacyTripConcernReason,
+  HISTORY_DETAILS_INCLUDE, HISTORY_TRIP_INCLUDE, toDriverConcern,
+  toHistoryTripDetailsRecord, toHistoryTripRecord, toTripRecord,
+} from './driver-trips.mapper.js';
 
 type DecimalLike = number | string | { toString(): string };
 
@@ -11,6 +25,11 @@ export interface TripRecord {
   orderId?: string | null;
   driverId: string;
   status: string;
+  entityType: TripEntityType;
+  category: TripCategory;
+  b2cType: B2cTripType | null;
+  otpRequired: boolean;
+  customChecklistConfig: CustomChecklistConfigItem[] | null;
   scheduledAt: Date;
   pickupLatitude: DecimalLike;
   pickupLongitude: DecimalLike;
@@ -30,7 +49,15 @@ export interface TripRecord {
   concernPending: boolean;
   latestConcern: DriverConcern | null;
   dropOtp?: string | null;
+  yardReceiverOtp?: string | null;
+  b2cLinkOtp?: string | null;
   closeSelfiePath: string | null;
+  startOdometerReading: DecimalLike | null;
+  endOdometerReading: DecimalLike | null;
+  odometerDistanceKm: DecimalLike | null;
+  gpsDistanceKm: DecimalLike | null;
+  discrepancyPercent: DecimalLike | null;
+  payoutHoldStatus: TripPayoutHoldStatus;
   startedAt: Date | null;
   completedAt: Date | null;
   walletCreditAmount: DecimalLike | null;
@@ -43,6 +70,7 @@ export interface IDriverTripsRepository {
   setCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
   closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null>;
+  saveDiscrepancyExplanation(tripId: string, driverId: string, explanation: string): Promise<boolean>;
   createTripExpense(input: CreateTripExpenseInput): Promise<boolean>;
   findById(tripId: string): Promise<Pick<TripRecord, 'id' | 'driverId' | 'status'> | null>;
   createDriverConcern(tripId: string, driverId: string, concern: CreateDriverConcernDto): Promise<DriverConcern>;
@@ -50,6 +78,7 @@ export interface IDriverTripsRepository {
   findDriverConcernById(concernId: string, driverId: string): Promise<DriverConcern | null>;
   findHistoryByDriverId(driverId: string, query: TripHistoryQuery): Promise<HistoryTripRecord[]>;
   findHistoryDetailsById(tripId: string, driverId: string): Promise<HistoryTripDetailsRecord | null>;
+  findAccountsAdminUserIds(): Promise<string[]>;
 }
 
 export interface CreateTripExpenseInput {
@@ -65,26 +94,40 @@ export interface CreateTripExpenseInput {
 export interface StartAssignedTripInput {
   tripId: string;
   driverId: string;
-  selfiePath: string;
+  selfiePath?: string | null;
+  startOdometerReading: number;
+  startOdometerPhotoPath: string;
+  vehiclePhotos?: VehicleAnglePhotosDto | null;
+  secondaryVehiclePhotos?: VehicleAnglePhotosDto | null;
+  handoverChecklist?: HandoverChecklistDto | null;
+  customChecklistItems?: CustomChecklistItemDto[] | null;
   startedAt: Date;
+  maxScheduledAt?: Date;
   location?: { latitude: number; longitude: number } | null;
 }
 
 export interface CloseOngoingTripInput {
   tripId: string;
   driverId: string;
-  otp: string;
+  otp: string | null;
+  otpChannel: 'RECEIVER_OTP' | 'YARD_RECEIVER_OTP' | 'B2C_LINK_OTP' | 'NONE';
   confirmZeroExpenses?: boolean;
-  selfiePath: string;
+  selfiePath?: string | null;
+  endOdometerReading: number;
+  endOdometerPhotoPath: string;
+  odometerDistanceKm: number;
+  gpsDistanceKm: number | null;
+  discrepancyPercent: number | null;
+  gpsSignalPoor: boolean;
+  driverExplanation: string | null;
+  payoutHoldStatus: TripPayoutHoldStatus;
   completedAt: Date;
   location?: { latitude: number; longitude: number } | null;
-  /** Closure metadata decided by the service layer (not hardcoded in the repo). */
   outcome: 'COMPLETED';
   closedBy: 'DRIVER';
-  payoutStatus: 'CREDITED';
+  payoutStatus: 'CREDITED' | 'DECIDED_BY_ADMIN';
 }
 
-/** Flat projection used by history mappers (mirrors pre-normalization Trip columns). */
 export interface HistoryTripRecord {
   id: string;
   code: string;
@@ -99,14 +142,8 @@ export interface HistoryTripRecord {
   walletCreditAmount: DecimalLike | null;
   payoutCreditedAt: Date | null;
   concerns: Array<{
-    id: string;
-    type: string;
-    reason: string;
-    description: string;
-    status: string;
-    remark: string | null;
-    createdAt: Date;
-    updatedAt?: Date | null;
+    id: string; type: string; reason: string; description: string;
+    status: string; remark: string | null; createdAt: Date; updatedAt?: Date | null;
   }>;
 }
 
@@ -116,44 +153,23 @@ export interface HistoryTripDetailsRecord extends HistoryTripRecord {
   closureNote: string | null;
   closureNotedAt: Date | null;
   expenses: Array<{
-    id: string;
-    type: string;
-    amount: DecimalLike;
-    description: string | null;
-    receiptPath: string | null;
+    id: string; type: string; amount: DecimalLike; description: string | null; receiptPath: string | null;
   }>;
 }
 
-const ACTIVE_TRIP_INCLUDE = {
-  route: true,
-  contact: true,
-  execution: true,
-  closure: true,
-  commercial: true,
-  concerns: {
-    orderBy: { createdAt: 'desc' as const },
-    take: 1,
-  },
-};
-
-const HISTORY_CONCERN_STATUSES = ['APPROVED', 'REJECTED', 'CLOSED_BY_ADMIN'] as const;
-
 export class PrismaDriverTripsRepository implements IDriverTripsRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly payoutSnapshotService: TripPayoutSnapshotService = tripPayoutSnapshotService,
+  ) {}
 
   async findActiveByDriverId(driverId: string): Promise<TripRecord[]> {
     const trips = await this.prisma.trip.findMany({
-      where: {
-        driverId,
-        status: { in: ['ASSIGNED', 'ONGOING'] },
-      },
-      orderBy: [
-        { status: 'desc' },
-        { scheduledAt: 'asc' },
-      ],
+      where: { driverId, status: { in: ['ASSIGNED', 'ONGOING'] } },
+      orderBy: [{ status: 'desc' }, { scheduledAt: 'asc' }],
       include: ACTIVE_TRIP_INCLUDE,
     });
-    return trips.map((trip) => this.toTripRecord(trip));
+    return trips.map((trip) => toTripRecord(trip));
   }
 
   async findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null> {
@@ -161,7 +177,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       where: { id: tripId, driverId },
       include: ACTIVE_TRIP_INCLUDE,
     });
-    return trip ? this.toTripRecord(trip) : null;
+    return trip ? toTripRecord(trip) : null;
   }
 
   async findById(tripId: string): Promise<Pick<TripRecord, 'id' | 'driverId' | 'status'> | null> {
@@ -171,8 +187,16 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
     });
   }
 
+  async findAccountsAdminUserIds(): Promise<string[]> {
+    const admins = await this.prisma.admin.findMany({
+      where: { role: 'ACCOUNTS', user: { status: 'ACTIVE' } },
+      select: { userId: true },
+    });
+    return admins.map((admin) => admin.userId);
+  }
+
   async findHistoryByDriverId(driverId: string, query: TripHistoryQuery): Promise<HistoryTripRecord[]> {
-    const where = this.buildHistoryWhere(driverId, query);
+    const where = buildHistoryWhere(driverId, query);
     if (query.cursor) {
       const cursorExists = await this.prisma.trip.findFirst({
         where: { ...where, id: query.cursor },
@@ -185,19 +209,9 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       take: query.limit + 1,
       orderBy: [{ execution: { endedAt: 'desc' } }, { id: 'desc' }],
-      include: {
-        route: true,
-        execution: true,
-        closure: true,
-        commercial: true,
-        concerns: {
-          where: { status: { in: [...HISTORY_CONCERN_STATUSES] } },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-        },
-      },
+      include: HISTORY_TRIP_INCLUDE,
     });
-    return trips.map((trip) => this.toHistoryTripRecord(trip));
+    return trips.map((trip) => toHistoryTripRecord(trip));
   }
 
   async findHistoryDetailsById(tripId: string, driverId: string): Promise<HistoryTripDetailsRecord | null> {
@@ -208,46 +222,26 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         status: { in: ['CLOSED', 'REASSIGNED', 'MISSED', 'CANCELLED'] },
         execution: { endedAt: { not: null } },
       },
-      include: {
-        route: true,
-        execution: true,
-        closure: true,
-        commercial: true,
-        expenses: { orderBy: { createdAt: 'asc' } },
-        concerns: {
-          where: { status: { in: [...HISTORY_CONCERN_STATUSES] } },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-        },
-      },
+      include: HISTORY_DETAILS_INCLUDE,
     });
-    return trip ? this.toHistoryTripDetailsRecord(trip) : null;
+    return trip ? toHistoryTripDetailsRecord(trip) : null;
   }
 
   async createDriverConcern(tripId: string, driverId: string, concern: CreateDriverConcernDto): Promise<DriverConcern> {
     const expectedTripStatus = concern.type === 'PRE_TRIP' ? 'ASSIGNED' : 'ONGOING';
-
     return this.prisma.$transaction(async (tx) => {
       const trip = await tx.trip.findFirst({
         where: { id: tripId, driverId, status: expectedTripStatus },
         select: { id: true },
       });
-      if (!trip) {
-        throw new ConflictError('Trip is no longer in a state that permits this concern');
-      }
-
+      if (!trip) throw new ConflictError('Trip is no longer in a state that permits this concern');
       const created = await tx.concern.create({
         data: {
-          tripId,
-          driverId,
-          type: concern.type,
-          reason: concern.reason,
-          description: concern.description,
-          latitude: concern.location?.latitude ?? null,
-          longitude: concern.location?.longitude ?? null,
+          tripId, driverId, type: concern.type, reason: concern.reason, description: concern.description,
+          latitude: concern.location?.latitude ?? null, longitude: concern.location?.longitude ?? null,
         },
       });
-      return this.toDriverConcern(created);
+      return toDriverConcern(created);
     });
   }
 
@@ -260,10 +254,8 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
   }
 
   async findDriverConcernById(concernId: string, driverId: string): Promise<DriverConcern | null> {
-    const record = await this.prisma.concern.findFirst({
-      where: { id: concernId, driverId },
-    });
-    return record ? this.toDriverConcern(record) : null;
+    const record = await this.prisma.concern.findFirst({ where: { id: concernId, driverId } });
+    return record ? toDriverConcern(record) : null;
   }
 
   async markConcernPending(tripId: string, driverId: string, concern: RaiseTripConcernDto): Promise<boolean> {
@@ -273,13 +265,10 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         select: { id: true },
       });
       if (!trip) return false;
-
       await tx.concern.create({
         data: {
-          tripId,
-          driverId,
-          type: 'PRE_TRIP',
-          reason: this.fromLegacyTripConcernReason(concern.reason),
+          tripId, driverId, type: 'PRE_TRIP',
+          reason: fromLegacyTripConcernReason(concern.reason),
           description: (concern.description ?? '').slice(0, 300) || 'Concern raised',
         },
       });
@@ -293,7 +282,6 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       select: { id: true },
     });
     if (!trip) return false;
-
     await this.prisma.tripExecution.upsert({
       where: { tripId },
       create: { tripId, closeSelfiePath: objectKey },
@@ -309,59 +297,47 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           id: input.tripId,
           driverId: input.driverId,
           status: 'ASSIGNED',
-          scheduledAt: { lte: input.startedAt },
+          scheduledAt: { lte: input.maxScheduledAt ?? input.startedAt },
         },
         select: { id: true, orderId: true },
       });
       if (!trip) return null;
 
+      const executionData = buildStartExecutionData(input);
       const startedTrip = await tx.trip.update({
         where: { id: trip.id },
-        data: {
-          status: 'ONGOING',
-          execution: {
-            upsert: {
-              create: {
-                startSelfiePath: input.selfiePath,
-                startLatitude: input.location?.latitude ?? null,
-                startLongitude: input.location?.longitude ?? null,
-                startedAt: input.startedAt,
-              },
-              update: {
-                startSelfiePath: input.selfiePath,
-                startLatitude: input.location?.latitude ?? null,
-                startLongitude: input.location?.longitude ?? null,
-                startedAt: input.startedAt,
-              },
-            },
-          },
-        },
+        data: { status: 'ONGOING', execution: { upsert: { create: executionData, update: executionData } } },
         include: ACTIVE_TRIP_INCLUDE,
       });
 
       if (trip.orderId) {
-        await tx.order.update({
-          where: { id: trip.orderId },
-          data: { status: 'ONGOING' },
-        });
+        await tx.order.update({ where: { id: trip.orderId }, data: { status: 'ONGOING' } });
       }
-      return this.toTripRecord(startedTrip);
+      return toTripRecord(startedTrip);
     });
   }
 
   async closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null> {
     return this.prisma.$transaction(async (tx) => {
+      const executionWhere = buildCloseExecutionWhere(input);
       const trip = await tx.trip.findFirst({
         where: {
-          id: input.tripId,
-          driverId: input.driverId,
-          status: 'ONGOING',
-          execution: {
-            dropOtp: input.otp,
-            closeSelfiePath: input.selfiePath,
+          id: input.tripId, driverId: input.driverId, status: 'ONGOING',
+          ...(executionWhere ? { execution: executionWhere } : {}),
+        },
+        select: {
+          id: true, orderId: true, commercial: true,
+          driver: { select: { driverType: true, payoutRateConfig: true, salaryPayoutPercent: true } },
+          execution: { select: { startedAt: true } },
+          expenses: { select: { id: true }, take: 1 },
+          order: {
+            select: {
+              companyId: true,
+              fare: { select: { amount: true } },
+              company: { select: { driverSplitPercent: true, companySplitPercent: true } },
+            },
           },
         },
-        select: { id: true, orderId: true, commercial: true, expenses: { select: { id: true }, take: 1 }, order: { select: { fare: { select: { amount: true } }, company: { select: { driverSplitPercent: true, companySplitPercent: true } } } } },
       });
       if (!trip) return null;
       if (!input.confirmZeroExpenses && trip.expenses.length === 0) {
@@ -369,28 +345,57 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       }
 
       const claimed = await tx.trip.updateMany({
-        where: { id: trip.id, driverId: input.driverId, status: 'ONGOING', execution: { dropOtp: input.otp, closeSelfiePath: input.selfiePath }, ...(!input.confirmZeroExpenses ? { expenses: { some: {} } } : {}) },
+        where: {
+          id: trip.id, driverId: input.driverId, status: 'ONGOING',
+          ...(executionWhere ? { execution: executionWhere } : {}),
+          ...(!input.confirmZeroExpenses ? { expenses: { some: {} } } : {}),
+        },
         data: { status: 'CLOSED' },
       });
       if (claimed.count !== 1) return null;
 
-      const amount = trip.commercial?.tripAmount ?? trip.order?.fare?.amount;
-      const company = trip.order?.company;
       if (trip.commercial?.payoutBatchId || (trip.commercial?.payoutStatus && trip.commercial.payoutStatus !== 'NONE')) {
         throw new ConflictError('Trip payout has already been processed');
       }
-      const credit = trip.commercial?.walletCreditAmount != null
-        ? new Prisma.Decimal(trip.commercial.walletCreditAmount)
-        : (amount != null && company ? new Prisma.Decimal(amount).mul(company.driverSplitPercent).div(100).toDecimalPlaces(2) : null);
-      const commercial = credit?.greaterThan(0) ? {
-        tripAmount: trip.commercial?.tripAmount ?? amount,
-        driverSplitPercent: trip.commercial?.driverSplitPercent ?? company?.driverSplitPercent,
-        companySplitPercent: trip.commercial?.companySplitPercent ?? company?.companySplitPercent,
-        walletCreditAmount: credit,
-        companyShareAmount: trip.commercial?.companyShareAmount ?? (amount != null ? new Prisma.Decimal(amount).minus(credit) : null),
-        payoutStatus: input.payoutStatus,
-        payoutCreditedAt: input.completedAt,
-      } : { payoutStatus: 'NONE' as const };
+
+      const company = trip.order?.company;
+      const driverType = (trip.driver?.driverType ?? 'COMMISSION') as DriverType;
+      const legacyResult = this.payoutSnapshotService.calculateAndSnapshot({
+        driverType,
+        rateConfig: (trip.driver?.payoutRateConfig ?? null) as DriverPayoutRateConfig | null,
+        tripAmount: trip.commercial?.tripAmount ?? trip.order?.fare?.amount ?? null,
+        driverSplitPercent: trip.commercial?.driverSplitPercent ?? company?.driverSplitPercent ?? null,
+        companySplitPercent: trip.commercial?.companySplitPercent ?? company?.companySplitPercent ?? null,
+        existingWalletCreditAmount: trip.commercial?.walletCreditAmount ?? null,
+        odometerDistanceKm: input.odometerDistanceKm,
+        calculatedAt: input.completedAt,
+      });
+
+      const isHeld = input.payoutHoldStatus === 'PENDING_REVIEW';
+      const snapshotResult = await applyChartPayout(tx, {
+        tripId: trip.id,
+        driverType,
+        salaryPayoutPercent: trip.driver?.salaryPayoutPercent ?? null,
+        startedAt: trip.execution?.startedAt ?? input.completedAt,
+        distanceKm: input.odometerDistanceKm,
+        isHeld,
+        legacy: legacyResult,
+      });
+      const hasPositiveCredit = snapshotResult.walletCreditAmount.greaterThan(0);
+      const commercial = {
+        tripAmount: snapshotResult.tripAmount,
+        driverSplitPercent: snapshotResult.driverSplitPercent,
+        companySplitPercent: snapshotResult.companySplitPercent,
+        companyShareAmount: snapshotResult.companyShareAmount,
+        walletCreditAmount: snapshotResult.walletCreditAmount,
+        payoutHoldStatus: input.payoutHoldStatus,
+        appliedDriverType: snapshotResult.appliedDriverType,
+        payoutSnapshot: snapshotResult.payoutSnapshot as unknown as Prisma.InputJsonValue,
+        payoutStatus: isHeld ? ('DECIDED_BY_ADMIN' as const) : hasPositiveCredit ? ('CREDITED' as const) : ('NONE' as const),
+        payoutCreditedAt: !isHeld && hasPositiveCredit ? input.completedAt : null,
+      };
+      const executionUpdate = buildCloseExecutionUpdateData(input);
+      const closureData = { outcome: input.outcome, closedBy: input.closedBy };
 
       const closedTrip = await tx.trip.update({
         where: { id: trip.id },
@@ -398,55 +403,50 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           status: 'CLOSED',
           execution: {
             upsert: {
-              create: {
-                dropOtp: input.otp,
-                closeSelfiePath: input.selfiePath,
-                endLatitude: input.location?.latitude ?? null,
-                endLongitude: input.location?.longitude ?? null,
-                completedAt: input.completedAt,
-                endedAt: input.completedAt,
-              },
-              update: {
-                endLatitude: input.location?.latitude ?? null,
-                endLongitude: input.location?.longitude ?? null,
-                completedAt: input.completedAt,
-                endedAt: input.completedAt,
-              },
+              create: { dropOtp: input.otp, closeSelfiePath: input.selfiePath ?? null, ...executionUpdate },
+              update: executionUpdate,
             },
           },
-          closure: {
-            upsert: {
-              create: {
-                outcome: input.outcome,
-                closedBy: input.closedBy,
-              },
-              update: {
-                outcome: input.outcome,
-                closedBy: input.closedBy,
-              },
-            },
-          },
-          commercial: {
-            upsert: {
-              create: commercial,
-              update: commercial,
-            },
-          },
+          closure: { upsert: { create: closureData, update: closureData } },
+          commercial: { upsert: { create: commercial, update: commercial } },
         },
         include: ACTIVE_TRIP_INCLUDE,
       });
 
-      if (credit?.greaterThan(0)) {
-        await postTripEarning(tx, { id: trip.id, driverId: input.driverId }, credit, input.completedAt);
+      if (!isHeld && hasPositiveCredit) {
+        await postTripEarning(tx, { id: trip.id, driverId: input.driverId }, snapshotResult.walletCreditAmount, input.completedAt);
       }
-
       if (trip.orderId) {
-        await tx.order.update({
-          where: { id: trip.orderId },
-          data: { status: 'COMPLETED' },
-        });
+        await tx.order.update({ where: { id: trip.orderId }, data: { status: 'COMPLETED' } });
+        if (trip.order?.companyId && (tx as any).companyCreditLimit?.findUnique) {
+          const reservedAmt = trip.order.fare?.amount ?? snapshotResult.tripAmount ?? new Prisma.Decimal(0);
+          const finalAmt = snapshotResult.tripAmount ?? trip.order.fare?.amount ?? new Prisma.Decimal(0);
+          await convertReservedToUsedCredit(tx, trip.order.companyId, reservedAmt, finalAmt);
+        }
       }
-      return this.toTripRecord(closedTrip);
+      return toTripRecord(closedTrip);
+    });
+  }
+
+  async saveDiscrepancyExplanation(tripId: string, driverId: string, explanation: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const trip = await tx.trip.findFirst({
+        where: {
+          id: tripId,
+          driverId,
+          status: 'CLOSED',
+          commercial: { is: { payoutHoldStatus: 'PENDING_REVIEW' } },
+        },
+        select: { id: true },
+      });
+      if (!trip) return false;
+
+      await tx.tripExecution.upsert({
+        where: { tripId },
+        create: { tripId, driverExplanation: explanation },
+        update: { driverExplanation: explanation },
+      });
+      return true;
     });
   }
 
@@ -460,11 +460,8 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       if (input.receiptPath) {
         const receipt = await tx.tripExpenseReceiptUpload.createMany({
           data: [{
-            tripId: input.tripId,
-            driverId: input.driverId,
-            objectKey: input.receiptPath,
-            contentType: input.receiptContentType ?? 'application/octet-stream',
-            consumedAt: new Date(),
+            tripId: input.tripId, driverId: input.driverId, objectKey: input.receiptPath,
+            contentType: input.receiptContentType ?? 'application/octet-stream', consumedAt: new Date(),
           }],
           skipDuplicates: true,
         });
@@ -472,143 +469,11 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       }
       await tx.tripExpense.create({
         data: {
-          tripId: input.tripId,
-          driverId: input.driverId,
-          type: input.type,
-          amount: input.amount,
-          description: input.description,
-          receiptPath: input.receiptPath,
+          tripId: input.tripId, driverId: input.driverId, type: input.type,
+          amount: input.amount, description: input.description, receiptPath: input.receiptPath,
         },
       });
       return true;
     });
-  }
-
-  private buildHistoryWhere(driverId: string, query: TripHistoryQuery): Record<string, unknown> {
-    const endedAtFilter: Record<string, unknown> = { not: null };
-    if (query.from) endedAtFilter.gte = query.from;
-    if (query.to) endedAtFilter.lte = query.to;
-
-    const where: Record<string, unknown> = {
-      driverId,
-      status: { in: ['CLOSED', 'REASSIGNED', 'MISSED', 'CANCELLED'] },
-      execution: { endedAt: endedAtFilter },
-    };
-
-    if (query.filter === 'completed') {
-      where.closure = { outcome: 'COMPLETED' };
-    }
-    if (query.filter === 'issues') {
-      where.OR = [
-        { concerns: { some: { status: { in: [...HISTORY_CONCERN_STATUSES] } } } },
-        { closure: { outcome: { in: ['CLOSED_BY_ADMIN', 'MISSED', 'CANCELLED'] } } },
-      ];
-    }
-    return where;
-  }
-
-  private toTripRecord(trip: any): TripRecord {
-    const route = trip.route ?? {};
-    const contact = trip.contact ?? {};
-    const execution = trip.execution ?? {};
-    const commercial = trip.commercial ?? {};
-    const latestConcern = trip.concerns?.[0] ? this.toDriverConcern(trip.concerns[0]) : null;
-
-    return {
-      id: trip.id,
-      code: trip.code,
-      orderId: trip.orderId ?? null,
-      driverId: trip.driverId,
-      status: trip.status,
-      scheduledAt: trip.scheduledAt,
-      pickupLatitude: route.pickupLatitude ?? 0,
-      pickupLongitude: route.pickupLongitude ?? 0,
-      destinationLatitude: route.destinationLatitude ?? 0,
-      destinationLongitude: route.destinationLongitude ?? 0,
-      pickupAddress: route.pickupAddress ?? '',
-      dropAddress: route.dropAddress ?? '',
-      routeShortLabel: route.routeShortLabel ?? null,
-      company: trip.company,
-      vehicleNeeded: route.vehicleNeeded ?? '',
-      distanceKm: route.distanceKm ?? 0,
-      etaMinutes: route.etaMinutes ?? 0,
-      contactName: contact.contactName ?? '',
-      contactPhone: contact.contactPhone ?? '',
-      contactCompanyLabel: contact.contactCompanyLabel ?? '',
-      notes: trip.notes ?? null,
-      concernPending: latestConcern?.status === 'PENDING_REVIEW',
-      latestConcern,
-      dropOtp: execution.dropOtp ?? null,
-      closeSelfiePath: execution.closeSelfiePath ?? null,
-      startedAt: execution.startedAt ?? null,
-      completedAt: execution.completedAt ?? null,
-      walletCreditAmount: commercial.walletCreditAmount ?? null,
-    };
-  }
-
-  private toHistoryTripRecord(trip: any): HistoryTripRecord {
-    const route = trip.route ?? {};
-    const execution = trip.execution ?? {};
-    const closure = trip.closure ?? {};
-    const commercial = trip.commercial ?? {};
-    if (!execution.endedAt) {
-      throw new Error(`Trip ${trip.id} is missing execution.endedAt`);
-    }
-    return {
-      id: trip.id,
-      code: trip.code,
-      scheduledAt: trip.scheduledAt,
-      endedAt: execution.endedAt,
-      pickupAddress: route.pickupAddress ?? '',
-      dropAddress: route.dropAddress ?? '',
-      company: trip.company,
-      distanceKm: route.distanceKm ?? null,
-      outcome: closure.outcome ?? null,
-      payoutStatus: commercial.payoutStatus ?? null,
-      walletCreditAmount: commercial.walletCreditAmount ?? null,
-      payoutCreditedAt: commercial.payoutCreditedAt ?? null,
-      concerns: trip.concerns ?? [],
-    };
-  }
-
-  private toHistoryTripDetailsRecord(trip: any): HistoryTripDetailsRecord {
-    const closure = trip.closure ?? {};
-    const execution = trip.execution ?? {};
-    return {
-      ...this.toHistoryTripRecord(trip),
-      startedAt: execution.startedAt ?? null,
-      closedBy: closure.closedBy ?? null,
-      closureNote: closure.closureNote ?? null,
-      closureNotedAt: closure.closureNotedAt ?? null,
-      expenses: trip.expenses ?? [],
-    };
-  }
-
-  private toDriverConcern(record: any): DriverConcern {
-    return {
-      id: record.id,
-      tripId: record.tripId,
-      type: record.type,
-      reason: record.reason,
-      description: record.description,
-      status: record.status,
-      remark: record.remark,
-      createdAt: record.createdAt.toISOString(),
-      location:
-        record.latitude === null || record.longitude === null
-          ? null
-          : { latitude: Number(record.latitude), longitude: Number(record.longitude) },
-    };
-  }
-
-  private fromLegacyTripConcernReason(reason: TripConcernReason): DriverConcernReason {
-    const map: Record<TripConcernReason, DriverConcernReason> = {
-      scheduleConflict: 'SCHEDULE_CONFLICT',
-      familyEmergency: 'FAMILY_EMERGENCY',
-      vehicleIssue: 'VEHICLE_ISSUE',
-      unableToReachPickup: 'UNABLE_TO_REACH_PICKUP',
-      other: 'OTHER',
-    };
-    return map[reason];
   }
 }

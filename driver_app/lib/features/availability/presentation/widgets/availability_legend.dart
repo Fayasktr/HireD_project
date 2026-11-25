@@ -4,7 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
 import 'package:flutter/material.dart';
 
-/// Today, unavailable, selected, and trip-assigned key under the calendar.
+/// Today, unavailable, pending, rejected, and trip-assigned key.
 class AvailabilityLegend extends StatelessWidget {
   const AvailabilityLegend({super.key});
 
@@ -21,8 +21,12 @@ class AvailabilityLegend extends StatelessWidget {
           label: AvailabilityStrings.unavailable,
         ),
         _LegendItem(
-          marker: _SelectedMarker(),
-          label: AvailabilityStrings.selected,
+          marker: _PendingMarker(),
+          label: AvailabilityStrings.leavePending,
+        ),
+        _LegendItem(
+          marker: _RejectedMarker(),
+          label: AvailabilityStrings.leaveRejected,
         ),
         _LegendItem(
           marker: _TripMarker(),
@@ -97,8 +101,34 @@ class _UnavailableMarker extends StatelessWidget {
   }
 }
 
-class _SelectedMarker extends StatelessWidget {
-  const _SelectedMarker();
+class _PendingMarker extends StatelessWidget {
+  const _PendingMarker();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: AppDimensions.space16,
+      height: AppDimensions.space16,
+      decoration: const BoxDecoration(
+        color: AppColors.warningLight,
+        shape: BoxShape.circle,
+      ),
+      child: Center(
+        child: Container(
+          width: AppDimensions.space6,
+          height: AppDimensions.space6,
+          decoration: const BoxDecoration(
+            color: AppColors.warning,
+            shape: BoxShape.circle,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RejectedMarker extends StatelessWidget {
+  const _RejectedMarker();
 
   @override
   Widget build(BuildContext context) {
@@ -106,9 +136,8 @@ class _SelectedMarker extends StatelessWidget {
       width: AppDimensions.space16,
       height: AppDimensions.space16,
       decoration: BoxDecoration(
-        color: AppColors.brandLight,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.primary, width: AppDimensions.space2),
+        border: Border.all(color: AppColors.textMuted),
       ),
     );
   }

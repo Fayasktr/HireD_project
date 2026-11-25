@@ -1,14 +1,3 @@
-/**
- * ==============================================================================
- * Admin Drivers Controller: HTTP Presentation Layer (C in MVCS)
- * File: src/modules/admin-drivers/controllers/admin-drivers.controller.ts
- *
- * Implements Section 8.4 of architecture.md, Section 4.6 of ADM-007,
- * and Section 9.1 of ADM-008 blueprints.
- * Delegates to IAdminDriversService and envelopes responses via sendSuccess.
- * ==============================================================================
- */
-
 import { Request, Response, NextFunction } from 'express';
 import {
   DriverDocumentType,
@@ -17,66 +6,51 @@ import {
   IAdminDriversController,
   IAdminDriversService,
 } from '../types/admin-drivers.types.js';
-import { sendSuccess, sendError } from '../../../shared/utils/response.util.js';
-import { AppError, UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { sendSuccess, sendError } from '@shared/utils/response.util.js';
+import { AppError, UnauthorizedError } from '@shared/errors/app.error.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 
 export class AdminDriversController implements IAdminDriversController {
   constructor(private readonly service: IAdminDriversService) {}
 
-  /**
-   * POST /api/v1/admin/drivers
-   * Creates a new walk-in driver account manually (ADM-007)
-   */
+  private handleError(error: unknown, res: Response, next?: NextFunction): void {
+    if (error instanceof AppError) {
+      sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+      return;
+    }
+    if (next) {
+      next(error);
+    } else {
+      sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+    }
+  }
+
+  // register walk-in driver
   public async createDriver(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.registerDriver(req.body);
-
-      sendSuccess(
-        res,
-        result,
-        'Driver registered successfully.',
-        201
-      );
+      sendSuccess(res, result, 'Driver registered successfully.', 201);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-  /**
-   * GET /api/v1/admin/drivers/:id/documents
-   * Fetches KYC overview and compliance breakdown for driver (ADM-008)
-   */
+  // fetch driver KYC documents
   public async getDriverDocuments(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const { id } = req.params;
-      const result = await this.service.getDriverDocuments(id);
+      const result = await this.service.getDriverDocuments(req.params.id);
       sendSuccess(res, result, 'Driver KYC documents fetched successfully.', 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-  /**
-   * PATCH /api/v1/admin/drivers/:id/documents/:docType
-   * Reviews KYC document slot and triggers state machine promotion (ADM-008)
-   */
-  public async reviewDriverDocument(req: Request, res: Response, next?: NextFunction): Promise<void> {
+  // review driver KYC document slot
+  public async reviewDriverDocument(
+    req: Request,
+    res: Response,
+    next?: NextFunction
+  ): Promise<void> {
     try {
       const { id, docType } = req.params;
       const result = await this.service.reviewDriverDocument(
@@ -86,292 +60,232 @@ export class AdminDriversController implements IAdminDriversController {
       );
       sendSuccess(res, result, 'Document review status updated successfully.', 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-
-  /**
-   * GET /api/v1/admin/driver-onboarding/:id/documents
-   * Fetches enriched KYC documents with presigned S3 URLs, slot states, and compliance summary.
-   */
-  public async getOnboardingDocuments(req: Request, res: Response, next?: NextFunction): Promise<void> {
+  // fetch onboarding documents with presigned URLs
+  public async getOnboardingDocuments(
+    req: Request,
+    res: Response,
+    next?: NextFunction
+  ): Promise<void> {
     try {
-      const { id } = req.params;
-      const result = await this.service.getOnboardingDocuments(id);
+      const result = await this.service.getOnboardingDocuments(req.params.id);
       sendSuccess(res, result, 'Driver onboarding documents fetched successfully.', 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-  /**
-   * POST /api/v1/admin/driver-onboarding/:id/submit
-   * Atomically submits checklist decisions (approve/reject) for document slots.
-   * Optional bankDocument reviews the passbook in the same request.
-   * Auto-activates the driver if all 6 KYC slots are approved.
-   */
+  // submit batch onboarding review
   public async batchReviewOnboardingDocuments(
     req: Request,
     res: Response,
     next?: NextFunction
   ): Promise<void> {
     try {
-      const { id } = req.params;
-      const result = await this.service.batchReviewOnboardingDocuments(id, req.body);
+      const result = await this.service.batchReviewOnboardingDocuments(req.params.id, req.body);
       sendSuccess(res, result, result.message, 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-  /**
-   * PATCH /api/v1/admin/drivers/:id/status
-   * Updates driver account status (e.g. SUSPENDED, ACTIVE) with safety invariants (ADM-009)
-   */
+  // update driver status
   public async updateDriverStatus(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const { id } = req.params;
-      const result = await this.service.updateDriverStatus(id, req.body);
+      const result = await this.service.updateDriverStatus(req.params.id, req.body);
       sendSuccess(res, result, 'Driver status updated successfully.', 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-  /**
-   * POST /api/v1/admin/drivers/:id/suspend
-   * Suspends driver account and flags upcoming assigned trips for reassignment (ADM-010)
-   */
+  // suspend driver account
   public async suspendDriver(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const { id } = req.params;
-      const result = await this.service.suspendDriver(id, req.body);
+      const result = await this.service.suspendDriver(req.params.id, req.body);
       const message = result.reassignmentRequired
         ? `Driver suspended successfully. ${result.impactedTripsCount} upcoming assigned trip(s) flagged for immediate reassignment.`
         : 'Driver suspended successfully.';
       sendSuccess(res, result, message, 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-  /**
-   * POST /api/v1/admin/drivers/:id/activate
-   * 1-Click activation of compliant driver account (ADM-010)
-   */
+  // activate driver account
   public async activateDriver(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const { id } = req.params;
-      const result = await this.service.activateDriver(id);
+      const result = await this.service.activateDriver(req.params.id);
       sendSuccess(res, result, 'Driver activated successfully.', 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-  /**
-   * POST /api/v1/admin/drivers/:id/reactivate
-   * Restores a suspended driver account after KYC compliance is verified.
-   */
+  // reactivate suspended driver account
   public async reactivateDriver(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const { id } = req.params;
-      const result = await this.service.reactivateDriver(id);
+      const result = await this.service.reactivateDriver(req.params.id);
       sendSuccess(res, result, 'Driver reactivated successfully.', 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-  /**
-   * GET /api/v1/admin/drivers/:id/bank
-   * Fetch driver payout bank details and verification state.
-   */
-  public async getDriverBankDetails(req: Request, res: Response, next?: NextFunction): Promise<void> {
+  // fetch driver bank details
+  public async getDriverBankDetails(
+    req: Request,
+    res: Response,
+    next?: NextFunction
+  ): Promise<void> {
     try {
-      const { id } = req.params;
-      const result = await this.service.getDriverBankDetails(id);
+      const result = await this.service.getDriverBankDetails(req.params.id);
       sendSuccess(res, result, 'Driver bank details fetched successfully.', 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-  /**
-   * PATCH /api/v1/admin/drivers/:id/bank
-   * Start review, approve, or reject driver bank verification.
-   */
+  // review driver bank verification
   public async reviewDriverBank(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const { id } = req.params;
-      const result = await this.service.reviewDriverBank(id, req.body);
+      const result = await this.service.reviewDriverBank(req.params.id, req.body);
       sendSuccess(res, result, 'Driver bank verification updated successfully.', 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-  /**
-   * GET /api/v1/admin/drivers/:id
-   * Driver Profile & Fleet Audit Inspector (ADM-010)
-   */
+  // fetch driver profile and fleet audit
   public async getDriverProfile(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const { id } = req.params;
-      const result = await this.service.getDriverProfile(id);
+      const user = (req as any).user || res.locals?.user;
+      const actor = user?.role
+        ? {
+            userId: user.sub || user.id || '',
+            role: user.role,
+            regionIds: Array.isArray(user.regionIds) ? user.regionIds : [],
+            canViewPrices: Boolean(user.canViewPrices),
+          }
+        : undefined;
+      const result = await this.service.getDriverProfile(req.params.id, actor);
       sendSuccess(res, result, 'Driver profile and fleet audit details fetched successfully.', 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-  /**
-   * GET /api/v1/admin/drivers/:id/availability
-   * Driver Availability Schedule Desk
-   */
-  public async getDriverAvailability(req: Request, res: Response, next?: NextFunction): Promise<void> {
+  // fetch driver availability schedule
+  public async getDriverAvailability(
+    req: Request,
+    res: Response,
+    next?: NextFunction
+  ): Promise<void> {
     try {
-      const { id } = req.params;
-      const result = await this.service.getDriverAvailability(id);
+      const result = await this.service.getDriverAvailability(req.params.id);
       sendSuccess(res, result, 'Driver availability schedule fetched successfully.', 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-  /**
-   * GET /api/v1/admin/drivers
-   * Driver Directory Search, Multi-Filter & Pagination Desk (ADM-011)
-   */
-  public async getOnboardingDirectory(req: Request, res: Response, next?: NextFunction): Promise<void> {
+  // fetch onboarding directory
+  public async getOnboardingDirectory(
+    req: Request,
+    res: Response,
+    next?: NextFunction
+  ): Promise<void> {
     try {
-      const result = await this.service.getOnboardingDirectory(
-        req.query as unknown as OnboardingDirectoryQueryDto
-      );
+      const user = (req as any).user || res.locals?.user;
+      const query: OnboardingDirectoryQueryDto = {
+        ...(req.query as unknown as OnboardingDirectoryQueryDto),
+      };
+      if (user?.role) {
+        const scope = resolveRegionScope(user, query.regionId);
+        if (scope.empty) {
+          sendSuccess(
+            res,
+            {
+              drivers: [],
+              pagination: {
+                page: query.page,
+                limit: query.limit,
+                total: 0,
+                totalPages: 0,
+                hasNextPage: false,
+                hasPrevPage: false,
+              },
+              summary: { pending_verification: 0, on_boardings: 0, 're-uploads': 0 },
+            },
+            'Drivers directory retrieved successfully.',
+            200
+          );
+          return;
+        }
+        if (scope.regionIds) {
+          query.regionIds = scope.regionIds;
+        }
+      }
+      const result = await this.service.getOnboardingDirectory(query);
       sendSuccess(res, result, 'Drivers directory retrieved successfully.', 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) next(error);
-      else sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      this.handleError(error, res, next);
     }
   }
 
-  public async getDriversDirectory(req: Request, res: Response, next?: NextFunction): Promise<void> {
+  // fetch drivers directory
+  public async getDriversDirectory(
+    req: Request,
+    res: Response,
+    next?: NextFunction
+  ): Promise<void> {
     try {
-      const result = await this.service.getDriversDirectory(
-        req.query as unknown as DriverDirectoryQueryDto
-      );
+      const user = (req as any).user || res.locals?.user;
+      const query: DriverDirectoryQueryDto = {
+        ...(req.query as unknown as DriverDirectoryQueryDto),
+      };
+      if (user?.role) {
+        const scope = resolveRegionScope(user, query.regionId);
+        if (scope.empty) {
+          sendSuccess(
+            res,
+            {
+              drivers: [],
+              pagination: {
+                page: query.page,
+                limit: query.limit,
+                total: 0,
+                totalPages: 0,
+                hasNextPage: false,
+                hasPrevPage: false,
+              },
+              summary: { pending_verification: 0, on_boardings: 0, 're-uploads': 0 },
+            },
+            'Drivers directory retrieved successfully.',
+            200
+          );
+          return;
+        }
+        if (scope.regionIds) {
+          query.regionIds = scope.regionIds;
+        }
+      }
+      const result = await this.service.getDriversDirectory(query);
       sendSuccess(res, result, 'Drivers directory retrieved successfully.', 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 
-  /**
-   * POST /api/v1/admin/drivers/payouts/settle
-   * Disperses and settles driver wallet trip earnings into a payout batch (ADM-034)
-   */
-  public async settleDriverPayouts(req: Request, res: Response, next?: NextFunction): Promise<void> {
+  // settle driver wallet payouts
+  public async settleDriverPayouts(
+    req: Request,
+    res: Response,
+    next?: NextFunction
+  ): Promise<void> {
     try {
       const user = (req as any).user || res.locals?.user;
       const adminId = user?.sub || user?.id;
@@ -382,16 +296,7 @@ export class AdminDriversController implements IAdminDriversController {
       const result = await this.service.settleDriverPayouts(adminId, req.body);
       sendSuccess(res, result, 'Driver wallet payout batch settled successfully', 200);
     } catch (error) {
-      if (error instanceof AppError) {
-        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
-        return;
-      }
-      if (next) {
-        next(error);
-      } else {
-        sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
-      }
+      this.handleError(error, res, next);
     }
   }
 }
-

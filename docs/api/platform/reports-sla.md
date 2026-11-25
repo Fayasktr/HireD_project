@@ -13,27 +13,27 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 | Method | Path | Summary | Operation ID |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/admin/reports/billing-issues` | Billing Issues & Discrepancies Report | `N/A` |
-| `GET` | `/api/v1/admin/reports/driver-delays` | Driver SLA Delays Report | `N/A` |
-| `GET` | `/api/v1/admin/reports/client-performance` | Client Order Volume & Fulfillment Rates | `N/A` |
-| `GET` | `/api/v1/admin/reports/driver-payouts` | Driver Payout & Settlement Report | `N/A` |
-| `GET` | `/api/v1/admin/reports/trips-summary` | Central Operations Trip Reports Dashboard | `N/A` |
-| `GET` | `/api/v1/admin/reports/orders` | Orders Intake & Status Channel Breakdown | `N/A` |
-| `GET` | `/api/v1/admin/reports/driver-work-activity` | Driver Work & Duty Shifts Report | `N/A` |
-| `GET` | `/api/v1/admin/reports/billing-discrepancies` | Billing Issues & Discrepancies (Alias) | `getBillingIssuesDiscrepanciesAlias` |
-| `GET` | `/api/v1/admin/reports/client-volumes` | Client Order Volumes (Alias) | `getClientVolumesAlias` |
-| `GET` | `/api/v1/admin/reports/company-order-volume` | Company Order Volume Breakdown (Alias) | `getCompanyOrderVolumeAlias` |
-| `GET` | `/api/v1/admin/reports/fleet-kpis` | Fleet Operational KPIs (Alias) | `getFleetKpisAlias` |
-| `GET` | `/api/v1/admin/reports/orders-summary` | Orders Intake Summary (Alias) | `getOrdersSummaryAlias` |
-| `GET` | `/api/v1/admin/reports/order-channels` | Order Intake Channels & SLA (Alias) | `getOrderChannelsAlias` |
-| `GET` | `/api/v1/admin/reports/driver-workload` | Driver Workload & Shifts (Alias) | `getDriverWorkloadAlias` |
-| `GET` | `/api/v1/admin/reports/driver-work` | Driver Work Activity Log (Alias) | `getDriverWorkAlias` |
+| `GET` | `/api/v1/staff/reports/billing-issues` | Billing Issues & Discrepancies Report | `N/A` |
+| `GET` | `/api/v1/staff/reports/driver-delays` | Driver SLA Delays Report | `N/A` |
+| `GET` | `/api/v1/staff/reports/client-performance` | Client Order Volume & Fulfillment Rates | `N/A` |
+| `GET` | `/api/v1/staff/reports/driver-payouts` | Driver Payout & Settlement Report | `N/A` |
+| `GET` | `/api/v1/staff/reports/trips-summary` | Central Operations Trip Reports Dashboard | `N/A` |
+| `GET` | `/api/v1/staff/reports/orders` | Orders Intake & Status Channel Breakdown | `N/A` |
+| `GET` | `/api/v1/staff/reports/driver-work-activity` | Driver Work & Duty Shifts Report | `N/A` |
+| `GET` | `/api/v1/staff/reports/billing-discrepancies` | Billing Issues & Discrepancies (Alias) | `getBillingIssuesDiscrepanciesAlias` |
+| `GET` | `/api/v1/staff/reports/client-volumes` | Client Order Volumes (Alias) | `getClientVolumesAlias` |
+| `GET` | `/api/v1/staff/reports/company-order-volume` | Company Order Volume Breakdown (Alias) | `getCompanyOrderVolumeAlias` |
+| `GET` | `/api/v1/staff/reports/fleet-kpis` | Fleet Operational KPIs (Alias) | `getFleetKpisAlias` |
+| `GET` | `/api/v1/staff/reports/orders-summary` | Orders Intake Summary (Alias) | `getOrdersSummaryAlias` |
+| `GET` | `/api/v1/staff/reports/order-channels` | Order Intake Channels & SLA (Alias) | `getOrderChannelsAlias` |
+| `GET` | `/api/v1/staff/reports/driver-workload` | Driver Workload & Shifts (Alias) | `getDriverWorkloadAlias` |
+| `GET` | `/api/v1/staff/reports/driver-work` | Driver Work Activity Log (Alias) | `getDriverWorkAlias` |
 
 ---
 
 ## Endpoint Specifications
 
-### GET `/api/v1/admin/reports/billing-issues`
+### GET `/api/v1/staff/reports/billing-issues`
 
 **Operation ID:** `N/A`  
 **Summary:** Billing Issues & Discrepancies Report  
@@ -65,7 +65,7 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/driver-delays`
+### GET `/api/v1/staff/reports/driver-delays`
 
 **Operation ID:** `N/A`  
 **Summary:** Driver SLA Delays Report  
@@ -97,7 +97,7 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/client-performance`
+### GET `/api/v1/staff/reports/client-performance`
 
 **Operation ID:** `N/A`  
 **Summary:** Client Order Volume & Fulfillment Rates  
@@ -129,7 +129,7 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/driver-payouts`
+### GET `/api/v1/staff/reports/driver-payouts`
 
 **Operation ID:** `N/A`  
 **Summary:** Driver Payout & Settlement Report  
@@ -161,7 +161,7 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/trips-summary`
+### GET `/api/v1/staff/reports/trips-summary`
 
 **Operation ID:** `N/A`  
 **Summary:** Central Operations Trip Reports Dashboard  
@@ -193,7 +193,7 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/orders`
+### GET `/api/v1/staff/reports/orders`
 
 **Operation ID:** `N/A`  
 **Summary:** Orders Intake & Status Channel Breakdown  
@@ -225,7 +225,7 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/driver-work-activity`
+### GET `/api/v1/staff/reports/driver-work-activity`
 
 **Operation ID:** `N/A`  
 **Summary:** Driver Work & Duty Shifts Report  
@@ -257,12 +257,12 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/billing-discrepancies`
+### GET `/api/v1/staff/reports/billing-discrepancies`
 
 **Operation ID:** `getBillingIssuesDiscrepanciesAlias`  
 **Summary:** Billing Issues & Discrepancies (Alias)  
 
-> **Description:** Convenience route alias for `/api/v1/admin/reports/billing-issues`. Identifies discrepancies between orders, trips, and statement totals.
+> **Description:** Convenience route alias for `/api/v1/staff/reports/billing-issues`. Identifies discrepancies between orders, trips, and statement totals.
 
 **Authentication:** AdminBearerAuth
 
@@ -289,12 +289,12 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/client-volumes`
+### GET `/api/v1/staff/reports/client-volumes`
 
 **Operation ID:** `getClientVolumesAlias`  
 **Summary:** Client Order Volumes (Alias)  
 
-> **Description:** Convenience route alias for `/api/v1/admin/reports/client-performance`. Aggregates corporate client booking demand and success ratios.
+> **Description:** Convenience route alias for `/api/v1/staff/reports/client-performance`. Aggregates corporate client booking demand and success ratios.
 
 **Authentication:** AdminBearerAuth
 
@@ -321,12 +321,12 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/company-order-volume`
+### GET `/api/v1/staff/reports/company-order-volume`
 
 **Operation ID:** `getCompanyOrderVolumeAlias`  
 **Summary:** Company Order Volume Breakdown (Alias)  
 
-> **Description:** Convenience route alias for `/api/v1/admin/reports/client-performance`. Aggregates corporate client booking demand and success ratios.
+> **Description:** Convenience route alias for `/api/v1/staff/reports/client-performance`. Aggregates corporate client booking demand and success ratios.
 
 **Authentication:** AdminBearerAuth
 
@@ -353,12 +353,12 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/fleet-kpis`
+### GET `/api/v1/staff/reports/fleet-kpis`
 
 **Operation ID:** `getFleetKpisAlias`  
 **Summary:** Fleet Operational KPIs (Alias)  
 
-> **Description:** Convenience route alias for `/api/v1/admin/reports/trips-summary`. Filtered operational overview across all completed and ongoing freight runs.
+> **Description:** Convenience route alias for `/api/v1/staff/reports/trips-summary`. Filtered operational overview across all completed and ongoing freight runs.
 
 **Authentication:** AdminBearerAuth
 
@@ -385,12 +385,12 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/orders-summary`
+### GET `/api/v1/staff/reports/orders-summary`
 
 **Operation ID:** `getOrdersSummaryAlias`  
 **Summary:** Orders Intake Summary (Alias)  
 
-> **Description:** Convenience route alias for `/api/v1/admin/reports/orders`. Orders by portal vs phone/WhatsApp intake and final outcome.
+> **Description:** Convenience route alias for `/api/v1/staff/reports/orders`. Orders by portal vs phone/WhatsApp intake and final outcome.
 
 **Authentication:** AdminBearerAuth
 
@@ -417,12 +417,12 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/order-channels`
+### GET `/api/v1/staff/reports/order-channels`
 
 **Operation ID:** `getOrderChannelsAlias`  
 **Summary:** Order Intake Channels & SLA (Alias)  
 
-> **Description:** Convenience route alias for `/api/v1/admin/reports/orders`. Orders by portal vs phone/WhatsApp intake and final outcome.
+> **Description:** Convenience route alias for `/api/v1/staff/reports/orders`. Orders by portal vs phone/WhatsApp intake and final outcome.
 
 **Authentication:** AdminBearerAuth
 
@@ -449,12 +449,12 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/driver-workload`
+### GET `/api/v1/staff/reports/driver-workload`
 
 **Operation ID:** `getDriverWorkloadAlias`  
 **Summary:** Driver Workload & Shifts (Alias)  
 
-> **Description:** Convenience route alias for `/api/v1/admin/reports/driver-work-activity`. Logged duty hours and completed trips per driver.
+> **Description:** Convenience route alias for `/api/v1/staff/reports/driver-work-activity`. Logged duty hours and completed trips per driver.
 
 **Authentication:** AdminBearerAuth
 
@@ -481,12 +481,12 @@ Exposes aggregated time-series intelligence, fleet utilization metrics, driver p
 
 ---
 
-### GET `/api/v1/admin/reports/driver-work`
+### GET `/api/v1/staff/reports/driver-work`
 
 **Operation ID:** `getDriverWorkAlias`  
 **Summary:** Driver Work Activity Log (Alias)  
 
-> **Description:** Convenience route alias for `/api/v1/admin/reports/driver-work-activity`. Logged duty hours and completed trips per driver.
+> **Description:** Convenience route alias for `/api/v1/staff/reports/driver-work-activity`. Logged duty hours and completed trips per driver.
 
 **Authentication:** AdminBearerAuth
 

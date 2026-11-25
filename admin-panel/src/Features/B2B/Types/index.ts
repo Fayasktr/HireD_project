@@ -152,3 +152,54 @@ export interface CompanyDetailsResponse {
     requestId?: string
   }
 }
+
+export interface ClientPriceChartBand {
+  id?: string
+  minDistanceKm: number
+  maxDistanceKm: number | null
+  ratePerKm: number
+  baseFare: number
+}
+
+export interface ClientPriceChart {
+  id: string
+  name: string
+  companyId?: string | null
+  isDefault: boolean
+  bands: ClientPriceChartBand[]
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface UpsertClientPriceChartPayload {
+  name: string
+  isDefault?: boolean
+  bands: Array<{
+    minDistanceKm: number
+    maxDistanceKm: number | null
+    ratePerKm: number
+    baseFare: number
+  }>
+}
+
+export interface CompanyCreditStatus {
+  companyId: string
+  creditLimit: number
+  usedCredit: number
+  reservedCredit: number
+  availableCredit: number
+  isCreditExceeded: boolean
+}
+
+export interface UpdateCreditLimitPayload {
+  creditLimit: number
+}
+
+export interface PriceChartMutationResponse {
+  isPendingApproval: boolean
+  approvalRequestId?: string
+  message: string
+  chart?: ClientPriceChart
+  record?: unknown
+}
+

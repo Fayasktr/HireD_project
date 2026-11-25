@@ -8,7 +8,6 @@ import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dar
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/capability_choice_card.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/office_zone_dropdown_field.dart';
-import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_info_card.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/required_field_label.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/vehicle_type_grid.dart';
 import 'package:flutter/material.dart';
@@ -20,7 +19,7 @@ import 'package:flutter/material.dart';
 class VehicleDetailsBody extends StatelessWidget {
   const VehicleDetailsBody({
     super.key,
-    required this.selectedZone,
+    required this.selectedZones,
     required this.onZoneTap,
     required this.selectedVehicleTypes,
     required this.selectedFuelTypes,
@@ -30,7 +29,7 @@ class VehicleDetailsBody extends StatelessWidget {
     required this.onToggleGearType,
   });
 
-  final HiredOfficeZone? selectedZone;
+  final List<HiredOfficeZone> selectedZones;
   final VoidCallback onZoneTap;
   final Set<VehicleType> selectedVehicleTypes;
   final Set<FuelType> selectedFuelTypes;
@@ -71,13 +70,8 @@ class VehicleDetailsBody extends StatelessWidget {
           ),
           const SizedBox(height: AppDimensions.space8),
           OfficeZoneDropdownField(
-            value: selectedZone,
+            values: selectedZones,
             onTap: onZoneTap,
-          ),
-          const SizedBox(height: AppDimensions.space16),
-          const OnboardingInfoCard(
-            title: OnboardingStrings.locationWhyTitle,
-            message: OnboardingStrings.locationWhyMessage,
           ),
           const SizedBox(height: AppDimensions.space32),
           Text(
@@ -171,10 +165,6 @@ class VehicleDetailsBody extends StatelessWidget {
             ),
           ],
           const SizedBox(height: AppDimensions.space20),
-          const OnboardingInfoCard(
-            title: OnboardingStrings.vehicleWhyTitle,
-            message: OnboardingStrings.vehicleWhyMessage,
-          ),
         ],
       ),
     );

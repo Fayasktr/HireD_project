@@ -1,0 +1,107 @@
+import { z } from 'zod';
+import { phoneSchema } from '@shared/validation/phone.js';
+
+export const editPreStartTripSchema = z
+  .object({
+    vehicleNeeded: z.string().trim().min(2).max(100).optional(),
+    pickupAddress: z.string().trim().min(5).max(500).optional(),
+    pickupLatitude: z.number().min(-90).max(90).optional(),
+    pickupLongitude: z.number().min(-180).max(180).optional(),
+    dropAddress: z.string().trim().min(5).max(500).optional(),
+    dropLatitude: z.number().min(-90).max(90).optional(),
+    dropLongitude: z.number().min(-180).max(180).optional(),
+    driverId: z.string().uuid('driverId must be a valid UUID').optional(),
+    scheduledAt: z.coerce
+      .date()
+      .refine((d) => !Number.isNaN(d.getTime()), { message: 'Invalid scheduledAt ISO datetime' })
+      .optional(),
+    notes: z.string().trim().max(2000).nullable().optional(),
+    opsOverrideConfirm: z.boolean().optional(),
+  })
+  .strict()
+  .refine(
+    (data) =>
+      data.vehicleNeeded !== undefined ||
+      data.pickupAddress !== undefined ||
+      data.pickupLatitude !== undefined ||
+      data.pickupLongitude !== undefined ||
+      data.dropAddress !== undefined ||
+      data.dropLatitude !== undefined ||
+      data.dropLongitude !== undefined ||
+      data.driverId !== undefined ||
+      data.scheduledAt !== undefined ||
+      data.notes !== undefined,
+    { message: 'At least one editable trip field must be provided' },
+  );
+
+export type EditPreStartTripInput = z.infer<typeof editPreStartTripSchema>;
+
+export const createBackdatedTripSchema = z
+  .object({
+    scheduledAt: z.coerce
+      .date({ required_error: 'scheduledAt is required' })
+      .refine((d) => !Number.isNaN(d.getTime()), { message: 'Invalid scheduledAt ISO datetime' }),
+    driverId: z.string().uuid('driverId must be a valid UUID'),
+    clientName: z.string().trim().min(2).max(200),
+    companyId: z.string().uuid('companyId must be a valid UUID').optional().nullable(),
+    contactPersonName: z.string().trim().min(2).max(150),
+    contactPersonPhone: phoneSchema,
+    pickupAddress: z.string().trim().min(5).max(500),
+    dropAddress: z.string().trim().min(5).max(500),
+    pickupLatitude: z.number().min(-90).max(90).optional().default(0),
+    pickupLongitude: z.number().min(-180).max(180).optional().default(0),
+    dropLatitude: z.number().min(-90).max(90).optional().default(0),
+    dropLongitude: z.number().min(-180).max(180).optional().default(0),
+    vehicleNeeded: z.string().trim().min(2).max(100),
+    startOdometerReading: z.number().min(0, 'startOdometerReading must be >= 0'),
+    endOdometerReading: z.number().positive('endOdometerReading must be > 0'),
+    justification: z
+      .string({ required_error: 'justification is required' })
+      .trim()
+      .min(10, 'justification must be at least 10 characters')
+      .max(1000, 'justification must not exceed 1000 characters'),
+    evidencePhotos: z.array(z.string().trim().min(1).max(512)).max(10).optional().default([]),
+    tripAmount: z.number().min(0).max(1000000).optional().default(0),
+    driverSplitPercent: z.number().min(0).max(100).optional().default(70),
+    category: z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS']).optional().default('DELIVERY'),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.endOdometerReading <= data.startOdometerReading) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endOdometerReading'],
+        message: 'endOdometerReading must be greater than startOdometerReading',
+      });
+    }
+    if (data.scheduledAt.getTime() >= Date.now()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['scheduledAt'],
+        message: 'scheduledAt must be in the past for an offline trip',
+      });
+    }
+  });
+
+export type CreateBackdatedTripInput = z.infer<typeof createBackdatedTripSchema>;
+
+export const rejectBackdatedTripSchema = z
+  .object({
+    reason: z
+      .string({ required_error: 'reason is required' })
+      .trim()
+      .min(5, 'reason must be at least 5 characters')
+      .max(1000, 'reason must not exceed 1000 characters'),
+  })
+  .strict();
+
+export type RejectBackdatedTripInput = z.infer<typeof rejectBackdatedTripSchema>;
+
+export const pendingReviewsQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).optional().default(1),
+    limit: z.coerce.number().int().min(1).max(100).optional().default(20),
+  })
+  .strict();
+
+export type PendingReviewsQueryInput = z.infer<typeof pendingReviewsQuerySchema>;

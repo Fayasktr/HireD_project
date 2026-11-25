@@ -12,7 +12,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
 import type { INotificationService } from '../../src/modules/notifications/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../src/shared/errors/app.error.js';
 import type { CreateDirectTripDto } from '../../src/modules/admin-orders/types/admin-orders.types.js';
 
 describe('AdminOrdersService - Direct Trip Dispatch Unit Tests', () => {
@@ -55,7 +55,7 @@ describe('AdminOrdersService - Direct Trip Dispatch Unit Tests', () => {
       sendToDriver: vi.fn().mockResolvedValue(true),
       sendToAdmins: vi.fn().mockResolvedValue(true),
       sendToUser: vi.fn().mockResolvedValue(true),
-    };
+    } as unknown as INotificationService;
     service = new AdminOrdersService(repo, undefined as any, mockNotificationService);
 
     // Active Driver
@@ -209,6 +209,52 @@ describe('AdminOrdersService - Direct Trip Dispatch Unit Tests', () => {
       await expect(service.createDirectTrip(dto)).rejects.toThrow(BadRequestError);
       await expect(service.createDirectTrip(dto)).rejects.toThrow('Driver has a conflicting scheduled trip within the 3-hour window');
       expect(mockNotificationService.sendToDriver).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Backdated Trip Approval & Anti-Self-Approval (INV-P2-01)', () => {
+    it('throws NotFoundError if trip does not exist', async () => {
+      vi.spyOn(repo, 'findTripById').mockResolvedValue(null);
+
+      await expect(service.approveBackdatedTrip('non-existent', 'admin-2')).rejects.toThrow(NotFoundError);
+    });
+
+    it('throws ConflictError if trip is not backdated', async () => {
+      vi.spyOn(repo, 'findTripById').mockResolvedValue({
+        id: 'trip-1',
+        isBackdated: false,
+      } as any);
+
+      await expect(service.approveBackdatedTrip('trip-1', 'admin-2')).rejects.toThrow(ConflictError);
+    });
+
+    it('throws ForbiddenError when creator attempts to approve their own backdated trip (INV-P2-01)', async () => {
+      vi.spyOn(repo, 'findTripById').mockResolvedValue({
+        id: 'trip-1',
+        isBackdated: true,
+        creatorAdminId: 'admin-1',
+        backdatedApprovedById: null,
+      } as any);
+
+      await expect(service.approveBackdatedTrip('trip-1', 'admin-1')).rejects.toThrow(ForbiddenError);
+    });
+
+    it('successfully approves backdated trip when verified by an independent admin', async () => {
+      vi.spyOn(repo, 'findTripById').mockResolvedValue({
+        id: 'trip-1',
+        isBackdated: true,
+        creatorAdminId: 'admin-1',
+        backdatedApprovedById: null,
+      } as any);
+      vi.spyOn(repo, 'approveBackdatedTrip').mockResolvedValue({
+        id: 'trip-1',
+        code: 'TRP-101',
+        isBackdated: true,
+        backdatedApprovedById: 'admin-2',
+      } as any);
+
+      const result = await service.approveBackdatedTrip('trip-1', 'admin-2');
+      expect(result.backdatedApprovedById).toBe('admin-2');
     });
   });
 });

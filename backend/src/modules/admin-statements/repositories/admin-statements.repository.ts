@@ -1,5 +1,6 @@
 import { rethrowLedgerConflict } from '../../financial-ledger/repositories/ledger-conflict.js';
 import { postStatementCharge, postStatementPayment } from '../../financial-ledger/repositories/statement-posting.js';
+import { restoreUsedCreditOnPayment } from '@shared/credit/revolving-credit.helper.js';
 /**
  * ==============================================================================
  * Prisma Admin Statements Repository Implementation (EPIC-16: ADM-035 to ADM-039)
@@ -142,9 +143,19 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
     const trips = await this.prisma.trip.findMany({
       where: {
         status: 'CLOSED',
-        OR: [
-          { order: { companyId } },
-          { order: { companyId: null }, company: companyName },
+        AND: [
+          {
+            OR: [
+              { isBackdated: false },
+              { isBackdated: true, backdatedApprovedById: { not: null } },
+            ],
+          },
+          {
+            OR: [
+              { order: { companyId } },
+              { order: { companyId: null }, company: companyName },
+            ],
+          },
         ],
         execution: {
           completedAt: {
@@ -169,6 +180,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
         expenses: true,
         commercial: true,
         execution: true,
+        odometerVerification: { select: { odometerDistanceKm: true } },
       },
       orderBy: {
         execution: {
@@ -176,6 +188,31 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
         },
       },
     });
+
+    // fetch active client price chart for odometer-based billing fallback
+    let clientPriceChartBands: EligibleTripEntity['clientPriceChartBands'];
+    if ((this.prisma as any).clientPriceChart?.findFirst) {
+      const companyChart = await this.prisma.clientPriceChart.findFirst({
+        where: { companyId, isActive: true },
+        orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+        include: { bands: { orderBy: { minDistanceKm: 'asc' } } },
+      });
+      const activeChart =
+        companyChart ??
+        (await this.prisma.clientPriceChart.findFirst({
+          where: { companyId: null, isDefault: true, isActive: true },
+          orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+          include: { bands: { orderBy: { minDistanceKm: 'asc' } } },
+        }));
+      if (activeChart?.bands?.length) {
+        clientPriceChartBands = activeChart.bands.map((b) => ({
+          minDistanceKm: Number(b.minDistanceKm),
+          maxDistanceKm: b.maxDistanceKm != null ? Number(b.maxDistanceKm) : null,
+          ratePerKm: Number(b.ratePerKm),
+          baseFare: Number(b.baseFare),
+        }));
+      }
+    }
 
     return trips.map((trip) => {
       const driver = trip.driver;
@@ -196,6 +233,11 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
           commercial?.companyShareAmount != null ? commercial.companyShareAmount.toString() : null,
         walletCreditAmount:
           commercial?.walletCreditAmount != null ? commercial.walletCreditAmount.toString() : null,
+        odometerDistanceKm:
+          trip.odometerVerification?.odometerDistanceKm != null
+            ? trip.odometerVerification.odometerDistanceKm.toString()
+            : null,
+        clientPriceChartBands,
         expenses: trip.expenses.map(e => ({ id: e.id, type: e.type, amount: e.amount.toString(), approvedAmount: e.approvedAmount?.toString() ?? null, status: e.status, description: e.description })),
         completedAt: trip.execution?.completedAt || new Date(),
       };
@@ -283,6 +325,9 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
       if (claim.count !== 1) throw new ConflictError('Statement changed before settlement');
       const record = await tx.statement.findUniqueOrThrow({ where: { id }, include: statementDetailInclude });
       await postStatementPayment(tx, record);
+      if ((tx as any).companyCreditLimit?.findUnique) {
+        await restoreUsedCreditOnPayment(tx, record.companyId, input.amountPaid);
+      }
       return record;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }).catch(rethrowLedgerConflict);
 

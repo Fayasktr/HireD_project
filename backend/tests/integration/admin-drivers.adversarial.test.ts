@@ -1,7 +1,7 @@
 /**
  * ==============================================================================
  * Adversarial QA & Penetration Attack Test Suite for ADM-007 (US-018)
- * POST /api/v1/admin/drivers (Walk-In Driver Manual Registration)
+ * POST /api/v1/staff/drivers (Walk-In Driver Manual Registration)
  *
  * Implements Comprehensive Defense Verification:
  *  - Suite 1: Phone Number Input Fuzzing & Injection Attacks
@@ -23,7 +23,7 @@ import { createAdminDriversModule, AdminDriversModule } from '../../src/modules/
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
 import { DriverStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 
-describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () => {
+describe('Adversarial QA & Penetration Attacks: POST /api/v1/staff/drivers', () => {
   let repository: InMemoryAdminDriversRepository;
   let adminModule: AdminDriversModule;
   let app: ReturnType<typeof createApp>;
@@ -54,7 +54,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       ['SLEEP(5)--', 'Time-Based Blind SQL Injection'],
     ])('should reject SQL injection payload in phone field: %s (%s) with 400', async (phonePayload) => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           ...validBase,
           phone: phonePayload,
@@ -75,7 +75,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       ['+91987654321①', 'Circled Unicode number glyph'],
     ])('should reject Unicode homoglyphs and non-ASCII digits: %s (%s) with 400', async (unicodePhone) => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           ...validBase,
           phone: unicodePhone,
@@ -96,7 +96,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       ['   ', 'Whitespace only string'],
     ])('should reject illegal internal and malformed whitespace in phone: %s (%s) with 400', async (phoneWithSpace) => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           ...validBase,
           phone: phoneWithSpace,
@@ -109,7 +109,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
     it('should sanitize and accept valid phone with leading and trailing whitespace', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Trimmed Driver',
           phone: '   +919876543210   ',
@@ -129,7 +129,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       ['++919876543210', 'Duplicate leading ++'],
     ])('should reject missing or malformed + prefix: %s (%s) with 400', async (phoneNoPlus) => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           ...validBase,
           phone: phoneNoPlus,
@@ -149,7 +149,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       ['+915678901234', 'Leading 5 after +91'],
     ])('should reject invalid Indian leading mobile digits (0-5): %s (%s) with 400', async (invalidLeadingDigit) => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           ...validBase,
           phone: invalidLeadingDigit,
@@ -167,7 +167,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       ['+919123456789', 'Leading digit 9'],
     ])('should accept valid Indian leading mobile digits (6-9): %s (%s) with 201', async (validPhone) => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Valid Mobile Lead Driver',
           phone: validPhone,
@@ -186,7 +186,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       ['+91' + '9'.repeat(30), 'Extreme buffer overflow attempt'],
     ])('should reject boundary length violations: %s (%s) with 400', async (invalidLengthPhone) => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           ...validBase,
           phone: invalidLengthPhone,
@@ -205,7 +205,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       ['+9198765@43210', 'Special character symbol injected'],
     ])('should reject punctuation and non-digit characters in subscriber portion: %s (%s) with 400', async (delimitedPhone) => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           ...validBase,
           phone: delimitedPhone,
@@ -242,7 +242,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       ['driver@localhost', 'Single label domain without TLD'],
     ])('should reject malformed RFC email format: %s (%s) with 400', async (malformedEmail) => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           ...validDriverPayload,
           email: malformedEmail,
@@ -256,7 +256,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
     it('should prevent case-sensitivity collision and reject duplicate emails regardless of casing (409)', async () => {
       // 1. Initial registration with lowercase email
       const initialRes = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Original Driver',
           phone: '+919876500010',
@@ -269,7 +269,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
       // 2. Collision Attempt: UPPERCASE email
       const upperRes = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Uppercase Attacker',
           phone: '+919876500011',
@@ -283,7 +283,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
       // 3. Collision Attempt: Mixed-Case email
       const mixedRes = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'MixedCase Attacker',
           phone: '+919876500012',
@@ -296,7 +296,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
       // 4. Collision Attempt: Alternating-case with leading/trailing spaces
       const spaceMixedRes = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Spaced MixedCase Attacker',
           phone: '+919876500013',
@@ -310,7 +310,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
     it('should normalize leading and trailing whitespace on valid email and enforce uniqueness', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Whitespace Driver',
           phone: '+919876500020',
@@ -328,7 +328,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
       // Attempt duplicate registration with untrimmed version
       const dupRes = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Duplicate Driver',
           phone: '+919876500021',
@@ -349,7 +349,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       expect(exact255Email.length).toBe(255);
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Max Length Email Driver',
           phone: '+919876500030',
@@ -370,7 +370,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       expect(exact256Email.length).toBe(256);
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Over Length Email Driver',
           phone: '+919876500031',
@@ -399,7 +399,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       );
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send(maliciousPayload);
 
       // Verify that Object prototype is pristine
@@ -421,7 +421,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       );
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send(maliciousPayload)
         .expect(400);
 
@@ -444,14 +444,14 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       [{ updatedAt: '2020-01-01T00:00:00.000Z' }, 'updatedAt timestamp tampering'],
       [{ permissions: ['ALL'] }, 'permissions array injection'],
       [{ walletBalance: 999999 }, 'wallet balance tampering'],
-    ])('should reject mass assignment attack injecting: %s (%s) with 400 VALIDATION_ERROR', async (injectedField) => {
+    ])('should reject mass assignment attack injecting: %s (%s) with 400 VALIDATION_ERROR', async (injectedField, _description) => {
       const payload = {
         ...validBase,
         ...injectedField,
       };
 
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send(payload)
         .expect(400);
 
@@ -463,7 +463,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
     describe('Buffer limit and boundary overages for all string fields', () => {
       it('should reject fullName with 1 character (under min 2) with 400', async () => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers')
+          .post('/api/v1/staff/drivers')
           .send({
             fullName: 'A',
             phone: '+919876599010',
@@ -476,7 +476,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
       it('should reject fullName exceeding 150 characters with 400', async () => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers')
+          .post('/api/v1/staff/drivers')
           .send({
             fullName: 'A'.repeat(151),
             phone: '+919876599011',
@@ -489,7 +489,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
       it('should reject zone exceeding 100 characters with 400', async () => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers')
+          .post('/api/v1/staff/drivers')
           .send({
             fullName: 'Valid Name',
             phone: '+919876599012',
@@ -503,7 +503,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
       it('should reject locality exceeding 150 characters with 400', async () => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers')
+          .post('/api/v1/staff/drivers')
           .send({
             fullName: 'Valid Name',
             phone: '+919876599013',
@@ -523,7 +523,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
         ['------', 'Hyphens only'],
       ])('should reject invalid pincode format: %s (%s) with 400', async (invalidPincode) => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers')
+          .post('/api/v1/staff/drivers')
           .send({
             fullName: 'Valid Name',
             phone: '+919876599014',
@@ -537,7 +537,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
       it('should reject vehicleType exceeding 30 characters with 400', async () => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers')
+          .post('/api/v1/staff/drivers')
           .send({
             fullName: 'Valid Name',
             phone: '+919876599015',
@@ -551,7 +551,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
       it('should reject vehicleNumber exceeding 20 characters with 400', async () => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers')
+          .post('/api/v1/staff/drivers')
           .send({
             fullName: 'Valid Name',
             phone: '+919876599016',
@@ -565,7 +565,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
       it('should reject vehicleModel exceeding 150 characters with 400', async () => {
         const res = await request(app)
-          .post('/api/v1/admin/drivers')
+          .post('/api/v1/staff/drivers')
           .send({
             fullName: 'Valid Name',
             phone: '+919876599017',
@@ -585,7 +585,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
   describe('Suite 4: State Invariants & Zero-Leakage Defense', () => {
     it('should strictly guarantee zero passwordHash and zero Argon2 string leakage in 201 response body', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Leak Check Driver',
           phone: '+919876588001',
@@ -612,7 +612,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
     it('should guarantee zero credential, hash, or stack-trace leakage in 400 VALIDATION_ERROR envelope', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: '', // Invalid
           phone: 'invalid-phone',
@@ -628,7 +628,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
     it('should guarantee zero credential, hash, or stack-trace leakage in 409 DUPLICATE_ENTITY envelope', async () => {
       // First registration
       await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Driver One',
           phone: '+919876588002',
@@ -637,7 +637,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
       // Duplicate registration
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Driver Duplicate',
           phone: '+919876588002',
@@ -652,7 +652,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
     it('should enforce that newly registered driver status is ALWAYS PENDING_ONBOARDING', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Invariant Driver',
           phone: '+919876588003',
@@ -679,7 +679,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       const targetPhone = '+919876577001';
       const requests = Array.from({ length: 5 }, (_, i) =>
         request(app)
-          .post('/api/v1/admin/drivers')
+          .post('/api/v1/staff/drivers')
           .send({
             fullName: `Concurrent Driver ${i + 1}`,
             phone: targetPhone,
@@ -717,7 +717,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
       const targetEmail = 'concurrent.driver@example.com';
       const requests = Array.from({ length: 5 }, (_, i) =>
         request(app)
-          .post('/api/v1/admin/drivers')
+          .post('/api/v1/staff/drivers')
           .send({
             fullName: `Concurrent Email Driver ${i + 1}`,
             phone: `+91987657701${i}`,
@@ -755,7 +755,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
   describe('Suite 6: Temporary Password Security & Argon2id Verification', () => {
     it('should verify temporary password strictly conforms to regex format Drv@<8Hex>!', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Password Format Check',
           phone: '+919876566001',
@@ -795,7 +795,7 @@ describe('Adversarial QA & Penetration Attacks: POST /api/v1/admin/drivers', () 
 
     it('should verify repository entity has valid Argon2id hash that cryptographically validates against temporary password', async () => {
       const res = await request(app)
-        .post('/api/v1/admin/drivers')
+        .post('/api/v1/staff/drivers')
         .send({
           fullName: 'Crypto Verify Driver',
           phone: '+919876566002',

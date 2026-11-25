@@ -81,8 +81,8 @@ describe('Super Admin Profile & Configuration Suite', () => {
       expect(screen.getByText('ADMINISTRATION')).toBeInTheDocument()
     })
 
-    // Both Admin Management and Profile tab should be visible under ADMINISTRATION
-    expect(screen.getByText('Admin Management')).toBeInTheDocument()
+    // Both User/Admin Management and Profile tab should be visible under ADMINISTRATION
+    expect(screen.getByText(/User Management|Admin Management/)).toBeInTheDocument()
     expect(screen.getByText('Profile')).toBeInTheDocument()
 
     // Click Profile tab to navigate
@@ -90,9 +90,9 @@ describe('Super Admin Profile & Configuration Suite', () => {
     await user.click(screen.getByText('Profile'))
 
     await waitFor(() => {
-      expect(screen.getByText(/Available Operating (Locations|Zones)/i)).toBeInTheDocument()
       expect(screen.getByText('HireD Point of Contact Configuration')).toBeInTheDocument()
     })
+    expect(screen.queryByText(/Available Operating (Locations|Zones)/i)).not.toBeInTheDocument()
   })
 
   it('3. renders Super Admin profile identity card with name, email, and badges', async () => {
@@ -116,141 +116,7 @@ describe('Super Admin Profile & Configuration Suite', () => {
     })
   })
 
-  it('4. displays existing operating places and filters locations by search query', async () => {
-    useAuthStore.getState().setSession({
-      accessToken: 'super_admin_token',
-      expiresIn: 900,
-      admin: {
-        id: 'adm_super',
-        email: 'superadmin@hired.com',
-        name: 'Super Admin',
-        isSuperAdmin: true,
-      },
-    })
-
-    renderApp('/profile')
-
-    await waitFor(() => {
-      expect(screen.getByText('Kochi (Cochin)')).toBeInTheDocument()
-      expect(screen.getByText('Thiruvananthapuram (Trivandrum)')).toBeInTheDocument()
-    })
-
-    // Filter using search box
-    const user = userEvent.setup()
-    const searchInput = screen.getByPlaceholderText(/Search by (city|zone), region, or (hub|address)\.\.\./i)
-    await user.type(searchInput, 'Calicut')
-
-    expect(screen.getByText('Kozhikode (Calicut)')).toBeInTheDocument()
-    expect(screen.queryByText('Thiruvananthapuram (Trivandrum)')).not.toBeInTheDocument()
-  })
-
-  it('5. adds a new operating location and verifies it appears in the list', async () => {
-    useAuthStore.getState().setSession({
-      accessToken: 'super_admin_token',
-      expiresIn: 900,
-      admin: {
-        id: 'adm_super',
-        email: 'superadmin@hired.com',
-        name: 'Super Admin',
-        isSuperAdmin: true,
-      },
-    })
-
-    renderApp('/profile')
-
-    const user = userEvent.setup()
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Add Operating Zone' })).toBeInTheDocument()
-    })
-
-    await user.click(screen.getByRole('button', { name: 'Add Operating Zone' }))
-
-    expect(screen.getByRole('heading', { name: 'Add Operating Zone' })).toBeInTheDocument()
-
-    // Fill the zone form (Zone Area, optional Zonal Office Address, regional contact, status)
-    await user.type(screen.getByLabelText(/Zone Area/i), 'Kannur')
-    await user.type(screen.getByLabelText(/Zonal Office Address/i), 'Kannur Airport Logistics Park, Mattannur')
-
-    await user.click(screen.getByRole('button', { name: 'Create Zone' }))
-
-    await waitFor(() => {
-      expect(screen.getByText('Kannur')).toBeInTheDocument()
-      expect(screen.getByText('Kannur Airport Logistics Park, Mattannur')).toBeInTheDocument()
-    })
-  })
-
-  it('6. edits an existing operating location and updates values', async () => {
-    useAuthStore.getState().setSession({
-      accessToken: 'super_admin_token',
-      expiresIn: 900,
-      admin: {
-        id: 'adm_super',
-        email: 'superadmin@hired.com',
-        name: 'Super Admin',
-        isSuperAdmin: true,
-      },
-    })
-
-    renderApp('/profile')
-
-    const user = userEvent.setup()
-
-    await waitFor(() => {
-      expect(screen.getByLabelText('Edit Kochi (Cochin)')).toBeInTheDocument()
-    })
-
-    await user.click(screen.getByLabelText('Edit Kochi (Cochin)'))
-
-    expect(screen.getByRole('heading', { name: 'Edit Operating Zone' })).toBeInTheDocument()
-
-    const nameInput = screen.getByLabelText(/Zone Area/i)
-    await user.clear(nameInput)
-    await user.type(nameInput, 'Kochi Greater Metro Hub')
-
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
-
-    await waitFor(() => {
-      expect(screen.getByText('Kochi Greater Metro Hub')).toBeInTheDocument()
-    })
-  })
-
-  it('7. deletes an operating location with confirmation dialog', async () => {
-    useAuthStore.getState().setSession({
-      accessToken: 'super_admin_token',
-      expiresIn: 900,
-      admin: {
-        id: 'adm_super',
-        email: 'superadmin@hired.com',
-        name: 'Super Admin',
-        isSuperAdmin: true,
-      },
-    })
-
-    renderApp('/profile')
-
-    const user = userEvent.setup()
-
-    await waitFor(() => {
-      expect(screen.getByLabelText('Delete Thrissur')).toBeInTheDocument()
-    })
-
-    await user.click(screen.getByLabelText('Delete Thrissur'))
-
-    // Confirmation dialog opens
-    expect(screen.getByRole('heading', { name: 'Delete Operating Zone' })).toBeInTheDocument()
-    expect(screen.getByText(/Are you sure you want to remove/i)).toBeInTheDocument()
-
-    // Confirm deletion
-    const confirmButton = screen.getByRole('button', { name: 'Delete Zone' })
-    await user.click(confirmButton)
-
-    await waitFor(() => {
-      expect(screen.queryByLabelText('Delete Thrissur')).not.toBeInTheDocument()
-    })
-  })
-
-  it('8. updates HireD Point of Contact email, phone, and WhatsApp numbers', async () => {
+  it('4. updates HireD Point of Contact email, phone, and WhatsApp numbers', async () => {
     useAuthStore.getState().setSession({
       accessToken: 'super_admin_token',
       expiresIn: 900,
@@ -422,17 +288,13 @@ describe('Super Admin Profile & Configuration Suite', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Clean Admin' })).toBeInTheDocument()
       expect(screen.queryByText('Service Locations')).not.toBeInTheDocument()
       expect(screen.queryByText('Support Phone')).not.toBeInTheDocument()
-      expect(screen.getByText('No operating zones configured')).toBeInTheDocument()
+      expect(screen.queryByText(/Available Operating Zones/i)).not.toBeInTheDocument()
+      const pocCard = screen.getByTestId('point-of-contact-card')
+      expect(within(pocCard).getByText('No Contact Channels Configured')).toBeInTheDocument()
     })
-
-    expect(
-      screen.getByText('Get started by adding your first active operating zone.')
-    ).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /Add (Operating )?Zone/i }).length).toBeGreaterThanOrEqual(1)
 
     // Point of Contact empty state
     const pocCard = screen.getByTestId('point-of-contact-card')
-    expect(within(pocCard).getByText('No Contact Channels Configured')).toBeInTheDocument()
     expect(
       within(pocCard).getByText(/No official communication channels have been configured yet/i)
     ).toBeInTheDocument()

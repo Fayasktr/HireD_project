@@ -1,0 +1,426 @@
+import {
+  Prisma,
+  PrismaClient,
+  OrderStatus as PrismaOrderStatus,
+  TripStatus,
+} from '@prisma/client';
+import {
+  AcceptOrderRepoInput,
+  AdjustFareRepoInput,
+  AdminCompanySummaryDto,
+  AdminOrderEntity,
+  AdminTripEntity,
+  CreateAdminOrderRepoInput,
+  OrderAnalyticsBucketRecord,
+  OrderAnalyticsCounts,
+  OrderAnalyticsRange,
+  OrderSource,
+  OrderStatus,
+  RejectOrderRepoInput,
+} from '../types/admin-orders.types.js';
+import {
+  companyUserSelect,
+  flattenCompanyContact,
+  flattenOrderChildren,
+  orderChildrenInclude,
+  parsePayrollFreezeFromNotes,
+} from './order-nested.helpers.js';
+
+export const orderDomainInclude = {
+  ...orderChildrenInclude,
+} satisfies Prisma.OrderInclude;
+
+export type OrderDomainRecord = Prisma.OrderGetPayload<{ include: typeof orderDomainInclude }>;
+
+export function toPrismaOrderStatus(status: OrderStatus): PrismaOrderStatus {
+  switch (status) {
+    case OrderStatus.ASSIGNED:
+      return PrismaOrderStatus.DRIVER_ASSIGNED;
+    case OrderStatus.DELIVERED:
+    case OrderStatus.CLOSED:
+      return PrismaOrderStatus.COMPLETED;
+    default:
+      return status as PrismaOrderStatus;
+  }
+}
+
+export function fromPrismaOrderStatus(status: PrismaOrderStatus): OrderStatus {
+  if (status === PrismaOrderStatus.DRIVER_ASSIGNED) {
+    return OrderStatus.ASSIGNED;
+  }
+  return status as OrderStatus;
+}
+
+export function toOrderDomain(record: OrderDomainRecord): AdminOrderEntity {
+  const flat = flattenOrderChildren(record);
+  const payroll = parsePayrollFreezeFromNotes(record.notes);
+  return new AdminOrderEntity({
+    id: record.id,
+    code: record.code,
+    status: fromPrismaOrderStatus(record.status),
+    source: record.source as OrderSource,
+    companyId: record.companyId || '',
+    tripType: record.tripType,
+    pickupAddress: flat.pickupAddress || '',
+    pickupLatitude: flat.pickupLatitude ?? 0,
+    pickupLongitude: flat.pickupLongitude ?? 0,
+    dropAddress: flat.dropAddress || '',
+    dropLatitude: flat.dropLatitude ?? 0,
+    dropLongitude: flat.dropLongitude ?? 0,
+    scheduledAt: flat.scheduledAt ?? new Date(),
+    vehicleNeeded: flat.vehicleNeeded || '',
+    automatic: flat.automatic,
+    isElectric: flat.isElectric,
+    contactName: flat.contactName || '',
+    contactPhone: flat.contactPhone || '',
+    notes: record.notes,
+    distanceKm: flat.distanceKm,
+    etaMinutes: flat.etaMinutes,
+    amount: flat.amount,
+    fareConfirmedAt: flat.fareConfirmedAt,
+    fareConfirmedBy: flat.fareConfirmedBy,
+    fareAdjustmentNote: flat.fareAdjustmentNote,
+    deliveryOtp: record.deliveryOtp,
+    rejectionReason: flat.rejectionReason,
+    rejectionNotedAt: flat.rejectionNotedAt,
+    isPayrollFrozen: payroll.isPayrollFrozen,
+    payrollFrozenAt: payroll.payrollFrozenAt,
+    payrollFrozenBy: payroll.payrollFrozenBy,
+    frozenDriverShare: payroll.frozenDriverShare,
+    frozenCompanyShare: payroll.frozenCompanyShare,
+    splitPayoutAllocated: payroll.splitPayoutAllocated,
+    isCreditHeld: record.isCreditHeld ?? false,
+    creditHeldReason: record.creditHeldReason ?? null,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+  });
+}
+
+export function toTripDomain(record: {
+  id: string;
+  code: string;
+  orderId: string | null;
+  driverId: string;
+  status: TripStatus;
+  scheduledAt: Date;
+  notes: string | null;
+  closure?: { closureNote?: string | null } | null;
+}): AdminTripEntity {
+  return new AdminTripEntity({
+    id: record.id,
+    code: record.code,
+    orderId: record.orderId,
+    driverId: record.driverId,
+    status: record.status,
+    scheduledAt: record.scheduledAt,
+    notes: record.notes,
+    closureNote: record.closure?.closureNote ?? null,
+  });
+}
+
+export async function getOrderAnalyticsBuckets(
+  prisma: PrismaClient,
+  range: OrderAnalyticsRange,
+): Promise<OrderAnalyticsBucketRecord[]> {
+  const bucketExpression = range.timeframe === 'YEAR'
+    ? Prisma.sql`date_trunc('month', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+    : range.timeframe === 'DAY'
+      ? Prisma.sql`date_trunc('hour', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+      : Prisma.sql`date_trunc('day', o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
+
+  const companyFilter = range.companyId
+    ? Prisma.sql`AND o.company_id = ${range.companyId}`
+    : Prisma.empty;
+
+  const rows = await prisma.$queryRaw<Array<{
+    bucket_time: Date;
+    completed_count: number | bigint;
+    rejected_count: number | bigint;
+    cancelled_count: number | bigint;
+    pending_count: number | bigint;
+    confirmed_count: number | bigint;
+    total_count: number | bigint;
+  }>>(Prisma.sql`
+    SELECT ${bucketExpression} AS bucket_time,
+      COUNT(*) FILTER (WHERE o.status::text = 'COMPLETED')::int AS completed_count,
+      COUNT(*) FILTER (WHERE o.status::text = 'REJECTED')::int AS rejected_count,
+      COUNT(*) FILTER (WHERE o.status::text = 'CANCELLED')::int AS cancelled_count,
+      COUNT(*) FILTER (WHERE o.status::text = 'RECEIVED')::int AS pending_count,
+      COUNT(*) FILTER (WHERE o.status::text IN ('ACCEPTED', 'DRIVER_ASSIGNED', 'ONGOING'))::int AS confirmed_count,
+      COUNT(*)::int AS total_count
+    FROM orders o
+    WHERE o.created_at >= ${range.startDate}
+      AND o.created_at <= ${range.endDate}
+      ${companyFilter}
+    GROUP BY bucket_time
+    ORDER BY bucket_time ASC
+  `);
+
+  return rows.map((row) => ({
+    bucketTime: row.bucket_time,
+    completed: Number(row.completed_count),
+    rejected: Number(row.rejected_count),
+    cancelled: Number(row.cancelled_count),
+    pending: Number(row.pending_count),
+    confirmed: Number(row.confirmed_count),
+    total: Number(row.total_count),
+  }));
+}
+
+export async function getOrderAnalyticsCounts(
+  prisma: PrismaClient,
+  startDate: Date,
+  endDate: Date,
+  companyId?: string,
+): Promise<OrderAnalyticsCounts> {
+  const companyFilter = companyId
+    ? Prisma.sql`AND o.company_id = ${companyId}`
+    : Prisma.empty;
+
+  const [row] = await prisma.$queryRaw<Array<{
+    completed_count: number | bigint;
+    rejected_count: number | bigint;
+    cancelled_count: number | bigint;
+    pending_count: number | bigint;
+    confirmed_count: number | bigint;
+    total_count: number | bigint;
+  }>>(Prisma.sql`
+    SELECT
+      COUNT(*) FILTER (WHERE o.status::text = 'COMPLETED')::int AS completed_count,
+      COUNT(*) FILTER (WHERE o.status::text = 'REJECTED')::int AS rejected_count,
+      COUNT(*) FILTER (WHERE o.status::text = 'CANCELLED')::int AS cancelled_count,
+      COUNT(*) FILTER (WHERE o.status::text = 'RECEIVED')::int AS pending_count,
+      COUNT(*) FILTER (WHERE o.status::text IN ('ACCEPTED', 'DRIVER_ASSIGNED', 'ONGOING'))::int AS confirmed_count,
+      COUNT(*)::int AS total_count
+    FROM orders o
+    WHERE o.created_at >= ${startDate}
+      AND o.created_at <= ${endDate}
+      ${companyFilter}
+  `);
+
+  return {
+    completed: Number(row?.completed_count ?? 0),
+    rejected: Number(row?.rejected_count ?? 0),
+    cancelled: Number(row?.cancelled_count ?? 0),
+    pending: Number(row?.pending_count ?? 0),
+    confirmed: Number(row?.confirmed_count ?? 0),
+    total: Number(row?.total_count ?? 0),
+  };
+}
+
+export async function findCompanyById(
+  prisma: PrismaClient,
+  companyId: string,
+): Promise<AdminCompanySummaryDto | null> {
+  const company = await prisma.company.findUnique({
+    where: { id: companyId },
+    select: companyUserSelect,
+  });
+  if (!company) return null;
+
+  const flat = flattenCompanyContact(company)!;
+  return {
+    id: flat.id,
+    companyName: flat.companyName,
+    contactPerson: flat.contactPerson,
+    contactEmail: flat.contactEmail,
+    contactPhone: flat.contactPhone,
+    isActive: flat.isActive ?? false,
+  };
+}
+
+export async function createOrder(
+  prisma: PrismaClient,
+  data: CreateAdminOrderRepoInput,
+): Promise<AdminOrderEntity> {
+  const created = await prisma.order.create({
+    data: {
+      code: data.code,
+      status: toPrismaOrderStatus(data.status),
+      source: data.source,
+      companyId: data.companyId,
+      tripType: data.tripType,
+      entityType: data.entityType ?? 'B2B',
+      category: data.category ?? 'DELIVERY',
+      b2cType: data.b2cType ?? null,
+      otpRequired: data.otpRequired ?? true,
+      customChecklistConfig: data.customChecklistConfig
+        ? (data.customChecklistConfig as unknown as Prisma.InputJsonValue)
+        : Prisma.DbNull,
+      notes: data.notes,
+      deliveryOtp: data.deliveryOtp,
+      ...(data.isCreditHeld !== undefined ? { isCreditHeld: data.isCreditHeld } : {}),
+      ...(data.creditHeldReason !== undefined ? { creditHeldReason: data.creditHeldReason } : {}),
+      yardReceiverOtp: (data.category ?? 'DELIVERY') === 'RETURN' ? data.deliveryOtp : null,
+      b2cLinkOtp: (data.entityType ?? 'B2B') === 'B2C' ? data.deliveryOtp : null,
+      route: {
+        create: {
+          pickupAddress: data.pickupAddress,
+          pickupLatitude: data.pickupLatitude,
+          pickupLongitude: data.pickupLongitude,
+          dropAddress: data.dropAddress,
+          dropLatitude: data.dropLatitude,
+          dropLongitude: data.dropLongitude,
+          scheduledAt: data.scheduledAt,
+          distanceKm: data.distanceKm,
+          etaMinutes: data.etaMinutes,
+        },
+      },
+      vehicleRequirement: {
+        create: {
+          vehicleNeeded: data.vehicleNeeded,
+          automatic: data.automatic,
+          isElectric: data.isElectric,
+        },
+      },
+      contact: {
+        create: {
+          contactName: data.contactName,
+          contactPhone: data.contactPhone,
+        },
+      },
+      ...(data.amount !== undefined && data.amount !== null
+        ? { fare: { create: { amount: data.amount, fareConfirmedAt: data.fareConfirmedAt } } }
+        : data.fareConfirmedAt
+          ? { fare: { create: { amount: null, fareConfirmedAt: data.fareConfirmedAt } } }
+          : {}),
+    },
+    include: orderDomainInclude,
+  });
+
+  return toOrderDomain(created);
+}
+
+export async function existsByCode(prisma: PrismaClient, code: string): Promise<boolean> {
+  const count = await prisma.order.count({ where: { code } });
+  return count > 0;
+}
+
+export async function findOrderById(prisma: PrismaClient, orderId: string): Promise<AdminOrderEntity | null> {
+  const record = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: orderDomainInclude,
+  });
+  return record ? toOrderDomain(record) : null;
+}
+
+export async function acceptOrder(
+  prisma: PrismaClient,
+  orderId: string,
+  data: AcceptOrderRepoInput,
+): Promise<AdminOrderEntity> {
+  const fareData = {
+    amount: data.amount,
+    fareConfirmedAt: data.fareConfirmedAt,
+    fareAdjustmentNote: data.fareAdjustmentNote,
+  };
+  const updated = await prisma.order.update({
+    where: { id: orderId },
+    data: {
+      status: toPrismaOrderStatus(data.status),
+      deliveryOtp: data.deliveryOtp,
+      ...(data.isCreditHeld !== undefined ? { isCreditHeld: data.isCreditHeld } : {}),
+      ...(data.creditHeldReason !== undefined ? { creditHeldReason: data.creditHeldReason } : {}),
+      fare: { upsert: { create: fareData, update: fareData } },
+    },
+    include: orderDomainInclude,
+  });
+
+  return toOrderDomain(updated);
+}
+
+export async function rejectOrder(
+  prisma: PrismaClient,
+  orderId: string,
+  data: RejectOrderRepoInput,
+): Promise<AdminOrderEntity> {
+  const rejectionData = {
+    rejectionReason: data.rejectionReason,
+    rejectionNotedAt: data.rejectionNotedAt,
+  };
+  const updated = await prisma.order.update({
+    where: { id: orderId },
+    data: {
+      status: toPrismaOrderStatus(data.status),
+      rejection: { upsert: { create: rejectionData, update: rejectionData } },
+    },
+    include: orderDomainInclude,
+  });
+
+  return toOrderDomain(updated);
+}
+
+export async function adjustFare(
+  prisma: PrismaClient,
+  orderId: string,
+  data: AdjustFareRepoInput,
+): Promise<AdminOrderEntity> {
+  const fareData = {
+    amount: data.amount,
+    fareAdjustmentNote: data.fareAdjustmentNote,
+    fareConfirmedAt: data.fareConfirmedAt,
+  };
+  const updated = await prisma.order.update({
+    where: { id: orderId },
+    data: { fare: { upsert: { create: fareData, update: fareData } } },
+    include: orderDomainInclude,
+  });
+
+  return toOrderDomain(updated);
+}
+
+export async function decideCreditHoldOrder(
+  prisma: PrismaClient,
+  orderId: string,
+  input: {
+    status: OrderStatus;
+    isCreditHeld: boolean;
+    creditHeldReason: string | null;
+    rejectionReason?: string;
+    rejectionNotedAt?: Date;
+    reserveAmount?: number;
+    companyId?: string | null;
+  },
+): Promise<AdminOrderEntity> {
+  const updated = await prisma.$transaction(async (tx) => {
+    const record = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        status: toPrismaOrderStatus(input.status),
+        isCreditHeld: input.isCreditHeld,
+        creditHeldReason: input.creditHeldReason,
+        ...(input.rejectionReason
+          ? {
+              rejection: {
+                upsert: {
+                  create: {
+                    rejectionReason: input.rejectionReason,
+                    rejectionNotedAt: input.rejectionNotedAt ?? new Date(),
+                  },
+                  update: {
+                    rejectionReason: input.rejectionReason,
+                    rejectionNotedAt: input.rejectionNotedAt ?? new Date(),
+                  },
+                },
+              },
+            }
+          : {}),
+      },
+      include: orderDomainInclude,
+    });
+
+    if (input.reserveAmount && input.reserveAmount > 0 && input.companyId) {
+      const existing = await tx.companyCreditLimit.findUnique({ where: { companyId: input.companyId } });
+      if (existing) {
+        await tx.companyCreditLimit.update({
+          where: { companyId: input.companyId },
+          data: { reservedCredit: { increment: new Prisma.Decimal(input.reserveAmount) } },
+        });
+      }
+    }
+
+    return record;
+  });
+
+  return toOrderDomain(updated);
+}

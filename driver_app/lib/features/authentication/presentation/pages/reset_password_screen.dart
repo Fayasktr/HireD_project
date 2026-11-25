@@ -47,9 +47,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   void initState() {
     super.initState();
     _resetPasswordUseCase = AuthInjector.createResetPasswordUseCase();
-    for (final c in [_passwordController, _confirmPasswordController]) {
-      c.addListener(() => setState(() {}));
-    }
   }
 
   @override
@@ -202,11 +199,17 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               ),
             ),
           ),
-          PrimaryBottomBar(
-            label: 'Reset password',
-            enabled: _isFormFilled,
-            isLoading: _isSubmitting,
-            onPressed: _onResetPassword,
+          ListenableBuilder(
+            listenable: Listenable.merge([
+              _passwordController,
+              _confirmPasswordController,
+            ]),
+            builder: (context, _) => PrimaryBottomBar(
+              label: 'Reset password',
+              enabled: _isFormFilled,
+              isLoading: _isSubmitting,
+              onPressed: _onResetPassword,
+            ),
           ),
         ],
       ),

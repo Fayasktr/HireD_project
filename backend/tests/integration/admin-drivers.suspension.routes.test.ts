@@ -4,9 +4,9 @@
  * File: tests/integration/admin-drivers.suspension.routes.test.ts
  *
  * Exhaustive integration testing for:
- * 1. POST /api/v1/admin/drivers/:id/suspend
- * 2. POST /api/v1/admin/drivers/:id/activate
- * 3. GET /api/v1/admin/drivers/:id
+ * 1. POST /api/v1/staff/drivers/:id/suspend
+ * 2. POST /api/v1/staff/drivers/:id/activate
+ * 3. GET /api/v1/staff/drivers/:id
  * ==============================================================================
  */
 
@@ -85,15 +85,15 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
   });
 
   // ============================================================================
-  // Suite 1: POST /api/v1/admin/drivers/:id/suspend
+  // Suite 1: POST /api/v1/staff/drivers/:id/suspend
   // ============================================================================
-  describe('POST /api/v1/admin/drivers/:id/suspend', () => {
+  describe('POST /api/v1/staff/drivers/:id/suspend', () => {
     it('QA-SUS-01: should suspend an active driver without assigned trips with 200 OK', async () => {
       const driver = createTestDriver(DriverStatus.ACTIVE);
       repository.seedRefreshToken(driver.id, false);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: 'Routine compliance audit failure: Missing updated insurance certificate',
         });
@@ -124,7 +124,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       });
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: 'Severe customer grievance regarding reckless driving on highway',
         });
@@ -156,7 +156,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       });
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: 'Dispatcher manual suspension attempt during passenger trip',
         });
@@ -170,7 +170,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       const driver = createTestDriver(DriverStatus.SUSPENDED);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: 'Duplicate suspension attempt on driver already suspended',
         });
@@ -182,7 +182,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
 
     it('QA-SUS-05: should return 404 NOT_FOUND for non-existent driver UUID', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${randomUUID()}/suspend`)
+        .post(`/api/v1/staff/drivers/${randomUUID()}/suspend`)
         .send({
           reason: 'Suspension for phantom non-existent driver id',
         });
@@ -195,7 +195,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({});
 
       expect(res.status).toBe(400);
@@ -206,7 +206,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: 'Too short',
         });
@@ -220,7 +220,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: 'x'.repeat(1001),
         });
@@ -234,7 +234,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: 'Valid suspension reason that exceeds 10 characters',
           unknownField: 'malicious-data',
@@ -248,7 +248,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/suspend`)
+        .post(`/api/v1/staff/drivers/${driver.id}/suspend`)
         .send({
           reason: 'Valid suspension reason that exceeds 10 characters',
           _hp_company_url: 'bot-injected-value',
@@ -259,15 +259,15 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
   });
 
   // ============================================================================
-  // Suite 2: POST /api/v1/admin/drivers/:id/activate
+  // Suite 2: POST /api/v1/staff/drivers/:id/activate
   // ============================================================================
-  describe('POST /api/v1/admin/drivers/:id/activate', () => {
+  describe('POST /api/v1/staff/drivers/:id/activate', () => {
     it('QA-ACT-01: should activate compliant suspended driver with 200 OK', async () => {
       const driver = createTestDriver(DriverStatus.SUSPENDED);
       seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+        .post(`/api/v1/staff/drivers/${driver.id}/activate`)
         .send({});
 
       expect(res.status).toBe(200);
@@ -286,7 +286,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       repository.documents.delete(`${driver.id}_${last.documentType}_${last.side}`);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+        .post(`/api/v1/staff/drivers/${driver.id}/activate`)
         .send({});
 
       expect(res.status).toBe(400);
@@ -318,7 +318,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       repository.seedDocument(doc);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+        .post(`/api/v1/staff/drivers/${driver.id}/activate`)
         .send({});
 
       expect(res.status).toBe(400);
@@ -330,7 +330,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       const driver = createTestDriver(DriverStatus.ACTIVE);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+        .post(`/api/v1/staff/drivers/${driver.id}/activate`)
         .send({});
 
       expect(res.status).toBe(400);
@@ -340,7 +340,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
 
     it('QA-ACT-05: should return 404 NOT_FOUND for non-existent driver UUID on activate', async () => {
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${randomUUID()}/activate`)
+        .post(`/api/v1/staff/drivers/${randomUUID()}/activate`)
         .send({});
 
       expect(res.status).toBe(404);
@@ -351,7 +351,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       const driver = createTestDriver(DriverStatus.SUSPENDED);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/activate`)
+        .post(`/api/v1/staff/drivers/${driver.id}/activate`)
         .send({
           bypassKycCheck: true,
         });
@@ -361,13 +361,13 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
     });
   });
 
-  describe('POST /api/v1/admin/drivers/:id/reactivate', () => {
+  describe('POST /api/v1/staff/drivers/:id/reactivate', () => {
     it('reactivates a suspended driver with complete approved KYC', async () => {
       const driver = createTestDriver(DriverStatus.SUSPENDED);
       seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/reactivate`)
+        .post(`/api/v1/staff/drivers/${driver.id}/reactivate`)
         .send({})
         .expect(200);
 
@@ -383,7 +383,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
 
       const res = await request(app)
-        .post(`/api/v1/admin/drivers/${driver.id}/reactivate`)
+        .post(`/api/v1/staff/drivers/${driver.id}/reactivate`)
         .send({})
         .expect(400);
 
@@ -392,9 +392,9 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
   });
 
   // ============================================================================
-  // Suite 3: GET /api/v1/admin/drivers/:id (Fleet Audit Inspector)
+  // Suite 3: GET /api/v1/staff/drivers/:id (Fleet Audit Inspector)
   // ============================================================================
-  describe('GET /api/v1/admin/drivers/:id', () => {
+  describe('GET /api/v1/staff/drivers/:id', () => {
     it('QA-GET-01: should return full profile and fleet readiness with active ongoing trip', async () => {
       const driver = createTestDriver(DriverStatus.ACTIVE);
       seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
@@ -415,7 +415,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
         contactPhone: '+919876500000',
       });
 
-      const res = await request(app).get(`/api/v1/admin/drivers/${driver.id}`);
+      const res = await request(app).get(`/api/v1/staff/drivers/${driver.id}`);
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -430,7 +430,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       const driver = createTestDriver(DriverStatus.ACTIVE);
       seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
 
-      const res = await request(app).get(`/api/v1/admin/drivers/${driver.id}`);
+      const res = await request(app).get(`/api/v1/staff/drivers/${driver.id}`);
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -443,7 +443,7 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
       const driver = createTestDriver(DriverStatus.SUSPENDED);
       seedAllSixDocuments(driver.id, DriverDocumentStatus.APPROVED);
 
-      const res = await request(app).get(`/api/v1/admin/drivers/${driver.id}`);
+      const res = await request(app).get(`/api/v1/staff/drivers/${driver.id}`);
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -452,13 +452,13 @@ describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-0
     });
 
     it('QA-GET-04: should return 404 NOT_FOUND for non-existent driver id', async () => {
-      const res = await request(app).get(`/api/v1/admin/drivers/${randomUUID()}`);
+      const res = await request(app).get(`/api/v1/staff/drivers/${randomUUID()}`);
       expect(res.status).toBe(404);
       expect(res.body.success).toBe(false);
     });
 
     it('QA-GET-05: should return 400 Bad Request for malformed non-UUID id parameter', async () => {
-      const res = await request(app).get('/api/v1/admin/drivers/malformed-id-1234');
+      const res = await request(app).get('/api/v1/staff/drivers/malformed-id-1234');
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
     });

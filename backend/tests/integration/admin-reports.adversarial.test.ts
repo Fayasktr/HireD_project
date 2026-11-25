@@ -69,24 +69,24 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
   const adminToken = generateToken();
 
   const primaryEndpoints = [
-    '/api/v1/admin/reports/billing-issues',
-    '/api/v1/admin/reports/driver-delays',
-    '/api/v1/admin/reports/client-performance',
-    '/api/v1/admin/reports/driver-payouts',
-    '/api/v1/admin/reports/trips-summary',
-    '/api/v1/admin/reports/orders-summary',
-    '/api/v1/admin/reports/driver-work-activity',
+    '/api/v1/staff/reports/billing-issues',
+    '/api/v1/staff/reports/driver-delays',
+    '/api/v1/staff/reports/client-performance',
+    '/api/v1/staff/reports/driver-payouts',
+    '/api/v1/staff/reports/trips-summary',
+    '/api/v1/staff/reports/orders-summary',
+    '/api/v1/staff/reports/driver-work-activity',
   ];
 
   const aliasPairs = [
-    { primary: '/api/v1/admin/reports/billing-issues', alias: '/api/v1/admin/reports/billing-discrepancies' },
-    { primary: '/api/v1/admin/reports/client-performance', alias: '/api/v1/admin/reports/client-volumes' },
-    { primary: '/api/v1/admin/reports/client-performance', alias: '/api/v1/admin/reports/company-order-volume' },
-    { primary: '/api/v1/admin/reports/trips-summary', alias: '/api/v1/admin/reports/fleet-kpis' },
-    { primary: '/api/v1/admin/reports/orders-summary', alias: '/api/v1/admin/reports/order-channels' },
-    { primary: '/api/v1/admin/reports/orders-summary', alias: '/api/v1/admin/reports/orders' },
-    { primary: '/api/v1/admin/reports/driver-work-activity', alias: '/api/v1/admin/reports/driver-workload' },
-    { primary: '/api/v1/admin/reports/driver-work-activity', alias: '/api/v1/admin/reports/driver-work' },
+    { primary: '/api/v1/staff/reports/billing-issues', alias: '/api/v1/staff/reports/billing-discrepancies' },
+    { primary: '/api/v1/staff/reports/client-performance', alias: '/api/v1/staff/reports/client-volumes' },
+    { primary: '/api/v1/staff/reports/client-performance', alias: '/api/v1/staff/reports/company-order-volume' },
+    { primary: '/api/v1/staff/reports/trips-summary', alias: '/api/v1/staff/reports/fleet-kpis' },
+    { primary: '/api/v1/staff/reports/orders-summary', alias: '/api/v1/staff/reports/order-channels' },
+    { primary: '/api/v1/staff/reports/orders-summary', alias: '/api/v1/staff/reports/orders' },
+    { primary: '/api/v1/staff/reports/driver-work-activity', alias: '/api/v1/staff/reports/driver-workload' },
+    { primary: '/api/v1/staff/reports/driver-work-activity', alias: '/api/v1/staff/reports/driver-work' },
   ];
 
   // Helper: Seed sample data
@@ -223,7 +223,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
       for (const invalidDate of malformedDates) {
         const res = await request(app)
-          .get(`/api/v1/admin/reports/billing-issues?startDate=${encodeURIComponent(invalidDate)}`)
+          .get(`/api/v1/staff/reports/billing-issues?startDate=${encodeURIComponent(invalidDate)}`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(400);
@@ -233,7 +233,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
       // Check trips-summary specific date parameter format (YYYY-MM-DD)
       const resTrips = await request(app)
-        .get('/api/v1/admin/reports/trips-summary?date=invalid-date-format')
+        .get('/api/v1/staff/reports/trips-summary?date=invalid-date-format')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(resTrips.status).toBe(400);
@@ -243,13 +243,13 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
     it('rejects non-numeric strings in numeric query fields with 400 VALIDATION_ERROR', async () => {
       const testCases = [
-        { endpoint: '/api/v1/admin/reports/billing-issues?page=abc' },
-        { endpoint: '/api/v1/admin/reports/billing-issues?limit=xyz' },
-        { endpoint: '/api/v1/admin/reports/billing-issues?minVariance=not-a-number' },
-        { endpoint: '/api/v1/admin/reports/billing-issues?expenseThreshold=nan' },
-        { endpoint: '/api/v1/admin/reports/driver-delays?minDelayMinutes=NaN' },
-        { endpoint: '/api/v1/admin/reports/client-performance?minOrders=many' },
-        { endpoint: '/api/v1/admin/reports/driver-work-activity?minTrips=ten' },
+        { endpoint: '/api/v1/staff/reports/billing-issues?page=abc' },
+        { endpoint: '/api/v1/staff/reports/billing-issues?limit=xyz' },
+        { endpoint: '/api/v1/staff/reports/billing-issues?minVariance=not-a-number' },
+        { endpoint: '/api/v1/staff/reports/billing-issues?expenseThreshold=nan' },
+        { endpoint: '/api/v1/staff/reports/driver-delays?minDelayMinutes=NaN' },
+        { endpoint: '/api/v1/staff/reports/client-performance?minOrders=many' },
+        { endpoint: '/api/v1/staff/reports/driver-work-activity?minTrips=ten' },
       ];
 
       for (const tc of testCases) {
@@ -265,11 +265,11 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
     it('rejects floating-point pagination parameters with 400 VALIDATION_ERROR', async () => {
       const paginatedEndpoints = [
-        '/api/v1/admin/reports/billing-issues',
-        '/api/v1/admin/reports/driver-delays',
-        '/api/v1/admin/reports/client-performance',
-        '/api/v1/admin/reports/driver-payouts',
-        '/api/v1/admin/reports/driver-work-activity',
+        '/api/v1/staff/reports/billing-issues',
+        '/api/v1/staff/reports/driver-delays',
+        '/api/v1/staff/reports/client-performance',
+        '/api/v1/staff/reports/driver-payouts',
+        '/api/v1/staff/reports/driver-work-activity',
       ];
 
       for (const endpoint of paginatedEndpoints) {
@@ -289,11 +289,11 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
     it('rejects zero and negative pagination parameters with 400 VALIDATION_ERROR', async () => {
       const paginatedEndpoints = [
-        '/api/v1/admin/reports/billing-issues',
-        '/api/v1/admin/reports/driver-delays',
-        '/api/v1/admin/reports/client-performance',
-        '/api/v1/admin/reports/driver-payouts',
-        '/api/v1/admin/reports/driver-work-activity',
+        '/api/v1/staff/reports/billing-issues',
+        '/api/v1/staff/reports/driver-delays',
+        '/api/v1/staff/reports/client-performance',
+        '/api/v1/staff/reports/driver-payouts',
+        '/api/v1/staff/reports/driver-work-activity',
       ];
 
       for (const endpoint of paginatedEndpoints) {
@@ -329,11 +329,11 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
     it('rejects limit exceeding 100 with 400 VALIDATION_ERROR across paginated endpoints', async () => {
       const paginatedEndpoints = [
-        '/api/v1/admin/reports/billing-issues',
-        '/api/v1/admin/reports/driver-delays',
-        '/api/v1/admin/reports/client-performance',
-        '/api/v1/admin/reports/driver-payouts',
-        '/api/v1/admin/reports/driver-work-activity',
+        '/api/v1/staff/reports/billing-issues',
+        '/api/v1/staff/reports/driver-delays',
+        '/api/v1/staff/reports/client-performance',
+        '/api/v1/staff/reports/driver-payouts',
+        '/api/v1/staff/reports/driver-work-activity',
       ];
 
       for (const endpoint of paginatedEndpoints) {
@@ -424,7 +424,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
       for (const headerVal of malformedHeaders) {
         const res = await request(app)
-          .get('/api/v1/admin/reports/billing-issues')
+          .get('/api/v1/staff/reports/billing-issues')
           .set('Authorization', headerVal);
 
         expect(res.status).toBe(401);
@@ -437,7 +437,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
       // 1. Expired JWT
       const expiredToken = generateToken({}, { expiresIn: '-1s' });
       const resExpired = await request(app)
-        .get('/api/v1/admin/reports/trips-summary')
+        .get('/api/v1/staff/reports/trips-summary')
         .set('Authorization', `Bearer ${expiredToken}`);
       expect(resExpired.status).toBe(401);
       expect(resExpired.body.error.code).toBe('UNAUTHORIZED');
@@ -446,7 +446,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
       const attackerSecret = 'malicious-attacker-secret-key-99999';
       const forgedToken = generateToken({}, { expiresIn: '15m' }, attackerSecret);
       const resForged = await request(app)
-        .get('/api/v1/admin/reports/trips-summary')
+        .get('/api/v1/staff/reports/trips-summary')
         .set('Authorization', `Bearer ${forgedToken}`);
       expect(resForged.status).toBe(401);
       expect(resForged.body.error.code).toBe('UNAUTHORIZED');
@@ -455,7 +455,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
       const parts = adminToken.split('.');
       const tamperedToken = `${parts[0]}.${parts[1]}.tamperedSignatureHere123`;
       const resTampered = await request(app)
-        .get('/api/v1/admin/reports/trips-summary')
+        .get('/api/v1/staff/reports/trips-summary')
         .set('Authorization', `Bearer ${tamperedToken}`);
       expect(resTampered.status).toBe(401);
       expect(resTampered.body.error.code).toBe('UNAUTHORIZED');
@@ -527,7 +527,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
       // 1. Verify billing issues clean zero summary
       const resBilling = await request(app)
-        .get('/api/v1/admin/reports/billing-issues')
+        .get('/api/v1/staff/reports/billing-issues')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(resBilling.body.data.summary).toEqual({
         totalDiscrepancies: 0,
@@ -542,7 +542,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
       // 2. Verify driver delays clean zero summary
       const resDelays = await request(app)
-        .get('/api/v1/admin/reports/driver-delays')
+        .get('/api/v1/staff/reports/driver-delays')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(resDelays.body.data.summary).toEqual({
         totalTripsEvaluated: 0,
@@ -556,7 +556,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
       // 3. Verify client performance clean zero summary
       const resClients = await request(app)
-        .get('/api/v1/admin/reports/client-performance')
+        .get('/api/v1/staff/reports/client-performance')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(resClients.body.data.summary).toEqual({
         totalClientsCount: 0,
@@ -569,7 +569,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
       // 4. Verify driver payouts clean zero summary
       const resPayouts = await request(app)
-        .get('/api/v1/admin/reports/driver-payouts')
+        .get('/api/v1/staff/reports/driver-payouts')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(resPayouts.body.data.summary).toEqual({
         totalDriversActive: 0,
@@ -583,7 +583,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
       // 5. Verify trips summary dashboard clean zero overview
       const resTrips = await request(app)
-        .get('/api/v1/admin/reports/trips-summary')
+        .get('/api/v1/staff/reports/trips-summary')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(resTrips.body.data.overview).toEqual({
         todayOrders: 0,
@@ -611,7 +611,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
       // 6. Verify orders summary clean zero channels
       const resOrders = await request(app)
-        .get('/api/v1/admin/reports/orders-summary')
+        .get('/api/v1/staff/reports/orders-summary')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(resOrders.body.data.totalOrders).toBe(0);
       expect(resOrders.body.data.channels).toHaveLength(2);
@@ -625,7 +625,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
       // 7. Verify driver work activity clean zero summary
       const resWork = await request(app)
-        .get('/api/v1/admin/reports/driver-work-activity')
+        .get('/api/v1/staff/reports/driver-work-activity')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(resWork.body.data.summary).toEqual({
         totalDriversCount: 0,
@@ -663,7 +663,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
       repository.seedTrips([cancelledTrip]);
 
       const resClients = await request(app)
-        .get('/api/v1/admin/reports/client-performance')
+        .get('/api/v1/staff/reports/client-performance')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(resClients.status).toBe(200);
@@ -677,7 +677,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
       expect(resClients.body.data.summary.overallPlatformCompletionRate).toBe(0);
 
       const resOrders = await request(app)
-        .get('/api/v1/admin/reports/orders-summary')
+        .get('/api/v1/staff/reports/orders-summary')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(resOrders.status).toBe(200);
@@ -695,7 +695,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
       repository.setActiveDriversCount(0);
 
       const res = await request(app)
-        .get('/api/v1/admin/reports/trips-summary')
+        .get('/api/v1/staff/reports/trips-summary')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -727,7 +727,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
       repository.seedTrips([fractionalTrip]);
 
       const resPayouts = await request(app)
-        .get('/api/v1/admin/reports/driver-payouts')
+        .get('/api/v1/staff/reports/driver-payouts')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(resPayouts.status).toBe(200);
@@ -761,9 +761,9 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
     it('rejects SQL injection, XSS, and path traversal in companyId with 400 VALIDATION_ERROR (invalid UUID)', async () => {
       const endpointsWithCompanyId = [
-        '/api/v1/admin/reports/billing-issues',
-        '/api/v1/admin/reports/client-performance',
-        '/api/v1/admin/reports/orders-summary',
+        '/api/v1/staff/reports/billing-issues',
+        '/api/v1/staff/reports/client-performance',
+        '/api/v1/staff/reports/orders-summary',
       ];
 
       for (const payload of maliciousPayloads) {
@@ -782,10 +782,10 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
     it('rejects SQL injection, XSS, and path traversal in driverId with 400 VALIDATION_ERROR (invalid UUID)', async () => {
       const endpointsWithDriverId = [
-        '/api/v1/admin/reports/billing-issues',
-        '/api/v1/admin/reports/driver-delays',
-        '/api/v1/admin/reports/driver-payouts',
-        '/api/v1/admin/reports/driver-work-activity',
+        '/api/v1/staff/reports/billing-issues',
+        '/api/v1/staff/reports/driver-delays',
+        '/api/v1/staff/reports/driver-payouts',
+        '/api/v1/staff/reports/driver-work-activity',
       ];
 
       for (const payload of maliciousPayloads) {
@@ -814,7 +814,7 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
 
       for (const str of fuzzStrings) {
         const res = await request(app)
-          .get(`/api/v1/admin/reports/driver-work-activity?vehicleType=${encodeURIComponent(str)}`)
+          .get(`/api/v1/staff/reports/driver-work-activity?vehicleType=${encodeURIComponent(str)}`)
           .set('Authorization', `Bearer ${adminToken}`);
 
         // Must respond cleanly with either 200 OK or 400 validation error, never 500 internal server error

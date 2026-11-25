@@ -152,7 +152,7 @@ class _ConcernFormSheetHostState extends State<ConcernFormSheetHost> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ConcernTripSummaryCard(trip: widget.trip),
+          RepaintBoundary(child: ConcernTripSummaryCard(trip: widget.trip)),
           const SizedBox(height: AppDimensions.space16),
           Text(
             widget.subtitle,

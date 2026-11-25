@@ -21,6 +21,8 @@ export function presentTripRequestListItem(item: CompanyTripRequestEntity) {
     isElectric: item.isElectric,
     distanceKm: item.distanceKm,
     etaMinutes: item.etaMinutes,
+    isCreditHeld: item.isCreditHeld,
+    ...(item.isCreditHeld ? { creditHeldReason: item.creditHeldReason } : {}),
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
   };
@@ -34,6 +36,8 @@ export function presentTripRequestDetailItem(item: CompanyTripRequestEntity) {
     status: item.status,
     companyName: item.companyName,
     ...(item.status === OrderStatus.REJECTED ? { rejectionReason: item.rejectionReason } : {}),
+    isCreditHeld: item.isCreditHeld,
+    ...(item.isCreditHeld ? { creditHeldReason: item.creditHeldReason } : {}),
     tripType: item.tripType,
     pickupAddress: item.pickupAddress,
     pickupLatitude: item.pickupLatitude,

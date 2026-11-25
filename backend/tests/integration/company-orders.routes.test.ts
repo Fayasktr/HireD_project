@@ -401,7 +401,7 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         id: 'trip-active-001',
         orderId: activeOrderId,
         status: 'ONGOING',
-        dropOtp: '4892',
+        dropOtp: '489210',
       });
 
       // Foreign company order
@@ -497,7 +497,7 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
       expect(res.body.error.message).toBe('Order is already concluded');
     });
 
-    it('successfully retrieves delivery OTP and instructions for active in-transit order', async () => {
+    it('successfully retrieves 6-digit delivery OTP and instructions for active in-transit order', async () => {
       const res = await request(app)
         .get(`/api/v1/company/orders/${activeOrderId}/otp`)
         .set('Authorization', `Bearer ${companyToken}`)
@@ -506,11 +506,13 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
       expect(res.body.success).toBe(true);
       expect(res.body.data.orderId).toBe(activeOrderId);
       expect(res.body.data.orderCode).toBe('ORD-261020-0022');
-      expect(res.body.data.deliveryOtp).toBe('4892');
-      expect(res.body.data.instructions).toContain('Provide this 4-digit OTP to the receiving consignee');
+      expect(res.body.data.otpRequired).toBe(true);
+      expect(res.body.data.otpChannel).toBe('RECEIVER_OTP');
+      expect(res.body.data.deliveryOtp).toBe('489210');
+      expect(res.body.data.instructions).toContain('Provide this 6-digit OTP to the receiving consignee');
     });
 
-    it('generates 4-digit OTP if not yet assigned on trip and persists it idempotently', async () => {
+    it('generates 6-digit OTP if not yet assigned on trip and persists it idempotently', async () => {
       const newOrder = await orderRepo.create({
         code: 'ORD-261020-0023',
         companyId,
@@ -527,7 +529,7 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         dropOtp: null,
       });
 
-      // First call generates OTP
+      // First call generates 6-digit OTP
       const res1 = await request(app)
         .get(`/api/v1/company/orders/${newOrder.id}/otp`)
         .set('Authorization', `Bearer ${companyToken}`)
@@ -535,7 +537,8 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
 
       expect(res1.body.success).toBe(true);
       const generatedOtp = res1.body.data.deliveryOtp;
-      expect(generatedOtp).toMatch(/^\d{4}$/);
+      expect(generatedOtp).toMatch(/^\d{6}$/);
+      expect(res1.body.data.otpChannel).toBe('RECEIVER_OTP');
 
       // Second call must return the identical OTP (idempotency)
       const res2 = await request(app)
@@ -544,6 +547,74 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         .expect(200);
 
       expect(res2.body.data.deliveryOtp).toBe(generatedOtp);
+    });
+
+    it('returns YARD_RECEIVER_OTP for RETURN trips and null OTP for OTP-disabled OTHER_WORKS', async () => {
+      const returnOrder = await orderRepo.create({
+        code: 'ORD-261020-RET1',
+        companyId,
+        status: 'ACCEPTED' as any,
+        source: 'B2B_PORTAL' as any,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Customer Site',
+        dropAddress: 'Company Yard',
+      });
+      orderRepo.trips.set(returnOrder.id, {
+        id: 'trip-ret-route-1',
+        orderId: returnOrder.id,
+        status: 'ONGOING',
+        category: 'RETURN',
+        otpRequired: true,
+        dropOtp: '111111',
+        yardReceiverOtp: '742915',
+      });
+
+      const returnRes = await request(app)
+        .get(`/api/v1/company/trip-requests/${returnOrder.id}/otp`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(200);
+
+      expect(returnRes.body.data).toMatchObject({
+        orderId: returnOrder.id,
+        category: 'RETURN',
+        otpRequired: true,
+        otpChannel: 'YARD_RECEIVER_OTP',
+        deliveryOtp: '742915',
+      });
+
+      const otherWorksOrder = await orderRepo.create({
+        code: 'ORD-261020-OTH1',
+        companyId,
+        status: 'ACCEPTED' as any,
+        source: 'B2B_PORTAL' as any,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Yard',
+        dropAddress: 'Service Bay',
+      });
+      orderRepo.trips.set(otherWorksOrder.id, {
+        id: 'trip-oth-route-1',
+        orderId: otherWorksOrder.id,
+        status: 'ASSIGNED',
+        category: 'OTHER_WORKS',
+        otpRequired: false,
+        dropOtp: null,
+        yardReceiverOtp: null,
+      });
+
+      const otherRes = await request(app)
+        .get(`/api/v1/company/trip-requests/${otherWorksOrder.id}/otp`)
+        .set('Authorization', `Bearer ${companyToken}`)
+        .expect(200);
+
+      expect(otherRes.body.data).toEqual({
+        orderId: otherWorksOrder.id,
+        orderCode: 'ORD-261020-OTH1',
+        category: 'OTHER_WORKS',
+        otpRequired: false,
+        otpChannel: 'NONE',
+        deliveryOtp: null,
+        instructions: 'OTP closure is not required for this work order.',
+      });
     });
   });
 

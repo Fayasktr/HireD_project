@@ -272,6 +272,8 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
     ...(data.status !== undefined && { status: data.status }),
     ...(data.tripType !== undefined && { tripType: data.tripType }),
     ...(data.notes !== undefined && { notes: data.notes }),
+    ...(data.isCreditHeld !== undefined && { isCreditHeld: data.isCreditHeld }),
+    ...(data.creditHeldReason !== undefined && { creditHeldReason: data.creditHeldReason }),
   };
 
   const hasRouteUpdate =

@@ -1,5 +1,5 @@
 import { OrderStatus, Prisma, PrismaClient, TripStatus } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../../shared/database/prisma.js';
+import { prisma as defaultPrisma } from '@shared/database/prisma.js';
 import {
   CompanyBadgeCounts,
   CompanyDashboardLimits,
@@ -66,14 +66,26 @@ const activeTripSelect = Prisma.validator<Prisma.TripSelect>()({
   orderId: true,
   code: true,
   status: true,
+  category: true,
+  otpRequired: true,
   scheduledAt: true,
   createdAt: true,
-  execution: { select: { startedAt: true, completedAt: true, dropOtp: true } },
+  execution: {
+    select: {
+      startedAt: true,
+      completedAt: true,
+      dropOtp: true,
+      yardReceiverOtp: true,
+    },
+  },
   order: {
     select: {
       id: true,
       code: true,
+      category: true,
+      otpRequired: true,
       deliveryOtp: true,
+      yardReceiverOtp: true,
       fare: { select: { amount: true } },
       route: { select: { pickupAddress: true, dropAddress: true } },
       vehicleRequirement: {
@@ -144,7 +156,12 @@ export class PrismaCompanyDashboardRepository implements ICompanyDashboardReposi
   async getBadgeCounts(companyId: string): Promise<CompanyBadgeCounts> {
     const [fleetCount, pendingRequestsCount, activeTripsCount, totalRequestsCount] = await Promise.all([
       this.prisma.companyVehicle.count({ where: { companyId, deletedAt: null } }),
-      this.prisma.order.count({ where: { companyId, status: OrderStatus.RECEIVED } }),
+      this.prisma.order.count({
+        where: {
+          companyId,
+          status: { in: [OrderStatus.RECEIVED, OrderStatus.HELD_FOR_CREDIT_APPROVAL] },
+        },
+      }),
       this.prisma.trip.count({
         where: {
           status: { in: [TripStatus.ASSIGNED, TripStatus.ONGOING] },

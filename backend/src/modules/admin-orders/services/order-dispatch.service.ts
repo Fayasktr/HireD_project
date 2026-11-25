@@ -1,8 +1,8 @@
-import crypto from 'node:crypto';
 import { env } from '@config/env.config.js';
 import { NotFoundError, BadRequestError, ForbiddenError, ConflictError } from '@shared/errors/app.error.js';
 import { estimateTransit } from '@shared/utils/distance.util.js';
 import { logger } from '@shared/utils/logger.util.js';
+import { generateSixDigitOtp, normalizeSixDigitOtp } from '@shared/utils/otp.util.js';
 import { toLocalIsoDate } from '@shared/utils/operating-hours.util.js';
 import { INotificationService } from '@modules/notifications/index.js';
 import {
@@ -141,9 +141,7 @@ export class OrderDispatchService {
       { opsOverrideConfirm: dto.opsOverrideConfirm },
     );
 
-    const deliveryOtp = order.deliveryOtp
-      ? order.deliveryOtp.padStart(6, '0')
-      : crypto.randomInt(100000, 1000000).toString();
+    const deliveryOtp = normalizeSixDigitOtp(order.deliveryOtp) ?? generateSixDigitOtp();
 
     const result = await this.repo.atomicDispatchOrder(orderId, {
       driverId: driver.id,
@@ -191,7 +189,7 @@ export class OrderDispatchService {
       scheduledAt,
       { opsOverrideConfirm: dto.opsOverrideConfirm },
     );
-    const dropOtp = crypto.randomInt(100000, 1000000).toString();
+    const dropOtp = generateSixDigitOtp();
 
     const transit = estimateTransit(
       { latitude: dto.pickupLatitude, longitude: dto.pickupLongitude },

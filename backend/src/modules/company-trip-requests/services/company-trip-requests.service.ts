@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import {
   checkCreditAvailability,
   estimateClientCharge,
@@ -11,6 +10,8 @@ import {
   VehicleNotFoundError,
   VehicleUnavailableTodayError,
 } from '@shared/errors/app.error.js';
+import { logger } from '@shared/utils/logger.util.js';
+import { generateSixDigitOtp, resolveExistingB2bOtp } from '@shared/utils/otp.util.js';
 import { formatLocalDate } from '@shared/utils/schedule-date.util.js';
 import { ICompanyVehicleLookupRepository } from '@modules/company-vehicles/repositories/company-vehicles.repository.js';
 import {
@@ -19,6 +20,8 @@ import {
 } from '../repositories/company-trip-requests.repository.js';
 import {
   CancelOrderRepoInput,
+  CompanyCreditEvaluation,
+  CompanyCreditGuardPort,
   CompanyTripRequestEntity,
   CompanyTripRequestStatusCounts,
   CreateCompanyTripRequestDto,
@@ -37,6 +40,7 @@ import {
   buildSubmitDraftUpdateInput,
   buildTripRequestUpdateInput,
   resolveUpdatedSchedule,
+  resolveUpdatedTransitMetrics,
   validateDraftSubmissionPayload,
 } from './company-trip-requests.helper.js';
 import { IOrderCodeGenerator } from './order-code.service.js';
@@ -46,14 +50,38 @@ import {
 } from './trip-request-mutation.policy.js';
 import { ITripRequestSchedule } from './trip-request-schedule.service.js';
 
+function createDefaultCreditGuard(): CompanyCreditGuardPort {
+  return {
+    async checkOrderCreditHold(companyId, distanceKm) {
+      const estimatedCharge = await estimateClientCharge(defaultPrisma, companyId, distanceKm);
+      const credit = await checkCreditAvailability(defaultPrisma, companyId, estimatedCharge);
+      return {
+        exceedsCredit: credit.exceedsCredit,
+        estimatedCharge,
+        availableCredit: credit.availableCredit,
+      };
+    },
+    async notifyCreditHold(companyId, orderCode, estimatedCharge, availableCredit) {
+      await notifyCreditHoldAdmins(defaultPrisma, companyId, orderCode, estimatedCharge, availableCredit);
+    },
+  };
+}
+
 export class CompanyTripRequestsService {
+  private readonly creditGuard?: CompanyCreditGuardPort;
+
   constructor(
     private readonly repository: ICompanyTripRequestsRepository,
     private readonly vehicleLookupRepository: ICompanyVehicleLookupRepository,
     private readonly scheduleService: ITripRequestSchedule,
     private readonly orderCodeService: IOrderCodeGenerator,
-    private readonly mutationPolicy: TripRequestMutationPolicy = tripRequestMutationPolicy
-  ) {}
+    private readonly mutationPolicy: TripRequestMutationPolicy = tripRequestMutationPolicy,
+    creditGuard?: CompanyCreditGuardPort
+  ) {
+    this.creditGuard =
+      creditGuard ??
+      (repository instanceof PrismaCompanyTripRequestsRepository ? createDefaultCreditGuard() : undefined);
+  }
 
   private async getCompanyVehicle(companyId: string, vehicleId: string, scheduledAt?: Date) {
     const vehicle = this.vehicleLookupRepository.findById
@@ -72,6 +100,49 @@ export class CompanyTripRequestsService {
     return vehicle;
   }
 
+  private async evaluateCreditHold(
+    companyId: string,
+    distanceKm: number | null | undefined,
+    target: { status?: OrderStatus; isCreditHeld?: boolean; creditHeldReason?: string | null },
+    wasCreditHeld = false
+  ): Promise<CompanyCreditEvaluation | null> {
+    if (!this.creditGuard) return null;
+    const credit = await this.creditGuard.checkOrderCreditHold(companyId, distanceKm);
+    if (credit.exceedsCredit) {
+      target.status = OrderStatus.HELD_FOR_CREDIT_APPROVAL;
+      target.isCreditHeld = true;
+      target.creditHeldReason = 'Order exceeds available revolving credit limit';
+      return credit;
+    }
+    if (wasCreditHeld) {
+      target.status = OrderStatus.RECEIVED;
+      target.isCreditHeld = false;
+      target.creditHeldReason = null;
+    }
+    return null;
+  }
+
+  private async dispatchCreditHoldNotification(
+    companyId: string,
+    orderCode: string,
+    creditHoldMeta: CompanyCreditEvaluation | null
+  ): Promise<void> {
+    if (!creditHoldMeta || !this.creditGuard) return;
+    try {
+      await this.creditGuard.notifyCreditHold(
+        companyId,
+        orderCode,
+        creditHoldMeta.estimatedCharge,
+        creditHoldMeta.availableCredit
+      );
+    } catch (error) {
+      logger.warn(
+        { companyId, orderCode, error: error instanceof Error ? error.message : String(error) },
+        'Failed to notify admins of credit-held company order'
+      );
+    }
+  }
+
   public async createTripRequest(
     companyId: string,
     dto: CreateCompanyTripRequestDto
@@ -85,29 +156,10 @@ export class CompanyTripRequestsService {
     }
 
     const input = buildCreateTripRequestInput(companyId, dto, vehicle, scheduledAt);
-    let creditHoldMeta: { estimatedCharge: number; availableCredit: number } | null = null;
-
-    if (this.repository instanceof PrismaCompanyTripRequestsRepository) {
-      const estimatedCharge = await estimateClientCharge(defaultPrisma, companyId, input.distanceKm);
-      const credit = await checkCreditAvailability(defaultPrisma, companyId, estimatedCharge);
-      if (credit.exceedsCredit) {
-        input.status = OrderStatus.HELD_FOR_CREDIT_APPROVAL;
-        input.isCreditHeld = true;
-        input.creditHeldReason = 'Order exceeds available revolving credit limit';
-        creditHoldMeta = { estimatedCharge, availableCredit: credit.availableCredit };
-      }
-    }
+    const creditHoldMeta = await this.evaluateCreditHold(companyId, input.distanceKm, input);
 
     const created = await this.orderCodeService.createWithUniqueCode(input);
-    if (creditHoldMeta) {
-      await notifyCreditHoldAdmins(
-        defaultPrisma,
-        companyId,
-        created.code,
-        creditHoldMeta.estimatedCharge,
-        creditHoldMeta.availableCredit,
-      ).catch(() => {});
-    }
+    await this.dispatchCreditHoldNotification(companyId, created.code, creditHoldMeta);
     return created;
   }
 
@@ -210,10 +262,12 @@ export class CompanyTripRequestsService {
       await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt, id);
     }
 
-    return this.repository.update(
-      id,
-      buildSubmitDraftUpdateInput(validData, vehicle, scheduledAt)
-    );
+    const updateInput = buildSubmitDraftUpdateInput(validData, vehicle, scheduledAt);
+    const creditHoldMeta = await this.evaluateCreditHold(companyId, updateInput.distanceKm, updateInput);
+
+    const submitted = await this.repository.update(id, updateInput);
+    await this.dispatchCreditHoldNotification(companyId, submitted.code, creditHoldMeta);
+    return submitted;
   }
 
   public async deleteDraft(companyId: string, id: string): Promise<boolean> {
@@ -235,20 +289,65 @@ export class CompanyTripRequestsService {
 
     this.mutationPolicy.assertDeliveryOtpAvailable(order.status, order.trip);
 
-    let deliveryOtp = order.trip?.dropOtp;
-    if (!deliveryOtp) {
-      deliveryOtp = String(randomInt(1000, 10000));
+    const category = order.trip?.category ?? order.category ?? 'DELIVERY';
+    const otpRequired = order.trip?.otpRequired ?? order.otpRequired ?? true;
+    const resolved = resolveExistingB2bOtp({
+      category,
+      otpRequired,
+      dropOtp: order.trip?.dropOtp,
+      yardReceiverOtp: order.trip?.yardReceiverOtp,
+      orderDeliveryOtp: order.deliveryOtp,
+      orderYardReceiverOtp: order.yardReceiverOtp,
+    });
+
+    if (!resolved.otpRequired) {
+      return {
+        orderId: order.id,
+        orderCode: order.code,
+        category,
+        otpRequired: false,
+        otpChannel: 'NONE',
+        deliveryOtp: null,
+        instructions: 'OTP closure is not required for this work order.',
+      };
+    }
+
+    const otpChannel = resolved.otpChannel;
+    const isReturn = otpChannel === 'YARD_RECEIVER_OTP';
+    const rawStoredOtp = isReturn
+      ? (order.trip?.yardReceiverOtp ?? order.yardReceiverOtp ?? order.trip?.dropOtp ?? order.deliveryOtp)
+      : (order.trip?.dropOtp ?? order.deliveryOtp);
+
+    const deliveryOtp = resolved.otp ?? generateSixDigitOtp();
+    if (!rawStoredOtp || rawStoredOtp !== deliveryOtp) {
       if (order.trip?.id) {
-        await this.repository.updateTripDropOtp(order.trip.id, deliveryOtp);
+        const tripField = isReturn ? 'yardReceiverOtp' : 'dropOtp';
+        if (this.repository.updateTripOtp) {
+          await this.repository.updateTripOtp(order.trip.id, tripField, deliveryOtp);
+        } else {
+          await this.repository.updateTripDropOtp(order.trip.id, deliveryOtp);
+        }
+      } else if (this.repository.updateOrderOtp) {
+        await this.repository.updateOrderOtp(
+          order.id,
+          isReturn ? 'yardReceiverOtp' : 'deliveryOtp',
+          deliveryOtp
+        );
       }
     }
+
+    const instructions = isReturn
+      ? 'Provide this 6-digit Yard Receiver OTP to verify vehicle return handover. The driver must enter this OTP to complete return closure.'
+      : 'Provide this 6-digit OTP to the receiving consignee. The driver must enter this OTP to complete delivery verification.';
 
     return {
       orderId: order.id,
       orderCode: order.code,
+      category,
+      otpRequired: true,
+      otpChannel,
       deliveryOtp,
-      instructions:
-        'Provide this 4-digit OTP to the receiving consignee. The driver must enter this OTP to complete delivery verification.',
+      instructions,
     };
   }
 
@@ -293,10 +392,28 @@ export class CompanyTripRequestsService {
       }
     }
 
-    return this.repository.update(
-      id,
-      buildTripRequestUpdateInput(dto, vehicle, scheduledAt, existing.scheduledAt)
-    );
+    const transit = resolveUpdatedTransitMetrics(existing, dto);
+    const updateInput = {
+      ...buildTripRequestUpdateInput(dto, vehicle, scheduledAt, existing.scheduledAt),
+      distanceKm: transit.distanceKm,
+      etaMinutes: transit.etaMinutes,
+    };
+
+    const canEvaluateHold =
+      existing.status === OrderStatus.RECEIVED ||
+      existing.status === OrderStatus.HELD_FOR_CREDIT_APPROVAL;
+    const creditHoldMeta = canEvaluateHold
+      ? await this.evaluateCreditHold(
+          companyId,
+          transit.distanceKm,
+          updateInput,
+          existing.status === OrderStatus.HELD_FOR_CREDIT_APPROVAL
+        )
+      : null;
+
+    const updated = await this.repository.update(id, updateInput);
+    await this.dispatchCreditHoldNotification(companyId, updated.code, creditHoldMeta);
+    return updated;
   }
 
   public async deleteTripRequest(companyId: string, id: string): Promise<CompanyTripRequestEntity> {

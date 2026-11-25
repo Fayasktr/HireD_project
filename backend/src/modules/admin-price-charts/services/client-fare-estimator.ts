@@ -1,6 +1,10 @@
 import { Prisma } from '@prisma/client';
 import { BadRequestError } from '@shared/errors/app.error.js';
 import {
+  calculateClientFare,
+  ClientPricingModeValue,
+} from '@shared/pricing/client-fare-calculator.js';
+import {
   ClientFareEstimateResponse,
   ClientRateCardBandResponse,
   ClientRateCardResponse,
@@ -21,6 +25,7 @@ export interface RawClientPriceChart {
   name: string;
   companyId: string | null;
   isDefault: boolean;
+  pricingMode?: ClientPricingModeValue | null;
   effectiveFrom?: Date | null;
   bands: RawClientBand[];
 }
@@ -47,46 +52,31 @@ export function formatClientPriceChart(chart: RawClientPriceChart): ClientRateCa
     companyId: chart.companyId,
     isDefault: chart.isDefault,
     source: resolveChartSource(chart.companyId),
+    pricingMode: chart.pricingMode ?? 'EXCESS_KM',
     currency: 'INR',
     effectiveFrom: chart.effectiveFrom ?? null,
     bands: chart.bands.map(mapBand),
   };
 }
 
-// estimate trip fare from matched half-open distance band using Decimal arithmetic
+// estimate trip fare from the chart pricing mode using Decimal arithmetic
 export function calculateClientFareFromChart(
   chart: RawClientPriceChart,
   distanceKm: number,
   creditStatus: CreditStatusResponse
 ): ClientFareEstimateResponse {
-  const distDec = new Prisma.Decimal(distanceKm);
-
-  const band = chart.bands.find((b) => {
-    const minDec = new Prisma.Decimal(b.minDistanceKm);
-    const maxDec = b.maxDistanceKm != null ? new Prisma.Decimal(b.maxDistanceKm) : null;
-    return distDec.gte(minDec) && (maxDec === null || distDec.lt(maxDec));
-  });
-
-  if (!band) {
+  const calc = calculateClientFare(chart.bands, distanceKm, chart.pricingMode ?? 'EXCESS_KM');
+  if (!calc) {
     throw new BadRequestError(`Distance ${distanceKm} km does not match any configured rate card band`);
   }
-
-  const baseFareDec = new Prisma.Decimal(band.baseFare);
-  const ratePerKmDec = new Prisma.Decimal(band.ratePerKm);
-  const distanceFareDec = distDec.mul(ratePerKmDec).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
-  const estimatedTotalDec = baseFareDec
-    .plus(distanceFareDec)
-    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 
   const wouldExceedCredit =
     creditStatus.creditLimit > 0
       ? new Prisma.Decimal(creditStatus.usedCredit)
           .plus(creditStatus.reservedCredit)
-          .plus(estimatedTotalDec)
+          .plus(calc.estimatedTotal)
           .gt(creditStatus.creditLimit)
       : false;
-
-  const estimatedTotal = Number(estimatedTotalDec);
 
   return {
     chartId: chart.id,
@@ -94,17 +84,20 @@ export function calculateClientFareFromChart(
     companyId: chart.companyId,
     isDefault: chart.isDefault,
     source: resolveChartSource(chart.companyId),
+    pricingMode: calc.pricingMode,
     currency: 'INR',
     distanceKm,
-    matchedBand: mapBand(band),
+    matchedBand: mapBand(calc.matchedBand),
     breakdown: {
-      baseFare: Number(baseFareDec),
-      ratePerKm: Number(ratePerKmDec),
+      baseFare: calc.baseFare,
+      ratePerKm: calc.ratePerKm,
       distanceKm,
-      distanceFare: Number(distanceFareDec),
-      estimatedTotal,
+      billableKm: calc.billableKm,
+      distanceFare: calc.distanceFare,
+      estimatedTotal: calc.estimatedTotal,
+      ...(calc.tiers ? { tiers: calc.tiers } : {}),
     },
-    estimatedFare: estimatedTotal,
+    estimatedFare: calc.estimatedTotal,
     creditCheck: {
       creditLimit: creditStatus.creditLimit,
       usedCredit: creditStatus.usedCredit,

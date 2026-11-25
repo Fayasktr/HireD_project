@@ -89,6 +89,8 @@ export interface EligibleTripEntity {
   walletCreditAmount: string | null;
   /** Reviewed odometer distance in km; null when unset */
   odometerDistanceKm?: string | null;
+  /** Pricing mode of the active client price chart */
+  clientPricingMode?: 'EXCESS_KM' | 'PROGRESSIVE' | 'TOTAL_KM';
   /** Active client price chart bands for company/global fallback */
   clientPriceChartBands?: Array<{
     minDistanceKm: number;

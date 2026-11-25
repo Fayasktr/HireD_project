@@ -269,30 +269,60 @@ describe('PriceChartsService Unit Tests', () => {
       ],
     };
 
-    // lower band
+    // lower band (EXCESS_KM default)
     const lower = await service.estimateCompanyTripFare(companyId, 5);
+    expect(lower.pricingMode).toBe('EXCESS_KM');
     expect(lower.matchedBand.id).toBe(band1Id);
     expect(lower.breakdown).toEqual({
       baseFare: 100,
       ratePerKm: 20,
       distanceKm: 5,
+      billableKm: 5,
       distanceFare: 100,
       estimatedTotal: 200,
     });
     expect(lower.estimatedFare).toBe(200);
 
-    // exact boundary 10 belongs to [10, 25) and fractional km uses Decimal math
+    // exact boundary 10 belongs to [10, 25); excess km = 12.34 - 10 = 2.34
     const boundary = await service.estimateCompanyTripFare(companyId, 12.34);
     expect(boundary.matchedBand.id).toBe(band2Id);
-    // 12.34 * 15.55 = 191.887 -> 191.89; 125.50 + 191.89 = 317.39
-    expect(boundary.breakdown.distanceFare).toBe(191.89);
-    expect(boundary.breakdown.estimatedTotal).toBe(317.39);
-    expect(boundary.estimatedFare).toBe(317.39);
+    // 2.34 * 15.55 = 36.387 -> 36.39; 125.50 + 36.39 = 161.89
+    expect(boundary.breakdown.billableKm).toBe(2.34);
+    expect(boundary.breakdown.distanceFare).toBe(36.39);
+    expect(boundary.breakdown.estimatedTotal).toBe(161.89);
+    expect(boundary.estimatedFare).toBe(161.89);
 
-    // open-ended upper band at exact boundary 25
+    // open-ended upper band at exact boundary 25 -> excess km = 0
     const upper = await service.estimateCompanyTripFare(companyId, 25);
     expect(upper.matchedBand.id).toBe(band3Id);
-    expect(upper.breakdown.estimatedTotal).toBe(500);
+    expect(upper.breakdown.billableKm).toBe(0);
+    expect(upper.breakdown.estimatedTotal).toBe(200);
+
+    // TOTAL_KM legacy mode on same bands
+    repo.clientChartOverride.pricingMode = 'TOTAL_KM';
+    const legacy = await service.estimateCompanyTripFare(companyId, 12.34);
+    // 12.34 * 15.55 = 191.887 -> 191.89; 125.50 + 191.89 = 317.39
+    expect(legacy.pricingMode).toBe('TOTAL_KM');
+    expect(legacy.breakdown.distanceFare).toBe(191.89);
+    expect(legacy.breakdown.estimatedTotal).toBe(317.39);
+
+    // PROGRESSIVE cumulative tiers
+    repo.clientChartOverride = {
+      id: randomUUID(),
+      name: 'Progressive B2B Rate Card',
+      companyId,
+      isDefault: false,
+      pricingMode: 'PROGRESSIVE',
+      bands: [
+        { id: band1Id, minDistanceKm: 0, maxDistanceKm: 10, ratePerKm: 0, baseFare: 300 },
+        { id: band2Id, minDistanceKm: 10, maxDistanceKm: 20, ratePerKm: 20, baseFare: 0 },
+        { id: band3Id, minDistanceKm: 20, maxDistanceKm: null, ratePerKm: 15, baseFare: 0 },
+      ],
+    };
+    const progressive = await service.estimateCompanyTripFare(companyId, 25);
+    expect(progressive.pricingMode).toBe('PROGRESSIVE');
+    expect(progressive.estimatedFare).toBe(575);
+    expect(progressive.breakdown.tiers).toHaveLength(3);
   });
 
   it('evaluates revolving credit impact in fare estimate', async () => {

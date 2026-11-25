@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
-import { convertReservedToUsedCredit } from '@shared/credit/revolving-credit.helper.js';
+import { convertReservedToUsedCredit, estimateClientCharge } from '@shared/credit/revolving-credit.helper.js';
 import { BadRequestError, ConflictError } from '@shared/errors/app.error.js';
 import {
   B2cTripType, CreateDriverConcernDto, CustomChecklistConfigItem, CustomChecklistItemDto,
@@ -359,11 +359,17 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       }
 
       const company = trip.order?.company;
+      // lock client billable amount from verified odometer distance
+      let chartTripAmount: Prisma.Decimal | null = null;
+      if (!trip.commercial?.tripAmount && trip.order?.companyId && (tx as any).clientPriceChart?.findFirst) {
+        const charge = await estimateClientCharge(tx, trip.order.companyId, input.odometerDistanceKm);
+        if (charge > 0) chartTripAmount = new Prisma.Decimal(charge);
+      }
       const driverType = (trip.driver?.driverType ?? 'COMMISSION') as DriverType;
       const legacyResult = this.payoutSnapshotService.calculateAndSnapshot({
         driverType,
         rateConfig: (trip.driver?.payoutRateConfig ?? null) as DriverPayoutRateConfig | null,
-        tripAmount: trip.commercial?.tripAmount ?? trip.order?.fare?.amount ?? null,
+        tripAmount: trip.commercial?.tripAmount ?? chartTripAmount ?? trip.order?.fare?.amount ?? null,
         driverSplitPercent: trip.commercial?.driverSplitPercent ?? company?.driverSplitPercent ?? null,
         companySplitPercent: trip.commercial?.companySplitPercent ?? company?.companySplitPercent ?? null,
         existingWalletCreditAmount: trip.commercial?.walletCreditAmount ?? null,

@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import { calculateClientFare } from '@shared/pricing/client-fare-calculator.js';
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -38,20 +39,8 @@ export async function estimateClientCharge(
     return 0;
   }
 
-  const band = chart.bands.find((b) => {
-    const min = Number(b.minDistanceKm);
-    const max = b.maxDistanceKm != null ? Number(b.maxDistanceKm) : Infinity;
-    return distanceKm >= min && distanceKm < max;
-  });
-
-  if (!band) {
-    return 0;
-  }
-
-  const baseFare = new Prisma.Decimal(band.baseFare);
-  const ratePerKm = new Prisma.Decimal(band.ratePerKm);
-  const dist = new Prisma.Decimal(distanceKm);
-  return Number(baseFare.plus(dist.mul(ratePerKm)).toFixed(2));
+  const calc = calculateClientFare(chart.bands, distanceKm, chart.pricingMode);
+  return calc ? calc.estimatedTotal : 0;
 }
 
 // check whether adding estimatedCharge exceeds company's revolving credit limit

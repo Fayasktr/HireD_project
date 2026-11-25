@@ -43,6 +43,7 @@ export class PrismaPriceChartsRepository {
           companyId,
           isDefault: !companyId,
           isActive: true,
+          pricingMode: dto.pricingMode ?? 'EXCESS_KM',
           effectiveFrom,
           bands: {
             create: dto.bands.map((b) => ({

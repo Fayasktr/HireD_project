@@ -109,6 +109,9 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       }
       const companyId = record.targetId === 'GLOBAL' ? null : record.targetId;
       const effectiveFrom = payload.effectiveFrom ? new Date(String(payload.effectiveFrom)) : now;
+      const pricingMode = (['EXCESS_KM', 'PROGRESSIVE', 'TOTAL_KM'] as const).find(
+        (mode) => mode === payload.pricingMode
+      ) ?? 'EXCESS_KM';
 
       // deactivate previous active chart version
       await tx.clientPriceChart.updateMany({
@@ -124,6 +127,7 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
           companyId,
           isDefault: !companyId,
           isActive: true,
+          pricingMode,
           effectiveFrom,
           bands: {
             create: bands.map((b) => ({

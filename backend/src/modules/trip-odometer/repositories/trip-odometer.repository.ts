@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient, TripOdometerVerification, TripPayoutStatus } from '@prisma/client';
+import { estimateClientCharge } from '@shared/credit/revolving-credit.helper.js';
 import { calculateChartPayout } from '@shared/payout/driver-chart-payout.calculator.js';
 import { DiscrepancyQueryDto } from '../types/trip-odometer.types.js';
 
@@ -213,6 +214,7 @@ export class TripOdometerRepository implements ITripOdometerRepository {
             execution: { select: { startedAt: true, completedAt: true } },
             payoutSnapshot: true,
             commercial: true,
+            order: { select: { companyId: true } },
           },
         });
 
@@ -233,6 +235,17 @@ export class TripOdometerRepository implements ITripOdometerRepository {
               editAuditLog: [...existingLog, auditEntry] as unknown as Prisma.InputJsonValue,
             },
           });
+
+          // re-price client amount from adjusted distance
+          if (trip.order?.companyId && (tx as any).clientPriceChart?.findFirst) {
+            const charge = await estimateClientCharge(tx, trip.order.companyId, params.adjustedDistanceKm);
+            if (charge > 0) {
+              await tx.tripCommercial.updateMany({
+                where: { tripId },
+                data: { tripAmount: new Prisma.Decimal(charge) },
+              });
+            }
+          }
 
           // recalculate driver payout snapshot and commercial walletCreditAmount
           const driverType = trip.driver?.driverType ?? 'COMMISSION';

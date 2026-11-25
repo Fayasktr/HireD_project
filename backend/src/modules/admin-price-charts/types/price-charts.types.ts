@@ -1,6 +1,14 @@
 import { DriverType } from '@prisma/client';
+import type {
+  ClientFareTierBreakdown,
+  ClientPricingModeValue,
+} from '@shared/pricing/client-fare-calculator.js';
 
 export { DriverType };
+export type {
+  ClientFareTierBreakdown,
+  ClientPricingModeValue,
+} from '@shared/pricing/client-fare-calculator.js';
 
 export interface ClientPriceChartBandDto {
   minDistanceKm: number;
@@ -12,6 +20,7 @@ export interface ClientPriceChartBandDto {
 export interface UpsertClientPriceChartDto {
   name: string;
   isDefault?: boolean;
+  pricingMode?: ClientPricingModeValue;
   effectiveFrom?: string | Date;
   bands: ClientPriceChartBandDto[];
 }
@@ -73,6 +82,7 @@ export interface ClientRateCardResponse {
   companyId: string | null;
   isDefault: boolean;
   source: ClientRateCardSource;
+  pricingMode: ClientPricingModeValue;
   currency: 'INR';
   effectiveFrom: Date | null;
   bands: ClientRateCardBandResponse[];
@@ -86,8 +96,10 @@ export interface ClientFareBreakdown {
   baseFare: number;
   ratePerKm: number;
   distanceKm: number;
+  billableKm: number;
   distanceFare: number;
   estimatedTotal: number;
+  tiers?: ClientFareTierBreakdown[];
 }
 
 export interface ClientFareCreditCheck {
@@ -104,6 +116,7 @@ export interface ClientFareEstimateResponse {
   companyId: string | null;
   isDefault: boolean;
   source: ClientRateCardSource;
+  pricingMode: ClientPricingModeValue;
   currency: 'INR';
   distanceKm: number;
   matchedBand: ClientRateCardBandResponse;

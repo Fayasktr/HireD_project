@@ -18,16 +18,32 @@ describe('Phase 2 Workstream 2: Revolving Credit Limit Lifecycle', () => {
       clientPriceChart: {
         findFirst: vi.fn().mockResolvedValue({
           id: 'chart-1',
+          pricingMode: 'EXCESS_KM',
           bands: [
-            { minDistanceKm: 0, maxDistanceKm: 50, baseFare: 200, ratePerKm: 15 },
-            { minDistanceKm: 50, maxDistanceKm: null, baseFare: 300, ratePerKm: 12 },
+            { minDistanceKm: 0, maxDistanceKm: 10, baseFare: 300, ratePerKm: 0 },
+            { minDistanceKm: 10, maxDistanceKm: 50, baseFare: 300, ratePerKm: 15 },
+            { minDistanceKm: 50, maxDistanceKm: null, baseFare: 900, ratePerKm: 12 },
           ],
         }),
       },
     };
 
-    const charge = await estimateClientCharge(db, 'comp-1', 40);
-    expect(charge).toBe(800); // 200 + 40 * 15
+    // flat slab 0-10 km
+    expect(await estimateClientCharge(db, 'comp-1', 8)).toBe(300);
+    // excess km in 10-50 km: 300 + (40 - 10) * 15 = 750
+    expect(await estimateClientCharge(db, 'comp-1', 40)).toBe(750);
+
+    // progressive mode
+    db.clientPriceChart.findFirst.mockResolvedValueOnce({
+      id: 'chart-2',
+      pricingMode: 'PROGRESSIVE',
+      bands: [
+        { minDistanceKm: 0, maxDistanceKm: 10, baseFare: 300, ratePerKm: 0 },
+        { minDistanceKm: 10, maxDistanceKm: 20, baseFare: 0, ratePerKm: 20 },
+        { minDistanceKm: 20, maxDistanceKm: null, baseFare: 0, ratePerKm: 15 },
+      ],
+    });
+    expect(await estimateClientCharge(db, 'comp-1', 25)).toBe(575);
   });
 
   it('detects credit limit breach and tracks reserve -> used -> payment restoration', async () => {

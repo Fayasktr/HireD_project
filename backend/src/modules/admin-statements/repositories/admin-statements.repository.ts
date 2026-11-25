@@ -191,6 +191,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
 
     // fetch active client price chart for odometer-based billing fallback
     let clientPriceChartBands: EligibleTripEntity['clientPriceChartBands'];
+    let clientPricingMode: EligibleTripEntity['clientPricingMode'];
     if ((this.prisma as any).clientPriceChart?.findFirst) {
       const companyChart = await this.prisma.clientPriceChart.findFirst({
         where: { companyId, isActive: true },
@@ -205,6 +206,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
           include: { bands: { orderBy: { minDistanceKm: 'asc' } } },
         }));
       if (activeChart?.bands?.length) {
+        clientPricingMode = activeChart.pricingMode;
         clientPriceChartBands = activeChart.bands.map((b) => ({
           minDistanceKm: Number(b.minDistanceKm),
           maxDistanceKm: b.maxDistanceKm != null ? Number(b.maxDistanceKm) : null,
@@ -237,6 +239,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
           trip.odometerVerification?.odometerDistanceKm != null
             ? trip.odometerVerification.odometerDistanceKm.toString()
             : null,
+        clientPricingMode,
         clientPriceChartBands,
         expenses: trip.expenses.map(e => ({ id: e.id, type: e.type, amount: e.amount.toString(), approvedAmount: e.approvedAmount?.toString() ?? null, status: e.status, description: e.description })),
         completedAt: trip.execution?.completedAt || new Date(),

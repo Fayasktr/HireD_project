@@ -1456,15 +1456,22 @@ model DriverPayoutChartBand {
 // Phase 2: Client Price Charts & Credit Limits
 // ------------------------------------------------------------------------------
 
+enum ClientPricingMode {
+  EXCESS_KM
+  PROGRESSIVE
+  TOTAL_KM
+}
+
 model ClientPriceChart {
-  id            String   @id @default(uuid()) @db.Uuid
-  name          String   @db.VarChar(100)
-  companyId     String?  @map("company_id") @db.Uuid
-  isDefault     Boolean  @default(false) @map("is_default")
-  isActive      Boolean  @default(true) @map("is_active")
-  effectiveFrom DateTime @default(now()) @map("effective_from") @db.Timestamptz(6)
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String            @id @default(uuid()) @db.Uuid
+  name          String            @db.VarChar(100)
+  companyId     String?           @map("company_id") @db.Uuid
+  isDefault     Boolean           @default(false) @map("is_default")
+  isActive      Boolean           @default(true) @map("is_active")
+  pricingMode   ClientPricingMode @default(EXCESS_KM) @map("pricing_mode")
+  effectiveFrom DateTime          @default(now()) @map("effective_from") @db.Timestamptz(6)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   company Company?               @relation(fields: [companyId], references: [id], onDelete: Cascade)
   bands   ClientPriceChartBand[]

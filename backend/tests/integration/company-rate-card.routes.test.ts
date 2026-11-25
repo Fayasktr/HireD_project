@@ -66,6 +66,7 @@ describe('Company Rate Card & Fare Estimation Routes', () => {
     expect(res.body.success).toBe(true);
     expect(repo.findClientPriceChart).toHaveBeenCalledWith(companyId);
     expect(res.body.data.source).toBe('COMPANY_CUSTOM');
+    expect(res.body.data.pricingMode).toBe('EXCESS_KM');
     expect(res.body.data.currency).toBe('INR');
     expect(res.body.data.bands).toHaveLength(2);
   });
@@ -77,18 +78,58 @@ describe('Company Rate Card & Fare Estimation Routes', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(repo.findClientPriceChart).toHaveBeenCalledWith(companyId);
+    expect(res.body.data.pricingMode).toBe('EXCESS_KM');
     expect(res.body.data.matchedBand.id).toBe('band-2');
-    // 250 + 25.5 * 14 = 607
+    // 250 + (25.5 - 15) * 14 = 397
     expect(res.body.data.breakdown).toEqual({
       baseFare: 250,
       ratePerKm: 14,
       distanceKm: 25.5,
-      distanceFare: 357,
-      estimatedTotal: 607,
+      billableKm: 10.5,
+      distanceFare: 147,
+      estimatedTotal: 397,
     });
-    expect(res.body.data.estimatedFare).toBe(607);
+    expect(res.body.data.estimatedFare).toBe(397);
     expect(res.body.data.creditCheck.wouldExceedCredit).toBe(false);
     expect(res.body.data.creditCheck.availableCredit).toBe(35000);
+  });
+
+  it('GET /api/v1/company/rate-card/estimate supports PROGRESSIVE and TOTAL_KM modes', async () => {
+    const app = buildApp();
+
+    repo.findClientPriceChart.mockResolvedValueOnce({
+      id: 'chart-prog',
+      name: 'Progressive Rate Card',
+      companyId,
+      isDefault: false,
+      pricingMode: 'PROGRESSIVE',
+      bands: [
+        { id: 'b1', minDistanceKm: 0, maxDistanceKm: 10, baseFare: 300, ratePerKm: 0 },
+        { id: 'b2', minDistanceKm: 10, maxDistanceKm: 20, baseFare: 0, ratePerKm: 20 },
+        { id: 'b3', minDistanceKm: 20, maxDistanceKm: null, baseFare: 0, ratePerKm: 15 },
+      ],
+    });
+    const progRes = await request(app).get('/api/v1/company/rate-card/estimate?distanceKm=25');
+    expect(progRes.status).toBe(200);
+    expect(progRes.body.data.pricingMode).toBe('PROGRESSIVE');
+    expect(progRes.body.data.estimatedFare).toBe(575);
+    expect(progRes.body.data.breakdown.tiers).toHaveLength(3);
+
+    repo.findClientPriceChart.mockResolvedValueOnce({
+      id: 'chart-total',
+      name: 'Legacy Total Km Rate Card',
+      companyId,
+      isDefault: false,
+      pricingMode: 'TOTAL_KM',
+      bands: [
+        { id: 'b1', minDistanceKm: 0, maxDistanceKm: 15, baseFare: 150, ratePerKm: 18 },
+        { id: 'b2', minDistanceKm: 15, maxDistanceKm: null, baseFare: 250, ratePerKm: 14 },
+      ],
+    });
+    const totalRes = await request(app).get('/api/v1/company/rate-card/estimate?distanceKm=25.5');
+    expect(totalRes.status).toBe(200);
+    expect(totalRes.body.data.pricingMode).toBe('TOTAL_KM');
+    expect(totalRes.body.data.estimatedFare).toBe(607);
   });
 
   it('GET /api/v1/company/price-chart/estimate works identically as alias', async () => {

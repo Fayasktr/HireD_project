@@ -47,6 +47,8 @@ export const InvoicesPage: React.FC = () => {
       navigate(ROUTES.TRIP_HISTORY);
     } else if (tabId === 'invoices') {
       // already on invoices
+    } else if (tabId === 'rate-card') {
+      navigate(ROUTES.RATE_CARD);
     } else {
       navigate(ROUTES.DASHBOARD);
     }

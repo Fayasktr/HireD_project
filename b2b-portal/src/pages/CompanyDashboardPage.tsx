@@ -138,6 +138,8 @@ export const CompanyDashboardPage: React.FC = () => {
       navigate(ROUTES.TRIP_HISTORY);
     } else if (tabId === 'invoices') {
       navigate(ROUTES.INVOICES);
+    } else if (tabId === 'rate-card') {
+      navigate(ROUTES.RATE_CARD);
     } else {
       if (isFleetRoute) {
         navigate(ROUTES.DASHBOARD);

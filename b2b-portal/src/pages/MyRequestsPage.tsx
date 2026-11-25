@@ -149,6 +149,8 @@ export const MyRequestsPage: React.FC = () => {
       navigate(ROUTES.TRIP_HISTORY);
     } else if (tab === 'invoices') {
       navigate(ROUTES.INVOICES);
+    } else if (tab === 'rate-card') {
+      navigate(ROUTES.RATE_CARD);
     } else {
       navigate(ROUTES.DASHBOARD);
     }

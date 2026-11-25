@@ -16,14 +16,14 @@ export const RateCardPage: React.FC = () => {
   const { data: rateCard, isLoading, isError, error, refetch } = useCompanyRateCard();
 
   return (
-    <div className="dashboard-layout">
+    <div className="dashboard-shell">
       <DashboardSidebar
         activeTab="rate-card"
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      <div className="dashboard-main-wrapper">
+      <div className="dashboard-main-area">
         <DashboardTopbar
           companyName={companyName}
           userRole={userRole}
@@ -33,7 +33,7 @@ export const RateCardPage: React.FC = () => {
           onSignOut={handleSignOut}
         />
 
-        <main className="dashboard-content space-y-6">
+        <main className="dashboard-content-container">
           {/* Revolving Credit Limit Overview */}
           <CreditLimitCard />
 

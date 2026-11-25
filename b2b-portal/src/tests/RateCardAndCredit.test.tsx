@@ -1,12 +1,13 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { PriceChartTable } from '../components/rate-card/PriceChartTable';
 import { CreditLimitCard } from '../components/dashboard/CreditLimitCard';
 import { BookingSummarySidebar } from '../components/booking/BookingSummarySidebar';
 import { RateCardPage } from '../pages/RateCardPage';
+import { TripHistoryPage } from '../pages/TripHistoryPage';
 import { useAuthStore } from '../store/useAuthStore';
 import { rateCardService, type ClientRateCard } from '../services/rateCardService';
 import { resolveRouteTitle } from '../config/routeRegistry';
@@ -25,8 +26,15 @@ function renderWithProviders(ui: React.ReactElement, initialRoute = '/rate-card'
 describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: {} }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
     useAuthStore.setState({
       accessToken: 'test-company-token',
+      status: 'authenticated',
       isAuthenticated: true,
       company: {
         id: 'comp-1',
@@ -80,11 +88,14 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
     });
     vi.spyOn(rateCardService, 'getRateCard').mockResolvedValue(null);
 
-    renderWithProviders(<RateCardPage />);
+    const { container } = renderWithProviders(<RateCardPage />);
 
     await waitFor(() => {
       expect(screen.getByText('No Active Rate Card Published')).toBeInTheDocument();
     });
+    expect(container.querySelector('.dashboard-shell')).toBeInTheDocument();
+    expect(container.querySelector('.dashboard-main-area')).toBeInTheDocument();
+    expect(container.querySelector('.dashboard-content-container')).toBeInTheDocument();
     expect(screen.getByText('Revolving Credit Limit')).toBeInTheDocument();
     expect(screen.getByText('₹50,000')).toBeInTheDocument();
     expect(screen.getByText('₹35,000')).toBeInTheDocument();
@@ -183,5 +194,28 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
       expect(screen.getByText('Fare estimate unavailable')).toBeInTheDocument();
     });
     expect(screen.getByRole('button', { name: /Submit Driver Request/i })).not.toBeDisabled();
+  });
+
+  it('navigates to /rate-card when clicking Rate Card in sidebar from another page', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/trip-history']}>
+          <Routes>
+            <Route path="/trip-history" element={<TripHistoryPage />} />
+            <Route path="/rate-card" element={<div>Rate Card Destination</div>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Rate Card/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Rate Card Destination')).toBeInTheDocument();
+    });
   });
 });

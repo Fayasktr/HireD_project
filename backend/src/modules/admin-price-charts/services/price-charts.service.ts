@@ -2,6 +2,8 @@ import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error
 import { IApprovalsService } from '../../admin-approvals/types/approvals.types.js';
 import { PrismaPriceChartsRepository } from '../repositories/price-charts.repository.js';
 import {
+  ClientFareEstimateResponse,
+  ClientRateCardResponse,
   CreditStatusResponse,
   DriverType,
   PayoutCalculationResult,
@@ -9,6 +11,10 @@ import {
   UpsertClientPriceChartDto,
   UpsertDriverPayoutChartDto,
 } from '../types/price-charts.types.js';
+import {
+  calculateClientFareFromChart,
+  formatClientPriceChart,
+} from './client-fare-estimator.js';
 
 export const OUTSOURCED_PAYOUT_HOLD_THRESHOLD = 1000;
 export const DEFAULT_SALARIED_PAYOUT_PERCENT = 25.0;
@@ -22,25 +28,26 @@ export class PriceChartsService {
     private readonly approvalsService?: IApprovalsService
   ) {}
 
-  async getClientPriceChart(companyId?: string) {
+  async getClientPriceChart(companyId?: string): Promise<ClientRateCardResponse> {
     const chart = await this.repository.findClientPriceChart(companyId);
     if (!chart) {
       throw new NotFoundError('No active price chart found');
     }
-    return {
-      id: chart.id,
-      name: chart.name,
-      companyId: chart.companyId,
-      isDefault: chart.isDefault,
-      effectiveFrom: (chart as any).effectiveFrom ?? null,
-      bands: chart.bands.map((b) => ({
-        id: b.id,
-        minDistanceKm: Number(b.minDistanceKm),
-        maxDistanceKm: b.maxDistanceKm ? Number(b.maxDistanceKm) : null,
-        ratePerKm: Number(b.ratePerKm),
-        baseFare: Number(b.baseFare),
-      })),
-    };
+    return formatClientPriceChart(chart);
+  }
+
+  // estimate trip fare from active company or global rate card and check credit
+  async estimateCompanyTripFare(
+    companyId: string,
+    distanceKm: number
+  ): Promise<ClientFareEstimateResponse> {
+    const chart = await this.repository.findClientPriceChart(companyId);
+    if (!chart || chart.bands.length === 0) {
+      throw new NotFoundError('No active price chart found');
+    }
+
+    const creditStatus = await this.getCompanyCreditStatus(companyId);
+    return calculateClientFareFromChart(chart, distanceKm, creditStatus);
   }
 
   async upsertClientPriceChart(

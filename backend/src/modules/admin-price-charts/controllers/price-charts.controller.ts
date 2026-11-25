@@ -94,6 +94,21 @@ export class PriceChartsController {
     );
   };
 
+  estimateCompanyTripFare = (req: Request, res: Response, next: NextFunction) => {
+    const companyId =
+      res.locals.companyId ??
+      (req as any).company?.companyId ??
+      (req as any).company?.sub ??
+      (req as any).user?.companyId;
+    const distanceKm = Number(req.query.distanceKm);
+    return this.execute(
+      res,
+      next,
+      () => this.service.estimateCompanyTripFare(companyId, distanceKm),
+      'Trip fare estimated successfully.'
+    );
+  };
+
   getCompanyOwnCreditStatus = (req: Request, res: Response, next: NextFunction) => {
     const companyId =
       (req as any).company?.companyId ??

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
 import { PriceChartsService } from '../../src/modules/admin-price-charts/services/price-charts.service.js';
 import { DriverType } from '../../src/modules/admin-price-charts/types/price-charts.types.js';
 
@@ -18,6 +19,8 @@ class MockPriceChartsRepository {
   public drivers = new Map<string, any>();
   public snapshots = new Map<string, any>();
   public creditLimits = new Map<string, any>();
+  public clientChartOverride: any | undefined = undefined;
+  public disableClientChart = false;
 
   async findActiveDriverPayoutChart() {
     return this.defaultChart;
@@ -49,6 +52,8 @@ class MockPriceChartsRepository {
   }
 
   async findClientPriceChart(_companyId?: string) {
+    if (this.disableClientChart) return null;
+    if (this.clientChartOverride !== undefined) return this.clientChartOverride;
     return {
       id: randomUUID(),
       name: 'Default Client Chart',
@@ -215,5 +220,130 @@ describe('PriceChartsService Unit Tests', () => {
     expect(status.reservedCredit).toBe(15000);
     expect(status.availableCredit).toBe(40000);
     expect(status.isCreditExceeded).toBe(false);
+  });
+
+  it('returns company-specific rate card metadata vs global default and throws NotFoundError when missing', async () => {
+    const globalChart = await service.getClientPriceChart(randomUUID());
+    expect(globalChart.source).toBe('GLOBAL_DEFAULT');
+    expect(globalChart.isDefault).toBe(true);
+    expect(globalChart.currency).toBe('INR');
+
+    const companyId = randomUUID();
+    repo.clientChartOverride = {
+      id: randomUUID(),
+      name: 'Acme Enterprise Rate Card',
+      companyId,
+      isDefault: false,
+      effectiveFrom: new Date('2026-11-01T00:00:00.000Z'),
+      bands: [
+        { id: randomUUID(), minDistanceKm: 0, maxDistanceKm: 15, ratePerKm: 18, baseFare: 120 },
+      ],
+    };
+
+    const customChart = await service.getClientPriceChart(companyId);
+    expect(customChart.source).toBe('COMPANY_CUSTOM');
+    expect(customChart.isDefault).toBe(false);
+    expect(customChart.companyId).toBe(companyId);
+    expect(customChart.currency).toBe('INR');
+    expect(customChart.bands).toHaveLength(1);
+
+    repo.disableClientChart = true;
+    await expect(service.getClientPriceChart(companyId)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('estimates fare across half-open distance bands with Decimal precision', async () => {
+    const companyId = randomUUID();
+    const band1Id = randomUUID();
+    const band2Id = randomUUID();
+    const band3Id = randomUUID();
+
+    repo.clientChartOverride = {
+      id: randomUUID(),
+      name: 'Tiered B2B Rate Card',
+      companyId,
+      isDefault: false,
+      bands: [
+        { id: band1Id, minDistanceKm: 0, maxDistanceKm: 10, ratePerKm: 20, baseFare: 100 },
+        { id: band2Id, minDistanceKm: 10, maxDistanceKm: 25, ratePerKm: 15.55, baseFare: 125.5 },
+        { id: band3Id, minDistanceKm: 25, maxDistanceKm: null, ratePerKm: 12, baseFare: 200 },
+      ],
+    };
+
+    // lower band
+    const lower = await service.estimateCompanyTripFare(companyId, 5);
+    expect(lower.matchedBand.id).toBe(band1Id);
+    expect(lower.breakdown).toEqual({
+      baseFare: 100,
+      ratePerKm: 20,
+      distanceKm: 5,
+      distanceFare: 100,
+      estimatedTotal: 200,
+    });
+    expect(lower.estimatedFare).toBe(200);
+
+    // exact boundary 10 belongs to [10, 25) and fractional km uses Decimal math
+    const boundary = await service.estimateCompanyTripFare(companyId, 12.34);
+    expect(boundary.matchedBand.id).toBe(band2Id);
+    // 12.34 * 15.55 = 191.887 -> 191.89; 125.50 + 191.89 = 317.39
+    expect(boundary.breakdown.distanceFare).toBe(191.89);
+    expect(boundary.breakdown.estimatedTotal).toBe(317.39);
+    expect(boundary.estimatedFare).toBe(317.39);
+
+    // open-ended upper band at exact boundary 25
+    const upper = await service.estimateCompanyTripFare(companyId, 25);
+    expect(upper.matchedBand.id).toBe(band3Id);
+    expect(upper.breakdown.estimatedTotal).toBe(500);
+  });
+
+  it('evaluates revolving credit impact in fare estimate', async () => {
+    const companyId = randomUUID();
+    repo.creditLimits.set(companyId, {
+      companyId,
+      creditLimit: 1000,
+      usedCredit: 400,
+      reservedCredit: 200,
+    });
+
+    // 20 km * 25 + 100 = 600; 400 + 200 + 600 = 1200 > 1000
+    const overLimit = await service.estimateCompanyTripFare(companyId, 20);
+    expect(overLimit.creditCheck).toEqual({
+      creditLimit: 1000,
+      usedCredit: 400,
+      reservedCredit: 200,
+      availableCredit: 400,
+      wouldExceedCredit: true,
+    });
+
+    // 10 km * 25 + 100 = 350; 400 + 200 + 350 = 950 <= 1000
+    const withinLimit = await service.estimateCompanyTripFare(companyId, 10);
+    expect(withinLimit.creditCheck.wouldExceedCredit).toBe(false);
+
+    // creditLimit 0 means no credit limit configured -> wouldExceedCredit false
+    repo.creditLimits.set(companyId, {
+      companyId,
+      creditLimit: 0,
+      usedCredit: 500,
+      reservedCredit: 0,
+    });
+    const noLimit = await service.estimateCompanyTripFare(companyId, 20);
+    expect(noLimit.creditCheck.wouldExceedCredit).toBe(false);
+  });
+
+  it('throws NotFoundError when no chart exists and BadRequestError when no band matches distance', async () => {
+    const companyId = randomUUID();
+    repo.disableClientChart = true;
+    await expect(service.estimateCompanyTripFare(companyId, 10)).rejects.toBeInstanceOf(NotFoundError);
+
+    repo.disableClientChart = false;
+    repo.clientChartOverride = {
+      id: randomUUID(),
+      name: 'Bounded Chart',
+      companyId,
+      isDefault: false,
+      bands: [{ id: randomUUID(), minDistanceKm: 5, maxDistanceKm: 20, ratePerKm: 20, baseFare: 50 }],
+    };
+
+    await expect(service.estimateCompanyTripFare(companyId, 2)).rejects.toBeInstanceOf(BadRequestError);
+    await expect(service.estimateCompanyTripFare(companyId, 20)).rejects.toBeInstanceOf(BadRequestError);
   });
 });

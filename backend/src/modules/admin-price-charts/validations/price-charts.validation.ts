@@ -53,6 +53,16 @@ export const updateCreditLimitSchema = z
   })
   .strict();
 
+export const estimateClientFareQuerySchema = z
+  .object({
+    distanceKm: z.coerce
+      .number()
+      .finite('distanceKm must be a valid finite number')
+      .positive('distanceKm must be greater than zero')
+      .max(100000, 'distanceKm exceeds maximum supported distance'),
+  })
+  .strict();
+
 export const proposeOutsourcedShareSchema = z
   .object({
     outsourcedAmount: z.number().positive('Outsourced payout amount must be greater than zero'),

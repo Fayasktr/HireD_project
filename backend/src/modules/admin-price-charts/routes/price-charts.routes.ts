@@ -4,12 +4,14 @@ import { authenticateStaff } from '../../../shared/middleware/authenticate-admin
 import {
   validateBody,
   validateParams,
-} from '../../../shared/middleware/validate-request.middleware.js';
+  validateQuery,
+} from '@shared/middleware/validate-request.middleware.js';
 import { createCompanyAuthMiddleware } from '../../company-auth/middlewares/company-auth.middleware.js';
 import { requireCompanyTenant } from '../../company-trip-requests/middlewares/company-tenant.middleware.js';
 import { PriceChartsController } from '../controllers/price-charts.controller.js';
 import {
   companyIdParamSchema,
+  estimateClientFareQuerySchema,
   proposeOutsourcedShareSchema,
   staffEvidenceSchema,
   tripIdParamSchema,
@@ -47,13 +49,21 @@ export function createStaffPriceChartsRouter(
   return router;
 }
 
-export function createCompanyPriceChartsRouter(controller: PriceChartsController): Router {
+export function createCompanyPriceChartsRouter(
+  controller: PriceChartsController,
+  auth?: RequestHandler
+): Router {
   const router = Router();
 
-  router.use(createCompanyAuthMiddleware());
+  router.use(auth ?? createCompanyAuthMiddleware());
   router.use(requireCompanyTenant());
 
   router.get('/', controller.getCompanyOwnPriceChart);
+  router.get(
+    '/estimate',
+    validateQuery(estimateClientFareQuerySchema),
+    controller.estimateCompanyTripFare
+  );
   router.get('/credit-status', controller.getCompanyOwnCreditStatus);
 
   return router;

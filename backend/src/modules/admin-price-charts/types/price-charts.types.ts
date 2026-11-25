@@ -57,6 +57,61 @@ export interface CreditStatusResponse {
   isCreditExceeded: boolean;
 }
 
+export type ClientRateCardSource = 'COMPANY_CUSTOM' | 'GLOBAL_DEFAULT';
+
+export interface ClientRateCardBandResponse {
+  id: string;
+  minDistanceKm: number;
+  maxDistanceKm: number | null;
+  baseFare: number;
+  ratePerKm: number;
+}
+
+export interface ClientRateCardResponse {
+  id: string;
+  name: string;
+  companyId: string | null;
+  isDefault: boolean;
+  source: ClientRateCardSource;
+  currency: 'INR';
+  effectiveFrom: Date | null;
+  bands: ClientRateCardBandResponse[];
+}
+
+export interface EstimateClientFareQuery {
+  distanceKm: number;
+}
+
+export interface ClientFareBreakdown {
+  baseFare: number;
+  ratePerKm: number;
+  distanceKm: number;
+  distanceFare: number;
+  estimatedTotal: number;
+}
+
+export interface ClientFareCreditCheck {
+  creditLimit: number;
+  usedCredit: number;
+  reservedCredit: number;
+  availableCredit: number;
+  wouldExceedCredit: boolean;
+}
+
+export interface ClientFareEstimateResponse {
+  chartId: string;
+  chartName: string;
+  companyId: string | null;
+  isDefault: boolean;
+  source: ClientRateCardSource;
+  currency: 'INR';
+  distanceKm: number;
+  matchedBand: ClientRateCardBandResponse;
+  breakdown: ClientFareBreakdown;
+  estimatedFare: number;
+  creditCheck: ClientFareCreditCheck;
+}
+
 export interface PayoutCalculationResult {
   tripId: string;
   driverType: DriverType;

@@ -217,6 +217,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/admin/price-charts', priceChartsModule.staffRouter);
   app.use('/api/v1/staff/trips', priceChartsModule.tripsRouter);
   app.use('/api/v1/company/price-chart', priceChartsModule.companyRouter);
+  app.use('/api/v1/company/rate-card', priceChartsModule.companyRouter);
 
   const b2cTripsModule = createB2CTripsModule(prismaService.client);
   app.use('/api/v1/staff/b2c', b2cTripsModule.staffRouter);

@@ -164,6 +164,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/staff/leave-requests', leaveRequestsModule.staffRouter);
   app.use('/api/v1/driver', createDriverOnlineStatusModule().router);
   app.use('/api/v1', supportContactsModule.publicRouter);
+  app.use('/api/v1/driver/support-contacts', supportContactsModule.driverRouter);
   const tripOdometerModule = createTripOdometerModule(prismaService.client);
   app.use('/api/v1/driver/trips', tripOdometerModule.driverRouter);
   app.use('/api/v1/staff/odometer', tripOdometerModule.staffRouter);

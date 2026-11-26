@@ -9,4 +9,9 @@ export const supportContactSchema = z.object({
   email: z.string().trim().email(),
 }).strict();
 
+export const driverSupportContactsQuerySchema = z.object({
+  regionId: z.string().uuid('Invalid regionId').optional(),
+});
+
 export type SupportContactInput = z.infer<typeof supportContactSchema>;
+export type DriverSupportContactsQuery = z.infer<typeof driverSupportContactsQuerySchema>;

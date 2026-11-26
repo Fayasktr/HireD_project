@@ -34,8 +34,18 @@ export class AdminDriversDirectoryRepository {
     total: number;
     summary: DriverOnboardingSummaryDto;
   }> {
-    const { page, limit, status, vehicleType, zone, search, sortBy, sortOrder, onboardingQueue } =
-      query;
+    const {
+      page,
+      limit,
+      status,
+      verificationStage,
+      vehicleType,
+      zone,
+      search,
+      sortBy,
+      sortOrder,
+      onboardingQueue,
+    } = query;
     const skip = (page - 1) * limit;
     const where: any = {};
 
@@ -75,10 +85,65 @@ export class AdminDriversDirectoryRepository {
       where.zone = { equals: zone, mode: 'insensitive' };
     }
 
-    if (query.regionId) {
-      where.regionId = query.regionId;
-    } else if (query.regionIds && query.regionIds.length > 0) {
-      where.regionId = { in: query.regionIds };
+    if (verificationStage) {
+      where.verificationStage = verificationStage;
+    }
+
+    const scopedRegionIds = query.regionId
+      ? [query.regionId]
+      : query.regionIds && query.regionIds.length > 0
+        ? query.regionIds
+        : [];
+
+    if (scopedRegionIds.length > 0) {
+      if (!where.AND) {
+        where.AND = [];
+      }
+      where.AND.push({
+        OR: [
+          { regionId: { in: scopedRegionIds } },
+          { assignedRegions: { some: { regionId: { in: scopedRegionIds } } } },
+        ],
+      });
+    }
+
+    // filter by regions
+    const requestedRegions: string[] = [];
+    if (query.region) {
+      requestedRegions.push(query.region);
+    }
+    if (query.regions && query.regions.length > 0) {
+      requestedRegions.push(...query.regions);
+    }
+
+    if (requestedRegions.length > 0) {
+      const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      const requestedUuids = requestedRegions.filter((r) => UUID_REGEX.test(r));
+      const requestedNames = requestedRegions.filter((r) => !UUID_REGEX.test(r));
+
+      const regionOrConditions: any[] = [];
+      if (requestedUuids.length > 0) {
+        regionOrConditions.push(
+          { regionId: { in: requestedUuids } },
+          { assignedRegions: { some: { regionId: { in: requestedUuids } } } }
+        );
+      }
+      if (requestedNames.length > 0) {
+        regionOrConditions.push(
+          { zone: { in: requestedNames, mode: 'insensitive' } },
+          { region: { name: { in: requestedNames, mode: 'insensitive' } } },
+          { region: { code: { in: requestedNames, mode: 'insensitive' } } },
+          { assignedRegions: { some: { region: { name: { in: requestedNames, mode: 'insensitive' } } } } },
+          { assignedRegions: { some: { region: { code: { in: requestedNames, mode: 'insensitive' } } } } }
+        );
+      }
+
+      if (regionOrConditions.length > 0) {
+        if (!where.AND) {
+          where.AND = [];
+        }
+        where.AND.push({ OR: regionOrConditions });
+      }
     }
 
     if (search && search.trim().length > 0) {
@@ -93,6 +158,16 @@ export class AdminDriversDirectoryRepository {
 
     const orderBy =
       sortBy === 'fullName' ? { user: { fullName: sortOrder } } : { [sortBy]: sortOrder };
+
+    const summaryRegionFilter =
+      scopedRegionIds.length > 0
+        ? {
+            OR: [
+              { regionId: { in: scopedRegionIds } },
+              { assignedRegions: { some: { regionId: { in: scopedRegionIds } } } },
+            ],
+          }
+        : {};
 
     const [total, records, pendingVerification, onBoardings, reUploads] = await Promise.all([
       this.db.driver.count({ where }),
@@ -129,10 +204,15 @@ export class AdminDriversDirectoryRepository {
           },
         },
       }),
-      this.db.driver.count({ where: { status: DriverStatus.PENDING_REVIEW } }),
-      this.db.driver.count({ where: { status: DriverStatus.PENDING_ONBOARDING } }),
+      this.db.driver.count({
+        where: { ...summaryRegionFilter, status: DriverStatus.PENDING_REVIEW },
+      }),
+      this.db.driver.count({
+        where: { ...summaryRegionFilter, status: DriverStatus.PENDING_ONBOARDING },
+      }),
       this.db.driver.count({
         where: {
+          ...summaryRegionFilter,
           status: { in: [...ONBOARDING_QUEUE_STATUSES] },
           documents: { some: { status: DriverDocumentStatus.REJECTED } },
         },
@@ -233,7 +313,9 @@ export class AdminDriversDirectoryRepository {
       phone: record.user?.phone ?? '',
       email: mapApiEmail(record.user?.email),
       status: record.status as DriverStatus,
+      verificationStage: record.verificationStage ?? 'SUBMITTED',
       zone: record.zone,
+      regionId: record.regionId ?? null,
       pincode: record.pincode,
       locality: record.locality,
       vehicleType: fromVehicleTypes(record.vehicleTypes),

@@ -236,3 +236,35 @@ export interface HoldMonthlyPayoutPayload {
   reason?: string
 }
 
+export interface DistanceBand {
+  id?: string
+  minDistanceKm: number
+  maxDistanceKm: number | null
+  standardRate: number
+  afterEightRate: number
+}
+
+export interface DriverPayoutChart {
+  id: string
+  name: string
+  bands: DistanceBand[]
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface UpdateDriverPayoutChartPayload {
+  name: string
+  bands: Array<{
+    minDistanceKm: number
+    maxDistanceKm: number | null
+    standardRate: number
+    afterEightRate: number
+  }>
+}
+
+export interface UpdateDriverPayoutChartResult {
+  chart?: DriverPayoutChart
+  isPendingApproval: boolean
+  message?: string
+}
+

@@ -22,6 +22,8 @@ import {
   useOnboardingDocuments,
   useSubmitBatchReview,
 } from '../Hooks/UseDriverQueries'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
+import { getDriverRegionNames } from '../Utils/DriverRegionUtils'
 import { RejectDocumentDraftModal } from './RejectDocumentDraftModal'
 import { DocumentViewerModal } from './DocumentViewerModal'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -33,7 +35,32 @@ import type {
   DriverDocumentSide,
   BatchReviewSlot,
   BankDocumentReviewSlot,
+  DriverOnboardingBankDocument,
 } from '../Types'
+
+const isDocumentUploaded = (
+  doc?: DriverDocumentItem | DriverOnboardingBankDocument | null
+): boolean => {
+  if (!doc) return false
+  if (
+    doc.status === 'PENDING_UPLOAD' ||
+    doc.status === 'MISSING' ||
+    doc.status === 'NOT_UPLOADED'
+  ) {
+    return false
+  }
+  if (Boolean(doc.viewUrl) || Boolean((doc as DriverDocumentItem).objectKey) || Boolean(doc.submittedAt)) {
+    return true
+  }
+  return (
+    doc.status === 'UPLOADED' ||
+    doc.status === 'RE_UPLOADED' ||
+    doc.status === 'PENDING_REVIEW' ||
+    doc.status === 'UNDER_REVIEW' ||
+    doc.status === 'APPROVED' ||
+    doc.status === 'REJECTED'
+  )
+}
 
 interface DriverOnboardingDrawerProps {
   driver: Driver | null
@@ -111,6 +138,9 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
 
   const batchReviewMutation = useSubmitBatchReview()
 
+  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const availableRegions = regionsData?.items || []
+
   const { data: onboardingData, refetch } = useOnboardingDocuments(driver?.id || '', {
     enabled: isOpen && Boolean(driver?.id),
   })
@@ -138,6 +168,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
     ...(onboardingData?.driver || {}),
     profileImageUrl: effectiveProfileImageUrl,
   } as Driver
+  const driverRegions = getDriverRegionNames(activeDriver, availableRegions)
   const activeDocuments = onboardingData?.documents ?? activeDriver.documents ?? []
   const bankAccount = onboardingData?.bankAccount
   const bankDocument = onboardingData?.bankDocument
@@ -197,6 +228,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
     side: DriverDocumentSide,
     serverDoc?: DriverDocumentItem
   ) => {
+    if (!isDocumentUploaded(serverDoc)) return
     const key = `${type}:${side}`
     const effective = getEffectiveStatus(type, side, serverDoc)
 
@@ -317,6 +349,21 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
     if (status === 'REJECTED') {
       // Rejection status already shown via the rejection reason banner and edit button
       return null
+    }
+    if (status === 'RE_UPLOADED') {
+      return (
+        <span className="text-[10px] font-bold px-2.5 py-1 rounded-full border bg-indigo-50 text-indigo-700 border-indigo-200 inline-flex items-center gap-1 shrink-0">
+          <RotateCcw className="w-3.5 h-3.5 text-indigo-600" />
+          Re-uploaded{isDraft ? ' (Draft)' : ''}
+        </span>
+      )
+    }
+    if (status === 'PENDING_UPLOAD' || status === 'MISSING' || status === 'NOT_UPLOADED') {
+      return (
+        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border bg-slate-100 text-slate-500 border-slate-200 inline-flex items-center gap-1 shrink-0">
+          Not Uploaded
+        </span>
+      )
     }
     return (
       <span className="text-[10px] font-bold px-2.5 py-1 rounded-full border bg-amber-50 text-amber-700 border-amber-200 inline-flex items-center gap-1 shrink-0">
@@ -450,11 +497,24 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
               </div>
               <div className="min-w-0">
                 <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">
-                  Preferred Zone
+                  {driverRegions.length > 1 ? 'Operating Regions' : 'Preferred Zone'}
                 </span>
-                <p className="text-sm font-bold text-text">
-                  {activeDriver.zone || activeDriver.preferredZone || activeDriver.district || '—'}
-                </p>
+                {driverRegions.length > 1 ? (
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {driverRegions.map((reg) => (
+                      <span
+                        key={reg}
+                        className="text-xs font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-primary border border-purple-200"
+                      >
+                        {reg}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm font-bold text-text">
+                    {driverRegions[0] || activeDriver.zone || activeDriver.preferredZone || activeDriver.district || '—'}
+                  </p>
+                )}
                 {activeDriver.locality && (
                   <p className="text-xs text-text-muted truncate">
                     {activeDriver.locality}
@@ -509,6 +569,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
 
             {REQUIRED_6_DOCUMENTS.map((slot, index) => {
               const doc = getDocSlot(slot.type, slot.side)
+              const isDocUploaded = isDocumentUploaded(doc)
               const effective = getEffectiveStatus(slot.type, slot.side, doc)
               const status = effective.status
               const isDraft = effective.isDraft
@@ -534,7 +595,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                       </div>
                       <div>
                         <h4 className="text-sm font-bold text-text">{slot.label}</h4>
-                        {doc?.submittedAt && (
+                        {isDocUploaded && doc?.submittedAt && (
                           <div className="text-[11px] text-text-muted flex items-center gap-1.5 mt-1">
                             <span>
                               Uploaded:{' '}
@@ -548,7 +609,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                     </div>
 
                     {/* View Document Action */}
-                    {doc?.viewUrl && (
+                    {isDocUploaded && doc?.viewUrl && (
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
@@ -576,21 +637,38 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
 
                   {/* Rejection Reason if any */}
                   {effective.rejectionReason && (
-                    <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-900 flex items-start gap-2">
-                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold">
-                          {isDraft ? 'Draft Rejection Reason: ' : 'Rejection Reason: '}
-                        </span>
-                        <span>{effective.rejectionReason}</span>
-                        <p className="text-[11px] text-rose-600 font-medium mt-0.5">Driver must re-upload a valid document.</p>
+                    status === 'RE_UPLOADED' && !isDraft ? (
+                      <div className="p-2.5 bg-indigo-50/80 border border-indigo-200 rounded-lg text-xs text-indigo-950 flex items-start gap-2">
+                        <RotateCcw className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-bold text-indigo-900">
+                            Previous Rejection Reason:{' '}
+                          </span>
+                          <span className="text-indigo-800">{effective.rejectionReason}</span>
+                          <p className="text-[11px] text-indigo-600 font-medium mt-0.5">
+                            Driver submitted a new replacement document. Please inspect and verify.
+                          </p>
+                        </div>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-900 flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-bold">
+                            {isDraft ? 'Draft Rejection Reason: ' : 'Rejection Reason: '}
+                          </span>
+                          <span>{effective.rejectionReason}</span>
+                          <p className="text-[11px] text-rose-600 font-medium mt-0.5">Driver must re-upload a valid document.</p>
+                        </div>
+                      </div>
+                    )
                   )}
 
                   {/* Document Decision Actions & Status in Bottom Right */}
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 flex-wrap">
-                    {isApproved && !isDraft ? (
+                    {!isDocUploaded ? (
+                      <span className="text-xs text-text-muted italic">Document not uploaded yet</span>
+                    ) : isApproved && !isDraft ? (
                       <>
                         <div />
                         <div className="ml-auto">
@@ -719,121 +797,161 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
             )}
 
             {/* Passbook Document Inspection */}
-            {bankDocument && (
-              <div className="pt-2.5 border-t border-slate-100 space-y-2.5">
-                <div className="flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2 truncate">
-                    <Building2 className="w-4 h-4 text-text-muted shrink-0" />
-                    <span className="font-medium text-text truncate">
-                      Passbook
-                    </span>
+            {(() => {
+              const isBankDocUploaded = isDocumentUploaded(bankDocument)
+              return (
+                <div className="pt-2.5 border-t border-slate-100 space-y-2.5">
+                  <div className="flex items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2 truncate">
+                      <Building2 className="w-4 h-4 text-text-muted shrink-0" />
+                      <span className="font-medium text-text truncate">
+                        Passbook
+                      </span>
+                    </div>
+
+                    {isBankDocUploaded && bankDocument?.viewUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setViewingDoc(bankDocument as unknown as DriverDocumentItem)
+                          setIsDocModalOpen(true)
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark bg-purple-50 px-2.5 py-1.5 rounded-lg border border-purple-200 transition-colors cursor-pointer shrink-0"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        View File
+                      </button>
+                    )}
                   </div>
 
-                  {bankDocument.viewUrl && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewingDoc(bankDocument as unknown as DriverDocumentItem)
-                        setIsDocModalOpen(true)
-                      }}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark bg-purple-50 px-2.5 py-1.5 rounded-lg border border-purple-200 transition-colors cursor-pointer shrink-0"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      View File
-                    </button>
-                  )}
-                </div>
-
-                {/* Bottom Actions & Status in Bottom Right */}
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-                  {!draftBankDecision && bankDocument.status === 'APPROVED' ? (
-                    <>
-                      <div />
-                      <div className="ml-auto">
-                        {renderDocumentBadge('APPROVED', false)}
-                      </div>
-                    </>
-                  ) : draftBankDecision?.status === 'APPROVED' ? (
-                    <>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setDraftBankDecision(null)}
-                        className="text-text-muted hover:text-text text-xs cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5 mr-1" />
-                        Reset
-                      </Button>
-                      <div className="ml-auto">
-                        {renderDocumentBadge('APPROVED', true)}
-                      </div>
-                    </>
+                  {!isBankDocUploaded ? (
+                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs text-text-muted italic">Document not uploaded yet</span>
+                    </div>
                   ) : (
                     <>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <label
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold select-none cursor-pointer px-2 py-1 rounded-md transition-colors text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={false}
-                            onChange={() => {
-                              setDraftBankDecision({ status: 'APPROVED' })
-                            }}
-                            className="sr-only"
-                          />
-                          <Square className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span>Mark as Verified</span>
-                        </label>
-
-                        {draftBankDecision && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setDraftBankDecision(null)}
-                            className="text-text-muted hover:text-text text-xs cursor-pointer"
-                          >
-                            Reset
-                          </Button>
-                        )}
-
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            setDraftRejectTarget({
-                              slot: { type: 'PASSBOOK' as DriverDocumentType, side: 'SINGLE', label: 'Passbook' },
-                              documentItem: bankDocument as unknown as DriverDocumentItem,
-                              isBank: true,
-                            })
-                          }
-                          className={`text-xs font-semibold cursor-pointer ${
-                            (draftBankDecision?.status || bankDocument.status) === 'REJECTED'
-                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                              : 'text-rose-600 hover:bg-rose-50 hover:text-rose-700'
-                          }`}
-                        >
-                          <XCircle className="w-3.5 h-3.5 mr-1" />
-                          {(draftBankDecision?.status || bankDocument.status) === 'REJECTED'
-                            ? 'Edit Rejection'
-                            : 'Reject with Reason'}
-                        </Button>
-                      </div>
-
-                      {/* Status badge in Bottom Right (only when not rejected) */}
-                      {(draftBankDecision?.status || bankDocument.status) !== 'REJECTED' && (
-                        <div className="ml-auto">
-                          {renderDocumentBadge(
-                            draftBankDecision?.status || bankDocument.status || 'MISSING',
-                            Boolean(draftBankDecision)
-                          )}
-                        </div>
+                      {/* Rejection reason banner for passbook if any */}
+                      {(draftBankDecision?.rejectionReason || bankDocument?.rejectionReason) && (
+                        (draftBankDecision?.status || bankDocument?.status) === 'RE_UPLOADED' && !draftBankDecision ? (
+                          <div className="p-2.5 bg-indigo-50/80 border border-indigo-200 rounded-lg text-xs text-indigo-950 flex items-start gap-2">
+                            <RotateCcw className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                            <div>
+                              <span className="font-bold text-indigo-900">
+                                Previous Rejection Reason:{' '}
+                              </span>
+                              <span className="text-indigo-800">{bankDocument?.rejectionReason}</span>
+                              <p className="text-[11px] text-indigo-600 font-medium mt-0.5">
+                                Driver submitted a new replacement passbook. Please inspect and verify.
+                              </p>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-900 flex items-start gap-2">
+                            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                            <div>
+                              <span className="font-bold">
+                                {draftBankDecision ? 'Draft Rejection Reason: ' : 'Rejection Reason: '}
+                              </span>
+                              <span>{draftBankDecision?.rejectionReason || bankDocument?.rejectionReason}</span>
+                              <p className="text-[11px] text-rose-600 font-medium mt-0.5">Driver must re-upload a valid document.</p>
+                            </div>
+                          </div>
+                        )
                       )}
+
+                      {/* Bottom Actions & Status in Bottom Right */}
+                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                        {!draftBankDecision && bankDocument?.status === 'APPROVED' ? (
+                          <>
+                            <div />
+                            <div className="ml-auto">
+                              {renderDocumentBadge('APPROVED', false)}
+                            </div>
+                          </>
+                        ) : draftBankDecision?.status === 'APPROVED' ? (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setDraftBankDecision(null)}
+                              className="text-text-muted hover:text-text text-xs cursor-pointer"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                              Reset
+                            </Button>
+                            <div className="ml-auto">
+                              {renderDocumentBadge('APPROVED', true)}
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <label
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold select-none cursor-pointer px-2 py-1 rounded-md transition-colors text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={false}
+                                  onChange={() => {
+                                    setDraftBankDecision({ status: 'APPROVED' })
+                                  }}
+                                  className="sr-only"
+                                />
+                                <Square className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <span>Mark as Verified</span>
+                              </label>
+
+                              {draftBankDecision && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setDraftBankDecision(null)}
+                                  className="text-text-muted hover:text-text text-xs cursor-pointer"
+                                >
+                                  Reset
+                                </Button>
+                              )}
+
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() =>
+                                  setDraftRejectTarget({
+                                    slot: { type: 'PASSBOOK' as DriverDocumentType, side: 'SINGLE', label: 'Passbook' },
+                                    documentItem: bankDocument as unknown as DriverDocumentItem,
+                                    isBank: true,
+                                  })
+                                }
+                                className={`text-xs font-semibold cursor-pointer ${
+                                  (draftBankDecision?.status || bankDocument?.status) === 'REJECTED'
+                                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                    : 'text-rose-600 hover:bg-rose-50 hover:text-rose-700'
+                                }`}
+                              >
+                                <XCircle className="w-3.5 h-3.5 mr-1" />
+                                {(draftBankDecision?.status || bankDocument?.status) === 'REJECTED'
+                                  ? 'Edit Rejection'
+                                  : 'Reject with Reason'}
+                              </Button>
+                            </div>
+
+                            {/* Status badge in Bottom Right (only when not rejected) */}
+                            {(draftBankDecision?.status || bankDocument?.status) !== 'REJECTED' && (
+                              <div className="ml-auto">
+                                {renderDocumentBadge(
+                                  draftBankDecision?.status || bankDocument?.status || 'MISSING',
+                                  Boolean(draftBankDecision)
+                                )}
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </>
                   )}
                 </div>
-              </div>
-            )}
+              )
+            })()}
           </div>
         </div>
 

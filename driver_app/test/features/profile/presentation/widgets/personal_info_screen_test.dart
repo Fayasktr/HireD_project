@@ -32,6 +32,10 @@ void main() {
     WidgetTester tester, {
     String? profileImageUrl,
   }) async {
+    tester.view.physicalSize = const Size(390 * 3, 1200 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
     await tester.pumpWidget(
       MaterialApp(
         home: PersonalInfoScreen(
@@ -74,9 +78,12 @@ void main() {
       expect(find.text('anjali@example.com'), findsOneWidget);
       expect(find.text('+919876543210'), findsOneWidget);
       expect(find.text(ProfileStrings.personalInfoAccountDetails), findsOneWidget);
+      expect(find.text(ProfileStrings.driverTypeLabel), findsOneWidget);
+      expect(find.text(ProfileStrings.driverTypeCommission), findsOneWidget);
       expect(find.text(ProfileStrings.labelEmail), findsOneWidget);
       expect(find.text(ProfileStrings.labelPhone), findsOneWidget);
       expect(find.text(ProfileStrings.labelMemberSince), findsOneWidget);
+      expect(find.text(ProfileStrings.personalInfoSecurity), findsOneWidget);
       expect(find.text(ProfileStrings.labelPassword), findsOneWidget);
       expect(find.text(ProfileStrings.passwordMasked), findsOneWidget);
       expect(find.text(ProfileStrings.emailUnverifiedBadge), findsOneWidget);

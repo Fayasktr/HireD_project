@@ -26,6 +26,12 @@ class TripInfoSection extends StatelessWidget {
           ),
           const SizedBox(height: AppDimensions.space12),
           _InfoRow(
+            icon: Icons.category_outlined,
+            label: TripsStrings.tripTypeLabel,
+            value: TripsStrings.tripTypeSummary(trip),
+          ),
+          const Divider(height: 1, color: AppColors.divider),
+          _InfoRow(
             icon: Icons.business_rounded,
             label: TripsStrings.companyLabel,
             value: trip.company,

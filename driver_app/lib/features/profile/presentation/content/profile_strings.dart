@@ -9,6 +9,10 @@ class ProfileStrings {
   static const String activeBadge = 'Active';
   static const String pendingBadge = 'Pending';
   static const String driverIdLabel = 'Driver ID';
+  static const String driverTypeLabel = 'Driver type';
+  static const String driverTypeSalaried = 'Salaried';
+  static const String driverTypeCommission = 'Commission';
+  static const String driverTypeOutsourced = 'Outsourced';
   static const String editProfilePhoto = 'Edit profile photo';
   static const String profilePhotoUpdated = 'Profile photo updated';
   static const String profilePhotoUpdateFailed =
@@ -93,6 +97,9 @@ class ProfileStrings {
   static const String vehicleSaveCta = 'Save changes';
   static const String vehicleCapabilitiesUpdated =
       'Vehicle details updated successfully';
+  static const String operatingRegionsLoadFailed =
+      'Could not load operating locations. Please try again.';
+  static const String operatingRegionUnset = 'Not set';
   static const String bankDetailsTitle = 'Bank details';
   static const String bankDetailsSubtitle = 'Your payout account details';
   static const String bankInfoBanner =

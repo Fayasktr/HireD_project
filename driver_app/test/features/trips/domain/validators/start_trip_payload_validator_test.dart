@@ -1,0 +1,143 @@
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
+import 'package:driver_app/features/trips/domain/entities/handover_checklist.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
+import 'package:driver_app/features/trips/domain/entities/vehicle_photo_set.dart';
+import 'package:driver_app/features/trips/domain/validators/start_trip_payload_validator.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../fakes.dart';
+
+void main() {
+  const validator = StartTripPayloadValidator();
+
+  test('DELIVERY happy path with vehicle photos', () {
+    final error = validator.validate(
+      sampleTrip(category: TripCategory.delivery),
+      sampleStartRequest(),
+    );
+    expect(error, isNull);
+  });
+
+  test('rejects missing vehicle photos for DELIVERY', () {
+    final error = validator.validate(
+      sampleTrip(category: TripCategory.delivery),
+      sampleStartRequest(vehiclePhotos: null),
+    );
+    expect(error, contains('Vehicle photos'));
+  });
+
+  test('rejects incomplete vehicle photos', () {
+    final error = validator.validate(
+      sampleTrip(),
+      sampleStartRequest(
+        vehiclePhotos: const VehiclePhotoSet(
+          front: 'f',
+          back: '',
+          left: 'l',
+          right: 'r',
+        ),
+      ),
+    );
+    expect(error, contains('Vehicle photos'));
+  });
+
+  test('VEHICLE_CHANGE rejects handover when keyHandoverConfirmed is false', () {
+    final error = validator.validate(
+      sampleTrip(category: TripCategory.vehicleChange),
+      sampleStartRequest(
+        secondaryVehiclePhotos: sampleVehiclePhotos,
+        handoverChecklist: const HandoverChecklist(
+          keyHandoverConfirmed: false,
+        ),
+      ),
+    );
+    expect(error, contains('Key handover'));
+  });
+
+  test('VEHICLE_CHANGE happy path', () {
+    final error = validator.validate(
+      sampleTrip(category: TripCategory.vehicleChange),
+      sampleStartRequest(
+        secondaryVehiclePhotos: sampleVehiclePhotos,
+        handoverChecklist: const HandoverChecklist(
+          keyHandoverConfirmed: true,
+          notes: 'Keys with supervisor',
+        ),
+      ),
+    );
+    expect(error, isNull);
+  });
+
+  test('OTHER_WORKS rejects incomplete required checklist', () {
+    final trip = sampleTrip(
+      category: TripCategory.otherWorks,
+      customChecklistConfig: const [
+        CustomChecklistConfigItem(
+          id: 'a',
+          label: 'Task A',
+          required: true,
+        ),
+        CustomChecklistConfigItem(
+          id: 'b',
+          label: 'Task B',
+          required: false,
+        ),
+      ],
+    );
+
+    final error = validator.validate(
+      trip,
+      sampleStartRequest(
+        vehiclePhotos: null,
+        customChecklistItems: const [
+          CustomChecklistItemCompletion(
+            id: 'a',
+            label: 'Task A',
+            completed: false,
+          ),
+        ],
+      ),
+    );
+    expect(error, contains('checklist'));
+  });
+
+  test('OTHER_WORKS happy path without vehicle photos', () {
+    final trip = sampleTrip(
+      category: TripCategory.otherWorks,
+      customChecklistConfig: const [
+        CustomChecklistConfigItem(id: 'a', label: 'Task A', required: true),
+      ],
+    );
+
+    final error = validator.validate(
+      trip,
+      sampleStartRequest(
+        vehiclePhotos: null,
+        customChecklistItems: const [
+          CustomChecklistItemCompletion(
+            id: 'a',
+            label: 'Task A',
+            completed: true,
+          ),
+        ],
+      ),
+    );
+    expect(error, isNull);
+  });
+
+  test('rejects odometer with more than 2 decimals', () {
+    final error = validator.validate(
+      sampleTrip(),
+      sampleStartRequest(startOdometerReading: 12.345),
+    );
+    expect(error, contains('odometer'));
+  });
+
+  test('rejects negative odometer', () {
+    final error = validator.validate(
+      sampleTrip(),
+      sampleStartRequest(startOdometerReading: -1),
+    );
+    expect(error, contains('odometer'));
+  });
+}

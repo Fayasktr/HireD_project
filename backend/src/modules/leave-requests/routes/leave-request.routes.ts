@@ -19,7 +19,7 @@ export function createStaffLeaveRequestsRouter(
   const readAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_DIRECTORY_READ });
   const manageAuth =
-    authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_MANAGEMENT });
+    authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_ADMIN_APPROVAL });
 
   router.get(
     '/',

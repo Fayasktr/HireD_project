@@ -82,6 +82,15 @@ const triageDateSchema = z.string()
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
   }, 'Date must be a valid calendar date');
 
+const triageBooleanSchema = z.preprocess((val) => {
+  if (typeof val === 'string') {
+    const lower = val.toLowerCase().trim();
+    if (lower === 'true' || lower === '1') return true;
+    if (lower === 'false' || lower === '0') return false;
+  }
+  return val;
+}, z.boolean());
+
 export const listTriageOrdersQuerySchema = z
   .object({
     page: z.coerce
@@ -112,6 +121,14 @@ export const listTriageOrdersQuerySchema = z
     fromDate: triageDateSchema.optional(),
     toDate: triageDateSchema.optional(),
     search: z.string().trim().max(100, 'search must not exceed 100 characters').optional(),
+    entityType: z.enum(['B2B', 'B2C']).optional(),
+    category: z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS', 'B2C']).optional(),
+    b2cType: z.enum(['ONE_WAY', 'ROUND_TRIP']).optional(),
+    regionId: z.string().uuid('regionId must be a valid UUID').optional(),
+    includeCompleted: triageBooleanSchema.optional(),
+    isBackdated: triageBooleanSchema.optional(),
+    hasDiscrepancy: triageBooleanSchema.optional(),
+    isDiscrepancyHeld: triageBooleanSchema.optional(),
     sort: z
       .enum(['asc', 'desc'], {
         errorMap: () => ({ message: "sort must be either 'asc' or 'desc'" }),
@@ -213,5 +230,18 @@ export const adjustAdminOrderFareSchema = z
   .strict();
 
 export type AdjustAdminOrderFareInput = z.infer<typeof adjustAdminOrderFareSchema>;
+
+export const creditDecisionSchema = z
+  .object({
+    action: z.enum(['APPROVE', 'REJECT']),
+    reason: z
+      .string({ required_error: 'reason is required' })
+      .trim()
+      .min(5, 'reason must be at least 5 characters')
+      .max(1000, 'reason must not exceed 1000 characters'),
+  })
+  .strict();
+
+export type CreditDecisionInput = z.infer<typeof creditDecisionSchema>;
 
 export * from './admin-orders-operations.validation.js';

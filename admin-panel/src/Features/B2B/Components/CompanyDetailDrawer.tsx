@@ -21,9 +21,16 @@ import {
   Check,
   FileText,
   XCircle,
+  CreditCard,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
-import { useCompanyDetails } from '@/Features/B2B/Hooks/UseCompanyQueries'
+import {
+  useCompanyDetails,
+  useCompanyCreditStatus,
+  useClientPriceChart,
+} from '@/Features/B2B/Hooks/UseCompanyQueries'
+import { ClientPriceChartModal } from '@/Features/B2B/Components/ClientPriceChartModal'
+import { CreditLimitModal } from '@/Features/B2B/Components/CreditLimitModal'
 import { formatCurrency, formatIndianNumber } from '@/Features/Reports/Utils/Formatters'
 import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
@@ -67,6 +74,16 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
     refetch,
     isFetching,
   } = useCompanyDetails(companyId)
+
+  const { data: creditStatus, isLoading: isLoadingCredit } = useCompanyCreditStatus(companyId, {
+    enabled: Boolean(companyId),
+  })
+  const { data: priceChart, isLoading: isLoadingPriceChart } = useClientPriceChart(company?.id, {
+    enabled: Boolean(company?.id),
+  })
+
+  const [isPriceChartModalOpen, setIsPriceChartModalOpen] = useState(false)
+  const [isCreditLimitModalOpen, setIsCreditLimitModalOpen] = useState(false)
 
   if (!isOpen || !company) return null
 
@@ -416,7 +433,164 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
                   )}
                 </div>
 
-                {/* 4. Commercial Payout Split Card */}
+                {/* 4. Phase 2: Revolving Credit Status Card */}
+                <div className="p-5 rounded-2xl border border-slate-200/80 bg-white shadow-2xs space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                      <CreditCard className="w-4 h-4 text-[#6F2794]" />
+                      <span>Revolving Credit Status</span>
+                    </h3>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setIsCreditLimitModalOpen(true)}
+                      className="text-xs py-1 px-2.5 h-auto cursor-pointer"
+                    >
+                      Adjust Limit
+                    </Button>
+                  </div>
+
+                  {creditStatus ? (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                          <span className="text-[10px] text-slate-400 block font-medium">Credit Limit</span>
+                          <span className="font-extrabold text-sm text-slate-900 font-mono">
+                            {formatCurrency(creditStatus.creditLimit)}
+                          </span>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                          <span className="text-[10px] text-slate-400 block font-medium">Available Credit</span>
+                          <span
+                            className={`font-extrabold text-sm font-mono ${
+                              creditStatus.availableCredit < 0 ? 'text-rose-600' : 'text-emerald-700'
+                            }`}
+                          >
+                            {formatCurrency(creditStatus.availableCredit)}
+                          </span>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                          <span className="text-[10px] text-slate-400 block font-medium">Billed Unpaid</span>
+                          <span className="font-semibold text-slate-800 font-mono">
+                            {formatCurrency(creditStatus.usedCredit)}
+                          </span>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                          <span className="text-[10px] text-slate-400 block font-medium">In-Flight Reserved</span>
+                          <span className="font-semibold text-slate-800 font-mono">
+                            {formatCurrency(creditStatus.reservedCredit)}
+                          </span>
+                        </div>
+                      </div>
+
+                      {creditStatus.creditLimit > 0 && (
+                        <div className="space-y-1">
+                          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden flex">
+                            <div
+                              className={`h-full transition-all duration-300 ${
+                                creditStatus.isCreditExceeded ? 'bg-rose-500' : 'bg-[#6F2794]'
+                              }`}
+                              style={{
+                                width: `${Math.min(
+                                  100,
+                                  Math.round(
+                                    ((creditStatus.usedCredit + creditStatus.reservedCredit) /
+                                      creditStatus.creditLimit) *
+                                      100
+                                  )
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                          <div className="flex justify-between text-[10px] font-medium text-slate-500">
+                            <span>
+                              {Math.round(
+                                ((creditStatus.usedCredit + creditStatus.reservedCredit) /
+                                  creditStatus.creditLimit) *
+                                  100
+                              )}
+                              % utilized
+                            </span>
+                            {creditStatus.isCreditExceeded ? (
+                              <span className="text-rose-600 font-bold flex items-center gap-1">
+                                <AlertCircle className="w-3 h-3" /> Credit Limit Exceeded
+                              </span>
+                            ) : (
+                              <span className="text-emerald-600 font-medium">Normal Exposure</span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="p-3 text-center text-xs text-slate-400">
+                      {isLoadingCredit ? 'Loading revolving credit balance...' : 'No credit profile assigned.'}
+                    </div>
+                  )}
+                </div>
+
+                {/* 5. Phase 2: Client Per-Km Rate Chart Card */}
+                <div className="p-5 rounded-2xl border border-purple-200/70 bg-gradient-to-br from-purple-50/40 via-white to-white shadow-2xs space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                        <IndianRupee className="w-4 h-4 text-[#6F2794]" />
+                        <span>Client Per-Km Rate Chart</span>
+                      </h3>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          priceChart?.isDefault
+                            ? 'bg-slate-100 text-slate-700 border-slate-200'
+                            : 'bg-[#F3E8FA] text-[#6F2794] border-purple-200'
+                        }`}
+                      >
+                        {priceChart?.isDefault ? 'Global Default' : 'Custom Override'}
+                      </span>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setIsPriceChartModalOpen(true)}
+                      className="text-xs py-1 px-2.5 h-auto cursor-pointer"
+                    >
+                      Configure Rate Chart
+                    </Button>
+                  </div>
+
+                  {priceChart && Array.isArray(priceChart.bands) && priceChart.bands.length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="divide-y divide-purple-100/70 rounded-xl border border-purple-100 bg-white/90 overflow-hidden text-xs">
+                        {priceChart.bands.map((b, i) => (
+                          <div key={b.id || i} className="p-2.5 flex items-center justify-between text-xs">
+                            <span className="font-semibold text-slate-800">
+                              {b.minDistanceKm} km {b.maxDistanceKm !== null ? `to ${b.maxDistanceKm} km` : 'and above'}
+                            </span>
+                            <div className="flex items-center gap-3 text-slate-500">
+                              <span>
+                                Base: <strong className="text-slate-800 font-mono">₹{b.baseFare}</strong>
+                              </span>
+                              <span>
+                                Rate:{' '}
+                                <strong className="text-[#6F2794] font-mono font-bold">
+                                  ₹{b.ratePerKm}/km
+                                </strong>
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-[10px] text-slate-400">
+                        Applicable to all B2B bookings placed by {companyName}. Distance verified from reviewed odometer readings.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="p-3 text-center text-xs text-slate-400">
+                      {isLoadingPriceChart ? 'Loading rate chart...' : 'Standard rate chart applies.'}
+                    </div>
+                  )}
+                </div>
+
+                {/* 6. Commercial Payout Split Card */}
                 <div className="p-5 rounded-2xl border border-purple-200/70 bg-gradient-to-br from-purple-50/40 via-white to-white shadow-2xs space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
@@ -572,9 +746,27 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
           </div>
 
           {/* Drawer Actions Footer */}
-          <div className="p-5 sm:p-6 border-t border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row items-center gap-2.5">
+          <div className="p-5 sm:p-6 border-t border-slate-100 bg-slate-50/60 flex flex-wrap items-center gap-2.5">
             <Button
-              className="w-full sm:flex-1 bg-[#6F2794] hover:bg-[#5B1F7A] text-white py-2.5 cursor-pointer shadow-xs"
+              className="flex-1 min-w-[130px] bg-[#6F2794] hover:bg-[#5B1F7A] text-white py-2.5 cursor-pointer shadow-xs text-xs font-semibold"
+              onClick={() => setIsPriceChartModalOpen(true)}
+            >
+              <IndianRupee className="w-4 h-4 mr-1.5" />
+              <span>Rate Chart</span>
+            </Button>
+
+            <Button
+              variant="secondary"
+              className="flex-1 min-w-[130px] py-2.5 cursor-pointer text-xs font-semibold"
+              onClick={() => setIsCreditLimitModalOpen(true)}
+            >
+              <CreditCard className="w-4 h-4 mr-1.5" />
+              <span>Credit Limit</span>
+            </Button>
+
+            <Button
+              variant="secondary"
+              className="flex-1 min-w-[110px] py-2.5 cursor-pointer text-xs font-semibold"
               onClick={() => onConfigCommission(company)}
             >
               <SlidersHorizontal className="w-4 h-4 mr-1.5" />
@@ -583,16 +775,16 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
 
             <Button
               variant="secondary"
-              className="w-full sm:flex-1 py-2.5 cursor-pointer"
+              className="flex-1 min-w-[100px] py-2.5 cursor-pointer text-xs font-semibold"
               onClick={() => onEdit(company)}
             >
               <Pencil className="w-4 h-4 mr-1.5" />
-              <span>Edit Profile</span>
+              <span>Edit</span>
             </Button>
 
             <Button
               variant={isSuspended ? 'primary' : 'danger'}
-              className="w-full sm:flex-1 py-2.5 cursor-pointer"
+              className="flex-1 min-w-[110px] py-2.5 cursor-pointer text-xs font-semibold"
               onClick={() => onToggleStatus(company, isSuspended ? 'ACTIVE' : 'SUSPENDED')}
             >
               {isSuspended ? (
@@ -610,6 +802,18 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Modals */}
+      <ClientPriceChartModal
+        isOpen={isPriceChartModalOpen}
+        onClose={() => setIsPriceChartModalOpen(false)}
+        company={company}
+      />
+      <CreditLimitModal
+        isOpen={isCreditLimitModalOpen}
+        onClose={() => setIsCreditLimitModalOpen(false)}
+        company={company}
+      />
     </div>
   )
 }

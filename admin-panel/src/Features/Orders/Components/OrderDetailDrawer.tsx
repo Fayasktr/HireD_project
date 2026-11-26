@@ -51,6 +51,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
   if (!isOpen || !activeOrder) return null
 
   const isReceived = activeOrder.status === 'RECEIVED'
+  const isCreditHeld = activeOrder.status === 'HELD_FOR_CREDIT_APPROVAL'
   const isAccepted = activeOrder.status === 'ACCEPTED'
   const isAssigned = activeOrder.status === 'ASSIGNED'
   const isRejected = activeOrder.status === 'REJECTED'
@@ -81,6 +82,12 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                 {isReceived && (
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                     New
+                  </span>
+                )}
+                {isCreditHeld && (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse" />
+                    Credit Held
                   </span>
                 )}
                 {isAccepted && (
@@ -128,6 +135,20 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
 
           {/* Scrollable Body */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+            {/* Credit Limit Alert Banner */}
+            {isCreditHeld && (
+              <div className="bg-amber-50 rounded-xl p-4 border border-amber-200 flex items-start gap-3 shadow-2xs">
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="text-xs">
+                  <h4 className="font-bold text-amber-900">Order Held for Credit Approval</h4>
+                  <p className="text-amber-800 mt-1 leading-relaxed">
+                    This booking exceeds the corporate partner&apos;s available revolving credit balance.
+                    An Administrator can approve this order with credit override, or decline the booking.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Route & Distance Card */}
             <div className="bg-page/40 rounded-xl p-4 border border-border">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-3 flex items-center justify-between">
@@ -403,7 +424,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
 
           {/* Footer Action Bar */}
           <div className="p-4 border-t border-border bg-surface flex flex-wrap items-center justify-end gap-2.5">
-            {isReceived && (
+            {(isReceived || isCreditHeld) && (
               <>
                 <Button
                   variant="secondary"
@@ -416,7 +437,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                   className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                   onClick={() => onAcceptOrder(activeOrder)}
                 >
-                  Approve Request
+                  {isCreditHeld ? 'Approve (Credit Override)' : 'Approve Request'}
                 </Button>
               </>
             )}

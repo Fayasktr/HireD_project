@@ -11,11 +11,14 @@ import {
   AdminOrderResponseDto,
   CreateAdminOrderDto,
   CreateAdminOrderRepoInput,
+  CreditDecisionDto,
+  CreditDecisionResponseDto,
   OrderAnalyticsBucketRecord,
   OrderAnalyticsCounts,
   OrderAnalyticsQueryDto,
   OrderAnalyticsRange,
   OrderAnalyticsResponseDto,
+  OrderStatus,
   RejectAdminOrderDto,
   RejectedOrderResponseDto,
   RejectOrderRepoInput,
@@ -32,7 +35,9 @@ import {
 } from './admin-orders.triage.types.js';
 import {
   AdminTripEntity,
+  BackdatedReviewItemDto,
   BackdatedTripRecord,
+  CreateBackdatedTripDto,
   CreateDirectTripDto,
   CreateTripFromOrderRepoInput,
   DirectTripResponseDto,
@@ -40,10 +45,14 @@ import {
   DispatchCandidateDriverDto,
   DispatchedOrderResult,
   DispatchOrderResponseDto,
+  EditPreStartTripDto,
+  PendingBackdatedReviewsResponseDto,
+  PreStartTripRecord,
   ReassignedTripDriverDto,
   ReassignedTripResponseDto,
   ReassignTripDto,
   ReassignTripRepoInput,
+  TripEditAuditEntry,
 } from './admin-orders.dispatch.types.js';
 import {
   OrderAttemptTreeDbRecord,
@@ -120,6 +129,28 @@ export interface IAdminOrdersRepository {
   ): Promise<DirectTripResponseDto>;
   findDirectTripById?(id: string): Promise<BackdatedTripRecord | null>;
   approveBackdatedTrip(id: string, approverStaffId: string): Promise<BackdatedTripRecord>;
+  rejectBackdatedTrip?(id: string, reviewerStaffId: string, reason: string): Promise<BackdatedTripRecord>;
+  createBackdatedTrip?(dto: CreateBackdatedTripDto, creatorAdminId: string): Promise<BackdatedReviewItemDto>;
+  findPendingBackdatedReviews?(page: number, limit: number): Promise<{ items: BackdatedReviewItemDto[]; total: number }>;
+  findReviewerAdminUserIds?(excludeAdminId: string): Promise<string[]>;
+  findPreStartTripById?(tripId: string): Promise<PreStartTripRecord | null>;
+  applyPreStartTripEdit?(tripId: string, dto: EditPreStartTripDto, auditLog: TripEditAuditEntry[]): Promise<PreStartTripRecord>;
+  checkCompanyCredit?(companyId: string, distanceKm: number | null, explicitAmount?: number | null): Promise<{
+    exceedsCredit: boolean;
+    estimatedCharge: number;
+    availableCredit: number;
+  }>;
+  reserveCompanyCredit?(companyId: string, amount: number): Promise<void>;
+  notifyCreditHold?(companyId: string, orderCode: string, estimatedCharge: number, availableCredit: number): Promise<void>;
+  decideCreditHoldOrder?(orderId: string, input: {
+    status: OrderStatus;
+    isCreditHeld: boolean;
+    creditHeldReason: string | null;
+    rejectionReason?: string;
+    rejectionNotedAt?: Date;
+    reserveAmount?: number;
+    companyId?: string | null;
+  }): Promise<AdminOrderEntity>;
 }
 
 export interface IAdminOrdersService {
@@ -139,7 +170,12 @@ export interface IAdminOrdersService {
   freezeOrderPayroll(orderId: string, dto: FreezeOrderPayrollDto, adminId: string): Promise<FreezeOrderPayrollResponseDto>;
   allocateSplitPayout(orderId: string, dto: SplitPayoutDto, adminId: string): Promise<SplitPayoutResponseDto>;
   createDirectTrip(dto: CreateDirectTripDto): Promise<DirectTripResponseDto>;
-  approveBackdatedTrip(tripId: string, approverAdminId: string): Promise<{ id: string; code: string; isBackdated: boolean; backdatedApprovedById: string | null }>;
+  editPreStartTrip(tripId: string, dto: EditPreStartTripDto, editorAdminId: string): Promise<PreStartTripRecord>;
+  createBackdatedTrip(dto: CreateBackdatedTripDto, creatorAdminId: string): Promise<BackdatedReviewItemDto>;
+  listPendingBackdatedReviews(page?: number, limit?: number): Promise<PendingBackdatedReviewsResponseDto>;
+  approveBackdatedTrip(tripId: string, approverAdminId: string): Promise<BackdatedTripRecord>;
+  rejectBackdatedTrip(tripId: string, reviewerAdminId: string, reason: string): Promise<BackdatedTripRecord>;
+  decideCreditHold(orderId: string, dto: CreditDecisionDto, adminId: string): Promise<CreditDecisionResponseDto>;
 }
 
 export interface IAdminOrdersController {
@@ -153,11 +189,16 @@ export interface IAdminOrdersController {
   dispatchOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   reassignTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   createDirectTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
+  editPreStartTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
+  createBackdatedTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
+  listPendingBackdatedReviews(req: Request, res: Response, next: NextFunction): Promise<void>;
   approveBackdatedTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
+  rejectBackdatedTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrderAttemptTree(req: Request, res: Response, next: NextFunction): Promise<void>;
   getRecoveryTree(req: Request, res: Response, next: NextFunction): Promise<void>;
   regenerateOrderOtp(req: Request, res: Response, next: NextFunction): Promise<void>;
   overrideOtpLockout(req: Request, res: Response, next: NextFunction): Promise<void>;
   freezeOrderPayroll(req: Request, res: Response, next: NextFunction): Promise<void>;
   allocateSplitPayout(req: Request, res: Response, next: NextFunction): Promise<void>;
+  decideCreditHold(req: Request, res: Response, next: NextFunction): Promise<void>;
 }

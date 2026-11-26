@@ -7,6 +7,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import {
   IAdminTelemetryController,
   IAdminTelemetryService,
@@ -23,7 +24,29 @@ export class AdminTelemetryController implements IAdminTelemetryController {
    */
   public async getLiveTrips(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const query = (req.query ?? {}) as LiveTripsQueryDto;
+      const rawQuery = (req.query ?? {}) as LiveTripsQueryDto;
+      const actor = (req as any).admin ?? (req as any).user;
+      let query = rawQuery;
+      if (rawQuery.regionId || Array.isArray(actor?.regionIds)) {
+        const scope = resolveRegionScope(actor, rawQuery.regionId);
+        if (scope.empty) {
+          sendSuccess(
+            res,
+            {
+              summary: { totalOngoing: 0, totalAssigned: 0, totalWithConcerns: 0, totalDelayed: 0 },
+              trips: [],
+              pagination: { total: 0, page: rawQuery.page ?? 1, limit: rawQuery.limit ?? 50, totalPages: 1 },
+            },
+            'Live ongoing trips retrieved successfully.',
+            200,
+            'success'
+          );
+          return;
+        }
+        if (scope.regionIds) {
+          query = { ...rawQuery, regionIds: scope.regionIds };
+        }
+      }
       const result = await this.service.getLiveTrips(query);
 
       sendSuccess(
@@ -53,7 +76,8 @@ export class AdminTelemetryController implements IAdminTelemetryController {
   public async getLiveTripById(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const tripId = req.params.id;
-      const result = await this.service.getLiveTripById(tripId);
+      const viewerRole = (req as any).admin?.role ?? (req as any).user?.role;
+      const result = await this.service.getLiveTripById(tripId, viewerRole);
 
       sendSuccess(
         res,

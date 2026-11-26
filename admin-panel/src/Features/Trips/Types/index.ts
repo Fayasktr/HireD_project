@@ -54,6 +54,11 @@ export interface Trip {
   driverName?: string | null
   driverPhone?: string | null
   driverVehicleNumber?: string | null
+  driverType?: 'SALARIED' | 'COMMISSION_FULL_TIME' | 'COMMISSION_PART_TIME' | 'OUTSOURCED' | string | null
+  outsourcedAmount?: number | null
+  isHeldForReview?: boolean | null
+  configuredByAdminId?: string | null
+  configuredByAdminName?: string | null
   assignedAt?: string | null
   startedAt?: string | null
   closedAt?: string | null
@@ -80,6 +85,7 @@ export interface CreateTripInput {
   tripAmount: number
   driverSplitPercent: number
   driverId?: string | null
+  outsourcedAmount?: number
 }
 
 export interface TripsSummary {

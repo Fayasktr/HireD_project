@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { DriverDetailDrawer } from '../DriverDetailDrawer'
+import { driverApi } from '../../Api/DriverApi'
 import type { Driver } from '../../Types'
 
 describe('DriverDetailDrawer Profile Tab', () => {
@@ -135,5 +136,106 @@ describe('DriverDetailDrawer Profile Tab', () => {
     expect(screen.getByText('2026-11-02')).toBeInTheDocument()
     expect(screen.getByText('2026-11-10')).toBeInTheDocument()
     expect(screen.queryByText(/No off-duty dates declared/i)).not.toBeInTheDocument()
+  })
+
+  it('calls PATCH /drivers/:id/profile without regionId or assignedRegions when Save Profile Settings is clicked', async () => {
+    const onSuccess = vi.fn()
+    const updateSpy = vi.spyOn(driverApi, 'updateDriverProfile')
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DriverDetailDrawer
+          driver={mockDriver}
+          isOpen={true}
+          onClose={vi.fn()}
+          onSuccess={onSuccess}
+        />
+      </QueryClientProvider>
+    )
+
+    // Switch to Salaried
+    const salariedBtn = screen.getByRole('button', { name: /Salaried \+ %/i })
+    fireEvent.click(salariedBtn)
+
+    // Enter monthly base salary
+    const salaryInput = screen.getByPlaceholderText('e.g. 25000')
+    fireEvent.change(salaryInput, { target: { value: '35000' } })
+
+    // Click Save Profile Settings
+    const saveBtn = screen.getByRole('button', { name: /Save Profile Settings/i })
+    fireEvent.click(saveBtn)
+
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalled()
+      expect(updateSpy).toHaveBeenCalledWith('drv-test-2', {
+        driverType: 'SALARIED',
+        monthlySalary: 35000,
+        salaryPayoutPercent: 25,
+      })
+    })
+
+    // Confirm that payload strictly does NOT contain assignedRegions or regionId
+    const calledPayload = updateSpy.mock.calls[0][1] as Record<string, unknown>
+    expect(calledPayload).not.toHaveProperty('assignedRegions')
+    expect(calledPayload).not.toHaveProperty('regionId')
+  })
+
+  it('displays operating regions as read-only driver preference and blocks admin/staff from assigning or editing', () => {
+    const driverWithRegions: Driver = {
+      ...mockDriver,
+      assignedRegions: ['Kochi Central', 'Ernakulam South'],
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DriverDetailDrawer
+          driver={driverWithRegions}
+          isOpen={true}
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>
+    )
+
+    // Operating Regions (Driver Preference) label should be visible
+    expect(screen.getByText(/Operating Regions \(Driver Preference\):/i)).toBeInTheDocument()
+    expect(screen.getByText(/2 region\(s\) selected/i)).toBeInTheDocument()
+
+    // Badges for driver's chosen regions are visible (present in summary card and read-only preference list)
+    expect(screen.getAllByText('Kochi Central').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Ernakulam South').length).toBeGreaterThanOrEqual(1)
+
+    // Informational note that admin/staff cannot assign or edit regions
+    expect(
+      screen.getByText(
+        /Operating regions are chosen directly by the driver according to their preference and cannot be assigned or edited by admin or staff\./i
+      )
+    ).toBeInTheDocument()
+
+    // Confirm regions are NOT interactive buttons (admin/staff cannot click to toggle/assign)
+    expect(screen.queryByRole('button', { name: 'Kochi Central' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ernakulam South' })).not.toBeInTheDocument()
+  })
+
+  it('displays empty state when driver has not selected any operating regions', () => {
+    const driverWithoutRegions: Driver = {
+      ...mockDriver,
+      assignedRegions: [],
+      regionId: null,
+      zone: null,
+      preferredZone: null,
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DriverDetailDrawer
+          driver={driverWithoutRegions}
+          isOpen={true}
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>
+    )
+
+    expect(screen.getByText(/No operating regions selected by driver\./i)).toBeInTheDocument()
+    expect(screen.getByText(/0 region\(s\) selected/i)).toBeInTheDocument()
   })
 })

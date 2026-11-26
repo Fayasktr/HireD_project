@@ -12,57 +12,47 @@ export class PrismaPriceChartsRepository {
     if (companyId) {
       const companyChart = await this.prisma.clientPriceChart.findFirst({
         where: { companyId, isActive: true },
+        orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
         include: { bands: { orderBy: { minDistanceKm: 'asc' } } },
       });
       if (companyChart) return companyChart;
     }
 
-    // Fall back to default global chart
+    // fall back to default global chart
     return this.prisma.clientPriceChart.findFirst({
-      where: { isDefault: true, isActive: true },
+      where: { companyId: null, isDefault: true, isActive: true },
+      orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
       include: { bands: { orderBy: { minDistanceKm: 'asc' } } },
     });
   }
 
   async upsertClientPriceChart(companyId: string | null, dto: UpsertClientPriceChartDto) {
+    const effectiveFrom = dto.effectiveFrom ? new Date(dto.effectiveFrom) : new Date();
     return this.prisma.$transaction(async (tx) => {
-      let chart;
-      if (companyId) {
-        chart = await tx.clientPriceChart.upsert({
-          where: { companyId },
-          update: { name: dto.name, isDefault: false, isActive: true },
-          create: { name: dto.name, companyId, isDefault: false, isActive: true },
-        });
-      } else {
-        const existingDefault = await tx.clientPriceChart.findFirst({
-          where: { isDefault: true },
-        });
-        if (existingDefault) {
-          chart = await tx.clientPriceChart.update({
-            where: { id: existingDefault.id },
-            data: { name: dto.name, isActive: true },
-          });
-        } else {
-          chart = await tx.clientPriceChart.create({
-            data: { name: dto.name, isDefault: true, isActive: true },
-          });
-        }
-      }
-
-      // Recreate bands
-      await tx.clientPriceChartBand.deleteMany({ where: { chartId: chart.id } });
-      await tx.clientPriceChartBand.createMany({
-        data: dto.bands.map((b) => ({
-          chartId: chart.id,
-          minDistanceKm: new Prisma.Decimal(b.minDistanceKm),
-          maxDistanceKm: b.maxDistanceKm ? new Prisma.Decimal(b.maxDistanceKm) : null,
-          ratePerKm: new Prisma.Decimal(b.ratePerKm),
-          baseFare: new Prisma.Decimal(b.baseFare ?? 0),
-        })),
+      // deactivate previous active chart version
+      await tx.clientPriceChart.updateMany({
+        where: companyId
+          ? { companyId, isActive: true }
+          : { companyId: null, isDefault: true, isActive: true },
+        data: { isActive: false },
       });
 
-      return tx.clientPriceChart.findUnique({
-        where: { id: chart.id },
+      return tx.clientPriceChart.create({
+        data: {
+          name: dto.name,
+          companyId,
+          isDefault: !companyId,
+          isActive: true,
+          effectiveFrom,
+          bands: {
+            create: dto.bands.map((b) => ({
+              minDistanceKm: new Prisma.Decimal(b.minDistanceKm),
+              maxDistanceKm: b.maxDistanceKm != null ? new Prisma.Decimal(b.maxDistanceKm) : null,
+              ratePerKm: new Prisma.Decimal(b.ratePerKm),
+              baseFare: new Prisma.Decimal(b.baseFare ?? 0),
+            })),
+          },
+        },
         include: { bands: { orderBy: { minDistanceKm: 'asc' } } },
       });
     });
@@ -71,41 +61,34 @@ export class PrismaPriceChartsRepository {
   async findActiveDriverPayoutChart() {
     return this.prisma.driverPayoutChart.findFirst({
       where: { isActive: true },
+      orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
       include: { bands: { orderBy: { minDistanceKm: 'asc' } } },
     });
   }
 
   async upsertDriverPayoutChart(dto: UpsertDriverPayoutChartDto) {
+    const effectiveFrom = dto.effectiveFrom ? new Date(dto.effectiveFrom) : new Date();
     return this.prisma.$transaction(async (tx) => {
-      const activeChart = await tx.driverPayoutChart.findFirst({
+      // deactivate previous active payout chart version
+      await tx.driverPayoutChart.updateMany({
         where: { isActive: true },
+        data: { isActive: false },
       });
 
-      let chart;
-      if (activeChart) {
-        chart = await tx.driverPayoutChart.update({
-          where: { id: activeChart.id },
-          data: { name: dto.name },
-        });
-      } else {
-        chart = await tx.driverPayoutChart.create({
-          data: { name: dto.name, isActive: true },
-        });
-      }
-
-      await tx.driverPayoutChartBand.deleteMany({ where: { chartId: chart.id } });
-      await tx.driverPayoutChartBand.createMany({
-        data: dto.bands.map((b) => ({
-          chartId: chart.id,
-          minDistanceKm: new Prisma.Decimal(b.minDistanceKm),
-          maxDistanceKm: b.maxDistanceKm ? new Prisma.Decimal(b.maxDistanceKm) : null,
-          standardRate: new Prisma.Decimal(b.standardRate),
-          afterEightRate: new Prisma.Decimal(b.afterEightRate),
-        })),
-      });
-
-      return tx.driverPayoutChart.findUnique({
-        where: { id: chart.id },
+      return tx.driverPayoutChart.create({
+        data: {
+          name: dto.name,
+          isActive: true,
+          effectiveFrom,
+          bands: {
+            create: dto.bands.map((b) => ({
+              minDistanceKm: new Prisma.Decimal(b.minDistanceKm),
+              maxDistanceKm: b.maxDistanceKm != null ? new Prisma.Decimal(b.maxDistanceKm) : null,
+              standardRate: new Prisma.Decimal(b.standardRate),
+              afterEightRate: new Prisma.Decimal(b.afterEightRate),
+            })),
+          },
+        },
         include: { bands: { orderBy: { minDistanceKm: 'asc' } } },
       });
     });
@@ -194,6 +177,203 @@ export class PrismaPriceChartsRepository {
         monthlySalary: true,
         salaryPayoutPercent: true,
       },
+    });
+  }
+
+  async findTripWithDriver(tripId: string) {
+    return this.prisma.trip.findUnique({
+      where: { id: tripId },
+      select: {
+        id: true,
+        code: true,
+        driverId: true,
+        editAuditLog: true,
+        driver: {
+          select: {
+            id: true,
+            driverType: true,
+          },
+        },
+        odometerVerification: {
+          select: { odometerDistanceKm: true },
+        },
+        execution: {
+          select: { startedAt: true },
+        },
+      },
+    });
+  }
+
+  async saveOutsourcedShareUpdate(params: {
+    tripId: string;
+    outsourcedAmount: number;
+    distanceKm: number;
+    isHeldForReview: boolean;
+    holdReason: string | null;
+    editorAdminId: string;
+    editorRole: string;
+    notes?: string;
+    existingAuditLog: unknown;
+  }) {
+    const now = new Date();
+    const amountDec = new Prisma.Decimal(params.outsourcedAmount);
+    const existingLog = Array.isArray(params.existingAuditLog) ? params.existingAuditLog : [];
+    const auditEntry = {
+      type: 'OUTSOURCED_SHARE_UPDATE',
+      outsourcedAmount: params.outsourcedAmount,
+      notes: params.notes ?? null,
+      editorAdminId: params.editorAdminId,
+      editorRole: params.editorRole,
+      timestamp: now.toISOString(),
+    };
+
+    return this.prisma.$transaction(async (tx) => {
+      const snapshot = await tx.tripPayoutSnapshot.upsert({
+        where: { tripId: params.tripId },
+        update: {
+          driverType: 'OUTSOURCED',
+          distanceKm: new Prisma.Decimal(params.distanceKm),
+          baseRate: amountDec,
+          applicablePercent: new Prisma.Decimal(100),
+          calculatedAmount: amountDec,
+          outsourcedAmount: amountDec,
+          isHeldForReview: params.isHeldForReview,
+          holdReason: params.holdReason,
+          releasedById: params.isHeldForReview ? null : params.editorAdminId,
+          releasedAt: params.isHeldForReview ? null : now,
+        },
+        create: {
+          tripId: params.tripId,
+          driverType: 'OUTSOURCED',
+          distanceKm: new Prisma.Decimal(params.distanceKm),
+          baseRate: amountDec,
+          applicablePercent: new Prisma.Decimal(100),
+          isAfterEightPm: false,
+          calculatedAmount: amountDec,
+          outsourcedAmount: amountDec,
+          isHeldForReview: params.isHeldForReview,
+          holdReason: params.holdReason,
+          releasedById: params.isHeldForReview ? null : params.editorAdminId,
+          releasedAt: params.isHeldForReview ? null : now,
+        },
+      });
+
+      await tx.tripCommercial.upsert({
+        where: { tripId: params.tripId },
+        update: {
+          walletCreditAmount: amountDec,
+          appliedDriverType: 'OUTSOURCED',
+          payoutStatus: params.isHeldForReview ? 'HELD_FOR_REVIEW' : 'CREDITED',
+          payoutHoldStatus: params.isHeldForReview ? 'PENDING_REVIEW' : 'APPROVED',
+          payoutCreditedAt: params.isHeldForReview ? null : now,
+        },
+        create: {
+          tripId: params.tripId,
+          walletCreditAmount: amountDec,
+          appliedDriverType: 'OUTSOURCED',
+          payoutStatus: params.isHeldForReview ? 'HELD_FOR_REVIEW' : 'CREDITED',
+          payoutHoldStatus: params.isHeldForReview ? 'PENDING_REVIEW' : 'APPROVED',
+          payoutCreditedAt: params.isHeldForReview ? null : now,
+        },
+      });
+
+      await tx.trip.update({
+        where: { id: params.tripId },
+        data: {
+          editAuditLog: [...existingLog, auditEntry] as unknown as Prisma.InputJsonValue,
+        },
+      });
+
+      return snapshot;
+    });
+  }
+
+  async saveStaffTripEvidence(params: {
+    tripId: string;
+    startOdometerReading: number;
+    endOdometerReading: number;
+    odometerDistanceKm: number;
+    startOdometerPhotoKey?: string;
+    endOdometerPhotoKey?: string;
+    vehiclePhotos?: string[];
+    notes?: string;
+    editorAdminId: string;
+    existingAuditLog: unknown;
+  }) {
+    const now = new Date();
+    const existingLog = Array.isArray(params.existingAuditLog) ? params.existingAuditLog : [];
+    const auditEntry = {
+      type: 'STAFF_EVIDENCE_ENTRY',
+      startOdometerReading: params.startOdometerReading,
+      endOdometerReading: params.endOdometerReading,
+      odometerDistanceKm: params.odometerDistanceKm,
+      notes: params.notes ?? null,
+      editorAdminId: params.editorAdminId,
+      timestamp: now.toISOString(),
+    };
+
+    return this.prisma.$transaction(async (tx) => {
+      const verification = await tx.tripOdometerVerification.upsert({
+        where: { tripId: params.tripId },
+        create: {
+          tripId: params.tripId,
+          startOdometerReading: new Prisma.Decimal(params.startOdometerReading),
+          startOdometerPhotoKey: params.startOdometerPhotoKey ?? null,
+          endOdometerReading: new Prisma.Decimal(params.endOdometerReading),
+          endOdometerPhotoKey: params.endOdometerPhotoKey ?? null,
+          odometerDistanceKm: new Prisma.Decimal(params.odometerDistanceKm),
+          isDiscrepancyHeld: false,
+          resolutionNote: params.notes ?? 'Evidence entered by staff',
+          resolvedById: params.editorAdminId,
+          resolvedAt: now,
+        },
+        update: {
+          startOdometerReading: new Prisma.Decimal(params.startOdometerReading),
+          startOdometerPhotoKey: params.startOdometerPhotoKey ?? null,
+          endOdometerReading: new Prisma.Decimal(params.endOdometerReading),
+          endOdometerPhotoKey: params.endOdometerPhotoKey ?? null,
+          odometerDistanceKm: new Prisma.Decimal(params.odometerDistanceKm),
+          isDiscrepancyHeld: false,
+          resolutionNote: params.notes ?? 'Evidence entered by staff',
+          resolvedById: params.editorAdminId,
+          resolvedAt: now,
+        },
+      });
+
+      await tx.tripExecution.upsert({
+        where: { tripId: params.tripId },
+        create: {
+          tripId: params.tripId,
+          startOdometerReading: new Prisma.Decimal(params.startOdometerReading),
+          startOdometerPhotoPath: params.startOdometerPhotoKey ?? null,
+          endOdometerReading: new Prisma.Decimal(params.endOdometerReading),
+          endOdometerPhotoPath: params.endOdometerPhotoKey ?? null,
+          odometerDistanceKm: new Prisma.Decimal(params.odometerDistanceKm),
+          ...(params.vehiclePhotos
+            ? { vehiclePhotos: params.vehiclePhotos as unknown as Prisma.InputJsonValue }
+            : {}),
+        },
+        update: {
+          startOdometerReading: new Prisma.Decimal(params.startOdometerReading),
+          startOdometerPhotoPath: params.startOdometerPhotoKey ?? null,
+          endOdometerReading: new Prisma.Decimal(params.endOdometerReading),
+          endOdometerPhotoPath: params.endOdometerPhotoKey ?? null,
+          odometerDistanceKm: new Prisma.Decimal(params.odometerDistanceKm),
+          ...(params.vehiclePhotos
+            ? { vehiclePhotos: params.vehiclePhotos as unknown as Prisma.InputJsonValue }
+            : {}),
+        },
+      });
+
+      await tx.trip.update({
+        where: { id: params.tripId },
+        data: {
+          manualEvidence: true,
+          editAuditLog: [...existingLog, auditEntry] as unknown as Prisma.InputJsonValue,
+        },
+      });
+
+      return verification;
     });
   }
 }

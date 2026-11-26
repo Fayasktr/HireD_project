@@ -4,14 +4,18 @@ import { IDriverOnboardingRepository } from '../src/modules/driver-onboarding/re
 import { DriverOnboardingService } from '../src/modules/driver-onboarding/services/driver-onboarding.service.js';
 import { DriverDocumentStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
 import { DriverSessionIssuer } from '../src/modules/driver-auth/services/driver-session.service.js';
+import { updateLocationSchema } from '../src/modules/driver-onboarding/validations/driver-onboarding.validation.js';
 
 const VALID_UUID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const REGION_A_ID = '11111111-1111-4111-8111-111111111111';
 
 const driver = {
   id: 'driver-1',
   fullName: 'Driver Name',
   status: 'PENDING_ONBOARDING' as const,
   zone: 'Ernakulam',
+  regionId: REGION_A_ID,
+  regionIds: [REGION_A_ID],
   vehicleTypes: ['CAR', 'TRAVELLER'] as const,
   fuelTypes: ['ELECTRIC', 'FUEL'] as const,
   gearTypes: ['MANUAL', 'AUTOMATIC'] as const,
@@ -71,24 +75,146 @@ describe('Driver onboarding', () => {
     expect(repository.updateVehicle).toHaveBeenCalledWith('driver-1', capabilities);
   });
 
-  it('saves location details after vehicle details while onboarding is pending', async () => {
+  it('rejects location update when no operating region is provided', async () => {
     const repository = makeRepository();
-    await new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
-      zone: 'Ernakulam',
-    });
+    await expect(
+      new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
+        zone: 'Ernakulam',
+      }),
+    ).rejects.toMatchObject({ message: 'At least one operating region is required' });
+    expect(repository.updateLocation).not.toHaveBeenCalled();
+
+    const parsedWithoutRegion = updateLocationSchema.safeParse({ zone: 'Ernakulam' });
+    expect(parsedWithoutRegion.success).toBe(false);
+
+    const parsedWithRegionOnly = updateLocationSchema.safeParse({ regionIds: [REGION_A_ID] });
+    expect(parsedWithRegionOnly.success).toBe(true);
+  });
+
+  it('resolves regionId to the active region name before saving location', async () => {
+    const repository = makeRepository();
+    const regions = {
+      findById: vi.fn().mockResolvedValue({
+        id: '11111111-1111-4111-8111-111111111111',
+        name: 'Ernakulam',
+        code: 'EKM',
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }),
+      findByName: vi.fn(),
+      findByCode: vi.fn(),
+      findAndCount: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    };
+    await new DriverOnboardingService(repository, makeStorage(), undefined, regions).updateLocation(
+      'driver-1',
+      {
+        zone: 'ignored-client-label',
+        regionId: '11111111-1111-4111-8111-111111111111',
+      },
+    );
     expect(repository.updateLocation).toHaveBeenCalledWith('driver-1', {
       zone: 'Ernakulam',
+      regionId: '11111111-1111-4111-8111-111111111111',
+      regionIds: ['11111111-1111-4111-8111-111111111111'],
     });
+  });
+
+  it('resolves regionIds multi-select and persists primary plus join list', async () => {
+    const repository = makeRepository();
+    const regionA = {
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Ernakulam',
+      code: 'EKM',
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const regionB = {
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Kochi',
+      code: 'KCH',
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const regions = {
+      findById: vi.fn().mockImplementation(async (id: string) => {
+        if (id === regionA.id) return regionA;
+        if (id === regionB.id) return regionB;
+        return null;
+      }),
+      findByName: vi.fn(),
+      findByCode: vi.fn(),
+      findAndCount: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    };
+
+    await new DriverOnboardingService(repository, makeStorage(), undefined, regions).updateLocation(
+      'driver-1',
+      {
+        zone: 'ignored',
+        regionIds: [regionA.id, regionB.id],
+      },
+    );
+
+    expect(repository.updateLocation).toHaveBeenCalledWith('driver-1', {
+      zone: 'Ernakulam',
+      regionId: regionA.id,
+      regionIds: [regionA.id, regionB.id],
+    });
+  });
+
+  it('rejects inactive or missing regionId when saving location', async () => {
+    const repository = makeRepository();
+    const regions = {
+      findById: vi.fn().mockResolvedValue(null),
+      findByName: vi.fn(),
+      findByCode: vi.fn(),
+      findAndCount: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    };
+    await expect(
+      new DriverOnboardingService(repository, makeStorage(), undefined, regions).updateLocation(
+        'driver-1',
+        {
+          zone: 'Ernakulam',
+          regionId: '11111111-1111-4111-8111-111111111111',
+        },
+      ),
+    ).rejects.toMatchObject({ message: 'Selected region is invalid or inactive' });
+    expect(repository.updateLocation).not.toHaveBeenCalled();
   });
 
   it('allows location details to be saved even when vehicle details are not yet completed', async () => {
     const repository = makeRepository();
+    const regions = {
+      findById: vi.fn().mockResolvedValue({
+        id: REGION_A_ID,
+        name: 'Ernakulam',
+        code: 'EKM',
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }),
+      findByName: vi.fn(),
+      findByCode: vi.fn(),
+      findAndCount: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    };
     (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({ ...driver, vehicleTypes: [] });
-    await new DriverOnboardingService(repository, makeStorage()).updateLocation('driver-1', {
-      zone: 'Ernakulam',
+    await new DriverOnboardingService(repository, makeStorage(), undefined, regions).updateLocation('driver-1', {
+      regionIds: [REGION_A_ID],
     });
     expect(repository.updateLocation).toHaveBeenCalledWith('driver-1', {
       zone: 'Ernakulam',
+      regionId: REGION_A_ID,
+      regionIds: [REGION_A_ID],
     });
   });
 
@@ -162,6 +288,29 @@ describe('Driver onboarding', () => {
       contentType: 'application/pdf',
       sizeBytes: 100,
     })).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it('blocks document uploads, submission, and prompts LOCATION when driver has no region', async () => {
+    const repository = makeRepository();
+    (repository.findDriver as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ...driver,
+      regionId: null,
+      regionIds: [],
+    });
+    const service = new DriverOnboardingService(repository, makeStorage());
+
+    const status = await service.getStatus('driver-1');
+    expect(status.nextStep).toBe('LOCATION');
+
+    await expect(service.completeUpload('driver-1', {
+      documentType: 'PAN',
+      objectKey: `driver-documents/driver-1/PAN/SINGLE/${VALID_UUID}`,
+      originalFileName: 'pan.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 100,
+    })).rejects.toBeInstanceOf(ConflictError);
+
+    await expect(service.submit('driver-1')).rejects.toBeInstanceOf(ConflictError);
   });
 
   it('creates a pending document record and a signed upload URL', async () => {

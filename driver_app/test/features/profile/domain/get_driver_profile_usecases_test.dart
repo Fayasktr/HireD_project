@@ -7,6 +7,7 @@ import 'package:driver_app/features/profile/domain/usecases/get_driver_documents
 import 'package:driver_app/features/profile/domain/usecases/get_driver_personal_info.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_profile.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_details.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_location.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -83,10 +84,64 @@ void main() {
         (_) => fail('expected success'),
         (profile) {
           expect(profile.location.zone, isNull);
+          expect(profile.location.regionId, isNull);
           expect(profile.vehicle.vehicleType, isNull);
           expect(profile.vehicle.vehicleNumber, isNull);
         },
       );
+    });
+  });
+
+  group('UpdateDriverLocation', () {
+    test('should forward zone and regionId to the repository', () async {
+      final useCase = UpdateDriverLocation(repository);
+
+      final result = await useCase(
+        zone: '  Kochi  ',
+        regionId: ' 22222222-2222-4222-8222-222222222222 ',
+      );
+
+      expect(result.isRight(), isTrue);
+      expect(repository.updateLocationCalls, 1);
+      expect(repository.lastUpdatedZone, 'Kochi');
+      expect(
+        repository.lastUpdatedRegionId,
+        '22222222-2222-4222-8222-222222222222',
+      );
+      expect(repository.lastUpdatedRegionIds, [
+        '22222222-2222-4222-8222-222222222222',
+      ]);
+    });
+
+    test('should forward regionIds with first as primary', () async {
+      final useCase = UpdateDriverLocation(repository);
+
+      final result = await useCase(
+        zone: 'Kochi',
+        regionIds: const [
+          '22222222-2222-4222-8222-222222222222',
+          '11111111-1111-4111-8111-111111111111',
+        ],
+      );
+
+      expect(result.isRight(), isTrue);
+      expect(
+        repository.lastUpdatedRegionId,
+        '22222222-2222-4222-8222-222222222222',
+      );
+      expect(repository.lastUpdatedRegionIds, [
+        '22222222-2222-4222-8222-222222222222',
+        '11111111-1111-4111-8111-111111111111',
+      ]);
+    });
+
+    test('should reject blank zone without calling repository', () async {
+      final useCase = UpdateDriverLocation(repository);
+
+      final result = await useCase(zone: '   ');
+
+      expect(result.fold((f) => f, (_) => null), isA<ValidationFailure>());
+      expect(repository.updateLocationCalls, 0);
     });
   });
 

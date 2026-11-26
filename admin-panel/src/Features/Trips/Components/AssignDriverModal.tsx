@@ -21,6 +21,7 @@ import {
   ChevronDown,
   ChevronUp,
   User,
+  IndianRupee,
 } from 'lucide-react'
 import type { Trip } from '../Types'
 
@@ -38,6 +39,7 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
   onSuccess,
 }) => {
   const [selectedDriverId, setSelectedDriverId] = useState('')
+  const [outsourcedAmount, setOutsourcedAmount] = useState<number | ''>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [showIneligible, setShowIneligible] = useState(false)
 
@@ -71,6 +73,17 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
 
   if (!isOpen || !trip) return null
 
+  const handleDriverChange = (id: string) => {
+    setSelectedDriverId(id)
+    setErrorMessage(null)
+    const driver = activeDrivers.find((d) => d.id === id)
+    if (driver?.driverType === 'OUTSOURCED') {
+      if (outsourcedAmount === '') {
+        setOutsourcedAmount(trip?.driverShareAmount || 800)
+      }
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
@@ -88,6 +101,22 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
       return
     }
 
+    const isOutsourced = driver.driverType === 'OUTSOURCED'
+    const finalOutsourcedAmount = isOutsourced
+      ? typeof outsourcedAmount === 'number'
+        ? outsourcedAmount
+        : Number(outsourcedAmount)
+      : undefined
+
+    if (
+      isOutsourced &&
+      (finalOutsourcedAmount === undefined || isNaN(finalOutsourcedAmount) || finalOutsourcedAmount <= 0)
+    ) {
+      setErrorMessage('Please enter a valid agreed outsourced share amount (₹).')
+      toast.warning('Please enter a valid agreed outsourced share amount (₹).')
+      return
+    }
+
     try {
       await assignMutation.mutateAsync({
         tripId: trip.id,
@@ -95,9 +124,14 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
         driverName: driver.fullName,
         driverPhone: driver.phone,
         driverVehicleNumber: driver.vehicleNumber || undefined,
+        outsourcedAmount: finalOutsourcedAmount,
       })
 
-      if (trip.driverId) {
+      if (isOutsourced && finalOutsourcedAmount && finalOutsourcedAmount > 1000) {
+        toast.info(
+          `Driver ${driver.fullName} assigned (Outsourced share of ₹${finalOutsourcedAmount} held for Lead/Head review)`
+        )
+      } else if (trip.driverId) {
         toast.edit(`Driver ${driver.fullName} reassigned to trip successfully`)
       } else {
         toast.success(`Driver ${driver.fullName} assigned to trip successfully`)
@@ -127,7 +161,7 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
       }
       className="max-w-lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
         {/* Quick Trip Details Banner */}
@@ -184,19 +218,79 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
             searchable={eligibleDrivers.length > 4}
             searchPlaceholder="Search driver name, code, vehicle..."
             value={selectedDriverId}
-            onChange={(val) => setSelectedDriverId(val)}
+            onChange={handleDriverChange}
             placeholder={`-- Choose Driver (${eligibleDrivers.length} eligible) --`}
             options={eligibleDrivers.map((driver) => {
               const isCurrent = trip.driverId === driver.id
+              const isOutsourced = driver.driverType === 'OUTSOURCED'
+              const typeSuffix = isOutsourced ? ' • [OUTSOURCED]' : ''
               return {
                 value: driver.id,
-                label: `${driver.driverCode} - ${driver.fullName} (${driver.vehicleType || 'Vehicle'} • ${driver.vehicleNumber || 'No plate'})${driver.rating != null ? ` • ★${driver.rating.toFixed(1)}` : ''}${isCurrent ? ' (Current Driver)' : ''}`,
-                badge: driver.isOnline ? 'Online' : 'Offline',
-                badgeVariant: driver.isOnline ? 'success' : 'default',
+                label: `${driver.driverCode} - ${driver.fullName} (${driver.vehicleType || 'Vehicle'} • ${driver.vehicleNumber || 'No plate'})${typeSuffix}${driver.rating != null ? ` • ★${driver.rating.toFixed(1)}` : ''}${isCurrent ? ' (Current Driver)' : ''}`,
+                badge: isOutsourced ? 'Outsourced' : driver.isOnline ? 'Online' : 'Offline',
+                badgeVariant: isOutsourced ? 'warning' : driver.isOnline ? 'success' : 'default',
               }
             })}
             leftIcon={<User className="w-4 h-4 text-primary" />}
           />
+
+          {/* Outsourced Driver Share Configuration (FR-511 to FR-515) */}
+          {(() => {
+            const selectedDriver = activeDrivers.find((d) => d.id === selectedDriverId)
+            if (selectedDriver?.driverType !== 'OUTSOURCED') return null
+
+            const numAmount = typeof outsourcedAmount === 'number' ? outsourcedAmount : Number(outsourcedAmount) || 0
+            const isHeld = numAmount > 1000
+
+            return (
+              <div className="mt-3 p-3.5 bg-amber-50/70 border border-amber-300 rounded-xl space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                    <IndianRupee className="w-4 h-4 text-amber-600" />
+                    Outsourced Driver Agreed Share Configuration (FR-511)
+                  </span>
+                  <span className="text-[10px] font-bold text-amber-800 bg-amber-200/80 px-2 py-0.5 rounded-full uppercase">
+                    Partner Driver
+                  </span>
+                </div>
+
+                <p className="text-[11px] text-amber-800">
+                  Enter the agreed compensation share for this outsourced trip. This replaces the standard distance chart.
+                </p>
+
+                <div className="space-y-1">
+                  <label htmlFor="outsourced-amount" className="block text-xs font-semibold text-amber-900">
+                    Agreed Outsourced Payout Amount (₹) <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="outsourced-amount"
+                    type="number"
+                    min={1}
+                    step={10}
+                    value={outsourcedAmount}
+                    onChange={(e) =>
+                      setOutsourcedAmount(e.target.value === '' ? '' : Number(e.target.value))
+                    }
+                    placeholder="e.g. 850"
+                    required
+                    className="w-full px-3 py-2 text-sm bg-white border border-amber-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                  />
+                </div>
+
+                {isHeld && (
+                  <div className="p-2.5 bg-amber-100/80 border border-amber-300/80 rounded-lg text-[11px] text-amber-950 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold block">Lead/Head Approval Required:</span>
+                      <span>
+                        Outsourced trip compensation exceeding ₹1,000 is automatically held for review by Lead/Head before wallet release (FR-103 / FR-511).
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })()}
 
           {isLoadingDrivers && (
             <span className="text-[11px] text-text-muted mt-1 block">

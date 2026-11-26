@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient, TripStatus } from '@prisma/client';
+import { releaseReservedCredit } from '@shared/credit/revolving-credit.helper.js';
 import { prismaService } from '@shared/database/prisma.js';
 import { getLocalDateRange } from '@shared/utils/schedule-date.util.js';
 import {
@@ -175,6 +176,10 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     tripId?: string | null
   ): Promise<OrderCancellationResult> {
     return this.prisma.$transaction(async (tx) => {
+      const existingOrder = await tx.order.findUnique({
+        where: { id: orderId },
+        select: { status: true, companyId: true, fare: { select: { amount: true } } },
+      });
       const cancellationPayload = {
         cancellationFee: input.cancellationFee,
         cancellationReason: input.cancellationReason,
@@ -191,6 +196,15 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         },
         include: { cancellation: true },
       });
+
+      if (
+        existingOrder?.companyId &&
+        existingOrder.fare?.amount &&
+        (existingOrder.status === 'ACCEPTED' || existingOrder.status === 'DRIVER_ASSIGNED') &&
+        (tx as any).companyCreditLimit?.findUnique
+      ) {
+        await releaseReservedCredit(tx, existingOrder.companyId, existingOrder.fare.amount);
+      }
 
       if (tripId) {
         await tx.trip.update({
@@ -247,7 +261,14 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     };
 
     if (options.vehicleId) {
-      statusCountsWhere.vehicleRequirement = { is: { vehicleId: options.vehicleId } };
+      statusCountsWhere.vehicleRequirement = {
+        is: {
+          OR: [
+            { vehicleId: options.vehicleId },
+            { secondaryVehicleId: options.vehicleId },
+          ],
+        },
+      };
     }
     if (options.date) {
       const { start, end } = getLocalDateRange(options.date);
@@ -324,7 +345,11 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const record = await this.prisma.order.findFirst({
       where: {
         companyId,
-        vehicleRequirement: { is: { vehicleId } },
+        vehicleRequirement: {
+          is: {
+            OR: [{ vehicleId }, { secondaryVehicleId: vehicleId }],
+          },
+        },
         route: { is: { scheduledAt } },
         status: {
           in: [

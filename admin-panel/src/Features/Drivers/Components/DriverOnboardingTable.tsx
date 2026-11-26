@@ -1,6 +1,8 @@
 import React from 'react'
-import { FileCheck2, ChevronRight, MapPin, AlertTriangle } from 'lucide-react'
+import { FileCheck2, ChevronRight, MapPin, AlertTriangle, RotateCcw } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
+import { getDriverRegionNames } from '../Utils/DriverRegionUtils'
 import type { Driver } from '../Types'
 
 interface DriverOnboardingTableProps {
@@ -14,6 +16,9 @@ export const DriverOnboardingTable: React.FC<DriverOnboardingTableProps> = ({
   isLoading,
   onSelectDriver,
 }) => {
+  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const availableRegions = regionsData?.items || []
+
   if (isLoading) {
     return (
       <div className="bg-surface rounded-2xl border border-border p-12 flex flex-col items-center justify-center space-y-3">
@@ -42,6 +47,12 @@ export const DriverOnboardingTable: React.FC<DriverOnboardingTableProps> = ({
       {drivers.map((driver) => {
         const approvedDocs = driver.kycSummary?.approvedCount ?? (driver.documents?.filter((d) => d.status === 'APPROVED').length || 0)
         const rejectedDocs = driver.kycSummary?.rejectedCount ?? (driver.documents?.filter((d) => d.status === 'REJECTED').length || 0)
+        const reuploadedDocs = driver.documents?.filter((d) => d.status === 'RE_UPLOADED').length || 0
+        const driverRegions = getDriverRegionNames(driver, availableRegions)
+        const regionDisplay =
+          driverRegions.length > 0
+            ? driverRegions.join(', ')
+            : driver.zone || driver.preferredZone || driver.district || '—'
 
         const statusBadgeStyles: Record<string, string> = {
           PENDING_REVIEW: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -70,6 +81,8 @@ export const DriverOnboardingTable: React.FC<DriverOnboardingTableProps> = ({
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                     : rejectedDocs > 0
                     ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : reuploadedDocs > 0
+                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                     : 'bg-purple-50 text-primary border-purple-200'
                 }`}
               >
@@ -155,7 +168,7 @@ export const DriverOnboardingTable: React.FC<DriverOnboardingTableProps> = ({
                     />
                   </div>
 
-                  {rejectedDocs > 0 && (
+                  {rejectedDocs > 0 ? (
                     <span
                       className="flex items-center gap-1 text-[11px] text-rose-600 font-semibold mt-0.5"
                       title={`${rejectedDocs} document(s) rejected`}
@@ -163,7 +176,15 @@ export const DriverOnboardingTable: React.FC<DriverOnboardingTableProps> = ({
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                       Needs Re-upload
                     </span>
-                  )}
+                  ) : reuploadedDocs > 0 ? (
+                    <span
+                      className="flex items-center gap-1 text-[11px] text-indigo-600 font-semibold mt-0.5"
+                      title={`${reuploadedDocs} document(s) re-uploaded`}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      Re-uploaded
+                    </span>
+                  ) : null}
 
                   <span className="text-text-muted text-xs block mt-0.5">
                     Submitted {new Date(driver.createdAt).toLocaleDateString('en-IN')}
@@ -171,14 +192,27 @@ export const DriverOnboardingTable: React.FC<DriverOnboardingTableProps> = ({
                 </div>
               </div>
 
-              {/* 3. Preferred Working Zone moved to 3rd Column (Last Right) */}
+              {/* 3. Preferred Working Zone / Operating Regions */}
               <div className="sm:text-right flex flex-col sm:items-end">
                 <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
-                  Preferred Zone
+                  {driverRegions.length > 1 ? 'Operating Regions' : 'Preferred Zone'}
                 </span>
-                <div className="flex items-center sm:justify-end gap-1.5 text-text font-semibold text-sm mt-1">
+                <div className="flex items-center sm:justify-end gap-1.5 text-text font-semibold text-sm mt-1 flex-wrap">
                   <MapPin className="w-4 h-4 text-primary shrink-0" />
-                  <span>{driver.zone || driver.preferredZone || driver.district || '—'}</span>
+                  {driverRegions.length > 1 ? (
+                    <div className="flex flex-wrap items-center sm:justify-end gap-1">
+                      {driverRegions.map((regionName) => (
+                        <span
+                          key={regionName}
+                          className="text-xs font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-primary border border-purple-200"
+                        >
+                          {regionName}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span>{regionDisplay}</span>
+                  )}
                 </div>
                 {driver.locality && (
                   <span className="text-text-muted text-xs block mt-0.5 truncate max-w-[160px]">

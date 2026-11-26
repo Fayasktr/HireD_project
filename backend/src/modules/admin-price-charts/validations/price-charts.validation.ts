@@ -25,6 +25,7 @@ export const upsertClientPriceChartSchema = z
   .object({
     name: z.string().min(1).max(100),
     isDefault: z.boolean().default(false),
+    effectiveFrom: z.string().datetime().optional(),
     bands: z.array(clientPriceChartBandSchema).min(1, 'At least one distance band is required'),
   })
   .strict();
@@ -41,6 +42,7 @@ export const driverPayoutChartBandSchema = z
 export const upsertDriverPayoutChartSchema = z
   .object({
     name: z.string().min(1).max(100),
+    effectiveFrom: z.string().datetime().optional(),
     bands: z.array(driverPayoutChartBandSchema).min(1, 'At least one distance band is required'),
   })
   .strict();
@@ -57,3 +59,18 @@ export const proposeOutsourcedShareSchema = z
     notes: z.string().max(1000).optional(),
   })
   .strict();
+
+export const staffEvidenceSchema = z
+  .object({
+    startOdometerReading: z.number().min(0, 'startOdometerReading cannot be negative'),
+    endOdometerReading: z.number().positive('endOdometerReading must be positive'),
+    startOdometerPhotoKey: z.string().min(1).max(512).optional(),
+    endOdometerPhotoKey: z.string().min(1).max(512).optional(),
+    vehiclePhotos: z.array(z.string().min(1).max(512)).max(20).optional(),
+    notes: z.string().max(1000).optional(),
+  })
+  .strict()
+  .refine((data) => data.endOdometerReading > data.startOdometerReading, {
+    message: 'endOdometerReading must be strictly greater than startOdometerReading',
+    path: ['endOdometerReading'],
+  });

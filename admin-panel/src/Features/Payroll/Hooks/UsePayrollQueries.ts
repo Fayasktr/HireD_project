@@ -8,12 +8,14 @@ import type {
   GetMonthlyPayoutsQueryParams,
   SettleMonthlyPayoutPayload,
   HoldMonthlyPayoutPayload,
+  UpdateDriverPayoutChartPayload,
 } from '../Types'
 
 export const PAYROLL_QUERY_KEYS = {
   all: ['payroll'] as const,
   metrics: () => [...PAYROLL_QUERY_KEYS.all, 'metrics'] as const,
   settings: () => [...PAYROLL_QUERY_KEYS.all, 'settings'] as const,
+  driverPayoutChart: () => [...PAYROLL_QUERY_KEYS.all, 'driverPayoutChart'] as const,
   settlements: (search?: string, status?: string) =>
     [...PAYROLL_QUERY_KEYS.all, 'settlements', { search, status }] as const,
   batches: () => [...PAYROLL_QUERY_KEYS.all, 'batches'] as const,
@@ -50,6 +52,27 @@ export function useUpdatePayrollSettings() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: PAYROLL_QUERY_KEYS.settings() })
       queryClient.invalidateQueries({ queryKey: PAYROLL_QUERY_KEYS.metrics() })
+    },
+  })
+}
+
+export function useDriverPayoutChart(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: PAYROLL_QUERY_KEYS.driverPayoutChart(),
+    queryFn: () => payrollApi.getDriverPayoutChart(),
+    staleTime: 60_000,
+    ...options,
+  })
+}
+
+export function useUpdateDriverPayoutChart() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: UpdateDriverPayoutChartPayload) =>
+      payrollApi.updateDriverPayoutChart(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: PAYROLL_QUERY_KEYS.driverPayoutChart() })
+      queryClient.invalidateQueries({ queryKey: PAYROLL_QUERY_KEYS.settings() })
     },
   })
 }

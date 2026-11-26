@@ -36,11 +36,32 @@ class DriverVehicleProfileModel {
 
   static PreferredLocation _parseLocation(Map<String, dynamic>? json) {
     if (json == null) return const PreferredLocation();
+    final regionId = json['regionId'] as String?;
+    final regionIds = _parseRegionIds(json['regionIds'], regionId);
     return PreferredLocation(
       zone: json['zone'] as String?,
+      regionId: regionId,
+      regionIds: regionIds,
       pincode: json['pincode'] as String?,
       locality: json['locality'] as String?,
     );
+  }
+
+  static List<String> _parseRegionIds(Object? raw, String? regionId) {
+    final ids = <String>[];
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is! String) continue;
+        final trimmed = item.trim();
+        if (trimmed.isEmpty || ids.contains(trimmed)) continue;
+        ids.add(trimmed);
+      }
+    }
+    final primary = regionId?.trim();
+    if (primary != null && primary.isNotEmpty && !ids.contains(primary)) {
+      ids.insert(0, primary);
+    }
+    return ids;
   }
 
   static ProfileVehicle _parseVehicle(Map<String, dynamic>? json) {

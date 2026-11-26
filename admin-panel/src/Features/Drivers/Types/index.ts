@@ -4,6 +4,20 @@ export type DriverStatus =
   | 'ACTIVE'
   | 'SUSPENDED'
 
+export type DriverType =
+  | 'SALARIED'
+  | 'COMMISSION_FULL_TIME'
+  | 'COMMISSION_PART_TIME'
+  | 'OUTSOURCED'
+
+export type DriverVerificationStage =
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'VERIFIED'
+  | 'REJECTED'
+  | 'APPROVED'
+  | 'ACTIVE'
+
 export type DriverDocumentType =
   | 'PCC'
   | 'PAN'
@@ -24,6 +38,8 @@ export type DriverDocumentStatus =
   | 'REJECTED'
   | 'MISSING'
   | 'NOT_UPLOADED'
+  | 'RE_UPLOADED'
+  | 'UNDER_REVIEW'
 
 export interface DriverDocumentItem {
   id: string
@@ -107,8 +123,86 @@ export interface Driver {
   tripAssignedDates?: string[]
   suspensionReason?: string | null
   suspendedAt?: string | null
+  driverType?: DriverType | string | null
+  salaryPercentageOverride?: number | null
+  monthlySalary?: number | null
+  verificationStage?: DriverVerificationStage | null
+  assignedRegions?: string[]
+  regionId?: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface LeaveRequestRecord {
+  id: string
+  driverId: string
+  forDate: string
+  responseStatus: 'YES' | 'NO'
+  requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED'
+  reason?: string | null
+  reviewedByAdminId?: string | null
+  reviewedAt?: string | null
+  reviewReason?: string | null
+  promptSentAt?: string | null
+  escalatedAt?: string | null
+  createdAt: string
+  updatedAt: string
+  driver?: {
+    id: string
+    driverCode: string
+    fullName: string
+    phone: string
+    regionId?: string | null
+    zone?: string | null
+  }
+}
+
+export interface LeaveRequestListResponse {
+  items: LeaveRequestRecord[]
+  pagination: {
+    page: number
+    limit: number
+    total: number
+    totalPages: number
+  }
+}
+
+export interface ReviewLeaveRequestInput {
+  action: 'APPROVE' | 'REJECT'
+  reviewReason?: string
+}
+
+export interface SetFirstWeekAvailabilityInput {
+  driverId: string
+  entries: Array<{
+    forDate: string
+    available: boolean
+  }>
+}
+
+/**
+ * Pure domain helper to determine the 5-stage pipeline step for a driver lead.
+ */
+export function getDriverVerificationStage(driver: Driver): DriverVerificationStage {
+  if (driver.verificationStage) return driver.verificationStage
+  if (driver.status === 'ACTIVE') return 'ACTIVE'
+  const docs = driver.documents || []
+  const hasRejected = docs.some((d) => d.status === 'REJECTED')
+  if (hasRejected) return 'REJECTED'
+  const mandatoryTypes = ['DRIVING_LICENCE', 'AADHAAR', 'PAN', 'PCC']
+  const approvedCount = docs.filter(
+    (d) => mandatoryTypes.includes(d.documentType) && d.status === 'APPROVED'
+  ).length
+  if (approvedCount >= 4 || driver.kycSummary?.isFullyCompliant) {
+    return 'APPROVED'
+  }
+  if (approvedCount > 0) {
+    return 'VERIFIED'
+  }
+  if (driver.status === 'PENDING_REVIEW') {
+    return 'UNDER_REVIEW'
+  }
+  return 'SUBMITTED'
 }
 
 export interface DriverOnboardingSummary {

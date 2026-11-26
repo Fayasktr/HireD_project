@@ -197,4 +197,43 @@ describe('DriverDetailDrawer KYC Documents Tab Redesign', () => {
     const closeButtons = within(modal).getAllByRole('button', { name: /Close/i })
     expect(closeButtons.length).toBeGreaterThanOrEqual(1)
   })
+
+  it('renders Re-uploaded badge for documents with RE_UPLOADED status', async () => {
+    const user = userEvent.setup()
+    const driverWithReuploaded: Driver = {
+      ...mockDriver,
+      documents: [
+        {
+          id: 'doc-aadhaar',
+          documentType: 'AADHAAR',
+          side: 'FRONT',
+          status: 'RE_UPLOADED',
+          originalFileName: 'aadhaar_resubmitted.jpg',
+          contentType: 'image/jpeg',
+          sizeBytes: 154000,
+          submittedAt: '2026-03-02T10:00:00.000Z',
+          reviewedAt: null,
+          rejectionReason: 'Blurry previously',
+          viewUrl: 'https://storage.example.com/aadhaar.jpg',
+        },
+      ],
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DriverDetailDrawer
+          driver={driverWithReuploaded}
+          isOpen={true}
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>
+    )
+
+    const kycTab = screen.getByRole('button', { name: /KYC Documents/i })
+    await user.click(kycTab)
+
+    const aadhaarTitle = screen.getByText(/AADHAAR \(FRONT\)/i)
+    const aadhaarCard = aadhaarTitle.closest('div.p-3\\.5, div.p-4') as HTMLElement
+    expect(within(aadhaarCard).getByText('Re-uploaded')).toBeInTheDocument()
+  })
 })

@@ -9,10 +9,13 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { DriverType, DriverVerificationStage } from '@prisma/client';
+import { resolveVerificationStage } from '../../src/modules/admin-drivers/policies/admin-drivers.verification-stage.policy.js';
 import {
   AdminDriverEntity,
   AdminDriverDocumentEntity,
   CreateDriverPersistenceInput,
+  DriverContractRecord,
   DriverDocumentSide,
   DriverDocumentStatus,
   DriverDocumentType,
@@ -20,6 +23,7 @@ import {
   IAdminDriversRepository,
   ReviewBankDocumentDto,
   DriverOnboardingInspectionRecord,
+  UpdateDriverContractPersistenceInput,
   UpdateDriverStatusPersistenceInput,
   UpdateDriverStatusPersistenceResult,
   ImpactedUpcomingTripDto,
@@ -74,6 +78,8 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
   public seededTrips = new Map<string, InMemoryTripRecord>();
   public payoutBatches = new Map<string, DriverPayoutBatchWithRelations>();
   public unavailableDatesByDriver = new Map<string, string[]>();
+  public contracts = new Map<string, DriverContractRecord>();
+  public activeRegions = new Set<string>();
 
   public async findByPhone(phone: string): Promise<AdminDriverEntity | null> {
     for (const driver of this.drivers.values()) {
@@ -258,9 +264,29 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
     this.documents.set(key, updatedDoc);
 
     let newDriverStatus: DriverStatus | undefined;
-    if (promoteToActive) {
-      const existingDriver = this.drivers.get(driverId);
-      if (existingDriver) {
+    const existingDriver = this.drivers.get(driverId);
+    if (existingDriver) {
+      const driverDocs = Array.from(this.documents.values()).filter((d) => d.driverId === driverId);
+      const approvedSlotKeys = new Set<string>();
+      let hasRejection = status === DriverDocumentStatus.REJECTED;
+      for (const doc of driverDocs) {
+        if (doc.status === DriverDocumentStatus.APPROVED) {
+          approvedSlotKeys.add(`${doc.documentType}_${doc.side}`);
+        } else if (doc.status === DriverDocumentStatus.REJECTED) {
+          hasRejection = true;
+        }
+      }
+      const isFullyCompliant = REQUIRED_KYC_SLOTS.every((slot) =>
+        approvedSlotKeys.has(`${slot.documentType}_${slot.side}`)
+      );
+      const nextStage = resolveVerificationStage({
+        current: existingDriver.verificationStage,
+        isFullyCompliant,
+        hasRejection,
+        activated: promoteToActive,
+      });
+
+      if (promoteToActive || nextStage !== existingDriver.verificationStage) {
         const updatedDriver = new AdminDriverEntity({
           id: existingDriver.id,
           driverCode: existingDriver.driverCode,
@@ -268,11 +294,14 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
           email: existingDriver.email,
           phone: existingDriver.phone,
           passwordHash: existingDriver.passwordHash,
-          status: DriverStatus.ACTIVE,
+          status: promoteToActive ? DriverStatus.ACTIVE : existingDriver.status,
+          verificationStage: nextStage,
           zone: existingDriver.zone,
+          regionId: existingDriver.regionId,
           pincode: existingDriver.pincode,
           locality: existingDriver.locality,
           vehicleType: existingDriver.vehicleType,
+          vehicleTypes: existingDriver.vehicleTypes,
           vehicleNumber: existingDriver.vehicleNumber,
           vehicleModel: existingDriver.vehicleModel,
           profileImageUrl: existingDriver.profileImageUrl,
@@ -280,7 +309,9 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
           updatedAt: new Date(),
         });
         this.drivers.set(driverId, updatedDriver);
-        newDriverStatus = DriverStatus.ACTIVE;
+        if (promoteToActive) {
+          newDriverStatus = DriverStatus.ACTIVE;
+        }
       }
     }
 
@@ -593,6 +624,34 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
       );
     }
 
+    if (query.verificationStage) {
+      list = list.filter((d) => d.verificationStage === query.verificationStage);
+    }
+
+    if (query.regionId) {
+      list = list.filter((d) => d.regionId === query.regionId);
+    } else if (query.regionIds && query.regionIds.length > 0) {
+      const allowed = new Set(query.regionIds);
+      list = list.filter((d) => d.regionId !== null && allowed.has(d.regionId));
+    }
+
+    // filter by regions
+    const requestedRegions: string[] = [];
+    if (query.region) {
+      requestedRegions.push(query.region);
+    }
+    if (query.regions && query.regions.length > 0) {
+      requestedRegions.push(...query.regions);
+    }
+    if (requestedRegions.length > 0) {
+      const lowerNames = new Set(requestedRegions.map((r) => r.toLowerCase().trim()));
+      list = list.filter((d) => {
+        const matchesZone = d.zone ? lowerNames.has(d.zone.toLowerCase().trim()) : false;
+        const matchesRegionId = d.regionId ? lowerNames.has(d.regionId.toLowerCase().trim()) : false;
+        return matchesZone || matchesRegionId;
+      });
+    }
+
     if (query.search && query.search.trim().length > 0) {
       const term = query.search.toLowerCase().trim();
       list = list.filter((d) => {
@@ -695,7 +754,9 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
         phone: driver.phone,
         email: driver.email,
         status: driver.status,
+        verificationStage: driver.verificationStage,
         zone: driver.zone,
+        regionId: driver.regionId,
         pincode: driver.pincode,
         locality: driver.locality,
         vehicleType: driver.vehicleType,
@@ -906,14 +967,21 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
 
     let activated = false;
     let updatedDriver = driver;
-
-    // Invariant: Auto-activate ONLY if driver is in PENDING_ONBOARDING or PENDING_REVIEW (never SUSPENDED)
-    if (
+    const shouldActivate =
       autoActivate &&
       isFullyCompliant &&
       (driver.status === DriverStatus.PENDING_ONBOARDING ||
-        driver.status === DriverStatus.PENDING_REVIEW)
-    ) {
+        driver.status === DriverStatus.PENDING_REVIEW);
+
+    const nextStage = resolveVerificationStage({
+      current: driver.verificationStage,
+      isFullyCompliant,
+      hasRejection: rejectedSlotsCount > 0,
+      activated: shouldActivate,
+    });
+
+    // Invariant: Auto-activate ONLY if driver is in PENDING_ONBOARDING or PENDING_REVIEW (never SUSPENDED)
+    if (shouldActivate) {
       updatedDriver = new AdminDriverEntity({
         id: driver.id,
         driverCode: driver.driverCode,
@@ -922,10 +990,13 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
         phone: driver.phone,
         passwordHash: driver.passwordHash,
         status: DriverStatus.ACTIVE,
+        verificationStage: nextStage,
         zone: driver.zone,
+        regionId: driver.regionId,
         pincode: driver.pincode,
         locality: driver.locality,
         vehicleType: driver.vehicleType,
+        vehicleTypes: driver.vehicleTypes,
         vehicleNumber: driver.vehicleNumber,
         vehicleModel: driver.vehicleModel,
         profileImageUrl: driver.profileImageUrl,
@@ -946,10 +1017,36 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
         phone: driver.phone,
         passwordHash: driver.passwordHash,
         status: DriverStatus.PENDING_REVIEW,
+        verificationStage: nextStage,
         zone: driver.zone,
+        regionId: driver.regionId,
         pincode: driver.pincode,
         locality: driver.locality,
         vehicleType: driver.vehicleType,
+        vehicleTypes: driver.vehicleTypes,
+        vehicleNumber: driver.vehicleNumber,
+        vehicleModel: driver.vehicleModel,
+        profileImageUrl: driver.profileImageUrl,
+        createdAt: driver.createdAt,
+        updatedAt: now,
+      });
+      this.drivers.set(driverId, updatedDriver);
+    } else if (nextStage !== driver.verificationStage) {
+      updatedDriver = new AdminDriverEntity({
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        email: driver.email,
+        phone: driver.phone,
+        passwordHash: driver.passwordHash,
+        status: driver.status,
+        verificationStage: nextStage,
+        zone: driver.zone,
+        regionId: driver.regionId,
+        pincode: driver.pincode,
+        locality: driver.locality,
+        vehicleType: driver.vehicleType,
+        vehicleTypes: driver.vehicleTypes,
         vehicleNumber: driver.vehicleNumber,
         vehicleModel: driver.vehicleModel,
         profileImageUrl: driver.profileImageUrl,
@@ -1147,6 +1244,83 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
 
   public seedDriverAvailability(driverId: string, dates: string[]): void {
     this.unavailableDatesByDriver.set(driverId, dates);
+  }
+
+  public seedActiveRegion(regionId: string): void {
+    this.activeRegions.add(regionId);
+  }
+
+  public seedDriverContract(record: DriverContractRecord): void {
+    this.contracts.set(record.driverId, record);
+  }
+
+  public async findDriverContract(driverId: string): Promise<DriverContractRecord | null> {
+    const driver = this.drivers.get(driverId);
+    if (!driver) return null;
+    const existing = this.contracts.get(driverId);
+    if (existing) return existing;
+    return {
+      driverId,
+      driverType: DriverType.COMMISSION,
+      monthlySalary: null,
+      salaryPayoutPercent: '25.00',
+      regionId: driver.regionId,
+      assignedRegions: driver.regionId ? [driver.regionId] : [],
+      updatedAt: driver.updatedAt,
+    };
+  }
+
+  public async findActiveRegionIds(regionIds: string[]): Promise<string[]> {
+    return regionIds.filter((id) => this.activeRegions.has(id));
+  }
+
+  public async updateDriverContract(
+    driverId: string,
+    input: UpdateDriverContractPersistenceInput
+  ): Promise<DriverContractRecord> {
+    const driver = this.drivers.get(driverId);
+    if (!driver) {
+      throw new NotFoundError('Driver', driverId);
+    }
+    const now = new Date();
+    const existingContract = this.contracts.get(driverId);
+    const assignedRegions =
+      existingContract?.assignedRegions ?? (driver.regionId ? [driver.regionId] : []);
+    const record: DriverContractRecord = {
+      driverId,
+      driverType: input.driverType,
+      monthlySalary: input.monthlySalary,
+      salaryPayoutPercent: input.salaryPayoutPercent,
+      regionId: driver.regionId,
+      assignedRegions: [...assignedRegions],
+      updatedAt: now,
+    };
+    this.contracts.set(driverId, record);
+    this.drivers.set(
+      driverId,
+      new AdminDriverEntity({
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        email: driver.email,
+        phone: driver.phone,
+        passwordHash: driver.passwordHash,
+        status: driver.status,
+        verificationStage: driver.verificationStage,
+        zone: driver.zone,
+        regionId: driver.regionId,
+        pincode: driver.pincode,
+        locality: driver.locality,
+        vehicleType: driver.vehicleType,
+        vehicleTypes: driver.vehicleTypes,
+        vehicleNumber: driver.vehicleNumber,
+        vehicleModel: driver.vehicleModel,
+        profileImageUrl: driver.profileImageUrl,
+        createdAt: driver.createdAt,
+        updatedAt: now,
+      })
+    );
+    return record;
   }
 }
 

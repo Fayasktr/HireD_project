@@ -35,6 +35,14 @@ abstract class DriverProfileRemoteDataSource {
     List<String>? gearTypes,
   });
 
+  /// `PUT /driver/me/location` — update operating zone + interested regions.
+  Future<void> updateLocation({
+    required String accessToken,
+    required String zone,
+    String? regionId,
+    List<String> regionIds = const [],
+  });
+
   Future<DriverBankDetailsModel> getBankDetails({
     required String accessToken,
   });
@@ -182,6 +190,39 @@ class DriverProfileRemoteDataSourceImpl
       accessToken: accessToken,
       body: body,
       fallbackMessage: 'Failed to update vehicle capabilities',
+    );
+  }
+
+  @override
+  Future<void> updateLocation({
+    required String accessToken,
+    required String zone,
+    String? regionId,
+    List<String> regionIds = const [],
+  }) async {
+    final body = <String, dynamic>{
+      'zone': zone,
+    };
+    final normalizedIds = regionIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toList();
+    if (normalizedIds.isNotEmpty) {
+      body['regionIds'] = normalizedIds;
+      body['regionId'] = normalizedIds.first;
+    } else {
+      final id = regionId?.trim();
+      if (id != null && id.isNotEmpty) {
+        body['regionId'] = id;
+      }
+    }
+
+    await _sendJson(
+      method: 'PUT',
+      path: ApiConstants.driverLocation,
+      accessToken: accessToken,
+      body: body,
+      fallbackMessage: 'Failed to update operating location',
     );
   }
 

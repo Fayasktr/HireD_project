@@ -1,8 +1,14 @@
 import 'package:driver_app/features/concern/domain/entities/concern_status.dart';
 import 'package:driver_app/features/concern/domain/entities/concern_type.dart';
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_leg.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 
 /// Data-layer trip DTO (API / dummy JSON shape).
@@ -17,6 +23,8 @@ class TripModel {
     required this.pickupLng,
     required this.dropLat,
     required this.dropLng,
+    this.startLat,
+    this.startLng,
     required this.scheduledLabel,
     required this.isToday,
     required this.pickupAddress,
@@ -35,6 +43,20 @@ class TripModel {
     this.completedAt,
     this.walletCreditAmount,
     this.hasCloseSelfie = false,
+    this.entityType = TripEntityType.apiDefault,
+    this.category = TripCategory.apiDefault,
+    this.b2cType,
+    this.otpRequired = true,
+    this.customChecklistConfig,
+    this.startOdometerReading,
+    this.endOdometerReading,
+    this.odometerDistanceKm,
+    this.gpsDistanceKm,
+    this.discrepancyPercent,
+    this.payoutHoldStatus = TripPayoutHoldStatus.apiDefault,
+    this.parentTripId,
+    this.legIndex,
+    this.legs = const [],
   });
 
   final String id;
@@ -46,6 +68,8 @@ class TripModel {
   final double pickupLng;
   final double dropLat;
   final double dropLng;
+  final double? startLat;
+  final double? startLng;
   final String scheduledLabel;
   final bool isToday;
   final String pickupAddress;
@@ -64,12 +88,27 @@ class TripModel {
   final DateTime? completedAt;
   final double? walletCreditAmount;
   final bool hasCloseSelfie;
+  final TripEntityType entityType;
+  final TripCategory category;
+  final TripB2cType? b2cType;
+  final bool otpRequired;
+  final List<CustomChecklistConfigItem>? customChecklistConfig;
+  final double? startOdometerReading;
+  final double? endOdometerReading;
+  final double? odometerDistanceKm;
+  final double? gpsDistanceKm;
+  final double? discrepancyPercent;
+  final TripPayoutHoldStatus payoutHoldStatus;
+  final String? parentTripId;
+  final int? legIndex;
+  final List<TripLeg> legs;
 
   bool get concernPending => latestConcern?.isPendingReview ?? false;
 
   factory TripModel.fromJson(Map<String, dynamic> json) {
     final pickup = _coord(json['pickup']);
     final destination = _coord(json['destination']);
+    final start = _optionalCoord(json['startLocation']);
 
     return TripModel(
       id: json['id'] as String? ?? '',
@@ -81,6 +120,8 @@ class TripModel {
       pickupLng: pickup.$2,
       dropLat: destination.$1,
       dropLng: destination.$2,
+      startLat: start?.$1,
+      startLng: start?.$2,
       scheduledLabel: json['scheduledLabel'] as String? ?? '',
       isToday: json['isToday'] as bool? ?? false,
       pickupAddress: json['pickupAddress'] as String? ?? '',
@@ -99,7 +140,57 @@ class TripModel {
       completedAt: _parseDate(json['completedAt']),
       walletCreditAmount: _asDouble(json['walletCreditAmount']),
       hasCloseSelfie: json['hasCloseSelfie'] as bool? ?? false,
+      entityType: TripEntityType.fromApi(json['entityType'] as String?),
+      category: TripCategory.fromApi(json['category'] as String?),
+      b2cType: TripB2cType.fromApi(json['b2cType'] as String?),
+      otpRequired: json['otpRequired'] as bool? ?? true,
+      customChecklistConfig: _checklistConfig(json['customChecklistConfig']),
+      startOdometerReading: _asDouble(json['startOdometerReading']),
+      endOdometerReading: _asDouble(json['endOdometerReading']),
+      odometerDistanceKm: _asDouble(json['odometerDistanceKm']),
+      gpsDistanceKm: _asDouble(json['gpsDistanceKm']),
+      discrepancyPercent: _asDouble(json['discrepancyPercent']),
+      payoutHoldStatus: TripPayoutHoldStatus.fromApi(
+        json['payoutHoldStatus'] as String?,
+      ),
+      parentTripId: json['parentTripId'] as String?,
+      legIndex: _asInt(json['legIndex']),
+      legs: _legsFromJson(json['legs']),
     );
+  }
+
+  static List<TripLeg> _legsFromJson(Object? raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) {
+          final map = Map<String, dynamic>.from(e);
+          final pickup = _coord(map['pickup']);
+          final destination = _coord(map['destination']);
+          return TripLeg(
+            id: map['id'] as String? ?? '',
+            code: map['code'] as String? ?? '',
+            legIndex: _asInt(map['legIndex']) ?? 0,
+            status: _statusFromApi(map['status'] as String?),
+            pickup: TripLocation(latitude: pickup.$1, longitude: pickup.$2),
+            destination: TripLocation(
+              latitude: destination.$1,
+              longitude: destination.$2,
+            ),
+            pickupAddress: map['pickupAddress'] as String? ?? '',
+            dropAddress: map['dropAddress'] as String? ?? '',
+            vehicleNeeded: map['vehicleNeeded'] as String? ?? '',
+            distanceKm: _asDouble(map['distanceKm']) ?? 0,
+            etaMinutes: _asInt(map['etaMinutes']) ?? 0,
+            routeShortLabel: map['routeShortLabel'] as String?,
+            startedAt: _parseDate(map['startedAt']),
+            completedAt: _parseDate(map['completedAt']),
+            otpRequired: map['otpRequired'] as bool? ?? true,
+            hasExpenses: map['hasExpenses'] as bool? ?? false,
+            expensesTotal: _asDouble(map['expensesTotal']) ?? 0,
+          );
+        })
+        .toList(growable: false);
   }
 
   /// Prefer API `latestConcern`. Fall back to legacy `concernPending` bool.
@@ -124,6 +215,17 @@ class TripModel {
     return null;
   }
 
+  static List<CustomChecklistConfigItem>? _checklistConfig(Object? raw) {
+    if (raw == null) return null;
+    if (raw is! List) return null;
+    return raw
+        .whereType<Map>()
+        .map((e) => CustomChecklistConfigItem.fromJson(
+              Map<String, dynamic>.from(e),
+            ))
+        .toList(growable: false);
+  }
+
   Trip toEntity() {
     return Trip(
       id: id,
@@ -133,6 +235,9 @@ class TripModel {
       scheduledAt: scheduledAt,
       pickup: TripLocation(latitude: pickupLat, longitude: pickupLng),
       destination: TripLocation(latitude: dropLat, longitude: dropLng),
+      startLocation: startLat != null && startLng != null
+          ? TripLocation(latitude: startLat!, longitude: startLng!)
+          : null,
       latestConcern: latestConcern,
       startedAt: startedAt,
       completedAt: completedAt,
@@ -151,6 +256,20 @@ class TripModel {
       notes: notes,
       routeShortLabel: routeShortLabel,
       hasCloseSelfie: hasCloseSelfie,
+      entityType: entityType,
+      category: category,
+      b2cType: b2cType,
+      otpRequired: otpRequired,
+      customChecklistConfig: customChecklistConfig,
+      startOdometerReading: startOdometerReading,
+      endOdometerReading: endOdometerReading,
+      odometerDistanceKm: odometerDistanceKm,
+      gpsDistanceKm: gpsDistanceKm,
+      discrepancyPercent: discrepancyPercent,
+      payoutHoldStatus: payoutHoldStatus,
+      parentTripId: parentTripId,
+      legIndex: legIndex,
+      legs: legs,
     );
   }
 
@@ -162,6 +281,13 @@ class TripModel {
     DateTime? completedAt,
     double? walletCreditAmount,
     bool? hasCloseSelfie,
+    double? startOdometerReading,
+    double? endOdometerReading,
+    double? odometerDistanceKm,
+    double? gpsDistanceKm,
+    double? discrepancyPercent,
+    TripPayoutHoldStatus? payoutHoldStatus,
+    List<TripLeg>? legs,
   }) {
     return TripModel(
       id: id,
@@ -173,6 +299,8 @@ class TripModel {
       pickupLng: pickupLng,
       dropLat: dropLat,
       dropLng: dropLng,
+      startLat: startLat,
+      startLng: startLng,
       scheduledLabel: scheduledLabel,
       isToday: isToday,
       pickupAddress: pickupAddress,
@@ -193,6 +321,20 @@ class TripModel {
       completedAt: completedAt ?? this.completedAt,
       walletCreditAmount: walletCreditAmount ?? this.walletCreditAmount,
       hasCloseSelfie: hasCloseSelfie ?? this.hasCloseSelfie,
+      entityType: entityType,
+      category: category,
+      b2cType: b2cType,
+      otpRequired: otpRequired,
+      customChecklistConfig: customChecklistConfig,
+      startOdometerReading: startOdometerReading ?? this.startOdometerReading,
+      endOdometerReading: endOdometerReading ?? this.endOdometerReading,
+      odometerDistanceKm: odometerDistanceKm ?? this.odometerDistanceKm,
+      gpsDistanceKm: gpsDistanceKm ?? this.gpsDistanceKm,
+      discrepancyPercent: discrepancyPercent ?? this.discrepancyPercent,
+      payoutHoldStatus: payoutHoldStatus ?? this.payoutHoldStatus,
+      parentTripId: parentTripId,
+      legIndex: legIndex,
+      legs: legs ?? this.legs,
     );
   }
 
@@ -231,13 +373,23 @@ class TripModel {
   }
 
   static (double, double) _coord(Object? value) {
-    if (value is Map<String, dynamic>) {
+    if (value is Map) {
+      final map = Map<String, dynamic>.from(value);
       return (
-        _asDouble(value['latitude']) ?? 0,
-        _asDouble(value['longitude']) ?? 0,
+        _asDouble(map['latitude']) ?? 0,
+        _asDouble(map['longitude']) ?? 0,
       );
     }
     return (0, 0);
+  }
+
+  static (double, double)? _optionalCoord(Object? value) {
+    if (value is! Map) return null;
+    final map = Map<String, dynamic>.from(value);
+    final lat = _asDouble(map['latitude']);
+    final lng = _asDouble(map['longitude']);
+    if (lat == null || lng == null) return null;
+    return (lat, lng);
   }
 
   static DateTime? _parseDate(Object? value) {

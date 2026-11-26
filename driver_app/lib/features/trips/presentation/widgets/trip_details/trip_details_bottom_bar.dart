@@ -3,6 +3,7 @@ import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
+import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_action_bar.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
@@ -41,6 +42,13 @@ class TripDetailsBottomBar extends StatelessWidget {
     if (trip.concernApproved) return 'approved-${trip.status.name}';
     if (trip.concernPending && trip.status == TripStatus.assigned) {
       return 'pending';
+    }
+    if (trip.isVehicleChangeExchange) {
+      final action = const TripNextActionResolver().resolve(
+        trip,
+        expensesReady: expensesReady,
+      );
+      return 'vc-${action.kind.name}-${action.legIndex}-$hasCloseSelfie';
     }
     if (trip.status == TripStatus.assigned) {
       return trip.startLocked ? 'locked' : 'start';
@@ -93,6 +101,10 @@ class TripDetailsBottomBar extends StatelessWidget {
         background: AppColors.warningLight,
         border: AppColors.warningBorder,
       );
+    }
+
+    if (trip.isVehicleChangeExchange) {
+      return _buildVehicleChangeActions();
     }
 
     if (trip.status == TripStatus.assigned && !trip.startLocked) {
@@ -149,6 +161,80 @@ class TripDetailsBottomBar extends StatelessWidget {
       );
     }
     return null;
+  }
+
+  Widget? _buildVehicleChangeActions() {
+    if (trip.startLocked &&
+        trip.legs.every((l) => l.isAssigned) &&
+        trip.isAssigned) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _InfoOnlyBar(
+            icon: Icons.lock_clock_rounded,
+            message:
+                '${TripsStrings.startUnlockHintPrefix}${trip.scheduledLabel}',
+            color: AppColors.textSecondary,
+            background: AppColors.chipBackground,
+            border: AppColors.borderSubtle,
+            dense: true,
+          ),
+          const SizedBox(height: AppDimensions.space12),
+          FilledButton.icon(
+            onPressed: null,
+            icon: const Icon(Icons.lock_outline_rounded),
+            label: Text(TripsStrings.startVehicleLeg(1)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(_buttonHeight),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final action = const TripNextActionResolver().resolve(
+      trip,
+      expensesReady: expensesReady,
+    );
+    final legIndex = action.legIndex ?? 1;
+
+    switch (action.kind) {
+      case TripNextActionKind.startLeg:
+      case TripNextActionKind.startTrip:
+        return TripPressScale(
+          child: FilledButton.icon(
+            onPressed: onStartTrip == null
+                ? null
+                : () {
+                    TripMotion.confirm();
+                    onStartTrip!();
+                  },
+            icon: const Icon(Icons.play_arrow_rounded, size: 24),
+            label: Text(TripsStrings.startVehicleLeg(legIndex)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(_buttonHeight),
+            ),
+          ),
+        );
+      case TripNextActionKind.addExpensesLeg:
+      case TripNextActionKind.closeLeg:
+      case TripNextActionKind.addExpenses:
+      case TripNextActionKind.closeTrip:
+        return _OngoingActions(
+          expensesReady: expensesReady,
+          expensesTotal: expensesTotal,
+          onAddExpense: onAddExpense,
+          onCloseTrip: onCloseTrip,
+          closeEnabled: canCloseTrip,
+          height: _buttonHeight,
+          hasCloseSelfie: hasCloseSelfie,
+          addExpenseLabel: TripsStrings.expensesForVehicleLeg(legIndex),
+          closeLabel: TripsStrings.closeVehicleLeg(legIndex),
+        );
+      case TripNextActionKind.completed:
+      case TripNextActionKind.none:
+        return null;
+    }
   }
 
   @override
@@ -236,17 +322,19 @@ class _CloseButton extends StatelessWidget {
     required this.onPressed,
     required this.height,
     this.hasCloseSelfie = false,
+    this.labelOverride,
   });
 
   final bool enabled;
   final VoidCallback? onPressed;
   final double height;
   final bool hasCloseSelfie;
+  final String? labelOverride;
 
   @override
   Widget build(BuildContext context) {
-    final label =
-        hasCloseSelfie ? TripsStrings.verifyOtp : TripsStrings.closeTrip;
+    final label = labelOverride ??
+        (hasCloseSelfie ? TripsStrings.verifyOtp : TripsStrings.closeTrip);
     return TripPressScale(
       enabled: enabled,
       child: FilledButton.icon(
@@ -278,6 +366,8 @@ class _OngoingActions extends StatelessWidget {
     this.hasCloseSelfie = false,
     this.onAddExpense,
     this.onCloseTrip,
+    this.addExpenseLabel,
+    this.closeLabel,
   });
 
   final bool expensesReady;
@@ -287,6 +377,8 @@ class _OngoingActions extends StatelessWidget {
   final bool hasCloseSelfie;
   final VoidCallback? onAddExpense;
   final VoidCallback? onCloseTrip;
+  final String? addExpenseLabel;
+  final String? closeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -357,7 +449,7 @@ class _OngoingActions extends StatelessWidget {
                           onAddExpense!();
                         },
                   icon: const Icon(Icons.receipt_long_outlined, size: 20),
-                  label: const Text(TripsStrings.addExpense),
+                  label: Text(addExpenseLabel ?? TripsStrings.addExpense),
                   style: OutlinedButton.styleFrom(
                     minimumSize: Size(48, height),
                     foregroundColor: AppColors.textPrimary,
@@ -378,6 +470,7 @@ class _OngoingActions extends StatelessWidget {
                 onPressed: onCloseTrip,
                 height: height,
                 hasCloseSelfie: hasCloseSelfie,
+                labelOverride: closeLabel,
               ),
             ),
           ],

@@ -17,19 +17,21 @@ export function num(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+const companyVehicleSelect = {
+  id: true,
+  makeAndModel: true,
+  registrationNumber: true,
+  transmission: true,
+  fuelType: true,
+} as const;
+
 export const tripAssignmentInclude = {
   company: { select: { companyName: true } },
   route: true,
   vehicleRequirement: {
     include: {
-      vehicle: {
-        select: {
-          makeAndModel: true,
-          registrationNumber: true,
-          transmission: true,
-          fuelType: true,
-        },
-      },
+      vehicle: { select: companyVehicleSelect },
+      secondaryVehicle: { select: companyVehicleSelect },
     },
   },
   contact: true,
@@ -94,6 +96,7 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     companyId: record.companyId,
     companyName: record.company?.companyName ?? null,
     tripType: record.tripType,
+    category: (record.category ?? 'DELIVERY') as 'DELIVERY' | 'VEHICLE_CHANGE' | 'RETURN' | 'OTHER_WORKS',
     pickupAddress: route?.pickupAddress ?? null,
     pickupLatitude: num(route?.pickupLatitude),
     pickupLongitude: num(route?.pickupLongitude),
@@ -105,6 +108,10 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     vehicleMakeAndModel: vr?.vehicle?.makeAndModel ?? null,
     vehicleRegistrationNumber: vr?.vehicle?.registrationNumber ?? null,
     vehicleNeeded: vr?.vehicleNeeded ?? null,
+    secondaryVehicleId: vr?.secondaryVehicleId ?? null,
+    secondaryVehicleMakeAndModel: vr?.secondaryVehicle?.makeAndModel ?? null,
+    secondaryVehicleRegistrationNumber: vr?.secondaryVehicle?.registrationNumber ?? null,
+    secondaryVehicleNeeded: vr?.secondaryVehicleNeeded ?? null,
     transmission: vr?.vehicle?.transmission ?? null,
     fuelType: vr?.vehicle?.fuelType ?? null,
     automatic: vr?.automatic ?? false,
@@ -134,6 +141,8 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     rejectionReason: record.rejection?.rejectionReason ?? null,
     cancelledAt: cancellation?.cancelledAt ?? null,
     cancelledBy: cancellation?.cancelledBy ?? null,
+    isCreditHeld: record.isCreditHeld ?? false,
+    creditHeldReason: record.creditHeldReason ?? null,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   });
@@ -147,7 +156,10 @@ export function buildOrderCreateData(data: CreateOrderRepoInput): Prisma.OrderUn
     source: data.source as Prisma.OrderCreateInput['source'],
     companyId: data.companyId,
     tripType: data.tripType,
+    category: (data.category ?? 'DELIVERY') as Prisma.OrderCreateInput['category'],
     notes: data.notes ?? null,
+    ...(data.isCreditHeld !== undefined ? { isCreditHeld: data.isCreditHeld } : {}),
+    ...(data.creditHeldReason !== undefined ? { creditHeldReason: data.creditHeldReason } : {}),
     route: {
       create: {
         pickupAddress: data.pickupAddress ?? null,
@@ -165,6 +177,8 @@ export function buildOrderCreateData(data: CreateOrderRepoInput): Prisma.OrderUn
       create: {
         vehicleId: data.vehicleId ?? null,
         vehicleNeeded: data.vehicleNeeded ?? null,
+        secondaryVehicleId: data.secondaryVehicleId ?? null,
+        secondaryVehicleNeeded: data.secondaryVehicleNeeded ?? null,
         automatic: data.automatic ?? false,
         isElectric: data.isElectric ?? false,
       },
@@ -267,6 +281,7 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
     ...(data.code !== undefined && { code: data.code }),
     ...(data.status !== undefined && { status: data.status }),
     ...(data.tripType !== undefined && { tripType: data.tripType }),
+    ...(data.category !== undefined && { category: data.category }),
     ...(data.notes !== undefined && { notes: data.notes }),
   };
 
@@ -310,18 +325,31 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
     };
   }
 
-  if (data.vehicleId !== undefined || data.vehicleNeeded !== undefined || data.automatic !== undefined || data.isElectric !== undefined) {
+  if (
+    data.vehicleId !== undefined ||
+    data.vehicleNeeded !== undefined ||
+    data.secondaryVehicleId !== undefined ||
+    data.secondaryVehicleNeeded !== undefined ||
+    data.automatic !== undefined ||
+    data.isElectric !== undefined
+  ) {
     coreData.vehicleRequirement = {
       upsert: {
         create: {
           vehicleId: data.vehicleId ?? null,
           vehicleNeeded: data.vehicleNeeded ?? null,
+          secondaryVehicleId: data.secondaryVehicleId ?? null,
+          secondaryVehicleNeeded: data.secondaryVehicleNeeded ?? null,
           automatic: data.automatic ?? false,
           isElectric: data.isElectric ?? false,
         },
         update: {
           ...(data.vehicleId !== undefined && { vehicleId: data.vehicleId }),
           ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
+          ...(data.secondaryVehicleId !== undefined && { secondaryVehicleId: data.secondaryVehicleId }),
+          ...(data.secondaryVehicleNeeded !== undefined && {
+            secondaryVehicleNeeded: data.secondaryVehicleNeeded,
+          }),
           ...(data.automatic !== undefined && { automatic: data.automatic }),
           ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
         },

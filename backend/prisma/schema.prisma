@@ -351,6 +351,7 @@ model Admin {
   updatedCreditLimits           CompanyCreditLimit[]       @relation("CreditLimitUpdater")
   createdTrips                  Trip[]                     @relation("TripCreator")
   approvedBackdatedTrips        Trip[]                     @relation("BackdatedTripApprover")
+  rejectedBackdatedTrips        Trip[]                     @relation("BackdatedTripRejecter")
   resolvedOdometerVerifications TripOdometerVerification[] @relation("OdometerResolver")
   releasedPayoutSnapshots       TripPayoutSnapshot[]       @relation("PayoutSnapshotReleaser")
 
@@ -457,6 +458,7 @@ model Driver {
 
   user                  User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
   region                Region?                    @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  assignedRegions       DriverRegion[]
   bankAccount           DriverBankAccount?
   documents             DriverDocument[]
   leaveRequests         LeaveRequest[]
@@ -622,23 +624,35 @@ model Trip {
   b2cType               B2cTripType?   @map("b2c_type")
   otpRequired           Boolean        @default(true) @map("otp_required")
   customChecklistConfig Json?          @map("custom_checklist_config")
+  /// Vehicle Change: self-FK to parent exchange trip (null for parents / normal trips).
+  parentTripId          String?        @map("parent_trip_id") @db.Uuid
+  /// Vehicle Change child leg index (1 or 2). Null for parents / normal trips.
+  legIndex              Int?           @map("leg_index")
   scheduledAt           DateTime       @map("scheduled_at") @db.Timestamptz(6)
   /// Display / guest label for registered or one-time requesters (not a company_id FK)
   company               String                     @db.VarChar(200)
   notes                 String?                    @db.VarChar(2000)
   pickupRegionId        String?                    @map("pickup_region_id") @db.Uuid
-  isBackdated           Boolean                    @default(false) @map("is_backdated")
-  manualEvidence        Boolean                    @default(false) @map("manual_evidence")
-  creatorAdminId        String?                    @map("creator_admin_id") @db.Uuid
-  backdatedApprovedById String?                    @map("backdated_approved_by_id") @db.Uuid
-  createdAt             DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isBackdated              Boolean                    @default(false) @map("is_backdated")
+  manualEvidence           Boolean                    @default(false) @map("manual_evidence")
+  creatorAdminId           String?                    @map("creator_admin_id") @db.Uuid
+  backdatedApprovedById    String?                    @map("backdated_approved_by_id") @db.Uuid
+  backdatedRejectedById    String?                    @map("backdated_rejected_by_id") @db.Uuid
+  backdatedJustification   String?                    @map("backdated_justification") @db.VarChar(1000)
+  backdatedRejectionReason String?                    @map("backdated_rejection_reason") @db.VarChar(1000)
+  backdatedEvidencePhotos  Json?                      @map("backdated_evidence_photos")
+  editAuditLog             Json?                      @map("edit_audit_log")
+  createdAt                DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   driver                Driver                     @relation(fields: [driverId], references: [id], onDelete: Restrict)
   order                 Order?                     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  parentTrip            Trip?                      @relation("TripLegs", fields: [parentTripId], references: [id], onDelete: Restrict)
+  childLegs             Trip[]                     @relation("TripLegs")
   pickupRegion          Region?                    @relation("TripPickupRegion", fields: [pickupRegionId], references: [id], onDelete: SetNull)
   creatorAdmin          Admin?                     @relation("TripCreator", fields: [creatorAdminId], references: [userId], onDelete: SetNull)
   backdatedApprovedBy   Admin?                     @relation("BackdatedTripApprover", fields: [backdatedApprovedById], references: [userId], onDelete: SetNull)
+  backdatedRejectedBy   Admin?                     @relation("BackdatedTripRejecter", fields: [backdatedRejectedById], references: [userId], onDelete: SetNull)
   route                 TripRoute?
   contact               TripContact?
   execution             TripExecution?
@@ -653,6 +667,8 @@ model Trip {
   statementLineItems    StatementLineItem[]
   review                DriverReview?
 
+  @@unique([parentTripId, legIndex])
+  @@index([parentTripId, legIndex])
   @@index([driverId, status, scheduledAt])
   @@index([pickupRegionId])
   @@index([category])
@@ -702,7 +718,7 @@ model TripExecution {
   endOdometerPhotoPath   String?   @map("end_odometer_photo_path") @db.VarChar(512)
   odometerDistanceKm     Decimal?  @map("odometer_distance_km") @db.Decimal(10, 2)
   gpsDistanceKm          Decimal?  @map("gps_distance_km") @db.Decimal(10, 2)
-  discrepancyPercent     Decimal?  @map("discrepancy_percent") @db.Decimal(6, 2)
+  discrepancyPercent     Decimal?  @map("discrepancy_percent") @db.Decimal(10, 2)
   gpsSignalPoor          Boolean   @default(false) @map("gps_signal_poor")
   driverExplanation      String?   @map("driver_explanation") @db.VarChar(1000)
   vehiclePhotos          Json?     @map("vehicle_photos")
@@ -844,16 +860,20 @@ model OrderRoute {
 }
 
 model OrderVehicleRequirement {
-  orderId       String  @id @map("order_id") @db.Uuid
-  vehicleId     String? @map("vehicle_id") @db.Uuid
-  vehicleNeeded String? @map("vehicle_needed") @db.VarChar(100)
-  automatic     Boolean @default(false)
-  isElectric    Boolean @default(false) @map("is_electric")
+  orderId                String  @id @map("order_id") @db.Uuid
+  vehicleId              String? @map("vehicle_id") @db.Uuid
+  vehicleNeeded          String? @map("vehicle_needed") @db.VarChar(100)
+  secondaryVehicleId     String? @map("secondary_vehicle_id") @db.Uuid
+  secondaryVehicleNeeded String? @map("secondary_vehicle_needed") @db.VarChar(100)
+  automatic              Boolean @default(false)
+  isElectric             Boolean @default(false) @map("is_electric")
 
-  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  vehicle CompanyVehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  order            Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  vehicle          CompanyVehicle? @relation("OrderPrimaryVehicle", fields: [vehicleId], references: [id], onDelete: SetNull)
+  secondaryVehicle CompanyVehicle? @relation("OrderSecondaryVehicle", fields: [secondaryVehicleId], references: [id], onDelete: SetNull)
 
   @@index([vehicleId])
+  @@index([secondaryVehicleId])
   @@map("order_vehicle_requirements")
 }
 
@@ -977,7 +997,7 @@ model Company {
   notifications Notification[]
   regions       CompanyRegion[]
   creditLimit   CompanyCreditLimit?
-  priceChart    ClientPriceChart?
+  priceCharts   ClientPriceChart[]
 
   ledgerTransactions FinancialTransaction[] @relation("CompanyLedger")
 
@@ -1000,8 +1020,9 @@ model CompanyVehicle {
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt          DateTime?           @map("deleted_at") @db.Timestamptz(6)
 
-  company                  Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  orderVehicleRequirements OrderVehicleRequirement[]
+  company                           Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  orderVehicleRequirements          OrderVehicleRequirement[] @relation("OrderPrimaryVehicle")
+  secondaryOrderVehicleRequirements OrderVehicleRequirement[] @relation("OrderSecondaryVehicle")
 
   @@index([companyId])
   @@map("company_vehicles")
@@ -1332,14 +1353,28 @@ model Region {
   createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  admins    AdminRegion[]
-  companies CompanyRegion[]
-  drivers   Driver[]
-  orders    Order[]         @relation("OrderPickupRegion")
-  trips     Trip[]          @relation("TripPickupRegion")
+  admins          AdminRegion[]
+  companies       CompanyRegion[]
+  drivers         Driver[]
+  assignedDrivers DriverRegion[]
+  orders          Order[]         @relation("OrderPickupRegion")
+  trips           Trip[]          @relation("TripPickupRegion")
 
   @@index([isActive])
   @@map("regions")
+}
+
+model DriverRegion {
+  driverId   String   @map("driver_id") @db.Uuid
+  regionId   String   @map("region_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
+
+  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  region Region @relation(fields: [regionId], references: [id], onDelete: Cascade)
+
+  @@id([driverId, regionId])
+  @@index([regionId])
+  @@map("driver_regions")
 }
 
 model AdminRegion {
@@ -1401,14 +1436,16 @@ model ApprovalRequest {
 // ------------------------------------------------------------------------------
 
 model DriverPayoutChart {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String   @db.VarChar(100)
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String   @db.VarChar(100)
+  isActive      Boolean  @default(true) @map("is_active")
+  effectiveFrom DateTime @default(now()) @map("effective_from") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   bands DriverPayoutChartBand[]
 
+  @@index([isActive, effectiveFrom])
   @@map("driver_payout_charts")
 }
 
@@ -1433,17 +1470,20 @@ model DriverPayoutChartBand {
 // ------------------------------------------------------------------------------
 
 model ClientPriceChart {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String   @db.VarChar(100)
-  companyId String?  @unique @map("company_id") @db.Uuid
-  isDefault Boolean  @default(false) @map("is_default")
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String   @db.VarChar(100)
+  companyId     String?  @map("company_id") @db.Uuid
+  isDefault     Boolean  @default(false) @map("is_default")
+  isActive      Boolean  @default(true) @map("is_active")
+  effectiveFrom DateTime @default(now()) @map("effective_from") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   company Company?               @relation(fields: [companyId], references: [id], onDelete: Cascade)
   bands   ClientPriceChartBand[]
 
+  @@index([companyId, isActive, effectiveFrom])
+  @@index([isDefault, isActive, effectiveFrom])
   @@map("client_price_charts")
 }
 
@@ -1492,7 +1532,7 @@ model TripOdometerVerification {
   endOdometerPhotoKey   String?   @map("end_odometer_photo_key") @db.VarChar(512)
   odometerDistanceKm    Decimal?  @map("odometer_distance_km") @db.Decimal(10, 2)
   gpsDistanceKm         Decimal?  @map("gps_distance_km") @db.Decimal(10, 2)
-  discrepancyPercent    Decimal?  @map("discrepancy_percent") @db.Decimal(5, 2)
+  discrepancyPercent    Decimal?  @map("discrepancy_percent") @db.Decimal(10, 2)
   isDiscrepancyHeld     Boolean   @default(false) @map("is_discrepancy_held")
   driverExplanation     String?   @map("driver_explanation") @db.VarChar(1000)
   resolvedById          String?   @map("resolved_by_id") @db.Uuid
@@ -1534,15 +1574,17 @@ model TripPayoutSnapshot {
 // ------------------------------------------------------------------------------
 
 model B2CPackage {
-  id          String   @id @default(uuid()) @db.Uuid
-  name        String   @db.VarChar(100)
-  description String?  @db.VarChar(500)
-  fixedPrice  Decimal  @map("fixed_price") @db.Decimal(10, 2)
-  includedKm  Decimal  @map("included_km") @db.Decimal(10, 2)
-  extraKmRate Decimal  @map("extra_km_rate") @db.Decimal(10, 2)
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                      String   @id @default(uuid()) @db.Uuid
+  name                    String   @db.VarChar(100)
+  description             String?  @db.VarChar(500)
+  fixedPrice              Decimal  @map("fixed_price") @db.Decimal(10, 2)
+  includedKm              Decimal  @map("included_km") @db.Decimal(10, 2)
+  extraKmRate             Decimal  @map("extra_km_rate") @db.Decimal(10, 2)
+  includedWaitingMinutes  Int?     @map("included_waiting_minutes")
+  excessWaitingRatePerMin Decimal? @map("excess_waiting_rate_per_min") @db.Decimal(10, 2)
+  isActive                Boolean  @default(true) @map("is_active")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   b2cTrips B2CTripDetail[]
 
@@ -1550,17 +1592,19 @@ model B2CPackage {
 }
 
 model B2CTripDetail {
-  id               String    @id @default(uuid()) @db.Uuid
-  tripId           String    @unique @map("trip_id") @db.Uuid
-  packageId        String?   @map("package_id") @db.Uuid
-  customerName     String    @map("customer_name") @db.VarChar(150)
-  customerPhone    String    @map("customer_phone") @db.VarChar(30)
-  trackingToken    String    @unique @map("tracking_token") @db.VarChar(64)
-  customerRating   Int?      @map("customer_rating") @db.SmallInt
-  customerFeedback String?   @map("customer_feedback") @db.VarChar(1000)
-  isOnTime         Boolean?  @map("is_on_time")
-  invoicedAt       DateTime? @map("invoiced_at") @db.Timestamptz(6)
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                String    @id @default(uuid()) @db.Uuid
+  tripId            String    @unique @map("trip_id") @db.Uuid
+  packageId         String?   @map("package_id") @db.Uuid
+  customerName      String    @map("customer_name") @db.VarChar(150)
+  customerPhone     String    @map("customer_phone") @db.VarChar(30)
+  customerEmail     String?   @map("customer_email") @db.VarChar(255)
+  extraContactPhone String?   @map("extra_contact_phone") @db.VarChar(30)
+  trackingToken     String    @unique @map("tracking_token") @db.VarChar(64)
+  customerRating    Int?      @map("customer_rating") @db.SmallInt
+  customerFeedback  String?   @map("customer_feedback") @db.VarChar(1000)
+  isOnTime          Boolean?  @map("is_on_time")
+  invoicedAt        DateTime? @map("invoiced_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   trip    Trip        @relation(fields: [tripId], references: [id], onDelete: Cascade)
   package B2CPackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)

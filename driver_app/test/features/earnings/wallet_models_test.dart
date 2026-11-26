@@ -134,6 +134,25 @@ void main() {
   });
 
   group('WalletEarningsResponseModel.fromJson', () {
+    test('should accept nested data maps that are not Map<String, dynamic>', () {
+      // Mimics jsonDecode nested maps after Map.from on the root envelope.
+      final nested = <dynamic, dynamic>{
+        'totalEarned': 100,
+        'monthEarnings': 40,
+        'lastCreditedAt': null,
+        'driverType': 'COMMISSION',
+      };
+      final model = WalletEarningsResponseModel.fromJson({
+        'success': true,
+        'message': 'Wallet earnings loaded',
+        'data': nested,
+      });
+
+      expect(model.summary.totalEarnedRupees, 100);
+      expect(model.summary.monthEarningsRupees, 40);
+      expect(model.summary.driverType, WalletDriverType.commission);
+    });
+
     test('should read summary fields from the data object', () {
       final model = WalletEarningsResponseModel.fromJson({
         'success': true,

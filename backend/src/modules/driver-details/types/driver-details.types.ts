@@ -23,7 +23,12 @@ export interface DriverDetailsRecord {
   emailVerified: boolean;
   phone: string;
   status: 'PENDING_ONBOARDING' | 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED';
+  /** Payout classification: SALARIED | COMMISSION | OUTSOURCED (FR-501). */
+  driverType: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
   zone: string | null;
+  regionId: string | null;
+  /** Interested regions from `driver_regions` (FR-302). */
+  regionIds: string[];
   vehicleTypes: DriverVehicleCapability[];
   fuelTypes: DriverFuelCapability[];
   gearTypes: DriverGearCapability[];
@@ -49,13 +54,14 @@ export type DriverPersonalInfo = Pick<
   | 'emailVerified'
   | 'phone'
   | 'status'
+  | 'driverType'
   | 'profileImageUrl'
   | 'createdAt'
   | 'updatedAt'
 >;
 
 export interface DriverVehicleInfo {
-  location: Pick<DriverDetailsRecord, 'zone'>;
+  location: Pick<DriverDetailsRecord, 'zone' | 'regionId' | 'regionIds'>;
   vehicle: Pick<DriverDetailsRecord, 'vehicleTypes' | 'fuelTypes' | 'gearTypes'>;
 }
 

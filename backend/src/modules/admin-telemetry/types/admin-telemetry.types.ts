@@ -103,6 +103,51 @@ export interface LiveTripCompanyDto {
   contactPhone: string | null;
 }
 
+export interface LiveTripCategoryViewDto {
+  category: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
+  entityType: 'B2B' | 'B2C';
+  b2cType: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired: boolean;
+  returnDetails?: {
+    collectionPointAddress: string;
+    collectionPointEtaMinutes: number;
+    collectionPointArrivedAt: string | null;
+    yardAddress: string;
+    yardReceiverName: string | null;
+    yardReceiverPhone: string | null;
+    yardReceiverOtp: string | null;
+  };
+  vehicleChangeDetails?: {
+    primaryVehiclePhotos: unknown;
+    secondaryVehiclePhotos: unknown;
+    handoverChecklist: Record<string, unknown> | null;
+    keyHandoverConfirmed: boolean;
+  };
+  otherWorksDetails?: {
+    customChecklistConfig: unknown;
+    customChecklistItems: unknown;
+    otpRequired: boolean;
+  };
+  b2cDetails?: {
+    b2cType: 'ONE_WAY' | 'ROUND_TRIP';
+    customerName: string | null;
+    customerPhone: string | null;
+    customerEmail: string | null;
+    extraContactPhone: string | null;
+    trackingToken: string | null;
+    b2cLinkOtp: string | null;
+  };
+}
+
+export interface LiveTripCommercialDto {
+  tripAmount: number | null;
+  driverSplitPercent: number | null;
+  companySplitPercent: number | null;
+  walletCreditAmount: number | null;
+  payoutStatus: string | null;
+  payoutHoldStatus: string;
+}
+
 /**
  * Complete Live Trip Data Transfer Object (DTO)
  */
@@ -122,6 +167,22 @@ export interface LiveTripDto {
   startSelfieVerified: boolean;
   dropOtp: string | null;
   notes: string | null;
+  isEditable?: boolean;
+  editLockReason?: string | null;
+  isBackdated?: boolean;
+  manualEvidence?: boolean;
+  backdatedApprovedById?: string | null;
+  backdatedRejectedById?: string | null;
+  backdatedJustification?: string | null;
+  backdatedRejectionReason?: string | null;
+  categoryView?: LiveTripCategoryViewDto;
+  commercial?: LiveTripCommercialDto | null;
+  odometerVerification?: {
+    isDiscrepancyHeld: boolean;
+    discrepancyPercent: number | null;
+    odometerDistanceKm: number | null;
+    gpsDistanceKm: number | null;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -155,6 +216,18 @@ export interface LiveTripsQueryDto {
   driverId?: string;
   search?: string;
   hasConcern?: boolean;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP';
+  regionId?: string;
+  regionIds?: string[];
+  date?: string;
+  fromDate?: string;
+  toDate?: string;
+  includeCompleted?: boolean;
+  isBackdated?: boolean;
+  hasDiscrepancy?: boolean;
+  isDiscrepancyHeld?: boolean;
   page?: number;
   limit?: number;
   sortBy?: 'scheduledAt' | 'startedAt' | 'etaMinutes' | 'createdAt';
@@ -203,6 +276,44 @@ export interface LiveTripRecord {
   concernRaisedAt: Date | null;
   startSelfiePath: string | null;
   dropOtp: string | null;
+  yardReceiverOtp?: string | null;
+  b2cLinkOtp?: string | null;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: unknown;
+  vehiclePhotos?: unknown;
+  secondaryVehiclePhotos?: unknown;
+  handoverChecklist?: unknown;
+  customChecklistItems?: unknown;
+  isBackdated?: boolean;
+  manualEvidence?: boolean;
+  backdatedApprovedById?: string | null;
+  backdatedRejectedById?: string | null;
+  backdatedJustification?: string | null;
+  backdatedRejectionReason?: string | null;
+  commercial?: {
+    tripAmount: DecimalLike | null;
+    driverSplitPercent: DecimalLike | null;
+    companySplitPercent: DecimalLike | null;
+    walletCreditAmount: DecimalLike | null;
+    payoutStatus: string | null;
+    payoutHoldStatus: string;
+  } | null;
+  b2cDetail?: {
+    customerName: string;
+    customerPhone: string;
+    customerEmail: string | null;
+    extraContactPhone: string | null;
+    trackingToken: string;
+  } | null;
+  odometerVerification?: {
+    isDiscrepancyHeld: boolean;
+    discrepancyPercent: DecimalLike | null;
+    odometerDistanceKm: DecimalLike | null;
+    gpsDistanceKm: DecimalLike | null;
+  } | null;
   startLatitude: DecimalLike | null;
   startLongitude: DecimalLike | null;
   startedAt: Date | null;
@@ -278,7 +389,7 @@ export interface IAdminTelemetryRepository {
  */
 export interface IAdminTelemetryService {
   getLiveTrips(query: LiveTripsQueryDto): Promise<LiveTripsResponseData>;
-  getLiveTripById(tripId: string): Promise<LiveTripDto>;
+  getLiveTripById(tripId: string, viewerRole?: string): Promise<LiveTripDto>;
 }
 
 /**

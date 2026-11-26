@@ -14,9 +14,10 @@ import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_useca
 import 'package:driver_app/features/trips/domain/usecases/get_driver_trips_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/raise_concern_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/report_emergency_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/close_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/submit_discrepancy_explanation_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/verify_close_selfie_usecase.dart';
-import 'package:driver_app/features/trips/domain/usecases/verify_trip_otp_usecase.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_list_controller.dart';
@@ -77,7 +78,9 @@ TripActionsController _actions(FakeTripRepository repo) => TripActionsController
       raiseConcernUseCase: RaiseConcernUseCase(repo),
       reportEmergencyUseCase: ReportEmergencyUseCase(repo),
       verifyCloseSelfieUseCase: VerifyCloseSelfieUseCase(repo),
-      verifyTripOtpUseCase: VerifyTripOtpUseCase(repo),
+      closeTripUseCase: CloseTripUseCase(repo),
+      submitDiscrepancyExplanationUseCase:
+          SubmitDiscrepancyExplanationUseCase(repo),
     );
 
 /// Pumps frames without `pumpAndSettle`: the live dot and skeleton shimmer

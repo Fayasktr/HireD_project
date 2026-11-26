@@ -63,6 +63,30 @@ export interface PayoutSnapshot {
   odometerDistanceKm: string;
   appliedCredit: string;
   calculatedAt: string;
+  chartId?: string;
+  chartName?: string;
+  chartEffectiveFrom?: string | null;
+}
+
+export interface DriverTripLeg {
+  id: string;
+  code: string;
+  legIndex: number;
+  status: TripStatus;
+  otpRequired: boolean;
+  pickup: Coordinates;
+  destination: Coordinates;
+  pickupAddress: string;
+  dropAddress: string;
+  routeShortLabel: string | null;
+  vehicleNeeded: string;
+  distanceKm: number;
+  etaMinutes: number;
+  startedAt: string | null;
+  completedAt: string | null;
+  payoutHoldStatus?: TripPayoutHoldStatus;
+  hasExpenses?: boolean;
+  expensesTotal?: number;
 }
 
 export interface DriverTrip {
@@ -95,6 +119,8 @@ export interface DriverTrip {
   notes: string | null;
   startedAt: string | null;
   completedAt: string | null;
+  /** Device GPS captured at trip start (null when start location was unavailable). */
+  startLocation: Coordinates | null;
   startOdometerReading: number | null;
   endOdometerReading: number | null;
   odometerDistanceKm: number | null;
@@ -104,6 +130,9 @@ export interface DriverTrip {
   explanationRequired?: boolean;
   walletCreditAmount: number | null;
   hasCloseSelfie: boolean;
+  parentTripId?: string | null;
+  legIndex?: number | null;
+  legs?: DriverTripLeg[];
 }
 
 export interface DriverTripsResult {

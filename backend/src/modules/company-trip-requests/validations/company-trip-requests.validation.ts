@@ -36,6 +36,8 @@ export const createCompanyTripRequestSchema = z
     note: z.string().max(2000).optional(),
     notes: z.string().max(2000).optional(),
     vehicleId: z.string().uuid('Select a valid company vehicle.').optional(),
+    secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional(),
+    category: z.enum(['DELIVERY', 'VEHICLE_CHANGE']).optional(),
     // Legacy fields remain accepted only for existing integrations. New B2B
     // clients must send vehicleId, from which these values are derived.
     vehicleType: z.string().min(1).max(100).optional(),
@@ -51,6 +53,37 @@ export const createCompanyTripRequestSchema = z
         code: z.ZodIssueCode.custom,
         message: 'Select a company vehicle.',
         path: ['vehicleId'],
+      });
+    }
+
+    const category = data.category ?? 'DELIVERY';
+    if (category === 'VEHICLE_CHANGE') {
+      if (!data.vehicleId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Vehicle Change requires a primary vehicleId.',
+          path: ['vehicleId'],
+        });
+      }
+      if (!data.secondaryVehicleId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Vehicle Change requires a secondaryVehicleId.',
+          path: ['secondaryVehicleId'],
+        });
+      }
+      if (data.vehicleId && data.secondaryVehicleId && data.vehicleId === data.secondaryVehicleId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Primary and secondary vehicles must be different.',
+          path: ['secondaryVehicleId'],
+        });
+      }
+    } else if (data.secondaryVehicleId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'secondaryVehicleId is only allowed when category is VEHICLE_CHANGE.',
+        path: ['secondaryVehicleId'],
       });
     }
 
@@ -122,12 +155,35 @@ export const saveCompanyTripRequestDraftSchema = z
     notes: z.string().max(2000).optional().nullable(),
     vehicleType: z.string().max(100).optional().nullable(),
     vehicleId: z.string().uuid('Select a valid company vehicle.').optional().nullable(),
+    secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
+    category: z.enum(['DELIVERY', 'VEHICLE_CHANGE']).optional().nullable(),
     automatic: z.boolean().optional().nullable(),
     isElectric: z.boolean().optional().nullable(),
     contactName: z.string().max(150).optional().nullable(),
     contactPhone: phoneSchema.optional().nullable(),
   })
   .superRefine((data, ctx) => {
+    const category = data.category ?? 'DELIVERY';
+    if (category !== 'VEHICLE_CHANGE' && data.secondaryVehicleId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'secondaryVehicleId is only allowed when category is VEHICLE_CHANGE.',
+        path: ['secondaryVehicleId'],
+      });
+    }
+    if (
+      category === 'VEHICLE_CHANGE' &&
+      data.vehicleId &&
+      data.secondaryVehicleId &&
+      data.vehicleId === data.secondaryVehicleId
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Primary and secondary vehicles must be different.',
+        path: ['secondaryVehicleId'],
+      });
+    }
+
     // validate note if provided
     if (data.note !== undefined && data.note !== null && !isValidNote(data.note)) {
       ctx.addIssue({
@@ -174,6 +230,8 @@ export const updateCompanyTripRequestSchema = z
     note: z.string().max(2000).optional(),
     notes: z.string().max(2000).optional(),
     vehicleId: z.string().uuid('Select a valid company vehicle.').optional(),
+    secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional(),
+    category: z.enum(['DELIVERY', 'VEHICLE_CHANGE']).optional(),
     vehicleType: z.string().max(100).optional(),
     automatic: z.boolean().optional(),
     isElectric: z.boolean().optional(),
@@ -181,6 +239,26 @@ export const updateCompanyTripRequestSchema = z
     contactPhone: phoneSchema.optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.category !== undefined && data.category !== 'VEHICLE_CHANGE' && data.secondaryVehicleId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'secondaryVehicleId is only allowed when category is VEHICLE_CHANGE.',
+        path: ['secondaryVehicleId'],
+      });
+    }
+    if (
+      data.category === 'VEHICLE_CHANGE' &&
+      data.vehicleId &&
+      data.secondaryVehicleId &&
+      data.vehicleId === data.secondaryVehicleId
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Primary and secondary vehicles must be different.',
+        path: ['secondaryVehicleId'],
+      });
+    }
+
     if (data.date) {
       const now = new Date();
       const todayY = now.getFullYear();

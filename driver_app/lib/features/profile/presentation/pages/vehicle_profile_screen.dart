@@ -13,7 +13,8 @@ import 'package:flutter/material.dart';
 /// Profile → Vehicle details (operating location + capabilities editor).
 ///
 /// UI matches onboarding [VehicleDetailsBody]; APIs are profile
-/// `GET`/`PATCH /driver/me/vehicle-capabilities` plus mocked office zones.
+/// `GET /driver/me/vehicle`, `PUT /driver/me/location`, and
+/// `GET`/`PATCH /driver/me/vehicle-capabilities`, plus public regions.
 class VehicleProfileScreen extends StatefulWidget {
   const VehicleProfileScreen({
     super.key,
@@ -27,10 +28,36 @@ class VehicleProfileScreen extends StatefulWidget {
 }
 
 class _VehicleProfileScreenState extends State<VehicleProfileScreen> {
+  bool _zonesFailureSnackShown = false;
+
   @override
   void initState() {
     super.initState();
+    widget.controller.addListener(_onControllerChanged);
     widget.controller.load();
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    if (widget.controller.phase == ProfileLoadPhase.loading) {
+      _zonesFailureSnackShown = false;
+      return;
+    }
+    if (_zonesFailureSnackShown) return;
+    if (widget.controller.phase == ProfileLoadPhase.loaded &&
+        widget.controller.zonesLoadFailed) {
+      _zonesFailureSnackShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        AppSnackBar.error(context, ProfileStrings.operatingRegionsLoadFailed);
+      });
+    }
   }
 
   Future<void> _onZoneTap() async {
@@ -39,10 +66,10 @@ class _VehicleProfileScreenState extends State<VehicleProfileScreen> {
     final selected = await OfficeZonePickerSheet.show(
       context,
       zones: controller.zones,
-      initial: controller.selectedZone,
+      initial: controller.selectedZones,
     );
     if (selected == null || !mounted) return;
-    controller.selectZone(selected);
+    controller.selectZones(selected);
   }
 
   Future<void> _onSave() async {
@@ -98,7 +125,7 @@ class _VehicleProfileScreenState extends State<VehicleProfileScreen> {
                     child: RefreshIndicator(
                       onRefresh: controller.refresh,
                       child: VehicleDetailsBody(
-                        selectedZone: controller.selectedZone,
+                        selectedZones: controller.selectedZones,
                         onZoneTap: _onZoneTap,
                         selectedVehicleTypes: controller.vehicleTypes,
                         selectedFuelTypes: controller.fuelTypes,

@@ -1,12 +1,25 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
-import { ShieldCheck, FileText, ExternalLink, CreditCard } from 'lucide-react'
+import {
+  ShieldCheck,
+  FileText,
+  ExternalLink,
+  CreditCard,
+  ZoomIn,
+  ZoomOut,
+  RotateCw,
+  RotateCcw,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+} from 'lucide-react'
 import type { DriverDocumentItem } from '../Types'
 
 export interface DocumentViewerModalProps {
   documentItem: DriverDocumentItem | null
   driverName?: string
+  driverId?: string
   bankDetails?: {
     accountNumber?: string | null
     accountHolderName?: string | null
@@ -15,7 +28,18 @@ export interface DocumentViewerModalProps {
   } | null
   isOpen: boolean
   onClose: () => void
+  onApprove?: (doc: DriverDocumentItem) => void
+  onReject?: (doc: DriverDocumentItem, reason: string) => void
+  isSubmitting?: boolean
 }
+
+const QUICK_REJECTION_REASONS = [
+  'Blurry or unreadable photo',
+  'Document expired or invalid validity',
+  'Name does not match registration details',
+  'Incomplete document or cropped edges',
+  'Police clearance certificate older than 6 months',
+]
 
 export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   documentItem,
@@ -23,7 +47,15 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   bankDetails,
   isOpen,
   onClose,
+  onApprove,
+  onReject,
+  isSubmitting = false,
 }) => {
+  const [zoomLevel, setZoomLevel] = useState<number>(1)
+  const [rotation, setRotation] = useState<number>(0)
+  const [isRejecting, setIsRejecting] = useState<boolean>(false)
+  const [rejectionReason, setRejectionReason] = useState<string>('')
+
   if (!isOpen || !documentItem) return null
 
   const isPassbook =
@@ -39,6 +71,21 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
     documentItem.viewUrl?.includes('unsplash') ||
     documentItem.originalFileName?.match(/\.(jpg|jpeg|png|webp|avif)$/i)
 
+  const handleZoomIn = () => setZoomLevel((z) => Math.min(2.5, z + 0.25))
+  const handleZoomOut = () => setZoomLevel((z) => Math.max(0.5, z - 0.25))
+  const handleRotate = () => setRotation((r) => (r + 90) % 360)
+  const handleResetView = () => {
+    setZoomLevel(1)
+    setRotation(0)
+  }
+
+  const handleConfirmReject = () => {
+    if (rejectionReason.trim().length < 5) return
+    onReject?.(documentItem, rejectionReason.trim())
+    setIsRejecting(false)
+    setRejectionReason('')
+  }
+
   const renderDocStatusBadge = (status?: string | null) => {
     const norm = (status || '').toUpperCase()
     if (norm === 'APPROVED' || norm === 'VERIFIED') {
@@ -52,7 +99,16 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
     if (norm === 'REJECTED') {
       return (
         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 uppercase tracking-wider inline-flex items-center gap-1 shrink-0">
+          <XCircle className="w-3 h-3 text-rose-600" />
           Rejected
+        </span>
+      )
+    }
+    if (norm === 'RE_UPLOADED') {
+      return (
+        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider inline-flex items-center gap-1 shrink-0">
+          <RotateCcw className="w-3 h-3 text-indigo-600" />
+          Re-uploaded
         </span>
       )
     }
@@ -73,12 +129,10 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
     >
       <div className="space-y-3 sm:space-y-4">
         {/* Document Details Header Bar */}
-        <div className="p-3 sm:p-3.5 bg-gray-50 border border-border rounded-xl text-xs">
+        <div className="p-3 sm:p-3.5 bg-gray-50 border border-border rounded-xl text-xs flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-text">
-                Document Status:
-              </span>
+              <span className="font-bold text-text">Document Status:</span>
               {renderDocStatusBadge(documentItem.status)}
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-text-muted text-[10px] sm:text-[11px]">
@@ -88,9 +142,75 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               {documentItem.reviewedAt && (
                 <span>Verified: {new Date(documentItem.reviewedAt).toLocaleDateString('en-IN')}</span>
               )}
+              {documentItem.rejectionReason && (
+                <span className={documentItem.status === 'RE_UPLOADED' ? 'text-indigo-700 font-medium' : 'text-rose-600 font-medium'}>
+                  {documentItem.status === 'RE_UPLOADED' ? 'Previous Reason: ' : 'Reason: '}
+                  {documentItem.rejectionReason}
+                </span>
+              )}
             </div>
           </div>
+
+          {/* Image Inspection Zoom & Rotate Controls */}
+          {isImage && documentItem.viewUrl && (
+            <div className="flex items-center gap-1 bg-white border border-border rounded-lg p-1 shadow-2xs">
+              <button
+                type="button"
+                onClick={handleZoomIn}
+                className="p-1.5 text-text-muted hover:text-text hover:bg-slate-50 rounded cursor-pointer"
+                title="Zoom In"
+                aria-label="Zoom In"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleZoomOut}
+                className="p-1.5 text-text-muted hover:text-text hover:bg-slate-50 rounded cursor-pointer"
+                title="Zoom Out"
+                aria-label="Zoom Out"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleRotate}
+                className="p-1.5 text-text-muted hover:text-text hover:bg-slate-50 rounded cursor-pointer"
+                title="Rotate 90 degrees"
+                aria-label="Rotate 90 degrees"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+              </button>
+              {(zoomLevel !== 1 || rotation !== 0) && (
+                <button
+                  type="button"
+                  onClick={handleResetView}
+                  className="p-1.5 text-text-muted hover:text-text hover:bg-slate-50 rounded cursor-pointer"
+                  title="Reset Zoom & Rotation"
+                  aria-label="Reset View"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
+
+        {/* If document is Re-uploaded, show informative banner with previous rejection context */}
+        {documentItem.status === 'RE_UPLOADED' && documentItem.rejectionReason && (
+          <div className="p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl flex items-start gap-2.5 text-xs text-indigo-950">
+            <RotateCcw className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold text-indigo-900">Document Re-uploaded by Driver</span>
+              <p className="text-[11px] text-indigo-800 mt-0.5">
+                Previous Rejection Reason: <span className="font-medium">{documentItem.rejectionReason}</span>
+              </p>
+              <p className="text-[10px] text-indigo-600 mt-0.5">
+                Please verify that the replacement file addresses the issue above before approving.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* For Passbook/Bank Document: Display Bank Details Above Image */}
         {isPassbook && bankDetails && (
@@ -121,34 +241,35 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               {bankDetails.bankName && (
                 <div>
                   <span className="text-text-muted text-[11px] block font-medium">Bank Name:</span>
-                  <span className="font-medium text-text mt-0.5 block">
-                    {bankDetails.bankName}
-                  </span>
+                  <span className="font-medium text-text mt-0.5 block">{bankDetails.bankName}</span>
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {/* Document Preview Display */}
-        <div className="p-2 sm:p-4 bg-gray-100/60 border border-border rounded-xl sm:rounded-2xl flex flex-col items-center justify-center min-h-[180px] sm:min-h-[280px] max-h-[42vh] sm:max-h-[55vh] overflow-auto">
+        {/* Document Preview Display Canvas */}
+        <div className="p-2 sm:p-4 bg-gray-100/60 border border-border rounded-xl sm:rounded-2xl flex flex-col items-center justify-center min-h-[180px] sm:min-h-[280px] max-h-[42vh] sm:max-h-[55vh] overflow-hidden relative">
           {documentItem.viewUrl ? (
             isImage ? (
-              <img
-                src={documentItem.viewUrl}
-                alt={docTitle}
-                className="max-h-[38vh] sm:max-h-[50vh] max-w-full rounded-lg sm:rounded-xl object-contain shadow-xs border border-border bg-white"
-              />
+              <div className="w-full h-full flex items-center justify-center overflow-auto max-h-[38vh] sm:max-h-[50vh]">
+                <img
+                  src={documentItem.viewUrl}
+                  alt={docTitle}
+                  style={{
+                    transform: `scale(${zoomLevel}) rotate(${rotation}deg)`,
+                    transition: 'transform 0.15s ease-out',
+                  }}
+                  className="max-h-[36vh] sm:max-h-[48vh] max-w-full rounded-lg sm:rounded-xl object-contain shadow-xs border border-border bg-white"
+                />
+              </div>
             ) : (
               <div className="text-center p-4 sm:p-6 md:p-8 space-y-3 sm:space-y-4 bg-white rounded-xl sm:rounded-2xl border border-border shadow-xs max-w-md w-full">
                 <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-purple-50 border border-purple-200 text-primary flex items-center justify-center mx-auto">
                   <FileText className="w-5 h-5 sm:w-7 sm:h-7" />
                 </div>
                 <div>
-                  <h4
-                    className="font-bold text-text text-xs sm:text-sm truncate px-1"
-                    title={docTitle}
-                  >
+                  <h4 className="font-bold text-text text-xs sm:text-sm truncate px-1" title={docTitle}>
                     {docTitle}
                   </h4>
                   <p className="text-[11px] sm:text-xs text-text-muted mt-0.5 sm:mt-1">
@@ -179,17 +300,93 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           )}
         </div>
 
+        {/* Inline Rejection Reason Panel */}
+        {isRejecting && (
+          <div className="p-3.5 bg-rose-50/80 border border-rose-200 rounded-xl space-y-2.5 animate-in fade-in duration-150">
+            <div className="flex items-center gap-1.5 text-rose-800 font-bold text-xs">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>Specify Document Rejection Reason (Mandatory)</span>
+            </div>
+            <textarea
+              value={rejectionReason}
+              onChange={(e) => setRejectionReason(e.target.value)}
+              placeholder="Explain why this document was rejected so the driver can upload a valid replacement..."
+              rows={2}
+              className="w-full text-xs p-2.5 bg-white border border-rose-300 rounded-lg text-text focus:outline-none focus:ring-1 focus:ring-rose-500"
+            />
+            {/* Quick Reason Chips */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span className="text-[10px] text-rose-700 font-medium">Quick reasons:</span>
+              {QUICK_REJECTION_REASONS.map((reason) => (
+                <button
+                  key={reason}
+                  type="button"
+                  onClick={() => setRejectionReason(reason)}
+                  className="text-[10px] px-2 py-0.5 bg-white hover:bg-rose-100 border border-rose-200 text-rose-800 rounded-md transition-colors cursor-pointer"
+                >
+                  {reason}
+                </button>
+              ))}
+            </div>
+            {/* Action buttons */}
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setIsRejecting(false)
+                  setRejectionReason('')
+                }}
+                className="text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={rejectionReason.trim().length < 5 || isSubmitting}
+                onClick={handleConfirmReject}
+                className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3"
+              >
+                Confirm Rejection
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Modal Actions */}
-        <div className="flex items-center justify-between pt-2.5 sm:pt-3 border-t border-border">
-          <p className="text-[10px] sm:text-[11px] text-text-muted truncate">
-            HireD Operations & KYC Compliance Registry
-          </p>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onClose}
-            className="px-4"
-          >
+        <div className="flex items-center justify-between pt-2.5 sm:pt-3 border-t border-border flex-wrap gap-2">
+          {/* Inspection Verification Actions */}
+          {(onApprove || onReject) && !isRejecting ? (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={isSubmitting || documentItem.status === 'APPROVED'}
+                onClick={() => onApprove?.(documentItem)}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Verify Document</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isSubmitting}
+                onClick={() => setIsRejecting(true)}
+                className="border-rose-300 text-rose-700 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1.5"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>Reject</span>
+              </Button>
+            </div>
+          ) : (
+            <p className="text-[10px] sm:text-[11px] text-text-muted truncate">
+              HireD Operations & KYC Compliance Registry
+            </p>
+          )}
+
+          <Button variant="secondary" size="sm" onClick={onClose} className="px-4">
             Close
           </Button>
         </div>

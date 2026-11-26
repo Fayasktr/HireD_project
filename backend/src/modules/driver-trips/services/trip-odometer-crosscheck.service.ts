@@ -1,5 +1,6 @@
 import { BadRequestError } from '@shared/errors/app.error.js';
 import {
+  clampDiscrepancyPercent,
   DEFAULT_ROUTE_TOLERANCE_PERCENT,
   evaluateRouteDistanceTolerance,
 } from '@shared/routing/route-tolerance.util.js';
@@ -66,6 +67,7 @@ export class TripOdometerCrosscheckService {
     let gpsSignalPoor: boolean;
 
     if (hasRouteDistances) {
+      // Prefer pickup→destination route alternatives; client GPS is secondary.
       const routeCheck = evaluateRouteDistanceTolerance(
         odometerDistanceKm,
         validRouteDistances,
@@ -75,13 +77,17 @@ export class TripOdometerCrosscheckService {
       matchedRouteDistanceKm = routeCheck.matchedRouteDistanceKm;
       gpsSignalPoor = Boolean(input.gpsSignalPoor);
     } else {
+      // GPS-only fallback when no route distances are available.
+      // 0/0 is clean only here — never when a meaningful route contradicts it.
       gpsSignalPoor =
         Boolean(input.gpsSignalPoor) ||
         gpsDistanceKm === null ||
         (gpsDistanceKm === 0 && odometerDistanceKm > 0);
 
       if (gpsDistanceKm !== null && gpsDistanceKm > 0) {
-        discrepancyPercent = Number(((Math.abs(odometerDistanceKm - gpsDistanceKm) / gpsDistanceKm) * 100).toFixed(2));
+        discrepancyPercent = clampDiscrepancyPercent(
+          (Math.abs(odometerDistanceKm - gpsDistanceKm) / gpsDistanceKm) * 100,
+        );
       } else if (gpsDistanceKm === 0 && odometerDistanceKm === 0) {
         discrepancyPercent = 0;
       }

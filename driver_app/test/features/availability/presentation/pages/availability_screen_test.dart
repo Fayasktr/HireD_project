@@ -45,9 +45,10 @@ void main() {
     await pumpScreen(tester);
 
     expect(find.text(AvailabilityStrings.title), findsOneWidget);
-    expect(find.text(AvailabilityStrings.saveChanges), findsNothing);
-    expect(find.text(AvailabilityStrings.discard), findsNothing);
-    expect(find.text(AvailabilityStrings.selected), findsNothing);
+    expect(find.text('Save changes'), findsNothing);
+    expect(find.text('Discard'), findsNothing);
+    expect(find.text('Selected'), findsNothing);
+    expect(find.textContaining('read-only'), findsOneWidget);
     expect(find.text(AvailabilityStrings.unavailable), findsOneWidget);
     expect(find.text(AvailabilityStrings.leavePending), findsOneWidget);
     expect(find.text(AvailabilityStrings.leaveRejected), findsOneWidget);

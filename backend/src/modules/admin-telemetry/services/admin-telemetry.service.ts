@@ -16,7 +16,12 @@ import {
   LiveTripsResponseData,
   DecimalLike,
 } from '../types/admin-telemetry.types.js';
-import { NotFoundError } from '../../../shared/errors/app.error.js';
+import { NotFoundError } from '@shared/errors/app.error.js';
+import {
+  buildTripCategoryView,
+  mapCommercialForViewer,
+  resolveTripEditLock,
+} from './trip-category-view.mapper.js';
 
 export class AdminTelemetryService implements IAdminTelemetryService {
   constructor(private readonly repository: IAdminTelemetryRepository) {}
@@ -64,7 +69,7 @@ export class AdminTelemetryService implements IAdminTelemetryService {
   /**
    * Maps a raw database record to a secure, sanitized LiveTripDto
    */
-  private mapRecordToDto(record: LiveTripRecord): LiveTripDto {
+  private mapRecordToDto(record: LiveTripRecord, viewerRole?: string): LiveTripDto {
     const now = Date.now();
     const scheduledTime = new Date(record.scheduledAt).getTime();
     const startedTime = record.startedAt ? new Date(record.startedAt).getTime() : null;
@@ -179,6 +184,27 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       startSelfieVerified: Boolean(record.startSelfiePath),
       dropOtp: record.dropOtp ?? null,
       notes: record.notes,
+      ...resolveTripEditLock(record.status),
+      isBackdated: record.isBackdated ?? false,
+      manualEvidence: record.manualEvidence ?? false,
+      backdatedApprovedById: record.backdatedApprovedById ?? null,
+      backdatedRejectedById: record.backdatedRejectedById ?? null,
+      backdatedJustification: record.backdatedJustification ?? null,
+      backdatedRejectionReason: record.backdatedRejectionReason ?? null,
+      categoryView: buildTripCategoryView(record),
+      commercial: mapCommercialForViewer(record, viewerRole),
+      ...(record.odometerVerification !== undefined
+        ? {
+            odometerVerification: record.odometerVerification
+              ? {
+                  isDiscrepancyHeld: record.odometerVerification.isDiscrepancyHeld,
+                  discrepancyPercent: this.toDecimalNumber(record.odometerVerification.discrepancyPercent),
+                  odometerDistanceKm: this.toDecimalNumber(record.odometerVerification.odometerDistanceKm),
+                  gpsDistanceKm: this.toDecimalNumber(record.odometerVerification.gpsDistanceKm),
+                }
+              : null,
+          }
+        : {}),
       createdAt: new Date(record.createdAt).toISOString(),
       updatedAt: new Date(record.updatedAt).toISOString(),
     };
@@ -213,12 +239,12 @@ export class AdminTelemetryService implements IAdminTelemetryService {
   /**
    * Retrieves a single live ongoing trip by ID
    */
-  public async getLiveTripById(tripId: string): Promise<LiveTripDto> {
+  public async getLiveTripById(tripId: string, viewerRole?: string): Promise<LiveTripDto> {
     const record = await this.repository.findLiveTripById(tripId);
     if (!record) {
       throw new NotFoundError('Trip', tripId);
     }
 
-    return this.mapRecordToDto(record);
+    return this.mapRecordToDto(record, viewerRole);
   }
 }

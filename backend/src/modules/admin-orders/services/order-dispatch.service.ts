@@ -28,7 +28,7 @@ export class OrderDispatchService {
   ) {}
 
   // verify driver is active, available on scheduled date, and conflict-free
-  private async validateCandidateDriver(
+  public async validateCandidateDriver(
     driverId: string,
     scheduledAt: Date,
     options: { isReplacement?: boolean; excludeTripId?: string; opsOverrideConfirm?: boolean } = {}

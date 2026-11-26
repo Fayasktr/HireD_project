@@ -1,5 +1,10 @@
 import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
+import 'package:driver_app/features/trips/domain/services/trip_otp_resolution.dart';
 
 /// Copy for the Trips (home) tab and trip flow screens.
 class TripsStrings {
@@ -118,16 +123,95 @@ class TripsStrings {
   static const String distanceLabel = 'Distance';
   static const String etaLabel = 'ETA';
   static const String tripInfoTitle = 'Trip info';
+  static const String tripTypeLabel = 'Trip type';
   static const String companyLabel = 'Company';
   static const String vehicleNeededLabel = 'Vehicle needed';
   static const String scheduledLabelTitle = 'Scheduled';
+
+  static String entityTypeLabel(TripEntityType type) => switch (type) {
+        TripEntityType.b2b => 'B2B',
+        TripEntityType.b2c => 'B2C',
+      };
+
+  static String categoryLabel(TripCategory category) => switch (category) {
+        TripCategory.delivery => 'Delivery',
+        TripCategory.returnTrip => 'Return',
+        TripCategory.vehicleChange => 'Vehicle change',
+        TripCategory.otherWorks => 'Other works',
+      };
+
+  static String b2cTypeLabel(TripB2cType type) => switch (type) {
+        TripB2cType.oneWay => 'One way',
+        TripB2cType.roundTrip => 'Round trip',
+      };
+
+  static String tripTypeSummary(Trip trip) {
+    final parts = <String>[
+      entityTypeLabel(trip.entityType),
+      categoryLabel(trip.category),
+      if (trip.b2cType != null) b2cTypeLabel(trip.b2cType!),
+    ];
+    return parts.join(' · ');
+  }
   static const String notesOverline = 'NOTES';
   static const String callContact = 'Call contact';
   static const String back = 'Back';
   static const String tripInProgress = 'Trip in progress';
+  static const String vehicleChangeInProgress = 'Vehicle exchange in progress';
   static const String stepStarted = 'Started';
+  static const String stepHandover = 'Handover';
   static const String stepExpenses = 'Expenses';
   static const String stepCompleted = 'Completed';
+  static const String stepLeg1Started = 'V1 start';
+  static const String stepLeg1Expenses = 'V1 spend';
+  static const String stepLeg1Closed = 'V1 done';
+  static const String stepLeg2Started = 'V2 start';
+  static const String stepLeg2Expenses = 'V2 spend';
+  static const String stepExchangeCompleted = 'Done';
+  static String vehicleChangeLegLabel(int legIndex) =>
+      'Vehicle $legIndex leg';
+  static String startVehicleLeg(int legIndex) => 'Start vehicle $legIndex';
+  static String closeVehicleLeg(int legIndex) => 'Close vehicle $legIndex';
+  static String expensesForVehicleLeg(int legIndex) =>
+      'Log expenses (vehicle $legIndex)';
+  static const String stepPhotos = 'Photos';
+  static const String stepOdometer = 'Odometer';
+  static const String continueLabel = 'Continue';
+  static const String preTripPhotosTitle = 'Pre-trip evidence';
+  static const String preTripPhotosSubtitle =
+      'Take camera photos only — gallery picks are not accepted.';
+  static const String vehiclePhotosTitle = 'Vehicle photos';
+  static const String secondaryVehiclePhotosTitle = 'Secondary vehicle photos';
+  static const String customChecklistTitle = 'Checklist';
+  static const String keyHandoverConfirm = 'I confirm key handover is complete';
+  static const String startOdometerTitle = 'Start odometer';
+  static const String startOdometerSubtitle =
+      'Enter the current odometer reading and photograph the dial.';
+  static const String endOdometerTitle = 'End odometer';
+  static const String endOdometerSubtitle =
+      'Enter the end odometer reading and photograph the dial.';
+  static const String odometerReadingLabel = 'Odometer reading (km)';
+  static const String odometerPhotoLabel = 'Odometer photo';
+  static const String angleFront = 'Front';
+  static const String angleBack = 'Back';
+  static const String angleLeft = 'Left';
+  static const String angleRight = 'Right';
+  static const String tapToCapture = 'Tap to capture (camera)';
+  static const String photoCaptured = 'Photo captured';
+  static const String completePreTripEvidence =
+      'Complete all required photos and checklist items first.';
+  static const String discrepancyTitle = 'Distance needs an explanation';
+  static const String discrepancySubtitle =
+      'Your trip was closed, but distance needs ops review. '
+      'Please explain what happened (10–1000 characters).';
+  static const String driverExplanationLabel = 'Explanation';
+  static const String explanationRequired =
+      'Add an explanation between 10 and 1000 characters.';
+  static const String submitExplanation = 'Submit explanation';
+  static const String explanationSubmitted =
+      'Explanation submitted. Payout stays on hold for review.';
+  static const String closingTripTitle = 'Closing your trip…';
+  static const String submittingExplanationTitle = 'Submitting explanation…';
   static const String startedPrefix = 'Started';
   static const String closedPrefix = 'Closed';
   static const String noTime = '—';
@@ -158,6 +242,20 @@ class TripsStrings {
   static const String otpVerified = 'OTP verified successfully';
   static const String yourPayout = 'Your payout';
   static const String addedToWallet = 'Added to your wallet';
+  static const String payoutHeldTitle = 'Payout on hold';
+  static const String payoutHeldBadge = 'Pending review';
+  static const String payoutHeldSubtitle =
+      'One or more legs need admin review before wallet credit.';
+  static const String endOdometerUnchangedError =
+      'End odometer matches start, but this trip has a planned distance. Check the reading.';
+  static const String endOdometerBelowStartError =
+      'End odometer cannot be less than the start reading.';
+  static String endOdometerFarFromPlanError({
+    required double odometerKm,
+    required double plannedKm,
+  }) =>
+      'Odometer distance (${odometerKm.toStringAsFixed(1)} km) is far from the planned '
+      '${plannedKm.toStringAsFixed(1)} km. Check the reading before closing.';
   static const String viewTripReport = 'View trip report';
   static const String backToTrips = 'Back to trips';
   static const String tripReportTitle = 'Trip Report';
@@ -194,6 +292,12 @@ class TripsStrings {
   }
 
   static String tripCodeLabel(String code) => 'Trip #$code';
+
+  static String otpSubtitleFor(Trip trip) {
+    final label = TripOtpResolution.labelFor(trip);
+    if (label == null) return 'Enter the OTP to finish this trip.';
+    return 'Enter the $label shared for this trip.';
+  }
 
   static String statusLabel(String status) {
     switch (status) {

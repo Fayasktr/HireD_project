@@ -61,6 +61,11 @@ export function normalizeTrip(raw: unknown): Trip {
     driverName: (driver.name as string) || (r.driverName as string) || null,
     driverPhone: (driver.phone as string) || (r.driverPhone as string) || null,
     driverVehicleNumber: (vehicle.registrationNumber as string) || (r.driverVehicleNumber as string) || null,
+    driverType: (driver.driverType as string) || (r.driverType as string) || null,
+    outsourcedAmount: r.outsourcedAmount != null ? Number(r.outsourcedAmount) : (r.outsourcedShare != null ? Number(r.outsourcedShare) : null),
+    isHeldForReview: Boolean(r.isHeldForReview || (r.outsourcedAmount != null && Number(r.outsourcedAmount) > 1000 && r.isHeldForReview !== false)),
+    configuredByAdminId: (r.configuredByAdminId as string) || null,
+    configuredByAdminName: (r.configuredByAdminName as string) || null,
     assignedAt: (r.assignedAt as string) || (timing.scheduledAt as string) || null,
     startedAt: (timing.startedAt as string) || (r.startedAt as string) || null,
     closedAt: (r.closedAt as string) || null,
@@ -168,6 +173,7 @@ export const tripsApi = {
     driverPhone?: string
     driverVehicleNumber?: string
     reason?: string
+    outsourcedAmount?: number
   }): Promise<Trip> {
     try {
       const res = await httpClient
@@ -177,7 +183,28 @@ export const tripsApi = {
             return httpClient.post(TRIP_ENDPOINTS.REASSIGN(params.tripId), {
               newDriverId: params.driverId,
               reason: params.reason || 'Operational driver assignment via dispatch desk',
+              outsourcedAmount: params.outsourcedAmount,
             })
+          }
+          throw err
+        })
+      const data = res.data?.data || res.data
+      return normalizeTrip(data?.trip || data)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async updateOutsourcedShare(
+    tripId: string,
+    payload: { outsourcedAmount: number; reason?: string }
+  ): Promise<Trip> {
+    try {
+      const res = await httpClient
+        .patch(TRIP_ENDPOINTS.TRIP(tripId), payload)
+        .catch(async (err) => {
+          if (err?.response?.status === 404 || err?.response?.status === 405) {
+            return httpClient.post(`${TRIP_ENDPOINTS.TRIP(tripId)}/outsourced-share`, payload)
           }
           throw err
         })

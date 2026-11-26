@@ -11,6 +11,7 @@ export enum OrderStatus {
   REJECTED = 'REJECTED',
   CANCELLED = 'CANCELLED',
   COMPLETED = 'COMPLETED',
+  HELD_FOR_CREDIT_APPROVAL = 'HELD_FOR_CREDIT_APPROVAL',
 }
 
 export enum OrderSource {
@@ -83,6 +84,8 @@ export interface CreateAdminOrderRepoInput {
   amount: number | null;
   fareConfirmedAt: Date | null;
   deliveryOtp: string | null;
+  isCreditHeld?: boolean;
+  creditHeldReason?: string | null;
 }
 
 export type OrderAnalyticsTimeframe = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
@@ -178,6 +181,8 @@ export interface AdminOrderResponseDto {
   fareConfirmedBy: string | null;
   fareAdjustmentNote: string | null;
   deliveryOtp: string | null;
+  isCreditHeld?: boolean;
+  creditHeldReason?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -222,6 +227,8 @@ export interface AdminOrderProps {
   frozenDriverShare?: number | null;
   frozenCompanyShare?: number | null;
   splitPayoutAllocated?: boolean;
+  isCreditHeld?: boolean;
+  creditHeldReason?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -263,6 +270,8 @@ export class AdminOrderEntity {
   public get frozenDriverShare(): number | null { return this.props.frozenDriverShare ?? null; }
   public get frozenCompanyShare(): number | null { return this.props.frozenCompanyShare ?? null; }
   public get splitPayoutAllocated(): boolean { return this.props.splitPayoutAllocated ?? false; }
+  public get isCreditHeld(): boolean { return this.props.isCreditHeld ?? false; }
+  public get creditHeldReason(): string | null { return this.props.creditHeldReason ?? null; }
   public get createdAt(): Date { return this.props.createdAt; }
   public get updatedAt(): Date { return this.props.updatedAt; }
 
@@ -277,6 +286,8 @@ export class AdminOrderEntity {
       distanceKm: p.distanceKm, etaMinutes: p.etaMinutes, amount: p.amount,
       fareConfirmedAt: p.fareConfirmedAt ? p.fareConfirmedAt.toISOString() : null,
       fareConfirmedBy: p.fareConfirmedBy, fareAdjustmentNote: p.fareAdjustmentNote, deliveryOtp: p.deliveryOtp,
+      ...(p.isCreditHeld !== undefined ? { isCreditHeld: p.isCreditHeld } : {}),
+      ...(p.creditHeldReason !== undefined ? { creditHeldReason: p.creditHeldReason } : {}),
       createdAt: p.createdAt.toISOString(), updatedAt: p.updatedAt.toISOString(),
     };
   }
@@ -332,6 +343,24 @@ export interface AcceptOrderRepoInput {
   deliveryOtp: string;
   fareConfirmedAt: Date;
   fareAdjustmentNote: string | null;
+  isCreditHeld?: boolean;
+  creditHeldReason?: string | null;
+}
+
+export interface CreditDecisionDto {
+  action: 'APPROVE' | 'REJECT';
+  reason: string;
+}
+
+export interface CreditDecisionResponseDto {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  isCreditHeld: boolean;
+  creditHeldReason: string | null;
+  decision: 'APPROVE' | 'REJECT';
+  reason: string;
+  decidedByAdminId: string;
 }
 
 export interface AcceptedOrderResponseDto {

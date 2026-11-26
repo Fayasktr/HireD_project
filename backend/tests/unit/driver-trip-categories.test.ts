@@ -66,6 +66,8 @@ const baseTrip: TripRecord = {
   b2cLinkOtp: null,
   closeSelfiePath: null,
   startOdometerReading: null,
+  startLatitude: null,
+  startLongitude: null,
   endOdometerReading: null,
   odometerDistanceKm: null,
   gpsDistanceKm: null,
@@ -269,6 +271,69 @@ describe('TripOdometerCrosscheckService', () => {
     });
     expect(flagged.payoutHoldStatus).toBe('PENDING_REVIEW');
     expect(flagged.gpsSignalPoor).toBe(true);
+  });
+
+  it('flags odometer 0 against a non-zero route even when gpsDistanceKm is 0', () => {
+    const flagged = crosscheck.evaluate({
+      startOdometerReading: 1000,
+      endOdometerReading: 1000,
+      gpsDistanceKm: 0,
+      routeDistancesKm: [14.2],
+      allowDeferredExplanation: true,
+    });
+    expect(flagged).toMatchObject({
+      odometerDistanceKm: 0,
+      discrepancyPercent: 100,
+      flagged: true,
+      payoutHoldStatus: 'PENDING_REVIEW',
+    });
+  });
+
+  it('marks clean when odometer is within 10% of a route distance', () => {
+    const result = crosscheck.evaluate({
+      startOdometerReading: 1000,
+      endOdometerReading: 1014,
+      gpsDistanceKm: null,
+      routeDistancesKm: [14.2],
+    });
+    expect(result).toMatchObject({
+      odometerDistanceKm: 14,
+      discrepancyPercent: 1.41,
+      flagged: false,
+      payoutHoldStatus: 'NONE',
+      payoutStatus: 'CREDITED',
+    });
+  });
+
+  it('treats GPS-only 0/0 as clean when no route distances are available', () => {
+    const result = crosscheck.evaluate({
+      startOdometerReading: 1000,
+      endOdometerReading: 1000,
+      gpsDistanceKm: 0,
+      routeDistancesKm: [],
+    });
+    expect(result).toMatchObject({
+      odometerDistanceKm: 0,
+      discrepancyPercent: 0,
+      gpsSignalPoor: false,
+      flagged: false,
+      payoutHoldStatus: 'NONE',
+    });
+  });
+
+  it('flags missing GPS when routes are unavailable', () => {
+    const preview = crosscheck.preview({
+      startOdometerReading: 1000,
+      endOdometerReading: 1010,
+      gpsDistanceKm: null,
+      routeDistancesKm: [],
+    });
+    expect(preview).toMatchObject({
+      gpsSignalPoor: true,
+      flagged: true,
+      explanationRequired: true,
+      expectedPayoutHoldStatus: 'PENDING_REVIEW',
+    });
   });
 });
 

@@ -25,6 +25,25 @@ export class AuthController implements IAuthController {
     return req.baseUrl === '/api/v1/staff/auth';
   }
 
+  private isSameSiteOrigin(originUrl: URL, req: Request, isHttps: boolean): boolean {
+    const originHost = originUrl.hostname.toLowerCase();
+    const requestHost = req.hostname.toLowerCase();
+    if (originHost === requestHost) return true;
+
+    const originIsHttps = originUrl.protocol === 'https:';
+    if (originIsHttps !== isHttps) return false;
+
+    // treat shared registrable subdomains (e.g. admin.example.com and api.example.com) as same-site
+    const isIpOrLocal = (h: string) => h === 'localhost' || /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.includes(':');
+    if (isIpOrLocal(originHost) || isIpOrLocal(requestHost)) return false;
+
+    const originParts = originHost.split('.');
+    const requestParts = requestHost.split('.');
+    if (originParts.length < 2 || requestParts.length < 2) return false;
+
+    return originParts.slice(-2).join('.') === requestParts.slice(-2).join('.');
+  }
+
   private getAdminRefreshCookieSecurity(req?: Request): { sameSite: 'strict' | 'none'; secure: boolean } {
     if (!req) return { sameSite: 'strict', secure: process.env.NODE_ENV === 'production' };
 
@@ -35,7 +54,7 @@ export class AuthController implements IAuthController {
 
     if (origin) {
       try {
-        isCrossSite = new URL(origin).hostname !== req.hostname;
+        isCrossSite = !this.isSameSiteOrigin(new URL(origin), req, isHttps);
       } catch {
         // ignore invalid origin header
       }
@@ -152,9 +171,20 @@ export class AuthController implements IAuthController {
         return;
       }
 
-      const tokens = await this.authService.refreshToken(rawToken);
+      const clientIp = req.ip || req.socket.remoteAddress;
+      const userAgent = req.get('user-agent');
+      const tokens = await this.authService.refreshToken(rawToken, clientIp, userAgent);
       this.setRefreshCookie(res, tokens.refreshToken, req.baseUrl, cookieName, req);
-      sendSuccess(res, { accessToken: tokens.accessToken }, 'Token refreshed successfully.', 200);
+      sendSuccess(
+        res,
+        {
+          accessToken: tokens.accessToken,
+          ...(tokens.expiresIn !== undefined ? { expiresIn: tokens.expiresIn } : {}),
+          ...(tokens.user ? { user: tokens.user } : {}),
+        },
+        'Token refreshed successfully.',
+        200
+      );
     } catch (error) {
       if (error instanceof DomainError) {
         sendError(res, error.code, error.message, error.statusCode);
@@ -189,7 +219,15 @@ export class AuthController implements IAuthController {
       }
       const user = await this.authService.getProfile(userId);
       const userJson = user.toJSON();
-      sendSuccess(res, { user: userJson, name: userJson.name }, 'Profile retrieved successfully.', 200);
+      sendSuccess(
+        res,
+        {
+          user: { ...userJson, isSuperAdmin: user.role === 'SUPER_ADMIN' },
+          name: userJson.name,
+        },
+        'Profile retrieved successfully.',
+        200
+      );
     } catch (error) {
       if (next) next(error);
       else sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error', 500);

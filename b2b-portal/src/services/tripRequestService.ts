@@ -1469,6 +1469,8 @@ export interface ActiveTripApiItem {
   id: string;
   code?: string;
   status?: string;
+  category?: B2BTripCategory | string;
+  otpRequired?: boolean | null;
   tripStatus?: 'ASSIGNED' | 'ONGOING' | string;
   tripAmount?: number | null;
   amount?: number | null;
@@ -1536,5 +1538,54 @@ export async function getActiveTripsApi(
     signal,
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
+}
+
+export type OtpChannel = 'RECEIVER_OTP' | 'YARD_RECEIVER_OTP' | 'B2C_LINK_OTP' | 'NONE';
+
+export function getClosureOtpLabel(category?: string, otpChannel?: OtpChannel): string {
+  if (otpChannel === 'YARD_RECEIVER_OTP' || category === 'RETURN') {
+    return 'Yard Receiver OTP';
+  }
+  return 'Delivery OTP';
+}
+
+export interface OrderDeliveryOtpData {
+  orderId: string;
+  orderCode: string;
+  category: B2BTripCategory | string;
+  otpRequired: boolean;
+  otpChannel: OtpChannel;
+  deliveryOtp: string | null;
+  instructions: string;
+}
+
+export interface GetOrderDeliveryOtpResponse {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data: OrderDeliveryOtpData;
+}
+
+/**
+ * Fetch (or generate on demand) the closure OTP for an eligible trip request.
+ * GET /api/v1/company/trip-requests/:id/otp
+ */
+export async function getOrderDeliveryOtpApi(
+  id: string,
+  token?: string | null
+): Promise<OrderDeliveryOtpData> {
+  const activeToken = token || tokenStorage.getAccessToken();
+  if (!activeToken) {
+    throw new TripRequestApiError('Authentication required to fetch closure OTP.', 401, 'AUTH_REQUIRED');
+  }
+
+  const res = await apiClient.get<GetOrderDeliveryOtpResponse>(
+    API_ENDPOINTS.TRIP_REQUESTS.OTP(id.trim()),
+    {
+      requiresAuth: true,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    }
+  );
+  return res.data;
 }
 

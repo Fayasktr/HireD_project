@@ -51,6 +51,8 @@ export interface ActiveTripItem {
   distanceDisplay?: string;
   tripAmount?: number | null;
   notes?: string;
+  category?: string;
+  otpRequired?: boolean;
   timeline: TripTimelineStep[];
   vehicle: VehicleInfo;
   pickup: LocationDetail;

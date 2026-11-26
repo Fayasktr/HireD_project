@@ -17,6 +17,8 @@ import {
   type TripRequestData,
   getActiveTripsApi,
   type GetActiveTripsResponse,
+  getOrderDeliveryOtpApi,
+  type OrderDeliveryOtpData,
 } from '../services/tripRequestService';
 
 /**
@@ -32,6 +34,8 @@ export const TRIP_REQUESTS_QUERY_KEYS = {
     [...TRIP_REQUESTS_QUERY_KEYS.details(), id, token] as const,
   activeTrips: (token?: string | null) =>
     [...TRIP_REQUESTS_QUERY_KEYS.all, 'activeTrips', token] as const,
+  otp: (id: string, token?: string | null) =>
+    [...TRIP_REQUESTS_QUERY_KEYS.all, 'otp', id, token] as const,
 };
 
 /**
@@ -99,6 +103,27 @@ export function useTripRequestDetails(
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+  });
+}
+
+/**
+ * Hook to fetch (or generate on demand) the closure OTP for an active/assigned order.
+ * GET /api/v1/company/trip-requests/:id/otp
+ */
+export function useOrderDeliveryOtp(
+  id: string | null | undefined,
+  enabled = false
+) {
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const isValidId = Boolean(id && typeof id === 'string' && id.trim().length > 0);
+
+  return useQuery<OrderDeliveryOtpData>({
+    queryKey: TRIP_REQUESTS_QUERY_KEYS.otp(id || '', accessToken),
+    queryFn: () => getOrderDeliveryOtpApi(id!.trim(), accessToken || undefined),
+    enabled: Boolean(accessToken && isValidId && enabled),
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 }
 

@@ -36,6 +36,7 @@ export const API_ENDPOINTS = {
     BASE: `${API_BASE_URL}/api/v1/company/trip-requests`,
     ACTIVE_TRIPS: `${API_BASE_URL}/api/v1/company/trip-requests/active-trips`,
     BY_ID: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/${id}`,
+    OTP: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/${id}/otp`,
     DRAFTS: `${API_BASE_URL}/api/v1/company/trip-requests/drafts`,
     DRAFT_BY_ID: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/drafts/${id}`,
     SUBMIT_DRAFT: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/drafts/${id}/submit`,

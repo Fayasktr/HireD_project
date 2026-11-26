@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   X,
   Phone,
@@ -14,9 +14,14 @@ import {
   ExternalLink,
   XCircle,
   Pencil,
+  KeyRound,
+  Copy,
+  Check,
 } from 'lucide-react';
 import type { TransportationRequestItem } from './myRequestsTypes';
-import { useTripRequestDetails } from '../../hooks/useTripRequests';
+import { useTripRequestDetails, useOrderDeliveryOtp } from '../../hooks/useTripRequests';
+import { getClosureOtpLabel } from '../../services/tripRequestService';
+import { toast } from '../../store/useToastStore';
 import { mapApiToRequestItem, STATUS_DOT_CLASS } from './myRequestsData';
 import { canEditRequest, canCancelRequest } from './requestPolicies';
 import './myRequests.css';
@@ -52,6 +57,18 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
     }
     return initialRequest || null;
   }, [data, initialRequest]);
+
+  const [otpCopied, setOtpCopied] = useState(false);
+  const isOtpStatusEligible = Boolean(
+    request &&
+      ['ACCEPTED', 'DRIVER_ASSIGNED', 'ONGOING', 'IN_PROGRESS'].includes(request.status)
+  );
+  const isOtpExplicitlyDisabled =
+    request?.categoryMeta?.otpRequired === false ||
+    request?.rawApiData?.otpRequired === false;
+  const shouldFetchOtp = isOtpStatusEligible && !isOtpExplicitlyDisabled;
+
+  const { data: otpData } = useOrderDeliveryOtp(request?.id, shouldFetchOtp);
 
   if (!targetId && !request) return null;
 
@@ -146,6 +163,17 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
   };
 
   const canEditOrCancel = canEditRequest(request) || canCancelRequest(request);
+
+  const handleCopyClosureOtp = async (code: string) => {
+    try {
+      await navigator.clipboard?.writeText(code);
+      setOtpCopied(true);
+      toast.success('Closure OTP copied');
+      setTimeout(() => setOtpCopied(false), 2000);
+    } catch {
+      toast.error('Unable to copy OTP');
+    }
+  };
 
   return (
     <>
@@ -328,6 +356,39 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Closure OTP Section (hidden when otpRequired === false) */}
+          {shouldFetchOtp && otpData && otpData.otpRequired !== false && otpData.deliveryOtp && (
+            <div className="drawer-section-card bg-[#FBF8FD] border-[#E9D5F5]">
+              <div className="drawer-section-title">
+                <KeyRound size={15} className="text-[#6F2794]" />
+                <span>
+                  {getClosureOtpLabel(
+                    otpData.category || request.categoryMeta?.category,
+                    otpData.otpChannel
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="px-3.5 py-2 rounded-lg bg-white border border-[#D8B4FE] font-mono text-lg font-bold tracking-[0.25em] text-[#6F2794]">
+                  {otpData.deliveryOtp}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyClosureOtp(otpData.deliveryOtp!)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#6F2794] hover:bg-[#5A1F7A] text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  {otpCopied ? <Check size={13} /> : <Copy size={13} />}
+                  <span>{otpCopied ? 'Copied' : 'Copy OTP'}</span>
+                </button>
+              </div>
+              {otpData.instructions && (
+                <p className="mt-2.5 text-[11px] text-slate-600 leading-relaxed">
+                  {otpData.instructions}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* 3. Driver & Vehicle Section */}
           <div className="drawer-section-card">

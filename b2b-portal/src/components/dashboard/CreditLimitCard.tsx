@@ -49,16 +49,20 @@ export const CreditLimitCard: React.FC<CreditLimitCardProps> = ({ compact = fals
   const hasConfiguredLimit = credit.creditLimit > 0;
   const totalExposure = Math.max(credit.usedCredit + credit.reservedCredit, 0);
   const rawPct = hasConfiguredLimit ? (totalExposure / credit.creditLimit) * 100 : 0;
-  const utilizationPct = Math.min(Math.max(Math.round(rawPct), 0), 100);
+  // Floor to 1 decimal place so e.g. 99.99% never displays as "100% Utilized" while credit remains
+  const utilizationPct = Math.min(Math.max(Math.floor(rawPct * 10) / 10, 0), 100);
+  const utilizationLabel = Number.isInteger(utilizationPct)
+    ? String(utilizationPct)
+    : utilizationPct.toFixed(1);
 
   const isExceeded = hasConfiguredLimit && (credit.isCreditExceeded || credit.availableCredit <= 0);
-  const isHighUsage = hasConfiguredLimit && !isExceeded && rawPct >= 85;
+  const isHighUsage = hasConfiguredLimit && !isExceeded && rawPct >= 75;
 
   const barColorClass = isExceeded
     ? 'bg-rose-500'
     : isHighUsage
       ? 'bg-amber-500'
-      : 'bg-[#6F2794]';
+      : 'bg-emerald-500';
 
   return (
     <section
@@ -96,12 +100,12 @@ export const CreditLimitCard: React.FC<CreditLimitCardProps> = ({ compact = fals
             ) : isHighUsage ? (
               <>
                 <AlertTriangle size={12} />
-                {utilizationPct}% Utilized
+                {utilizationLabel}% Utilized
               </>
             ) : (
               <>
                 <ShieldCheck size={12} />
-                {utilizationPct}% Utilized
+                {utilizationLabel}% Utilized
               </>
             )}
           </span>

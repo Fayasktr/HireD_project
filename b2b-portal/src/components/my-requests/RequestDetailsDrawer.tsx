@@ -193,6 +193,21 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
 
         {/* Scrollable Content Body */}
         <div className="drawer-body-scrollable">
+          {request.status === 'HELD_FOR_CREDIT_APPROVAL' && (
+            <div
+              role="alert"
+              className="mb-4 flex items-start gap-2.5 rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900"
+            >
+              <AlertCircle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold text-amber-950">Order Held for Credit Approval</p>
+                <p className="mt-0.5 text-amber-800">
+                  {request.rawApiData?.creditHeldReason ||
+                    'This order exceeded your available revolving credit and is awaiting HireD Operations / Admin approval.'}
+                </p>
+              </div>
+            </div>
+          )}
           {/* 1. Request Information Section */}
           <div className="drawer-section-card">
             <div className="drawer-section-title">

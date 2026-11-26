@@ -61,6 +61,8 @@ export interface TripRequestData {
   id: string;
   code: string;
   status: 'RECEIVED' | 'HELD_FOR_CREDIT_APPROVAL' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | string;
+  isCreditHeld?: boolean;
+  creditHeldReason?: string | null;
   source: string;
   companyId: string;
   companyName?: string | null;

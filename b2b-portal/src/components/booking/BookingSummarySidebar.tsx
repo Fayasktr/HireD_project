@@ -313,9 +313,9 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
           >
             <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
             <span>
-              Estimated fare exceeds your available credit (₹
-              {Math.max(fareEstimate.creditCheck.availableCredit, 0).toLocaleString('en-IN')}).
-              Submitting will place this order on <strong>Credit Hold</strong> for Admin approval.
+              This order exceeds your remaining available credit (₹
+              {Math.max(fareEstimate.creditCheck.availableCredit, 0).toLocaleString('en-IN')}). It will be
+              held for <strong>Operations Admin approval</strong> upon submission.
             </span>
           </div>
         )}

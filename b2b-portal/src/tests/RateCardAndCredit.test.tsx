@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { PriceChartTable } from '../components/rate-card/PriceChartTable';
 import { CreditLimitCard } from '../components/dashboard/CreditLimitCard';
 import { BookingSummarySidebar } from '../components/booking/BookingSummarySidebar';
+import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
 import { RateCardPage } from '../pages/RateCardPage';
 import { TripHistoryPage } from '../pages/TripHistoryPage';
 import { useAuthStore } from '../store/useAuthStore';
@@ -171,7 +172,7 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
     });
     expect(screen.getByText(/3 progressive tiers/i)).toBeInTheDocument();
     expect(screen.getByText(/final bill uses verified odometer km/i)).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(/Credit Hold/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Operations Admin approval/i);
     expect(screen.getByRole('button', { name: /Submit Driver Request/i })).not.toBeDisabled();
   });
 
@@ -217,5 +218,107 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
     await waitFor(() => {
       expect(screen.getByText('Rate Card Destination')).toBeInTheDocument();
     });
+  });
+
+  it('applies green (<75%), amber (75-99%), and red (>=100%) progress bar colors on CreditLimitCard', async () => {
+    const getCreditSpy = vi.spyOn(rateCardService, 'getCreditStatus');
+
+    // < 75% (50%) -> green
+    getCreditSpy.mockResolvedValueOnce({
+      companyId: 'comp-1',
+      creditLimit: 100000,
+      usedCredit: 40000,
+      reservedCredit: 10000,
+      availableCredit: 50000,
+      isCreditExceeded: false,
+    });
+    const { unmount } = renderWithProviders(<CreditLimitCard />);
+    const greenBar = await screen.findByRole('progressbar');
+    expect(greenBar.firstElementChild).toHaveClass('bg-emerald-500');
+    unmount();
+
+    // 75-99.9% (99.7% with ₹300 remaining) -> amber and must show 99.7% Utilized, not 100%
+    getCreditSpy.mockResolvedValueOnce({
+      companyId: 'comp-1',
+      creditLimit: 100000,
+      usedCredit: 53000,
+      reservedCredit: 46700,
+      availableCredit: 300,
+      isCreditExceeded: false,
+    });
+    const amberRender = renderWithProviders(<CreditLimitCard />);
+    const amberBar = await screen.findByRole('progressbar');
+    expect(amberBar.firstElementChild).toHaveClass('bg-amber-500');
+    expect(screen.getByText('99.7% Utilized')).toBeInTheDocument();
+    amberRender.unmount();
+
+    // >= 100% -> red
+    getCreditSpy.mockResolvedValueOnce({
+      companyId: 'comp-1',
+      creditLimit: 100000,
+      usedCredit: 90000,
+      reservedCredit: 15000,
+      availableCredit: -5000,
+      isCreditExceeded: true,
+    });
+    renderWithProviders(<CreditLimitCard />);
+    const redBar = await screen.findByRole('progressbar');
+    expect(redBar.firstElementChild).toHaveClass('bg-rose-500');
+  });
+
+  it('renders explanatory Credit Hold banner with creditHeldReason in RequestDetailsDrawer', () => {
+    renderWithProviders(
+      <RequestDetailsDrawer
+        request={{
+          id: 'req-hold-1',
+          refCode: 'ORD-HOLD-1',
+          tripType: 'DELIVERY',
+          tripTypeDisplay: 'Delivery',
+          scheduledDateLabel: '26 Nov 2026',
+          timingLabel: 'SCHEDULED PICKUP',
+          origin: { label: 'ORIGIN', address: 'Kochi Yard' },
+          destination: { label: 'DESTINATION', address: 'Ernakulam Hub' },
+          vehicle: { name: 'Tata Ace', tier: 'Mini' },
+          status: 'HELD_FOR_CREDIT_APPROVAL',
+          statusDisplay: 'Credit Hold',
+          statusColor: 'amber',
+          assignedDriver: undefined,
+          lifecycleTimeline: [],
+          requestedBy: 'Acme Ops',
+          createdOn: '26 Nov 2026',
+          businessPurpose: 'Client vehicle delivery',
+          journeyDetails: {
+            pickupFullAddress: 'Kochi Yard',
+            pickupTime: '10:00 AM',
+            dropFullAddress: 'Ernakulam Hub',
+            dropTime: '10:25 AM',
+            routeStats: '12 km',
+            etaBadge: '25 mins',
+          },
+          rawApiData: {
+            id: 'req-hold-1',
+            code: 'ORD-HOLD-1',
+            status: 'HELD_FOR_CREDIT_APPROVAL',
+            isCreditHeld: true,
+            creditHeldReason: 'Order exceeds available revolving credit limit',
+            source: 'B2B_PORTAL',
+            companyId: 'comp-1',
+            tripType: 'DELIVERY',
+            pickupAddress: 'Kochi Yard',
+            pickupLatitude: 9.9312,
+            pickupLongitude: 76.2673,
+            dropAddress: 'Ernakulam Hub',
+            dropLatitude: 9.9816,
+            dropLongitude: 76.2999,
+            vehicleType: 'Mini',
+          },
+        }}
+        onClose={vi.fn()}
+      />
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Order Held for Credit Approval');
+    expect(alert).toHaveTextContent('Order exceeds available revolving credit limit');
   });
 });

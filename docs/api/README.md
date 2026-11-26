@@ -295,8 +295,8 @@ Every endpoint in this API strictly enforces core logistics rules. Violations re
 * **Handshake Protocol:**
   1. The OTP is accessible ONLY to the B2B corporate client who placed the booking.
   2. The corporate client shares the OTP with the destination warehouse receiving dock supervisor (e.g. Storekeeper Ramesh).
-  3. The driver arrives at the receiving dock, takes an arrival selfie, and asks Ramesh for the OTP.
-  4. The driver submits the OTP via `POST /api/v1/driver/trips/:tripId/close`.
+  3. The driver arrives at the receiving dock, uploads and verifies an arrival selfie via `POST /api/v1/driver/trips/:tripId/close-selfie/verify` (or `end-selfie/verify`), and asks Ramesh for the OTP.
+  4. The driver submits the OTP via `POST /api/v1/driver/trips/:tripId/close` (rejected with `400` if the arrival selfie has not been verified).
   5. The backend validates the hash. Only upon a valid match does the trip transition to `COMPLETED`, the parent order transition to `DELIVERED`, and the driver's wallet receive an immediate credit.
   6. Maximum 3 incorrect attempts before the order enters emergency lockout, requiring dispatcher intervention via `POST /api/v1/admin/orders/:id/otp/override-lockout`.
 
@@ -632,12 +632,12 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 | :---: | :--- | :--- | :--- |
 | `GET` | `/api/v1/driver/trips` | DriverBearerAuth | **Get Active Assigned & Ongoing Trips**<br>Returns active trips assigned to the driver. |
 | `POST` | `/api/v1/driver/trips/{tripId}/start-selfie/upload-url` | DriverBearerAuth | **Request Start-Selfie Upload URL**<br>Generates S3 presigned PUT URL for pre-trip departure selfie. |
-| `POST` | `/api/v1/driver/trips/{tripId}/start` | DriverBearerAuth | **Slide-to-Start Trip Handshake**<br>Transitions trip to ONGOING and parent order to In Transit. |
+| `POST` | `/api/v1/driver/trips/{tripId}/start` | DriverBearerAuth | **Slide-to-Start Trip Handshake**<br>Requires verified start selfie (`selfiePath`), transitions trip to ONGOING, and transitions parent order to In Transit. |
 | `POST` | `/api/v1/driver/trips/{tripId}/close-selfie/upload-url` | DriverBearerAuth | **Request Close-Selfie Upload URL**<br>Generates S3 presigned PUT URL for arrival selfie. |
 | `POST` | `/api/v1/driver/trips/{tripId}/close-selfie/verify` | DriverBearerAuth | **Verify & Bind Close Selfie**<br>Verifies arrival selfie in S3 and binds to trip execution record. |
 | `POST` | `/api/v1/driver/trips/{tripId}/end-selfie/upload-url` | DriverBearerAuth | **Request End-Selfie Upload URL (Alias)**<br>Alias route for requesting arrival selfie upload URL. |
 | `POST` | `/api/v1/driver/trips/{tripId}/end-selfie/verify` | DriverBearerAuth | **Verify End-Selfie Handshake (Alias)**<br>Alias route for verifying arrival selfie. |
-| `POST` | `/api/v1/driver/trips/{tripId}/close` | DriverBearerAuth | **Submit Delivery OTP & Close Trip**<br>Validates OTP handshake, closes trip, completes parent order, and credits wallet. |
+| `POST` | `/api/v1/driver/trips/{tripId}/close` | DriverBearerAuth | **Submit Delivery OTP & Close Trip**<br>Requires verified arrival/end selfie, validates OTP handshake, closes trip, completes parent order, and credits wallet. |
 | `POST` | `/api/v1/driver/trips/{tripId}/expenses/receipt/upload-url` | DriverBearerAuth | **Request Expense Receipt Upload URL**<br>Generates S3 presigned PUT URL for expense receipt image. |
 | `POST` | `/api/v1/driver/trips/{tripId}/expenses` | DriverBearerAuth | **Log In-Transit Trip Expense**<br>Submits toll, parking, or fuel expense with receipt image path. |
 | `POST` | `/api/v1/driver/trips/{tripId}/concerns` | DriverBearerAuth | **Raise Pre-Trip Concern or Emergency**<br>Alerts operations desk of highway delays, accidents, or breakdowns. |

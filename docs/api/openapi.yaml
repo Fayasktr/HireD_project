@@ -9472,7 +9472,7 @@ paths:
   /api/v1/driver/trips/{tripId}/start:
     post:
       summary: Slide-to-Start Trip Handshake
-      description: Transitions trip to ONGOING and parent order to In Transit.
+      description: Requires a verified pre-trip start selfie (selfiePath), transitions trip to ONGOING, and transitions parent order to In Transit.
       tags:
       - Driver Mobile - Trips & Execution
       responses:
@@ -9792,8 +9792,7 @@ paths:
   /api/v1/driver/trips/{tripId}/close:
     post:
       summary: Submit Delivery OTP & Close Trip
-      description: Validates OTP handshake, closes trip, completes parent order, and
-        credits wallet.
+      description: Requires a verified arrival/end selfie (via close-selfie/verify or end-selfie/verify), validates OTP handshake, closes trip, completes parent order, and credits wallet.
       tags:
       - Driver Mobile - Trips & Execution
       responses:
@@ -12061,11 +12060,13 @@ components:
     StartTripRequest:
       type: object
       properties:
-        startSelfieKey:
+        selfiePath:
           type: string
-          example: trips/selfies/start_123.jpg
+          minLength: 1
+          maxLength: 512
+          example: trip-start-selfies/driver-uuid/trip-uuid/upload-uuid
       required:
-      - startSelfieKey
+      - selfiePath
     VerifyCloseSelfieRequest:
       type: object
       properties:

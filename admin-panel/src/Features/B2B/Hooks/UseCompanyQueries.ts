@@ -7,6 +7,8 @@ import type {
   UpdateCompanyStatusPayload,
   ScheduleCommissionPayload,
   UpsertClientPriceChartPayload,
+  CreditAdjustmentPayload,
+  CreditHistoryParams,
 } from '@/Features/B2B/Types'
 
 export const COMPANY_QUERY_KEYS = {
@@ -20,6 +22,10 @@ export const COMPANY_QUERY_KEYS = {
     [...COMPANY_QUERY_KEYS.all, 'client-price-chart', companyId || 'global'] as const,
   creditStatus: (companyId: string) =>
     [...COMPANY_QUERY_KEYS.all, 'credit-status', companyId] as const,
+  creditHistory: (companyId: string, params?: CreditHistoryParams) =>
+    [...COMPANY_QUERY_KEYS.all, 'credit-history', companyId, params] as const,
+  creditHistoryRoot: (companyId: string) =>
+    [...COMPANY_QUERY_KEYS.all, 'credit-history', companyId] as const,
 }
 
 export function useCompanies(params?: CompanyListParams, options?: { enabled?: boolean }) {
@@ -135,8 +141,37 @@ export function useUpdateCompanyCreditLimit(companyId: string) {
       companyApi.updateCompanyCreditLimit(companyId, creditLimit),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.creditStatus(companyId) })
+      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.creditHistoryRoot(companyId) })
       queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.detail(companyId) })
       queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.overviewDetails(companyId) })
+      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.lists() })
+    },
+  })
+}
+
+export function useCompanyCreditHistory(
+  companyId: string | null,
+  params?: CreditHistoryParams,
+  options?: { enabled?: boolean }
+) {
+  return useQuery({
+    queryKey: COMPANY_QUERY_KEYS.creditHistory(companyId || '', params),
+    queryFn: () => (companyId ? companyApi.getCompanyCreditHistory(companyId, params) : null),
+    enabled: Boolean(companyId) && (options?.enabled ?? true),
+  })
+}
+
+export function useApplyCreditAdjustment(companyId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: CreditAdjustmentPayload) =>
+      companyApi.applyCreditAdjustment(companyId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.creditStatus(companyId) })
+      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.creditHistoryRoot(companyId) })
+      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.detail(companyId) })
+      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.overviewDetails(companyId) })
+      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.lists() })
     },
   })
 }

@@ -45,7 +45,6 @@ export const SEPTEMBER_STATEMENT: InvoiceStatement = {
   status: 'PENDING_SETTLEMENT',
   reconciledTripsCount: SEPTEMBER_COMPLETED_TRIPS.length,
   dueDateLabel: 'No pending dues',
-  gstin: '29AABCU9603R1ZM',
   generatedDateLabel: 'Generated: Oct 1, 2026, 09:30 IST',
   tierBadge: 'B2B Corporate Tier 1',
   dualAdminAudit: {

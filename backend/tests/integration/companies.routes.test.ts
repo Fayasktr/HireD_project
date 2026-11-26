@@ -207,6 +207,7 @@ describe('Companies API Routes Integration Tests', () => {
 
     const companyId = createRes.body.data.company.id;
     expect(createRes.body.data.company.isActive).toBe(false);
+    expect(createRes.body.data.company.isSuspended).toBe(false);
 
     // 2. Activate company
     const activateRes = await request(app)
@@ -220,6 +221,7 @@ describe('Companies API Routes Integration Tests', () => {
     expect(activateRes.body.success).toBe(true);
     expect(activateRes.body.data.company.id).toBe(companyId);
     expect(activateRes.body.data.company.isActive).toBe(true);
+    expect(activateRes.body.data.company.isSuspended).toBe(false);
 
     // 3. Deactivate company
     const deactivateRes = await request(app)
@@ -231,6 +233,7 @@ describe('Companies API Routes Integration Tests', () => {
       .expect(200);
 
     expect(deactivateRes.body.data.company.isActive).toBe(false);
+    expect(deactivateRes.body.data.company.isSuspended).toBe(true);
   });
 
   it('PATCH /api/v1/staff/companies/:id/status - rejects request missing isActive or extra fields', async () => {
@@ -501,5 +504,230 @@ describe('Companies API Routes Integration Tests', () => {
 
     expect(invalidActiveRes.body.success).toBe(false);
     expect(invalidActiveRes.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  describe('credit routes', () => {
+    const creditPayload = {
+      ...validPayload,
+      companyName: 'Credit Route Logistics',
+      contactEmail: `credit.route.${Date.now()}@hiredlogistics.com`,
+      contactPhone: '+919447999001',
+    };
+
+    it('creates company with credit limit and exposes it via GET /:id/credit', async () => {
+      const created = await request(app)
+        .post('/api/v1/staff/companies')
+        .send({ ...creditPayload, creditLimit: 150000 })
+        .expect(201);
+      const id = created.body.data.company.id;
+      expect(created.body.data.company.credit.creditLimit).toBe(150000);
+
+      const res = await request(app).get(`/api/v1/staff/companies/${id}/credit`).expect(200);
+      expect(res.body.data.credit).toEqual({
+        creditLimit: 150000,
+        usedCredit: 0,
+        reservedCredit: 0,
+        availableCredit: 150000,
+        isCreditExceeded: false,
+      });
+    });
+
+    it('rejects negative credit limit on create with 400', async () => {
+      const res = await request(app)
+        .post('/api/v1/staff/companies')
+        .send({ ...creditPayload, contactEmail: `neg.${Date.now()}@test.com`, creditLimit: -10 })
+        .expect(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('POST adjustments records ledger and GET history returns it', async () => {
+      const created = await request(app)
+        .post('/api/v1/staff/companies')
+        .send({
+          ...creditPayload,
+          companyName: 'Adjust Logistics',
+          contactEmail: `adjust.${Date.now()}@test.com`,
+          contactPhone: '+919447999002',
+          creditLimit: 5000,
+        })
+        .expect(201);
+      const id = created.body.data.company.id;
+
+      const adj = await request(app)
+        .post(`/api/v1/staff/companies/${id}/credit/adjustments`)
+        .send({ type: 'CREDIT_NOTE', amount: 100, reason: 'Disputed trip', referenceId: 'CN-1' })
+        .expect(201);
+      expect(adj.body.data.credit.usedCredit).toBe(0);
+
+      const history = await request(app).get(`/api/v1/staff/companies/${id}/credit/history`).expect(200);
+      expect(history.body.data.pagination.total).toBe(2);
+      expect(history.body.data.items[0]).toMatchObject({ type: 'CREDIT_NOTE', amount: 100, referenceId: 'CN-1' });
+      expect(history.body.data.items[1]).toMatchObject({ type: 'INITIAL_LIMIT', amount: 5000 });
+
+      const filtered = await request(app)
+        .get(`/api/v1/staff/companies/${id}/credit/history?type=INITIAL_LIMIT`)
+        .expect(200);
+      expect(filtered.body.data.items).toHaveLength(1);
+    });
+
+    it('rejects invalid adjustment bodies with 400', async () => {
+      const id = '00000000-0000-4000-8000-000000000001';
+      const bad = [
+        { type: 'REFUND', amount: 0, reason: 'zero amount' },
+        { type: 'BOGUS', amount: 10, reason: 'bad type' },
+        { type: 'REFUND', amount: 10, reason: 'ok reason', usedCredit: 0 },
+      ];
+      for (const body of bad) {
+        const res = await request(app).post(`/api/v1/staff/companies/${id}/credit/adjustments`).send(body).expect(400);
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      }
+    });
+
+    it('returns 404 for credit endpoints on unknown company', async () => {
+      const id = '00000000-0000-4000-8000-000000000002';
+      await request(app).get(`/api/v1/staff/companies/${id}/credit`).expect(404);
+      await request(app).get(`/api/v1/staff/companies/${id}/credit/history`).expect(404);
+      await request(app)
+        .post(`/api/v1/staff/companies/${id}/credit/adjustments`)
+        .send({ type: 'REFUND', amount: 10, reason: 'ghost company' })
+        .expect(404);
+    });
+
+    it('requires staff authentication on credit routes', async () => {
+      const protectedApp = createApp({
+        customAdminCompanyModule: createAdminCompanyManagementModule(new InMemoryCompaniesRepository()),
+      });
+      const id = '00000000-0000-4000-8000-000000000003';
+      await request(protectedApp).get(`/api/v1/staff/companies/${id}/credit`).expect(401);
+      await request(protectedApp).get(`/api/v1/staff/companies/${id}/credit/history`).expect(401);
+      await request(protectedApp)
+        .post(`/api/v1/staff/companies/${id}/credit/adjustments`)
+        .send({ type: 'REFUND', amount: 10, reason: 'no auth' })
+        .expect(401);
+    });
+  });
+
+  describe('region routes', () => {
+    const r1 = '11111111-1111-4111-8111-111111111111';
+    const r2 = '22222222-2222-4222-8222-222222222222';
+
+    it('creates company with regionIds, updates regions, and filters by regionId', async () => {
+      const created = await request(app)
+        .post('/api/v1/staff/companies')
+        .send({
+          ...validPayload,
+          companyName: 'Region Route Logistics',
+          contactEmail: `region.route.${Date.now()}@hiredlogistics.com`,
+          contactPhone: '+919447999010',
+          regionIds: [r1],
+        })
+        .expect(201);
+
+      const id = created.body.data.company.id;
+      expect(created.body.data.company.regionIds).toEqual([r1]);
+      expect(created.body.data.company.regions).toEqual([{ id: r1, name: 'Kochi', code: 'COK' }]);
+
+      const updated = await request(app)
+        .patch(`/api/v1/staff/companies/${id}`)
+        .send({ regionIds: [r2] })
+        .expect(200);
+      expect(updated.body.data.company.regionIds).toEqual([r2]);
+
+      const listMatch = await request(app).get(`/api/v1/staff/companies?regionId=${r2}`).expect(200);
+      expect(listMatch.body.data.items.some((c: any) => c.id === id)).toBe(true);
+    });
+
+    it('creates company without split percents (Phase 2 defaults to 70/30)', async () => {
+      const { driverSplitPercent: _d, companySplitPercent: _c, ...withoutSplits } = validPayload;
+      const created = await request(app)
+        .post('/api/v1/staff/companies')
+        .send({
+          ...withoutSplits,
+          companyName: 'Phase2 Splitless Co',
+          contactEmail: `phase2.nosplit.${Date.now()}@hiredlogistics.com`,
+          contactPhone: '+919447999020',
+          creditLimit: 50000,
+          regionIds: [r1],
+        })
+        .expect(201);
+
+      expect(created.body.data.company.driverSplitPercent).toBe(70);
+      expect(created.body.data.company.companySplitPercent).toBe(30);
+      expect(created.body.data.company.credit.creditLimit).toBe(50000);
+      expect(created.body.data.company.regionIds).toEqual([r1]);
+    });
+
+    it('rejects invalid UUID or inactive/unknown regionIds with 400', async () => {
+      await request(app)
+        .post('/api/v1/staff/companies')
+        .send({
+          ...validPayload,
+          contactEmail: `bad.region.${Date.now()}@test.com`,
+          contactPhone: '+919447999011',
+          regionIds: ['not-a-uuid'],
+        })
+        .expect(400);
+
+      await request(app)
+        .post('/api/v1/staff/companies')
+        .send({
+          ...validPayload,
+          contactEmail: `unknown.region.${Date.now()}@test.com`,
+          contactPhone: '+919447999012',
+          regionIds: ['99999999-9999-4999-8999-999999999999'],
+        })
+        .expect(400);
+    });
+  });
+
+  describe('custom clientPriceChart on create', () => {
+    it('creates company with custom clientPriceChart and returns priceChart in response', async () => {
+      const { driverSplitPercent: _d, companySplitPercent: _c, ...withoutSplits } = validPayload;
+      const res = await request(app)
+        .post('/api/v1/staff/companies')
+        .send({
+          ...withoutSplits,
+          companyName: 'Custom Chart Logistics',
+          contactEmail: `chart.route.${Date.now()}@hiredlogistics.com`,
+          contactPhone: '+919447999030',
+          creditLimit: 75000,
+          clientPriceChart: {
+            name: 'Enterprise Chart',
+            bands: [
+              { minDistanceKm: 0, maxDistanceKm: 10, ratePerKm: 22, baseFare: 300 },
+              { minDistanceKm: 10, maxDistanceKm: null, ratePerKm: 16, baseFare: 450 },
+            ],
+          },
+        })
+        .expect(201);
+
+      expect(res.body.data.company.priceChart).toMatchObject({
+        name: 'Enterprise Chart',
+        bands: [
+          expect.objectContaining({ minDistanceKm: 0, maxDistanceKm: 10, ratePerKm: 22, baseFare: 300 }),
+          expect.objectContaining({ minDistanceKm: 10, maxDistanceKm: null, ratePerKm: 16, baseFare: 450 }),
+        ],
+      });
+    });
+
+    it('rejects overlapping clientPriceChart bands with 400', async () => {
+      const res = await request(app)
+        .post('/api/v1/staff/companies')
+        .send({
+          ...validPayload,
+          contactEmail: `bad.chart.${Date.now()}@test.com`,
+          contactPhone: '+919447999031',
+          clientPriceChart: {
+            name: 'Overlapping',
+            bands: [
+              { minDistanceKm: 0, maxDistanceKm: 15, ratePerKm: 20 },
+              { minDistanceKm: 10, maxDistanceKm: null, ratePerKm: 15 },
+            ],
+          },
+        })
+        .expect(400);
+
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
   });
 });

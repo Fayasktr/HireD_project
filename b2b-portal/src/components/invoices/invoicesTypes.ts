@@ -68,7 +68,6 @@ export interface InvoiceStatement {
   settledDateLabel?: string;
   paymentMethod?: string;
   utrNumber?: string;
-  gstin: string;                  // e.g. "29AABCU9603R1ZM"
   generatedDateLabel: string;     // e.g. "Generated: Oct 1, 2026, 09:30 IST"
   tierBadge?: string;             // e.g. "B2B Corporate Tier 1"
   dualAdminAudit: DualAdminAudit;

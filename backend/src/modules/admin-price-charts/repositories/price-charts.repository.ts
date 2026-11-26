@@ -1,5 +1,10 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import {
+  buildCompanyCreditSummary,
+  notifyCreditLimitReachedOrExceeded,
+  recordCompanyCreditLedger,
+} from '@shared/credit/revolving-credit.helper.js';
+import {
   PayoutCalculationResult,
   UpsertClientPriceChartDto,
   UpsertDriverPayoutChartDto,
@@ -102,19 +107,35 @@ export class PrismaPriceChartsRepository {
   }
 
   async upsertCompanyCreditLimit(companyId: string, creditLimit: number, adminId?: string) {
-    return this.prisma.companyCreditLimit.upsert({
-      where: { companyId },
-      update: {
-        creditLimit: new Prisma.Decimal(creditLimit),
-        updatedById: adminId,
-      },
-      create: {
+    const limit = new Prisma.Decimal(creditLimit);
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.companyCreditLimit.findUnique({ where: { companyId } });
+      const saved = await tx.companyCreditLimit.upsert({
+        where: { companyId },
+        update: { creditLimit: limit, updatedById: adminId },
+        create: {
+          companyId,
+          creditLimit: limit,
+          usedCredit: new Prisma.Decimal(0),
+          reservedCredit: new Prisma.Decimal(0),
+          updatedById: adminId,
+        },
+      });
+
+      const before = existing
+        ? { creditLimit: existing.creditLimit, usedCredit: existing.usedCredit, reservedCredit: existing.reservedCredit }
+        : { creditLimit: new Prisma.Decimal(0), usedCredit: new Prisma.Decimal(0), reservedCredit: new Prisma.Decimal(0) };
+      await recordCompanyCreditLedger(tx, {
         companyId,
-        creditLimit: new Prisma.Decimal(creditLimit),
-        usedCredit: new Prisma.Decimal(0),
-        reservedCredit: new Prisma.Decimal(0),
-        updatedById: adminId,
-      },
+        type: 'LIMIT_UPDATED',
+        amount: limit,
+        before,
+        after: { creditLimit: limit, usedCredit: saved.usedCredit, reservedCredit: saved.reservedCredit },
+        reason: 'Credit limit updated',
+        actorAdminId: adminId,
+      });
+      await notifyCreditLimitReachedOrExceeded(tx, companyId, buildCompanyCreditSummary(saved));
+      return saved;
     });
   }
 

@@ -98,7 +98,7 @@ export const InvoicesPage: React.FC = () => {
               Billing &amp; Settlement Support
             </h3>
             <p className="text-sm text-slate-600 mb-4">
-              For billing inquiries, GST credit notes, TDS certificates, and payment remittance support:
+              For billing inquiries, credit notes, TDS certificates, and payment remittance support:
             </p>
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-700 space-y-1 mb-5">
               <div><strong>Finance Desk:</strong> billing-finance@hiredmobility.com</div>

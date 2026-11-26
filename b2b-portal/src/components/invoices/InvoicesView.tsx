@@ -75,9 +75,8 @@ export const InvoicesView: React.FC = () => {
         const q = searchQuery.toLowerCase();
         const matchesCode = stm.statementCode.toLowerCase().includes(q);
         const matchesBatch = stm.batchName.toLowerCase().includes(q);
-        const matchesGstin = stm.gstin.toLowerCase().includes(q);
         const matchesTotal = stm.netTotalFormatted.toLowerCase().includes(q);
-        if (!matchesCode && !matchesBatch && !matchesGstin && !matchesTotal) {
+        if (!matchesCode && !matchesBatch && !matchesTotal) {
           return false;
         }
       }

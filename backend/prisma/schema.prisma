@@ -349,6 +349,7 @@ model Admin {
   requestedApprovals            ApprovalRequest[]          @relation("ApprovalRequester")
   reviewedApprovals             ApprovalRequest[]          @relation("ApprovalReviewer")
   updatedCreditLimits           CompanyCreditLimit[]       @relation("CreditLimitUpdater")
+  creditLedgerEntries           CompanyCreditLedger[]      @relation("CreditLedgerActor")
   createdTrips                  Trip[]                     @relation("TripCreator")
   approvedBackdatedTrips        Trip[]                     @relation("BackdatedTripApprover")
   rejectedBackdatedTrips        Trip[]                     @relation("BackdatedTripRejecter")
@@ -968,6 +969,7 @@ model Company {
   driverSplitPercent  Decimal   @map("driver_split_percent") @db.Decimal(5, 2)
   companySplitPercent Decimal   @map("company_split_percent") @db.Decimal(5, 2)
   isActive            Boolean   @default(false) @map("is_active")
+  isSuspended         Boolean   @default(false) @map("is_suspended")
   mustChangePassword  Boolean   @default(true) @map("must_change_password")
   currentChallenge    String?   @map("current_challenge") @db.VarChar(512)
   challengeExpiresAt  DateTime? @map("challenge_expires_at") @db.Timestamptz(6)
@@ -985,12 +987,14 @@ model Company {
   notifications Notification[]
   regions       CompanyRegion[]
   creditLimit   CompanyCreditLimit?
+  creditLedger  CompanyCreditLedger[]
   priceCharts   ClientPriceChart[]
 
   ledgerTransactions FinancialTransaction[] @relation("CompanyLedger")
 
   @@index([companyName])
   @@index([isActive])
+  @@index([isSuspended])
   @@index([mustChangePassword])
   @@map("companies")
 }
@@ -1511,6 +1515,42 @@ model CompanyCreditLimit {
   updatedBy Admin?  @relation("CreditLimitUpdater", fields: [updatedById], references: [userId], onDelete: SetNull)
 
   @@map("company_credit_limits")
+}
+
+enum CompanyCreditLedgerType {
+  INITIAL_LIMIT
+  LIMIT_UPDATED
+  ORDER_RESERVED
+  RESERVATION_RELEASED
+  TRIP_BILLED
+  PAYMENT_RECEIVED
+  PARTIAL_PAYMENT
+  CREDIT_NOTE
+  REFUND
+}
+
+model CompanyCreditLedger {
+  id               String                  @id @default(uuid()) @db.Uuid
+  companyId        String                  @map("company_id") @db.Uuid
+  type             CompanyCreditLedgerType
+  amount           Decimal                 @db.Decimal(12, 2)
+  previousLimit    Decimal                 @map("previous_limit") @db.Decimal(12, 2)
+  newLimit         Decimal                 @map("new_limit") @db.Decimal(12, 2)
+  previousUsed     Decimal                 @map("previous_used") @db.Decimal(12, 2)
+  newUsed          Decimal                 @map("new_used") @db.Decimal(12, 2)
+  previousReserved Decimal                 @map("previous_reserved") @db.Decimal(12, 2)
+  newReserved      Decimal                 @map("new_reserved") @db.Decimal(12, 2)
+  referenceId      String?                 @map("reference_id") @db.VarChar(100)
+  reason           String?                 @db.VarChar(500)
+  createdById      String?                 @map("created_by_id") @db.Uuid
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy Admin?  @relation("CreditLedgerActor", fields: [createdById], references: [userId], onDelete: SetNull)
+
+  @@index([companyId, createdAt])
+  @@index([companyId, type])
+  @@map("company_credit_ledger")
 }
 
 // ------------------------------------------------------------------------------

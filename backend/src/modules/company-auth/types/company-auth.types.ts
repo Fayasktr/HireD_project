@@ -25,6 +25,7 @@ export interface CompanyPublicDto {
   driverSplitPercent: number;
   companySplitPercent: number;
   isActive: boolean;
+  isSuspended: boolean;
   mustChangePassword: boolean;
   hasPasskeys?: boolean;
   createdAt: string;

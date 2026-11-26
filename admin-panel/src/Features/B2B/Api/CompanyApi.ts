@@ -14,6 +14,9 @@ import type {
   UpsertClientPriceChartPayload,
   CompanyCreditStatus,
   PriceChartMutationResponse,
+  CreditAdjustmentPayload,
+  CreditHistoryParams,
+  CreditHistoryResponse,
 } from '@/Features/B2B/Types'
 
 /**
@@ -33,7 +36,37 @@ function normalizeCompany(raw: any): Company {
   const address = raw.address || raw.billingAddress || ''
   const driverSplit = Number(raw.driverSplitPercent ?? raw.driverSharePct ?? raw.activeCommissionConfig?.driverSharePct ?? 0)
   const companySplit = Number(raw.companySplitPercent ?? raw.hiredSharePct ?? raw.activeCommissionConfig?.hiredSharePct ?? 0)
-  const isActive = raw.isActive ?? (raw.status ? raw.status === 'ACTIVE' : true)
+  const isSuspended = Boolean(raw.isSuspended ?? (raw.status === 'SUSPENDED'))
+  const isActive =
+    raw.isActive !== undefined ? Boolean(raw.isActive) : raw.status ? raw.status === 'ACTIVE' : !isSuspended
+  const status: Company['status'] = raw.status
+    ? raw.status
+    : isSuspended
+      ? 'SUSPENDED'
+      : isActive
+        ? 'ACTIVE'
+        : 'PENDING'
+
+  const regions = Array.isArray(raw.regions)
+    ? raw.regions.map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        name: String(r.name || ''),
+        code: String(r.code || ''),
+      }))
+    : undefined
+  const regionIds = Array.isArray(raw.regionIds)
+    ? raw.regionIds.map(String)
+    : regions?.map((r: { id: string }) => r.id)
+  const credit = raw.credit
+    ? {
+        companyId: String(raw.id),
+        creditLimit: Number(raw.credit.creditLimit ?? 0),
+        usedCredit: Number(raw.credit.usedCredit ?? 0),
+        reservedCredit: Number(raw.credit.reservedCredit ?? 0),
+        availableCredit: Number(raw.credit.availableCredit ?? 0),
+        isCreditExceeded: Boolean(raw.credit.isCreditExceeded),
+      }
+    : undefined
 
   // If already matches full frontend schema with spoc and activeCommissionConfig
   if (raw.spoc && raw.activeCommissionConfig) {
@@ -47,6 +80,12 @@ function normalizeCompany(raw: any): Company {
       driverSplitPercent: driverSplit,
       companySplitPercent: companySplit,
       isActive,
+      isSuspended,
+      mustChangePassword: raw.mustChangePassword,
+      status,
+      ...(regions ? { regions } : {}),
+      ...(regionIds ? { regionIds } : {}),
+      ...(credit ? { credit } : {}),
     } as Company
   }
 
@@ -61,9 +100,11 @@ function normalizeCompany(raw: any): Company {
     driverSplitPercent: driverSplit,
     companySplitPercent: companySplit,
     isActive,
+    isSuspended,
+    mustChangePassword: raw.mustChangePassword,
     gstin: raw.gstin || '',
     billingAddress: address,
-    status: raw.status || (isActive ? 'ACTIVE' : 'SUSPENDED'),
+    status,
     notes: raw.notes || undefined,
     createdAt: raw.createdAt ? new Date(raw.createdAt).toISOString() : new Date().toISOString(),
     updatedAt: raw.updatedAt ? new Date(raw.updatedAt).toISOString() : undefined,
@@ -87,6 +128,9 @@ function normalizeCompany(raw: any): Company {
     commissionHistory: raw.commissionHistory || [],
     totalOrdersCount: raw.totalOrdersCount ?? 0,
     activeTripsCount: raw.activeTripsCount ?? 0,
+    ...(regions ? { regions } : {}),
+    ...(regionIds ? { regionIds } : {}),
+    ...(credit ? { credit } : {}),
   }
 }
 
@@ -106,9 +150,18 @@ export const companyApi = {
         if (params?.page) queryParams.page = params.page
         if (params?.limit) queryParams.limit = params.limit
         if (params?.search) queryParams.search = params.search
+        if (params?.regionId) queryParams.regionId = params.regionId
         if (params?.status && params.status !== 'ALL') {
-          queryParams.isActive = params.status === 'ACTIVE'
           queryParams.status = params.status
+          if (params.status === 'SUSPENDED') {
+            queryParams.isSuspended = true
+          } else if (params.status === 'ACTIVE') {
+            queryParams.isActive = true
+            queryParams.isSuspended = false
+          } else if (params.status === 'PENDING') {
+            queryParams.isActive = false
+            queryParams.isSuspended = false
+          }
         }
 
         const res = await httpClient.get(COMPANY_ENDPOINTS.COMPANIES, { params: queryParams })
@@ -128,6 +181,7 @@ export const companyApi = {
           summary: data?.summary || {
           totalCompanies: data?.pagination?.total ?? items.length,
           activeCompanies: items.filter((c: Company) => c.status === 'ACTIVE').length,
+          pendingCompanies: items.filter((c: Company) => c.status === 'PENDING').length,
           suspendedCompanies: items.filter((c: Company) => c.status === 'SUSPENDED').length,
           avgDriverSplit:
             items.length > 0
@@ -188,7 +242,8 @@ export const companyApi = {
         notes: raw.notes ?? null,
         driverSplitPercent: driverPct,
         companySplitPercent: companyPct,
-        isActive: Boolean(raw.isActive ?? (raw.status !== 'SUSPENDED')),
+        isActive: Boolean(raw.isActive ?? (raw.status === 'ACTIVE')),
+        isSuspended: Boolean(raw.isSuspended ?? (raw.status === 'SUSPENDED')),
         createdAt: String(raw.createdAt || new Date().toISOString()),
         updatedAt: raw.updatedAt ? String(raw.updatedAt) : undefined,
         billingAddress: String(raw.billingAddress || raw.address || ''),
@@ -227,17 +282,35 @@ export const companyApi = {
         contactEmail: string
         contactPhone: string
         address: string
-        driverSplitPercent: number
-        companySplitPercent: number
+        driverSplitPercent?: number
+        companySplitPercent?: number
         notes?: string
+        creditLimit?: number
+        regionIds?: string[]
+        clientPriceChart?: CreateCompanyPayload['clientPriceChart']
       } = {
         companyName: payload.name,
         contactPerson: payload.spocName,
         contactEmail: payload.spocEmail,
         contactPhone: payload.spocPhone,
         address: payload.billingAddress,
-        driverSplitPercent: Number(payload.driverSharePct),
-        companySplitPercent: Number(payload.hiredSharePct),
+      }
+
+      if (payload.driverSharePct !== undefined && payload.hiredSharePct !== undefined) {
+        backendPayload.driverSplitPercent = Number(payload.driverSharePct)
+        backendPayload.companySplitPercent = Number(payload.hiredSharePct)
+      }
+
+      if (payload.creditLimit !== undefined) {
+        backendPayload.creditLimit = Number(payload.creditLimit)
+      }
+
+      if (payload.regionIds && payload.regionIds.length > 0) {
+        backendPayload.regionIds = payload.regionIds
+      }
+
+      if (payload.clientPriceChart) {
+        backendPayload.clientPriceChart = payload.clientPriceChart
       }
 
       if (payload.notes && payload.notes.trim()) {
@@ -261,6 +334,7 @@ export const companyApi = {
         contactPhone?: string
         address?: string
         notes?: string | null
+        regionIds?: string[]
       } = {}
 
       const companyName = payload.name ?? (payload as unknown as Record<string, string | undefined>).companyName
@@ -287,6 +361,10 @@ export const companyApi = {
         backendPayload.notes = payload.notes && payload.notes.trim() ? payload.notes.trim() : null
       }
 
+      if (payload.regionIds !== undefined) {
+        backendPayload.regionIds = payload.regionIds
+      }
+
       const res = await httpClient.patch(COMPANY_ENDPOINTS.COMPANY(id), backendPayload)
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)
@@ -297,11 +375,19 @@ export const companyApi = {
 
   updateStatus: async (id: string, payload: UpdateCompanyStatusPayload): Promise<Company> => {
     try {
-      const backendPayload = {
-        isActive: payload.status === 'ACTIVE',
-        status: payload.status,
-        ...(payload.reason ? { reason: payload.reason } : {}),
-      }
+      const backendPayload =
+        payload.status === 'SUSPENDED'
+          ? {
+              isSuspended: true,
+              isActive: false,
+              status: payload.status,
+              ...(payload.reason ? { reason: payload.reason } : {}),
+            }
+          : {
+              isSuspended: false,
+              status: payload.status,
+              ...(payload.reason ? { reason: payload.reason } : {}),
+            }
       const res = await httpClient.patch(COMPANY_ENDPOINTS.STATUS(id), backendPayload)
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)
@@ -460,6 +546,78 @@ export const companyApi = {
         approvalRequestId: data.approvalRequestId ? String(data.approvalRequestId) : undefined,
         message: data.message || 'Company credit limit updated successfully.',
         record: data.record,
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  applyCreditAdjustment: async (
+    companyId: string,
+    payload: CreditAdjustmentPayload
+  ): Promise<{ companyId: string; credit: CompanyCreditStatus; message: string }> => {
+    try {
+      const res = await httpClient.post(
+        COMPANY_ENDPOINTS.COMPANY_CREDIT_ADJUSTMENTS(companyId),
+        payload
+      )
+      const data = res.data?.data || res.data || {}
+      const rawCredit = data.credit || {}
+      return {
+        companyId: String(data.companyId || companyId),
+        credit: {
+          companyId: String(data.companyId || companyId),
+          creditLimit: Number(rawCredit.creditLimit ?? 0),
+          usedCredit: Number(rawCredit.usedCredit ?? 0),
+          reservedCredit: Number(rawCredit.reservedCredit ?? 0),
+          availableCredit: Number(rawCredit.availableCredit ?? 0),
+          isCreditExceeded: Boolean(rawCredit.isCreditExceeded),
+        },
+        message: res.data?.message || data.message || 'Credit adjustment applied successfully.',
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  getCompanyCreditHistory: async (
+    companyId: string,
+    params?: CreditHistoryParams
+  ): Promise<CreditHistoryResponse> => {
+    try {
+      const queryParams: Record<string, unknown> = {}
+      if (params?.page) queryParams.page = params.page
+      if (params?.limit) queryParams.limit = params.limit
+      if (params?.type && params.type !== 'ALL') queryParams.type = params.type
+
+      const res = await httpClient.get(COMPANY_ENDPOINTS.COMPANY_CREDIT_HISTORY(companyId), {
+        params: queryParams,
+      })
+      const data = res.data?.data || res.data || {}
+      const rawItems = Array.isArray(data.items) ? data.items : []
+      return {
+        items: rawItems.map((item: Record<string, unknown>) => ({
+          id: String(item.id),
+          companyId: String(item.companyId || companyId),
+          type: String(item.type) as CreditHistoryResponse['items'][number]['type'],
+          amount: Number(item.amount ?? 0),
+          previousLimit: Number(item.previousLimit ?? 0),
+          newLimit: Number(item.newLimit ?? 0),
+          previousUsed: Number(item.previousUsed ?? 0),
+          newUsed: Number(item.newUsed ?? 0),
+          previousReserved: Number(item.previousReserved ?? 0),
+          newReserved: Number(item.newReserved ?? 0),
+          referenceId: item.referenceId ? String(item.referenceId) : null,
+          reason: item.reason ? String(item.reason) : null,
+          createdById: item.createdById ? String(item.createdById) : null,
+          createdAt: String(item.createdAt || new Date().toISOString()),
+        })),
+        pagination: data.pagination || {
+          page: params?.page || 1,
+          limit: params?.limit || 20,
+          total: rawItems.length,
+          totalPages: 1,
+        },
       }
     } catch (err) {
       throw toApiError(err)

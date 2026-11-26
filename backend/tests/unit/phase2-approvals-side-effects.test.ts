@@ -20,7 +20,19 @@ function createMockPrismaTx(record: any, overrides: Record<string, any> = {}) {
       }),
     },
     companyCreditLimit: {
-      upsert: vi.fn().mockResolvedValue({}),
+      findUnique: vi.fn().mockResolvedValue({
+        creditLimit: new Prisma.Decimal(100000),
+        usedCredit: new Prisma.Decimal(20000),
+        reservedCredit: new Prisma.Decimal(5000),
+      }),
+      upsert: vi.fn().mockResolvedValue({
+        creditLimit: new Prisma.Decimal(500000),
+        usedCredit: new Prisma.Decimal(20000),
+        reservedCredit: new Prisma.Decimal(5000),
+      }),
+    },
+    companyCreditLedger: {
+      create: vi.fn().mockResolvedValue({}),
     },
     clientPriceChart: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -125,6 +137,16 @@ describe('Phase 2 Workstream 1 & 7: Approval Side-Effects & Price Chart Versioni
         }),
       }),
     );
+    expect(tx.companyCreditLedger.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        companyId,
+        type: 'LIMIT_UPDATED',
+        previousLimit: new Prisma.Decimal(100000),
+        newLimit: new Prisma.Decimal(500000),
+        referenceId: record.id,
+        createdById: 'reviewer-admin-1',
+      }),
+    });
   });
 
   it('applies CLIENT_PRICE_CHART non-destructive versioning on approval', async () => {

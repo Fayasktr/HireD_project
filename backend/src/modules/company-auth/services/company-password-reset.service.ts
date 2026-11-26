@@ -49,7 +49,7 @@ export class CompanyPasswordResetService implements ICompanyPasswordResetService
   }
 
   private isEligibleForReset(company: CompanyEntity | null): boolean {
-    if (!company) return false;
+    if (!company || company.isSuspended) return false;
     const isPendingSetup = !company.isActive && company.mustChangePassword;
     return company.isActive || isPendingSetup;
   }

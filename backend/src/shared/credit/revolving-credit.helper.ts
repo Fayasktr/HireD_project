@@ -1,4 +1,5 @@
-import { Prisma, PrismaClient } from '@prisma/client';
+import { CompanyCreditLedgerType, Prisma, PrismaClient } from '@prisma/client';
+import { BadRequestError } from '@shared/errors/app.error.js';
 import { calculateClientFare } from '@shared/pricing/client-fare-calculator.js';
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
@@ -63,6 +64,168 @@ export async function checkCreditAvailability(
   return { exceedsCredit, creditLimit, usedCredit, reservedCredit, availableCredit };
 }
 
+export type CreditAdjustmentType = 'PARTIAL_PAYMENT' | 'CREDIT_NOTE' | 'REFUND';
+
+export interface CompanyCreditSummary {
+  creditLimit: number;
+  usedCredit: number;
+  reservedCredit: number;
+  availableCredit: number;
+  isCreditExceeded: boolean;
+}
+
+interface CreditSnapshot {
+  creditLimit: Prisma.Decimal;
+  usedCredit: Prisma.Decimal;
+  reservedCredit: Prisma.Decimal;
+}
+
+interface LedgerEntryInput {
+  companyId: string;
+  type: CompanyCreditLedgerType;
+  amount: Prisma.Decimal;
+  before: CreditSnapshot;
+  after: CreditSnapshot;
+  referenceId?: string | null;
+  reason?: string | null;
+  actorAdminId?: string | null;
+}
+
+export interface CreditAdjustmentInput {
+  companyId: string;
+  type: CreditAdjustmentType;
+  amount: number | string | Prisma.Decimal;
+  reason: string;
+  referenceId?: string | null;
+  actorAdminId?: string | null;
+}
+
+const ZERO = new Prisma.Decimal(0);
+
+function toSnapshot(
+  record: { creditLimit: Prisma.Decimal; usedCredit: Prisma.Decimal; reservedCredit: Prisma.Decimal } | null | undefined,
+): CreditSnapshot {
+  return {
+    creditLimit: record ? new Prisma.Decimal(record.creditLimit) : ZERO,
+    usedCredit: record ? new Prisma.Decimal(record.usedCredit) : ZERO,
+    reservedCredit: record ? new Prisma.Decimal(record.reservedCredit) : ZERO,
+  };
+}
+
+// build credit summary from a limit record
+export function buildCompanyCreditSummary(
+  record: { creditLimit: Prisma.Decimal | number; usedCredit: Prisma.Decimal | number; reservedCredit: Prisma.Decimal | number } | null | undefined,
+): CompanyCreditSummary {
+  const limit = new Prisma.Decimal(record?.creditLimit ?? 0);
+  const used = new Prisma.Decimal(record?.usedCredit ?? 0);
+  const reserved = new Prisma.Decimal(record?.reservedCredit ?? 0);
+  const available = limit.minus(used).minus(reserved);
+  return {
+    creditLimit: limit.toNumber(),
+    usedCredit: used.toNumber(),
+    reservedCredit: reserved.toNumber(),
+    availableCredit: Number(available.toFixed(2)),
+    isCreditExceeded: available.isNegative(),
+  };
+}
+
+// write an audit row for a credit change
+export async function recordCompanyCreditLedger(db: DbClient, entry: LedgerEntryInput) {
+  if (!(db as any).companyCreditLedger?.create) return null;
+  return db.companyCreditLedger.create({
+    data: {
+      companyId: entry.companyId,
+      type: entry.type,
+      amount: entry.amount,
+      previousLimit: entry.before.creditLimit,
+      newLimit: entry.after.creditLimit,
+      previousUsed: entry.before.usedCredit,
+      newUsed: entry.after.usedCredit,
+      previousReserved: entry.before.reservedCredit,
+      newReserved: entry.after.reservedCredit,
+      referenceId: entry.referenceId ?? null,
+      reason: entry.reason ?? null,
+      createdById: entry.actorAdminId ?? null,
+    },
+  });
+}
+
+// notify staff and the partner when the limit is reached or exceeded
+export async function notifyCreditLimitReachedOrExceeded(
+  db: DbClient,
+  companyId: string,
+  summary: CompanyCreditSummary,
+): Promise<void> {
+  if (summary.creditLimit <= 0 || summary.availableCredit > 0) return;
+  if (!(db as any).admin?.findMany || !(db as any).notification?.createMany) return;
+
+  const exceeded = summary.availableCredit < 0;
+  const type = exceeded ? 'CREDIT_LIMIT_EXCEEDED' : 'CREDIT_LIMIT_REACHED';
+  const title = exceeded ? 'Credit limit exceeded' : 'Credit limit reached';
+  const body = `Used ₹${summary.usedCredit.toFixed(2)} and reserved ₹${summary.reservedCredit.toFixed(2)} of ₹${summary.creditLimit.toFixed(2)} credit limit.`;
+  const data = { companyId, ...summary };
+
+  const staff = await db.admin.findMany({
+    where: {
+      role: { in: ['ADMIN', 'SUPER_ADMIN', 'ACCOUNTS'] },
+      user: { status: 'ACTIVE' },
+    },
+    select: { userId: true },
+  });
+
+  await db.notification.createMany({
+    data: [
+      ...staff.map((admin) => ({ userId: admin.userId, companyId, title, body, type, data })),
+      { userId: null, companyId, title, body, type, data },
+    ],
+  });
+}
+
+async function applyCreditChange(
+  tx: DbClient,
+  params: {
+    companyId: string;
+    type: CompanyCreditLedgerType;
+    amount: Prisma.Decimal;
+    next: (before: CreditSnapshot) => Pick<CreditSnapshot, 'usedCredit' | 'reservedCredit'>;
+    referenceId?: string | null;
+    reason?: string | null;
+    actorAdminId?: string | null;
+    notify?: boolean;
+  },
+): Promise<CompanyCreditSummary | null> {
+  const existing = await tx.companyCreditLimit.findUnique({ where: { companyId: params.companyId } });
+  if (!existing) return null;
+
+  const before = toSnapshot(existing);
+  const changed = params.next(before);
+  const after: CreditSnapshot = { creditLimit: before.creditLimit, ...changed };
+
+  await tx.companyCreditLimit.update({
+    where: { companyId: params.companyId },
+    data: { usedCredit: after.usedCredit, reservedCredit: after.reservedCredit },
+  });
+
+  await recordCompanyCreditLedger(tx, {
+    companyId: params.companyId,
+    type: params.type,
+    amount: params.amount,
+    before,
+    after,
+    referenceId: params.referenceId,
+    reason: params.reason,
+    actorAdminId: params.actorAdminId,
+  });
+
+  const summary = buildCompanyCreditSummary(after);
+  if (params.notify) await notifyCreditLimitReachedOrExceeded(tx, params.companyId, summary);
+  return summary;
+}
+
+function clampZero(value: Prisma.Decimal): Prisma.Decimal {
+  return value.isNegative() ? ZERO : value;
+}
+
 // increment reservedCredit when an order is accepted
 export async function reserveCompanyCredit(
   tx: DbClient,
@@ -72,12 +235,12 @@ export async function reserveCompanyCredit(
   const dec = new Prisma.Decimal(amount);
   if (dec.lte(0)) return;
 
-  const existing = await tx.companyCreditLimit.findUnique({ where: { companyId } });
-  if (!existing) return;
-
-  await tx.companyCreditLimit.update({
-    where: { companyId },
-    data: { reservedCredit: { increment: dec } },
+  await applyCreditChange(tx, {
+    companyId,
+    type: 'ORDER_RESERVED',
+    amount: dec,
+    next: (b) => ({ usedCredit: b.usedCredit, reservedCredit: b.reservedCredit.plus(dec) }),
+    notify: true,
   });
 }
 
@@ -90,15 +253,11 @@ export async function releaseReservedCredit(
   const dec = new Prisma.Decimal(amount);
   if (dec.lte(0)) return;
 
-  const existing = await tx.companyCreditLimit.findUnique({ where: { companyId } });
-  if (!existing) return;
-
-  const nextReserved = existing.reservedCredit.minus(dec);
-  await tx.companyCreditLimit.update({
-    where: { companyId },
-    data: {
-      reservedCredit: nextReserved.isNegative() ? new Prisma.Decimal(0) : nextReserved,
-    },
+  await applyCreditChange(tx, {
+    companyId,
+    type: 'RESERVATION_RELEASED',
+    amount: dec,
+    next: (b) => ({ usedCredit: b.usedCredit, reservedCredit: clampZero(b.reservedCredit.minus(dec)) }),
   });
 }
 
@@ -113,18 +272,15 @@ export async function convertReservedToUsedCredit(
   const finalDec = new Prisma.Decimal(finalAmount);
   if (reservedDec.lte(0) && finalDec.lte(0)) return;
 
-  const existing = await tx.companyCreditLimit.findUnique({ where: { companyId } });
-  if (!existing) return;
-
-  const nextReserved = existing.reservedCredit.minus(reservedDec.gt(0) ? reservedDec : 0);
-  const nextUsed = existing.usedCredit.plus(finalDec.gt(0) ? finalDec : 0);
-
-  await tx.companyCreditLimit.update({
-    where: { companyId },
-    data: {
-      reservedCredit: nextReserved.isNegative() ? new Prisma.Decimal(0) : nextReserved,
-      usedCredit: nextUsed,
-    },
+  await applyCreditChange(tx, {
+    companyId,
+    type: 'TRIP_BILLED',
+    amount: finalDec.gt(0) ? finalDec : ZERO,
+    next: (b) => ({
+      usedCredit: b.usedCredit.plus(finalDec.gt(0) ? finalDec : 0),
+      reservedCredit: clampZero(b.reservedCredit.minus(reservedDec.gt(0) ? reservedDec : 0)),
+    }),
+    notify: true,
   });
 }
 
@@ -137,16 +293,48 @@ export async function restoreUsedCreditOnPayment(
   const dec = new Prisma.Decimal(amountPaid);
   if (dec.lte(0)) return;
 
-  const existing = await tx.companyCreditLimit.findUnique({ where: { companyId } });
-  if (!existing) return;
-
-  const nextUsed = existing.usedCredit.minus(dec);
-  await tx.companyCreditLimit.update({
-    where: { companyId },
-    data: {
-      usedCredit: nextUsed.isNegative() ? new Prisma.Decimal(0) : nextUsed,
-    },
+  await applyCreditChange(tx, {
+    companyId,
+    type: 'PAYMENT_RECEIVED',
+    amount: dec,
+    next: (b) => ({ usedCredit: clampZero(b.usedCredit.minus(dec)), reservedCredit: b.reservedCredit }),
   });
+}
+
+// partial payment, credit note or refund restores used credit
+export async function applyCreditAdjustment(
+  tx: DbClient,
+  input: CreditAdjustmentInput,
+): Promise<CompanyCreditSummary> {
+  const dec = new Prisma.Decimal(input.amount);
+  if (dec.lte(0)) {
+    throw new BadRequestError('Adjustment amount must be greater than zero');
+  }
+
+  const existing = await tx.companyCreditLimit.findUnique({ where: { companyId: input.companyId } });
+  if (!existing) {
+    await tx.companyCreditLimit.create({
+      data: {
+        companyId: input.companyId,
+        creditLimit: ZERO,
+        usedCredit: ZERO,
+        reservedCredit: ZERO,
+        updatedById: input.actorAdminId ?? null,
+      },
+    });
+  }
+
+  const summary = await applyCreditChange(tx, {
+    companyId: input.companyId,
+    type: input.type,
+    amount: dec,
+    next: (b) => ({ usedCredit: clampZero(b.usedCredit.minus(dec)), reservedCredit: b.reservedCredit }),
+    referenceId: input.referenceId,
+    reason: input.reason,
+    actorAdminId: input.actorAdminId,
+  });
+
+  return summary ?? buildCompanyCreditSummary(null);
 }
 
 // notify ADMIN and ACCOUNTS staff when an order is placed on credit hold

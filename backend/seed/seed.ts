@@ -1,4 +1,4 @@
-﻿// ==============================================================================
+// ==============================================================================
 // Shared Development Database Seeder
 // Seeds idempotent realistic data for local development & manual endpoint verification
 // Matches normalized schema: users + role profiles, split orders/trips
@@ -522,6 +522,61 @@ async function main() {
     companySplitPercent: 15,
     passwordHash: companyPasswordHash,
   });
+
+  await Promise.all([
+    prisma.companyCreditLimit.upsert({
+      where: { companyId: company.id },
+      update: {},
+      create: { companyId: company.id, creditLimit: 100000, usedCredit: 0, reservedCredit: 0 },
+    }),
+    prisma.companyCreditLimit.upsert({
+      where: { companyId: foreignCompany.id },
+      update: {},
+      create: { companyId: foreignCompany.id, creditLimit: 100000, usedCredit: 0, reservedCredit: 0 },
+    }),
+  ]);
+
+  const existingClientChart = await prisma.clientPriceChart.findFirst({
+    where: { companyId: null, isDefault: true, isActive: true },
+    select: { id: true },
+  });
+  if (!existingClientChart) {
+    await prisma.clientPriceChart.create({
+      data: {
+        name: 'Default Global Client Price Chart',
+        companyId: null,
+        isDefault: true,
+        isActive: true,
+        bands: {
+          create: [
+            { minDistanceKm: 0, maxDistanceKm: 10, baseFare: 300, ratePerKm: 20 },
+            { minDistanceKm: 10, maxDistanceKm: 15, baseFare: 400, ratePerKm: 18 },
+            { minDistanceKm: 15, maxDistanceKm: null, baseFare: 500, ratePerKm: 15 },
+          ],
+        },
+      },
+    });
+  }
+
+  const existingDriverChart = await prisma.driverPayoutChart.findFirst({
+    where: { isActive: true },
+    select: { id: true },
+  });
+  if (!existingDriverChart) {
+    await prisma.driverPayoutChart.create({
+      data: {
+        name: 'Default Global Driver Payout Chart',
+        isActive: true,
+        bands: {
+          create: [
+            { minDistanceKm: 0, maxDistanceKm: 10, standardRate: 200, afterEightRate: 300 },
+            { minDistanceKm: 10, maxDistanceKm: 15, standardRate: 250, afterEightRate: 350 },
+            { minDistanceKm: 15, maxDistanceKm: null, standardRate: 350, afterEightRate: 450 },
+          ],
+        },
+      },
+    });
+  }
 
   await Promise.all([
     ensureAdmin(`admin@${demoDomain}`, AdminRole.SUPER_ADMIN, adminPasswordHash),

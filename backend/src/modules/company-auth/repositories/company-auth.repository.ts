@@ -14,7 +14,7 @@ import {
   CompanyPasswordResetToken as PrismaCompanyPasswordResetToken,
   CompanyLoginMethod,
 } from '@prisma/client';
-import { BadRequestError } from '../../../shared/errors/app.error.js';
+import { BadRequestError, AccountSuspendedError } from '../../../shared/errors/app.error.js';
 import {
   AtomicPasswordResetInput,
   CompanyEntity,
@@ -73,6 +73,7 @@ export class PrismaCompanyAuthRepository
       driverSplitPercent: Number(raw.driverSplitPercent),
       companySplitPercent: Number(raw.companySplitPercent),
       isActive: raw.isActive,
+      isSuspended: raw.isSuspended,
       mustChangePassword: raw.mustChangePassword,
       currentChallenge: raw.currentChallenge,
       challengeExpiresAt: raw.challengeExpiresAt,
@@ -131,7 +132,7 @@ export class PrismaCompanyAuthRepository
 
   public async changePassword(companyId: string, oldHash: string, newHash: string): Promise<boolean> {
     return this.prisma.$transaction(async tx => {
-      const company = await tx.company.findFirst({ where: { id: companyId, isActive: true }, select: { userId: true } });
+      const company = await tx.company.findFirst({ where: { id: companyId, isActive: true, isSuspended: false }, select: { userId: true } });
       if (!company) return false;
       const changed = await tx.user.updateMany({ where: { id: company.userId, passwordHash: oldHash }, data: { passwordHash: newHash } });
       if (changed.count !== 1) return false;
@@ -148,10 +149,13 @@ export class PrismaCompanyAuthRepository
     const record = await this.prisma.$transaction(async (tx) => {
       const company = await tx.company.findUnique({
         where: { id: companyId },
-        select: { userId: true },
+        select: { userId: true, isSuspended: true },
       });
       if (!company) {
         throw new BadRequestError('Company not found');
+      }
+      if (company.isSuspended) {
+        throw new AccountSuspendedError('Account suspended. Please contact operations.');
       }
 
       await tx.user.update({

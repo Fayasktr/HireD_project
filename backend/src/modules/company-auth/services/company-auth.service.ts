@@ -40,7 +40,7 @@ export class CompanyAuthService implements ICompanyAuthService {
 
   public async changePassword(companyId: string, input: { currentPassword: string; newPassword: string; confirmPassword: string }): Promise<void> {
     const company = await this.repository.findCompanyById(companyId);
-    if (!company || !company.isActive || !(await this.passwordHasher.verify(company.passwordHash, input.currentPassword))) {
+    if (!company || !company.isActive || company.isSuspended || !(await this.passwordHasher.verify(company.passwordHash, input.currentPassword))) {
       throw new InvalidCredentialsError('Current password is incorrect.');
     }
     if (await this.passwordHasher.verify(company.passwordHash, input.newPassword)) {
@@ -84,6 +84,10 @@ export class CompanyAuthService implements ICompanyAuthService {
 
     if (!isPasswordValid) {
       throw new InvalidCredentialsError('Invalid email or password.');
+    }
+
+    if (company.isSuspended) {
+      throw new AccountSuspendedError('Account suspended. Please contact operations.');
     }
 
     if (company.mustChangePassword) {
@@ -163,6 +167,9 @@ export class CompanyAuthService implements ICompanyAuthService {
     if (!company) {
       throw new NotFoundError('Company', companyId);
     }
+    if (company.isSuspended) {
+      throw new AccountSuspendedError('Account suspended. Please contact operations.');
+    }
 
     const isCurrentValid = await this.passwordHasher.verify(company.passwordHash, input.currentPassword);
     if (!isCurrentValid) {
@@ -232,7 +239,7 @@ export class CompanyAuthService implements ICompanyAuthService {
     await this.repository.revokeRefreshToken(tokenHash);
 
     const company = await this.repository.findCompanyById(companyId);
-    if (!company || !company.isActive || company.mustChangePassword) {
+    if (!company || !company.isActive || company.isSuspended || company.mustChangePassword) {
       throw new UnauthorizedError('Company account is inactive or requires setup');
     }
 
@@ -256,6 +263,9 @@ export class CompanyAuthService implements ICompanyAuthService {
     const company = await this.repository.findCompanyById(companyId);
     if (!company) {
       throw new NotFoundError('Company', companyId);
+    }
+    if (company.isSuspended) {
+      throw new AccountSuspendedError('Account suspended. Please contact operations.');
     }
 
     const passkeys = await this.repository.findPasskeysByCompanyId(companyId);

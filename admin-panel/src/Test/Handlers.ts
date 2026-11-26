@@ -2732,6 +2732,7 @@ export const handlers = [
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase().trim()
     const status = url.searchParams.get('status')
+    const isSuspendedParam = url.searchParams.get('isSuspended')
     const page = parseInt(url.searchParams.get('page') || '1', 10)
     const limit = parseInt(url.searchParams.get('limit') || '10', 10)
 
@@ -2749,12 +2750,16 @@ export const handlers = [
 
     if (status && status !== 'ALL') {
       filtered = filtered.filter((c) => c.status === status)
+    } else if (isSuspendedParam !== null) {
+      const wantSuspended = isSuspendedParam === 'true'
+      filtered = filtered.filter((c) => Boolean(c.isSuspended ?? (c.status === 'SUSPENDED')) === wantSuspended)
     }
 
     const start = (page - 1) * limit
     const paged = filtered.slice(start, start + limit)
 
     const totalActive = inMemoryCompanies.filter((c) => c.status === 'ACTIVE').length
+    const totalPending = inMemoryCompanies.filter((c) => c.status === 'PENDING').length
     const totalSuspended = inMemoryCompanies.filter((c) => c.status === 'SUSPENDED').length
     const avgSplit =
       inMemoryCompanies.length > 0
@@ -2781,6 +2786,7 @@ export const handlers = [
         summary: {
           totalCompanies: inMemoryCompanies.length,
           activeCompanies: totalActive,
+          pendingCompanies: totalPending,
           suspendedCompanies: totalSuspended,
           avgDriverSplit: avgSplit,
         },
@@ -2892,8 +2898,8 @@ export const handlers = [
     }
 
     const email = (body.contactEmail || body.spocEmail || '').toLowerCase().trim()
-    const driverSplit = Number(body.driverSplitPercent ?? body.driverSharePct ?? 0)
-    const companySplit = Number(body.companySplitPercent ?? body.hiredSharePct ?? 0)
+    const driverSplit = Number(body.driverSplitPercent ?? body.driverSharePct ?? 70)
+    const companySplit = Number(body.companySplitPercent ?? body.hiredSharePct ?? 30)
 
     // Duplicate email check
     const emailExists = inMemoryCompanies.some(
@@ -2942,7 +2948,10 @@ export const handlers = [
       name: companyName,
       gstin: body.gstin || '',
       billingAddress: address,
-      status: 'ACTIVE',
+      isActive: false,
+      isSuspended: false,
+      mustChangePassword: true,
+      status: 'PENDING',
       notes: body.notes?.trim() || undefined,
       createdAt: new Date().toISOString(),
       spoc: {
@@ -3125,7 +3134,7 @@ export const handlers = [
 
   http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id/status`, async ({ params, request }) => {
     const { id } = params as { id: string }
-    const body = (await request.clone().json()) as { reason?: string; status?: 'ACTIVE' | 'SUSPENDED'; isActive?: boolean }
+    const body = (await request.clone().json()) as { reason?: string; status?: 'ACTIVE' | 'SUSPENDED'; isActive?: boolean; isSuspended?: boolean }
     const companyIndex = inMemoryCompanies.findIndex((c) => c.id === id)
 
     if (companyIndex === -1) {
@@ -3153,11 +3162,15 @@ export const handlers = [
       )
     }
 
-    const newStatus = body.status || (body.isActive ? 'ACTIVE' : 'SUSPENDED')
+    const isSuspending = body.isSuspended !== undefined ? body.isSuspended : (body.status === 'SUSPENDED' || body.isActive === false)
+    const current = inMemoryCompanies[companyIndex]
+    const nextIsActive = isSuspending ? false : (body.isActive !== undefined ? body.isActive : !current.mustChangePassword)
+    const newStatus = isSuspending ? 'SUSPENDED' : nextIsActive ? 'ACTIVE' : 'PENDING'
     const updated: Company = {
-      ...inMemoryCompanies[companyIndex],
+      ...current,
       status: newStatus,
-      isActive: newStatus === 'ACTIVE',
+      isActive: nextIsActive,
+      isSuspended: isSuspending,
       updatedAt: new Date().toISOString(),
     }
 

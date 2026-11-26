@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { Building2, ArrowRight, CheckCircle2, ShieldAlert } from 'lucide-react'
+import { Building2, ArrowRight, CheckCircle2, Clock, ShieldAlert } from 'lucide-react'
 import { COMPANIES } from '@/Lib/Constants'
 import type { Company } from '@/Features/B2B/Types'
 
@@ -33,7 +33,8 @@ export const DashboardTopCompanies: React.FC<DashboardTopCompaniesProps> = ({ co
         ) : (
           companies.map((company) => {
             const isActive = company.status === 'ACTIVE'
-            const split = company.activeCommissionConfig?.driverSharePct ?? 30
+            const isInvited = company.status === 'PENDING'
+            const statusLabel = isActive ? 'ACTIVE' : isInvited ? 'INVITED' : 'SUSPENDED'
 
             return (
               <div
@@ -46,8 +47,8 @@ export const DashboardTopCompanies: React.FC<DashboardTopCompaniesProps> = ({ co
                   </div>
                   <div className="min-w-0">
                     <span className="font-bold text-text truncate block">{company.name}</span>
-                    <span className="text-[11px] text-text-muted font-mono truncate block">
-                      {company.gstin || 'GSTIN Pending'}
+                    <span className="text-[11px] text-text-muted truncate block">
+                      {company.spoc?.email || '—'}
                     </span>
                   </div>
                 </div>
@@ -57,14 +58,19 @@ export const DashboardTopCompanies: React.FC<DashboardTopCompaniesProps> = ({ co
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
                       isActive
                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-rose-50 text-rose-700 border border-rose-200'
+                        : isInvited
+                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200'
                     }`}
                   >
-                    {isActive ? <CheckCircle2 className="w-2.5 h-2.5" /> : <ShieldAlert className="w-2.5 h-2.5" />}
-                    <span>{company.status}</span>
-                  </span>
-                  <span className="text-[10px] text-text-muted block">
-                    Split: {split}% Driver / {100 - split}% HireD
+                    {isActive ? (
+                      <CheckCircle2 className="w-2.5 h-2.5" />
+                    ) : isInvited ? (
+                      <Clock className="w-2.5 h-2.5" />
+                    ) : (
+                      <ShieldAlert className="w-2.5 h-2.5" />
+                    )}
+                    <span>{statusLabel}</span>
                   </span>
                 </div>
               </div>

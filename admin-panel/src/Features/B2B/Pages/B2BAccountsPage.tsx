@@ -9,18 +9,22 @@ import { B2BTable } from '@/Features/B2B/Components/B2BTable'
 import { CreateCompanyModal } from '@/Features/B2B/Components/CreateCompanyModal'
 import { EditCompanyModal } from '@/Features/B2B/Components/EditCompanyModal'
 import { SuspendCompanyModal } from '@/Features/B2B/Components/SuspendCompanyModal'
-import { CommissionConfigModal } from '@/Features/B2B/Components/CommissionConfigModal'
 import { CompanyDetailDrawer } from '@/Features/B2B/Components/CompanyDetailDrawer'
 import { ClientPriceChartModal } from '@/Features/B2B/Components/ClientPriceChartModal'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
 export function B2BAccountsPage() {
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<CompanyStatus | 'ALL'>('ALL')
+  const [regionFilter, setRegionFilter] = useState<string>('')
   const [page, setPage] = useState(1)
   const limit = 10
+
+  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const activeRegions = regionsData?.items || []
 
   // 300ms Search Debounce
   useEffect(() => {
@@ -35,6 +39,7 @@ export function B2BAccountsPage() {
   const { data, isLoading, refetch } = useCompanies({
     search: debouncedSearch.trim() || undefined,
     status: statusFilter === 'ALL' ? undefined : statusFilter,
+    regionId: regionFilter || undefined,
     page,
     limit,
   })
@@ -47,7 +52,6 @@ export function B2BAccountsPage() {
     company: Company
     targetStatus: CompanyStatus
   } | null>(null)
-  const [commissionCompany, setCommissionCompany] = useState<Company | null>(null)
   const [selectedDrawerCompany, setSelectedDrawerCompany] = useState<Company | null>(null)
 
   const companiesList = data?.items || []
@@ -57,6 +61,7 @@ export function B2BAccountsPage() {
   const metrics = data?.summary || {
     totalCompanies: total,
     activeCompanies: companiesList.filter((c) => c.status === 'ACTIVE').length,
+    pendingCompanies: companiesList.filter((c) => c.status === 'PENDING').length,
     suspendedCompanies: companiesList.filter((c) => c.status === 'SUSPENDED').length,
     avgDriverSplit: 30,
   }
@@ -66,10 +71,6 @@ export function B2BAccountsPage() {
 
   const handleEditClick = (company: Company) => {
     setEditingCompany(company)
-  }
-
-  const handleCommissionClick = (company: Company) => {
-    setCommissionCompany(company)
   }
 
   const handleStatusClick = (company: Company, targetStatus: CompanyStatus) => {
@@ -105,10 +106,11 @@ export function B2BAccountsPage() {
         </button>
       </div>
 
-      {/* 3 Metric Cards */}
+      {/* 4 Metric Cards */}
       <B2BMetricsCards
         totalCompanies={metrics.totalCompanies}
         activeCompanies={metrics.activeCompanies}
+        pendingCompanies={metrics.pendingCompanies ?? 0}
         suspendedCompanies={metrics.suspendedCompanies}
         isLoading={isLoading}
       />
@@ -120,7 +122,7 @@ export function B2BAccountsPage() {
           <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            aria-label="Search by legal name, GSTIN, SPOC email"
+            aria-label="Search by company, contact or email"
             placeholder="Search by company, contact or email..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
@@ -128,8 +130,26 @@ export function B2BAccountsPage() {
           />
         </div>
 
-        {/* Status Filter Tabs on the RIGHT */}
-        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto justify-start sm:justify-end text-xs font-medium">
+        {/* Region & Status Filter Controls on the RIGHT */}
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end text-xs font-medium">
+          {activeRegions.length > 0 && (
+            <select
+              aria-label="Filter by region"
+              value={regionFilter}
+              onChange={(e) => {
+                setRegionFilter(e.target.value)
+                setPage(1)
+              }}
+              className="bg-surface border border-border rounded-xl px-3 py-1.5 text-xs text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+            >
+              <option value="">All Regions</option>
+              {activeRegions.map((region) => (
+                <option key={region.id} value={region.id}>
+                  {region.name} ({region.code})
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             aria-label="All Partners"
@@ -162,6 +182,21 @@ export function B2BAccountsPage() {
           </button>
           <button
             type="button"
+            aria-label="INVITED"
+            onClick={() => {
+              setStatusFilter('PENDING')
+              setPage(1)
+            }}
+            className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+              statusFilter === 'PENDING'
+                ? 'bg-primary text-white font-semibold shadow-xs'
+                : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
+            }`}
+          >
+            Invited ({metrics.pendingCompanies ?? 0})
+          </button>
+          <button
+            type="button"
             aria-label="SUSPENDED"
             onClick={() => {
               setStatusFilter('SUSPENDED')
@@ -173,18 +208,17 @@ export function B2BAccountsPage() {
                 : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
             }`}
           >
-            Inactive ({metrics.suspendedCompanies})
+            Suspended ({metrics.suspendedCompanies})
           </button>
         </div>
       </div>
 
-      {/* Corporate Partners Cards List */}
+      {/* company cards list */}
       <B2BTable
         companies={companiesList}
         isLoading={isLoading}
         onSelectCompany={handleSelectCompany}
         onEditCompany={handleEditClick}
-        onConfigCommission={handleCommissionClick}
         onToggleStatus={handleStatusClick}
       />
 
@@ -268,17 +302,7 @@ export function B2BAccountsPage() {
         />
       )}
 
-      {/* Commission Configuration & Forward Rate Updates */}
-      <CommissionConfigModal
-        company={commissionCompany}
-        isOpen={Boolean(commissionCompany)}
-        onClose={() => setCommissionCompany(null)}
-        onSuccess={() => {
-          refetch()
-        }}
-      />
-
-      {/* Company 360 Detail Drawer */}
+      {/* company detail drawer */}
       <CompanyDetailDrawer
         company={selectedDrawerCompany}
         isOpen={Boolean(selectedDrawerCompany)}
@@ -286,10 +310,6 @@ export function B2BAccountsPage() {
         onEdit={(company) => {
           setSelectedDrawerCompany(null)
           setEditingCompany(company)
-        }}
-        onConfigCommission={(company) => {
-          setSelectedDrawerCompany(null)
-          setCommissionCompany(company)
         }}
         onToggleStatus={(company, targetStatus) => {
           setSelectedDrawerCompany(null)

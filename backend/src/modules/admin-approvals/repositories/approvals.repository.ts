@@ -1,4 +1,9 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import {
+  buildCompanyCreditSummary,
+  notifyCreditLimitReachedOrExceeded,
+  recordCompanyCreditLedger,
+} from '@shared/credit/revolving-credit.helper.js';
 import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
 import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
 import {
@@ -84,20 +89,36 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       if (!Number.isFinite(creditLimit) || creditLimit < 0) {
         throw new BadRequestError('Approval payload has invalid creditLimit');
       }
-      await tx.companyCreditLimit.upsert({
+      const limit = new Prisma.Decimal(creditLimit);
+      const existing = await tx.companyCreditLimit.findUnique({ where: { companyId: record.targetId } });
+      const saved = await tx.companyCreditLimit.upsert({
         where: { companyId: record.targetId },
         update: {
-          creditLimit: new Prisma.Decimal(creditLimit),
+          creditLimit: limit,
           updatedById: reviewedById,
         },
         create: {
           companyId: record.targetId,
-          creditLimit: new Prisma.Decimal(creditLimit),
+          creditLimit: limit,
           usedCredit: new Prisma.Decimal(0),
           reservedCredit: new Prisma.Decimal(0),
           updatedById: reviewedById,
         },
       });
+      const zero = new Prisma.Decimal(0);
+      await recordCompanyCreditLedger(tx, {
+        companyId: record.targetId,
+        type: 'LIMIT_UPDATED',
+        amount: limit,
+        before: existing
+          ? { creditLimit: existing.creditLimit, usedCredit: existing.usedCredit, reservedCredit: existing.reservedCredit }
+          : { creditLimit: zero, usedCredit: zero, reservedCredit: zero },
+        after: { creditLimit: limit, usedCredit: saved.usedCredit, reservedCredit: saved.reservedCredit },
+        referenceId: record.id,
+        reason: 'Credit limit change approved',
+        actorAdminId: reviewedById,
+      });
+      await notifyCreditLimitReachedOrExceeded(tx, record.targetId, buildCompanyCreditSummary(saved));
       return;
     }
 

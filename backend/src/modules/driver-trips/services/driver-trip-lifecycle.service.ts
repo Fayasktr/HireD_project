@@ -52,18 +52,12 @@ export class DriverTripLifecycleService {
       await this.selfieService.verifyEvidenceObject(key, driverId, tripId);
     }
 
-    if (dto.selfiePath) {
-      const uploadId = dto.selfiePath.split('/').at(-1) ?? '';
-      if (dto.selfiePath !== `trip-start-selfies/${driverId}/${tripId}/${uploadId}` || !UUID_V4_REGEX.test(uploadId)) {
-        throw new BadRequestError('Start selfie object key does not belong to this driver and trip');
-      }
-      await this.selfieService.verifySelfieObject(dto.selfiePath);
-    }
+    await this.selfieService.verifyStartSelfieObject(dto.selfiePath, driverId, tripId);
 
     const startedTrip = await this.repository.startAssignedTrip({
       tripId,
       driverId,
-      selfiePath: dto.selfiePath ?? null,
+      selfiePath: dto.selfiePath,
       startOdometerReading: dto.startOdometerReading,
       startOdometerPhotoPath: dto.startOdometerPhotoPath,
       vehiclePhotos: dto.vehiclePhotos ?? null,
@@ -85,6 +79,11 @@ export class DriverTripLifecycleService {
 
     // validate category-specific OTP
     const otpCheck = this.categoryPolicy.validateCloseOtp(trip, dto);
+
+    // verify end selfie was uploaded and verified prior to closing
+    if (!trip.closeSelfiePath) {
+      throw new BadRequestError('End selfie must be uploaded and verified before closing the trip');
+    }
 
     // verify end odometer photo in S3
     await this.selfieService.verifyEvidenceObject(dto.endOdometerPhotoPath, driverId, tripId);

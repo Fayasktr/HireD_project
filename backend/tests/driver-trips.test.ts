@@ -682,6 +682,15 @@ describe('Start trip', () => {
       location: { latitude: 91, longitude: 76.2 },
       driverId: 'untrusted-client-driver',
     })).toThrowError();
+    expect(() => parseStartTripRequest(assignedTrip.id, {
+      startOdometerReading: dto.startOdometerReading,
+      startOdometerPhotoPath: dto.startOdometerPhotoPath,
+      vehiclePhotos: dto.vehiclePhotos,
+    })).toThrowError();
+    expect(() => parseStartTripRequest(assignedTrip.id, {
+      ...dto,
+      selfiePath: null,
+    })).toThrowError();
   });
 
   it('issues a server-owned S3 upload key for an assigned trip', async () => {
@@ -1204,6 +1213,15 @@ describe('Close trip', () => {
       assignedTrip.id,
       selfieDto,
     )).rejects.toMatchObject({ statusCode: 400, message: 'Selfie upload could not be verified' });
+  });
+
+  it('rejects closing when end selfie has not been uploaded and verified', async () => {
+    const tripWithoutCloseSelfie = { ...ongoingTrip, closeSelfiePath: null };
+    await expect(new DriverTripsService(makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(tripWithoutCloseSelfie) }), makeStorage()).closeTrip(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      otpDto,
+    )).rejects.toMatchObject({ statusCode: 400, message: 'End selfie must be uploaded and verified before closing the trip' });
   });
 
   it('rejects closing when end odometer reading is missing or lower than start odometer', async () => {

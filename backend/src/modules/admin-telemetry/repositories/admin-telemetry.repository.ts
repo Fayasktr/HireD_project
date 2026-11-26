@@ -239,6 +239,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       concernDescription: latestConcern?.description ?? null,
       concernRaisedAt: latestConcern?.createdAt ?? null,
       startSelfiePath: execution?.startSelfiePath ?? null,
+      closeSelfiePath: execution?.closeSelfiePath ?? null,
       dropOtp: execution?.dropOtp ?? null,
       yardReceiverOtp: execution?.yardReceiverOtp ?? null,
       b2cLinkOtp: execution?.b2cLinkOtp ?? null,

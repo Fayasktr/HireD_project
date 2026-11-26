@@ -47,7 +47,7 @@ function buildTrip(overrides: Partial<TripRecord> = {}): TripRecord {
     dropOtp: '482193',
     yardReceiverOtp: null,
     b2cLinkOtp: null,
-    closeSelfiePath: null,
+    closeSelfiePath: `trip-end-selfies/${DRIVER_ID}/${TRIP_ID}/00000000-0000-4000-8000-000000000001`,
     startOdometerReading: '10000',
     endOdometerReading: null,
     odometerDistanceKm: null,

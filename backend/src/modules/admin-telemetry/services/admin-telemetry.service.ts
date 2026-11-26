@@ -182,6 +182,7 @@ export class AdminTelemetryService implements IAdminTelemetryService {
         raisedAt: record.concernRaisedAt ? new Date(record.concernRaisedAt).toISOString() : (latestConcern?.createdAt ? new Date(latestConcern.createdAt).toISOString() : null),
       },
       startSelfieVerified: Boolean(record.startSelfiePath),
+      closeSelfieVerified: Boolean(record.closeSelfiePath),
       dropOtp: record.dropOtp ?? null,
       notes: record.notes,
       ...resolveTripEditLock(record.status),

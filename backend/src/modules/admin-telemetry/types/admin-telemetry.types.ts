@@ -165,6 +165,7 @@ export interface LiveTripDto {
   timing: LiveTripTimingDto;
   concern: LiveTripConcernDto;
   startSelfieVerified: boolean;
+  closeSelfieVerified: boolean;
   dropOtp: string | null;
   notes: string | null;
   isEditable?: boolean;
@@ -275,6 +276,7 @@ export interface LiveTripRecord {
   concernDescription: string | null;
   concernRaisedAt: Date | null;
   startSelfiePath: string | null;
+  closeSelfiePath?: string | null;
   dropOtp: string | null;
   yardReceiverOtp?: string | null;
   b2cLinkOtp?: string | null;

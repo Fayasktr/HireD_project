@@ -114,7 +114,7 @@ export interface DriverTripsResult {
 }
 
 export interface StartTripDto {
-  selfiePath?: string | null;
+  selfiePath: string;
   startOdometerReading: number;
   startOdometerPhotoPath: string;
   vehiclePhotos?: VehicleAnglePhotosDto;

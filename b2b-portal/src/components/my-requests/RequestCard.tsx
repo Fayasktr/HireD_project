@@ -65,6 +65,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
 }) => {
   const {
     refCode,
+    tripTypeDisplay,
     timingLabel,
     scheduledDateLabel,
     origin,
@@ -93,7 +94,14 @@ export const RequestCard: React.FC<RequestCardProps> = ({
       {/* 1. Top Header Row: Order number & Scheduled Pickup in single row */}
       <header className="card-top-header">
         <div className="card-top-row">
-          <span className="card-ref-code">{refCode}</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="card-ref-code">{refCode}</span>
+            {tripTypeDisplay && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#F3E8FA] text-[#6F2794] border border-[#E9D5F5]">
+                {tripTypeDisplay}
+              </span>
+            )}
+          </div>
           <div className="card-timing-block">
             <span className="card-timing-label">{timingLabel}</span>
             <span className="card-timing-val">{scheduledDateLabel}</span>

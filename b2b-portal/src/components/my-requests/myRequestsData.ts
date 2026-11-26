@@ -1045,11 +1045,17 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
       }
       : undefined;
 
-  // Resolve financial amounts and incidental expenses
-  const tripAmount = typeof item.tripAmount === 'number'
-    ? item.tripAmount
-    : typeof (item as any).tripAmount === 'string'
-      ? parseFloat((item as any).tripAmount) || 0
+  // Resolve financial amounts and incidental expenses (supports both tripAmount and backend's tripAmout)
+  const rawTripAmount = item.tripAmount ?? item.tripAmout;
+  const parsedTripAmount =
+    typeof rawTripAmount === 'number'
+      ? rawTripAmount
+      : typeof rawTripAmount === 'string' && rawTripAmount.trim() !== ''
+        ? Number(rawTripAmount)
+        : undefined;
+  const tripAmount =
+    parsedTripAmount !== undefined && !Number.isNaN(parsedTripAmount)
+      ? parsedTripAmount
       : undefined;
 
   const rawExpenses = Array.isArray(item.expenses) ? item.expenses : [];

@@ -27,6 +27,7 @@ import { useDashboardCountsActions } from '../hooks/useDashboardCounts';
 import { addTripRequestToCache, updateTripRequestInCache } from '../hooks/useTripRequests';
 import { resolveCompanyName } from '../utils/companyName';
 import { calculateDistanceAndEta } from '../utils/distanceUtils';
+import { useTripFareEstimate } from '../hooks/useRateCard';
 import { useLogout } from '../hooks/useLogout';
 
 // Shell Navigation Components
@@ -205,6 +206,15 @@ export const BookDriverPage: React.FC = () => {
 
   // 2. Special Notes & Trip Instructions State
   const [tripNotes, setTripNotes] = useState('');
+
+  // Share cached fare estimate with BookingSummarySidebar for payload inclusion
+  const { distanceKm: routeDistanceKm } = calculateDistanceAndEta(pickupCoords, destinationCoords);
+  const hasRouteForEstimate = Boolean(
+    pickupLocation.trim() && destinationLocation.trim() && routeDistanceKm > 0
+  );
+  const { data: fareEstimate } = useTripFareEstimate(
+    hasRouteForEstimate ? routeDistanceKm : undefined
+  );
 
   const selectedVehicle = vehicles.find((v) => v.id === effectiveVehicleId) || null;
   const selectedVehicleName = selectedVehicle
@@ -474,6 +484,10 @@ export const BookDriverPage: React.FC = () => {
         dropLongitude: destinationCoords?.lng ?? 77.7066,
         distance: distanceKm,
         eta: etaMinutes,
+        ...(typeof fareEstimate?.estimatedFare === 'number' &&
+        Number.isFinite(fareEstimate.estimatedFare)
+          ? { estimatedAmount: fareEstimate.estimatedFare }
+          : {}),
         date: pickupDate.trim(),
         time: pickupTime.trim(),
         vehicleId: effectiveVehicleId,
@@ -634,6 +648,10 @@ export const BookDriverPage: React.FC = () => {
         dropLongitude: destinationCoords?.lng ?? 77.7066,
         distance: distanceKm,
         eta: etaMinutes,
+        ...(typeof fareEstimate?.estimatedFare === 'number' &&
+        Number.isFinite(fareEstimate.estimatedFare)
+          ? { estimatedAmount: fareEstimate.estimatedFare }
+          : {}),
         date: pickupDate.trim(),
         time: pickupTime.trim(),
         vehicleId: effectiveVehicleId,

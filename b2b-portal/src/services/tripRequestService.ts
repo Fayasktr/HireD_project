@@ -13,11 +13,9 @@ import { apiClient } from './api/apiClient';
 import { calculateDistanceAndEta } from '@/utils/distanceUtils';
 
 /**
- * Flip to `true` once Backend PR #2 deploys native Section 4.8 columns on POST/PUT trip-requests.
- * While `false`, structured category metadata is safely encoded inside `note`/`notes`
- * so live bookings and drafts succeed against the current backend validation schema.
+ * Native Section 4.8 category fields enabled on POST/PUT trip-requests & drafts.
  */
-export const USE_NATIVE_CATEGORY_FIELDS = false;
+export const USE_NATIVE_CATEGORY_FIELDS = true;
 
 /**
  * Payload interface for submitting a corporate trip request.
@@ -42,6 +40,7 @@ export interface CreateTripRequestPayload {
   eta?: number;
   distanceKm?: number;
   etaMinutes?: number;
+  estimatedAmount?: number;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm or HH:mm:ss
   vehicleId: string;
@@ -99,7 +98,8 @@ export interface TripRequestData {
   distanceKm?: number | null;
   etaMinutes?: number | null;
   tripStatus?: string;
-  tripAmount?: number;
+  tripAmount?: number | string | null;
+  tripAmout?: number | string | null;
   driver?: {
     fullName?: string;
     phone?: string;
@@ -213,6 +213,7 @@ export interface UpdateTripRequestPayload {
   etaMinutes?: number;
   distance?: number;
   eta?: number | string;
+  estimatedAmount?: number;
   date?: string; // YYYY-MM-DD (must be today or future)
   time?: string; // HH:mm or HH:mm:ss
   vehicleId?: string; // UUID of valid company vehicle
@@ -491,6 +492,12 @@ export async function createTripRequestApi(
   }
   if (payload.isElectric !== undefined) {
     requestBody.isElectric = Boolean(payload.isElectric);
+  }
+  if (
+    payload.estimatedAmount !== undefined &&
+    Number.isFinite(Number(payload.estimatedAmount))
+  ) {
+    requestBody.estimatedAmount = Number(payload.estimatedAmount);
   }
 
   try {
@@ -785,6 +792,12 @@ export async function updateTripRequestApi(
   if (payload.isElectric !== undefined) {
     requestBody.isElectric = Boolean(payload.isElectric);
   }
+  if (
+    payload.estimatedAmount !== undefined &&
+    Number.isFinite(Number(payload.estimatedAmount))
+  ) {
+    requestBody.estimatedAmount = Number(payload.estimatedAmount);
+  }
 
   try {
     const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.BY_ID(id.trim()), {
@@ -939,6 +952,7 @@ export interface SaveDraftPayload {
   etaMinutes?: number;
   distance?: number;
   eta?: number | string;
+  estimatedAmount?: number;
   date?: string;
   time?: string;
   vehicleId?: string;
@@ -1240,13 +1254,15 @@ export async function submitDraftTripRequestApi(
 
   const sanitizedBody: Record<string, unknown> = payload ? { ...payload } : {};
   if (payload) {
-    delete sanitizedBody.category;
-    delete sanitizedBody.secondaryVehicleId;
     delete sanitizedBody.secondaryVehicleLabel;
-    delete sanitizedBody.workType;
-    delete sanitizedBody.otpRequired;
-    delete sanitizedBody.yardRuleRequired;
-    delete sanitizedBody.customChecklistConfig;
+    if (!USE_NATIVE_CATEGORY_FIELDS) {
+      delete sanitizedBody.category;
+      delete sanitizedBody.secondaryVehicleId;
+      delete sanitizedBody.workType;
+      delete sanitizedBody.otpRequired;
+      delete sanitizedBody.yardRuleRequired;
+      delete sanitizedBody.customChecklistConfig;
+    }
     Object.assign(sanitizedBody, resolveCategoryAndContactFields(payload, 'note'));
   }
 
@@ -1289,13 +1305,15 @@ export async function createDraftTripRequestApi(
   const draftCode = `DFT-${Math.floor(1000 + Math.random() * 9000)}`;
 
   const draftBody: Record<string, unknown> = { ...payload };
-  delete draftBody.category;
-  delete draftBody.secondaryVehicleId;
   delete draftBody.secondaryVehicleLabel;
-  delete draftBody.workType;
-  delete draftBody.otpRequired;
-  delete draftBody.yardRuleRequired;
-  delete draftBody.customChecklistConfig;
+  if (!USE_NATIVE_CATEGORY_FIELDS) {
+    delete draftBody.category;
+    delete draftBody.secondaryVehicleId;
+    delete draftBody.workType;
+    delete draftBody.otpRequired;
+    delete draftBody.yardRuleRequired;
+    delete draftBody.customChecklistConfig;
+  }
   Object.assign(draftBody, resolveCategoryAndContactFields(payload, 'notes'));
 
   const encodedDraftNotes =
@@ -1382,13 +1400,15 @@ export async function updateDraftTripRequestApi(
   const token = tokenStorage.getAccessToken();
 
   const draftBody: Record<string, unknown> = { ...payload };
-  delete draftBody.category;
-  delete draftBody.secondaryVehicleId;
   delete draftBody.secondaryVehicleLabel;
-  delete draftBody.workType;
-  delete draftBody.otpRequired;
-  delete draftBody.yardRuleRequired;
-  delete draftBody.customChecklistConfig;
+  if (!USE_NATIVE_CATEGORY_FIELDS) {
+    delete draftBody.category;
+    delete draftBody.secondaryVehicleId;
+    delete draftBody.workType;
+    delete draftBody.otpRequired;
+    delete draftBody.yardRuleRequired;
+    delete draftBody.customChecklistConfig;
+  }
   Object.assign(draftBody, resolveCategoryAndContactFields(payload, 'notes'));
 
   const localPayload: SaveDraftPayload = {

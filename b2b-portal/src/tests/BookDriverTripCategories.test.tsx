@@ -7,7 +7,6 @@ import { BookDriverPage } from '@/pages/BookDriverPage';
 import { useAuthStore } from '@/store/useAuthStore';
 import { tokenStorage } from '@/services/tokenStorage';
 import { useToastStore } from '@/store/useToastStore';
-import { parseTripCategoryFromApiData } from '@/constants/tripCategories';
 
 const TWO_VEHICLES = [
   {
@@ -242,9 +241,9 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     await waitFor(() => expect(submittedBodies).toHaveLength(1));
     expect(submittedBodies[0].contactName).toBe('Ramesh Yard Supervisor');
     expect(submittedBodies[0].contactPhone).toBe('+919845011223');
-
-    const decoded = parseTripCategoryFromApiData({ note: String(submittedBodies[0].note || '') });
-    expect(decoded.config.category).toBe('RETURN');
+    expect(submittedBodies[0].category).toBe('RETURN');
+    expect(submittedBodies[0].otpRequired).toBe(true);
+    expect(submittedBodies[0].yardRuleRequired).toBe(true);
   });
 
   it('shows warning when Vehicle Change has < 2 vehicles and excludes primary vehicle when >= 2 exist', async () => {
@@ -289,16 +288,13 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
 
     await waitFor(() => expect(submittedBodies).toHaveLength(1));
-    const decoded = parseTripCategoryFromApiData({ note: String(submittedBodies[0].note || '') });
-    expect(decoded.config.category).toBe('OTHER_WORKS');
-    expect(decoded.config.workType).toBe('Workshop Service');
-    expect(decoded.config.otpRequired).toBe(false);
-    expect(decoded.config.yardRuleRequired).toBe(true);
-    expect(decoded.config.customChecklistItems).toHaveLength(1);
-    expect(decoded.config.customChecklistItems[0]).toMatchObject({
-      label: 'Collect job card photo',
-      required: false,
-    });
+    expect(submittedBodies[0].category).toBe('OTHER_WORKS');
+    expect(submittedBodies[0].workType).toBe('Workshop Service');
+    expect(submittedBodies[0].otpRequired).toBe(false);
+    expect(submittedBodies[0].yardRuleRequired).toBe(true);
+    expect(submittedBodies[0].customChecklistConfig).toEqual([
+      { label: 'Collect job card photo', required: false },
+    ]);
   });
 
   it('displays Credit Hold status cleanly when backend returns HELD_FOR_CREDIT_APPROVAL', async () => {

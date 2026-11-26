@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ActiveTripCard } from '../components/active-trips/ActiveTripCard';
 import type { ActiveTripItem } from '../components/active-trips/activeTripsTypes';
 import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
+import { RequestCard } from '../components/my-requests/RequestCard';
+import { mapApiToRequestItem } from '../components/my-requests/myRequestsData';
 import type { TransportationRequestItem } from '../components/my-requests/myRequestsTypes';
 import * as tripRequestService from '../services/tripRequestService';
 import { useAuthStore } from '../store/useAuthStore';
@@ -215,5 +217,34 @@ describe('Closure OTP Visibility across B2B Portal', () => {
     expect(otpSpy).not.toHaveBeenCalled();
     expect(screen.queryByText('Delivery OTP')).not.toBeInTheDocument();
     expect(screen.queryByText('Yard Receiver OTP')).not.toBeInTheDocument();
+  });
+
+  it('displays trip category badge and parsed tripAmout on RequestCard', () => {
+    const mapped = mapApiToRequestItem({
+      id: 'req-amt-1',
+      code: 'ORD-261126-0002',
+      status: 'HELD_FOR_CREDIT_APPROVAL',
+      source: 'B2B_PORTAL',
+      companyId: 'comp-1',
+      tripType: 'DELIVERY',
+      category: 'DELIVERY',
+      tripAmout: '52000',
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.96,
+      pickupLongitude: 76.29,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.99,
+      dropLongitude: 76.28,
+      vehicleType: 'MANUAL',
+      vehicleMakeAndModel: 'Maruti Ertiga Tour',
+      vehicleNumber: 'KL-07-DE-5520',
+      createdAt: '2026-11-25T19:11:46.148Z',
+      updatedAt: '2026-11-26T15:18:09.262Z',
+    });
+
+    renderWithQuery(<RequestCard request={mapped} onSelect={vi.fn()} />);
+
+    expect(screen.getByText('Delivery')).toBeInTheDocument();
+    expect(screen.getAllByText('₹52,000').length).toBeGreaterThan(0);
   });
 });

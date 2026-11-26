@@ -11,6 +11,8 @@ import { RateCardPage } from '../pages/RateCardPage';
 import { TripHistoryPage } from '../pages/TripHistoryPage';
 import { useAuthStore } from '../store/useAuthStore';
 import { rateCardService, type ClientRateCard } from '../services/rateCardService';
+import { createTripRequestApi } from '../services/tripRequestService';
+import { tokenStorage } from '../services/tokenStorage';
 import { resolveRouteTitle } from '../config/routeRegistry';
 
 function renderWithProviders(ui: React.ReactElement, initialRoute = '/rate-card') {
@@ -320,5 +322,43 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('Order Held for Credit Approval');
     expect(alert).toHaveTextContent('Order exceeds available revolving credit limit');
+  });
+
+  it('includes estimatedAmount in createTripRequestApi POST payload when provided', async () => {
+    vi.spyOn(tokenStorage, 'getAccessToken').mockReturnValue('test-company-token');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          statusCode: 201,
+          message: 'Created',
+          data: { tripRequest: { id: 'ord-est-1', code: 'ORD-EST-1', status: 'RECEIVED' } },
+        }),
+        { status: 201, headers: { 'content-type': 'application/json' } }
+      )
+    );
+
+    await createTripRequestApi({
+      tripType: 'POINT_TO_POINT',
+      category: 'DELIVERY',
+      pickupAddress: 'Kochi Yard',
+      pickupLatitude: 9.9312,
+      pickupLongitude: 76.2673,
+      dropAddress: 'Ernakulam Hub',
+      dropLatitude: 9.9816,
+      dropLongitude: 76.2999,
+      distance: 10,
+      eta: 20,
+      estimatedAmount: 575,
+      date: '2026-12-05',
+      time: '10:30',
+      vehicleId: 'veh-1',
+      draft: false,
+    });
+
+    const [, init] = fetchSpy.mock.calls[0];
+    const sentBody = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+    expect(sentBody.estimatedAmount).toBe(575);
+    expect(sentBody.category).toBe('DELIVERY');
   });
 });

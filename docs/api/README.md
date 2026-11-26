@@ -468,11 +468,12 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 | `PATCH` | `/api/v1/admin/profile/zones/:zoneId/status` | Update operational state of a specific logistics zone (`ACTIVE` or `INACTIVE`). | **Super Admin Only** | Validates zone UUID ownership. Returns updated full profile. Prevents unauthorized cross-admin zone modifications. |
 | `PATCH` | `/api/v1/admin/profile/contact` | Update administrative points of contact (support email, operations phone, WhatsApp, emergency hotline). | **Super Admin Only** | Requires at least one field: `supportEmail`, `supportPhone`, `whatsappOperationsNumber`, `emergencyNumber`. Validates E.164 numbers and email syntax. Returns HTTP 200 with updated profile. |
 
-### Platform Admin & Public - Support Contacts (2 Operations)
+### Platform Admin, Driver & Public - Support Contacts (3 Operations)
 
 | Method | Endpoint Path | Description | Access Tier | Invariants & Business Logic |
 |---|---|---|---|---|
 | `GET` | `/api/v1/support` | Publicly fetch official company support phone, WhatsApp dispatch number, and support email. | **Public (No Auth)** | Used by driver mobile app and web clients prior to authentication to load official support channels. Returns standard success JSON. |
+| `GET` | `/api/v1/driver/support-contacts` | Fetch active regional admin support contacts matched to the driver's operating region(s), with optional `?regionId=<uuid>` filter and DB-backed default admin fallback. | **Driver / Onboarding** | Resolves driver regions (`driver_regions` / `drivers.region_id`), returns active regional `Admin` contacts grouped by region (`regions[]`), or a DB-backed active admin in `fallback` (`SUPER_ADMIN` priority) when no regional contact exists. |
 | `PUT` | `/api/v1/admin/support-contact` | Atomically replace all support contact channels used across mobile and web platforms. | Admin / Super Admin | Atomic file write via temporary file rename to prevent partial reads. Requires `phone` (E.164), `whatsapp` (E.164), and `email`. |
 
 ### B2B Company - Authentication (14 Operations)

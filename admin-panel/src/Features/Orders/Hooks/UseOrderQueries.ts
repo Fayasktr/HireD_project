@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { orderApi } from '@/Features/Orders/Api/OrderApi'
 import { useActiveRegions } from '@/Hooks/UseActiveRegions'
+import { useRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import type {
   OrderListParams,
   CreateManualOrderInput,
@@ -29,12 +30,66 @@ export const ORDER_QUERY_KEYS = {
 }
 
 export function useOrders(params?: OrderListParams) {
-  const { regionQueryParam } = useActiveRegions()
+  const { activeRegions, availableRegions } = useActiveRegions()
+  const { data: regionsData } = useRegionsQuery({ isActive: true, limit: 100 })
 
-  const effectiveParams = useMemo(() => ({
-    ...params,
-    regions: params?.regions || (regionQueryParam ? regionQueryParam : undefined),
-  }), [params, regionQueryParam])
+  const effectiveRegionId = useMemo(() => {
+    if (params?.regionId) return params.regionId
+    // Narrow to backend `regionId` UUID only when selecting a strict subset of 1 region
+    if (activeRegions.length === 1 && activeRegions.length < availableRegions.length) {
+      const singleName = activeRegions[0].toLowerCase()
+      const found = regionsData?.items?.find(
+        (r) => r.name.toLowerCase() === singleName || r.id.toLowerCase() === singleName
+      )
+      if (found?.id) return found.id
+    }
+    return undefined
+  }, [params?.regionId, activeRegions, availableRegions, regionsData?.items])
+
+  const effectiveParams = useMemo<OrderListParams>(() => {
+    const query: OrderListParams = {
+      page: params?.page,
+      limit: params?.limit,
+      status: params?.status,
+      companyId: params?.companyId,
+      vehicleNeeded: params?.vehicleNeeded,
+      date: params?.date,
+      fromDate: params?.fromDate,
+      toDate: params?.toDate,
+      search: params?.search,
+      sort: params?.sort,
+      entityType: params?.entityType,
+      category: params?.category,
+      b2cType: params?.b2cType,
+      includeCompleted: params?.includeCompleted,
+      isBackdated: params?.isBackdated,
+      hasDiscrepancy: params?.hasDiscrepancy,
+      isDiscrepancyHeld: params?.isDiscrepancyHeld,
+    }
+    if (effectiveRegionId) {
+      query.regionId = effectiveRegionId
+    }
+    return query
+  }, [
+    params?.page,
+    params?.limit,
+    params?.status,
+    params?.companyId,
+    params?.vehicleNeeded,
+    params?.date,
+    params?.fromDate,
+    params?.toDate,
+    params?.search,
+    params?.sort,
+    params?.entityType,
+    params?.category,
+    params?.b2cType,
+    params?.includeCompleted,
+    params?.isBackdated,
+    params?.hasDiscrepancy,
+    params?.isDiscrepancyHeld,
+    effectiveRegionId,
+  ])
 
   return useQuery({
     queryKey: ORDER_QUERY_KEYS.list(effectiveParams),

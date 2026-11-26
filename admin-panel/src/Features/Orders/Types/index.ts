@@ -117,9 +117,15 @@ export interface OrderListParams {
   fromDate?: string
   toDate?: string
   search?: string
-  sort?: string
-  region?: string
-  regions?: string
+  sort?: 'asc' | 'desc' | string
+  entityType?: 'B2B' | 'B2C'
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C' | string
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP'
+  regionId?: string
+  includeCompleted?: boolean
+  isBackdated?: boolean
+  hasDiscrepancy?: boolean
+  isDiscrepancyHeld?: boolean
 }
 
 export interface OrderListResponse {

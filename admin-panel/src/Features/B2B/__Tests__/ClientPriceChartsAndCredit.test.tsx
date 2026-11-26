@@ -294,4 +294,121 @@ describe('Workstream 3: Client Per-Km Price Charts & Revolving Credit Limits (FR
     expect(screen.getByRole('button', { name: /Approve \(Credit Override\)/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Decline/i })).toBeInTheDocument()
   })
+
+  it('records a PARTIAL_PAYMENT credit adjustment and views paginated Credit History with type filter', async () => {
+    const user = userEvent.setup()
+    let capturedAdjustmentBody: Record<string, unknown> | null = null
+    let capturedHistoryUrl: string | null = null
+
+    server.use(
+      http.post('/api/v1/staff/companies/:id/credit/adjustments', async ({ request, params }) => {
+        capturedAdjustmentBody = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(
+          {
+            success: true,
+            statusCode: 201,
+            message: 'Credit adjustment applied successfully.',
+            data: {
+              companyId: params.id,
+              credit: {
+                creditLimit: 150000,
+                usedCredit: 0,
+                reservedCredit: 10000,
+                availableCredit: 140000,
+                isCreditExceeded: false,
+              },
+            },
+          },
+          { status: 201 }
+        )
+      }),
+      http.get('/api/v1/staff/companies/:id/credit/history', ({ request, params }) => {
+        capturedHistoryUrl = request.url
+        const url = new URL(request.url)
+        const type = url.searchParams.get('type')
+        const items =
+          type === 'PARTIAL_PAYMENT'
+            ? [
+                {
+                  id: 'led_2',
+                  companyId: params.id,
+                  type: 'PARTIAL_PAYMENT',
+                  amount: 25000,
+                  previousLimit: 150000,
+                  newLimit: 150000,
+                  previousUsed: 25000,
+                  newUsed: 0,
+                  previousReserved: 10000,
+                  newReserved: 10000,
+                  referenceId: 'UTR-9988',
+                  reason: 'NEFT partial settlement',
+                  createdAt: '2026-11-26T10:15:00.000Z',
+                },
+              ]
+            : [
+                {
+                  id: 'led_1',
+                  companyId: params.id,
+                  type: 'INITIAL_LIMIT',
+                  amount: 150000,
+                  previousLimit: 0,
+                  newLimit: 150000,
+                  previousUsed: 0,
+                  newUsed: 0,
+                  previousReserved: 0,
+                  newReserved: 0,
+                  referenceId: null,
+                  reason: 'Initial onboarding credit limit',
+                  createdAt: '2026-11-25T10:00:00.000Z',
+                },
+              ]
+        return HttpResponse.json({
+          success: true,
+          statusCode: 200,
+          data: {
+            items,
+            pagination: { page: 1, limit: 10, total: items.length, totalPages: 1 },
+          },
+        })
+      })
+    )
+
+    renderApp('/companies')
+
+    const viewButtons = await screen.findAllByRole('button', { name: /^View$/i })
+    await user.click(viewButtons[0])
+
+    // 1. Open Record Adjustment Modal
+    const recordBtn = await screen.findByRole('button', { name: /Record Adjustment/i })
+    await user.click(recordBtn)
+
+    expect(await screen.findByRole('heading', { name: /Record Credit Adjustment/i })).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Amount \(INR\)/i), '25000')
+    await user.type(screen.getByLabelText(/Reference ID/i), 'UTR-9988')
+    await user.type(screen.getByLabelText(/Adjustment Reason/i), 'NEFT partial settlement')
+
+    await user.click(screen.getByRole('button', { name: /Apply Adjustment/i }))
+
+    await waitFor(() => {
+      expect(capturedAdjustmentBody).toEqual({
+        type: 'PARTIAL_PAYMENT',
+        amount: 25000,
+        referenceId: 'UTR-9988',
+        reason: 'NEFT partial settlement',
+      })
+    })
+
+    // 2. Open Credit History Modal and filter by PARTIAL_PAYMENT
+    const historyBtn = await screen.findByRole('button', { name: /Credit History/i })
+    await user.click(historyBtn)
+
+    expect(await screen.findByText(/Initial onboarding credit limit/i)).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText(/Filter ledger by event type/i), 'PARTIAL_PAYMENT')
+
+    await waitFor(() => {
+      expect(capturedHistoryUrl).toContain('type=PARTIAL_PAYMENT')
+    })
+    expect(await screen.findByText(/NEFT partial settlement/i)).toBeInTheDocument()
+  }, 15000)
 })

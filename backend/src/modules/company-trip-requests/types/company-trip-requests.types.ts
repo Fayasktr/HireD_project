@@ -1,3 +1,5 @@
+import type { B2BOtpChannel } from '@shared/utils/otp.util.js';
+
 // trip type enum
 export enum TripType {
   POINT_TO_POINT = 'POINT_TO_POINT',
@@ -31,6 +33,7 @@ export type CompanyTripRequestStatusCounts = {
   [OrderStatus.REJECTED]: number;
   [OrderStatus.CANCELLED]: number;
   [OrderStatus.COMPLETED]: number;
+  [OrderStatus.HELD_FOR_CREDIT_APPROVAL]: number;
 };
 
 // trip request entity properties
@@ -336,11 +339,52 @@ export interface OrderTrackingDetails {
   telemetry: OrderTelemetryInfo | null;
 }
 
+export interface OrderOtpOrderRecord {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  companyId: string | null;
+  category: string;
+  otpRequired: boolean;
+  deliveryOtp: string | null;
+  yardReceiverOtp: string | null;
+  trip: {
+    id: string;
+    status: string;
+    category?: string;
+    otpRequired?: boolean;
+    dropOtp: string | null;
+    yardReceiverOtp: string | null;
+  } | null;
+}
+
 export interface OrderDeliveryOtpDetails {
   orderId: string;
   orderCode: string;
-  deliveryOtp: string;
+  category: string;
+  otpRequired: boolean;
+  otpChannel: B2BOtpChannel;
+  deliveryOtp: string | null;
   instructions: string;
+}
+
+export interface CompanyCreditEvaluation {
+  exceedsCredit: boolean;
+  estimatedCharge: number;
+  availableCredit: number;
+}
+
+export interface CompanyCreditGuardPort {
+  checkOrderCreditHold(
+    companyId: string,
+    distanceKm: number | null | undefined
+  ): Promise<CompanyCreditEvaluation>;
+  notifyCreditHold(
+    companyId: string,
+    orderCode: string,
+    estimatedCharge: number,
+    availableCredit: number
+  ): Promise<void>;
 }
 
 export interface CancelOrderRepoInput {

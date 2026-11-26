@@ -267,7 +267,6 @@ export function mapBackendStatementToInvoice(stmt: CompanyStatementDetail): Invo
     settledDateLabel: formattedSettled ? `Settled on ${formattedSettled}` : undefined,
     paymentMethod: stmt.bankName ? `Bank Transfer (${stmt.bankName})` : undefined,
     utrNumber: stmt.utrNumber || undefined,
-    gstin: '29AABCU9603R1ZM',
     generatedDateLabel: `Generated: ${formattedGenerated}`,
     dualAdminAudit: {
       hash: stmt.id.slice(0, 8),

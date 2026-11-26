@@ -1,4 +1,9 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import {
+  buildCompanyCreditSummary,
+  notifyCreditLimitReachedOrExceeded,
+  recordCompanyCreditLedger,
+} from '@shared/credit/revolving-credit.helper.js';
 import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
 import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
 import {
@@ -84,20 +89,36 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       if (!Number.isFinite(creditLimit) || creditLimit < 0) {
         throw new BadRequestError('Approval payload has invalid creditLimit');
       }
-      await tx.companyCreditLimit.upsert({
+      const limit = new Prisma.Decimal(creditLimit);
+      const existing = await tx.companyCreditLimit.findUnique({ where: { companyId: record.targetId } });
+      const saved = await tx.companyCreditLimit.upsert({
         where: { companyId: record.targetId },
         update: {
-          creditLimit: new Prisma.Decimal(creditLimit),
+          creditLimit: limit,
           updatedById: reviewedById,
         },
         create: {
           companyId: record.targetId,
-          creditLimit: new Prisma.Decimal(creditLimit),
+          creditLimit: limit,
           usedCredit: new Prisma.Decimal(0),
           reservedCredit: new Prisma.Decimal(0),
           updatedById: reviewedById,
         },
       });
+      const zero = new Prisma.Decimal(0);
+      await recordCompanyCreditLedger(tx, {
+        companyId: record.targetId,
+        type: 'LIMIT_UPDATED',
+        amount: limit,
+        before: existing
+          ? { creditLimit: existing.creditLimit, usedCredit: existing.usedCredit, reservedCredit: existing.reservedCredit }
+          : { creditLimit: zero, usedCredit: zero, reservedCredit: zero },
+        after: { creditLimit: limit, usedCredit: saved.usedCredit, reservedCredit: saved.reservedCredit },
+        referenceId: record.id,
+        reason: 'Credit limit change approved',
+        actorAdminId: reviewedById,
+      });
+      await notifyCreditLimitReachedOrExceeded(tx, record.targetId, buildCompanyCreditSummary(saved));
       return;
     }
 
@@ -109,6 +130,9 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       }
       const companyId = record.targetId === 'GLOBAL' ? null : record.targetId;
       const effectiveFrom = payload.effectiveFrom ? new Date(String(payload.effectiveFrom)) : now;
+      const pricingMode = (['EXCESS_KM', 'PROGRESSIVE', 'TOTAL_KM'] as const).find(
+        (mode) => mode === payload.pricingMode
+      ) ?? 'EXCESS_KM';
 
       // deactivate previous active chart version
       await tx.clientPriceChart.updateMany({
@@ -124,6 +148,7 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
           companyId,
           isDefault: !companyId,
           isActive: true,
+          pricingMode,
           effectiveFrom,
           bands: {
             create: bands.map((b) => ({
@@ -186,18 +211,6 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
           where: { id: record.targetId },
           data: updateData,
         });
-        if (payload.monthlySalary !== undefined && payload.monthlySalary !== null) {
-          const parts = new Intl.DateTimeFormat('en-US', {
-            timeZone: 'Asia/Kolkata',
-            year: 'numeric',
-            month: '2-digit',
-          }).formatToParts(now);
-          const month = `${parts.find((p) => p.type === 'year')?.value}-${parts.find((p) => p.type === 'month')?.value}`;
-          await tx.driverSalaryAccrual.updateMany({
-            where: { driverId: record.targetId, month, status: { not: 'PAID' } },
-            data: { amount: new Prisma.Decimal(Number(payload.monthlySalary)) },
-          });
-        }
       }
       return;
     }

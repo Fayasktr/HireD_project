@@ -17,6 +17,8 @@ import {
   updateCompanyDetailsSchema,
   updateCompanySplitsSchema,
   listCompaniesQuerySchema,
+  creditAdjustmentSchema,
+  creditHistoryQuerySchema,
 } from '../validations/companies.validation.js';
 import {
   honeypotTrap,
@@ -32,6 +34,7 @@ export function createCompaniesRouter(
   const router = Router();
   const readAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.ALL });
   const writeAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.COMPANY_WRITE });
+  const financeAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE });
   const splitsAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.COMPANY_SPLITS });
 
   router.get(
@@ -54,6 +57,29 @@ export function createCompaniesRouter(
     readAuth,
     validateParams(companyIdParamSchema),
     (req, res, next) => controller.getCompanyDetails(req, res, next)
+  );
+
+  router.get(
+    '/:id/credit',
+    readAuth,
+    validateParams(companyIdParamSchema),
+    (req, res, next) => controller.getCredit(req, res, next)
+  );
+
+  router.get(
+    '/:id/credit/history',
+    readAuth,
+    validateParams(companyIdParamSchema),
+    validateQuery(creditHistoryQuerySchema),
+    (req, res, next) => controller.listCreditHistory(req, res, next)
+  );
+
+  router.post(
+    '/:id/credit/adjustments',
+    financeAuth,
+    validateParams(companyIdParamSchema),
+    validateBody(creditAdjustmentSchema),
+    (req, res, next) => controller.adjustCredit(req, res, next)
   );
 
   router.get(

@@ -8,6 +8,7 @@ import {
   Navigation,
   RotateCcw,
   Receipt,
+  BadgePercent,
   X,
 } from 'lucide-react';
 import { HeaderLogo } from '../HeaderLogo';
@@ -66,6 +67,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           break;
         case 'invoices':
           navigate(ROUTES.INVOICES);
+          break;
+        case 'rate-card':
+          navigate(ROUTES.RATE_CARD);
           break;
         default:
           navigate(ROUTES.DASHBOARD);
@@ -198,6 +202,17 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             <div className="sidebar-nav-left">
               <Receipt size={17} />
               <span>Invoices</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'rate-card' ? 'active' : ''}`}
+            onClick={() => handleNavClick('rate-card')}
+          >
+            <div className="sidebar-nav-left">
+              <BadgePercent size={17} />
+              <span>Rate Card</span>
             </div>
           </button>
         </nav>

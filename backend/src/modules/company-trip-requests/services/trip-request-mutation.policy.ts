@@ -57,7 +57,8 @@ export class TripRequestMutationPolicy {
     if (
       orderStatus === OrderStatus.DRAFT ||
       orderStatus === OrderStatus.RECEIVED ||
-      orderStatus === OrderStatus.REJECTED
+      orderStatus === OrderStatus.REJECTED ||
+      orderStatus === OrderStatus.HELD_FOR_CREDIT_APPROVAL
     ) {
       throw new BadRequestError('Delivery OTP is generated only after order acceptance');
     }

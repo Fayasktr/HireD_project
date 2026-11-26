@@ -19,6 +19,9 @@ export interface ICompaniesController {
   updateDetails(req: Request, res: Response, next?: NextFunction): Promise<void>;
   updateSplits(req: Request, res: Response, next?: NextFunction): Promise<void>;
   listCompanies(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  getCredit(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  adjustCredit(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  listCreditHistory(req: Request, res: Response, next?: NextFunction): Promise<void>;
 }
 
 export class CompaniesController implements ICompaniesController {
@@ -30,7 +33,7 @@ export class CompaniesController implements ICompaniesController {
    */
   public async createCompany(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const result = await this.companiesService.createCompany(req.body);
+      const result = await this.companiesService.createCompany(req.body, (req as any).user?.sub);
 
       sendSuccess(
         res,
@@ -201,6 +204,47 @@ export class CompaniesController implements ICompaniesController {
       } else {
         sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
       }
+    }
+  }
+
+  // GET /:id/credit
+  public async getCredit(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    await this.run(res, next, async () => {
+      const credit = await this.companiesService.getCompanyCreditStatus(req.params.id);
+      sendSuccess(res, { companyId: req.params.id, credit }, 'Company credit retrieved successfully.', 200);
+    });
+  }
+
+  // POST /:id/credit/adjustments
+  public async adjustCredit(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    await this.run(res, next, async () => {
+      const credit = await this.companiesService.applyCompanyCreditAdjustment(
+        req.params.id,
+        req.body,
+        (req as any).user?.sub
+      );
+      sendSuccess(res, { companyId: req.params.id, credit }, 'Credit adjustment applied successfully.', 201);
+    });
+  }
+
+  // GET /:id/credit/history
+  public async listCreditHistory(req: Request, res: Response, next?: NextFunction): Promise<void> {
+    await this.run(res, next, async () => {
+      const result = await this.companiesService.listCompanyCreditHistory(req.params.id, req.query as any);
+      sendSuccess(res, result, 'Credit history retrieved successfully.', 200);
+    });
+  }
+
+  private async run(res: Response, next: NextFunction | undefined, action: () => Promise<void>): Promise<void> {
+    try {
+      await action();
+    } catch (error) {
+      if (error instanceof AppError) {
+        sendError(res, error.errorCode, error.message, error.statusCode, error.details);
+        return;
+      }
+      if (next) next(error);
+      else sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
     }
   }
 }

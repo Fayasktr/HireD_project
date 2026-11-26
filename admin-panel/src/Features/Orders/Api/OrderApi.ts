@@ -184,9 +184,54 @@ function mapRawOrder(raw: RawOrderDto): Order {
 
 const inFlightOrderRequests = new Map<string, Promise<OrderListResponse>>()
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const ALLOWED_ORDER_TRIAGE_QUERY_KEYS = [
+  'page',
+  'limit',
+  'status',
+  'companyId',
+  'vehicleNeeded',
+  'date',
+  'fromDate',
+  'toDate',
+  'search',
+  'entityType',
+  'category',
+  'b2cType',
+  'regionId',
+  'includeCompleted',
+  'isBackdated',
+  'hasDiscrepancy',
+  'isDiscrepancyHeld',
+  'sort',
+] as const
+
+/**
+ * Whitelists only backend-accepted `listTriageOrdersQuerySchema` keys so strict
+ * query validation never receives legacy parameters like `regions` or `region`.
+ */
+function buildOrderTriageQueryParams(params?: OrderListParams): Record<string, unknown> {
+  if (!params) return {}
+  const record = params as Record<string, unknown>
+  const queryParams: Record<string, unknown> = {}
+
+  for (const key of ALLOWED_ORDER_TRIAGE_QUERY_KEYS) {
+    const val = record[key]
+    if (val === undefined || val === null || val === '') continue
+    if (key === 'regionId' && (typeof val !== 'string' || !UUID_REGEX.test(val.trim()))) {
+      continue
+    }
+    queryParams[key] = typeof val === 'string' ? val.trim() : val
+  }
+
+  return queryParams
+}
+
 export const orderApi = {
   getOrders: async (params?: OrderListParams): Promise<OrderListResponse> => {
-    const key = JSON.stringify(params || {})
+    const queryParams = buildOrderTriageQueryParams(params)
+    const key = JSON.stringify(queryParams)
     const existing = inFlightOrderRequests.get(key)
     if (existing) {
       return existing
@@ -194,7 +239,7 @@ export const orderApi = {
 
     const promise = (async () => {
       try {
-        const res = await httpClient.get(ORDER_ENDPOINTS.TRIAGE, { params })
+        const res = await httpClient.get(ORDER_ENDPOINTS.TRIAGE, { params: queryParams })
         const data = res.data?.data || res.data
         const rawItems = data?.items || (Array.isArray(data) ? data : [])
         const items: Order[] = rawItems.map(mapRawOrder)

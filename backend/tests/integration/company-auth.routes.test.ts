@@ -377,4 +377,36 @@ describe('Company Auth API Routes Integration Tests', () => {
     await request(app).post('/api/v1/company/auth/login')
       .send({ email: testCompanyPayload.contactEmail, password: changedPassword }).expect(200);
   });
+
+  it('blocks login with 403 ACCOUNT_SUSPENDED when a pending company is suspended', async () => {
+    const email = `suspended.pending.${Date.now()}@test.com`;
+    const createRes = await request(app)
+      .post('/api/v1/staff/companies')
+      .send({
+        companyName: 'Suspended Pending Co',
+        contactPerson: 'Jane Doe',
+        contactEmail: email,
+        contactPhone: `+9198${String(Date.now()).slice(-8)}`,
+        address: 'Kochi, Kerala',
+        driverSplitPercent: 70,
+        companySplitPercent: 30,
+      })
+      .expect(201);
+
+    const createdId = createRes.body.data.company.id;
+    const tempPassword = createRes.body.data.generatedPassword;
+
+    await request(app)
+      .patch(`/api/v1/staff/companies/${createdId}/status`)
+      .send({ isSuspended: true, reason: 'Suspended before first login' })
+      .expect(200);
+
+    const res = await request(app)
+      .post('/api/v1/company/auth/login')
+      .send({ email, password: tempPassword })
+      .expect(403);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('ACCOUNT_SUSPENDED');
+  });
 });

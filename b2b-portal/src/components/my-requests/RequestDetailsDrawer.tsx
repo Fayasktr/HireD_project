@@ -217,6 +217,23 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
                 <span className="info-value">{createdOn}</span>
               </div>
               <div className="info-keyval-item">
+                <span className="info-label">Trip Category</span>
+                <span className="info-value font-semibold text-[#6F2794]">{tripTypeDisplay}</span>
+              </div>
+              {request.categoryMeta?.category === 'VEHICLE_CHANGE' &&
+                request.categoryMeta.secondaryVehicleLabel && (
+                  <div className="info-keyval-item">
+                    <span className="info-label">Swap Vehicle</span>
+                    <span className="info-value">{request.categoryMeta.secondaryVehicleLabel}</span>
+                  </div>
+                )}
+              {request.categoryMeta?.category === 'OTHER_WORKS' && request.categoryMeta.workType && (
+                <div className="info-keyval-item">
+                  <span className="info-label">Work Type</span>
+                  <span className="info-value">{request.categoryMeta.workType}</span>
+                </div>
+              )}
+              <div className="info-keyval-item">
                 <span className="info-label">Business Purpose</span>
                 <span className="info-value">{businessPurpose}</span>
               </div>

@@ -148,21 +148,58 @@ describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
 
     it('calculates client statement tripAmount from reviewed odometerDistanceKm when override is unset', () => {
       const calc = new StatementBillingCalculator();
-      const amount = calc.resolveTripAmount(
+      const bands = [
+        { minDistanceKm: 0, maxDistanceKm: 50, baseFare: 200, ratePerKm: 15 },
+        { minDistanceKm: 50, maxDistanceKm: null, baseFare: 300, ratePerKm: 12 },
+      ];
+
+      // default EXCESS_KM: 300 + (60 - 50) * 12 = 420.00
+      const excessAmount = calc.resolveTripAmount(
         {
           tripAmount: null,
           walletCreditAmount: '300.00',
           companyShareAmount: null,
           driverSplitPercent: '80.00',
           odometerDistanceKm: '60.00',
+          clientPriceChartBands: bands,
+        },
+        '80.00',
+      );
+      expect(excessAmount).toBe('420.00');
+
+      // TOTAL_KM legacy: 300 + 60 * 12 = 1020.00
+      const totalAmount = calc.resolveTripAmount(
+        {
+          tripAmount: null,
+          walletCreditAmount: '300.00',
+          companyShareAmount: null,
+          driverSplitPercent: '80.00',
+          odometerDistanceKm: '60.00',
+          clientPricingMode: 'TOTAL_KM',
+          clientPriceChartBands: bands,
+        },
+        '80.00',
+      );
+      expect(totalAmount).toBe('1020.00');
+
+      // PROGRESSIVE: 300 flat for 0-10 + 10*20 for 10-20 + 5*15 for 20-25 = 575.00
+      const progAmount = calc.resolveTripAmount(
+        {
+          tripAmount: null,
+          walletCreditAmount: '300.00',
+          companyShareAmount: null,
+          driverSplitPercent: '80.00',
+          odometerDistanceKm: '25.00',
+          clientPricingMode: 'PROGRESSIVE',
           clientPriceChartBands: [
-            { minDistanceKm: 0, maxDistanceKm: 50, baseFare: 200, ratePerKm: 15 },
-            { minDistanceKm: 50, maxDistanceKm: null, baseFare: 300, ratePerKm: 12 },
+            { minDistanceKm: 0, maxDistanceKm: 10, baseFare: 300, ratePerKm: 0 },
+            { minDistanceKm: 10, maxDistanceKm: 20, baseFare: 0, ratePerKm: 20 },
+            { minDistanceKm: 20, maxDistanceKm: null, baseFare: 0, ratePerKm: 15 },
           ],
         },
         '80.00',
       );
-      expect(amount).toBe('1020.00'); // 300 + 60 * 12
+      expect(progAmount).toBe('575.00');
     });
   });
 

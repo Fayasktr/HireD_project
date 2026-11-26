@@ -6,7 +6,12 @@ import { Input } from '@/Components/Ui/Input'
 import { PhoneInput } from '@/Components/Ui/PhoneInput'
 import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
-import { PHONE_REGEX } from '@/Features/B2B/Schemas/CompanySchemas'
+import { RegionMultiSelect } from '@/Features/B2B/Components/RegionMultiSelect'
+import {
+  PHONE_REGEX,
+  splitPhoneWithCountryCode,
+  formatInternationalPhone,
+} from '@/Features/B2B/Schemas/CompanySchemas'
 import { useUpdateCompany } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
@@ -26,15 +31,20 @@ interface EditCompanyFormProps {
 }
 
 function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) {
+  const initialPhone = splitPhoneWithCountryCode(company.spoc?.phone)
+  const [countryCode, setCountryCode] = useState(initialPhone.countryCode)
   const [formData, setFormData] = useState({
     name: company.name || '',
     billingAddress: company.billingAddress || '',
     spocName: company.spoc?.name || '',
     spocEmail: company.spoc?.email || '',
-    spocPhone: company.spoc?.phone || '',
+    spocPhone: initialPhone.localDigits,
     notes: company.notes || '',
     auditReason: '',
   })
+  const [regionIds, setRegionIds] = useState<string[]>(
+    company.regionIds || company.regions?.map((r) => r.id) || []
+  )
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [apiError, setApiError] = useState<string | null>(null)
 
@@ -79,7 +89,7 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
 
     if (isLegalIdentityChanged) {
       if (!formData.auditReason.trim() || formData.auditReason.trim().length < 10) {
-        nextErrors.auditReason = 'Audit reason is mandatory (min 10 characters) when changing Legal Name or GSTIN'
+        nextErrors.auditReason = 'Audit reason is mandatory (min 10 characters) when changing Legal Name'
       }
     }
 
@@ -99,13 +109,13 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
     try {
       await updateCompanyMutation.mutateAsync({
         name: formData.name.trim(),
-        gstin: company.gstin || undefined,
         billingAddress: formData.billingAddress.trim(),
         spocName: formData.spocName.trim(),
         spocEmail: formData.spocEmail.trim(),
-        spocPhone: formData.spocPhone.trim(),
+        spocPhone: formatInternationalPhone(countryCode, formData.spocPhone),
         notes: formData.notes.trim() || undefined,
         auditReason: formData.auditReason.trim() || undefined,
+        regionIds,
       })
       toast.edit(`Corporate account "${formData.name.trim()}" updated successfully`)
       onClose()
@@ -186,6 +196,8 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
           <PhoneInput
             label="Phone Number"
             placeholder="e.g. 9876543201"
+            countryCode={countryCode}
+            onCountryCodeChange={setCountryCode}
             value={formData.spocPhone}
             onChange={(e) => {
               const digits = e.target.value.replace(/\D/g, '').slice(0, 10)
@@ -226,6 +238,14 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
           />
         </div>
       )}
+
+      {/* Operating Regions */}
+      <div className="p-4 bg-slate-50/60 border border-gray-200/80 rounded-2xl">
+        <RegionMultiSelect
+          selectedIds={regionIds}
+          onChange={setRegionIds}
+        />
+      </div>
 
       {/* Operational Notes */}
       <Textarea

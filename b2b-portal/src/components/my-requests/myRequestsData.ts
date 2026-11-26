@@ -1,6 +1,10 @@
 import type { TransportationRequestItem, DriverInfo, TimelineEvent, RequestStatus } from './myRequestsTypes';
-import type { TripRequestData } from '../../services/tripRequestService';
-import { resolveCompanyName } from '../../utils/companyName';
+import type { TripRequestData } from '@/services/tripRequestService';
+import {
+  TRIP_CATEGORY_META,
+  parseTripCategoryFromApiData,
+} from '@/constants/tripCategories';
+import { resolveCompanyName } from '@/utils/companyName';
 
 export interface BuildTimelineParams {
   status: RequestStatus | string;
@@ -512,11 +516,13 @@ export function buildLifecycleTimeline(params: BuildTimelineParams): TimelineEve
   }
 
   // 4. Fallback status-based lifecycle when tripStatus is absent:
+  const isCreditHeld = normStatus === 'HELD_FOR_CREDIT_APPROVAL';
   const isReceived =
     normStatus === 'RECEIVED' ||
     normStatus === 'PENDING' ||
     normStatus === 'PENDING_REVIEW' ||
-    normStatus === 'DRAFT';
+    normStatus === 'DRAFT' ||
+    isCreditHeld;
   const isAccepted = normStatus === 'ACCEPTED' || normStatus === 'IN_PROGRESS';
   const isDriverAssigned = normStatus === 'DRIVER_ASSIGNED';
   const isOngoing = normStatus === 'ONGOING';
@@ -530,12 +536,14 @@ export function buildLifecycleTimeline(params: BuildTimelineParams): TimelineEve
       description: `Order Code: ${code}`,
     },
     {
-      title: isReceived ? 'Under Review' : 'Accepted',
-      timestamp: isReceived ? 'Reviewing' : 'Accepted',
+      title: isCreditHeld ? 'Credit Hold Review' : isReceived ? 'Under Review' : 'Accepted',
+      timestamp: isCreditHeld ? 'Credit Hold' : isReceived ? 'Reviewing' : 'Accepted',
       status: isReceived ? 'in_progress' : 'completed',
-      description: isReceived
-        ? 'Operations desk reviewing request. Order will be accepted soon.'
-        : 'Request accepted by operations team',
+      description: isCreditHeld
+        ? 'Order exceeds available company credit limit and awaits Admin approval.'
+        : isReceived
+          ? 'Operations desk reviewing request. Order will be accepted soon.'
+          : 'Request accepted by operations team',
     },
     {
       title: isReceived || isAccepted ? 'Driver Assignment' : 'Driver Assigned',
@@ -873,6 +881,7 @@ export const INITIAL_REQUESTS_MOCK: TransportationRequestItem[] = [
 export const STATUS_TAB_TO_API_STATUS: Record<string, string | undefined> = {
   ALL: undefined,
   RECEIVED: 'RECEIVED',
+  HELD_FOR_CREDIT_APPROVAL: 'HELD_FOR_CREDIT_APPROVAL',
   ACCEPTED: 'ACCEPTED',
   DRIVER_ASSIGNED: 'DRIVER_ASSIGNED',
   ONGOING: 'ONGOING',
@@ -936,6 +945,10 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     mappedStatus = 'ACCEPTED';
     statusDisplay = 'Accepted';
     statusColor = 'blue';
+  } else if (s === 'HELD_FOR_CREDIT_APPROVAL') {
+    mappedStatus = 'HELD_FOR_CREDIT_APPROVAL';
+    statusDisplay = 'Credit Hold';
+    statusColor = 'amber';
   } else if (s === 'RECEIVED' || s === 'PENDING' || s === 'PENDING_REVIEW') {
     mappedStatus = 'RECEIVED';
     statusDisplay = 'Received';
@@ -1047,11 +1060,14 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
 
   const totalAmount = tripAmount !== undefined ? tripAmount + totalExpenses : undefined;
 
+  const { config: categoryMeta, cleanNotes } = parseTripCategoryFromApiData(item);
+  const categoryInfo = TRIP_CATEGORY_META[categoryMeta.category];
+
   return {
     id: item.id,
     refCode: item.code.startsWith('#') ? item.code : `#${item.code}`,
     tripType: item.tripType || 'POINT_TO_POINT',
-    tripTypeDisplay: item.tripType ? item.tripType.replace(/_/g, '-') : 'POINT-TO-POINT',
+    tripTypeDisplay: categoryInfo.label,
     scheduledDateLabel: formattedScheduled,
     scheduledTripDate: formattedScheduledFull,
     timingLabel: 'SCHEDULED PICKUP',
@@ -1097,7 +1113,8 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
       dateStyle: 'medium',
       timeStyle: 'short',
     }).format(new Date(item.createdAt)),
-    businessPurpose: item.notes || 'Corporate Transit Request',
+    businessPurpose: cleanNotes || 'Corporate Transit Request',
+    categoryMeta,
     journeyDetails: {
       pickupFullAddress: pickup,
       pickupTime: formattedScheduled,
@@ -1117,7 +1134,7 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
       code: item.code,
       createdAt: item.createdAt,
       scheduledAt: item.scheduledAt,
-      notes: item.notes,
+      notes: cleanNotes || null,
       driverName: driverData?.fullName || item.assignment?.driver?.fullName || undefined,
       vehicleText: item.assignment?.driver?.vehicleNumber || item.vehicleNumber || item.vehicleMakeAndModel || undefined,
       assignmentStatus: item.assignment?.status,

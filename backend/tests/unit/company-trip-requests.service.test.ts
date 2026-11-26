@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { CompanyTripRequestsService } from '../../src/modules/company-trip-requests/services/company-trip-requests.service.js';
 import { OrderCodeService } from '../../src/modules/company-trip-requests/services/order-code.service.js';
 import { TripRequestScheduleService } from '../../src/modules/company-trip-requests/services/trip-request-schedule.service.js';
 import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository.js';
 import {
+  CompanyCreditGuardPort,
   CompanyTripRequestEntity,
   OrderStatus,
   OrderSource,
@@ -356,6 +357,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       REJECTED: 0,
       CANCELLED: 0,
       COMPLETED: 0,
+      HELD_FOR_CREDIT_APPROVAL: 0,
     });
 
     const receivedList = await service.listTripRequests(companyId, {
@@ -782,6 +784,159 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       expect(getUserFriendlyErrorMessage(genericBadReqErr)).toBe(
         ERROR_MESSAGES.GENERIC_BAD_REQUEST
       );
+    });
+  });
+
+  describe('Phase 2 Credit Hold Parity & Category-Aware 6-Digit OTPs (PR #1)', () => {
+    it('holds over-credit drafts in HELD_FOR_CREDIT_APPROVAL during submitDraft and notifies admins', async () => {
+      const creditGuard: CompanyCreditGuardPort = {
+        checkOrderCreditHold: vi.fn().mockResolvedValue({
+          exceedsCredit: true,
+          estimatedCharge: 1200,
+          availableCredit: 500,
+        }),
+        notifyCreditHold: vi.fn().mockRejectedValue(new Error('Push transient failure')),
+      };
+      const guardedService = new CompanyTripRequestsService(
+        repository,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(repository),
+        new OrderCodeService(repository),
+        undefined,
+        creditGuard
+      );
+
+      const schedule = getFutureSchedule();
+      const draft = await guardedService.createDraft(companyId, {
+        pickupAddress: 'Yard A',
+        pickupLatitude: 9.9312,
+        pickupLongitude: 76.2673,
+      });
+      expect(draft.status).toBe(OrderStatus.DRAFT);
+      expect(creditGuard.checkOrderCreditHold).not.toHaveBeenCalled();
+
+      const submitted = await guardedService.submitDraft(companyId, draft.id, {
+        dropAddress: 'Port B',
+        dropLatitude: 10.1518,
+        dropLongitude: 76.393,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'car',
+        automatic: true,
+        isElectric: false,
+      });
+
+      expect(submitted.status).toBe(OrderStatus.HELD_FOR_CREDIT_APPROVAL);
+      expect(submitted.isCreditHeld).toBe(true);
+      expect(submitted.creditHeldReason).toBe('Order exceeds available revolving credit limit');
+      expect(submitted.distanceKm).toBeGreaterThan(20);
+      expect(creditGuard.checkOrderCreditHold).toHaveBeenCalledWith(companyId, submitted.distanceKm);
+      expect(creditGuard.notifyCreditHold).toHaveBeenCalledWith(companyId, submitted.code, 1200, 500);
+
+      const list = await guardedService.listTripRequests(companyId, { page: 1, limit: 10 });
+      expect(list.statusCounts.HELD_FOR_CREDIT_APPROVAL).toBe(1);
+    });
+
+    it('re-evaluates credit hold during updateTripRequest when route coordinates change', async () => {
+      const checkOrderCreditHold = vi.fn()
+        .mockResolvedValueOnce({ exceedsCredit: true, estimatedCharge: 1800, availableCredit: 800 })
+        .mockResolvedValueOnce({ exceedsCredit: false, estimatedCharge: 400, availableCredit: 800 });
+      const creditGuard: CompanyCreditGuardPort = {
+        checkOrderCreditHold,
+        notifyCreditHold: vi.fn().mockResolvedValue(undefined),
+      };
+      const guardedService = new CompanyTripRequestsService(
+        repository,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(repository),
+        new OrderCodeService(repository),
+        undefined,
+        creditGuard
+      );
+
+      const schedule = getFutureSchedule();
+      const held = await guardedService.createTripRequest(companyId, {
+        pickupAddress: 'Kochi Yard',
+        pickupLatitude: 9.9312,
+        pickupLongitude: 76.2673,
+        dropAddress: 'Far Port',
+        dropLatitude: 10.85,
+        dropLongitude: 76.27,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'car',
+        automatic: false,
+        isElectric: false,
+      });
+      expect(held.status).toBe(OrderStatus.HELD_FOR_CREDIT_APPROVAL);
+      expect(held.isCreditHeld).toBe(true);
+
+      const released = await guardedService.updateTripRequest(companyId, held.id, {
+        dropAddress: 'Nearby Point',
+        dropLatitude: 9.94,
+        dropLongitude: 76.27,
+      });
+      expect(released.status).toBe(OrderStatus.RECEIVED);
+      expect(released.isCreditHeld).toBe(false);
+      expect(released.creditHeldReason).toBeNull();
+    });
+
+    it('resolves category-aware 6-digit OTPs (RETURN yardReceiverOtp, OTHER_WORKS otpRequired=false, pre-dispatch persistence, and credit-hold guard)', async () => {
+      const held = await repository.create({
+        code: 'ORD-HELD-1',
+        companyId,
+        status: OrderStatus.HELD_FOR_CREDIT_APPROVAL,
+        source: OrderSource.B2B_PORTAL,
+        tripType: 'POINT_TO_POINT',
+      });
+      await expect(service.getOrderDeliveryOtp(companyId, held.id)).rejects.toThrow(
+        'Delivery OTP is generated only after order acceptance'
+      );
+
+      const returnOrder = await repository.create({
+        code: 'ORD-RET-1',
+        companyId,
+        status: OrderStatus.ACCEPTED,
+        source: OrderSource.B2B_PORTAL,
+        tripType: 'POINT_TO_POINT',
+      });
+      repository.orderMeta.set(returnOrder.id, {
+        category: 'RETURN',
+        otpRequired: true,
+        deliveryOtp: null,
+        yardReceiverOtp: null,
+      });
+      const ret1 = await service.getOrderDeliveryOtp(companyId, returnOrder.id);
+      const ret2 = await service.getOrderDeliveryOtp(companyId, returnOrder.id);
+      expect(ret1.otpRequired).toBe(true);
+      expect(ret1.otpChannel).toBe('YARD_RECEIVER_OTP');
+      expect(ret1.deliveryOtp).toMatch(/^\d{6}$/);
+      expect(ret2.deliveryOtp).toBe(ret1.deliveryOtp);
+      expect(repository.orderMeta.get(returnOrder.id)?.yardReceiverOtp).toBe(ret1.deliveryOtp);
+
+      const otherWorksOrder = await repository.create({
+        code: 'ORD-OTH-1',
+        companyId,
+        status: OrderStatus.ACCEPTED,
+        source: OrderSource.B2B_PORTAL,
+        tripType: 'POINT_TO_POINT',
+      });
+      repository.orderMeta.set(otherWorksOrder.id, {
+        category: 'OTHER_WORKS',
+        otpRequired: false,
+        deliveryOtp: null,
+        yardReceiverOtp: null,
+      });
+      const otherOtp = await service.getOrderDeliveryOtp(companyId, otherWorksOrder.id);
+      expect(otherOtp).toEqual({
+        orderId: otherWorksOrder.id,
+        orderCode: 'ORD-OTH-1',
+        category: 'OTHER_WORKS',
+        otpRequired: false,
+        otpChannel: 'NONE',
+        deliveryOtp: null,
+        instructions: 'OTP closure is not required for this work order.',
+      });
     });
   });
 });

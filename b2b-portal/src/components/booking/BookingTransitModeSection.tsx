@@ -1,14 +1,20 @@
 import React, { useState, useRef } from 'react';
 import { Clock, Calendar, MapPin } from 'lucide-react';
+import {
+  DEFAULT_B2B_TRIP_CATEGORY,
+  TRIP_CATEGORY_META,
+  type B2BTripCategory,
+} from '@/constants/tripCategories';
 import type { TransitMode, LocationCoordinate } from './bookingTypes';
-import type { CompanyVehicle } from '../dashboard/fleetTypes';
-import type { TripRequestData } from '../../services/tripRequestService';
+import type { CompanyVehicle } from '@/components/dashboard/fleetTypes';
+import type { TripRequestData } from '@/services/tripRequestService';
 import { LocationPickerModal } from './LocationPickerModal';
 import { DraftsDropdown } from './DraftsDropdown';
 import { VehicleScheduleSection } from './VehicleScheduleSection';
 import { VehicleDropdownPicker } from './VehicleDropdownPicker';
 
 export interface BookingTransitModeSectionProps {
+  category?: B2BTripCategory;
   transitMode?: TransitMode;
   onSelectTransitMode?: (mode: TransitMode) => void;
   pickupLocation: string;
@@ -55,6 +61,7 @@ const getTodayDateStr = (): string => {
 };
 
 export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps> = ({
+  category = DEFAULT_B2B_TRIP_CATEGORY,
   pickupLocation,
   onPickupLocationChange,
   pickupCoords,
@@ -107,6 +114,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
   };
 
   const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId);
+  const categoryMeta = TRIP_CATEGORY_META[category];
 
   return (
     <section
@@ -144,7 +152,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           <div className="form-field-group">
             <div className="form-field-header">
               <label htmlFor="pickup-location-input" className="form-field-label">
-                <span>PICKUP LOCATION</span>
+                <span>{categoryMeta.pickupLabel}</span>
                 <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
               </label>
             </div>
@@ -160,7 +168,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
                 type="text"
                 value={pickupLocation}
                 onChange={(e) => onPickupLocationChange(e.target.value)}
-                placeholder="Click to search or pin on map..."
+                placeholder={categoryMeta.pickupPlaceholder}
                 className="cursor-pointer font-medium"
               />
             </div>
@@ -174,7 +182,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           <div className="form-field-group">
             <div className="form-field-header">
               <label htmlFor="destination-location-input" className="form-field-label">
-                <span>DROP LOCATION</span>
+                <span>{categoryMeta.dropLabel}</span>
                 <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
               </label>
             </div>
@@ -190,7 +198,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
                 type="text"
                 value={destinationLocation}
                 onChange={(e) => onDestinationLocationChange(e.target.value)}
-                placeholder="Click to search or pin on map..."
+                placeholder={categoryMeta.dropPlaceholder}
                 className="cursor-pointer font-medium"
               />
             </div>

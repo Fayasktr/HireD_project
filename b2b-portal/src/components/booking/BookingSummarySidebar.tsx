@@ -6,17 +6,27 @@ import {
   Clock,
   Loader2,
   Navigation,
+  AlertTriangle,
+  IndianRupee,
 } from 'lucide-react';
+import { useTripFareEstimate } from '../../hooks/useRateCard';
+import {
+  TRIP_CATEGORY_META,
+  sanitizeChecklistItems,
+  type TripCategoryConfig,
+} from '@/constants/tripCategories';
 import type {
   VehicleCategory,
   TransmissionType,
   FuelType,
 } from './bookingTypes';
 import { VEHICLE_CATEGORIES } from './bookingTypes';
-import type { CompanyVehicle } from '../dashboard/fleetTypes';
-import { calculateDistanceAndEta } from '../../utils/distanceUtils';
+import type { CompanyVehicle } from '@/components/dashboard/fleetTypes';
+import { calculateDistanceAndEta } from '@/utils/distanceUtils';
 
 export interface BookingSummarySidebarProps {
+  categoryConfig?: TripCategoryConfig;
+  secondaryVehicle?: CompanyVehicle | null;
   vehicleName?: string;
   vehicleCategory?: VehicleCategory;
   transmission?: TransmissionType;
@@ -39,6 +49,8 @@ export interface BookingSummarySidebarProps {
 }
 
 export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
+  categoryConfig,
+  secondaryVehicle,
   vehicleCategory,
   vehicleName,
   selectedVehicleTier,
@@ -59,11 +71,20 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
 }) => {
   const activeCategory = vehicleCategory || selectedVehicleTier || 'suv';
   const categoryData = VEHICLE_CATEGORIES.find((c) => c.id === activeCategory);
+  const tripCategoryInfo = categoryConfig ? TRIP_CATEGORY_META[categoryConfig.category] : null;
+  const cleanChecklistCount = categoryConfig
+    ? sanitizeChecklistItems(categoryConfig.customChecklistItems).length
+    : 0;
 
   // Dynamic Distance & ETA based on coordinates
   const { distanceKm, formattedEta } = React.useMemo(() => {
     return calculateDistanceAndEta(pickupCoords, destinationCoords);
   }, [pickupCoords, destinationCoords]);
+
+  const hasRoute = Boolean(pickupLocation && destinationLocation && distanceKm > 0);
+  const { data: fareEstimate, isLoading: isEstimatingFare } = useTripFareEstimate(
+    hasRoute ? distanceKm : undefined
+  );
 
   return (
     <aside className="booking-summary-column" aria-label="Booking Summary">
@@ -129,6 +150,49 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
 
         {/* Key-Value Details List */}
         <div className="summary-details-list">
+          {tripCategoryInfo && (
+            <div className="summary-detail-row">
+              <span className="summary-detail-label">Trip Category</span>
+              <span className="summary-detail-value font-semibold text-[#6F2794]">
+                {tripCategoryInfo.label}
+              </span>
+            </div>
+          )}
+
+          {categoryConfig?.category === 'VEHICLE_CHANGE' && (
+            <div className="summary-detail-row">
+              <span className="summary-detail-label">Second Vehicle</span>
+              <span className="summary-detail-value font-medium">
+                {secondaryVehicle
+                  ? `${secondaryVehicle.makeAndModel} (${secondaryVehicle.registrationNumber})`
+                  : categoryConfig.secondaryVehicleLabel || (
+                      <span className="text-slate-400 italic">Not selected</span>
+                    )}
+              </span>
+            </div>
+          )}
+
+          {categoryConfig?.category === 'OTHER_WORKS' && (
+            <>
+              <div className="summary-detail-row">
+                <span className="summary-detail-label">Work Type</span>
+                <span className="summary-detail-value font-medium max-w-[180px] truncate">
+                  {categoryConfig.workType.trim() || (
+                    <span className="text-slate-400 italic">Required</span>
+                  )}
+                </span>
+              </div>
+              {cleanChecklistCount > 0 && (
+                <div className="summary-detail-row">
+                  <span className="summary-detail-label">Checklist Items</span>
+                  <span className="summary-detail-value font-semibold">
+                    {cleanChecklistCount} item{cleanChecklistCount === 1 ? '' : 's'}
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+
           <div className="summary-detail-row">
             <span className="summary-detail-label">Company Vehicle</span>
             <span
@@ -197,7 +261,64 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
               {tripNotes ? (tripNotes.length > 25 ? `${tripNotes.slice(0, 25)}...` : tripNotes) : 'None specified'}
             </span>
           </div>
+
+          {hasRoute && (
+            <div className="summary-detail-row items-start">
+              <span className="summary-detail-label flex items-center gap-1">
+                <IndianRupee size={12} className="text-[#6F2794]" />
+                <span>Estimated Fare</span>
+              </span>
+              <div className="text-right">
+                {isEstimatingFare ? (
+                  <span className="text-xs text-slate-400 inline-flex items-center gap-1">
+                    <Loader2 size={11} className="animate-spin" />
+                    Calculating...
+                  </span>
+                ) : fareEstimate && typeof fareEstimate.estimatedFare === 'number' ? (
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-bold text-[#6F2794]">
+                      ₹{fareEstimate.estimatedFare.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                    </div>
+                    {fareEstimate.breakdown && (
+                      <div className="text-[11px] text-slate-500">
+                        Base ₹{fareEstimate.breakdown.baseFare.toLocaleString('en-IN')}
+                        {fareEstimate.breakdown.billableKm > 0 && fareEstimate.breakdown.ratePerKm > 0
+                          ? ` + ${fareEstimate.breakdown.billableKm} km × ₹${fareEstimate.breakdown.ratePerKm}`
+                          : ''}
+                      </div>
+                    )}
+                    {fareEstimate.breakdown?.tiers && fareEstimate.breakdown.tiers.length > 0 && (
+                      <div className="text-[10px] text-slate-400">
+                        {fareEstimate.breakdown.tiers.length} progressive tier
+                        {fareEstimate.breakdown.tiers.length === 1 ? '' : 's'}
+                      </div>
+                    )}
+                    <div className="text-[10px] text-slate-400">
+                      Map estimate; final bill uses verified odometer km
+                    </div>
+                  </div>
+                ) : (
+                  <span className="text-xs text-slate-400 italic">Fare estimate unavailable</span>
+                )}
+              </div>
+            </div>
+          )}
         </div>
+
+        {/* Non-blocking Credit Hold Warning */}
+        {fareEstimate?.creditCheck?.wouldExceedCredit && (
+          <div
+            role="alert"
+            className="mb-3 flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900"
+          >
+            <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
+            <span>
+              Estimated fare exceeds your available credit (₹
+              {Math.max(fareEstimate.creditCheck.availableCredit, 0).toLocaleString('en-IN')}).
+              Submitting will place this order on <strong>Credit Hold</strong> for Admin approval.
+            </span>
+          </div>
+        )}
 
         {/* Submit Booking Request Button */}
         <button
@@ -237,12 +358,26 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
           </div>
           <div className="summary-trust-item">
             <Shield size={13} className="text-emerald-500 shrink-0" />
-            <span>Live secure OTP generated upon driver arrival</span>
+            <span>
+              {categoryConfig?.category === 'OTHER_WORKS' && !categoryConfig.otpRequired
+                ? 'Closure OTP disabled (photo + odometer closure)'
+                : categoryConfig?.category === 'RETURN'
+                  ? '6-digit Yard Receiver OTP shown after collection'
+                  : '6-digit closure OTP generated upon arrival'}
+            </span>
           </div>
-          <div className="summary-trust-item">
-            <Clock size={13} className="text-sky-500 shrink-0" />
-            <span>Free cancellation up to 2 hours before schedule</span>
-          </div>
+          {(!categoryConfig ||
+            categoryConfig.category !== 'OTHER_WORKS' ||
+            categoryConfig.yardRuleRequired) && (
+            <div className="summary-trust-item">
+              <Clock size={13} className="text-sky-500 shrink-0" />
+              <span>
+                {categoryConfig?.category === 'RETURN'
+                  ? '30-min early arrival rule applies at Collection Point'
+                  : '30-min early arrival rule applies at Pickup Yard'}
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </aside>

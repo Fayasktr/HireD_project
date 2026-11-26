@@ -61,7 +61,7 @@ export class CompanyPasskeyService implements ICompanyPasskeyService {
       throw new NotFoundError('Company', companyId);
     }
 
-    if (!company.isActive || company.mustChangePassword) {
+    if (!company.isActive || company.isSuspended || company.mustChangePassword) {
       throw new UnauthorizedError('Company must complete password setup before registering passkeys');
     }
 
@@ -157,7 +157,7 @@ export class CompanyPasskeyService implements ICompanyPasskeyService {
       throw new InvalidCredentialsError('Invalid corporate email address');
     }
 
-    if (!company.isActive || company.mustChangePassword) {
+    if (!company.isActive || company.isSuspended || company.mustChangePassword) {
       throw new UnauthorizedError('Account is not active or requires initial password setup');
     }
 
@@ -195,7 +195,7 @@ export class CompanyPasskeyService implements ICompanyPasskeyService {
       throw new InvalidCredentialsError('Invalid corporate email address');
     }
 
-    if (!company.isActive || company.mustChangePassword) {
+    if (!company.isActive || company.isSuspended || company.mustChangePassword) {
       throw new UnauthorizedError('Account is not active or requires initial password setup');
     }
 

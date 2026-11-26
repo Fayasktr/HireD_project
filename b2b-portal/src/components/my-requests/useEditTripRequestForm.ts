@@ -1,5 +1,9 @@
 import { useState, useCallback } from 'react';
-import type { TripRequestData } from '../../services/tripRequestService';
+import type { TripRequestData } from '@/services/tripRequestService';
+import {
+  type TripCategoryConfig,
+  parseTripCategoryFromApiData,
+} from '@/constants/tripCategories';
 
 export interface EditFormState {
   pickupAddress: string;
@@ -12,6 +16,7 @@ export interface EditFormState {
   time: string;
   vehicleId: string;
   note: string;
+  categoryConfig?: TripCategoryConfig;
 }
 
 export interface EditFormErrors {
@@ -43,6 +48,7 @@ export function parseScheduledAt(scheduledAt?: string): { date: string; time: st
 
 export function deriveInitialFormState(raw: TripRequestData): EditFormState {
   const { date, time } = parseScheduledAt(raw.scheduledAt);
+  const { config, cleanNotes } = parseTripCategoryFromApiData(raw);
   return {
     pickupAddress: raw.pickupAddress || '',
     pickupLatitude: typeof raw.pickupLatitude === 'number' && !isNaN(raw.pickupLatitude) ? raw.pickupLatitude : 12.9716,
@@ -53,7 +59,8 @@ export function deriveInitialFormState(raw: TripRequestData): EditFormState {
     date,
     time,
     vehicleId: raw.vehicleId || '',
-    note: raw.notes || '',
+    note: cleanNotes,
+    categoryConfig: config,
   };
 }
 

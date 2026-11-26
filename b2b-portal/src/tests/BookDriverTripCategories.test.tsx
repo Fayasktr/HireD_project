@@ -1,0 +1,354 @@
+import '@testing-library/jest-dom/vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BookDriverPage } from '@/pages/BookDriverPage';
+import { useAuthStore } from '@/store/useAuthStore';
+import { tokenStorage } from '@/services/tokenStorage';
+import { useToastStore } from '@/store/useToastStore';
+import { parseTripCategoryFromApiData } from '@/constants/tripCategories';
+
+const TWO_VEHICLES = [
+  {
+    id: '11111111-1111-4111-8111-111111111111',
+    makeAndModel: 'Toyota Innova Crysta',
+    registrationNumber: 'KL-01-AA-1111',
+    transmission: 'AUTOMATIC',
+    fuelType: 'DIESEL',
+    vehicleType: 'suv',
+    isAvailable: true,
+    status: 'available',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222222',
+    makeAndModel: 'Honda City',
+    registrationNumber: 'KL-01-BB-2222',
+    transmission: 'MANUAL',
+    fuelType: 'PETROL',
+    vehicleType: 'sedan',
+    isAvailable: true,
+    status: 'available',
+  },
+];
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function getFutureDateStr(): string {
+  const future = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+  const y = future.getFullYear();
+  const m = String(future.getMonth() + 1).padStart(2, '0');
+  const d = String(future.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function renderBookDriverPage(initialEntry = '/book-driver') {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+    },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <BookDriverPage />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+describe('BookDriverPage — Section 4.8 Trip Categories', () => {
+  const originalFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    useToastStore.getState().clearToasts();
+
+    tokenStorage.setAccessToken('test-jwt-token', 900);
+    useAuthStore.setState({
+      status: 'authenticated',
+      isAuthenticated: true,
+      accessToken: 'test-jwt-token',
+      user: {
+        id: 'usr-1',
+        email: 'ops@apex.local',
+        companyName: 'Apex Freight Logistics',
+        role: 'COMPANY_ADMIN',
+      },
+      company: {
+        id: 'cmp-1',
+        companyName: 'Apex Freight Logistics',
+        contactEmail: 'ops@apex.local',
+      },
+    });
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  function setupFetchMock(options?: {
+    vehicles?: typeof TWO_VEHICLES;
+    onCreateOrder?: (body: Record<string, unknown>) => unknown;
+  }) {
+    const vehiclesList = options?.vehicles ?? TWO_VEHICLES;
+    const submittedBodies: Array<Record<string, unknown>> = [];
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = (init?.method || 'GET').toUpperCase();
+
+      if (url.includes('/api/v1/company/vehicles')) {
+        return jsonResponse({ success: true, data: { vehicles: vehiclesList } });
+      }
+      if (url.includes('/api/v1/company/trip-requests/drafts')) {
+        if (method === 'POST') {
+          const parsedBody = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+          submittedBodies.push(parsedBody);
+          return jsonResponse({
+            success: true,
+            statusCode: 201,
+            data: {
+              tripRequest: {
+                id: 'draft-server-1',
+                code: 'DFT-9001',
+                status: 'DRAFT',
+                source: 'B2B_PORTAL',
+                companyId: 'cmp-1',
+                tripType: 'POINT_TO_POINT',
+                pickupAddress: parsedBody.pickupAddress,
+                pickupLatitude: parsedBody.pickupLatitude,
+                pickupLongitude: parsedBody.pickupLongitude,
+                dropAddress: parsedBody.dropAddress,
+                dropLatitude: parsedBody.dropLatitude,
+                dropLongitude: parsedBody.dropLongitude,
+                vehicleId: parsedBody.vehicleId,
+                vehicleType: 'suv',
+                notes: parsedBody.notes,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+            },
+          });
+        }
+        return jsonResponse({
+          success: true,
+          data: {
+            drafts: [],
+            pagination: { total: 0, page: 1, limit: 5, totalPages: 1 },
+          },
+        });
+      }
+      if (url.includes('/api/v1/company/badge-counts')) {
+        return jsonResponse({ success: true, data: { pendingRequestsCount: 0 } });
+      }
+      if (url.endsWith('/api/v1/company/trip-requests') && method === 'POST') {
+        const parsedBody = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+        submittedBodies.push(parsedBody);
+        const overrideResp = options?.onCreateOrder?.(parsedBody);
+        return jsonResponse(
+          overrideResp || {
+            success: true,
+            statusCode: 201,
+            message: 'Created',
+            data: {
+              tripRequest: {
+                id: 'ord-1',
+                code: 'ORD-5001',
+                status: 'RECEIVED',
+                source: 'B2B_PORTAL',
+                companyId: 'cmp-1',
+                tripType: 'POINT_TO_POINT',
+                pickupAddress: parsedBody.pickupAddress,
+                pickupLatitude: parsedBody.pickupLatitude,
+                pickupLongitude: parsedBody.pickupLongitude,
+                dropAddress: parsedBody.dropAddress,
+                dropLatitude: parsedBody.dropLatitude,
+                dropLongitude: parsedBody.dropLongitude,
+                vehicleId: parsedBody.vehicleId,
+                vehicleType: 'suv',
+                notes: parsedBody.note,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+            },
+          },
+          201
+        );
+      }
+      return jsonResponse({
+        success: true,
+        data: { tripRequests: [], pagination: { total: 0, page: 1, limit: 5, totalPages: 1 } },
+      });
+    }) as unknown as typeof fetch;
+
+    return { submittedBodies };
+  }
+
+  async function fillCommonRouteAndSchedule() {
+    fireEvent.change(screen.getByLabelText(/PARTNER YARD PICKUP|COLLECTION POINT PICKUP|HANDOVER PICKUP|SERVICE PICKUP/i), {
+      target: { value: 'Kakkanad Yard Gate 1' },
+    });
+    fireEvent.change(screen.getByLabelText(/DELIVERY DESTINATION|PARTNER RETURN YARD|SWAP DESTINATION|WORK \/ SERVICE DESTINATION/i), {
+      target: { value: 'Edappally Showroom' },
+    });
+    fireEvent.change(screen.getByLabelText(/REPORTING DATE/i), {
+      target: { value: getFutureDateStr() },
+    });
+    fireEvent.change(screen.getByLabelText(/REPORTING TIME/i), {
+      target: { value: '14:30' },
+    });
+
+    const primarySelect = document.getElementById('vehicle-selection-input') as HTMLSelectElement;
+    fireEvent.change(primarySelect, {
+      target: { value: TWO_VEHICLES[0].id },
+    });
+  }
+
+  it('defaults to Delivery and updates labels cleanly for Return with Yard Receiver contact', async () => {
+    const { submittedBodies } = setupFetchMock();
+    renderBookDriverPage();
+
+    const deliveryRadio = await screen.findByRole('radio', { name: /Delivery/i });
+    expect(deliveryRadio).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText('PARTNER YARD PICKUP')).toBeInTheDocument();
+    expect(screen.getByText('DELIVERY DESTINATION')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Return/i }));
+
+    expect(screen.getByText('COLLECTION POINT PICKUP')).toBeInTheDocument();
+    expect(screen.getByText('PARTNER RETURN YARD')).toBeInTheDocument();
+    expect(screen.getByText('2. Yard Receiver Contact')).toBeInTheDocument();
+
+    await fillCommonRouteAndSchedule();
+    fireEvent.change(screen.getByLabelText(/CONTACT PERSON NAME/i), {
+      target: { value: 'Ramesh Yard Supervisor' },
+    });
+    fireEvent.change(screen.getByLabelText(/CONTACT PHONE NUMBER/i), {
+      target: { value: '+91 98450 11223' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+
+    await waitFor(() => expect(submittedBodies).toHaveLength(1));
+    expect(submittedBodies[0].contactName).toBe('Ramesh Yard Supervisor');
+    expect(submittedBodies[0].contactPhone).toBe('+919845011223');
+
+    const decoded = parseTripCategoryFromApiData({ note: String(submittedBodies[0].note || '') });
+    expect(decoded.config.category).toBe('RETURN');
+  });
+
+  it('shows warning when Vehicle Change has < 2 vehicles and excludes primary vehicle when >= 2 exist', async () => {
+    setupFetchMock({ vehicles: [TWO_VEHICLES[0]] });
+    renderBookDriverPage();
+
+    const vehicleChangeRadio = await screen.findByRole('radio', { name: /Vehicle Change/i });
+    fireEvent.click(vehicleChangeRadio);
+
+    expect(
+      await screen.findByText(/At least 2 fleet vehicles are required for a Vehicle Change trip/i)
+    ).toBeInTheDocument();
+  });
+
+  it('validates Other Works workType, checklist items, optional OTP/yard toggles, and submits cleanly', async () => {
+    const { submittedBodies } = setupFetchMock();
+    renderBookDriverPage();
+
+    const otherWorksRadio = await screen.findByRole('radio', { name: /Other Works/i });
+    fireEvent.click(otherWorksRadio);
+
+    await fillCommonRouteAndSchedule();
+
+    // Missing workType should block submission
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+    expect(
+      await screen.findByText(/Work type is required for Other Works trips/i)
+    ).toBeInTheDocument();
+    expect(submittedBodies).toHaveLength(0);
+
+    // Choose Work Type preset and build custom checklist
+    fireEvent.click(screen.getByRole('button', { name: 'Workshop Service' }));
+    fireEvent.click(screen.getByRole('button', { name: /Add Checklist Item/i }));
+    fireEvent.change(screen.getByLabelText('Checklist item 1'), {
+      target: { value: 'Collect job card photo' },
+    });
+    // Toggle checklist item to Optional
+    fireEvent.click(screen.getByRole('button', { name: 'Required' }));
+    // Enable 30-Min Early Arrival Rule (OTP already defaults OFF for Other Works)
+    fireEvent.click(screen.getByLabelText(/30-Min Early Arrival Rule/i));
+
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+
+    await waitFor(() => expect(submittedBodies).toHaveLength(1));
+    const decoded = parseTripCategoryFromApiData({ note: String(submittedBodies[0].note || '') });
+    expect(decoded.config.category).toBe('OTHER_WORKS');
+    expect(decoded.config.workType).toBe('Workshop Service');
+    expect(decoded.config.otpRequired).toBe(false);
+    expect(decoded.config.yardRuleRequired).toBe(true);
+    expect(decoded.config.customChecklistItems).toHaveLength(1);
+    expect(decoded.config.customChecklistItems[0]).toMatchObject({
+      label: 'Collect job card photo',
+      required: false,
+    });
+  });
+
+  it('displays Credit Hold status cleanly when backend returns HELD_FOR_CREDIT_APPROVAL', async () => {
+    setupFetchMock({
+      onCreateOrder: (body) => ({
+        success: true,
+        statusCode: 201,
+        message: 'Held for credit approval',
+        data: {
+          tripRequest: {
+            id: 'ord-hold-1',
+            code: 'ORD-5009',
+            status: 'HELD_FOR_CREDIT_APPROVAL',
+            source: 'B2B_PORTAL',
+            companyId: 'cmp-1',
+            tripType: 'POINT_TO_POINT',
+            pickupAddress: body.pickupAddress,
+            pickupLatitude: body.pickupLatitude,
+            pickupLongitude: body.pickupLongitude,
+            dropAddress: body.dropAddress,
+            dropLatitude: body.dropLatitude,
+            dropLongitude: body.dropLongitude,
+            vehicleId: body.vehicleId,
+            vehicleType: 'suv',
+            notes: body.note,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        },
+      }),
+    });
+
+    renderBookDriverPage('/book-driver?category=VEHICLE_CHANGE');
+
+    expect(
+      await screen.findByRole('radio', { name: /Vehicle Change/i })
+    ).toHaveAttribute('aria-checked', 'true');
+
+    await fillCommonRouteAndSchedule();
+    const secondarySelect = document.getElementById(
+      'secondary-vehicle-selection-input'
+    ) as HTMLSelectElement;
+    // Primary vehicle must be excluded from secondary swap dropdown
+    expect(
+      Array.from(secondarySelect.options).some((opt) => opt.value === TWO_VEHICLES[0].id)
+    ).toBe(false);
+    fireEvent.change(secondarySelect, { target: { value: TWO_VEHICLES[1].id } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+
+    expect(await screen.findByText('Credit Hold: Pending Admin Approval')).toBeInTheDocument();
+  });
+});

@@ -4,7 +4,6 @@ import {
   Building2,
   Mail,
   Phone,
-  SlidersHorizontal,
   Pencil,
   ShieldAlert,
   CheckCircle2,
@@ -12,7 +11,6 @@ import {
   Clock,
   Car,
   PackageCheck,
-  Percent,
   IndianRupee,
   TrendingUp,
   AlertCircle,
@@ -31,6 +29,9 @@ import {
 } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { ClientPriceChartModal } from '@/Features/B2B/Components/ClientPriceChartModal'
 import { CreditLimitModal } from '@/Features/B2B/Components/CreditLimitModal'
+import { CreditAdjustmentModal } from '@/Features/B2B/Components/CreditAdjustmentModal'
+import { CreditHistoryModal } from '@/Features/B2B/Components/CreditHistoryModal'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { formatCurrency, formatIndianNumber } from '@/Features/Reports/Utils/Formatters'
 import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
@@ -39,7 +40,6 @@ interface CompanyDetailDrawerProps {
   isOpen: boolean
   onClose: () => void
   onEdit: (company: Company) => void
-  onConfigCommission: (company: Company) => void
   onToggleStatus: (company: Company, targetStatus: CompanyStatus) => void
 }
 
@@ -61,7 +61,6 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
   isOpen,
   onClose,
   onEdit,
-  onConfigCommission,
   onToggleStatus,
 }) => {
   const [copiedId, setCopiedId] = useState(false)
@@ -84,6 +83,15 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
 
   const [isPriceChartModalOpen, setIsPriceChartModalOpen] = useState(false)
   const [isCreditLimitModalOpen, setIsCreditLimitModalOpen] = useState(false)
+  const [isCreditAdjustmentModalOpen, setIsCreditAdjustmentModalOpen] = useState(false)
+  const [isCreditHistoryModalOpen, setIsCreditHistoryModalOpen] = useState(false)
+
+  const { role, isSuperAdmin } = usePermission()
+  const canRecordCreditAdjustment =
+    isSuperAdmin ||
+    role === 'ADMIN' ||
+    role === 'ACCOUNTS' ||
+    role === 'LEAD_HEAD'
 
   if (!isOpen || !company) return null
 
@@ -94,23 +102,10 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
     setTimeout(() => setCopiedId(false), 2000)
   }
 
-  // Authoritative data resolution from /api/v1/admin/companies/:id/details with company fallback
   const companyName = details?.companyName || company.name
+  const isSuspended = details ? details.isSuspended : company.status === 'SUSPENDED'
   const isActive = details ? details.isActive : company.status === 'ACTIVE'
-  const isSuspended = !isActive
-
-  const driverPct = Number(
-    details?.driverSplitPercent ??
-      details?.payoutSplit?.driverPercent ??
-      company.activeCommissionConfig?.driverSharePct ??
-      30
-  )
-  const hiredPct = Number(
-    details?.companySplitPercent ??
-      details?.payoutSplit?.companyPercent ??
-      company.activeCommissionConfig?.hiredSharePct ??
-      70
-  )
+  const isPending = !isSuspended && !isActive
 
   const contactName = details?.contactName || details?.contactPerson || company.spoc?.name || 'Unassigned'
   const contactEmail = details?.contactEmail || company.spoc?.email || '—'
@@ -158,17 +153,19 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                      !isSuspended
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
-                        : 'bg-rose-50 text-rose-700 border-rose-200/70'
+                      isSuspended
+                        ? 'bg-rose-50 text-rose-700 border-rose-200/70'
+                        : isActive
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+                          : 'bg-amber-50 text-amber-700 border-amber-200/70'
                     }`}
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        !isSuspended ? 'bg-emerald-500' : 'bg-rose-500'
+                        isSuspended ? 'bg-rose-500' : isActive ? 'bg-emerald-500' : 'bg-amber-500'
                       }`}
                     />
-                    <span>{!isSuspended ? 'Active Corporate' : 'Suspended'}</span>
+                    <span>{isSuspended ? 'Suspended' : isActive ? 'Active Corporate' : 'Invited'}</span>
                   </span>
 
                   <button
@@ -198,7 +195,7 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
 
           {/* Drawer Body Content */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-7 space-y-6">
-            {/* Suspended Account Notice */}
+            {/* Suspended / Pending Account Notice */}
             {isSuspended && (
               <div className="p-4 sm:p-5 bg-rose-50/80 border border-rose-200/80 rounded-2xl space-y-1.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-rose-700 uppercase tracking-wide">
@@ -207,6 +204,17 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
                 </div>
                 <p className="text-xs text-rose-600 leading-relaxed font-normal">
                   New transport order creation is blocked. Existing in-flight trips will continue unaffected until fulfillment.
+                </p>
+              </div>
+            )}
+            {isPending && (
+              <div className="p-4 sm:p-5 bg-amber-50/80 border border-amber-200/80 rounded-2xl space-y-1.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-800 uppercase tracking-wide">
+                  <Clock className="w-4 h-4" />
+                  <span>Invited</span>
+                </div>
+                <p className="text-xs text-amber-700 leading-relaxed font-normal">
+                  Company credentials have been generated. The account activates automatically once the company signs in and sets a permanent password.
                 </p>
               </div>
             )}
@@ -435,20 +443,57 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
 
                 {/* 4. Phase 2: Revolving Credit Status Card */}
                 <div className="p-5 rounded-2xl border border-slate-200/80 bg-white shadow-2xs space-y-3.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
                       <CreditCard className="w-4 h-4 text-[#6F2794]" />
                       <span>Revolving Credit Status</span>
                     </h3>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setIsCreditLimitModalOpen(true)}
-                      className="text-xs py-1 px-2.5 h-auto cursor-pointer"
-                    >
-                      Adjust Limit
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setIsCreditHistoryModalOpen(true)}
+                        className="text-xs py-1 px-2.5 h-auto cursor-pointer"
+                      >
+                        Credit History
+                      </Button>
+                      {canRecordCreditAdjustment && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setIsCreditAdjustmentModalOpen(true)}
+                          className="text-xs py-1 px-2.5 h-auto cursor-pointer"
+                        >
+                          Record Adjustment
+                        </Button>
+                      )}
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setIsCreditLimitModalOpen(true)}
+                        className="text-xs py-1 px-2.5 h-auto cursor-pointer"
+                      >
+                        Adjust Limit
+                      </Button>
+                    </div>
                   </div>
+
+                  {company.regions && company.regions.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+                        Regions:
+                      </span>
+                      {company.regions.map((region) => (
+                        <span
+                          key={region.id}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#F3E8FA] text-[#6F2794] border border-[#E9D5FF]"
+                        >
+                          <MapPin className="w-2.5 h-2.5" />
+                          {region.name} ({region.code})
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   {creditStatus ? (
                     <div className="space-y-3">
@@ -590,74 +635,15 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
                   )}
                 </div>
 
-                {/* 6. Commercial Payout Split Card */}
-                <div className="p-5 rounded-2xl border border-purple-200/70 bg-gradient-to-br from-purple-50/40 via-white to-white shadow-2xs space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                      <Percent className="w-4 h-4 text-[#6F2794]" />
-                      <span>Payout Split Structure</span>
-                    </h3>
-                    <span className="text-[11px] font-semibold text-[#6F2794] bg-[#F3E8FA] px-2.5 py-0.5 rounded-full border border-purple-200/50">
-                      Contract Term
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 text-center">
-                    <div className="bg-white p-3.5 rounded-xl border border-slate-200/70 shadow-2xs">
-                      <span className="text-xs font-medium text-emerald-600 block">Driver Share</span>
-                      <p className="text-2xl font-extrabold text-slate-900 mt-0.5">{driverPct}%</p>
-                    </div>
-                    <div className="bg-white p-3.5 rounded-xl border border-slate-200/70 shadow-2xs">
-                      <span className="text-xs font-medium text-[#6F2794] block">HireD Platform Share</span>
-                      <p className="text-2xl font-extrabold text-slate-900 mt-0.5">{hiredPct}%</p>
-                    </div>
-                  </div>
-
-                  {/* Two-Tone Visual Bar */}
-                  <div className="space-y-1.5">
-                    <div className="w-full h-2.5 bg-purple-100 rounded-full overflow-hidden flex">
-                      <div
-                        className="bg-[#6F2794] h-full rounded-full transition-all duration-300"
-                        style={{ width: `${driverPct}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between text-[11px] font-semibold text-slate-500">
-                      <span>Driver: {driverPct}%</span>
-                      <span>HireD Platform: {hiredPct}%</span>
-                    </div>
-                  </div>
-
-                  {/* Settlement Preview on ₹10,000 standard booking */}
-                  <div className="p-3.5 bg-white/95 rounded-xl border border-purple-100 text-xs space-y-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                      ₹10,000 Order Settlement Preview
-                    </span>
-                    <div className="flex justify-between font-semibold">
-                      <span className="text-emerald-700">
-                        Driver Receives: ₹{(10000 * (driverPct / 100)).toLocaleString('en-IN')}
-                      </span>
-                      <span className="text-[#6F2794]">
-                        Platform Retains: ₹{(10000 * (hiredPct / 100)).toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 5. Corporate Profile & Billing Information */}
+                {/* corporate profile & billing */}
                 <div className="p-5 rounded-2xl border border-slate-200/80 bg-white shadow-2xs space-y-3.5">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Corporate Billing & Tax Registration
+                    Corporate Billing Information
                   </h3>
                   <div className="space-y-3 text-xs divide-y divide-slate-100">
                     <div className="flex items-start justify-between gap-4 pt-1">
                       <span className="text-slate-400 font-medium">Legal Name</span>
                       <span className="font-semibold text-slate-900 text-right">{companyName}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-4 pt-2.5">
-                      <span className="text-slate-400 font-medium">GSTIN</span>
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
-                        {company.gstin || '—'}
-                      </span>
                     </div>
                     <div className="flex items-start justify-between gap-4 pt-2.5">
                       <span className="text-slate-400 font-medium flex items-center gap-1.5 shrink-0">
@@ -766,15 +752,6 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
 
             <Button
               variant="secondary"
-              className="flex-1 min-w-[110px] py-2.5 cursor-pointer text-xs font-semibold"
-              onClick={() => onConfigCommission(company)}
-            >
-              <SlidersHorizontal className="w-4 h-4 mr-1.5" />
-              <span>Payout Split</span>
-            </Button>
-
-            <Button
-              variant="secondary"
               className="flex-1 min-w-[100px] py-2.5 cursor-pointer text-xs font-semibold"
               onClick={() => onEdit(company)}
             >
@@ -812,6 +789,16 @@ export const CompanyDetailDrawer: React.FC<CompanyDetailDrawerProps> = ({
       <CreditLimitModal
         isOpen={isCreditLimitModalOpen}
         onClose={() => setIsCreditLimitModalOpen(false)}
+        company={company}
+      />
+      <CreditAdjustmentModal
+        isOpen={isCreditAdjustmentModalOpen}
+        onClose={() => setIsCreditAdjustmentModalOpen(false)}
+        company={company}
+      />
+      <CreditHistoryModal
+        isOpen={isCreditHistoryModalOpen}
+        onClose={() => setIsCreditHistoryModalOpen(false)}
         company={company}
       />
     </div>

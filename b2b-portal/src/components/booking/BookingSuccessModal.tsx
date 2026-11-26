@@ -9,11 +9,19 @@ import {
   X,
 } from 'lucide-react';
 
+import {
+  TRIP_CATEGORY_META,
+  type B2BTripCategory,
+} from '@/constants/tripCategories';
+
 export interface BookingSuccessModalProps {
   isOpen: boolean;
   onClose: () => void;
   bookingRef: string;
   status?: string;
+  tripCategory?: B2BTripCategory;
+  secondaryVehicleName?: string;
+  workType?: string;
   vehicleName: string;
   transmission?: 'automatic' | 'manual';
   fuelType?: string;
@@ -32,6 +40,9 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
   onClose,
   bookingRef,
   status = 'RECEIVED',
+  tripCategory,
+  secondaryVehicleName,
+  workType,
   vehicleName,
   transmission,
   fuelType,
@@ -137,11 +148,15 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
             <div className="success-modal-meta-item">
               <Car size={14} className="success-modal-meta-icon" />
               <div>
-                <div className="success-modal-meta-label">Company Vehicle</div>
+                <div className="success-modal-meta-label">
+                  {tripCategory ? `Company Vehicle • ${TRIP_CATEGORY_META[tripCategory].label}` : 'Company Vehicle'}
+                </div>
                 <div className="success-modal-meta-val">
                   {vehicleName || 'Standard Fleet'}
                   {transmission ? ` • ${transmission === 'automatic' ? 'Auto' : 'Manual'}` : ''}
                   {fuelType === 'electric' ? ' • EV' : ''}
+                  {secondaryVehicleName ? ` ↔ ${secondaryVehicleName}` : ''}
+                  {workType ? ` • ${workType}` : ''}
                 </div>
               </div>
             </div>
@@ -168,7 +183,11 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
             </div>
             <span className="success-modal-status-pill">
               <Clock size={12} className="text-amber-700 shrink-0" />
-              <span>{status || 'RECEIVED'}: Pending Review</span>
+              <span>
+                {status === 'HELD_FOR_CREDIT_APPROVAL'
+                  ? 'Credit Hold: Pending Admin Approval'
+                  : `${status || 'RECEIVED'}: Pending Review`}
+              </span>
             </span>
           </div>
         </div>

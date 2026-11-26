@@ -44,6 +44,8 @@ export const TripHistoryPage: React.FC = () => {
       navigate(ROUTES.ACTIVE_TRIPS);
     } else if (tabId === 'invoices') {
       navigate(ROUTES.INVOICES);
+    } else if (tabId === 'rate-card') {
+      navigate(ROUTES.RATE_CARD);
     } else {
       navigate(ROUTES.DASHBOARD);
     }

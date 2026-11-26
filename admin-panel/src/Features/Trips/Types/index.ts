@@ -94,3 +94,5 @@ export interface TripsSummary {
   inTransitCount: number
   completedTodayCount: number
 }
+
+export * from './OdometerTypes'

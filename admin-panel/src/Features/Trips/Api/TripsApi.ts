@@ -83,6 +83,7 @@ export const tripsApi = {
     status?: TripStatus
     page?: number
     limit?: number
+    regionId?: string
     region?: string
     regions?: string
   }): Promise<{ data: Trip[]; total: number; page: number; limit: number }> {
@@ -94,10 +95,14 @@ export const tripsApi = {
 
     const promise = (async () => {
       try {
-        const queryParams = {
-          limit: 25,
-          ...params,
+        const queryParams: Record<string, unknown> = {
+          limit: params?.limit ?? 25,
         }
+        if (params?.page) queryParams.page = params.page
+        if (params?.search) queryParams.search = params.search
+        if (params?.status) queryParams.status = params.status
+        if (params?.regionId) queryParams.regionId = params.regionId
+
         const res = await httpClient.get(TRIP_ENDPOINTS.TRIPS, { params: queryParams })
         const raw = res.data?.data || res.data
         const rawItems = raw?.trips || raw?.items || raw?.data || (Array.isArray(raw) ? raw : [])

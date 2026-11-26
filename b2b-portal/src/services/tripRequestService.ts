@@ -1,9 +1,23 @@
-import { API_ENDPOINTS } from '../constants/apiEndpoints';
+import { API_ENDPOINTS } from '@/constants/apiEndpoints';
+import {
+  type B2BTripCategory,
+  type SerializedChecklistItem,
+  createDefaultTripCategoryConfig,
+  normalizeInternationalPhone,
+  serializeTripCategoryNote,
+} from '@/constants/tripCategories';
 import { tokenStorage } from './tokenStorage';
 import { notifySessionExpired } from './authService';
 import { triggerAccountSuspension } from './accountSuspensionManager';
 import { apiClient } from './api/apiClient';
-import { calculateDistanceAndEta } from '../utils/distanceUtils';
+import { calculateDistanceAndEta } from '@/utils/distanceUtils';
+
+/**
+ * Flip to `true` once Backend PR #2 deploys native Section 4.8 columns on POST/PUT trip-requests.
+ * While `false`, structured category metadata is safely encoded inside `note`/`notes`
+ * so live bookings and drafts succeed against the current backend validation schema.
+ */
+export const USE_NATIVE_CATEGORY_FIELDS = false;
 
 /**
  * Payload interface for submitting a corporate trip request.
@@ -11,6 +25,13 @@ import { calculateDistanceAndEta } from '../utils/distanceUtils';
  */
 export interface CreateTripRequestPayload {
   tripType: 'POINT_TO_POINT';
+  category?: B2BTripCategory;
+  secondaryVehicleId?: string;
+  secondaryVehicleLabel?: string;
+  workType?: string;
+  otpRequired?: boolean;
+  yardRuleRequired?: boolean;
+  customChecklistConfig?: SerializedChecklistItem[];
   pickupAddress: string;
   pickupLatitude: number;
   pickupLongitude: number;
@@ -39,11 +60,22 @@ export interface CreateTripRequestPayload {
 export interface TripRequestData {
   id: string;
   code: string;
-  status: 'RECEIVED' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | string;
+  status: 'RECEIVED' | 'HELD_FOR_CREDIT_APPROVAL' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | string;
   source: string;
   companyId: string;
   companyName?: string | null;
   tripType: string;
+  category?: B2BTripCategory | string;
+  secondaryVehicleId?: string | null;
+  secondaryVehicle?: {
+    id?: string;
+    makeAndModel?: string;
+    registrationNumber?: string;
+  } | null;
+  workType?: string | null;
+  otpRequired?: boolean | null;
+  yardRuleRequired?: boolean | null;
+  customChecklistConfig?: SerializedChecklistItem[] | null;
   pickupAddress: string;
   pickupLatitude: number;
   pickupLongitude: number;
@@ -144,6 +176,7 @@ export interface GetTripRequestDetailsResponse {
 
 export interface StatusCounts {
   RECEIVED: number;
+  HELD_FOR_CREDIT_APPROVAL?: number;
   ACCEPTED: number;
   DRIVER_ASSIGNED?: number;
   ONGOING?: number;
@@ -161,6 +194,13 @@ export interface StatusCounts {
  */
 export interface UpdateTripRequestPayload {
   tripType?: string;
+  category?: B2BTripCategory;
+  secondaryVehicleId?: string;
+  secondaryVehicleLabel?: string;
+  workType?: string;
+  otpRequired?: boolean;
+  yardRuleRequired?: boolean;
+  customChecklistConfig?: SerializedChecklistItem[];
   pickupAddress?: string;
   pickupLatitude?: number;
   pickupLongitude?: number;
@@ -310,6 +350,76 @@ function parseApiError(errorData: unknown, statusCode: number, fallbackMsg: stri
   throw new TripRequestApiError(message, statusCode, code, details);
 }
 
+interface CategoryPayloadInput {
+  category?: B2BTripCategory;
+  secondaryVehicleId?: string;
+  secondaryVehicleLabel?: string;
+  workType?: string;
+  otpRequired?: boolean;
+  yardRuleRequired?: boolean;
+  customChecklistConfig?: SerializedChecklistItem[];
+  note?: string;
+  notes?: string;
+  contactName?: string;
+  contactPhone?: string;
+}
+
+/**
+ * Normalizes optional Section 4.8 category & receiver fields across create, update, and draft requests.
+ */
+function resolveCategoryAndContactFields(
+  input: CategoryPayloadInput,
+  noteKey: 'note' | 'notes' = 'note'
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  const rawUserNote = (input.note ?? input.notes ?? '').trim();
+
+  if (input.category) {
+    const base = createDefaultTripCategoryConfig(input.category);
+    const config = {
+      ...base,
+      secondaryVehicleId: input.secondaryVehicleId || '',
+      secondaryVehicleLabel: input.secondaryVehicleLabel,
+      workType: input.workType || '',
+      otpRequired: input.otpRequired ?? base.otpRequired,
+      yardRuleRequired: input.yardRuleRequired ?? base.yardRuleRequired,
+      customChecklistItems: (input.customChecklistConfig || []).map((item, idx) => ({
+        id: `chk-${idx}`,
+        label: item.label,
+        required: item.required,
+      })),
+    };
+
+    if (USE_NATIVE_CATEGORY_FIELDS) {
+      result.category = config.category;
+      if (config.secondaryVehicleId) result.secondaryVehicleId = config.secondaryVehicleId;
+      if (config.workType.trim()) result.workType = config.workType.trim();
+      result.otpRequired = config.otpRequired;
+      result.yardRuleRequired = config.yardRuleRequired;
+      if (input.customChecklistConfig && input.customChecklistConfig.length > 0) {
+        result.customChecklistConfig = input.customChecklistConfig;
+      }
+      if (rawUserNote) result[noteKey] = rawUserNote;
+    } else {
+      const encodedNote = serializeTripCategoryNote(config, rawUserNote);
+      if (encodedNote) {
+        result[noteKey] = encodedNote;
+      }
+    }
+  } else if (rawUserNote) {
+    result[noteKey] = rawUserNote;
+  }
+
+  if (input.contactName && input.contactName.trim().length > 0) {
+    result.contactName = input.contactName.trim();
+  }
+  if (input.contactPhone && input.contactPhone.trim().length > 0) {
+    result.contactPhone = normalizeInternationalPhone(input.contactPhone);
+  }
+
+  return result;
+}
+
 /**
  * Submit a new B2B driver order request.
  * POST /api/v1/company/trip-requests
@@ -368,13 +478,7 @@ export async function createTripRequestApi(
     time: payload.time.trim(),
     vehicleId: payload.vehicleId.trim(),
     draft: Boolean(payload.draft),
-    ...(payload.note && payload.note.trim().length > 0 ? { note: payload.note.trim() } : {}),
-    ...(payload.contactName && payload.contactName.trim().length > 0
-      ? { contactName: payload.contactName.trim() }
-      : {}),
-    ...(payload.contactPhone && payload.contactPhone.trim().length > 0
-      ? { contactPhone: payload.contactPhone.trim() }
-      : {}),
+    ...resolveCategoryAndContactFields(payload, 'note'),
   };
 
   if (payload.vehicleType !== undefined) {
@@ -668,18 +772,8 @@ export async function updateTripRequestApi(
   if (payload.vehicleId !== undefined) {
     requestBody.vehicleId = payload.vehicleId.trim();
   }
-  // Support both notes and note parameters in schema
-  if (payload.notes !== undefined) {
-    requestBody.notes = payload.notes.trim();
-  } else if (payload.note !== undefined) {
-    requestBody.note = payload.note.trim();
-  }
-  if (payload.contactName !== undefined) {
-    requestBody.contactName = payload.contactName.trim();
-  }
-  if (payload.contactPhone !== undefined) {
-    requestBody.contactPhone = payload.contactPhone.trim();
-  }
+  const updateNoteKey = payload.notes !== undefined && payload.note === undefined ? 'notes' : 'note';
+  Object.assign(requestBody, resolveCategoryAndContactFields(payload, updateNoteKey));
   if (payload.vehicleType !== undefined) {
     requestBody.vehicleType = payload.vehicleType.trim();
   }
@@ -826,6 +920,13 @@ const LOCAL_DRAFTS_KEY = 'hired_b2b_drafts';
 
 export interface SaveDraftPayload {
   tripType?: string;
+  category?: B2BTripCategory;
+  secondaryVehicleId?: string;
+  secondaryVehicleLabel?: string;
+  workType?: string;
+  otpRequired?: boolean;
+  yardRuleRequired?: boolean;
+  customChecklistConfig?: SerializedChecklistItem[];
   pickupAddress?: string;
   pickupLatitude?: number;
   pickupLongitude?: number;
@@ -1135,6 +1236,18 @@ export async function submitDraftTripRequestApi(
     throw new TripRequestApiError('Authentication session required.', 401, 'UNAUTHORIZED');
   }
 
+  const sanitizedBody: Record<string, unknown> = payload ? { ...payload } : {};
+  if (payload) {
+    delete sanitizedBody.category;
+    delete sanitizedBody.secondaryVehicleId;
+    delete sanitizedBody.secondaryVehicleLabel;
+    delete sanitizedBody.workType;
+    delete sanitizedBody.otpRequired;
+    delete sanitizedBody.yardRuleRequired;
+    delete sanitizedBody.customChecklistConfig;
+    Object.assign(sanitizedBody, resolveCategoryAndContactFields(payload, 'note'));
+  }
+
   const url = API_ENDPOINTS.TRIP_REQUESTS.SUBMIT_DRAFT(id);
   const response = await fetch(url, {
     method: 'POST',
@@ -1143,7 +1256,7 @@ export async function submitDraftTripRequestApi(
       Accept: 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify(payload || {}),
+    body: JSON.stringify(sanitizedBody),
   });
 
   const isJson = (response.headers.get('content-type') || '').includes('application/json');
@@ -1173,6 +1286,22 @@ export async function createDraftTripRequestApi(
   const draftId = `draft-${Date.now()}`;
   const draftCode = `DFT-${Math.floor(1000 + Math.random() * 9000)}`;
 
+  const draftBody: Record<string, unknown> = { ...payload };
+  delete draftBody.category;
+  delete draftBody.secondaryVehicleId;
+  delete draftBody.secondaryVehicleLabel;
+  delete draftBody.workType;
+  delete draftBody.otpRequired;
+  delete draftBody.yardRuleRequired;
+  delete draftBody.customChecklistConfig;
+  Object.assign(draftBody, resolveCategoryAndContactFields(payload, 'notes'));
+
+  const encodedDraftNotes =
+    (typeof draftBody.notes === 'string' ? draftBody.notes : undefined) ??
+    payload.notes ??
+    payload.note ??
+    '';
+
   const localFallbackDraft: TripRequestData = {
     id: draftId,
     code: draftCode,
@@ -1180,6 +1309,12 @@ export async function createDraftTripRequestApi(
     source: 'B2B_PORTAL',
     companyId: '',
     tripType: payload.tripType || 'POINT_TO_POINT',
+    category: payload.category,
+    secondaryVehicleId: payload.secondaryVehicleId ?? null,
+    workType: payload.workType ?? null,
+    otpRequired: payload.otpRequired ?? null,
+    yardRuleRequired: payload.yardRuleRequired ?? null,
+    customChecklistConfig: payload.customChecklistConfig ?? null,
     pickupAddress: payload.pickupAddress || '',
     pickupLatitude: payload.pickupLatitude ?? 0,
     pickupLongitude: payload.pickupLongitude ?? 0,
@@ -1193,7 +1328,9 @@ export async function createDraftTripRequestApi(
     etaMinutes: (typeof payload.eta === 'number' ? payload.eta : payload.etaMinutes) ?? null,
     transmission: null,
     fuelType: null,
-    notes: payload.notes || payload.note || '',
+    contactName: payload.contactName ?? null,
+    contactPhone: (typeof draftBody.contactPhone === 'string' ? draftBody.contactPhone : payload.contactPhone) ?? null,
+    notes: encodedDraftNotes,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
@@ -1211,7 +1348,7 @@ export async function createDraftTripRequestApi(
         Accept: 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(draftBody),
     });
 
     const isJson = (response.headers.get('content-type') || '').includes('application/json');
@@ -1242,8 +1379,23 @@ export async function updateDraftTripRequestApi(
 ): Promise<TripRequestData> {
   const token = tokenStorage.getAccessToken();
 
+  const draftBody: Record<string, unknown> = { ...payload };
+  delete draftBody.category;
+  delete draftBody.secondaryVehicleId;
+  delete draftBody.secondaryVehicleLabel;
+  delete draftBody.workType;
+  delete draftBody.otpRequired;
+  delete draftBody.yardRuleRequired;
+  delete draftBody.customChecklistConfig;
+  Object.assign(draftBody, resolveCategoryAndContactFields(payload, 'notes'));
+
+  const localPayload: SaveDraftPayload = {
+    ...payload,
+    ...(typeof draftBody.notes === 'string' ? { notes: draftBody.notes } : {}),
+  };
+
   if (!token || id.startsWith('draft-')) {
-    return updateLocalDraft(id, payload);
+    return updateLocalDraft(id, localPayload);
   }
 
   try {
@@ -1254,7 +1406,7 @@ export async function updateDraftTripRequestApi(
         Accept: 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(draftBody),
     });
 
     const isJson = (response.headers.get('content-type') || '').includes('application/json');
@@ -1266,10 +1418,10 @@ export async function updateDraftTripRequestApi(
       return updatedDraft;
     }
 
-    return updateLocalDraft(id, payload);
+    return updateLocalDraft(id, localPayload);
   } catch (err) {
     console.warn('[tripRequestService] Update draft API failed, updating local copy:', err);
-    return updateLocalDraft(id, payload);
+    return updateLocalDraft(id, localPayload);
   }
 }
 

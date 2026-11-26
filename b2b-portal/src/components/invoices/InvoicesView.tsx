@@ -12,6 +12,7 @@ import type {
   InvoicesViewMode,
 } from './invoicesTypes';
 import { InvoicesKpiCards } from './InvoicesKpiCards';
+import { CreditLimitCard } from '../dashboard/CreditLimitCard';
 import { InvoicesToolbar } from './InvoicesToolbar';
 import { InvoiceStatementCard } from './InvoiceStatementCard';
 import { InvoicesFinancialMatrix } from './InvoicesFinancialMatrix';
@@ -74,9 +75,8 @@ export const InvoicesView: React.FC = () => {
         const q = searchQuery.toLowerCase();
         const matchesCode = stm.statementCode.toLowerCase().includes(q);
         const matchesBatch = stm.batchName.toLowerCase().includes(q);
-        const matchesGstin = stm.gstin.toLowerCase().includes(q);
         const matchesTotal = stm.netTotalFormatted.toLowerCase().includes(q);
-        if (!matchesCode && !matchesBatch && !matchesGstin && !matchesTotal) {
+        if (!matchesCode && !matchesBatch && !matchesTotal) {
           return false;
         }
       }
@@ -126,6 +126,11 @@ export const InvoicesView: React.FC = () => {
         stats={stats}
         onOpenSeptemberTrips={filteredStatements[0] ? () => handleViewTrips(filteredStatements[0]) : undefined}
       />
+
+      {/* Revolving Credit Limit Overview */}
+      <div className="mb-5">
+        <CreditLimitCard compact />
+      </div>
 
       {/* 2. Toolbar: Search, Month selector, Status Tabs, View Switcher */}
       <InvoicesToolbar

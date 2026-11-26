@@ -14,6 +14,7 @@ import { DASHBOARD_COUNTS_QUERY_KEY } from '../hooks/useDashboardCounts';
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
 import { DashboardTopbar } from '../components/dashboard/DashboardTopbar';
 import { WelcomeBanner } from '../components/dashboard/WelcomeBanner';
+import { CreditLimitCard } from '../components/dashboard/CreditLimitCard';
 import { SpendingTrendGraph } from '../components/dashboard/SpendingTrendGraph';
 import { ActiveJourneysSection } from '../components/dashboard/ActiveJourneysSection';
 import { RequestsTable } from '../components/dashboard/RequestsTable';
@@ -137,6 +138,8 @@ export const CompanyDashboardPage: React.FC = () => {
       navigate(ROUTES.TRIP_HISTORY);
     } else if (tabId === 'invoices') {
       navigate(ROUTES.INVOICES);
+    } else if (tabId === 'rate-card') {
+      navigate(ROUTES.RATE_CARD);
     } else {
       if (isFleetRoute) {
         navigate(ROUTES.DASHBOARD);
@@ -188,6 +191,9 @@ export const CompanyDashboardPage: React.FC = () => {
                 companyName={companyName}
                 onBookDriverClick={openBookDriverPage}
               />
+
+              {/* Revolving Credit Limit Overview */}
+              <CreditLimitCard compact />
 
               {/* Corporate Spending & Scheduled Trips Analytics Graph with integrated KPI stats cards */}
               <SpendingTrendGraph />

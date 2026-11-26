@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
+import { QUERY_KEYS } from '../config/queryKeys';
 import { useDashboardCountsActions } from './useDashboardCounts';
 import {
   getTripRequestsApi,
@@ -442,6 +443,7 @@ export function useTripRequestMutations() {
         updateTripRequestInCache(queryClient, updatedTrip);
       }
       queryClient.invalidateQueries({ queryKey: TRIP_REQUESTS_QUERY_KEYS.lists() });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rateCard.creditStatusRoot });
     },
   });
 
@@ -457,6 +459,7 @@ export function useTripRequestMutations() {
       cancelTripRequestInCache(queryClient, deletedId, cancelledTrip);
       decrementPendingRequests(1);
       queryClient.invalidateQueries({ queryKey: TRIP_REQUESTS_QUERY_KEYS.lists() });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rateCard.creditStatusRoot });
     },
   });
 

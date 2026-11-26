@@ -14,6 +14,7 @@ export const ROUTES = {
   MY_REQUESTS: '/requests',
   VEHICLES: '/vehicles',
   INVOICES: '/invoices',
+  RATE_CARD: '/rate-card',
   TRIP_HISTORY: '/trip-history',
   NOT_FOUND: '/404',
 } as const;

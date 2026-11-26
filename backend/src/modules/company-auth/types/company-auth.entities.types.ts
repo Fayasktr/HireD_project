@@ -19,6 +19,7 @@ export interface CompanyEntityProps {
   driverSplitPercent: number;
   companySplitPercent: number;
   isActive: boolean;
+  isSuspended?: boolean;
   mustChangePassword: boolean;
   currentChallenge: string | null;
   challengeExpiresAt: Date | null;
@@ -40,6 +41,7 @@ export class CompanyEntity {
   public get driverSplitPercent(): number { return this.props.driverSplitPercent; }
   public get companySplitPercent(): number { return this.props.companySplitPercent; }
   public get isActive(): boolean { return this.props.isActive; }
+  public get isSuspended(): boolean { return this.props.isSuspended ?? false; }
   public get mustChangePassword(): boolean { return this.props.mustChangePassword; }
   public get currentChallenge(): string | null { return this.props.currentChallenge; }
   public get challengeExpiresAt(): Date | null { return this.props.challengeExpiresAt; }
@@ -58,6 +60,7 @@ export class CompanyEntity {
       driverSplitPercent: this.props.driverSplitPercent,
       companySplitPercent: this.props.companySplitPercent,
       isActive: this.props.isActive,
+      isSuspended: this.props.isSuspended ?? false,
       mustChangePassword: this.props.mustChangePassword,
       createdAt: this.props.createdAt.toISOString(),
       updatedAt: this.props.updatedAt.toISOString(),

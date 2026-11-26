@@ -1,15 +1,6 @@
 import { CompanyTripRequestEntity, OrderStatus } from '../types/company-trip-requests.types.js';
 
 // shape list item view
-function presentSecondaryVehicle(item: CompanyTripRequestEntity) {
-  if (!item.secondaryVehicleId) return null;
-  return {
-    id: item.secondaryVehicleId,
-    model: item.secondaryVehicleMakeAndModel,
-    registrationNumber: item.secondaryVehicleRegistrationNumber,
-  };
-}
-
 export function presentTripRequestListItem(item: CompanyTripRequestEntity) {
   return {
     id: item.id,
@@ -18,20 +9,20 @@ export function presentTripRequestListItem(item: CompanyTripRequestEntity) {
     companyId: item.companyId,
     companyName: item.companyName,
     tripType: item.tripType,
-    category: item.category,
     pickupAddress: item.pickupAddress,
     dropAddress: item.dropAddress,
     scheduledAt: item.scheduledAt ? item.scheduledAt.toISOString() : null,
     vehicleId: item.vehicleId,
     vehicleMakeAndModel: item.vehicleMakeAndModel,
     vehicleNumber: item.vehicleRegistrationNumber,
-    secondaryVehicle: presentSecondaryVehicle(item),
     transmission: item.transmission,
     fuelType: item.fuelType,
     automatic: item.automatic,
     isElectric: item.isElectric,
     distanceKm: item.distanceKm,
     etaMinutes: item.etaMinutes,
+    isCreditHeld: item.isCreditHeld,
+    ...(item.isCreditHeld ? { creditHeldReason: item.creditHeldReason } : {}),
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
   };
@@ -45,8 +36,9 @@ export function presentTripRequestDetailItem(item: CompanyTripRequestEntity) {
     status: item.status,
     companyName: item.companyName,
     ...(item.status === OrderStatus.REJECTED ? { rejectionReason: item.rejectionReason } : {}),
+    isCreditHeld: item.isCreditHeld,
+    ...(item.isCreditHeld ? { creditHeldReason: item.creditHeldReason } : {}),
     tripType: item.tripType,
-    category: item.category,
     pickupAddress: item.pickupAddress,
     pickupLatitude: item.pickupLatitude,
     pickupLongitude: item.pickupLongitude,
@@ -57,7 +49,6 @@ export function presentTripRequestDetailItem(item: CompanyTripRequestEntity) {
     vehicleId: item.vehicleId,
     vehicleMakeAndModel: item.vehicleMakeAndModel,
     vehicleNumber: item.vehicleRegistrationNumber,
-    secondaryVehicle: presentSecondaryVehicle(item),
     transmission: item.transmission,
     automatic: item.automatic,
     isElectric: item.isElectric,

@@ -1,0 +1,139 @@
+import { API_ENDPOINTS } from '../constants/apiEndpoints';
+import { apiClient } from './api/apiClient';
+import { AppApiError } from './api/errors';
+
+export type ClientPricingMode = 'EXCESS_KM' | 'PROGRESSIVE' | 'TOTAL_KM';
+export type ClientRateCardSource = 'COMPANY_CUSTOM' | 'GLOBAL_DEFAULT';
+
+export interface RateCardBand {
+  id: string;
+  minDistanceKm: number;
+  maxDistanceKm: number | null;
+  baseFare: number;
+  ratePerKm: number;
+}
+
+export interface ClientRateCard {
+  id: string;
+  name: string;
+  companyId: string | null;
+  isDefault: boolean;
+  source: ClientRateCardSource;
+  pricingMode: ClientPricingMode;
+  currency: string;
+  effectiveFrom: string | null;
+  bands: RateCardBand[];
+}
+
+export interface FareTierBreakdown {
+  minDistanceKm: number;
+  maxDistanceKm: number | null;
+  billableKm: number;
+  baseFare: number;
+  ratePerKm: number;
+  tierTotal: number;
+}
+
+export interface FareEstimateBreakdown {
+  baseFare: number;
+  ratePerKm: number;
+  distanceKm: number;
+  billableKm: number;
+  distanceFare: number;
+  estimatedTotal: number;
+  tiers?: FareTierBreakdown[];
+}
+
+export interface CreditStatus {
+  companyId: string;
+  creditLimit: number;
+  usedCredit: number;
+  reservedCredit: number;
+  availableCredit: number;
+  isCreditExceeded: boolean;
+}
+
+export interface FareEstimateCreditCheck {
+  creditLimit: number;
+  usedCredit: number;
+  reservedCredit: number;
+  availableCredit: number;
+  wouldExceedCredit: boolean;
+}
+
+export interface FareEstimateResponse {
+  chartId: string;
+  chartName: string;
+  companyId: string | null;
+  isDefault: boolean;
+  source: ClientRateCardSource;
+  pricingMode: ClientPricingMode;
+  currency: string;
+  distanceKm: number;
+  matchedBand: RateCardBand;
+  breakdown: FareEstimateBreakdown;
+  estimatedFare: number;
+  creditCheck: FareEstimateCreditCheck;
+}
+
+interface ApiEnvelope<T> {
+  success: boolean;
+  message?: string;
+  data: T;
+}
+
+function unwrapData<T>(payload: ApiEnvelope<T> | T): T {
+  if (payload && typeof payload === 'object' && 'data' in payload) {
+    return (payload as ApiEnvelope<T>).data;
+  }
+  return payload as T;
+}
+
+export const rateCardService = {
+  // Returns null cleanly on 404 when no global or company chart is published yet
+  async getRateCard(signal?: AbortSignal): Promise<ClientRateCard | null> {
+    try {
+      const res = await apiClient.get<ApiEnvelope<ClientRateCard> | ClientRateCard>(
+        API_ENDPOINTS.RATE_CARD.BASE,
+        { signal }
+      );
+      return unwrapData(res);
+    } catch (error) {
+      if (error instanceof AppApiError && error.statusCode === 404) {
+        return null;
+      }
+      throw error;
+    }
+  },
+
+  // Returns null on 404/400 so booking submission is never blocked by estimate lookup
+  async estimateTripFare(
+    distanceKm: number,
+    signal?: AbortSignal
+  ): Promise<FareEstimateResponse | null> {
+    try {
+      const res = await apiClient.get<ApiEnvelope<FareEstimateResponse> | FareEstimateResponse>(
+        API_ENDPOINTS.RATE_CARD.ESTIMATE(distanceKm),
+        { signal }
+      );
+      const data = unwrapData(res);
+      if (!data || typeof data.estimatedFare !== 'number' || !data.breakdown) {
+        return null;
+      }
+      return data;
+    } catch (error) {
+      if (error instanceof AppApiError && (error.statusCode === 404 || error.statusCode === 400)) {
+        return null;
+      }
+      throw error;
+    }
+  },
+
+  async getCreditStatus(signal?: AbortSignal): Promise<CreditStatus> {
+    const res = await apiClient.get<ApiEnvelope<CreditStatus> | CreditStatus>(
+      API_ENDPOINTS.RATE_CARD.CREDIT_STATUS,
+      { signal }
+    );
+    return unwrapData(res);
+  },
+};

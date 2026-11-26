@@ -25,8 +25,17 @@ export function normalizeTripType(tripType: string | undefined, fallback?: strin
   return tripType.trim().toUpperCase().replace(/\s+/g, '_');
 }
 
+export interface TransitMetricsInput {
+  distance?: number;
+  eta?: number;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropLatitude?: number;
+  dropLongitude?: number;
+}
+
 // compute distance and eta estimate when coordinates are present
-export function resolveTransitMetrics(dto: CreateCompanyTripRequestDto): {
+export function resolveTransitMetrics(dto: TransitMetricsInput): {
   distanceKm: number | null;
   etaMinutes: number | null;
 } {
@@ -116,6 +125,7 @@ export function buildSubmitDraftUpdateInput(
   vehicle: ResolvedVehicleLike | null,
   scheduledAt: Date
 ): Partial<CreateOrderRepoInput> {
+  const { distanceKm, etaMinutes } = resolveTransitMetrics(validData);
   return {
     status: OrderStatus.RECEIVED,
     tripType: validData.tripType,
@@ -133,7 +143,39 @@ export function buildSubmitDraftUpdateInput(
     contactName: validData.contactName ?? null,
     contactPhone: validData.contactPhone ?? null,
     notes: validData.notes ?? validData.note ?? null,
+    distanceKm,
+    etaMinutes,
   };
+}
+
+// recompute transit metrics when coordinates change on update
+export function resolveUpdatedTransitMetrics(
+  existing: Pick<CompanyTripRequestEntity, 'pickupLatitude' | 'pickupLongitude' | 'dropLatitude' | 'dropLongitude' | 'distanceKm' | 'etaMinutes'>,
+  dto: UpdateCompanyTripRequestDto
+): { distanceKm: number | null; etaMinutes: number | null } {
+  const coordsChanged =
+    dto.pickupLatitude !== undefined ||
+    dto.pickupLongitude !== undefined ||
+    dto.dropLatitude !== undefined ||
+    dto.dropLongitude !== undefined;
+
+  if (!coordsChanged) {
+    return { distanceKm: existing.distanceKm, etaMinutes: existing.etaMinutes };
+  }
+
+  const pLat = dto.pickupLatitude ?? existing.pickupLatitude;
+  const pLng = dto.pickupLongitude ?? existing.pickupLongitude;
+  const dLat = dto.dropLatitude ?? existing.dropLatitude;
+  const dLng = dto.dropLongitude ?? existing.dropLongitude;
+
+  if (pLat === null || pLng === null || dLat === null || dLng === null) {
+    return { distanceKm: existing.distanceKm, etaMinutes: existing.etaMinutes };
+  }
+
+  return estimateTransit(
+    { latitude: pLat, longitude: pLng },
+    { latitude: dLat, longitude: dLng }
+  );
 }
 
 // build partial update input for draft and submitted trip requests

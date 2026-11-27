@@ -824,7 +824,6 @@ model Order {
   status                OrderStatus    @default(RECEIVED)
   source                OrderSource    @default(B2B_PORTAL)
   companyId             String?        @map("company_id") @db.Uuid
-  tripType              String         @default("POINT_TO_POINT") @map("trip_type") @db.VarChar(50)
   entityType            TripEntityType @default(B2B) @map("entity_type")
   category              TripCategory   @default(DELIVERY)
   b2cType               B2cTripType?   @map("b2c_type")

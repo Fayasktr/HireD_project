@@ -42,7 +42,6 @@ describe('AdminOrdersService - Fare Adjustment Unit Tests (ADM-017 / US-039)', (
       status,
       source: OrderSource.PHONE_WHATSAPP,
       companyId: validCompanyId,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Willingdon Island Wharf 2, Kochi',
       pickupLatitude: 9.96,
       pickupLongitude: 76.26,

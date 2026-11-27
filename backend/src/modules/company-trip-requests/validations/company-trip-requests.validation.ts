@@ -34,7 +34,6 @@ export const createCompanyTripRequestSchema = z
     eta: z.number().int().min(0).max(2147483647).optional(),
     distance: z.number().finite().min(0).max(99999999.99).optional(),
     estimatedAmount: z.number().finite().nonnegative().max(99999999.99).optional(),
-    tripType: z.string().optional().default('POINT_TO_POINT'),
     pickupAddress: z.string().min(1, 'Pickup address is required').max(500),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90'),
     pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180'),
@@ -165,7 +164,6 @@ export const createCompanyTripRequestSchema = z
 // schema for saving trip request draft
 export const saveCompanyTripRequestDraftSchema = z
   .object({
-    tripType: z.string().max(100).optional(),
     pickupAddress: z.string().max(500).optional().nullable(),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90').optional().nullable(),
     pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180').optional().nullable(),
@@ -225,7 +223,6 @@ export const listCompanyOrdersQuerySchema = listCompanyTripRequestsSchema;
 // schema for updating submitted trip request
 export const updateCompanyTripRequestSchema = z
   .object({
-    tripType: z.string().max(100).optional(),
     pickupAddress: z.string().min(1, 'Pickup address is required').max(500).optional(),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90').optional(),
     pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180').optional(),

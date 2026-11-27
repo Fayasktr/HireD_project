@@ -56,7 +56,6 @@ import {
   validateTripCategoryConfig,
 } from '@/constants/tripCategories';
 import {
-  type TransitMode,
   type LocationCoordinate,
   type TransmissionType,
   type FuelType,
@@ -194,7 +193,6 @@ export const BookDriverPage: React.FC = () => {
   const [categoryConfig, setCategoryConfig] = useState<TripCategoryConfig>(() =>
     createDefaultTripCategoryConfig(normalizeB2BTripCategory(initialUrlCategory))
   );
-  const [transitMode, setTransitMode] = useState<TransitMode>('point-to-point');
   const [pickupLocation, setPickupLocation] = useState('');
   const [pickupCoords, setPickupCoords] = useState<LocationCoordinate | undefined>(undefined);
   const [destinationLocation, setDestinationLocation] = useState('');
@@ -482,7 +480,6 @@ export const BookDriverPage: React.FC = () => {
           : fallbackTransit.etaMinutes;
 
       const draftPayload: SaveDraftPayload = {
-        tripType: 'POINT_TO_POINT',
         ...buildCategoryAndContactFields(),
         pickupAddress: pickupLocation.trim(),
         pickupLatitude: pickupCoords?.lat ?? 12.9716,
@@ -654,7 +651,6 @@ export const BookDriverPage: React.FC = () => {
           : fallbackTransit.etaMinutes;
 
       const payload: CreateTripRequestPayload = {
-        tripType: 'POINT_TO_POINT',
         ...buildCategoryAndContactFields(),
         pickupAddress: pickupLocation.trim(),
         pickupLatitude: pickupCoords?.lat ?? 12.9716,
@@ -864,8 +860,6 @@ export const BookDriverPage: React.FC = () => {
                 {/* Block 1: Booking Transit Mode, Route, Schedule & Vehicle Allocation with Drafts popover */}
                 <BookingTransitModeSection
                   category={categoryConfig.category}
-                  transitMode={transitMode}
-                  onSelectTransitMode={setTransitMode}
                   pickupLocation={pickupLocation}
                   onPickupLocationChange={(val) => {
                     setPickupLocation(val);

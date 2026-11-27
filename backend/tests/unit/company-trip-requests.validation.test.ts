@@ -16,7 +16,6 @@ describe('Company Trip Request Validation Tests', () => {
   const schedule = getFutureSchedule();
 
   const validPayload = {
-    tripType: 'point to point',
     pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
     pickupLatitude: 9.9312,
     pickupLongitude: 76.2673,
@@ -222,7 +221,6 @@ describe('Company Trip Request Draft Validation Tests', () => {
   it('defaults category to DELIVERY on create and accepts RETURN', () => {
     const schedule = { date: '2099-12-05', time: '10:30' };
     const base = {
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Elamkulam, Ernakulam',
       pickupLatitude: 9.9612,
       pickupLongitude: 76.2973,
@@ -247,7 +245,6 @@ describe('Company Trip Request Draft Validation Tests', () => {
 
   it('validates VEHICLE_CHANGE secondaryVehicleId requirements', () => {
     const base = {
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Elamkulam, Ernakulam',
       pickupLatitude: 9.9612,
       pickupLongitude: 76.2973,
@@ -276,7 +273,6 @@ describe('Company Trip Request Draft Validation Tests', () => {
 
   it('validates OTHER_WORKS workType, otpRequired=false, and customChecklistConfig', () => {
     const base = {
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Elamkulam, Ernakulam',
       pickupLatitude: 9.9612,
       pickupLongitude: 76.2973,
@@ -330,7 +326,6 @@ describe('Company Trip Request Draft Validation Tests', () => {
 
   it('validates estimatedAmount on create and draft schemas', () => {
     const base = {
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Elamkulam, Ernakulam',
       pickupLatitude: 9.9612,
       pickupLongitude: 76.2973,

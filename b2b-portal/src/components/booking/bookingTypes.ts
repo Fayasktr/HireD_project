@@ -22,9 +22,6 @@ export type {
   TripCategoryConfig,
 };
 
-export type TransitMode = 'point-to-point' | 'full-day' | 'recurring';
-export type ShiftTier = '8h-80km' | '12h-120km' | 'custom';
-
 // Backward compatibility alias
 export type VehicleTier = VehicleCategory;
 

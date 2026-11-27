@@ -46,7 +46,6 @@ export interface CreateAdminOrderDto {
   contactName: string;
   contactPhone: string;
   notes?: string | null;
-  tripType?: string;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
@@ -60,7 +59,6 @@ export interface CreateAdminOrderRepoInput {
   status: OrderStatus;
   source: OrderSource;
   companyId: string;
-  tripType: string;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
@@ -155,7 +153,6 @@ export interface AdminOrderResponseDto {
   status: OrderStatus;
   source: OrderSource;
   companyId: string;
-  tripType: string;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
@@ -193,7 +190,6 @@ export interface AdminOrderProps {
   status: OrderStatus;
   source: OrderSource;
   companyId: string;
-  tripType: string;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
@@ -241,7 +237,6 @@ export class AdminOrderEntity {
   public get status(): OrderStatus { return this.props.status; }
   public get source(): OrderSource { return this.props.source; }
   public get companyId(): string { return this.props.companyId; }
-  public get tripType(): string { return this.props.tripType; }
   public get pickupAddress(): string { return this.props.pickupAddress; }
   public get pickupLatitude(): number { return this.props.pickupLatitude; }
   public get pickupLongitude(): number { return this.props.pickupLongitude; }
@@ -278,7 +273,7 @@ export class AdminOrderEntity {
   public toJSON(): AdminOrderResponseDto {
     const p = this.props;
     return {
-      id: p.id, code: p.code, status: p.status, source: p.source, companyId: p.companyId, tripType: p.tripType,
+      id: p.id, code: p.code, status: p.status, source: p.source, companyId: p.companyId,
       pickupAddress: p.pickupAddress, pickupLatitude: p.pickupLatitude, pickupLongitude: p.pickupLongitude,
       dropAddress: p.dropAddress, dropLatitude: p.dropLatitude, dropLongitude: p.dropLongitude,
       scheduledAt: p.scheduledAt.toISOString(), vehicleNeeded: p.vehicleNeeded, automatic: p.automatic,

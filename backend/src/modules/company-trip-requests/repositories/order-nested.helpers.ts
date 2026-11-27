@@ -102,7 +102,6 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     source: record.source as OrderSource,
     companyId: record.companyId,
     companyName: record.company?.companyName ?? null,
-    tripType: record.tripType,
     category: record.category ?? 'DELIVERY',
     secondaryVehicleId: vr?.secondaryVehicleId ?? null,
     secondaryVehicle: vr?.secondaryVehicle
@@ -174,7 +173,6 @@ export function buildOrderCreateData(data: CreateOrderRepoInput): Prisma.OrderUn
     status: data.status as Prisma.OrderCreateInput['status'],
     source: data.source as Prisma.OrderCreateInput['source'],
     companyId: data.companyId,
-    tripType: data.tripType,
     ...(data.category !== undefined && {
       category: data.category as Prisma.OrderCreateInput['category'],
     }),
@@ -316,7 +314,6 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
   const coreData: Prisma.OrderUpdateInput = {
     ...(data.code !== undefined && { code: data.code }),
     ...(data.status !== undefined && { status: data.status }),
-    ...(data.tripType !== undefined && { tripType: data.tripType }),
     ...(data.category !== undefined && {
       category: data.category as Prisma.OrderUpdateInput['category'],
     }),

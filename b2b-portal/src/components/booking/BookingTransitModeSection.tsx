@@ -5,7 +5,7 @@ import {
   TRIP_CATEGORY_META,
   type B2BTripCategory,
 } from '@/constants/tripCategories';
-import type { TransitMode, LocationCoordinate } from './bookingTypes';
+import type { LocationCoordinate } from './bookingTypes';
 import type { CompanyVehicle } from '@/components/dashboard/fleetTypes';
 import type { TripRequestData } from '@/services/tripRequestService';
 import { LocationPickerModal } from './LocationPickerModal';
@@ -15,8 +15,6 @@ import { VehicleDropdownPicker } from './VehicleDropdownPicker';
 
 export interface BookingTransitModeSectionProps {
   category?: B2BTripCategory;
-  transitMode?: TransitMode;
-  onSelectTransitMode?: (mode: TransitMode) => void;
   pickupLocation: string;
   onPickupLocationChange: (val: string) => void;
   pickupCoords?: LocationCoordinate;

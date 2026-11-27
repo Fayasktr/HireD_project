@@ -79,7 +79,6 @@ export function toTriageDomain(record: TriageRecord): TriageOrderEntity {
           makeAndModel: flat.vehicle.makeAndModel ?? '',
         }
       : null,
-    tripType: record.tripType,
     pickupAddress: flat.pickupAddress || '',
     pickupLatitude: flat.pickupLatitude ?? 0,
     pickupLongitude: flat.pickupLongitude ?? 0,
@@ -285,7 +284,6 @@ export async function findOrderDetailsById(
     status: fromPrismaOrderStatus(record.status),
     source: record.source as OrderSource,
     companyId: record.companyId || '',
-    tripType: record.tripType,
     pickupAddress: flat.pickupAddress || '',
     pickupLatitude: flat.pickupLatitude ?? 0,
     pickupLongitude: flat.pickupLongitude ?? 0,

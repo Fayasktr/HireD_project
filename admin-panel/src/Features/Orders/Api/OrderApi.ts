@@ -333,7 +333,6 @@ export const orderApi = {
         contactName: payload.contactName || 'Corporate SPOC',
         contactPhone: payload.contactPhone || '9876543210',
         notes: payload.notes || undefined,
-        tripType: 'POINT_TO_POINT',
       }
 
       let res
@@ -363,7 +362,6 @@ export const orderApi = {
             contactName: payload.contactName || 'Corporate SPOC',
             contactPhone: payload.contactPhone || '9876543210',
             notes: payload.notes || undefined,
-            tripType: 'POINT_TO_POINT',
             amount: fareAmount,
           }
           res = await httpClient.post(ORDER_ENDPOINTS.ORDERS, strictPayload)

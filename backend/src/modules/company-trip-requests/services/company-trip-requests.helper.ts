@@ -21,12 +21,6 @@ export interface ResolvedVehicleLike {
   fuelType?: string | null;
 }
 
-// normalize trip type label
-export function normalizeTripType(tripType: string | undefined, fallback?: string): string | undefined {
-  if (!tripType) return fallback;
-  return tripType.trim().toUpperCase().replace(/\s+/g, '_');
-}
-
 export interface TransitMetricsInput {
   distance?: number;
   eta?: number;
@@ -101,7 +95,6 @@ export function buildCreateTripRequestInput(
     companyId,
     status: OrderStatus.RECEIVED,
     source: OrderSource.B2B_PORTAL,
-    tripType: normalizeTripType(dto.tripType, 'POINT_TO_POINT')!,
     ...normalizeCategoryFields(dto),
     pickupAddress: dto.pickupAddress,
     pickupLatitude: dto.pickupLatitude,
@@ -135,7 +128,6 @@ export function buildCreateDraftInput(
     companyId,
     status: OrderStatus.DRAFT,
     source: OrderSource.B2B_PORTAL,
-    tripType: normalizeTripType(dto.tripType, 'POINT_TO_POINT')!,
     category,
     ...(dto.secondaryVehicleId !== undefined && { secondaryVehicleId: dto.secondaryVehicleId }),
     ...(dto.workType !== undefined && { workType: dto.workType?.trim() || null }),
@@ -169,7 +161,6 @@ export function buildSubmitDraftUpdateInput(
   const { distanceKm, etaMinutes } = resolveTransitMetrics(validData);
   return {
     status: OrderStatus.RECEIVED,
-    tripType: validData.tripType,
     ...normalizeCategoryFields(validData),
     pickupAddress: validData.pickupAddress,
     pickupLatitude: validData.pickupLatitude,
@@ -228,11 +219,9 @@ export function buildTripRequestUpdateInput(
   scheduledAt: Date | null,
   existingScheduledAt: Date | null
 ): Partial<CreateOrderRepoInput> {
-  const tripType = normalizeTripType(dto.tripType);
   const notes = dto.notes !== undefined ? dto.notes : dto.note !== undefined ? dto.note : undefined;
 
   return {
-    ...(tripType !== undefined && { tripType }),
     ...(dto.pickupAddress !== undefined && { pickupAddress: dto.pickupAddress }),
     ...(dto.pickupLatitude !== undefined && { pickupLatitude: dto.pickupLatitude }),
     ...(dto.pickupLongitude !== undefined && { pickupLongitude: dto.pickupLongitude }),
@@ -287,7 +276,6 @@ export function validateDraftSubmissionPayload(
     payload?.category !== undefined && payload?.category !== null && payload.category !== existing.category;
 
   const mergedData = {
-    tripType: payload?.tripType ?? existing.tripType,
     category,
     secondaryVehicleId:
       category === 'VEHICLE_CHANGE'

@@ -22,7 +22,6 @@ export const USE_NATIVE_CATEGORY_FIELDS = true;
  * Matches the B2B trip-request API contract.
  */
 export interface CreateTripRequestPayload {
-  tripType: 'POINT_TO_POINT';
   category?: B2BTripCategory;
   secondaryVehicleId?: string;
   secondaryVehicleLabel?: string;
@@ -65,7 +64,6 @@ export interface TripRequestData {
   source: string;
   companyId: string;
   companyName?: string | null;
-  tripType: string;
   category?: B2BTripCategory | string;
   secondaryVehicleId?: string | null;
   secondaryVehicle?: {
@@ -196,7 +194,6 @@ export interface StatusCounts {
  * PUT /api/v1/company/trip-requests/:id
  */
 export interface UpdateTripRequestPayload {
-  tripType?: string;
   category?: B2BTripCategory;
   secondaryVehicleId?: string;
   secondaryVehicleLabel?: string;
@@ -469,7 +466,6 @@ export async function createTripRequestApi(
 
   // Sanitize and normalize payload according to API contract
   const requestBody: Record<string, unknown> = {
-    tripType: payload.tripType || 'POINT_TO_POINT',
     pickupAddress: payload.pickupAddress.trim(),
     pickupLatitude: Number(payload.pickupLatitude),
     pickupLongitude: Number(payload.pickupLongitude),
@@ -742,9 +738,6 @@ export async function updateTripRequestApi(
   // Sanitize and normalize payload according to API contract (all fields optional)
   const requestBody: Record<string, unknown> = {};
 
-  if (payload.tripType !== undefined) {
-    requestBody.tripType = payload.tripType;
-  }
   if (payload.pickupAddress !== undefined) {
     requestBody.pickupAddress = payload.pickupAddress.trim();
   }
@@ -935,7 +928,6 @@ export const cancelTripRequestApi = deleteTripRequestApi;
 const LOCAL_DRAFTS_KEY = 'hired_b2b_drafts';
 
 export interface SaveDraftPayload {
-  tripType?: string;
   category?: B2BTripCategory;
   secondaryVehicleId?: string;
   secondaryVehicleLabel?: string;
@@ -1038,7 +1030,6 @@ export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripReq
       status: 'DRAFT',
       source: 'B2B_PORTAL',
       companyId: '',
-      tripType: payload.tripType || 'POINT_TO_POINT',
       pickupAddress: payload.pickupAddress || '',
       pickupLatitude: payload.pickupLatitude ?? 0,
       pickupLongitude: payload.pickupLongitude ?? 0,
@@ -1329,7 +1320,6 @@ export async function createDraftTripRequestApi(
     status: 'DRAFT',
     source: 'B2B_PORTAL',
     companyId: '',
-    tripType: payload.tripType || 'POINT_TO_POINT',
     category: payload.category,
     secondaryVehicleId: payload.secondaryVehicleId ?? null,
     workType: payload.workType ?? null,

@@ -90,7 +90,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
   it('creates a trip request with status RECEIVED and source B2B_PORTAL', async () => {
     const schedule = getFutureSchedule();
     const payload = {
-      tripType: 'point to point',
       pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
       pickupLatitude: 9.9312,
       pickupLongitude: 76.2673,
@@ -112,7 +111,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(result.status).toBe(OrderStatus.RECEIVED);
     expect(result.source).toBe(OrderSource.B2B_PORTAL);
     expect(result.companyId).toBe(companyId);
-    expect(result.tripType).toBe('POINT_TO_POINT');
+    expect('tripType' in result.toJSON()).toBe(false);
     expect(result.pickupAddress).toBe('Infopark Phase 2, Kakkanad, Kochi');
     expect(result.pickupLatitude).toBe(9.9312);
     expect(result.pickupLongitude).toBe(76.2673);
@@ -136,7 +135,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       source: OrderSource.B2B_PORTAL,
       companyId,
       companyName: 'Acme Fleet Solutions',
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Pickup',
       pickupLatitude: 9.93,
       pickupLongitude: 76.26,
@@ -694,7 +692,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
       await expect(
         service.createTripRequest(companyId, {
-          tripType: 'point to point',
           pickupAddress: 'Bangalore Office',
           pickupLatitude: 12.9716,
           pickupLongitude: 77.5946,
@@ -715,7 +712,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       const tomorrow = getFutureSchedule(1);
 
       const created = await service.createTripRequest(companyId, {
-        tripType: 'point to point',
         pickupAddress: 'Bangalore Office',
         pickupLatitude: 12.9716,
         pickupLongitude: 77.5946,
@@ -742,7 +738,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
       await expect(
         service.createTripRequest(companyId, {
-          tripType: 'point to point',
           pickupAddress: 'Bangalore Office',
           pickupLatitude: 12.9716,
           pickupLongitude: 77.5946,
@@ -882,7 +877,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         companyId,
         status: OrderStatus.HELD_FOR_CREDIT_APPROVAL,
         source: OrderSource.B2B_PORTAL,
-        tripType: 'POINT_TO_POINT',
       });
       await expect(service.getOrderDeliveryOtp(companyId, held.id)).rejects.toThrow(
         'Delivery OTP is generated only after order acceptance'
@@ -893,7 +887,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         companyId,
         status: OrderStatus.ACCEPTED,
         source: OrderSource.B2B_PORTAL,
-        tripType: 'POINT_TO_POINT',
       });
       repository.orderMeta.set(returnOrder.id, {
         category: 'RETURN',
@@ -914,7 +907,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         companyId,
         status: OrderStatus.ACCEPTED,
         source: OrderSource.B2B_PORTAL,
-        tripType: 'POINT_TO_POINT',
       });
       repository.orderMeta.set(otherWorksOrder.id, {
         category: 'OTHER_WORKS',
@@ -1205,7 +1197,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         companyId,
         status: OrderStatus.RECEIVED,
         source: OrderSource.B2B_PORTAL,
-        tripType: 'POINT_TO_POINT',
         distanceKm: 12.5,
       });
       const persistedOrder = await repository.create({
@@ -1213,7 +1204,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         companyId,
         status: OrderStatus.RECEIVED,
         source: OrderSource.B2B_PORTAL,
-        tripType: 'POINT_TO_POINT',
         distanceKm: 10,
         estimatedAmount: 550,
       });
@@ -1222,7 +1212,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         companyId,
         status: OrderStatus.RECEIVED,
         source: OrderSource.B2B_PORTAL,
-        tripType: 'POINT_TO_POINT',
         distanceKm: null,
       });
 

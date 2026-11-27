@@ -6,7 +6,7 @@ describe('company trip request repository', () => {
   it('loads the stored rejection reason for a company-scoped request', async () => {
     const findFirst = vi.fn().mockResolvedValue({
       id: 'order-1', code: 'ORD-1', status: 'REJECTED', source: 'B2B_PORTAL',
-      companyId: 'company-1', company: null, tripType: 'POINT_TO_POINT', notes: null,
+      companyId: 'company-1', company: null, notes: null,
       route: null, vehicleRequirement: null, contact: null, cancellation: null,
       rejection: { rejectionReason: 'No driver available' }, trip: null,
       createdAt: new Date(), updatedAt: new Date(),
@@ -30,7 +30,7 @@ describe('company trip request repository', () => {
     ]);
     const update = vi.fn().mockResolvedValue({
       id: 'order-2', code: 'ORD-2', status: 'HELD_FOR_CREDIT_APPROVAL', source: 'B2B_PORTAL',
-      companyId: 'company-1', company: null, tripType: 'POINT_TO_POINT', notes: null,
+      companyId: 'company-1', company: null, notes: null,
       isCreditHeld: true, creditHeldReason: 'Limit breached',
       route: null, vehicleRequirement: null, contact: null, cancellation: null,
       rejection: null, trip: null,
@@ -104,7 +104,6 @@ describe('company trip request repository', () => {
       source: 'B2B_PORTAL',
       companyId: 'company-1',
       company: { companyName: 'Apex' },
-      tripType: 'POINT_TO_POINT',
       category: 'VEHICLE_CHANGE',
       workType: null,
       otpRequired: true,
@@ -150,7 +149,6 @@ describe('company trip request repository', () => {
       companyId: 'company-1',
       status: 'RECEIVED' as any,
       source: 'B2B_PORTAL' as any,
-      tripType: 'POINT_TO_POINT',
       category: 'VEHICLE_CHANGE',
       secondaryVehicleId: 'veh-2',
       workType: null,
@@ -194,7 +192,6 @@ describe('company trip request repository', () => {
       source: 'B2B_PORTAL',
       companyId: 'company-1',
       company: { companyName: 'Apex' },
-      tripType: 'POINT_TO_POINT',
       category: 'DELIVERY',
       workType: null,
       otpRequired: true,
@@ -229,7 +226,6 @@ describe('company trip request repository', () => {
       companyId: 'company-1',
       status: 'RECEIVED' as any,
       source: 'B2B_PORTAL' as any,
-      tripType: 'POINT_TO_POINT',
       estimatedAmount: 575,
     });
     expect(create).toHaveBeenCalledWith(

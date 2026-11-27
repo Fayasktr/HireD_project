@@ -134,7 +134,6 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
         : form.note.trim() || undefined;
 
       const response = await updateTripRequestApi(rawRequest.id, {
-        tripType: 'POINT_TO_POINT',
         ...(cat
           ? {
               category: cat.category,

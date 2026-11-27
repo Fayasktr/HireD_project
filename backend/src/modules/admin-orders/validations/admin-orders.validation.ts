@@ -63,7 +63,6 @@ export const createAdminOrderSchema = z
       .max(2000, 'notes must not exceed 2000 characters')
       .optional()
       .nullable(),
-    tripType: z.string().trim().optional().default('POINT_TO_POINT'),
     amount: z
       .number()
       .min(100.0, 'amount must be at least 100.00')

@@ -1072,7 +1072,7 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
   return {
     id: item.id,
     refCode: item.code.startsWith('#') ? item.code : `#${item.code}`,
-    tripType: item.tripType || 'POINT_TO_POINT',
+    tripType: categoryMeta.category,
     tripTypeDisplay: categoryInfo.label,
     scheduledDateLabel: formattedScheduled,
     scheduledTripDate: formattedScheduledFull,

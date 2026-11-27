@@ -423,7 +423,6 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
     );
 
     await createTripRequestApi({
-      tripType: 'POINT_TO_POINT',
       category: 'DELIVERY',
       pickupAddress: 'Kochi Yard',
       pickupLatitude: 9.9312,
@@ -444,5 +443,6 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
     const sentBody = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
     expect(sentBody.estimatedAmount).toBe(575);
     expect(sentBody.category).toBe('DELIVERY');
+    expect('tripType' in sentBody).toBe(false);
   });
 });

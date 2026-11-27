@@ -93,7 +93,6 @@ export class OrderIntakeTriageService {
       status,
       source: dto.source ?? OrderSource.PHONE_WHATSAPP,
       companyId: dto.companyId,
-      tripType: dto.tripType ?? 'POINT_TO_POINT',
       entityType: dto.entityType ?? 'B2B',
       category: dto.category ?? 'DELIVERY',
       b2cType: dto.b2cType ?? null,

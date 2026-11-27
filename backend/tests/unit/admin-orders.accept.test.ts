@@ -36,7 +36,6 @@ describe('AdminOrdersService - Accept Order Unit Tests (ADM-015 / US-035)', () =
       status,
       source: OrderSource.PHONE_WHATSAPP,
       companyId: validCompanyId,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Willingdon Island Wharf 2, Kochi',
       pickupLatitude: 9.96,
       pickupLongitude: 76.26,

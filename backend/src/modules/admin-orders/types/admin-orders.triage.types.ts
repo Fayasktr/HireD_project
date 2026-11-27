@@ -39,7 +39,6 @@ export interface TriageOrderItemDto {
   companyId: string;
   company: TriageCompanySummaryDto | null;
   vehicle: TriageVehicleSummaryDto | null;
-  tripType: string;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;

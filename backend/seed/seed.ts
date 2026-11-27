@@ -338,6 +338,8 @@ type TripSeedCreate = {
   dropOtp?: string | null;
   startSelfiePath?: string | null;
   closeSelfiePath?: string | null;
+  startOdometerReading?: number | null;
+  startOdometerPhotoPath?: string | null;
   startClientTimestamp?: Date | null;
   startLatitude?: number | null;
   startLongitude?: number | null;
@@ -425,6 +427,8 @@ async function ensureTrip(input: TripSeedCreate) {
       dropOtp: input.dropOtp,
       startSelfiePath: input.startSelfiePath,
       closeSelfiePath: input.closeSelfiePath,
+      startOdometerReading: input.startOdometerReading,
+      startOdometerPhotoPath: input.startOdometerPhotoPath,
       startClientTimestamp: input.startClientTimestamp,
       startLatitude: input.startLatitude,
       startLongitude: input.startLongitude,
@@ -439,6 +443,8 @@ async function ensureTrip(input: TripSeedCreate) {
       dropOtp: input.dropOtp,
       startSelfiePath: input.startSelfiePath,
       closeSelfiePath: input.closeSelfiePath,
+      startOdometerReading: input.startOdometerReading,
+      startOdometerPhotoPath: input.startOdometerPhotoPath,
       startClientTimestamp: input.startClientTimestamp,
       startLatitude: input.startLatitude,
       startLongitude: input.startLongitude,
@@ -636,6 +642,8 @@ async function main() {
     contactCompanyLabel: demoCompanyName,
     dropOtp: '123456',
     startSelfiePath: 'trip-selfies/seed/driver1-trip-001.jpg',
+    startOdometerReading: 12500.0,
+    startOdometerPhotoPath: 'trip-evidence/seed/driver1-trip-001-start-odo.jpg',
     startClientTimestamp: new Date(now.getTime() - 75 * 60_000),
     startLatitude: 12.9352,
     startLongitude: 77.6245,

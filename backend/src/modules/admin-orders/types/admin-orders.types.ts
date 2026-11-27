@@ -161,8 +161,8 @@ export interface IAdminOrdersService {
   acceptOrder(orderId: string, dto: AcceptAdminOrderDto): Promise<AcceptedOrderResponseDto>;
   rejectOrder(orderId: string, dto: RejectAdminOrderDto): Promise<RejectedOrderResponseDto>;
   adjustFare(orderId: string, dto: AdjustAdminOrderFareDto): Promise<AdjustedFareResponseDto>;
-  dispatchOrder(orderId: string, dto: DispatchAdminOrderDto): Promise<DispatchOrderResponseDto>;
-  reassignTrip(tripId: string, dto: ReassignTripDto): Promise<ReassignedTripResponseDto>;
+  dispatchOrder(orderId: string, dto: DispatchAdminOrderDto, actorAdminId?: string): Promise<DispatchOrderResponseDto>;
+  reassignTrip(tripId: string, dto: ReassignTripDto, actorAdminId?: string): Promise<ReassignedTripResponseDto>;
   getOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeResponseDto>;
   getOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeResponseDto>;
   regenerateOrderOtp(orderId: string, dto: RegenerateOrderOtpDto, adminId: string): Promise<RegenerateOrderOtpResponseDto>;

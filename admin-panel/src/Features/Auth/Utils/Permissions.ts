@@ -20,6 +20,7 @@ export type Permission =
   | 'trips:view'
   | 'trips:manage'
   | 'trips:edit_amount'
+  | 'trip_logs:view'
   | 'live_monitor:view'
   // Drivers & Fleet (HR & Ops)
   | 'drivers:view'
@@ -105,6 +106,7 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'trips:view',
     'trips:manage',
     'trips:edit_amount',
+    'trip_logs:view',
     'live_monitor:view',
     'drivers:view',
     'drivers:onboard',
@@ -128,6 +130,7 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'trips:view',
     'trips:manage',
     'trips:edit_amount',
+    'trip_logs:view',
     'live_monitor:view',
     'drivers:view',
     'drivers:onboard',
@@ -148,6 +151,7 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'orders:manage',
     'trips:view',
     'trips:manage',
+    'trip_logs:view',
     'live_monitor:view',
     'drivers:view',
     'companies:view',
@@ -157,6 +161,7 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'orders:manage',
     'trips:view',
     'trips:manage',
+    'trip_logs:view',
     'live_monitor:view',
     'drivers:view',
     'companies:view',
@@ -171,6 +176,7 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'orders:view',
     'trips:view',
     'trips:edit_amount',
+    'trip_logs:view',
     'companies:view',
     'financials:view',
     'invoices:view',
@@ -184,6 +190,7 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
   LEAD_HEAD: [
     'orders:view',
     'trips:view',
+    'trip_logs:view',
     'live_monitor:view',
     'drivers:view',
     'companies:view',

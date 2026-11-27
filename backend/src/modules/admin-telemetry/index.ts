@@ -34,6 +34,7 @@ import { AdminVehicleReplacementController } from './controllers/admin-vehicle-r
 import { AdminConcernsService } from './services/admin-concerns.service.js';
 import { AdminConcernsController } from './controllers/admin-concerns.controller.js';
 import { createAdminTelemetryRouter } from './routes/admin-telemetry.routes.js';
+import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port.js';
 
 export * from './types/admin-telemetry.types.js';
 export * from './types/admin-vehicle-replacement.types.js';
@@ -75,7 +76,8 @@ export function createAdminTelemetryModule(
   dbClientOrRepository: PrismaClient | IAdminTelemetryRepository = defaultPrisma,
   authMiddleware?: RequestHandler,
   customVehicleReplacementRepo?: IAdminVehicleReplacementRepository,
-  customConcernsRepo?: IAdminConcernsRepository
+  customConcernsRepo?: IAdminConcernsRepository,
+  activityLogger?: ITripActivityLogger
 ): AdminTelemetryModule {
   const isTelemetryRepo =
     typeof (dbClientOrRepository as IAdminTelemetryRepository).findLiveTrips === 'function';
@@ -152,10 +154,13 @@ export function createAdminTelemetryModule(
   const service = new AdminTelemetryService(repository);
   const controller = new AdminTelemetryController(service);
 
-  const vehicleReplacementService = new AdminVehicleReplacementService(vehicleReplacementRepository);
+  const vehicleReplacementService = new AdminVehicleReplacementService(
+    vehicleReplacementRepository,
+    activityLogger
+  );
   const vehicleReplacementController = new AdminVehicleReplacementController(vehicleReplacementService);
 
-  const concernsService = new AdminConcernsService(concernsRepository);
+  const concernsService = new AdminConcernsService(concernsRepository, activityLogger);
   const concernsController = new AdminConcernsController(concernsService);
 
   const router = createAdminTelemetryRouter(

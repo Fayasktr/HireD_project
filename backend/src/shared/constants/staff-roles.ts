@@ -35,6 +35,7 @@ export const STAFF_ROLE_GROUPS = {
   REPORTS_FINANCIAL: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTS', 'LEAD_HEAD'] as const,
   REPORTS_OPERATIONAL: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'ACCOUNTS', 'LEAD_HEAD'] as const,
   REPORTS_DRIVER_ACTIVITY: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'HR', 'ACCOUNTS', 'LEAD_HEAD'] as const,
+  TRIP_LOGS_READ: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'ACCOUNTS', 'LEAD_HEAD'] as const,
 } as const;
 
 export function isStaffRole(role: string | undefined | null): role is StaffRole {

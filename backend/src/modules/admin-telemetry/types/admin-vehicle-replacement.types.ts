@@ -159,7 +159,8 @@ export interface IAdminVehicleReplacementRepository {
 export interface IAdminVehicleReplacementService {
   replaceVehicle(
     tripId: string,
-    dto: ReplaceVehicleRequestDto
+    dto: ReplaceVehicleRequestDto,
+    actorAdminId?: string
   ): Promise<ReplacedVehicleResponseDto>;
 }
 

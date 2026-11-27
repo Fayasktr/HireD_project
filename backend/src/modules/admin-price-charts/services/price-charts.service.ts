@@ -1,4 +1,8 @@
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
 import { IApprovalsService } from '../../admin-approvals/types/approvals.types.js';
 import { PrismaPriceChartsRepository } from '../repositories/price-charts.repository.js';
 import {
@@ -25,7 +29,8 @@ export const IST_OFFSET_HOURS = 5.5;
 export class PriceChartsService {
   constructor(
     private readonly repository: PrismaPriceChartsRepository,
-    private readonly approvalsService?: IApprovalsService
+    private readonly approvalsService?: IApprovalsService,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger
   ) {}
 
   async getClientPriceChart(companyId?: string): Promise<ClientRateCardResponse> {
@@ -309,6 +314,21 @@ export class PriceChartsService {
       approvalRequestId = approval.id;
     }
 
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'OUTSOURCED_SHARE_UPDATED',
+      actorType: 'ADMIN',
+      actorUserId: user.sub,
+      actorRole: user.role,
+      summary: `Outsourced driver payout set to ₹${dto.outsourcedAmount}${isHeldForReview ? ' (held for review)' : ''}`,
+      reason: dto.notes ?? null,
+      metadata: {
+        outsourcedAmount: dto.outsourcedAmount,
+        isHeldForReview,
+        approvalRequestId,
+      },
+    });
+
     return {
       tripId,
       outsourcedAmount: dto.outsourcedAmount,
@@ -342,6 +362,20 @@ export class PriceChartsService {
       notes: dto.notes,
       editorAdminId: user.sub,
       existingAuditLog: trip.editAuditLog,
+    });
+
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'TRIP_EDITED',
+      actorType: 'ADMIN',
+      actorUserId: user.sub,
+      actorRole: user.role,
+      summary: `Staff recorded manual trip evidence (${odometerDistanceKm} km)`,
+      reason: dto.notes ?? null,
+      metadata: {
+        manualEvidence: true,
+        odometerDistanceKm,
+      },
     });
 
     return {

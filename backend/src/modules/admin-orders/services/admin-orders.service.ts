@@ -4,6 +4,10 @@ import {
   notificationService as defaultNotificationService,
   noopNotificationService,
 } from '../../notifications/index.js';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
 import { PrismaAdminOrdersRepository } from '../repositories/admin-orders.repository.js';
 import {
   AcceptAdminOrderDto,
@@ -72,6 +76,7 @@ export class AdminOrdersService implements IAdminOrdersService {
     repo: IAdminOrdersRepository,
     emailService: IEmailService = emailUtil,
     notificationService?: INotificationService,
+    activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {
     const resolvedNotifier =
       notificationService ??
@@ -80,14 +85,14 @@ export class AdminOrdersService implements IAdminOrdersService {
         : noopNotificationService);
 
     this.analytics = new OrderAnalyticsService(repo);
-    this.dispatch = new OrderDispatchService(repo, resolvedNotifier);
+    this.dispatch = new OrderDispatchService(repo, resolvedNotifier, activityLogger);
     this.intakeTriage = new OrderIntakeTriageService(repo, emailService, this.dispatch);
     this.attemptTree = new OrderAttemptTreeService(repo);
     this.recoveryTree = new OrderRecoveryTreeService(repo);
     this.otp = new OrderOtpService(repo);
     this.payroll = new OrderPayrollService(repo);
-    this.preStartEdit = new TripPreStartEditService(repo, this.dispatch, resolvedNotifier);
-    this.backdated = new TripBackdatedService(repo, resolvedNotifier);
+    this.preStartEdit = new TripPreStartEditService(repo, this.dispatch, resolvedNotifier, activityLogger);
+    this.backdated = new TripBackdatedService(repo, resolvedNotifier, activityLogger);
   }
 
   public getOrderAnalytics(query: OrderAnalyticsQueryDto, now?: Date): Promise<OrderAnalyticsResponseDto> {
@@ -118,8 +123,12 @@ export class AdminOrdersService implements IAdminOrdersService {
     return this.intakeTriage.adjustFare(orderId, dto);
   }
 
-  public dispatchOrder(orderId: string, dto: DispatchAdminOrderDto): Promise<DispatchOrderResponseDto> {
-    return this.dispatch.dispatchOrder(orderId, dto);
+  public dispatchOrder(
+    orderId: string,
+    dto: DispatchAdminOrderDto,
+    actorAdminId?: string,
+  ): Promise<DispatchOrderResponseDto> {
+    return this.dispatch.dispatchOrder(orderId, dto, actorAdminId);
   }
 
   public createDirectTrip(dto: CreateDirectTripDto): Promise<DirectTripResponseDto> {
@@ -171,8 +180,12 @@ export class AdminOrdersService implements IAdminOrdersService {
     return this.intakeTriage.decideCreditHold(orderId, dto, adminId);
   }
 
-  public reassignTrip(tripId: string, dto: ReassignTripDto): Promise<ReassignedTripResponseDto> {
-    return this.dispatch.reassignTrip(tripId, dto);
+  public reassignTrip(
+    tripId: string,
+    dto: ReassignTripDto,
+    actorAdminId?: string,
+  ): Promise<ReassignedTripResponseDto> {
+    return this.dispatch.reassignTrip(tripId, dto, actorAdminId);
   }
 
   public getOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeResponseDto> {

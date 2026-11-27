@@ -1,6 +1,10 @@
 import crypto from 'crypto';
 import { B2CPackage } from '@prisma/client';
 import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
 import { IB2CTripsRepository } from '../repositories/b2c-trips.repository.js';
 import {
   B2CInvoiceResponse,
@@ -35,7 +39,10 @@ export interface IB2CTripsService {
 }
 
 export class B2CTripsService implements IB2CTripsService {
-  constructor(private readonly repository: IB2CTripsRepository) {}
+  constructor(
+    private readonly repository: IB2CTripsRepository,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+  ) {}
 
   private mapPackageResponse(pkg: B2CPackage): B2CPackageResponse {
     return {
@@ -113,6 +120,18 @@ export class B2CTripsService implements IB2CTripsService {
       packageId: dto.packageId,
       trackingToken,
       initialPrice,
+    });
+
+    await this.activityLogger.recordSafe({
+      tripId: created.trip.id,
+      eventType: 'TRIP_CREATED',
+      actorType: 'ADMIN',
+      toDriverId: created.driver.id,
+      summary: `B2C trip ${created.trip.code} created for ${created.b2cDetail.customerName}`,
+      metadata: {
+        tripType,
+        driverCode: created.driver.driverCode,
+      },
     });
 
     return {

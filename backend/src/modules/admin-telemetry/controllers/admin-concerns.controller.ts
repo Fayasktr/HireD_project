@@ -45,7 +45,8 @@ export class AdminConcernsController implements IAdminConcernsController {
   public async approveConcern(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
-      const result = await this.service.approveConcern(id, req.body ?? {});
+      const actorAdminId = (req as any).user?.id ?? (req as any).user?.sub ?? (res.locals as any)?.user?.id;
+      const result = await this.service.approveConcern(id, req.body ?? {}, actorAdminId);
 
       sendSuccess(
         res,
@@ -70,7 +71,8 @@ export class AdminConcernsController implements IAdminConcernsController {
   public async rejectConcern(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
-      const result = await this.service.rejectConcern(id, req.body ?? {});
+      const actorAdminId = (req as any).user?.id ?? (req as any).user?.sub ?? (res.locals as any)?.user?.id;
+      const result = await this.service.rejectConcern(id, req.body ?? {}, actorAdminId);
 
       sendSuccess(
         res,

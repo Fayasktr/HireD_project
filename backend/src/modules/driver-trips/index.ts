@@ -8,6 +8,7 @@ import type { PrivateObjectStorage } from '@shared/storage/private-object-storag
 import { asyncHandler } from '@shared/utils/async.handler.util.js';
 import { createDriverAccessTokenMiddleware } from '@modules/driver-auth/middlewares/driver-auth.middleware.js';
 import { INotificationService, notificationService as defaultNotificationService } from '@modules/notifications/index.js';
+import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port.js';
 import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage.js';
 import { DriverTripsController } from './controllers/driver-trips.controller.js';
 import { PrismaDriverTripsRepository } from './repositories/driver-trips.repository.js';
@@ -18,6 +19,7 @@ export type DriverTripsModuleDeps = {
   storage?: PrivateObjectStorage;
   notificationService?: INotificationService;
   routeDistanceProvider?: IRouteDistanceProvider;
+  activityLogger?: ITripActivityLogger;
 };
 
 export function createDriverTripsModule(
@@ -31,7 +33,14 @@ export function createDriverTripsModule(
   const routeDistanceProvider =
     deps.routeDistanceProvider ??
     (mapsApiKey ? new GoogleRoutesProvider({ apiKey: mapsApiKey }) : undefined);
-  const service = new DriverTripsService(repository, storage, undefined, notifier, routeDistanceProvider);
+  const service = new DriverTripsService(
+    repository,
+    storage,
+    undefined,
+    notifier,
+    routeDistanceProvider,
+    deps.activityLogger,
+  );
   const controller = new DriverTripsController(service);
   return {
     repository, service, controller,

@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Edit3,
   ShieldAlert,
+  History,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
@@ -16,11 +17,13 @@ import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useUpdateTripOutsourcedShare } from '../Hooks/UseTripQueries'
 import { toast } from '@/Store/UseToastStore'
 import { TripOdometerVerificationCard } from './TripOdometerVerificationCard'
+import { TripActivityTimeline } from '@/Features/TripLogs/Components/TripActivityTimeline'
 import type { Trip } from '../Types'
 
 interface TripDetailDrawerProps {
   trip: Trip | null
   isOpen: boolean
+  initialTab?: 'details' | 'logs'
   onClose: () => void
   onAssignDriver: (trip: Trip) => void
 }
@@ -28,16 +31,27 @@ interface TripDetailDrawerProps {
 export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
   trip,
   isOpen,
+  initialTab = 'details',
   onClose,
   onAssignDriver,
 }) => {
   const currentAdmin = useAuthStore((s) => s.admin)
   const updateOutsourcedMutation = useUpdateTripOutsourcedShare()
 
+  const [activeTab, setActiveTab] = useState<'details' | 'logs'>(initialTab)
+  const [prevDrawerKey, setPrevDrawerKey] = useState(`${isOpen}-${initialTab}-${trip?.id ?? ''}`)
   const [isEditingOutsourced, setIsEditingOutsourced] = useState(false)
   const [editAmount, setEditAmount] = useState<number | ''>('')
   const [editReason, setEditReason] = useState('')
   const [editError, setEditError] = useState<string | null>(null)
+
+  const currentDrawerKey = `${isOpen}-${initialTab}-${trip?.id ?? ''}`
+  if (prevDrawerKey !== currentDrawerKey) {
+    setPrevDrawerKey(currentDrawerKey)
+    if (isOpen) {
+      setActiveTab(initialTab)
+    }
+  }
 
   if (!isOpen || !trip) return null
 
@@ -116,37 +130,69 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
         role="dialog"
       >
         {/* Header */}
-        <div className="p-4 sm:p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
-                {trip.tripCode}
-              </span>
-              <span
-                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${
-                  statusStyles[trip.status] || 'bg-gray-100 text-gray-600 border-gray-200'
-                }`}
-              >
-                {trip.status}
-              </span>
+        <div className="p-4 sm:p-6 border-b border-border bg-surface shrink-0 space-y-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
+                  {trip.tripCode}
+                </span>
+                <span
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${
+                    statusStyles[trip.status] || 'bg-gray-100 text-gray-600 border-gray-200'
+                  }`}
+                >
+                  {trip.status}
+                </span>
+              </div>
+              <h2 className="text-xl font-bold text-text mt-2">{trip.clientName}</h2>
+              <p className="text-xs text-text-muted mt-0.5 font-mono">
+                Contact: {trip.contactPersonName} • {formatPhoneNumber(trip.contactPersonPhone)}
+              </p>
             </div>
-            <h2 className="text-xl font-bold text-text mt-2">{trip.clientName}</h2>
-            <p className="text-xs text-text-muted mt-0.5 font-mono">
-              Contact: {trip.contactPersonName} • {formatPhoneNumber(trip.contactPersonPhone)}
-            </p>
+
+            <button
+              onClick={onClose}
+              className="p-2 text-text-muted hover:text-text hover:bg-page rounded-xl transition-colors cursor-pointer"
+              title="Close Drawer"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-2 text-text-muted hover:text-text hover:bg-page rounded-xl transition-colors cursor-pointer"
-            title="Close Drawer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1.5 bg-page p-1 rounded-xl border border-border w-fit">
+            <button
+              type="button"
+              onClick={() => setActiveTab('details')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                activeTab === 'details'
+                  ? 'bg-surface text-text shadow-2xs border border-border'
+                  : 'text-text-muted hover:text-text'
+              }`}
+            >
+              Overview
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('logs')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                activeTab === 'logs'
+                  ? 'bg-surface text-primary shadow-2xs border border-border'
+                  : 'text-text-muted hover:text-text'
+              }`}
+            >
+              <History className="w-3.5 h-3.5" />
+              Activity Log
+            </button>
+          </div>
         </div>
 
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {activeTab === 'logs' ? (
+            <TripActivityTimeline tripId={trip.id} />
+          ) : (
+            <>
           {/* Route & Coordinate Details */}
           <div className="p-4 bg-surface border border-border rounded-2xl space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
@@ -421,6 +467,8 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
 
           {/* Odometer & Distance Verification (FR-601 – FR-610) */}
           <TripOdometerVerificationCard trip={trip} />
+            </>
+          )}
         </div>
 
         {/* Footer */}

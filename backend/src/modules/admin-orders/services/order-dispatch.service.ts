@@ -6,6 +6,10 @@ import { generateSixDigitOtp, normalizeSixDigitOtp } from '@shared/utils/otp.uti
 import { toLocalIsoDate } from '@shared/utils/operating-hours.util.js';
 import { INotificationService } from '@modules/notifications/index.js';
 import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
+import {
   AcceptOrderRepoInput,
   AvailabilityWarningDto,
   CreateDirectTripDto,
@@ -25,6 +29,7 @@ export class OrderDispatchService {
   constructor(
     private readonly repo: IAdminOrdersRepository,
     private readonly notificationService: INotificationService,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
 
   // verify driver is active, available on scheduled date, and conflict-free
@@ -105,16 +110,18 @@ export class OrderDispatchService {
 
   public async dispatchOrder(
     orderId: string,
-    dto: DispatchAdminOrderDto
+    dto: DispatchAdminOrderDto,
+    actorAdminId?: string,
   ): Promise<DispatchOrderResponseDto> {
-    return this.dispatchOrderInternal(orderId, dto);
+    return this.dispatchOrderInternal(orderId, dto, undefined, actorAdminId);
   }
 
   // dispatch accepted order (or accept+dispatch atomically)
   public async dispatchOrderInternal(
     orderId: string,
     dto: DispatchAdminOrderDto,
-    acceptance?: AcceptOrderRepoInput
+    acceptance?: AcceptOrderRepoInput,
+    actorAdminId?: string,
   ): Promise<DispatchOrderResponseDto> {
     const order = await this.repo.findOrderDetailsById(orderId);
     if (!order) {
@@ -169,6 +176,20 @@ export class OrderDispatchService {
         tripId: result.trip.id,
         tripCode: result.trip.code,
         orderId: order.id,
+      },
+    });
+
+    await this.activityLogger.recordSafe({
+      tripId: result.trip.id,
+      eventType: 'TRIP_CREATED',
+      actorType: actorAdminId ? 'ADMIN' : 'SYSTEM',
+      actorUserId: actorAdminId ?? null,
+      toDriverId: driver.id,
+      summary: `Trip ${result.trip.code} created from order ${order.code} and assigned to ${driver.fullName ?? driver.driverCode}`,
+      metadata: {
+        orderId: order.id,
+        orderCode: order.code,
+        driverCode: driver.driverCode,
       },
     });
 
@@ -229,13 +250,27 @@ export class OrderDispatchService {
         logger.warn({ err, tripId: result.id, driverId: driver.id }, 'Failed to send push notification for direct trip');
       });
 
+    await this.activityLogger.recordSafe({
+      tripId: result.id,
+      eventType: 'TRIP_CREATED',
+      actorType: dto.creatorAdminId ? 'ADMIN' : 'SYSTEM',
+      actorUserId: dto.creatorAdminId ?? null,
+      toDriverId: driver.id,
+      summary: `${isBackdated ? 'Backdated direct trip' : 'Direct trip'} ${result.code} created and assigned to ${driver.fullName ?? driver.driverCode}`,
+      metadata: {
+        driverCode: driver.driverCode,
+        isBackdated,
+      },
+    });
+
     return availabilityWarning ? { ...result, availabilityWarning } : result;
   }
 
   // reassign driver for an assigned trip before departure
   public async reassignTrip(
     tripId: string,
-    dto: ReassignTripDto
+    dto: ReassignTripDto,
+    actorAdminId?: string,
   ): Promise<ReassignedTripResponseDto> {
     const trip = await this.repo.findTripById(tripId);
     if (!trip) {
@@ -282,6 +317,21 @@ export class OrderDispatchService {
       title: 'Trip Reassigned',
       body: `Trip ${result.trip.code} has been reassigned.`,
       data: { type: 'TRIP_REASSIGNED', tripId: result.trip.id, tripCode: result.trip.code },
+    });
+
+    await this.activityLogger.recordSafe({
+      tripId: result.trip.id,
+      eventType: 'DRIVER_REASSIGNED',
+      actorType: actorAdminId ? 'ADMIN' : 'SYSTEM',
+      actorUserId: actorAdminId ?? null,
+      fromDriverId: trip.driverId,
+      toDriverId: dto.newDriverId,
+      summary: `Driver reassigned to ${result.newDriver.fullName ?? result.newDriver.driverCode}`,
+      reason: dto.reason.trim(),
+      metadata: {
+        previousDriverId: trip.driverId,
+        newDriverId: dto.newDriverId,
+      },
     });
 
     return {

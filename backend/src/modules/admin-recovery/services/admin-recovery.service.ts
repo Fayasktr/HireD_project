@@ -27,9 +27,16 @@ import {
   RecoveredTripResponseDto,
 } from '../types/admin-recovery.types.js';
 import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
 
 export class AdminRecoveryService implements IAdminRecoveryService {
-  constructor(private readonly repo: IAdminRecoveryRepository) {}
+  constructor(
+    private readonly repo: IAdminRecoveryRepository,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+  ) {}
 
   /**
    * Marks an active in-transit trip as INTERRUPTED (ADM-026 / US-062)
@@ -211,6 +218,16 @@ export class AdminRecoveryService implements IAdminRecoveryService {
     };
 
     const updated = await this.repo.cancelTrip(tripId, repoInput);
+
+    await this.activityLogger.recordSafe({
+      tripId: updated.id,
+      eventType: 'TRIP_CANCELLED',
+      actorType: 'ADMIN',
+      actorUserId: adminId,
+      summary: `Trip ${updated.code} cancelled (${dto.dispositionCode})`,
+      reason: dto.notes?.trim() || dto.dispositionCode,
+      metadata: { dispositionCode: dto.dispositionCode },
+    });
 
     const endedAtStr =
       updated.endedAt instanceof Date

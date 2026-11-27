@@ -1,4 +1,8 @@
 import { ConflictError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error.js';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
 import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
 import {
   CreateDriverConcernDto,
@@ -11,6 +15,7 @@ export class DriverConcernService {
   constructor(
     private readonly repository: IDriverTripsRepository,
     private readonly policy: TripStatePolicy = tripStatePolicy,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
 
   async raiseConcern(driverId: string, tripId: string, dto: RaiseTripConcernDto): Promise<void> {
@@ -40,7 +45,21 @@ export class DriverConcernService {
     if (await this.repository.hasPendingConcernOfType(tripId, driverId, dto.type)) {
       throw new ConflictError(`A ${dto.type === 'PRE_TRIP' ? 'pre-trip' : 'emergency'} concern is already pending review`);
     }
-    return this.repository.createDriverConcern(tripId, driverId, dto);
+    const concern = await this.repository.createDriverConcern(tripId, driverId, dto);
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'CONCERN_RAISED',
+      actorType: 'DRIVER',
+      toDriverId: driverId,
+      summary: `Driver raised ${dto.type === 'PRE_TRIP' ? 'pre-trip' : 'emergency'} concern (${dto.reason})`,
+      reason: dto.description,
+      metadata: {
+        concernId: concern.id,
+        concernType: dto.type,
+        concernReason: dto.reason,
+      },
+    });
+    return concern;
   }
 
   async getConcern(driverId: string, concernId: string): Promise<DriverConcern> {

@@ -100,7 +100,12 @@ export class AdminOrdersController implements IAdminOrdersController {
 
   public async dispatchOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.dispatchOrder(req.params.id, req.body);
+      const actorAdminId = this.getAdminId(req, res);
+      const result = await this.service.dispatchOrder(
+        req.params.id,
+        req.body,
+        actorAdminId === 'ADMIN-SYSTEM' ? undefined : actorAdminId,
+      );
       res.status(201).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
@@ -109,7 +114,12 @@ export class AdminOrdersController implements IAdminOrdersController {
 
   public async reassignTrip(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.reassignTrip(req.params.id, req.body);
+      const actorAdminId = this.getAdminId(req, res);
+      const result = await this.service.reassignTrip(
+        req.params.id,
+        req.body,
+        actorAdminId === 'ADMIN-SYSTEM' ? undefined : actorAdminId,
+      );
       res.status(200).json({ status: 'success', data: result });
     } catch (error) {
       next(error);

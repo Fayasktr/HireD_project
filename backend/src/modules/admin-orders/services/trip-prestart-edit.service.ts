@@ -1,4 +1,8 @@
 import { INotificationService } from '@modules/notifications/index.js';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
 import { ConflictError, NotFoundError } from '@shared/errors/app.error.js';
 import { logger } from '@shared/utils/logger.util.js';
 import {
@@ -17,6 +21,7 @@ export class TripPreStartEditService {
     private readonly repo: IAdminOrdersRepository,
     private readonly dispatch: OrderDispatchService,
     private readonly notificationService: INotificationService,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
 
   public async editPreStartTrip(
@@ -63,6 +68,31 @@ export class TripPreStartEditService {
     ]);
 
     await this.notifyConcernedParties(existing, updated, Object.keys(changes));
+
+    const changedKeys = Object.keys(changes);
+    if (changedKeys.length > 0) {
+      await this.activityLogger.recordSafe({
+        tripId: updated.id,
+        eventType: 'TRIP_EDITED',
+        actorType: 'ADMIN',
+        actorUserId: editorAdminId,
+        summary: `Trip details edited (${changedKeys.join(', ')})`,
+        metadata: { changes },
+      });
+    }
+
+    if (changes.driverId) {
+      await this.activityLogger.recordSafe({
+        tripId: updated.id,
+        eventType: 'DRIVER_REASSIGNED',
+        actorType: 'ADMIN',
+        actorUserId: editorAdminId,
+        fromDriverId: existing.driverId,
+        toDriverId: updated.driverId,
+        summary: 'Driver changed during pre-start trip edit',
+      });
+    }
+
     return updated;
   }
 

@@ -2,6 +2,10 @@ import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/ap
 import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import { logger } from '@shared/utils/logger.util.js';
 import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
 import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
 import {
   CloseTripDto,
@@ -30,6 +34,7 @@ export class DriverTripLifecycleService {
     private readonly odometerCrosscheck: TripOdometerCrosscheckService = tripOdometerCrosscheckService,
     private readonly notificationService: INotificationService = noopNotificationService,
     private readonly routeDistanceProvider?: IRouteDistanceProvider,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
 
   async getMyTrips(driverId: string): Promise<DriverTripsResult> {
@@ -69,6 +74,16 @@ export class DriverTripLifecycleService {
       location: dto.location,
     });
     if (!startedTrip) throw new ConflictError('Trip is no longer available to start');
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'TRIP_STARTED',
+      actorType: 'DRIVER',
+      toDriverId: driverId,
+      summary: `Driver started trip ${startedTrip.code}`,
+      metadata: {
+        ...(dto.startOdometerReading !== undefined ? { startOdometerReading: dto.startOdometerReading } : {}),
+      },
+    });
     return this.mapper.toDriverTrip(startedTrip, startedAt);
   }
 
@@ -129,6 +144,20 @@ export class DriverTripLifecycleService {
     });
     if (!closedTrip) throw new ConflictError('Trip is no longer available to close');
 
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'TRIP_CLOSED',
+      actorType: 'DRIVER',
+      toDriverId: driverId,
+      summary: `Driver closed trip ${closedTrip.code} (${crosscheck.odometerDistanceKm} km)`,
+      metadata: {
+        odometerDistanceKm: crosscheck.odometerDistanceKm,
+        gpsDistanceKm: crosscheck.gpsDistanceKm,
+        discrepancyPercent: crosscheck.discrepancyPercent,
+        payoutHoldStatus: crosscheck.payoutHoldStatus,
+      },
+    });
+
     // notify accounts admins when a B2C trip completes
     if (closedTrip.entityType === 'B2C') {
       await this.notifyAccountsForB2cCompletion(closedTrip, crosscheck.odometerDistanceKm, crosscheck.payoutHoldStatus);
@@ -159,6 +188,15 @@ export class DriverTripLifecycleService {
     if (!saved) {
       throw new ConflictError('Trip is no longer in PENDING_REVIEW hold status');
     }
+
+    await this.activityLogger.recordSafe({
+      tripId: trip.id,
+      eventType: 'ODOMETER_EXPLANATION_SUBMITTED',
+      actorType: 'DRIVER',
+      toDriverId: driverId,
+      summary: `Driver submitted odometer discrepancy explanation`,
+      reason: explanation,
+    });
 
     return {
       tripId: trip.id,

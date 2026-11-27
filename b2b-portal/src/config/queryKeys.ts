@@ -53,4 +53,9 @@ export const QUERY_KEYS = {
     list: (filter: 'all' | 'unread', token?: string | null) =>
       ['companyNotifications', filter, token] as const,
   },
+  transactions: {
+    root: ['companyTransactions'] as const,
+    list: (filters: Record<string, unknown>, token?: string | null) =>
+      ['companyTransactions', filters, token] as const,
+  },
 } as const;

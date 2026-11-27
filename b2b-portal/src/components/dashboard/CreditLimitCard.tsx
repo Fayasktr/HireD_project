@@ -1,6 +1,8 @@
 import React from 'react';
-import { AlertTriangle, CreditCard, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, ArrowRight, CreditCard, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useCompanyCreditStatus } from '../../hooks/useRateCard';
+import { ROUTES } from '../../routes/paths';
 
 export interface CreditLimitCardProps {
   compact?: boolean;
@@ -82,38 +84,47 @@ export const CreditLimitCard: React.FC<CreditLimitCardProps> = ({ compact = fals
           </div>
         </div>
 
-        {hasConfiguredLimit ? (
-          <span
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border self-start sm:self-auto ${
-              isExceeded
-                ? 'bg-rose-50 text-rose-700 border-rose-200'
-                : isHighUsage
-                  ? 'bg-amber-50 text-amber-800 border-amber-200'
-                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-            }`}
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          {hasConfiguredLimit ? (
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${
+                isExceeded
+                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                  : isHighUsage
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              }`}
+            >
+              {isExceeded ? (
+                <>
+                  <AlertTriangle size={12} />
+                  Limit Reached
+                </>
+              ) : isHighUsage ? (
+                <>
+                  <AlertTriangle size={12} />
+                  {utilizationLabel}% Utilized
+                </>
+              ) : (
+                <>
+                  <ShieldCheck size={12} />
+                  {utilizationLabel}% Utilized
+                </>
+              )}
+            </span>
+          ) : (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+              No credit limit configured
+            </span>
+          )}
+          <Link
+            to={`${ROUTES.INVOICES}?tab=ledger`}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-[#6F2794] bg-[#FBF8FD] hover:bg-[#F3E8FA] border border-[#E9D5F5] transition-colors"
           >
-            {isExceeded ? (
-              <>
-                <AlertTriangle size={12} />
-                Limit Reached
-              </>
-            ) : isHighUsage ? (
-              <>
-                <AlertTriangle size={12} />
-                {utilizationLabel}% Utilized
-              </>
-            ) : (
-              <>
-                <ShieldCheck size={12} />
-                {utilizationLabel}% Utilized
-              </>
-            )}
-          </span>
-        ) : (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200 self-start sm:self-auto">
-            No credit limit configured
-          </span>
-        )}
+            <span>View Ledger</span>
+            <ArrowRight size={11} />
+          </Link>
+        </div>
       </div>
 
       {/* Progress Bar (only when limit > 0) */}

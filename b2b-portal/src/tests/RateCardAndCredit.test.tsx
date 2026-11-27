@@ -228,6 +228,61 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
     expect(screen.getByRole('button', { name: /Submit Driver Request/i })).not.toBeDisabled();
   });
 
+  it('displays proactive available credit in BookingSummarySidebar before route coordinates are selected', async () => {
+    vi.spyOn(rateCardService, 'getCreditStatus').mockResolvedValue({
+      companyId: 'comp-1',
+      creditLimit: 50000,
+      usedCredit: 10000,
+      reservedCredit: 5000,
+      availableCredit: 35000,
+      isCreditExceeded: false,
+    });
+
+    renderWithProviders(
+      <BookingSummarySidebar
+        reportingDate="2026-11-28"
+        reportingTime="10:00"
+        pickupLocation=""
+        destinationLocation=""
+        onSubmit={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('₹35,000')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Available Credit')).toBeInTheDocument();
+    expect(screen.getByText('of ₹50,000 limit')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows proactive credit-hold alert in BookingSummarySidebar when credit limit is already reached without route coordinates', async () => {
+    vi.spyOn(rateCardService, 'getCreditStatus').mockResolvedValue({
+      companyId: 'comp-1',
+      creditLimit: 50000,
+      usedCredit: 45000,
+      reservedCredit: 5000,
+      availableCredit: 0,
+      isCreditExceeded: true,
+    });
+
+    renderWithProviders(
+      <BookingSummarySidebar
+        reportingDate="2026-11-28"
+        reportingTime="10:00"
+        pickupLocation="Kochi Yard"
+        destinationLocation="Thrissur Hub"
+        onSubmit={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/credit limit is currently reached/i);
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(/Operations Admin approval/i);
+    expect(screen.getByRole('button', { name: /Submit Driver Request/i })).not.toBeDisabled();
+  });
+
   it('navigates to /rate-card when clicking Rate Card in sidebar from another page', async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },

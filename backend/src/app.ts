@@ -43,6 +43,7 @@ import { createPriceChartsModule } from './modules/admin-price-charts/index.js';
 import { createTripOdometerModule } from './modules/trip-odometer/index.js';
 import { createB2CTripsModule } from './modules/b2c-trips/index.js';
 import { createTripLogsModule } from './modules/trip-logs/index.js';
+import { createAdminDashboardModule, AdminDashboardModule } from './modules/admin-dashboard/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -62,6 +63,7 @@ export interface AppCustomModules {
   customRegionsModule?: RegionsModule;
   customNotificationModule?: NotificationModule;
   customLeaveRequestsModule?: LeaveRequestsModule;
+  customAdminDashboardModule?: AdminDashboardModule;
 }
 
 export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
@@ -129,6 +131,11 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     createAdminOrdersModule(undefined, undefined, undefined, undefined, tripLogsModule.activityLogger);
   app.use('/api/v1/staff/orders', adminOrdersModule.router);
   app.use('/api/v1/staff/dashboard', adminOrdersModule.dashboardRouter);
+
+  const adminDashboardModule =
+    customModules.customAdminDashboardModule ?? createAdminDashboardModule(prismaService.client);
+  app.use('/api/v1/staff/dashboard', adminDashboardModule.router);
+  app.use('/api/v1/admin/dashboard', adminDashboardModule.router);
 
   const adminDriversModule =
     customModules.customAdminDriversModule ?? createAdminDriversModule();

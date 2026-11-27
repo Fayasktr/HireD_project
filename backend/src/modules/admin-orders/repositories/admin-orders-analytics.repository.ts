@@ -380,6 +380,12 @@ export async function decideCreditHoldOrder(
     rejectionNotedAt?: Date;
     reserveAmount?: number;
     companyId?: string | null;
+    deliveryOtp?: string;
+    fare?: {
+      amount: number;
+      fareConfirmedAt: Date;
+      fareAdjustmentNote: string | null;
+    };
   },
 ): Promise<AdminOrderEntity> {
   const updated = await prisma.$transaction(async (tx) => {
@@ -389,6 +395,17 @@ export async function decideCreditHoldOrder(
         status: toPrismaOrderStatus(input.status),
         isCreditHeld: input.isCreditHeld,
         creditHeldReason: input.creditHeldReason,
+        ...(input.deliveryOtp ? { deliveryOtp: input.deliveryOtp } : {}),
+        ...(input.fare
+          ? {
+              fare: {
+                upsert: {
+                  create: input.fare,
+                  update: input.fare,
+                },
+              },
+            }
+          : {}),
         ...(input.rejectionReason
           ? {
               rejection: {

@@ -3,8 +3,9 @@ import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { Select } from '@/Components/Ui/Select'
+import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
-import { useAcceptOrder, useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { useAcceptOrder, useCreditDecision, useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
 import { CheckCircle2, ShieldCheck, UserCheck } from 'lucide-react'
@@ -26,12 +27,17 @@ interface AcceptOrderFormProps {
 
 const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuccess }) => {
   const { canViewPrices } = usePriceVisibility()
+  const isCreditHeld = order.status === 'HELD_FOR_CREDIT_APPROVAL'
   const initialAmount = (order.amount ?? order.fare) ? String(order.amount ?? order.fare) : ''
   const [amount, setAmount] = useState<string>(initialAmount)
   const [selectedDriverId, setSelectedDriverId] = useState<string>('')
+  const [creditOverrideReason, setCreditOverrideReason] = useState<string>('')
   const [amountError, setAmountError] = useState<string | null>(null)
+  const [reasonError, setReasonError] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const acceptMutation = useAcceptOrder()
+  const creditDecisionMutation = useCreditDecision()
+  const isSubmitting = acceptMutation.isPending || creditDecisionMutation.isPending
   const { data: drivers = [], isLoading: isLoadingDrivers } = useSuggestedDrivers()
   const driverOptions = useMemo(
     () => [
@@ -73,21 +79,46 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
       }
     }
 
+    if (isCreditHeld) {
+      const trimmedReason = creditOverrideReason.trim()
+      if (trimmedReason.length < 5) {
+        const msg = 'Please provide a credit override reason of at least 5 characters.'
+        setReasonError(msg)
+        toast.warning(msg)
+        return
+      }
+      setReasonError(null)
+    }
+
     setAmountError(null)
     const numericAmount = canViewPrices
       ? Number(amount.trim())
       : (order.amount ?? order.fare ?? 0)
 
     try {
-      await acceptMutation.mutateAsync({
-        id: order.id,
-        payload: {
-          amount: numericAmount,
-          fare: numericAmount,
-          driverId: selectedDriverId || undefined,
-        },
-      })
-      toast.success(`Order ${order.orderCode || order.id} accepted and approved`)
+      if (isCreditHeld) {
+        // approve credit-held orders via admin credit-decision endpoint
+        await creditDecisionMutation.mutateAsync({
+          id: order.id,
+          payload: {
+            action: 'APPROVE',
+            reason: creditOverrideReason.trim(),
+            ...(numericAmount > 0 ? { amount: numericAmount } : {}),
+            ...(selectedDriverId ? { driverId: selectedDriverId } : {}),
+          },
+        })
+        toast.success(`Credit override approved for order ${order.orderCode || order.id}`)
+      } else {
+        await acceptMutation.mutateAsync({
+          id: order.id,
+          payload: {
+            amount: numericAmount,
+            fare: numericAmount,
+            driverId: selectedDriverId || undefined,
+          },
+        })
+        toast.success(`Order ${order.orderCode || order.id} accepted and approved`)
+      }
       onClose()
       onSuccess?.()
     } catch (err) {
@@ -178,7 +209,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
           value={selectedDriverId}
           onChange={(val) => setSelectedDriverId(val)}
           options={driverOptions}
-          disabled={isLoadingDrivers || acceptMutation.isPending}
+          disabled={isLoadingDrivers || isSubmitting}
           searchable={drivers.length > 5}
           searchPlaceholder="Search driver..."
           placeholder="Leave Unassigned (Assign Later in Trips)"
@@ -193,27 +224,61 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
         </p>
       </div>
 
+      {isCreditHeld && (
+        <div>
+          <label
+            htmlFor="credit-override-reason"
+            className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-1"
+          >
+            Credit Override Reason <span className="text-rose-500">*</span>
+          </label>
+          <Textarea
+            id="credit-override-reason"
+            value={creditOverrideReason}
+            onChange={(e) => {
+              setCreditOverrideReason(e.target.value)
+              if (reasonError) setReasonError(null)
+            }}
+            placeholder="e.g. Approved after director confirmation of incoming NEFT settlement"
+            rows={3}
+            error={reasonError || undefined}
+            required
+          />
+          <p className="text-[11px] text-text-muted mt-1">
+            Minimum 5 characters. Recorded in the credit override audit trail.
+          </p>
+        </div>
+      )}
+
       <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-start gap-2.5">
         <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
         <div className="text-xs text-emerald-950">
-          <span className="font-semibold">Approval Confirmation:</span>
+          <span className="font-semibold">
+            {isCreditHeld ? 'Credit Override Confirmation:' : 'Approval Confirmation:'}
+          </span>
           <p className="text-[11px] text-emerald-800 mt-0.5 leading-snug">
-            Approving this request confirms the booking for transit with the agreed commercial fare. The order will move to Accepted status and can be dispatched to an available driver in Trips Management.
+            {isCreditHeld
+              ? 'This order exceeded the company revolving credit limit. Approving records an Admin credit override and moves the order forward for dispatch.'
+              : 'Approving this request confirms the booking for transit with the agreed commercial fare. The order will move to Accepted status and can be dispatched to an available driver in Trips Management.'}
           </p>
         </div>
       </div>
 
       <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
-        <Button type="button" variant="ghost" onClick={onClose} disabled={acceptMutation.isPending}>
+        <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
           Cancel
         </Button>
         <Button
           type="submit"
           className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer inline-flex items-center gap-1.5"
-          disabled={acceptMutation.isPending}
+          disabled={isSubmitting}
         >
           <CheckCircle2 className="w-4 h-4" />
-          {acceptMutation.isPending ? 'Approving...' : 'Approve Request'}
+          {isSubmitting
+            ? 'Approving...'
+            : isCreditHeld
+              ? 'Approve Credit Override'
+              : 'Approve Request'}
         </Button>
       </div>
     </form>

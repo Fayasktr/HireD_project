@@ -205,6 +205,97 @@ describe('Phase 2 Workstream 2: Revolving Credit Limit Lifecycle', () => {
     await expect(
       service.decideCreditHold('ord-1', { action: 'REJECT', reason: 'Too late' }, 'admin-1'),
     ).rejects.toThrow(BadRequestError);
+
+    // credit-held order cannot be accepted directly via acceptOrder
+    repo.findOrderById.mockResolvedValueOnce(heldOrder);
+    await expect(
+      service.acceptOrder('ord-1', { amount: 5000 }),
+    ).rejects.toThrow('Order is held for credit approval and requires an Admin credit decision');
+  });
+
+  it('approves credit-held order with explicit fare and optional driver dispatch', async () => {
+    const heldOrderNoFare = new AdminOrderEntity({
+      id: 'ord-held-2',
+      code: 'ORD-20261127-2002',
+      status: OrderStatus.HELD_FOR_CREDIT_APPROVAL,
+      source: OrderSource.B2B_PORTAL,
+      companyId: 'comp-1',
+      tripType: 'POINT_TO_POINT',
+      pickupAddress: 'Pickup St 1',
+      pickupLatitude: 12.9,
+      pickupLongitude: 77.6,
+      dropAddress: 'Drop St 2',
+      dropLatitude: 13.0,
+      dropLongitude: 77.7,
+      scheduledAt: new Date(),
+      vehicleNeeded: 'CAR',
+      automatic: false,
+      isElectric: false,
+      contactName: 'John',
+      contactPhone: '+919999999999',
+      notes: null,
+      distanceKm: 25,
+      etaMinutes: 45,
+      amount: null,
+      fareConfirmedAt: null,
+      fareConfirmedBy: null,
+      fareAdjustmentNote: null,
+      deliveryOtp: null,
+      isCreditHeld: true,
+      creditHeldReason: 'Order exceeds available revolving credit limit',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const repo: any = {
+      findOrderById: vi.fn().mockResolvedValue(heldOrderNoFare),
+      decideCreditHoldOrder: vi.fn().mockResolvedValue(
+        new AdminOrderEntity({
+          ...(heldOrderNoFare as any).props,
+          status: OrderStatus.ACCEPTED,
+          amount: 4200,
+          isCreditHeld: false,
+          creditHeldReason: null,
+        }),
+      ),
+    };
+    const dispatchService: any = {
+      dispatchOrderInternal: vi.fn().mockResolvedValue({
+        orderStatus: OrderStatus.ASSIGNED,
+        trip: { id: 'trip-1', code: 'TRP-1', dropOtp: '123456' },
+      }),
+    };
+
+    const service = new OrderIntakeTriageService(repo, {} as any, dispatchService);
+    const result = await service.decideCreditHold(
+      'ord-held-2',
+      {
+        action: 'APPROVE',
+        reason: 'Approved by director for priority dispatch',
+        amount: 4200,
+        driverId: 'driver-1',
+      },
+      'admin-1',
+    );
+
+    expect(result.status).toBe(OrderStatus.ASSIGNED);
+    expect(repo.decideCreditHoldOrder).toHaveBeenCalledWith(
+      'ord-held-2',
+      expect.objectContaining({
+        status: OrderStatus.ACCEPTED,
+        reserveAmount: 4200,
+        fare: expect.objectContaining({
+          amount: 4200,
+          fareAdjustmentNote: 'Approved by director for priority dispatch',
+        }),
+      }),
+    );
+    expect(dispatchService.dispatchOrderInternal).toHaveBeenCalledWith(
+      'ord-held-2',
+      { driverId: 'driver-1', opsOverrideConfirm: undefined },
+      undefined,
+      'admin-1',
+    );
   });
 });
 

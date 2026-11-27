@@ -238,6 +238,9 @@ export class OrderIntakeTriageService {
     if (order.status === OrderStatus.ACCEPTED) {
       throw new BadRequestError('Order is already accepted');
     }
+    if (order.status === OrderStatus.HELD_FOR_CREDIT_APPROVAL) {
+      throw new BadRequestError('Order is held for credit approval and requires an Admin credit decision');
+    }
     if (order.status !== OrderStatus.RECEIVED) {
       throw new BadRequestError('Order cannot be accepted in its current state');
     }
@@ -338,6 +341,9 @@ export class OrderIntakeTriageService {
     ) {
       throw new BadRequestError('Accepted or dispatched orders cannot be rejected; cancel the order instead');
     }
+    if (order.status === OrderStatus.HELD_FOR_CREDIT_APPROVAL) {
+      throw new BadRequestError('Order is held for credit approval and requires an Admin credit decision');
+    }
     if (order.status !== OrderStatus.RECEIVED) {
       throw new BadRequestError('Order cannot be rejected in its current state');
     }
@@ -437,15 +443,41 @@ export class OrderIntakeTriageService {
     }
 
     if (dto.action === 'APPROVE') {
-      const hasAmount = order.amount !== null && order.amount > 0;
+      const effectiveAmount = dto.amount ?? order.amount;
+      const hasAmount = effectiveAmount !== null && effectiveAmount !== undefined && effectiveAmount > 0;
       const nextStatus = hasAmount ? OrderStatus.ACCEPTED : OrderStatus.RECEIVED;
+      const deliveryOtp = dto.amount !== undefined
+        ? (order.deliveryOtp ?? crypto.randomInt(1000, 10000).toString())
+        : undefined;
       const updated = await this.repo.decideCreditHoldOrder(orderId, {
         status: nextStatus,
         isCreditHeld: false,
         creditHeldReason: null,
-        reserveAmount: hasAmount ? order.amount! : 0,
+        reserveAmount: hasAmount ? effectiveAmount : 0,
         companyId: order.companyId || null,
+        ...(deliveryOtp ? { deliveryOtp } : {}),
+        ...(dto.amount !== undefined
+          ? {
+              fare: {
+                amount: dto.amount,
+                fareConfirmedAt: new Date(),
+                fareAdjustmentNote: dto.reason,
+              },
+            }
+          : {}),
       });
+
+      let finalStatus = updated.status;
+      if (dto.driverId && hasAmount) {
+        const dispatched = await this.dispatchService.dispatchOrderInternal(
+          orderId,
+          { driverId: dto.driverId, opsOverrideConfirm: dto.opsOverrideConfirm },
+          undefined,
+          adminId,
+        );
+        finalStatus = dispatched.orderStatus;
+      }
+
       if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
         void this.notificationService.sendToCompany({
           companyId: order.companyId,
@@ -455,10 +487,11 @@ export class OrderIntakeTriageService {
           data: { orderId: updated.id, orderCode: updated.code, reason: dto.reason },
         });
       }
+
       return {
         id: updated.id,
         code: updated.code,
-        status: updated.status,
+        status: finalStatus,
         isCreditHeld: updated.isCreditHeld,
         creditHeldReason: updated.creditHeldReason,
         decision: 'APPROVE',

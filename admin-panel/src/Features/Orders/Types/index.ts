@@ -215,6 +215,24 @@ export interface RejectOrderInput {
   reason: string
 }
 
+export interface CreditDecisionInput {
+  action: 'APPROVE' | 'REJECT'
+  reason: string
+  amount?: number
+  driverId?: string | null
+}
+
+export interface CreditDecisionResult {
+  id: string
+  code: string
+  status: OrderStatus
+  isCreditHeld: boolean
+  creditHeldReason: string | null
+  decision: 'APPROVE' | 'REJECT'
+  reason: string
+  decidedByAdminId: string
+}
+
 export interface DispatchOrderInput {
   driverId: string
   scheduledAt: string

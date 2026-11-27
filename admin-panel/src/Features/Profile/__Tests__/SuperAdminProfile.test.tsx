@@ -60,7 +60,7 @@ describe('Super Admin Profile & Configuration Suite', () => {
 
     expect(router.state.location.pathname).toBe('/dashboard')
     expect(screen.queryByText('Profile')).not.toBeInTheDocument()
-    expect(screen.queryByText('ADMINISTRATION')).not.toBeInTheDocument()
+    expect(screen.queryByText('CONFIGURATION')).not.toBeInTheDocument()
   })
 
   it('2. super admin sees Profile tab in sidebar below Admin Management and can access /profile', async () => {
@@ -78,10 +78,10 @@ describe('Super Admin Profile & Configuration Suite', () => {
     renderApp('/dashboard')
 
     await waitFor(() => {
-      expect(screen.getByText('ADMINISTRATION')).toBeInTheDocument()
+      expect(screen.getByText('CONFIGURATION')).toBeInTheDocument()
     })
 
-    // Both User/Admin Management and Profile tab should be visible under ADMINISTRATION
+    // Both User/Admin Management and Profile tab should be visible under CONFIGURATION
     expect(screen.getByText(/User Management|Admin Management/)).toBeInTheDocument()
     expect(screen.getByText('Profile')).toBeInTheDocument()
 

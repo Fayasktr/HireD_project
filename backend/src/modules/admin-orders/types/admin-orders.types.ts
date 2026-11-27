@@ -150,6 +150,12 @@ export interface IAdminOrdersRepository {
     rejectionNotedAt?: Date;
     reserveAmount?: number;
     companyId?: string | null;
+    deliveryOtp?: string;
+    fare?: {
+      amount: number;
+      fareConfirmedAt: Date;
+      fareAdjustmentNote: string | null;
+    };
   }): Promise<AdminOrderEntity>;
 }
 

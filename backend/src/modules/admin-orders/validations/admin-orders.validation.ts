@@ -239,6 +239,14 @@ export const creditDecisionSchema = z
       .trim()
       .min(5, 'reason must be at least 5 characters')
       .max(1000, 'reason must not exceed 1000 characters'),
+    amount: z
+      .number({ invalid_type_error: 'amount must be a number' })
+      .positive('amount must be positive')
+      .min(100.0, 'amount must be at least 100.00')
+      .max(1000000.0, 'amount must not exceed 1,000,000.00')
+      .optional(),
+    driverId: z.string().uuid('driverId must be a valid UUID').optional().nullable(),
+    opsOverrideConfirm: z.boolean().optional().default(false),
   })
   .strict();
 

@@ -4,6 +4,8 @@ import { calculateClientFare } from '@shared/pricing/client-fare-calculator.js';
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
+export const MAX_CREDIT_AMOUNT = 1_000_000_000;
+
 export interface CreditCheckResult {
   exceedsCredit: boolean;
   creditLimit: number;

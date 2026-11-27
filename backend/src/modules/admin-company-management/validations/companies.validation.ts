@@ -7,9 +7,8 @@
  */
 
 import { z } from 'zod';
-import { phoneSchema } from '../../../shared/validation/phone.js';
-
-const MAX_CREDIT_AMOUNT = 1_000_000_000;
+import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
+import { phoneSchema } from '@shared/validation/phone.js';
 
 export const createCompanyPriceChartBandSchema = z
   .object({

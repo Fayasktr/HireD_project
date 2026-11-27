@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
 import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
-import { PriceChartsService } from '../../src/modules/admin-price-charts/services/price-charts.service.js';
-import { DriverType } from '../../src/modules/admin-price-charts/types/price-charts.types.js';
+import { PriceChartsService } from '@modules/admin-price-charts/services/price-charts.service.js';
+import { DriverType } from '@modules/admin-price-charts/types/price-charts.types.js';
+import { updateCreditLimitSchema } from '@modules/admin-price-charts/validations/price-charts.validation.js';
 
 class MockPriceChartsRepository {
   public defaultChart = {
@@ -375,5 +377,29 @@ describe('PriceChartsService Unit Tests', () => {
 
     await expect(service.estimateCompanyTripFare(companyId, 2)).rejects.toBeInstanceOf(BadRequestError);
     await expect(service.estimateCompanyTripFare(companyId, 20)).rejects.toBeInstanceOf(BadRequestError);
+  });
+
+  it('rejects credit limits exceeding DECIMAL(12,2) safe cap at validation and service layers', async () => {
+    const companyId = randomUUID();
+    const admin = { sub: randomUUID(), role: 'SUPER_ADMIN' };
+
+    expect(updateCreditLimitSchema.safeParse({ creditLimit: 0 }).success).toBe(true);
+    expect(updateCreditLimitSchema.safeParse({ creditLimit: MAX_CREDIT_AMOUNT }).success).toBe(true);
+    expect(updateCreditLimitSchema.safeParse({ creditLimit: MAX_CREDIT_AMOUNT + 0.01 }).success).toBe(false);
+    expect(updateCreditLimitSchema.safeParse({ creditLimit: 10_000_000_000 }).success).toBe(false);
+    expect(updateCreditLimitSchema.safeParse({ creditLimit: -1 }).success).toBe(false);
+    expect(updateCreditLimitSchema.safeParse({ creditLimit: Infinity }).success).toBe(false);
+
+    await expect(
+      service.updateCompanyCreditLimit(companyId, 10_000_000_000, admin)
+    ).rejects.toBeInstanceOf(BadRequestError);
+    await expect(
+      service.updateCompanyCreditLimit(companyId, -100, admin)
+    ).rejects.toBeInstanceOf(BadRequestError);
+    expect(repo.creditLimits.size).toBe(0);
+
+    const saved = await service.updateCompanyCreditLimit(companyId, MAX_CREDIT_AMOUNT, admin);
+    expect(saved.isPendingApproval).toBe(false);
+    expect(repo.creditLimits.get(companyId)?.creditLimit).toBe(MAX_CREDIT_AMOUNT);
   });
 });

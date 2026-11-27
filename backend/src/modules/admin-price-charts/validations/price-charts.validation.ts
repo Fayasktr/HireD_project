@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
 
 export const companyIdParamSchema = z
   .object({
@@ -82,7 +83,11 @@ export const upsertDriverPayoutChartSchema = z
 
 export const updateCreditLimitSchema = z
   .object({
-    creditLimit: z.number().min(0, 'Credit limit cannot be negative'),
+    creditLimit: z
+      .number()
+      .finite('Credit limit must be a valid finite number')
+      .min(0, 'Credit limit cannot be negative')
+      .max(MAX_CREDIT_AMOUNT, 'Credit limit cannot exceed ₹1,00,00,00,000'),
   })
   .strict();
 

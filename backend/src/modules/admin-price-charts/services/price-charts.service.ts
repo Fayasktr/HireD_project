@@ -1,3 +1,4 @@
+import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
 import {
   ITripActivityLogger,
@@ -234,6 +235,10 @@ export class PriceChartsService {
     creditLimit: number,
     user: { sub: string; role: string }
   ) {
+    if (!Number.isFinite(creditLimit) || creditLimit < 0 || creditLimit > MAX_CREDIT_AMOUNT) {
+      throw new BadRequestError('Credit limit must be between ₹0 and ₹1,00,00,00,000');
+    }
+
     const isAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
 
     if (!isAdmin && this.approvalsService) {

@@ -350,6 +350,9 @@ export interface AcceptOrderRepoInput {
 export interface CreditDecisionDto {
   action: 'APPROVE' | 'REJECT';
   reason: string;
+  amount?: number;
+  driverId?: string | null;
+  opsOverrideConfirm?: boolean;
 }
 
 export interface CreditDecisionResponseDto {

@@ -14,6 +14,8 @@ import type {
   AcceptOrderInput,
   AdjustFareInput,
   RejectOrderInput,
+  CreditDecisionInput,
+  CreditDecisionResult,
   DispatchOrderInput,
   ReassignDriverInput,
   AcceptedOrderResult,
@@ -454,6 +456,30 @@ export const orderApi = {
         rejectionReason: String(data.rejectionReason || payload.reason),
         rejectionNotedAt: String(data.rejectionNotedAt || new Date().toISOString()),
         emailDispatched: Boolean(data.emailDispatched),
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  decideCreditHold: async (id: string, payload: CreditDecisionInput): Promise<CreditDecisionResult> => {
+    try {
+      const res = await httpClient.post(ORDER_ENDPOINTS.CREDIT_DECISION(id), {
+        action: payload.action,
+        reason: payload.reason,
+        ...(payload.amount !== undefined && payload.amount > 0 ? { amount: payload.amount } : {}),
+        ...(payload.driverId ? { driverId: payload.driverId } : {}),
+      })
+      const data = res.data?.data || res.data
+      return {
+        id: String(data.id || id),
+        code: String(data.code || ''),
+        status: data.status || (payload.action === 'APPROVE' ? 'ACCEPTED' : 'REJECTED'),
+        isCreditHeld: Boolean(data.isCreditHeld),
+        creditHeldReason: data.creditHeldReason ?? null,
+        decision: data.decision || payload.action,
+        reason: String(data.reason || payload.reason),
+        decidedByAdminId: String(data.decidedByAdminId || ''),
       }
     } catch (err) {
       throw toApiError(err)

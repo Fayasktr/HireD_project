@@ -61,7 +61,7 @@ describe('Admin Management Suite', () => {
 
     expect(router.state.location.pathname).toBe('/dashboard')
     expect(screen.queryByText('Admin Management')).not.toBeInTheDocument()
-    expect(screen.queryByText('ADMINISTRATION')).not.toBeInTheDocument()
+    expect(screen.queryByText('CONFIGURATION')).not.toBeInTheDocument()
   })
 
   it('super admin sees sidebar item and can view /admin-management', async () => {
@@ -82,7 +82,7 @@ describe('Admin Management Suite', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Admin Management' })).toBeInTheDocument()
     })
 
-    expect(screen.getByText('ADMINISTRATION')).toBeInTheDocument()
+    expect(screen.getByText('CONFIGURATION')).toBeInTheDocument()
     expect(screen.getAllByText('Admin Management').length).toBeGreaterThanOrEqual(1)
   })
 

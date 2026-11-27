@@ -10,6 +10,8 @@ import { server } from '@/Test/Setup'
 import { http, HttpResponse } from 'msw'
 import { OrderStatusBadge } from '@/Features/Orders/Components/OrderStatusBadge'
 import { OrderCardActions } from '@/Features/Orders/Components/OrderCardActions'
+import { AcceptOrderModal } from '@/Features/Orders/Components/AcceptOrderModal'
+import { RejectOrderModal } from '@/Features/Orders/Components/RejectOrderModal'
 import type { Order } from '@/Features/Orders/Types'
 
 function renderApp(initialPath = '/companies') {
@@ -293,6 +295,115 @@ describe('Workstream 3: Client Per-Km Price Charts & Revolving Credit Limits (FR
     // Verify Admin buttons for held order
     expect(screen.getByRole('button', { name: /Approve \(Credit Override\)/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Decline/i })).toBeInTheDocument()
+  })
+
+  it('routes HELD_FOR_CREDIT_APPROVAL approve and decline modals to credit-decision endpoint', async () => {
+    const user = userEvent.setup()
+    let capturedCreditDecision: Record<string, unknown> | null = null
+    let acceptCalled = false
+    let rejectCalled = false
+
+    server.use(
+      http.post('/api/v1/staff/orders/:id/accept', () => {
+        acceptCalled = true
+        return HttpResponse.json({ status: 'error', message: 'Should not call accept' }, { status: 400 })
+      }),
+      http.post('/api/v1/staff/orders/:id/reject', () => {
+        rejectCalled = true
+        return HttpResponse.json({ status: 'error', message: 'Should not call reject' }, { status: 400 })
+      }),
+      http.post('/api/v1/staff/orders/:id/credit-decision', async ({ request, params }) => {
+        capturedCreditDecision = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            id: params.id,
+            code: 'ORD-1001',
+            status: capturedCreditDecision.action === 'APPROVE' ? 'ACCEPTED' : 'REJECTED',
+            isCreditHeld: false,
+            creditHeldReason: null,
+            decision: capturedCreditDecision.action,
+            reason: capturedCreditDecision.reason,
+            decidedByAdminId: 'admin-1',
+          },
+        })
+      }),
+    )
+
+    const heldOrder: Order = {
+      id: 'a9a5796b-f274-4194-aea7-388af4e7b94b',
+      orderCode: 'ORD-1001',
+      companyId: 'cmp_001',
+      companyName: 'Metro Retail Pvt Ltd',
+      contactName: 'John Doe',
+      contactPhone: '9876543210',
+      source: 'B2B_PORTAL',
+      pickupAddress: 'Whitefield, Bengaluru',
+      pickupLatitude: 12.9716,
+      pickupLongitude: 77.5946,
+      dropAddress: 'Electronic City, Bengaluru',
+      dropLatitude: 12.8452,
+      dropLongitude: 77.6602,
+      vehicleNeeded: 'SEDAN',
+      goodsType: 'PARCEL',
+      cargoWeightKg: 10,
+      distanceKm: 28,
+      etaMinutes: 45,
+      scheduledDate: '2026-11-25',
+      scheduledTime: '10:00',
+      amount: 1500,
+      fare: 1500,
+      status: 'HELD_FOR_CREDIT_APPROVAL',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+
+    const { unmount } = render(
+      <QueryClientProvider client={queryClient}>
+        <AcceptOrderModal order={heldOrder} isOpen={true} onClose={() => {}} />
+      </QueryClientProvider>,
+    )
+
+    await user.type(
+      screen.getByLabelText(/Credit Override Reason/i),
+      'Director confirmed payment transfer',
+    )
+    await user.click(screen.getByRole('button', { name: /Approve Credit Override/i }))
+
+    await waitFor(() => {
+      expect(capturedCreditDecision).toEqual({
+        action: 'APPROVE',
+        reason: 'Director confirmed payment transfer',
+        amount: 1500,
+      })
+    })
+    expect(acceptCalled).toBe(false)
+    unmount()
+
+    capturedCreditDecision = null
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RejectOrderModal order={heldOrder} isOpen={true} onClose={() => {}} />
+      </QueryClientProvider>,
+    )
+
+    await user.type(
+      screen.getByLabelText(/Reason for Declining/i),
+      'Credit exposure exceeds policy threshold',
+    )
+    await user.click(screen.getByRole('button', { name: /Decline Order/i }))
+
+    await waitFor(() => {
+      expect(capturedCreditDecision).toEqual({
+        action: 'REJECT',
+        reason: 'Credit exposure exceeds policy threshold',
+      })
+    })
+    expect(rejectCalled).toBe(false)
   })
 
   it('records a PARTIAL_PAYMENT credit adjustment and views paginated Credit History with type filter', async () => {

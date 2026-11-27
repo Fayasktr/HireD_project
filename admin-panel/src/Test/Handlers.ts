@@ -1412,6 +1412,48 @@ export const handlers = [
     })
   }),
 
+  http.post('/api/v1/staff/orders/:id/credit-decision', async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as {
+      action?: 'APPROVE' | 'REJECT'
+      reason?: string
+      amount?: number
+      driverId?: string
+    }
+    const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
+    if (orderIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
+    }
+    const ord = inMemoryOrders[orderIndex]
+    const nextStatus =
+      body.action === 'REJECT'
+        ? 'REJECTED'
+        : body.driverId
+          ? 'ASSIGNED'
+          : (body.amount ?? ord.amount ?? ord.fare)
+            ? 'ACCEPTED'
+            : 'RECEIVED'
+    inMemoryOrders[orderIndex] = {
+      ...ord,
+      status: nextStatus,
+      amount: body.amount ?? ord.amount,
+      fare: body.amount ?? ord.fare,
+      updatedAt: new Date().toISOString(),
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        id: ord.id,
+        code: ord.orderCode,
+        status: nextStatus,
+        isCreditHeld: false,
+        creditHeldReason: null,
+        decision: body.action || 'APPROVE',
+        reason: body.reason || '',
+        decidedByAdminId: 'admin-1',
+      },
+    })
+  }),
+
   http.patch('/api/v1/staff/orders/:id/fare', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { amount?: number; reason?: string; notes?: string }
     const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
@@ -5522,6 +5564,202 @@ export const handlers = [
       success: true,
       message: 'Odometer discrepancy resolved and payout status released',
       data: record,
+    })
+  }),
+
+  // Phase 2 Role-Based Operations Dashboard endpoints
+  http.get('*/api/v1/staff/dashboard/overview', ({ request }) => {
+    const url = new URL(request.url)
+    const date = url.searchParams.get('date') || '2026-11-27'
+    const regionId = url.searchParams.get('regionId')
+    return HttpResponse.json({
+      success: true,
+      data: {
+        date,
+        generatedAt: '2026-11-27T10:00:00.000Z',
+        role: 'SUPER_ADMIN',
+        canViewPrices: true,
+        regionScope: {
+          mode: regionId ? 'SCOPED' : 'ALL',
+          activeRegionId: regionId || null,
+          assignedRegionIds: [],
+        },
+        summary: {
+          operations: {
+            todaysOrders: 14,
+            activeTrips: 6,
+            delayedTrips: 2,
+            availableDrivers: 18,
+            pendingOrders: 3,
+            heldCreditOrders: 1,
+            completedTripsToday: 5,
+          },
+          hr: {
+            driverLeads: 9,
+            pendingDocVerification: 4,
+            underReviewLeads: 5,
+            availableDrivers: 18,
+            pendingLeaveRequests: 3,
+          },
+          finance: {
+            pendingStatements: 2,
+            payoutsHeldCount: 3,
+            creditWarningCompanies: 2,
+            creditExceededCompanies: 1,
+            unbilledB2cTrips: 4,
+            totalCreditExposure: 125000,
+          },
+          governance: {
+            pendingApprovals: 5,
+            overdueEscalations: 1,
+            pendingBackdatedReviews: 2,
+          },
+        },
+      },
+    })
+  }),
+
+  http.get('*/api/v1/staff/dashboard/alerts', ({ request }) => {
+    const url = new URL(request.url)
+    const date = url.searchParams.get('date') || '2026-11-27'
+    return HttpResponse.json({
+      success: true,
+      data: {
+        date,
+        generatedAt: '2026-11-27T10:00:00.000Z',
+        totalAlerts: 10,
+        items: [
+          {
+            id: 'delayed-trips',
+            type: 'DELAYED_TRIPS',
+            severity: 'critical',
+            category: 'operations',
+            title: 'Delayed Trips',
+            description: '2 active trips past schedule or with active ETA concerns',
+            count: 2,
+            route: '/trips?delayed=true',
+          },
+          {
+            id: 'odometer-discrepancies',
+            type: 'ODOMETER_DISCREPANCIES',
+            severity: 'critical',
+            category: 'operations',
+            title: 'Odometer / GPS Discrepancies',
+            description: '3 trips held for distance discrepancy review',
+            count: 3,
+            route: '/trips?discrepancy=true',
+          },
+          {
+            id: 'pending-approvals',
+            type: 'PENDING_APPROVALS',
+            severity: 'warning',
+            category: 'governance',
+            title: 'Pending Maker-Checker Approvals',
+            description: '5 price chart, credit limit, or payout requests awaiting review',
+            count: 5,
+            route: 'approvals:drawer',
+          },
+        ],
+      },
+    })
+  }),
+
+  http.get('*/api/v1/staff/dashboard/trips', ({ request }) => {
+    const url = new URL(request.url)
+    const date = url.searchParams.get('date') || '2026-11-27'
+    const includeCompleted = url.searchParams.get('includeCompleted') === 'true'
+    const entityType = url.searchParams.get('entityType')
+
+    const allTrips = [
+      {
+        id: 'trip-active-1',
+        code: 'TRP-2026-101',
+        entityType: 'B2B',
+        category: 'DELIVERY',
+        b2cType: null,
+        companyName: 'Acme Motors',
+        driverName: 'Ramesh Kumar',
+        driverCode: 'DRV-01',
+        pickupAddress: 'Noida Yard',
+        dropAddress: 'Gurugram Hub',
+        pickupRegionId: '11111111-1111-4111-8111-111111111111',
+        pickupRegionName: 'NCR',
+        scheduledAt: '2026-11-27T04:00:00.000Z',
+        etaMinutes: 45,
+        status: 'ONGOING',
+        isDelayed: true,
+        hasOpenConcern: true,
+        isBackdated: false,
+        manualEvidence: false,
+        distanceVerificationStatus: 'DISCREPANCY_HELD',
+        discrepancyPercent: 14.5,
+        evidenceReviewStatus: 'HELD_FOR_REVIEW',
+        payoutHoldStatus: 'PENDING_REVIEW',
+        tripAmount: 2450,
+      },
+      {
+        id: 'trip-closed-1',
+        code: 'TRP-2026-102',
+        entityType: 'B2C',
+        category: 'B2C',
+        b2cType: 'ONE_WAY',
+        companyName: 'Priya Sharma',
+        driverName: 'Suresh Singh',
+        driverCode: 'DRV-02',
+        pickupAddress: 'Indiranagar',
+        dropAddress: 'BLR Airport',
+        pickupRegionId: '22222222-2222-4222-8222-222222222222',
+        pickupRegionName: 'Bengaluru',
+        scheduledAt: '2026-11-27T02:30:00.000Z',
+        etaMinutes: 35,
+        status: 'CLOSED',
+        isDelayed: false,
+        hasOpenConcern: false,
+        isBackdated: false,
+        manualEvidence: false,
+        distanceVerificationStatus: 'CLEAN',
+        discrepancyPercent: 1.2,
+        evidenceReviewStatus: 'COMPLETE',
+        payoutHoldStatus: 'NONE',
+        tripAmount: 950,
+      },
+    ]
+
+    const filtered = allTrips.filter((t) => {
+      if (!includeCompleted && t.status === 'CLOSED') return false
+      if (entityType && t.entityType !== entityType) return false
+      return true
+    })
+
+    return HttpResponse.json({
+      success: true,
+      data: {
+        date,
+        includeCompleted,
+        page: 1,
+        limit: 20,
+        total: filtered.length,
+        totalPages: filtered.length > 0 ? 1 : 0,
+        items: filtered,
+      },
+    })
+  }),
+
+  http.get('*/api/v1/staff/dashboard/driver-availability', ({ request }) => {
+    const url = new URL(request.url)
+    const date = url.searchParams.get('date') || '2026-11-27'
+    return HttpResponse.json({
+      success: true,
+      data: {
+        date,
+        generatedAt: '2026-11-27T10:00:00.000Z',
+        totalActiveDrivers: 30,
+        available: 18,
+        unavailable: 4,
+        notMarked: 8,
+        pendingLeaveRequests: 3,
+        escalatedLeaveRequests: 1,
+      },
     })
   }),
 ]

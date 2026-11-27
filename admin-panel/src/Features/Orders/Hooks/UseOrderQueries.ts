@@ -10,6 +10,7 @@ import type {
   AcceptOrderInput,
   AdjustFareInput,
   RejectOrderInput,
+  CreditDecisionInput,
   DispatchOrderInput,
   ReassignDriverInput,
   OrderAnalyticsTimeframe,
@@ -183,6 +184,19 @@ export function useRejectOrder() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: RejectOrderInput }) =>
       orderApi.rejectOrder(id, payload),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.detail(variables.id) })
+      queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.lists() })
+      queryClient.invalidateQueries({ queryKey: ['trips'] })
+    },
+  })
+}
+
+export function useCreditDecision() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: CreditDecisionInput }) =>
+      orderApi.decideCreditHold(id, payload),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.detail(variables.id) })
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.lists() })

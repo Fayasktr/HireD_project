@@ -128,8 +128,6 @@ export class CompaniesService implements ICompaniesService {
         toName: company.contactPerson,
         companyName: company.companyName,
         password: generatedPassword,
-        driverSplitPercent: company.driverSplitPercent,
-        companySplitPercent: company.companySplitPercent,
       });
 
       emailDispatched = emailResult.success;

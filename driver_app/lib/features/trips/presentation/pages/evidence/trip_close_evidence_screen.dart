@@ -47,6 +47,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   late final TextEditingController _odometerController;
   bool _gpsSignalPoor = false;
   String? _odometerError;
+  bool _isAdvancing = false;
 
   @override
   void initState() {
@@ -136,6 +137,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   }
 
   Future<void> _continueFromEndOdometer() async {
+    if (_isAdvancing) return;
     final reading = double.tryParse(_odometerController.text.trim());
     if (reading == null) {
       AppSnackBar.error(context, 'Enter a valid end odometer reading');
@@ -157,24 +159,29 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
       return;
     }
 
-    final gps = await TripsInjector.deviceLocation().currentPosition();
-    final gpsDistanceKm = TripGpsDistance.startToEndKm(
-      start: widget.trip.startLocation,
-      end: gps.location,
-    );
-    final gpsSignalPoor = gps.gpsSignalPoor ||
-        gps.location == null ||
-        widget.trip.startLocation == null ||
-        gpsDistanceKm == null;
-    _flow.gpsDistanceKm = gpsDistanceKm;
-    _flow.gpsSignalPoor = gpsSignalPoor;
-    _gpsSignalPoor = gpsSignalPoor;
+    setState(() => _isAdvancing = true);
+    try {
+      final gps = await TripsInjector.deviceLocation().currentPosition();
+      final gpsDistanceKm = TripGpsDistance.startToEndKm(
+        start: widget.trip.startLocation,
+        end: gps.location,
+      );
+      final gpsSignalPoor = gps.gpsSignalPoor ||
+          gps.location == null ||
+          widget.trip.startLocation == null ||
+          gpsDistanceKm == null;
+      _flow.gpsDistanceKm = gpsDistanceKm;
+      _flow.gpsSignalPoor = gpsSignalPoor;
+      _gpsSignalPoor = gpsSignalPoor;
 
-    _flow.advance();
-    if (_flow.step == TripEvidenceFlowStep.otp) {
-      await _runOtpAndClose(location: gps.location);
-    } else if (_flow.step == TripEvidenceFlowStep.completed) {
-      await _closeWithoutOtp(location: gps.location);
+      if (!_flow.advance()) return;
+      if (_flow.step == TripEvidenceFlowStep.otp) {
+        await _runOtpAndClose(location: gps.location);
+      } else if (_flow.step == TripEvidenceFlowStep.completed) {
+        await _closeWithoutOtp(location: gps.location);
+      }
+    } finally {
+      if (mounted) setState(() => _isAdvancing = false);
     }
   }
 
@@ -305,19 +312,23 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   }
 
   Future<void> _onBottomPressed() async {
+    if (_isAdvancing) return;
     switch (_flow.step) {
       case TripEvidenceFlowStep.closeSelfie:
         await _captureAndVerifyCloseSelfie();
+        return;
       case TripEvidenceFlowStep.closeVehiclePhotos:
         if (!_flow.canAdvanceFromCloseVehiclePhotos) {
           AppSnackBar.error(context, TripsStrings.completePreTripEvidence);
           return;
         }
         _flow.advance();
+        return;
       case TripEvidenceFlowStep.endOdometer:
         await _continueFromEndOdometer();
+        return;
       default:
-        break;
+        return;
     }
   }
 
@@ -341,6 +352,8 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
       bottomNavigationBar: PrimaryBottomBar(
         label: _bottomLabel,
         onPressed: _onBottomPressed,
+        enabled: !_isAdvancing,
+        isLoading: _isAdvancing,
       ),
     );
   }

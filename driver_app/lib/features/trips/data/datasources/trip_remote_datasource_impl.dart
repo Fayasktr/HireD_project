@@ -561,7 +561,9 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
         throw ConflictException(message);
       }
       if (response.statusCode == 400 || response.statusCode == 422) {
-        if (mapBadRequestToWrongOtp) {
+        // Only treat OTP-shaped 400s as wrong OTP; other close validation
+        // errors (odometer, selfie, evidence) must surface as ServerException.
+        if (mapBadRequestToWrongOtp && _isOtpValidationMessage(message)) {
           throw WrongOtpException(message);
         }
         throw ServerException(message);
@@ -617,6 +619,11 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
     if (lower.endsWith('.png')) return 'image/png';
     if (lower.endsWith('.webp')) return 'image/webp';
     return 'image/jpeg';
+  }
+
+  bool _isOtpValidationMessage(String message) {
+    final lower = message.toLowerCase();
+    return lower.contains('otp') || lower.contains('incorrect code');
   }
 
   double? _asDouble(Object? value) {

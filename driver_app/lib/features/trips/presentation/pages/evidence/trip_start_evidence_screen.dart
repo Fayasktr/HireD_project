@@ -169,16 +169,19 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
     switch (_flow.step) {
       case TripEvidenceFlowStep.startSelfie:
         await _captureAndUploadStartSelfie();
+        return;
       case TripEvidenceFlowStep.preTripPhotos:
         if (!_flow.canAdvanceFromPreTrip) {
           AppSnackBar.error(context, TripsStrings.completePreTripEvidence);
           return;
         }
         _flow.advance();
+        return;
       case TripEvidenceFlowStep.startOdometer:
         await _submitStart();
+        return;
       default:
-        break;
+        return;
     }
   }
 

@@ -22,6 +22,7 @@ class TripCompletedScreen extends StatefulWidget {
     required this.trip,
     required this.walletCreditAmount,
     this.newWalletBalance,
+    this.payoutHeld = false,
     this.durationLabel,
     this.expensesTotal = 0,
     this.expenses = const [],
@@ -33,6 +34,9 @@ class TripCompletedScreen extends StatefulWidget {
   /// Wallet credit from the close/OTP API response (rule 14).
   final double walletCreditAmount;
   final double? newWalletBalance;
+
+  /// True when discrepancy / leg hold blocks wallet credit.
+  final bool payoutHeld;
   final String? durationLabel;
   final double expensesTotal;
   final List<LoggedExpense> expenses;
@@ -51,7 +55,9 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
     _confetti = ConfettiController(duration: const Duration(seconds: 2));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _confetti.play();
+      if (!widget.payoutHeld) {
+        _confetti.play();
+      }
       TripMotion.success();
     });
   }
@@ -108,6 +114,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                       _CompletionHero(
                         amount: widget.walletCreditAmount,
                         newBalance: widget.newWalletBalance,
+                        payoutHeld: widget.payoutHeld,
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
@@ -189,10 +196,15 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
 
 /// Brand-gradient header: animated check, title and the payout reveal.
 class _CompletionHero extends StatelessWidget {
-  const _CompletionHero({required this.amount, this.newBalance});
+  const _CompletionHero({
+    required this.amount,
+    this.newBalance,
+    this.payoutHeld = false,
+  });
 
   final double amount;
   final double? newBalance;
+  final bool payoutHeld;
 
   @override
   Widget build(BuildContext context) {
@@ -247,7 +259,11 @@ class _CompletionHero extends StatelessWidget {
           const SizedBox(height: AppDimensions.space24),
           TripFadeSlide(
             index: 2,
-            child: PayoutHero(amount: amount, newBalance: newBalance),
+            child: PayoutHero(
+              amount: amount,
+              newBalance: newBalance,
+              payoutHeld: payoutHeld,
+            ),
           ),
         ],
       ),

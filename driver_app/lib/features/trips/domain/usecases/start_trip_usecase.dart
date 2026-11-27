@@ -1,23 +1,34 @@
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/repositories/trip_repository.dart';
+import 'package:driver_app/features/trips/domain/validators/start_trip_payload_validator.dart';
 import 'package:fpdart/fpdart.dart';
 
-/// Starts an Assigned trip with a required selfie. Location is optional.
+/// Starts an Assigned trip with category evidence. Selfie is optional.
+///
+/// Prefer [request]. Legacy named args (`selfiePath` / `timestamp` / `location`)
+/// remain so presentation compiles until Phase 3 wires the full start flow.
 class StartTripUseCase {
-  StartTripUseCase(this._repository);
+  StartTripUseCase(
+    this._repository, {
+    this.payloadValidator = const StartTripPayloadValidator(),
+  });
 
   final TripRepository _repository;
+  final StartTripPayloadValidator payloadValidator;
   bool _inFlight = false;
 
   bool get isInFlight => _inFlight;
 
   Future<Either<Failure, Trip>> call({
     required Trip trip,
-    required String? selfiePath,
-    required DateTime timestamp,
+    StartTripRequest? request,
+    String? selfiePath,
+    // ignore: avoid_unused_parameter — presentation bridge until Phase 3
+    DateTime? timestamp,
     TripLocation? location,
   }) async {
     if (_inFlight) {
@@ -28,19 +39,23 @@ class StartTripUseCase {
         ValidationFailure('Start trip is only allowed when Assigned'),
       );
     }
-    final path = selfiePath?.trim() ?? '';
-    if (path.isEmpty) {
-      return const Left(ValidationFailure('A selfie is required to start'));
+
+    final resolved = request ??
+        StartTripRequest(
+          selfiePath: selfiePath,
+          startOdometerReading: 0,
+          startOdometerPhotoPath: '',
+          location: location,
+        );
+
+    final validationError = payloadValidator.validate(trip, resolved);
+    if (validationError != null) {
+      return Left(ValidationFailure(validationError));
     }
 
     _inFlight = true;
     try {
-      return await _repository.startTrip(
-        tripId: trip.id,
-        selfiePath: path,
-        timestamp: timestamp,
-        location: location,
-      );
+      return await _repository.startTrip(tripId: trip.id, request: resolved);
     } finally {
       _inFlight = false;
     }

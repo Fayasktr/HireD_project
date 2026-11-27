@@ -2,11 +2,16 @@ import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/trips/data/datasources/trip_remote_datasource.dart';
 import 'package:driver_app/features/trips/data/exceptions/trip_remote_exceptions.dart';
+import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
 import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
+import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
+import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_evidence_type.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_evidence_upload_url.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/repositories/trip_repository.dart';
 import 'package:fpdart/fpdart.dart';
@@ -30,6 +35,8 @@ class TripRepositoryImpl implements TripRepository {
       return Left(NetworkFailure(e.message));
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
+    } on UnsupportedError catch (e) {
+      return Left(ServerFailure(e.message ?? 'Not implemented'));
     } on Exception catch (e) {
       final message = e.toString().toLowerCase();
       if (message.contains('network') ||
@@ -51,16 +58,34 @@ class TripRepositoryImpl implements TripRepository {
   @override
   Future<Either<Failure, Trip>> startTrip({
     required String tripId,
-    required String selfiePath,
-    required DateTime timestamp,
-    TripLocation? location,
+    required StartTripRequest request,
   }) {
     return _guard(
-      () => _remote.startTrip(
+      () => _remote.startTrip(tripId: tripId, request: request),
+    );
+  }
+
+  @override
+  Future<Either<Failure, String>> uploadStartSelfie({
+    required String tripId,
+    required String localPath,
+  }) {
+    return _guard(
+      () => _remote.uploadStartSelfie(tripId: tripId, localPath: localPath),
+    );
+  }
+
+  @override
+  Future<Either<Failure, TripEvidenceUploadUrl>> requestEvidenceUploadUrl({
+    required String tripId,
+    required TripEvidenceType evidenceType,
+    required String contentType,
+  }) {
+    return _guard(
+      () => _remote.requestEvidenceUploadUrl(
         tripId: tripId,
-        selfiePath: selfiePath,
-        timestamp: timestamp,
-        location: location,
+        evidenceType: evidenceType,
+        contentType: contentType,
       ),
     );
   }
@@ -132,20 +157,25 @@ class TripRepositoryImpl implements TripRepository {
   }
 
   @override
-  Future<Either<Failure, CloseTripResult>> verifyTripOtp({
+  Future<Either<Failure, CloseTripResult>> closeTrip({
     required String tripId,
-    required String otp,
-    required DateTime timestamp,
-    TripLocation? location,
-    bool confirmZeroExpenses = false,
+    required CloseTripRequest request,
   }) {
     return _guard(
-      () => _remote.verifyTripOtp(
+      () => _remote.closeTrip(tripId: tripId, request: request),
+    );
+  }
+
+  @override
+  Future<Either<Failure, DiscrepancyExplanationResult>>
+      submitDiscrepancyExplanation({
+    required String tripId,
+    required String driverExplanation,
+  }) {
+    return _guard(
+      () => _remote.submitDiscrepancyExplanation(
         tripId: tripId,
-        otp: otp,
-        timestamp: timestamp,
-        location: location,
-        confirmZeroExpenses: confirmZeroExpenses,
+        driverExplanation: driverExplanation,
       ),
     );
   }

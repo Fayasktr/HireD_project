@@ -13,6 +13,10 @@ class TripManagementEndpointManager {
   static String tripStartSelfieUploadUrlApiEndpoint(String tripId) =>
       '$_base/$tripId/start-selfie/upload-url';
 
+  /// `POST /api/v1/driver/trips/:tripId/evidence/upload-url`
+  static String tripEvidenceUploadUrlApiEndpoint(String tripId) =>
+      '$_base/$tripId/evidence/upload-url';
+
   /// `POST /api/v1/driver/trips/:tripId/start`
   static String tripStartingApiEndpoint(String tripId) =>
       '$_base/$tripId/start';
@@ -40,6 +44,10 @@ class TripManagementEndpointManager {
   /// `POST /api/v1/driver/trips/:tripId/close`
   static String tripClosingApiEndpoint(String tripId) =>
       '$_base/$tripId/close';
+
+  /// `POST /api/v1/driver/trips/:tripId/discrepancy-explanation`
+  static String tripDiscrepancyExplanationApiEndpoint(String tripId) =>
+      '$_base/$tripId/discrepancy-explanation';
 
   /// Reserved for when concerns ship on the backend.
   /// `POST /api/v1/driver/trips/:tripId/concerns`

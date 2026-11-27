@@ -4,9 +4,10 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_status_badge.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_type_chips.dart';
 import 'package:flutter/material.dart';
 
-/// Trip code + status on the first line, schedule and company beneath.
+/// Trip code, status, classification chips, and schedule line.
 class TripDetailsHeader extends StatelessWidget {
   const TripDetailsHeader({super.key, required this.trip});
 
@@ -14,23 +15,37 @@ class TripDetailsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isCompact = ResponsiveLayout.isCompact(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                TripsStrings.tripCodeLabel(trip.code),
-                style: AppTextStyles.titleLarge(),
+        if (isCompact) ...[
+          Text(
+            TripsStrings.tripCodeLabel(trip.code),
+            style: AppTextStyles.titleLarge(),
+          ),
+          const SizedBox(height: AppDimensions.space8),
+          TripStatusBadge(status: trip.status),
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  TripsStrings.tripCodeLabel(trip.code),
+                  style: AppTextStyles.titleLarge(),
+                ),
               ),
-            ),
-            const SizedBox(width: AppDimensions.space12),
-            TripStatusBadge(status: trip.status),
-          ],
-        ),
-        const SizedBox(height: AppDimensions.space8),
+              const SizedBox(width: AppDimensions.space12),
+              TripStatusBadge(status: trip.status),
+            ],
+          ),
+        const SizedBox(height: AppDimensions.space12),
+        TripTypeChips(trip: trip),
+        const SizedBox(height: AppDimensions.space12),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Icon(
               Icons.schedule_rounded,

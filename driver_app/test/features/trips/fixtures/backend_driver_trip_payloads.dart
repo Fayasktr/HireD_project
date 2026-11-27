@@ -1,0 +1,390 @@
+/// JSON fixtures shaped like `TripPresentationMapper.toDriverTrip` /
+/// `DriverTrip` from `backend/src/modules/driver-trips/`.
+///
+/// Field names, casing, and nesting match the mapper output (not Flutter
+/// model guesses). `startLocked` is included because the API sends it;
+/// the app re-derives the same 1h buffer client-side.
+library;
+
+Map<String, dynamic> _coord(double lat, double lng) => {
+      'latitude': lat,
+      'longitude': lng,
+    };
+
+Map<String, dynamic> backendDriverTripBase({
+  required String id,
+  required String code,
+  String driverId = 'drv-1',
+  String status = 'assigned',
+  String entityType = 'B2B',
+  String category = 'DELIVERY',
+  String? b2cType,
+  bool otpRequired = true,
+  List<Map<String, dynamic>>? customChecklistConfig,
+  String scheduledAt = '2026-11-24T04:30:00.000Z',
+  String scheduledLabel = 'Today · 10:00 AM',
+  bool isToday = true,
+  bool startLocked = false,
+  Map<String, dynamic>? latestConcern,
+  String pickupAddress = 'Warehouse Gate A',
+  String dropAddress = 'Client Site B',
+  String? routeShortLabel = 'Gate A → Site B',
+  String company = 'Acme Logistics',
+  String vehicleNeeded = 'Tata Ace',
+  double distanceKm = 12.5,
+  int etaMinutes = 40,
+  String contactName = 'Ravi Kumar',
+  String contactPhone = '+919876543210',
+  String contactCompanyLabel = 'Acme Logistics',
+  String? notes,
+  String? startedAt,
+  String? completedAt,
+  double? startOdometerReading,
+  double? endOdometerReading,
+  double? odometerDistanceKm,
+  double? gpsDistanceKm,
+  double? discrepancyPercent,
+  String payoutHoldStatus = 'NONE',
+  bool? explanationRequired,
+  double? walletCreditAmount,
+  bool hasCloseSelfie = false,
+  String? parentTripId,
+  int? legIndex,
+  List<Map<String, dynamic>>? legs,
+}) {
+  return {
+    'id': id,
+    'code': code,
+    'driverId': driverId,
+    'status': status,
+    'entityType': entityType,
+    'category': category,
+    'b2cType': b2cType,
+    'otpRequired': otpRequired,
+    'customChecklistConfig': customChecklistConfig,
+    'scheduledAt': scheduledAt,
+    'scheduledLabel': scheduledLabel,
+    'isToday': isToday,
+    'startLocked': startLocked,
+    'latestConcern': latestConcern,
+    'pickup': _coord(9.9772, 76.2756),
+    'destination': _coord(10.0067, 76.3626),
+    'pickupAddress': pickupAddress,
+    'dropAddress': dropAddress,
+    'routeShortLabel': routeShortLabel,
+    'company': company,
+    'vehicleNeeded': vehicleNeeded,
+    'distanceKm': distanceKm,
+    'etaMinutes': etaMinutes,
+    'contactName': contactName,
+    'contactPhone': contactPhone,
+    'contactCompanyLabel': contactCompanyLabel,
+    'notes': notes,
+    'startedAt': startedAt,
+    'completedAt': completedAt,
+    'startOdometerReading': startOdometerReading,
+    'endOdometerReading': endOdometerReading,
+    'odometerDistanceKm': odometerDistanceKm,
+    'gpsDistanceKm': gpsDistanceKm,
+    'discrepancyPercent': discrepancyPercent,
+    'payoutHoldStatus': payoutHoldStatus,
+    'explanationRequired': ?explanationRequired,
+    'walletCreditAmount': walletCreditAmount,
+    'hasCloseSelfie': hasCloseSelfie,
+    'parentTripId': parentTripId,
+    'legIndex': legIndex,
+    'legs': ?legs,
+  };
+}
+
+/// Nested leg object as emitted inside parent `legs[]` by the mapper.
+Map<String, dynamic> backendDriverTripLeg({
+  required String id,
+  required String code,
+  required int legIndex,
+  String status = 'assigned',
+  bool otpRequired = true,
+  String pickupAddress = 'Yard North',
+  String dropAddress = 'Yard South',
+  String? routeShortLabel,
+  String vehicleNeeded = 'Vehicle',
+  double distanceKm = 5.0,
+  int etaMinutes = 20,
+  String? startedAt,
+  String? completedAt,
+  String payoutHoldStatus = 'NONE',
+  // Optional enrichment present on DriverTripLeg type; not always mapped today.
+  bool? hasExpenses,
+  double? expensesTotal,
+}) {
+  return {
+    'id': id,
+    'code': code,
+    'legIndex': legIndex,
+    'status': status,
+    'otpRequired': otpRequired,
+    'pickup': _coord(9.98 + legIndex * 0.01, 76.28 + legIndex * 0.01),
+    'destination': _coord(9.99 + legIndex * 0.01, 76.29 + legIndex * 0.01),
+    'pickupAddress': pickupAddress,
+    'dropAddress': dropAddress,
+    'routeShortLabel': routeShortLabel,
+    'vehicleNeeded': vehicleNeeded,
+    'distanceKm': distanceKm,
+    'etaMinutes': etaMinutes,
+    'startedAt': startedAt,
+    'completedAt': completedAt,
+    'payoutHoldStatus': payoutHoldStatus,
+    'hasExpenses': ?hasExpenses,
+    'expensesTotal': ?expensesTotal,
+  };
+}
+
+Map<String, dynamic> deliveryAssignedPayload({bool startLocked = false}) =>
+    backendDriverTripBase(
+      id: 'trip-delivery-1',
+      code: 'HD-DEL-1001',
+      category: 'DELIVERY',
+      status: 'assigned',
+      startLocked: startLocked,
+      otpRequired: true,
+    );
+
+Map<String, dynamic> deliveryOngoingPayload() => backendDriverTripBase(
+      id: 'trip-delivery-1',
+      code: 'HD-DEL-1001',
+      category: 'DELIVERY',
+      status: 'ongoing',
+      startLocked: false,
+      startedAt: '2026-11-24T04:45:00.000Z',
+      startOdometerReading: 12000,
+    );
+
+Map<String, dynamic> returnAssignedPayload() => backendDriverTripBase(
+      id: 'trip-return-1',
+      code: 'HD-RET-2001',
+      category: 'RETURN',
+      status: 'assigned',
+      pickupAddress: 'Client Site B',
+      dropAddress: 'Yard Receiver Desk',
+      vehicleNeeded: '14ft Truck',
+      otpRequired: true,
+    );
+
+Map<String, dynamic> otherWorksOngoingPayload() => backendDriverTripBase(
+      id: 'trip-ow-1',
+      code: 'HD-OW-3001',
+      category: 'OTHER_WORKS',
+      status: 'ongoing',
+      otpRequired: false,
+      startedAt: '2026-11-24T05:00:00.000Z',
+      customChecklistConfig: [
+        {'id': 'gloves', 'label': 'Wear safety gloves', 'required': true},
+        {'id': 'helmet', 'label': 'Hard hat on', 'required': false},
+      ],
+      notes: 'Yard cleanup duty',
+    );
+
+Map<String, dynamic> b2cRoundTripAssignedPayload() => backendDriverTripBase(
+      id: 'trip-b2c-1',
+      code: 'HD-B2C-4001',
+      entityType: 'B2C',
+      category: 'DELIVERY',
+      b2cType: 'ROUND_TRIP',
+      status: 'assigned',
+      company: 'HireD B2C',
+      contactCompanyLabel: 'Customer',
+      otpRequired: true,
+    );
+
+/// Parent Vehicle Change with both legs assigned (pre-start).
+Map<String, dynamic> vehicleChangeParentAssignedPayload() =>
+    backendDriverTripBase(
+      id: 'trip-vc-parent',
+      code: 'HD-VC-5001',
+      category: 'VEHICLE_CHANGE',
+      status: 'assigned',
+      otpRequired: true,
+      vehicleNeeded: 'Exchange pair',
+      pickupAddress: 'Depot A',
+      dropAddress: 'Depot B',
+      legs: [
+        backendDriverTripLeg(
+          id: 'trip-vc-leg-1',
+          code: 'HD-VC-5001-L1',
+          legIndex: 1,
+          status: 'assigned',
+          pickupAddress: 'Depot A',
+          dropAddress: 'Handover Point',
+          vehicleNeeded: 'Maruti Eeco',
+          otpRequired: true,
+        ),
+        backendDriverTripLeg(
+          id: 'trip-vc-leg-2',
+          code: 'HD-VC-5001-L2',
+          legIndex: 2,
+          status: 'assigned',
+          pickupAddress: 'Handover Point',
+          dropAddress: 'Depot B',
+          vehicleNeeded: 'Mahindra Bolero',
+          otpRequired: true,
+        ),
+      ],
+    );
+
+/// Parent after Leg 1 started; Leg 2 still assigned.
+Map<String, dynamic> vehicleChangeParentLeg1OngoingPayload({
+  bool leg1HasExpenses = false,
+}) =>
+    backendDriverTripBase(
+      id: 'trip-vc-parent',
+      code: 'HD-VC-5001',
+      category: 'VEHICLE_CHANGE',
+      status: 'ongoing',
+      startedAt: '2026-11-24T05:10:00.000Z',
+      legs: [
+        backendDriverTripLeg(
+          id: 'trip-vc-leg-1',
+          code: 'HD-VC-5001-L1',
+          legIndex: 1,
+          status: 'ongoing',
+          startedAt: '2026-11-24T05:10:00.000Z',
+          pickupAddress: 'Depot A',
+          dropAddress: 'Handover Point',
+          vehicleNeeded: 'Maruti Eeco',
+          hasExpenses: leg1HasExpenses,
+          expensesTotal: leg1HasExpenses ? 150 : 0,
+        ),
+        backendDriverTripLeg(
+          id: 'trip-vc-leg-2',
+          code: 'HD-VC-5001-L2',
+          legIndex: 2,
+          status: 'assigned',
+          pickupAddress: 'Handover Point',
+          dropAddress: 'Depot B',
+          vehicleNeeded: 'Mahindra Bolero',
+        ),
+      ],
+    );
+
+/// Resume: Leg 1 closed, Leg 2 assigned (mapper embeds children on parent).
+Map<String, dynamic> vehicleChangeParentResumeLeg2Payload() =>
+    backendDriverTripBase(
+      id: 'trip-vc-parent',
+      code: 'HD-VC-5001',
+      category: 'VEHICLE_CHANGE',
+      status: 'ongoing',
+      startedAt: '2026-11-24T05:10:00.000Z',
+      legs: [
+        backendDriverTripLeg(
+          id: 'trip-vc-leg-1',
+          code: 'HD-VC-5001-L1',
+          legIndex: 1,
+          status: 'closed',
+          startedAt: '2026-11-24T05:10:00.000Z',
+          completedAt: '2026-11-24T06:00:00.000Z',
+          pickupAddress: 'Depot A',
+          dropAddress: 'Handover Point',
+          vehicleNeeded: 'Maruti Eeco',
+          payoutHoldStatus: 'NONE',
+          hasExpenses: true,
+          expensesTotal: 80,
+        ),
+        backendDriverTripLeg(
+          id: 'trip-vc-leg-2',
+          code: 'HD-VC-5001-L2',
+          legIndex: 2,
+          status: 'assigned',
+          pickupAddress: 'Handover Point',
+          dropAddress: 'Depot B',
+          vehicleNeeded: 'Mahindra Bolero',
+        ),
+      ],
+    );
+
+/// Parent hold bubbles up when any leg is PENDING_REVIEW (mapper.resolvePayoutHoldStatus).
+Map<String, dynamic> vehicleChangeParentHeldFromLegPayload() =>
+    backendDriverTripBase(
+      id: 'trip-vc-parent',
+      code: 'HD-VC-5001',
+      category: 'VEHICLE_CHANGE',
+      status: 'ongoing',
+      startedAt: '2026-11-24T05:10:00.000Z',
+      // Parent commercial may still be NONE; API resolves to PENDING_REVIEW.
+      payoutHoldStatus: 'PENDING_REVIEW',
+      walletCreditAmount: null,
+      legs: [
+        backendDriverTripLeg(
+          id: 'trip-vc-leg-1',
+          code: 'HD-VC-5001-L1',
+          legIndex: 1,
+          status: 'closed',
+          completedAt: '2026-11-24T06:00:00.000Z',
+          payoutHoldStatus: 'PENDING_REVIEW',
+          hasExpenses: true,
+        ),
+        backendDriverTripLeg(
+          id: 'trip-vc-leg-2',
+          code: 'HD-VC-5001-L2',
+          legIndex: 2,
+          status: 'ongoing',
+          startedAt: '2026-11-24T06:05:00.000Z',
+          payoutHoldStatus: 'NONE',
+        ),
+      ],
+    );
+
+Map<String, dynamic> vehicleChangeParentClosedPayload() =>
+    backendDriverTripBase(
+      id: 'trip-vc-parent',
+      code: 'HD-VC-5001',
+      category: 'VEHICLE_CHANGE',
+      status: 'closed',
+      startedAt: '2026-11-24T05:10:00.000Z',
+      completedAt: '2026-11-24T07:00:00.000Z',
+      payoutHoldStatus: 'NONE',
+      walletCreditAmount: 450,
+      legs: [
+        backendDriverTripLeg(
+          id: 'trip-vc-leg-1',
+          code: 'HD-VC-5001-L1',
+          legIndex: 1,
+          status: 'closed',
+          completedAt: '2026-11-24T06:00:00.000Z',
+          hasExpenses: true,
+        ),
+        backendDriverTripLeg(
+          id: 'trip-vc-leg-2',
+          code: 'HD-VC-5001-L2',
+          legIndex: 2,
+          status: 'closed',
+          completedAt: '2026-11-24T07:00:00.000Z',
+          hasExpenses: true,
+        ),
+      ],
+    );
+
+/// Close response when cross-check flags discrepancy (lifecycle sets explanationRequired).
+Map<String, dynamic> deliveryCloseExplanationRequiredPayload() =>
+    backendDriverTripBase(
+      id: 'trip-delivery-1',
+      code: 'HD-DEL-1001',
+      category: 'DELIVERY',
+      status: 'closed',
+      startedAt: '2026-11-24T04:45:00.000Z',
+      completedAt: '2026-11-24T06:00:00.000Z',
+      startOdometerReading: 12000,
+      endOdometerReading: 12025,
+      odometerDistanceKm: 25,
+      gpsDistanceKm: 12,
+      discrepancyPercent: 108.3,
+      payoutHoldStatus: 'PENDING_REVIEW',
+      explanationRequired: true,
+      walletCreditAmount: null,
+      hasCloseSelfie: true,
+    );
+
+/// List envelope from GET driver trips: `{ trips: DriverTrip[] }`.
+Map<String, dynamic> backendDriverTripsListPayload(
+  List<Map<String, dynamic>> trips,
+) =>
+    {'trips': trips};

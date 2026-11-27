@@ -82,7 +82,10 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
       hasError = true
     }
 
-    if (trimmedPhone && !/^[+0-9\s\-()]{7,20}$/.test(trimmedPhone)) {
+    if (!trimmedPhone) {
+      setPhoneError('Phone number is required')
+      hasError = true
+    } else if (!/^[+0-9\s\-()]{7,20}$/.test(trimmedPhone)) {
       setPhoneError('Please enter a valid phone number')
       hasError = true
     }
@@ -92,9 +95,7 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
       return
     }
 
-    const finalPhone = trimmedPhone
-      ? (trimmedPhone.startsWith('+') ? trimmedPhone : `${countryCode}${trimmedPhone}`)
-      : undefined
+    const finalPhone = trimmedPhone.startsWith('+') ? trimmedPhone : `${countryCode}${trimmedPhone}`
 
     createAdminMutation.mutate(
       {
@@ -191,7 +192,8 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
           />
 
           <PhoneInput
-            label="Phone Number (Optional)"
+            label="Phone Number"
+            required
             placeholder="e.g. 98765 43210"
             countryCode={countryCode}
             countryCodeWidth="w-24"

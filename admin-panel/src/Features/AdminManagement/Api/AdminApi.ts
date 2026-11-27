@@ -111,18 +111,16 @@ export const adminApi = {
       const sanitizedBody: {
         fullName?: string
         email: string
-        phone?: string
+        phone: string
         role?: AdminRole | string
         regionIds?: string[]
         canViewPrices?: boolean
       } = {
         email: payload.email.trim().toLowerCase(),
+        phone: payload.phone.trim(),
       }
       if (payload.fullName && payload.fullName.trim()) {
         sanitizedBody.fullName = payload.fullName.trim()
-      }
-      if (payload.phone && payload.phone.trim()) {
-        sanitizedBody.phone = payload.phone.trim()
       }
       if (payload.role) {
         sanitizedBody.role = payload.role

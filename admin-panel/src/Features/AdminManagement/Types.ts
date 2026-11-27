@@ -44,7 +44,7 @@ export interface AdminListResponse {
 export interface CreateAdminPayload {
   fullName?: string
   email: string
-  phone?: string | null
+  phone: string
   role?: AdminRole | string
   regionIds?: string[]
   regions?: string[]

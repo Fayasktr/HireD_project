@@ -60,10 +60,19 @@ export const listAdminsQuerySchema = z.object({
   regionId: z.string().uuid('Invalid region ID format').optional(),
 });
 
+const requiredAdminPhoneSchema = z
+  .string({
+    required_error: 'Phone number is required',
+    invalid_type_error: 'Phone number must be a text value',
+  })
+  .trim()
+  .min(1, 'Phone number is required')
+  .pipe(phoneSchema);
+
 export const createAdminSchema = z.object({
   fullName: adminFullNameSchema.optional(),
   email: z.string().trim().toLowerCase().email().max(255),
-  phone: adminPhoneSchema,
+  phone: requiredAdminPhoneSchema,
   role: manageableStaffRoleSchema.optional(),
   regionIds: regionIdsSchema,
   canViewPrices: z.boolean().optional(),

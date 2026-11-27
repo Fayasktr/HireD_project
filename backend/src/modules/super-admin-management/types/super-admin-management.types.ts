@@ -37,7 +37,7 @@ export interface AdminListQuery {
 export interface CreateAdminDto {
   fullName?: string;
   email: string;
-  phone?: string | null;
+  phone: string;
   role?: ManageableAdminRole;
   regionIds?: string[];
   canViewPrices?: boolean;

@@ -179,12 +179,14 @@ describe('Super-admin staff management routes (/api/v1/staff/members)', () => {
       .send({
         fullName: 'Ops Executive',
         email: 'ops.exec@example.com',
+        phone: '+919876543210',
         role: 'OPERATIONS_EXECUTIVE',
         regionIds: [kochiRegionId, bengaluruRegionId],
       });
     expect(opsDefault.status).toBe(201);
     expect(opsDefault.body.data.admin).toMatchObject({
       email: 'ops.exec@example.com',
+      phone: '+919876543210',
       role: 'OPERATIONS_EXECUTIVE',
       status: 'INVITED',
       isActive: true,
@@ -199,6 +201,7 @@ describe('Super-admin staff management routes (/api/v1/staff/members)', () => {
       .send({
         fullName: 'HR Recruiter',
         email: 'hr@example.com',
+        phone: '+919876543211',
         role: 'HR',
         regionIds: [kochiRegionId],
         canViewPrices: true,
@@ -209,14 +212,14 @@ describe('Super-admin staff management routes (/api/v1/staff/members)', () => {
     const accountsMember = await request(app)
       .post('/api/v1/staff/members')
       .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
-      .send({ fullName: 'Accounts Lead', email: 'accounts@example.com', role: 'ACCOUNTS', regionIds: [bengaluruRegionId] });
+      .send({ fullName: 'Accounts Lead', email: 'accounts@example.com', phone: '+919876543212', role: 'ACCOUNTS', regionIds: [bengaluruRegionId] });
     expect(accountsMember.status).toBe(201);
     expect(accountsMember.body.data.admin).toMatchObject({ role: 'ACCOUNTS', canViewPrices: true });
 
     const leadHead = await request(app)
       .post('/api/v1/staff/members')
       .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
-      .send({ fullName: 'Regional Head', email: 'head@example.com', role: 'LEAD_HEAD', regionIds: [kochiRegionId] });
+      .send({ fullName: 'Regional Head', email: 'head@example.com', phone: '+919876543213', role: 'LEAD_HEAD', regionIds: [kochiRegionId] });
     expect(leadHead.status).toBe(201);
     expect(leadHead.body.data.admin).toMatchObject({ role: 'LEAD_HEAD', canViewPrices: true });
 
@@ -238,30 +241,40 @@ describe('Super-admin staff management routes (/api/v1/staff/members)', () => {
     const badRegion = await request(app)
       .post('/api/v1/staff/members')
       .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
-      .send({ fullName: 'Bad Region', email: 'bad.region@example.com', role: 'ADMIN', regionIds: [missingRegionId] });
+      .send({ fullName: 'Bad Region', email: 'bad.region@example.com', phone: '+919876543214', role: 'ADMIN', regionIds: [missingRegionId] });
     expect(badRegion.status).toBe(400);
 
     const badRole = await request(app)
       .post('/api/v1/staff/members')
       .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
-      .send({ fullName: 'Another Super', email: 'super2@example.com', role: 'SUPER_ADMIN' });
+      .send({ fullName: 'Another Super', email: 'super2@example.com', phone: '+919876543215', role: 'SUPER_ADMIN' });
     expect(badRole.status).toBe(400);
   });
 
-  it('creates a staff member successfully when phone is null or empty string', async () => {
+  it('rejects staff creation when phone is missing, null, empty, or invalid', async () => {
+    const resMissing = await request(app)
+      .post('/api/v1/staff/members')
+      .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
+      .send({ fullName: 'Phone Missing Admin', email: 'missing.phone@example.com' });
+    expect(resMissing.status).toBe(400);
+
     const resWithNull = await request(app)
       .post('/api/v1/staff/members')
       .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
       .send({ fullName: 'Phone Null Admin', email: 'null.phone@example.com', phone: null });
-    expect(resWithNull.status).toBe(201);
-    expect(resWithNull.body.data.admin.email).toBe('null.phone@example.com');
+    expect(resWithNull.status).toBe(400);
 
     const resWithEmpty = await request(app)
       .post('/api/v1/staff/members')
       .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
       .send({ fullName: 'Phone Empty Admin', email: 'empty.phone@example.com', phone: '' });
-    expect(resWithEmpty.status).toBe(201);
-    expect(resWithEmpty.body.data.admin.email).toBe('empty.phone@example.com');
+    expect(resWithEmpty.status).toBe(400);
+
+    const resInvalid = await request(app)
+      .post('/api/v1/staff/members')
+      .set('Authorization', `Bearer ${token('SUPER_ADMIN')}`)
+      .send({ fullName: 'Phone Invalid Admin', email: 'invalid.phone@example.com', phone: '9876543210' });
+    expect(resInvalid.status).toBe(400);
   });
 
   it('updates staff role, regions, price visibility, and rejects invalid names', async () => {

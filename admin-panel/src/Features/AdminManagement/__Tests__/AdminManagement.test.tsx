@@ -235,7 +235,7 @@ describe('Admin Management Suite', () => {
     })
   })
 
-  it('create succeeds without phone number and omits phone from payload', async () => {
+  it('create requires a phone number and shows inline validation error when empty', async () => {
     const user = userEvent.setup()
     useAuthStore.getState().setSession({
       accessToken: 'super_token',
@@ -243,30 +243,11 @@ describe('Admin Management Suite', () => {
       admin: { id: 'adm_super', email: 'superadmin@hired.com', name: 'Super Admin', isSuperAdmin: true },
     })
 
-    let capturedRequestBody: Record<string, unknown> | null = null
-
+    let requestSent = false
     server.use(
-      http.post(ADMIN_ENDPOINTS.ADMINS, async ({ request }) => {
-        capturedRequestBody = (await request.clone().json()) as Record<string, unknown>
-        const newAdmin = {
-          id: 'adm_new_no_phone',
-          email: capturedRequestBody.email,
-          fullName: capturedRequestBody.fullName,
-          phone: capturedRequestBody.phone,
-          isSuperAdmin: false,
-          isActive: true,
-          createdAt: new Date().toISOString(),
-        }
-        return HttpResponse.json(
-          {
-            status: 'success',
-            data: {
-              admin: newAdmin,
-              emailDispatched: true,
-            },
-          },
-          { status: 201 }
-        )
+      http.post(ADMIN_ENDPOINTS.ADMINS, () => {
+        requestSent = true
+        return HttpResponse.json({ status: 'success', data: {} }, { status: 201 })
       })
     )
 
@@ -282,22 +263,13 @@ describe('Admin Management Suite', () => {
 
     await user.type(screen.getByLabelText(/full name/i), 'Casey Morgan')
     await user.type(screen.getByLabelText(/email address/i), 'casey@hired.com')
-    // Phone number field is deliberately left empty
 
     await user.click(screen.getByRole('button', { name: /send invitation/i }))
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/invitation sent to casey@hired\.com/i)
-      ).toBeInTheDocument()
+      expect(screen.getByText('Phone number is required')).toBeInTheDocument()
     })
-
-    expect(capturedRequestBody).toBeDefined()
-    expect(capturedRequestBody).toEqual({
-      fullName: 'Casey Morgan',
-      email: 'casey@hired.com',
-    })
-    expect(capturedRequestBody).not.toHaveProperty('phone')
+    expect(requestSent).toBe(false)
   })
 
   it('technical Zod error is converted to a human-friendly inline message on the phone field', async () => {
@@ -338,6 +310,7 @@ describe('Admin Management Suite', () => {
     await user.click(screen.getByRole('button', { name: /(add staff|create admin)/i }))
     await user.type(screen.getByLabelText(/full name/i), 'Dev User')
     await user.type(screen.getByLabelText(/email address/i), 'dev@hired.com')
+    await user.type(screen.getByLabelText(/phone number/i), '1234567')
     await user.click(screen.getByRole('button', { name: /send invitation/i }))
 
     await waitFor(() => {
@@ -368,6 +341,7 @@ describe('Admin Management Suite', () => {
 
     await user.type(screen.getByLabelText(/full name/i), 'Duplicate User')
     await user.type(screen.getByLabelText(/email address/i), 'admin@hired.com')
+    await user.type(screen.getByLabelText(/phone number/i), '9876543210')
     await user.click(screen.getByRole('button', { name: /send invitation/i }))
 
     await waitFor(() => {

@@ -8,8 +8,9 @@ import {
   Navigation,
   AlertTriangle,
   IndianRupee,
+  CreditCard,
 } from 'lucide-react';
-import { useTripFareEstimate } from '../../hooks/useRateCard';
+import { useTripFareEstimate, useCompanyCreditStatus } from '../../hooks/useRateCard';
 import {
   TRIP_CATEGORY_META,
   sanitizeChecklistItems,
@@ -82,6 +83,14 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
     hasLocations ? pickupCoords : undefined,
     hasLocations ? destinationCoords : undefined
   );
+  const { data: creditStatus } = useCompanyCreditStatus();
+  const hasConfiguredCreditLimit = Boolean(creditStatus && creditStatus.creditLimit > 0);
+  const isAlreadyCreditExceeded = Boolean(
+    hasConfiguredCreditLimit &&
+      creditStatus &&
+      (creditStatus.isCreditExceeded || creditStatus.availableCredit <= 0)
+  );
+  const wouldExceedOnRoute = Boolean(fareEstimate?.creditCheck?.wouldExceedCredit);
 
   const fallbackTransit = React.useMemo(() => {
     return calculateDistanceAndEta(pickupCoords, destinationCoords);
@@ -316,19 +325,51 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
               </div>
             </div>
           )}
+          {hasConfiguredCreditLimit && creditStatus && (
+            <div className="summary-detail-row items-start">
+              <span className="summary-detail-label flex items-center gap-1">
+                <CreditCard size={12} className="text-[#6F2794]" />
+                <span>Available Credit</span>
+              </span>
+              <div className="text-right">
+                <div
+                  className={`text-xs font-bold ${
+                    isAlreadyCreditExceeded || wouldExceedOnRoute
+                      ? 'text-amber-700'
+                      : 'text-emerald-700'
+                  }`}
+                >
+                  ₹{Math.max(creditStatus.availableCredit, 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                </div>
+                <div className="text-[10px] text-slate-400">
+                  of ₹{creditStatus.creditLimit.toLocaleString('en-IN', { maximumFractionDigits: 2 })} limit
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Non-blocking Credit Hold Warning */}
-        {fareEstimate?.creditCheck?.wouldExceedCredit && (
+        {(wouldExceedOnRoute || isAlreadyCreditExceeded) && (
           <div
             role="alert"
             className="mb-3 flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900"
           >
             <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
             <span>
-              This order exceeds your remaining available credit (₹
-              {Math.max(fareEstimate.creditCheck.availableCredit, 0).toLocaleString('en-IN')}). It will be
-              held for <strong>Operations Admin approval</strong> upon submission.
+              {wouldExceedOnRoute && fareEstimate?.creditCheck ? (
+                <>
+                  This order exceeds your remaining available credit (₹
+                  {Math.max(fareEstimate.creditCheck.availableCredit, 0).toLocaleString('en-IN')}). It will be
+                  held for <strong>Operations Admin approval</strong> upon submission.
+                </>
+              ) : (
+                <>
+                  Your revolving credit limit is currently reached (₹
+                  {Math.max(creditStatus?.availableCredit ?? 0, 0).toLocaleString('en-IN')} available). New
+                  orders will be held for <strong>Operations Admin approval</strong> upon submission.
+                </>
+              )}
             </span>
           </div>
         )}

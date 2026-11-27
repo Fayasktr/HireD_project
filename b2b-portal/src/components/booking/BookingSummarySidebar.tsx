@@ -22,7 +22,7 @@ import type {
 } from './bookingTypes';
 import { VEHICLE_CATEGORIES } from './bookingTypes';
 import type { CompanyVehicle } from '@/components/dashboard/fleetTypes';
-import { calculateDistanceAndEta } from '@/utils/distanceUtils';
+import { calculateDistanceAndEta, formatEtaMinutes } from '@/utils/distanceUtils';
 
 export interface BookingSummarySidebarProps {
   categoryConfig?: TripCategoryConfig;
@@ -76,15 +76,28 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
     ? sanitizeChecklistItems(categoryConfig.customChecklistItems).length
     : 0;
 
-  // Dynamic Distance & ETA based on coordinates
-  const { distanceKm, formattedEta } = React.useMemo(() => {
+  // Fetch server-side road distance, ETA & fare estimate; fall back to Haversine while loading/offline
+  const hasLocations = Boolean(pickupLocation && destinationLocation);
+  const { data: fareEstimate, isLoading: isEstimatingFare } = useTripFareEstimate(
+    hasLocations ? pickupCoords : undefined,
+    hasLocations ? destinationCoords : undefined
+  );
+
+  const fallbackTransit = React.useMemo(() => {
     return calculateDistanceAndEta(pickupCoords, destinationCoords);
   }, [pickupCoords, destinationCoords]);
 
+  const distanceKm =
+    typeof fareEstimate?.distanceKm === 'number' && fareEstimate.distanceKm > 0
+      ? fareEstimate.distanceKm
+      : fallbackTransit.distanceKm;
+
   const hasRoute = Boolean(pickupLocation && destinationLocation && distanceKm > 0);
-  const { data: fareEstimate, isLoading: isEstimatingFare } = useTripFareEstimate(
-    hasRoute ? distanceKm : undefined
-  );
+
+  const formattedEta =
+    typeof fareEstimate?.etaMinutes === 'number' && fareEstimate.etaMinutes > 0
+      ? formatEtaMinutes(fareEstimate.etaMinutes)
+      : fallbackTransit.formattedEta;
 
   return (
     <aside className="booking-summary-column" aria-label="Booking Summary">

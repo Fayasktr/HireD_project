@@ -20,18 +20,48 @@ export function useCompanyRateCard(enabled = true) {
   });
 }
 
-export function useTripFareEstimate(distanceKm?: number) {
+function roundCoord(value: number): number {
+  return Math.round(value * 10000) / 10000;
+}
+
+export function useTripFareEstimate(
+  pickupCoords?: { lat?: number | null; lng?: number | null } | null,
+  destinationCoords?: { lat?: number | null; lng?: number | null } | null
+) {
   const accessToken = useAuthStore((state) => state.accessToken);
-  // Round to 1 decimal place to prevent query cache churn on tiny map jitter
-  const roundedKm =
-    typeof distanceKm === 'number' && Number.isFinite(distanceKm) && distanceKm > 0
-      ? Math.round(distanceKm * 10) / 10
-      : 0;
+  const hasValidCoords =
+    typeof pickupCoords?.lat === 'number' &&
+    Number.isFinite(pickupCoords.lat) &&
+    typeof pickupCoords?.lng === 'number' &&
+    Number.isFinite(pickupCoords.lng) &&
+    typeof destinationCoords?.lat === 'number' &&
+    Number.isFinite(destinationCoords.lat) &&
+    typeof destinationCoords?.lng === 'number' &&
+    Number.isFinite(destinationCoords.lng);
+
+  // Round to 4 decimal places (~11m) to prevent query cache churn on tiny map jitter
+  const roundedRoute = hasValidCoords
+    ? {
+        pickupLat: roundCoord(pickupCoords!.lat!),
+        pickupLng: roundCoord(pickupCoords!.lng!),
+        dropLat: roundCoord(destinationCoords!.lat!),
+        dropLng: roundCoord(destinationCoords!.lng!),
+      }
+    : null;
+
+  const isDistinctRoute = Boolean(
+    roundedRoute &&
+      (roundedRoute.pickupLat !== roundedRoute.dropLat ||
+        roundedRoute.pickupLng !== roundedRoute.dropLng)
+  );
 
   return useQuery<FareEstimateResponse | null>({
-    queryKey: QUERY_KEYS.rateCard.estimate(roundedKm, accessToken),
-    queryFn: ({ signal }) => rateCardService.estimateTripFare(roundedKm, signal),
-    enabled: Boolean(accessToken && roundedKm > 0),
+    queryKey: QUERY_KEYS.rateCard.estimate(
+      roundedRoute ?? { pickupLat: 0, pickupLng: 0, dropLat: 0, dropLng: 0 },
+      accessToken
+    ),
+    queryFn: ({ signal }) => rateCardService.estimateTripFare(roundedRoute!, signal),
+    enabled: Boolean(accessToken && isDistinctRoute),
     staleTime: 2 * 60 * 1000,
     retry: false,
     refetchOnWindowFocus: false,

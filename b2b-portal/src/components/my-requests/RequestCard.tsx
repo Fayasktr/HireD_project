@@ -79,9 +79,15 @@ export const RequestCard: React.FC<RequestCardProps> = ({
     assignedDriver,
     rejectionNotice,
     tripAmount,
+    estimatedAmount,
     totalExpenses,
     totalAmount,
   } = request;
+
+  const isAcceptedOrActive =
+    status === 'ACCEPTED' || status === 'DRIVER_ASSIGNED' || status === 'ONGOING';
+  const completedAmount = totalAmount ?? tripAmount ?? estimatedAmount;
+  const preAcceptAmount = estimatedAmount ?? tripAmount;
 
   const showDetailsAction = canShowDetails(status, request.rawApiData?.status);
   const showEditAction = canEditRequest(request);
@@ -116,21 +122,6 @@ export const RequestCard: React.FC<RequestCardProps> = ({
           )}
 
           <div className="card-status-badge-wrap">
-            {/* Top scanning amount pill */}
-            {status === 'COMPLETED' && (totalAmount !== undefined || tripAmount !== undefined) ? (
-              <span className="card-amount-pill completed" title="Total Trip Amount">
-                Total: {formatINR(totalAmount ?? tripAmount)}
-              </span>
-            ) : tripAmount !== undefined && (status === 'ACCEPTED' || status === 'DRIVER_ASSIGNED' || status === 'ONGOING') ? (
-              <span className="card-amount-pill" title="Accepted Amount">
-                {formatINR(tripAmount)}
-              </span>
-            ) : tripAmount !== undefined ? (
-              <span className="card-amount-pill" title="Estimated Fare">
-                {formatINR(tripAmount)}
-              </span>
-            ) : null}
-
             <span className={`status-badge-pill ${statusColor}`}>
               <span
                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT_CLASS[statusColor] || 'bg-slate-400'}`}
@@ -200,23 +191,23 @@ export const RequestCard: React.FC<RequestCardProps> = ({
         {/* Right Allocation & Actions Column */}
         <div className="card-side-col">
           {/* 1. Fare / Amount Breakdown Box */}
-          {status === 'COMPLETED' ? (
+          {status === 'COMPLETED' && completedAmount !== undefined ? (
             <div className="card-fare-badge completed">
               <div className="card-fare-header">
                 <span className="card-fare-label">Total Trip Amount</span>
                 <span className="card-fare-amount font-mono">
-                  {formatINR(totalAmount ?? tripAmount)}
+                  {formatINR(completedAmount)}
                 </span>
               </div>
               {totalExpenses !== undefined && totalExpenses > 0 && (
                 <div className="card-fare-breakdown font-mono">
-                  <span>Fare: {formatINR(tripAmount)}</span>
+                  <span>Fare: {formatINR(tripAmount ?? estimatedAmount)}</span>
                   <span className="card-fare-plus">+</span>
                   <span className="card-fare-exp">Expenses: {formatINR(totalExpenses)}</span>
                 </div>
               )}
             </div>
-          ) : (status === 'ACCEPTED' || status === 'DRIVER_ASSIGNED' || status === 'ONGOING') && tripAmount !== undefined ? (
+          ) : isAcceptedOrActive && tripAmount !== undefined ? (
             <div className={`card-fare-badge ${status === 'DRIVER_ASSIGNED' ? 'purple' : 'blue'}`}>
               <div className="card-fare-header">
                 <span className="card-fare-label">Accepted Amount</span>
@@ -225,11 +216,14 @@ export const RequestCard: React.FC<RequestCardProps> = ({
                 </span>
               </div>
             </div>
-          ) : tripAmount !== undefined ? (
+          ) : (isAcceptedOrActive ? estimatedAmount : preAcceptAmount) !== undefined &&
+            status !== 'COMPLETED' ? (
             <div className="card-fare-badge default">
               <div className="card-fare-header">
                 <span className="card-fare-label">Estimated Fare</span>
-                <span className="card-fare-amount font-mono">{formatINR(tripAmount)}</span>
+                <span className="card-fare-amount font-mono">
+                  {formatINR(isAcceptedOrActive ? estimatedAmount : preAcceptAmount)}
+                </span>
               </div>
             </div>
           ) : null}

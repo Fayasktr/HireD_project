@@ -104,6 +104,7 @@ export interface TransportationRequestItem {
   categoryMeta?: TripCategoryConfig;
   rawApiData?: any;
   tripAmount?: number;
+  estimatedAmount?: number;
   totalExpenses?: number;
   totalAmount?: number;
   expenses?: Array<{

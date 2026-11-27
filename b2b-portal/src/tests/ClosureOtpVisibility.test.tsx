@@ -245,6 +245,56 @@ describe('Closure OTP Visibility across B2B Portal', () => {
     renderWithQuery(<RequestCard request={mapped} onSelect={vi.fn()} />);
 
     expect(screen.getByText('Delivery')).toBeInTheDocument();
-    expect(screen.getAllByText('₹52,000').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/₹52,000/).length).toBeGreaterThan(0);
+  });
+
+  it('shows Est. fare before acceptance, Accepted Amount after acceptance, and hides pill when both are null', () => {
+    const baseApi = {
+      id: 'req-stage-1',
+      code: 'ORD-STAGE-1',
+      source: 'B2B_PORTAL',
+      companyId: 'comp-1',
+      tripType: 'DELIVERY',
+      category: 'DELIVERY',
+      pickupAddress: 'Kochi Yard',
+      pickupLatitude: 9.93,
+      pickupLongitude: 76.26,
+      dropAddress: 'Ernakulam Hub',
+      dropLatitude: 9.98,
+      dropLongitude: 76.29,
+      vehicleType: 'Mini',
+      createdAt: '2026-11-26T10:00:00.000Z',
+      updatedAt: '2026-11-26T10:00:00.000Z',
+    };
+
+    const preAccept = mapApiToRequestItem({
+      ...baseApi,
+      status: 'RECEIVED',
+      estimatedAmount: '575',
+      tripAmount: null,
+    });
+    const { rerender } = renderWithQuery(<RequestCard request={preAccept} onSelect={vi.fn()} />);
+    expect(screen.getByText('Estimated Fare')).toBeInTheDocument();
+    expect(screen.getByText('₹575')).toBeInTheDocument();
+
+    const accepted = mapApiToRequestItem({
+      ...baseApi,
+      status: 'ACCEPTED',
+      estimatedAmount: '575',
+      tripAmount: '650',
+    });
+    rerender(<RequestCard request={accepted} onSelect={vi.fn()} />);
+    expect(screen.getByText('Accepted Amount')).toBeInTheDocument();
+    expect(screen.getByText('₹650')).toBeInTheDocument();
+
+    const noAmountCompleted = mapApiToRequestItem({
+      ...baseApi,
+      status: 'COMPLETED',
+      estimatedAmount: null,
+      tripAmount: null,
+    });
+    rerender(<RequestCard request={noAmountCompleted} onSelect={vi.fn()} />);
+    expect(screen.queryByText('Total Trip Amount')).not.toBeInTheDocument();
+    expect(screen.queryByText('—')).not.toBeInTheDocument();
   });
 });

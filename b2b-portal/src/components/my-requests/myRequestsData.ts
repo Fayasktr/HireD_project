@@ -1045,18 +1045,18 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
       }
       : undefined;
 
-  // Resolve financial amounts and incidental expenses (supports both tripAmount and backend's tripAmout)
-  const rawTripAmount = item.tripAmount ?? item.tripAmout;
-  const parsedTripAmount =
-    typeof rawTripAmount === 'number'
-      ? rawTripAmount
-      : typeof rawTripAmount === 'string' && rawTripAmount.trim() !== ''
-        ? Number(rawTripAmount)
-        : undefined;
-  const tripAmount =
-    parsedTripAmount !== undefined && !Number.isNaN(parsedTripAmount)
-      ? parsedTripAmount
-      : undefined;
+  // Resolve financial amounts and incidental expenses (supports tripAmount, backend tripAmout, and estimatedAmount)
+  const parseOptionalAmount = (raw: unknown): number | undefined => {
+    const parsed =
+      typeof raw === 'number'
+        ? raw
+        : typeof raw === 'string' && raw.trim() !== ''
+          ? Number(raw)
+          : undefined;
+    return parsed !== undefined && !Number.isNaN(parsed) ? parsed : undefined;
+  };
+  const tripAmount = parseOptionalAmount(item.tripAmount ?? item.tripAmout);
+  const estimatedAmount = parseOptionalAmount(item.estimatedAmount);
 
   const rawExpenses = Array.isArray(item.expenses) ? item.expenses : [];
   const totalExpenses = rawExpenses.reduce((sum: number, exp: any) => {
@@ -1147,6 +1147,7 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     }),
     rawApiData: item,
     tripAmount,
+    estimatedAmount,
     totalExpenses,
     totalAmount,
     expenses: rawExpenses,

@@ -12,8 +12,8 @@ import 'package:driver_app/features/onboardings/domain/usecases/resolve_profile_
 import 'package:driver_app/features/onboardings/domain/usecases/upload_profile_picture_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/profile_picture_controller.dart';
+import 'package:driver_app/features/onboardings/presentation/pages/address_details_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/profile_picture_screen.dart';
-import 'package:driver_app/features/onboardings/presentation/pages/vehicle_details_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -190,7 +190,7 @@ void main() {
     expect(_cta(tester).onPressed, isNull);
   });
 
-  testWidgets('successful upload navigates to vehicle details', (tester) async {
+  testWidgets('successful upload navigates to address details', (tester) async {
     final controller = _controllerWith();
     addTearDown(controller.dispose);
 
@@ -199,7 +199,7 @@ void main() {
     await tester.tap(find.byType(FilledButton).last);
     await tester.pumpAndSettle();
 
-    expect(find.byType(VehicleDetailsScreen), findsOneWidget);
+    expect(find.byType(AddressDetailsScreen), findsOneWidget);
     expect(find.byType(ProfilePictureScreen), findsNothing);
   });
 
@@ -217,6 +217,6 @@ void main() {
 
     expect(find.byType(ProfilePictureScreen), findsOneWidget);
     expect(find.text('Upload failed'), findsOneWidget);
-    expect(find.byType(VehicleDetailsScreen), findsNothing);
+    expect(find.byType(AddressDetailsScreen), findsNothing);
   });
 }

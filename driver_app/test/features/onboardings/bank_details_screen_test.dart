@@ -1,4 +1,5 @@
 import 'package:driver_app/config/theme/app_theme.dart';
+import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/onboardings/domain/entities/image_pick_source.dart';
@@ -174,7 +175,12 @@ void main() {
     expect(find.text(OnboardingStrings.bankPassbookTips.first), findsOneWidget);
     expect(find.text('DPDP Compliant'), findsOneWidget);
     expect(
-      find.text(OnboardingStrings.stepLabel(9, 9)),
+      find.text(
+        OnboardingStrings.stepLabel(
+          AppDimensions.onboardingTotalSteps,
+          AppDimensions.onboardingTotalSteps,
+        ),
+      ),
       findsOneWidget,
     );
     expect(_cta(tester).onPressed, isNull);

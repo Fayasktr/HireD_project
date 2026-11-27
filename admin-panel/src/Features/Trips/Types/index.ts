@@ -1,3 +1,5 @@
+import type { B2CTripType, B2CTripDetail } from './B2CTypes'
+
 export type TripStatus =
   | 'ALL'
   | 'UNASSIGNED'
@@ -62,6 +64,18 @@ export interface Trip {
   assignedAt?: string | null
   startedAt?: string | null
   closedAt?: string | null
+  entityType?: 'B2B' | 'B2C'
+  b2cType?: B2CTripType | null
+  b2cDetail?: B2CTripDetail | null
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS'
+  otpRequired?: boolean
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }>
+  isBackdated?: boolean
+  manualEvidence?: boolean
+  reviewStatus?: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'
+  justification?: string | null
+  startOdometerReading?: number | null
+  endOdometerReading?: number | null
   createdAt: string
   updatedAt: string
 }
@@ -86,6 +100,9 @@ export interface CreateTripInput {
   driverSplitPercent: number
   driverId?: string | null
   outsourcedAmount?: number
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS'
+  otpRequired?: boolean
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }>
 }
 
 export interface TripsSummary {
@@ -95,4 +112,6 @@ export interface TripsSummary {
   completedTodayCount: number
 }
 
+export * from './B2CTypes'
+export * from './TripOperationTypes'
 export * from './OdometerTypes'

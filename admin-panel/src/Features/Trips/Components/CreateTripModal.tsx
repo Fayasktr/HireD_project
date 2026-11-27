@@ -12,7 +12,7 @@ import { filterEligibleDrivers, normalizeVehicleCategory } from '../Utils/Driver
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
 import { MapPin, User, Car } from 'lucide-react'
-import type { VehicleRequirementType } from '../Types'
+import type { VehicleRequirementType, TripCategory } from '../Types'
 
 interface CreateTripModalProps {
   isOpen: boolean
@@ -66,6 +66,8 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const [driverSplitPercent, setDriverSplitPercent] = useState<number | ''>('')
   const [selectedDriverId, setSelectedDriverId] = useState<string>('')
   const [outsourcedAmount, setOutsourcedAmount] = useState<number | ''>('')
+  const [category, setCategory] = useState<TripCategory>('DELIVERY')
+  const [otpRequired, setOtpRequired] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
@@ -197,6 +199,8 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         driverSplitPercent: Number(driverSplitPercent),
         driverId: selectedDriverId || undefined,
         outsourcedAmount: outsourcedAmount !== '' ? Number(outsourcedAmount) : undefined,
+        category,
+        otpRequired,
       })
 
       toast.success('Trip created and dispatched successfully')
@@ -317,6 +321,49 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
             <h3 className="text-xs font-bold uppercase tracking-wider text-text">
               3. Vehicle Details, Schedule & Commercials
             </h3>
+          </div>
+
+          {/* B2B Trip Category (FR-801 to FR-804) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            <div>
+              <Select
+                id="trip-category"
+                label="B2B Trip Category"
+                value={category}
+                onChange={(val) => {
+                  const cat = val as TripCategory
+                  setCategory(cat)
+                  if (cat !== 'OTHER_WORKS') setOtpRequired(true)
+                }}
+                options={[
+                  { value: 'DELIVERY', label: 'Delivery (Yard to Destination)' },
+                  { value: 'RETURN', label: 'Return (Collection to Yard)' },
+                  { value: 'VEHICLE_CHANGE', label: 'Vehicle Change (Exchange Handover)' },
+                  { value: 'OTHER_WORKS', label: 'Other Works (Custom Maintenance/Service)' },
+                ]}
+              />
+            </div>
+
+            {category === 'OTHER_WORKS' ? (
+              <div className="flex items-center gap-2 pt-5">
+                <input
+                  id="otp-required-toggle"
+                  type="checkbox"
+                  checked={otpRequired}
+                  onChange={(e) => setOtpRequired(e.target.checked)}
+                  className="rounded border-gray-300 text-primary focus:ring-primary h-4 w-4"
+                />
+                <label htmlFor="otp-required-toggle" className="text-xs text-text cursor-pointer select-none">
+                  <strong>OTP Closure Required:</strong> Require consignee drop OTP (FR-804)
+                </label>
+              </div>
+            ) : (
+              <div className="text-[11px] text-text-muted pt-5">
+                {category === 'RETURN' && 'ETA applies to collection point. Yard arrival records drop.'}
+                {category === 'VEHICLE_CHANGE' && 'Handover checklist and key exchange required.'}
+                {category === 'DELIVERY' && 'Standard yard-to-destination freight trip.'}
+              </div>
+            )}
           </div>
 
           {/* Vehicle Details: Type Dropdown, Name, Number, Transmission */}

@@ -4,6 +4,7 @@ import {
   Pencil,
   ShieldAlert,
   CheckCircle2,
+  IndianRupee,
 } from 'lucide-react'
 import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
@@ -12,6 +13,7 @@ interface B2BTableProps {
   isLoading: boolean
   onSelectCompany: (company: Company) => void
   onEditCompany: (company: Company) => void
+  onConfigurePriceChart?: (company: Company) => void
   onToggleStatus: (company: Company, targetStatus: CompanyStatus) => void
 }
 
@@ -32,6 +34,7 @@ export const B2BTable: React.FC<B2BTableProps> = ({
   isLoading,
   onSelectCompany,
   onEditCompany,
+  onConfigurePriceChart,
   onToggleStatus,
 }) => {
   if (isLoading && companies.length === 0) {
@@ -145,11 +148,21 @@ export const B2BTable: React.FC<B2BTableProps> = ({
               <button
                 type="button"
                 aria-label="Edit Profile"
-                title="Edit Profile Details"
+                title="Edit Operational Details"
                 onClick={() => onEditCompany(company)}
                 className="p-2 text-text-muted hover:text-text rounded-xl hover:bg-gray-100 transition-colors cursor-pointer"
               >
                 <Pencil className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                aria-label={`Rate Chart - ${company.name}`}
+                title={`Rate Chart - ${company.name}`}
+                onClick={() => onConfigurePriceChart?.(company)}
+                className="p-2 text-text-muted hover:text-[#6F2794] rounded-xl hover:bg-purple-50 transition-colors cursor-pointer"
+              >
+                <IndianRupee className="w-4 h-4" />
               </button>
 
               <button

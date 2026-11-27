@@ -1,7 +1,18 @@
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { TRIP_ENDPOINTS } from './Endpoints'
-import type { Trip, CreateTripInput, TripsSummary, TripStatus, VehicleRequirementType } from '../Types'
+import type {
+  Trip,
+  CreateTripInput,
+  TripsSummary,
+  TripStatus,
+  VehicleRequirementType,
+  TripCategory,
+  EditPreStartTripInput,
+  CreateBackdatedTripInput,
+  BackdatedReviewItem,
+  PendingBackdatedReviewsResponse,
+} from '../Types'
 
 export function normalizeTrip(raw: unknown): Trip {
   if (!raw || typeof raw !== 'object') {
@@ -18,6 +29,7 @@ export function normalizeTrip(raw: unknown): Trip {
   const vehicle = (r.vehicle || {}) as Record<string, unknown>
   const route = (r.route || {}) as Record<string, unknown>
   const timing = (r.timing || {}) as Record<string, unknown>
+  const b2cDetail = (r.b2cDetail || null) as Record<string, unknown> | null
   const pickupCoords = (route.pickupCoordinates || {}) as Record<string, unknown>
   const destCoords = (route.destinationCoordinates || {}) as Record<string, unknown>
 
@@ -32,13 +44,35 @@ export function normalizeTrip(raw: unknown): Trip {
   const rawStatus = String(r.status || 'UNASSIGNED')
   const status: Trip['status'] = statusMap[rawStatus] || (driver.id ? 'ASSIGNED' : 'UNASSIGNED')
 
+  const entityType: Trip['entityType'] = (r.entityType as 'B2B' | 'B2C') || (b2cDetail ? 'B2C' : 'B2B')
+  const b2cType: Trip['b2cType'] = (r.b2cType as 'ONE_WAY' | 'ROUND_TRIP') || null
+
+  const resolvedClientName = String(
+    company.name ||
+    r.clientName ||
+    (b2cDetail?.customerName ? `${b2cDetail.customerName} (Retail)` : '') ||
+    ''
+  )
+  const resolvedContactName = String(
+    company.contactPerson ||
+    r.contactPersonName ||
+    b2cDetail?.customerName ||
+    ''
+  )
+  const resolvedContactPhone = String(
+    company.contactPhone ||
+    r.contactPersonPhone ||
+    b2cDetail?.customerPhone ||
+    ''
+  )
+
   return {
     id: String(r.id ?? ''),
     tripCode: String(r.code || r.tripCode || ''),
     orderCode: (r.orderCode as string) || undefined,
-    clientName: String(company.name || r.clientName || ''),
-    contactPersonName: String(company.contactPerson || r.contactPersonName || ''),
-    contactPersonPhone: String(company.contactPhone || r.contactPersonPhone || ''),
+    clientName: resolvedClientName,
+    contactPersonName: resolvedContactName,
+    contactPersonPhone: resolvedContactPhone,
     billingReference: (r.billingReference as string | null) ?? null,
     pickupAddress: String(route.pickupAddress || r.pickupAddress || ''),
     pickupLatitude: Number(pickupCoords.latitude ?? r.pickupLatitude ?? 0),
@@ -69,6 +103,20 @@ export function normalizeTrip(raw: unknown): Trip {
     assignedAt: (r.assignedAt as string) || (timing.scheduledAt as string) || null,
     startedAt: (timing.startedAt as string) || (r.startedAt as string) || null,
     closedAt: (r.closedAt as string) || null,
+    entityType,
+    b2cType,
+    b2cDetail: b2cDetail as Trip['b2cDetail'],
+    category: (r.category as TripCategory) || (entityType === 'B2C' ? undefined : 'DELIVERY'),
+    otpRequired: r.otpRequired !== undefined ? Boolean(r.otpRequired) : true,
+    customChecklistConfig: Array.isArray(r.customChecklistConfig)
+      ? (r.customChecklistConfig as Trip['customChecklistConfig'])
+      : undefined,
+    isBackdated: Boolean(r.isBackdated),
+    manualEvidence: Boolean(r.manualEvidence),
+    reviewStatus: (r.reviewStatus as Trip['reviewStatus']) || (r.isBackdated ? 'PENDING_REVIEW' : undefined),
+    justification: (r.justification as string | null) || null,
+    startOdometerReading: r.startOdometerReading != null ? Number(r.startOdometerReading) : null,
+    endOdometerReading: r.endOdometerReading != null ? Number(r.endOdometerReading) : null,
     createdAt: (r.createdAt as string) || new Date().toISOString(),
     updatedAt: (r.updatedAt as string) || new Date().toISOString(),
   }
@@ -86,6 +134,14 @@ export const tripsApi = {
     regionId?: string
     region?: string
     regions?: string
+    entityType?: 'ALL' | 'B2B' | 'B2C'
+    category?: TripCategory | 'ALL'
+    b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | 'ALL'
+    date?: string
+    fromDate?: string
+    toDate?: string
+    includeCompleted?: boolean
+    isBackdated?: boolean
   }): Promise<{ data: Trip[]; total: number; page: number; limit: number }> {
     const key = JSON.stringify(params || {})
     const existing = inFlightTripRequests.get(key)
@@ -97,11 +153,11 @@ export const tripsApi = {
       try {
         const queryParams: Record<string, unknown> = {
           limit: params?.limit ?? 25,
+          ...params,
         }
-        if (params?.page) queryParams.page = params.page
-        if (params?.search) queryParams.search = params.search
-        if (params?.status) queryParams.status = params.status
-        if (params?.regionId) queryParams.regionId = params.regionId
+        if (params?.entityType === 'ALL') delete queryParams.entityType
+        if (params?.category === 'ALL') delete queryParams.category
+        if (params?.b2cType === 'ALL') delete queryParams.b2cType
 
         const res = await httpClient.get(TRIP_ENDPOINTS.TRIPS, { params: queryParams })
         const raw = res.data?.data || res.data
@@ -311,6 +367,87 @@ export const tripsApi = {
       assignedAt: driver ? now : null,
       createdAt: now,
       updatedAt: now,
+    }
+  },
+
+  async editPreStartTrip(id: string, payload: EditPreStartTripInput): Promise<Trip> {
+    try {
+      const res = await httpClient.patch(TRIP_ENDPOINTS.EDIT_PRESTART(id), payload)
+      const data = res.data?.data || res.data
+      return normalizeTrip(data?.trip || data)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async createBackdatedTrip(payload: CreateBackdatedTripInput): Promise<BackdatedReviewItem> {
+    try {
+      const res = await httpClient.post(TRIP_ENDPOINTS.OFFLINE_TRIP, payload)
+      return (res.data?.data || res.data) as BackdatedReviewItem
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async getPendingBackdatedReviews(params?: { page?: number; limit?: number }): Promise<PendingBackdatedReviewsResponse> {
+    try {
+      const res = await httpClient.get(TRIP_ENDPOINTS.PENDING_REVIEWS, { params })
+      const raw = res.data?.data || res.data
+      const rawItems = Array.isArray(raw?.items) ? raw.items : Array.isArray(raw) ? raw : []
+      return {
+        items: rawItems.map((it: Record<string, unknown>) => {
+          const driver = (it.driver || {}) as Record<string, unknown>
+          return {
+            id: String(it.id || ''),
+            code: String(it.code || ''),
+            status: String(it.status || ''),
+            isBackdated: Boolean(it.isBackdated),
+            manualEvidence: Boolean(it.manualEvidence),
+            reviewStatus: (it.reviewStatus as 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED') || 'PENDING_REVIEW',
+            creatorAdminId: (it.creatorAdminId as string) || null,
+            backdatedApprovedById: (it.backdatedApprovedById as string) || null,
+            backdatedRejectedById: (it.backdatedRejectedById as string) || null,
+            justification: (it.justification as string) || null,
+            rejectionReason: (it.rejectionReason as string) || null,
+            evidencePhotos: Array.isArray(it.evidencePhotos) ? (it.evidencePhotos as string[]) : [],
+            scheduledAt: String(it.scheduledAt || ''),
+            startOdometerReading: it.startOdometerReading != null ? Number(it.startOdometerReading) : null,
+            endOdometerReading: it.endOdometerReading != null ? Number(it.endOdometerReading) : null,
+            odometerDistanceKm: it.odometerDistanceKm != null ? Number(it.odometerDistanceKm) : null,
+            vehicleNeeded: String(it.vehicleNeeded || ''),
+            driver: {
+              id: String(driver.id || ''),
+              driverCode: String(driver.driverCode || driver.code || ''),
+              fullName: String(driver.fullName || driver.name || ''),
+            },
+            createdAt: String(it.createdAt || new Date().toISOString()),
+          }
+        }),
+        pagination: {
+          total: Number(raw?.pagination?.total ?? raw?.total ?? rawItems.length),
+          page: Number(raw?.pagination?.page ?? params?.page ?? 1),
+          limit: Number(raw?.pagination?.limit ?? params?.limit ?? 20),
+          totalPages: Number(raw?.pagination?.totalPages ?? 1),
+        },
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async approveBackdatedTrip(id: string): Promise<void> {
+    try {
+      await httpClient.post(TRIP_ENDPOINTS.APPROVE_OFFLINE(id))
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async rejectBackdatedTrip(id: string, reason: string): Promise<void> {
+    try {
+      await httpClient.post(TRIP_ENDPOINTS.REJECT_OFFLINE(id), { reason })
+    } catch (err) {
+      throw toApiError(err)
     }
   },
 }

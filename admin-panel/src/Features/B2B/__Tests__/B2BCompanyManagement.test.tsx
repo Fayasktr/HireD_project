@@ -229,7 +229,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(await screen.findByText('BigBasket Retail Corp')).toBeInTheDocument()
   }, 15000)
 
-  it('US-013: requires mandatory audit reason (min 10 chars) when modifying legal name', async () => {
+  it('US-013: prevents editing immutable details (name, address, number, email) and allows configuring notes and price chart', async () => {
     const user = userEvent.setup()
     renderApp('/companies')
 
@@ -242,34 +242,28 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
 
     expect(await screen.findByRole('heading', { name: /Edit Corporate Partner Profile/i })).toBeInTheDocument()
 
-    // Modify Legal Name
-    const nameInput = screen.getByLabelText(/Corporate Legal Name/i)
-    await user.clear(nameInput)
-    await user.type(nameInput, 'Metro Retail Global Pvt Ltd')
+    // Verify company identity details are not present as editable inputs in edit modal
+    expect(screen.queryByLabelText(/Corporate Legal Name/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Billing Address/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/SPOC Work Email/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Phone Number/i)).not.toBeInTheDocument()
 
-    // Warning alert appears
-    expect(
-      await screen.findByText(/Sensitive Commercial Entity Modification/i)
-    ).toBeInTheDocument()
+    // Verify Rate Chart section is present
+    expect(screen.getByText('Client Rate Chart')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Configure Rate Chart/i })).toBeInTheDocument()
 
-    // Audit reason field appears
-    const auditReasonInput = screen.getByLabelText(/Compliance Audit Reason/i)
-    expect(auditReasonInput).toBeInTheDocument()
+    // Operational Notes can be updated
+    const notesInput = screen.getByLabelText(/Operational Notes/i)
+    await user.clear(notesInput)
+    await user.type(notesInput, 'Priority dispatch for peak delivery hours')
 
-    // Try submitting without audit reason
     const saveBtn = screen.getByRole('button', { name: /Save Changes/i })
     await user.click(saveBtn)
 
-    expect(
-      await screen.findByText(/Audit reason is mandatory \(min 10 characters\) when changing Legal Name/i)
-    ).toBeInTheDocument()
-
-    // Provide valid audit reason (min 10 characters)
-    await user.type(auditReasonInput, 'Corporate restructuring approved by Board Resolution #891')
-    await user.click(saveBtn)
-
-    // Modal closes and updated name appears in table
-    expect(await screen.findByText('Metro Retail Global Pvt Ltd')).toBeInTheDocument()
+    // Modal closes
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Edit Corporate Partner Profile/i })).not.toBeInTheDocument()
+    })
   })
 
   it('US-014: suspends corporate account with impact notice and mandatory reason, preserving active trips', async () => {

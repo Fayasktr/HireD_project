@@ -166,6 +166,7 @@ export interface CreateManualOrderInput {
   amount?: number | null
   contactName?: string
   contactPhone?: string
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | string
   notes?: string
 }
 
@@ -194,6 +195,7 @@ export interface UpdateManualOrderInput {
   amount?: number | null
   contactName?: string
   contactPhone?: string
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | string
   notes?: string
 }
 

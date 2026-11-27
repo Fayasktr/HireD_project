@@ -10,6 +10,9 @@
       only shows the separate Notifications toggle (not under Permissions).
     -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- One-shot GPS at trip start/close (geolocator). Not used for continuous tracking. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <application
         android:label="HireD"
         android:name="${applicationName}"

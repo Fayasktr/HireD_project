@@ -14,6 +14,7 @@ import { rateCardService, type ClientRateCard } from '../services/rateCardServic
 import { createTripRequestApi } from '../services/tripRequestService';
 import { tokenStorage } from '../services/tokenStorage';
 import { resolveRouteTitle } from '../config/routeRegistry';
+import { API_ENDPOINTS } from '../constants/apiEndpoints';
 
 function renderWithProviders(ui: React.ReactElement, initialRoute = '/rate-card') {
   const queryClient = new QueryClient({
@@ -124,7 +125,7 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
   });
 
   it('renders live fare estimate, progressive tiers, odometer note, and Credit Hold warning in BookingSummarySidebar', async () => {
-    vi.spyOn(rateCardService, 'estimateTripFare').mockResolvedValue({
+    const estimateSpy = vi.spyOn(rateCardService, 'estimateTripFare').mockResolvedValue({
       chartId: 'chart-2',
       chartName: 'Progressive Tariff',
       companyId: null,
@@ -132,22 +133,23 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
       source: 'GLOBAL_DEFAULT',
       pricingMode: 'PROGRESSIVE',
       currency: 'INR',
-      distanceKm: 25,
+      distanceKm: 78.4,
+      etaMinutes: 95,
       matchedBand: { id: 'b3', minDistanceKm: 20, maxDistanceKm: null, baseFare: 0, ratePerKm: 15 },
       breakdown: {
         baseFare: 300,
         ratePerKm: 15,
-        distanceKm: 25,
-        billableKm: 25,
-        distanceFare: 275,
-        estimatedTotal: 575,
+        distanceKm: 78.4,
+        billableKm: 78.4,
+        distanceFare: 1076,
+        estimatedTotal: 1376,
         tiers: [
           { minDistanceKm: 0, maxDistanceKm: 10, billableKm: 10, baseFare: 300, ratePerKm: 0, tierTotal: 300 },
           { minDistanceKm: 10, maxDistanceKm: 20, billableKm: 10, baseFare: 0, ratePerKm: 20, tierTotal: 200 },
-          { minDistanceKm: 20, maxDistanceKm: null, billableKm: 5, baseFare: 0, ratePerKm: 15, tierTotal: 75 },
+          { minDistanceKm: 20, maxDistanceKm: null, billableKm: 58.4, baseFare: 0, ratePerKm: 15, tierTotal: 876 },
         ],
       },
-      estimatedFare: 575,
+      estimatedFare: 1376,
       creditCheck: {
         creditLimit: 50000,
         usedCredit: 45000,
@@ -170,12 +172,39 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('₹575')).toBeInTheDocument();
+      expect(screen.getByText('₹1,376')).toBeInTheDocument();
     });
+    expect(estimateSpy).toHaveBeenCalledWith(
+      {
+        pickupLat: 9.9312,
+        pickupLng: 76.2673,
+        dropLat: 10.5276,
+        dropLng: 76.2144,
+      },
+      expect.any(AbortSignal)
+    );
+    expect(screen.getByText('~78.4 km')).toBeInTheDocument();
+    expect(screen.getByText('Est. 1 hr 35 mins')).toBeInTheDocument();
     expect(screen.getByText(/3 progressive tiers/i)).toBeInTheDocument();
     expect(screen.getByText(/final bill uses verified odometer km/i)).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/Operations Admin approval/i);
     expect(screen.getByRole('button', { name: /Submit Driver Request/i })).not.toBeDisabled();
+  });
+
+  it('builds coordinate-based and legacy distanceKm /estimate URLs', () => {
+    const coordUrl = API_ENDPOINTS.RATE_CARD.ESTIMATE({
+      pickupLat: 9.9312,
+      pickupLng: 76.2673,
+      dropLat: 10.5276,
+      dropLng: 76.2144,
+    });
+    expect(coordUrl).toContain('pickupLat=9.9312');
+    expect(coordUrl).toContain('pickupLng=76.2673');
+    expect(coordUrl).toContain('dropLat=10.5276');
+    expect(coordUrl).toContain('dropLng=76.2144');
+
+    const legacyUrl = API_ENDPOINTS.RATE_CARD.ESTIMATE(14.8);
+    expect(legacyUrl).toContain('distanceKm=14.8');
   });
 
   it('keeps booking non-blocking when /estimate returns null (404/400)', async () => {

@@ -208,12 +208,12 @@ export const BookDriverPage: React.FC = () => {
   const [tripNotes, setTripNotes] = useState('');
 
   // Share cached fare estimate with BookingSummarySidebar for payload inclusion
-  const { distanceKm: routeDistanceKm } = calculateDistanceAndEta(pickupCoords, destinationCoords);
   const hasRouteForEstimate = Boolean(
-    pickupLocation.trim() && destinationLocation.trim() && routeDistanceKm > 0
+    pickupLocation.trim() && destinationLocation.trim() && pickupCoords && destinationCoords
   );
   const { data: fareEstimate } = useTripFareEstimate(
-    hasRouteForEstimate ? routeDistanceKm : undefined
+    hasRouteForEstimate ? pickupCoords : undefined,
+    hasRouteForEstimate ? destinationCoords : undefined
   );
 
   const selectedVehicle = vehicles.find((v) => v.id === effectiveVehicleId) || null;
@@ -471,7 +471,15 @@ export const BookDriverPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      const { distanceKm, etaMinutes } = calculateDistanceAndEta(pickupCoords, destinationCoords);
+      const fallbackTransit = calculateDistanceAndEta(pickupCoords, destinationCoords);
+      const distanceKm =
+        typeof fareEstimate?.distanceKm === 'number' && fareEstimate.distanceKm > 0
+          ? fareEstimate.distanceKm
+          : fallbackTransit.distanceKm;
+      const etaMinutes =
+        typeof fareEstimate?.etaMinutes === 'number' && fareEstimate.etaMinutes > 0
+          ? fareEstimate.etaMinutes
+          : fallbackTransit.etaMinutes;
 
       const draftPayload: SaveDraftPayload = {
         tripType: 'POINT_TO_POINT',
@@ -635,7 +643,15 @@ export const BookDriverPage: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      const { distanceKm, etaMinutes } = calculateDistanceAndEta(pickupCoords, destinationCoords);
+      const fallbackTransit = calculateDistanceAndEta(pickupCoords, destinationCoords);
+      const distanceKm =
+        typeof fareEstimate?.distanceKm === 'number' && fareEstimate.distanceKm > 0
+          ? fareEstimate.distanceKm
+          : fallbackTransit.distanceKm;
+      const etaMinutes =
+        typeof fareEstimate?.etaMinutes === 'number' && fareEstimate.etaMinutes > 0
+          ? fareEstimate.etaMinutes
+          : fallbackTransit.etaMinutes;
 
       const payload: CreateTripRequestPayload = {
         tripType: 'POINT_TO_POINT',

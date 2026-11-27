@@ -51,8 +51,36 @@ export const API_ENDPOINTS = {
   },
   RATE_CARD: {
     BASE: `${API_BASE_URL}/api/v1/company/rate-card`,
-    ESTIMATE: (distanceKm: number) =>
-      `${API_BASE_URL}/api/v1/company/rate-card/estimate?distanceKm=${encodeURIComponent(distanceKm)}`,
+    ESTIMATE: (
+      params:
+        | number
+        | {
+            pickupLat?: number;
+            pickupLng?: number;
+            dropLat?: number;
+            dropLng?: number;
+            distanceKm?: number;
+          }
+    ) => {
+      if (typeof params === 'number') {
+        return `${API_BASE_URL}/api/v1/company/rate-card/estimate?distanceKm=${encodeURIComponent(params)}`;
+      }
+      const search = new URLSearchParams();
+      if (
+        typeof params.pickupLat === 'number' &&
+        typeof params.pickupLng === 'number' &&
+        typeof params.dropLat === 'number' &&
+        typeof params.dropLng === 'number'
+      ) {
+        search.set('pickupLat', String(params.pickupLat));
+        search.set('pickupLng', String(params.pickupLng));
+        search.set('dropLat', String(params.dropLat));
+        search.set('dropLng', String(params.dropLng));
+      } else if (typeof params.distanceKm === 'number') {
+        search.set('distanceKm', String(params.distanceKm));
+      }
+      return `${API_BASE_URL}/api/v1/company/rate-card/estimate?${search.toString()}`;
+    },
     CREDIT_STATUS: `${API_BASE_URL}/api/v1/company/rate-card/credit-status`,
   },
   NOTIFICATIONS: {

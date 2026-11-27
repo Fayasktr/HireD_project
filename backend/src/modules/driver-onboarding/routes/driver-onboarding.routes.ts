@@ -12,6 +12,8 @@ export function createDriverOnboardingRouter(
   const router = Router();
   router.use(createOnboardingTokenMiddleware());
   router.post('/upload-failures', asyncHandler(reportDriverS3UploadFailure));
+  router.get('/profile/address', asyncHandler(controller.getAddress.bind(controller)));
+  router.put('/profile/address', asyncHandler(controller.updateAddress.bind(controller)));
   router.put('/profile/location', asyncHandler(controller.updateLocation.bind(controller)));
   // Initial save during onboarding only — post-login GET/PATCH live under /api/v1/driver/me/*.
   router.put('/profile/vehicle', asyncHandler(controller.updateVehicle.bind(controller)));

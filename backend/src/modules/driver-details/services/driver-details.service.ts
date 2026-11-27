@@ -14,6 +14,11 @@ import {
 } from '@shared/driver-documents/index.js';
 import type { DriverDocumentStorage } from '@shared/storage/private-object-storage.js';
 import {
+  DriverAddressResponseDto,
+  UpsertDriverAddressDto,
+  normalizeDriverAddressInput,
+} from '../../../shared/driver-address/index.js';
+import {
   DriverOperationalDetails,
   PatchDriverOperationalDetailsDto,
   UpdateDriverLocationDto,
@@ -53,6 +58,8 @@ import {
 import { DriverProfileImageStorage } from './s3-profile-image-storage.service.js';
 
 export interface IDriverDetailsService {
+  getAddress(driverId: string): Promise<DriverAddressResponseDto>;
+  updateAddress(driverId: string, dto: UpsertDriverAddressDto): Promise<DriverAddressResponseDto>;
   getPersonalInfo(driverId: string): Promise<DriverPersonalInfo>;
   getVehicleInfo(driverId: string): Promise<DriverVehicleInfo>;
   getOperationalDetails(driverId: string): Promise<DriverOperationalDetails>;
@@ -80,6 +87,29 @@ export class DriverDetailsService implements IDriverDetailsService {
     private readonly profileImageStorage: DriverProfileImageStorage,
     private readonly regions?: IRegionRepository,
   ) {}
+
+  async getAddress(driverId: string): Promise<DriverAddressResponseDto> {
+    const driver = await this.requireDriver(driverId);
+    if (driver.status !== 'ACTIVE') {
+      throw new ConflictError('Driver account is not active.');
+    }
+    const address = await this.repository.findAddress(driverId);
+    if (!address) {
+      throw new NotFoundError('Residential address not found for this driver.');
+    }
+    return address;
+  }
+
+  async updateAddress(driverId: string, dto: UpsertDriverAddressDto): Promise<DriverAddressResponseDto> {
+    const driver = await this.requireDriver(driverId);
+    if (driver.status === 'SUSPENDED') {
+      throw new ConflictError('Suspended drivers cannot update residential address.');
+    }
+    if (driver.status !== 'ACTIVE') {
+      throw new ConflictError('Driver account is not active.');
+    }
+    return this.repository.upsertAddress(driverId, normalizeDriverAddressInput(dto));
+  }
 
   async getPersonalInfo(driverId: string): Promise<DriverPersonalInfo> {
     const driver = await this.requireDriver(driverId);

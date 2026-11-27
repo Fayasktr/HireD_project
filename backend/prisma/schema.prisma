@@ -462,6 +462,7 @@ model Driver {
   region                Region?                    @relation(fields: [regionId], references: [id], onDelete: SetNull)
   assignedRegions       DriverRegion[]
   bankAccount           DriverBankAccount?
+  address               DriverAddress?
   documents             DriverDocument[]
   leaveRequests         LeaveRequest[]
   refreshTokens         DriverRefreshToken[]
@@ -526,6 +527,26 @@ model DriverBankAccount {
 
   @@index([verificationStatus])
   @@map("driver_bank_accounts")
+}
+
+model DriverAddress {
+  driverId        String   @id @map("driver_id") @db.Uuid
+  sameAsPermanent Boolean  @default(false) @map("same_as_permanent")
+  permHouseName   String   @map("perm_house_name") @db.VarChar(100)
+  permAddressLine String   @map("perm_address_line") @db.VarChar(200)
+  permDistrict    String   @map("perm_district") @db.VarChar(100)
+  permState       String   @map("perm_state") @db.VarChar(100)
+  permPinCode     String   @map("perm_pin_code") @db.VarChar(6)
+  currHouseName   String   @map("curr_house_name") @db.VarChar(100)
+  currAddressLine String   @map("curr_address_line") @db.VarChar(200)
+  currDistrict    String   @map("curr_district") @db.VarChar(100)
+  currState       String   @map("curr_state") @db.VarChar(100)
+  currPinCode     String   @map("curr_pin_code") @db.VarChar(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@map("driver_addresses")
 }
 
 model DriverReview {

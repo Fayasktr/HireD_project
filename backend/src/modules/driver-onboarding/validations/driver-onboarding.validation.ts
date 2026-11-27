@@ -10,8 +10,9 @@ import {
   documentTypeSchema,
   passbookUploadUrlSchema,
 } from '../../../shared/driver-documents/index.js';
+import { upsertDriverAddressSchema } from '../../../shared/driver-address/index.js';
 
-export { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema };
+export { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema, upsertDriverAddressSchema };
 
 const documentSideSchema = z.enum(DRIVER_DOCUMENT_SIDES);
 export const uploadUrlSchema = z.object({

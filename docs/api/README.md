@@ -573,6 +573,8 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 | HTTP Method | Endpoint Route Path | Access Control | Plain-English Summary & Action |
 | :---: | :--- | :--- | :--- |
 | `POST` | `/api/v1/driver-onboarding/upload-failures` | DriverOnboardingAuth | **Report Onboarding Upload Failure**<br>Telemetry hook for mobile S3 failure reporting. |
+| `GET` | `/api/v1/driver-onboarding/profile/address` | DriverOnboardingAuth | **Get Onboarding Residential Address**<br>Prefills saved permanent and current residential address during onboarding. |
+| `PUT` | `/api/v1/driver-onboarding/profile/address` | DriverOnboardingAuth | **Save Onboarding Residential Address**<br>Saves permanent and current residential address during onboarding (`sameAsPermanent` supported). |
 | `PUT` | `/api/v1/driver-onboarding/profile/location` | DriverOnboardingAuth | **Update Operating Location**<br>Sets preferred operational territory during onboarding. |
 | `PUT` | `/api/v1/driver-onboarding/profile/vehicle` | DriverOnboardingAuth | **Update Vehicle Capabilities**<br>Configures primary vehicle category and fuel type. |
 | `POST` | `/api/v1/driver-onboarding/profile-picture/upload-url` | DriverOnboardingAuth | **Request Avatar S3 Upload URL**<br>Generates presigned PUT URL for driver profile picture. |
@@ -593,6 +595,8 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 | :---: | :--- | :--- | :--- |
 | `POST` | `/api/v1/driver/uploads/failures` | DriverBearerAuth | **Report Driver S3 Upload Failure**<br>Telemetry hook for active driver S3 failures. |
 | `GET` | `/api/v1/driver/me/personal-info` | DriverBearerAuth | **Get Personal Profile & Driver Code**<br>Retrieves driver name, code, phone, and avatar URL. |
+| `GET` | `/api/v1/driver/me/address` | DriverBearerAuth | **Get Residential Address**<br>Retrieves saved permanent and current residential address for the active driver. |
+| `PUT` | `/api/v1/driver/me/address` | DriverBearerAuth | **Update Residential Address**<br>Updates permanent and/or current residential address (`sameAsPermanent` supported; blocked for suspended drivers). |
 | `GET` | `/api/v1/driver/me/vehicle` | DriverBearerAuth | **Get Registered Vehicle & Territory**<br>Returns vehicle preferences and registered operating district. |
 | `GET` | `/api/v1/driver/me/vehicle-capabilities` | DriverBearerAuth | **Get Approved Vehicle Qualifications**<br>Returns qualification matrix for dispatch matching. |
 | `PATCH` | `/api/v1/driver/me/vehicle-capabilities` | DriverBearerAuth | **Update Vehicle Qualifications**<br>Incrementally updates vehicle, fuel, or gear capabilities. |

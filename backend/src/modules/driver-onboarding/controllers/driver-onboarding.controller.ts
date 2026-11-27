@@ -12,10 +12,22 @@ import {
   updateOperationalDetailsSchema,
   updateVehicleSchema,
   uploadUrlSchema,
+  upsertDriverAddressSchema,
 } from '../validations/driver-onboarding.validation.js';
 
 export class DriverOnboardingController {
   constructor(private readonly service: IDriverOnboardingService) {}
+
+  async getAddress(_req: Request, res: Response): Promise<void> {
+    const address = await this.service.getAddress(res.locals.driverId as string);
+    sendSuccess(res, address, 'Residential address retrieved');
+  }
+
+  async updateAddress(req: Request, res: Response): Promise<void> {
+    const dto = upsertDriverAddressSchema.parse(req.body);
+    const saved = await this.service.updateAddress(res.locals.driverId as string, dto);
+    sendSuccess(res, saved, 'Residential address saved');
+  }
 
   async getOperationalDetails(_req: Request, res: Response): Promise<void> {
     const details = await this.service.getOperationalDetails(res.locals.driverId as string);

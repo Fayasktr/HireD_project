@@ -48,4 +48,9 @@ export const QUERY_KEYS = {
     creditStatusRoot: ['companyRateCard', 'creditStatus'] as const,
     creditStatus: (token?: string | null) => ['companyRateCard', 'creditStatus', token] as const,
   },
+  notifications: {
+    root: ['companyNotifications'] as const,
+    list: (filter: 'all' | 'unread', token?: string | null) =>
+      ['companyNotifications', filter, token] as const,
+  },
 } as const;

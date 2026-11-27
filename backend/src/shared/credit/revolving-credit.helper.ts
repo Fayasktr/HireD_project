@@ -384,21 +384,36 @@ export async function notifyCreditHoldAdmins(
     select: { userId: true },
   });
 
-  if (staff.length === 0) return;
+  const companyNotification = {
+    userId: null,
+    companyId,
+    title: 'Revolving Credit Limit Reached',
+    body: `Order ${orderCode} (estimated ₹${estimatedCharge.toFixed(2)}) exceeded your available credit (₹${availableCredit.toFixed(2)} remaining) and is held for Admin approval.`,
+    type: 'CREDIT_LIMIT_EXCEEDED',
+    data: {
+      orderCode,
+      companyId,
+      estimatedCharge,
+      availableCredit,
+    },
+  };
 
   await db.notification.createMany({
-    data: staff.map((admin) => ({
-      userId: admin.userId,
-      companyId,
-      title: `Order ${orderCode} held for credit approval`,
-      body: `Order ${orderCode} (estimated ₹${estimatedCharge.toFixed(2)}) exceeds available credit (₹${availableCredit.toFixed(2)}).`,
-      type: 'ORDER_HELD_FOR_CREDIT',
-      data: {
-        orderCode,
+    data: [
+      companyNotification,
+      ...staff.map((admin) => ({
+        userId: admin.userId,
         companyId,
-        estimatedCharge,
-        availableCredit,
-      },
-    })),
+        title: `Order ${orderCode} held for credit approval`,
+        body: `Order ${orderCode} (estimated ₹${estimatedCharge.toFixed(2)}) exceeds available credit (₹${availableCredit.toFixed(2)}).`,
+        type: 'ORDER_HELD_FOR_CREDIT',
+        data: {
+          orderCode,
+          companyId,
+          estimatedCharge,
+          availableCredit,
+        },
+      })),
+    ],
   });
 }

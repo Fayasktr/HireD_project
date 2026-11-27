@@ -86,7 +86,7 @@ export class AdminOrdersService implements IAdminOrdersService {
 
     this.analytics = new OrderAnalyticsService(repo);
     this.dispatch = new OrderDispatchService(repo, resolvedNotifier, activityLogger);
-    this.intakeTriage = new OrderIntakeTriageService(repo, emailService, this.dispatch);
+    this.intakeTriage = new OrderIntakeTriageService(repo, emailService, this.dispatch, resolvedNotifier);
     this.attemptTree = new OrderAttemptTreeService(repo);
     this.recoveryTree = new OrderRecoveryTreeService(repo);
     this.otp = new OrderOtpService(repo);

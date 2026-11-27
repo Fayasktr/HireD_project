@@ -55,6 +55,13 @@ export const API_ENDPOINTS = {
       `${API_BASE_URL}/api/v1/company/rate-card/estimate?distanceKm=${encodeURIComponent(distanceKm)}`,
     CREDIT_STATUS: `${API_BASE_URL}/api/v1/company/rate-card/credit-status`,
   },
+  NOTIFICATIONS: {
+    BASE: `${API_BASE_URL}/api/v1/company/notifications`,
+    UNREAD: `${API_BASE_URL}/api/v1/company/notifications/unread`,
+    MARK_READ: (id: string) =>
+      `${API_BASE_URL}/api/v1/company/notifications/${encodeURIComponent(id)}/read`,
+    MARK_ALL_READ: `${API_BASE_URL}/api/v1/company/notifications/mark-all-read`,
+  },
 } as const;
 
 export default API_ENDPOINTS;

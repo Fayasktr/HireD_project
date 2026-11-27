@@ -179,6 +179,20 @@ export class OrderDispatchService {
       },
     });
 
+    if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: order.companyId,
+        type: 'DRIVER_ASSIGNED',
+        title: 'Driver Assigned',
+        body: `${driver.fullName} has been assigned to order ${order.code}.`,
+        data: {
+          orderId: order.id,
+          orderCode: order.code,
+          tripId: result.trip.id,
+          driverId: driver.id,
+        },
+      });
+    }
     await this.activityLogger.recordSafe({
       tripId: result.trip.id,
       eventType: 'TRIP_CREATED',

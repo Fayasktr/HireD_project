@@ -3,6 +3,7 @@ import { NotFoundError, BadRequestError } from '@shared/errors/app.error.js';
 import { estimateTransit } from '@shared/utils/distance.util.js';
 import { IEmailService } from '@shared/utils/email.util.js';
 import { logger } from '@shared/utils/logger.util.js';
+import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
 import {
   AcceptAdminOrderDto,
   AcceptOrderRepoInput,
@@ -29,6 +30,7 @@ export class OrderIntakeTriageService {
     private readonly repo: IAdminOrdersRepository,
     private readonly emailService: IEmailService,
     private readonly dispatchService: OrderDispatchService,
+    private readonly notificationService: INotificationService = noopNotificationService,
   ) {}
 
   private async generateOrderCode(): Promise<string> {
@@ -280,6 +282,15 @@ export class OrderIntakeTriageService {
       if (order.companyId && dto.amount > 0 && this.repo.reserveCompanyCredit) {
         await this.repo.reserveCompanyCredit(order.companyId, dto.amount);
       }
+      if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
+        void this.notificationService.sendToCompany({
+          companyId: order.companyId,
+          type: 'ORDER_ACCEPTED',
+          title: 'Order Accepted',
+          body: `Order ${order.code} has been accepted (Confirmed fare: ₹${dto.amount.toLocaleString('en-IN')}).`,
+          data: { orderId: order.id, orderCode: order.code, amount: String(dto.amount) },
+        });
+      }
       return {
         id: order.id,
         code: order.code,
@@ -296,6 +307,15 @@ export class OrderIntakeTriageService {
     const updatedOrder = await this.repo.acceptOrder(orderId, acceptance);
     if (order.companyId && dto.amount > 0 && this.repo.reserveCompanyCredit) {
       await this.repo.reserveCompanyCredit(order.companyId, dto.amount);
+    }
+    if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: order.companyId,
+        type: 'ORDER_ACCEPTED',
+        title: 'Order Accepted',
+        body: `Order ${order.code} has been accepted (Confirmed fare: ₹${dto.amount.toLocaleString('en-IN')}).`,
+        data: { orderId: order.id, orderCode: order.code, amount: String(dto.amount) },
+      });
     }
     return updatedOrder.toAcceptedJSON();
   }
@@ -327,6 +347,16 @@ export class OrderIntakeTriageService {
       rejectionReason: dto.reason,
       rejectionNotedAt: new Date(),
     });
+
+    if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: order.companyId,
+        type: 'ORDER_REJECTED',
+        title: 'Order Rejected',
+        body: `Order ${order.code} was rejected: ${dto.reason}`,
+        data: { orderId: order.id, orderCode: order.code, reason: dto.reason },
+      });
+    }
 
     let emailDispatched = false;
     if (order.company?.contactEmail) {
@@ -416,6 +446,15 @@ export class OrderIntakeTriageService {
         reserveAmount: hasAmount ? order.amount! : 0,
         companyId: order.companyId || null,
       });
+      if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
+        void this.notificationService.sendToCompany({
+          companyId: order.companyId,
+          type: 'CREDIT_HOLD_APPROVED',
+          title: 'Credit Hold Approved',
+          body: `Order ${updated.code} has been approved by Operations Admin.`,
+          data: { orderId: updated.id, orderCode: updated.code, reason: dto.reason },
+        });
+      }
       return {
         id: updated.id,
         code: updated.code,
@@ -435,6 +474,15 @@ export class OrderIntakeTriageService {
       rejectionReason: dto.reason,
       rejectionNotedAt: new Date(),
     });
+    if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: order.companyId,
+        type: 'CREDIT_HOLD_REJECTED',
+        title: 'Credit Hold Rejected',
+        body: `Order ${updated.code} was declined: ${dto.reason}`,
+        data: { orderId: updated.id, orderCode: updated.code, reason: dto.reason },
+      });
+    }
     return {
       id: updated.id,
       code: updated.code,

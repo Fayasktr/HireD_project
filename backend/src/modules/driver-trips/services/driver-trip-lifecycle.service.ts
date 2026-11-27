@@ -100,8 +100,11 @@ export class DriverTripLifecycleService {
       throw new BadRequestError('End selfie must be uploaded and verified before closing the trip');
     }
 
-    // verify end odometer photo in S3
-    await this.selfieService.verifyEvidenceObject(dto.endOdometerPhotoPath, driverId, tripId);
+    // verify end odometer + close vehicle photos in S3
+    const closeEvidenceKeys = this.categoryPolicy.validateCloseEvidence(trip, dto);
+    for (const key of closeEvidenceKeys) {
+      await this.selfieService.verifyEvidenceObject(key, driverId, tripId);
+    }
 
     // fetch alternative route distances when route provider is configured
     let routeDistancesKm: number[] | null = null;
@@ -130,6 +133,7 @@ export class DriverTripLifecycleService {
       selfiePath: trip.closeSelfiePath ?? null,
       endOdometerReading: dto.endOdometerReading,
       endOdometerPhotoPath: dto.endOdometerPhotoPath,
+      closeVehiclePhotos: dto.vehiclePhotos ?? null,
       odometerDistanceKm: crosscheck.odometerDistanceKm,
       gpsDistanceKm: crosscheck.gpsDistanceKm,
       discrepancyPercent: crosscheck.discrepancyPercent,

@@ -12,6 +12,12 @@ import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.
 const DRIVER_ID = '3a15a7da-3dc1-4772-b218-150e6376fc88';
 const TRIP_ID = '1d52b7b5-4595-47b2-a31d-4b53f2503e89';
 const END_ODOMETER_PHOTO = `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee9`;
+const CLOSE_VEHICLE_PHOTOS = {
+  front: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1`,
+  back: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee2`,
+  left: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee3`,
+  right: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee4`,
+};
 const FIXED_NOW = new Date('2026-11-22T06:00:00.000Z');
 
 function buildTrip(overrides: Partial<TripRecord> = {}): TripRecord {
@@ -125,6 +131,7 @@ describe('Driver Trip Kilometer Disparity (/close + /discrepancy-explanation)', 
         otp: '482193',
         endOdometerReading: 10037,
         endOdometerPhotoPath: END_ODOMETER_PHOTO,
+        vehiclePhotos: CLOSE_VEHICLE_PHOTOS,
         gpsDistanceKm: 35.1,
       });
 
@@ -152,6 +159,7 @@ describe('Driver Trip Kilometer Disparity (/close + /discrepancy-explanation)', 
         otp: '482193',
         endOdometerReading: 10045,
         endOdometerPhotoPath: END_ODOMETER_PHOTO,
+        vehiclePhotos: CLOSE_VEHICLE_PHOTOS,
         gpsDistanceKm: 35.1,
       });
 

@@ -741,6 +741,7 @@ model TripExecution {
   driverExplanation      String?   @map("driver_explanation") @db.VarChar(1000)
   vehiclePhotos          Json?     @map("vehicle_photos")
   secondaryVehiclePhotos Json?     @map("secondary_vehicle_photos")
+  closeVehiclePhotos     Json?     @map("close_vehicle_photos")
   handoverChecklist      Json?     @map("handover_checklist")
   customChecklistItems   Json?     @map("custom_checklist_items")
   startClientTimestamp   DateTime? @map("start_client_timestamp") @db.Timestamptz(6)

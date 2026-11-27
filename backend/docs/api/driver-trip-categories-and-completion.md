@@ -214,12 +214,15 @@ Content-Type: application/json
 | --- | --- | --- | --- |
 | `endOdometerReading` | `number` | **Yes** | Finite number `>= startOdometerReading`, max 2 decimal places |
 | `endOdometerPhotoPath` | `string` | **Yes** | Valid S3 object key under `trip-evidence/<driverId>/<tripId>/<uuid>` |
+| `vehiclePhotos` | `{ front, back, left, right }` | Conditional | Required for `DELIVERY`, `RETURN`, `VEHICLE_CHANGE`, and `B2C`. Optional for `OTHER_WORKS`. Persisted as `TripExecution.closeVehiclePhotos` (does not overwrite start `vehiclePhotos`). |
 | `otp` | `string \| null` | Conditional | 6-digit string (`^\d{6}$`). Required for `DELIVERY`, `RETURN`, `VEHICLE_CHANGE`, `B2C`, and `OTHER_WORKS` when `otpRequired === true`. Optional/omitted when `OTHER_WORKS` has `otpRequired === false`. |
 | `gpsDistanceKm` | `number \| null` | Optional | Tracked GPS distance in km (`>= 0`). If omitted or `<= 0` when `odometerDistance > 0`, treated as missing/poor GPS. |
 | `gpsSignalPoor` | `boolean` | Optional | Explicitly flags degraded/dropped GPS signal during the trip |
 | `driverExplanation` | `string \| null` | Conditional | Trimmed string (10–1000 chars). **Mandatory** if `discrepancy > 10%` or GPS signal was poor/missing. |
 | `confirmZeroExpenses` | `boolean` | Conditional | Must be `true` if the driver has recorded zero expenses on the trip |
 | `location` | `{ latitude: number, longitude: number } \| null` | Optional | Drop-off GPS coordinates |
+
+> **Prerequisite:** Close selfie must already be uploaded and verified via `POST .../close-selfie/upload-url` + `POST .../close-selfie/verify` before `/close`. Start selfie (`selfiePath`) is required on `/start`.
 
 ### Dynamic OTP Resolution Rules
 
@@ -263,6 +266,12 @@ Calculated atomically inside the close transaction using `Decimal(12, 2)` precis
   "otp": "482193",
   "endOdometerReading": 42145.5,
   "endOdometerPhotoPath": "trip-evidence/<driverId>/<tripId>/<uuid-10>",
+  "vehiclePhotos": {
+    "front": "trip-evidence/<driverId>/<tripId>/<uuid-11>",
+    "back": "trip-evidence/<driverId>/<tripId>/<uuid-12>",
+    "left": "trip-evidence/<driverId>/<tripId>/<uuid-13>",
+    "right": "trip-evidence/<driverId>/<tripId>/<uuid-14>"
+  },
   "gpsDistanceKm": 44.0,
   "confirmZeroExpenses": true,
   "location": { "latitude": 10.0067, "longitude": 76.3626 }

@@ -128,6 +128,7 @@ export interface CloseTripDto {
   otp?: string | null;
   endOdometerReading: number;
   endOdometerPhotoPath: string;
+  vehiclePhotos?: VehicleAnglePhotosDto;
   gpsDistanceKm?: number | null;
   gpsSignalPoor?: boolean;
   driverExplanation?: string | null;

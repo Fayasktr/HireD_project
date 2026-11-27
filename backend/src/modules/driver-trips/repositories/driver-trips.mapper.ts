@@ -74,6 +74,9 @@ export function buildCloseExecutionUpdateData(input: CloseOngoingTripInput) {
   return {
     endOdometerReading: input.endOdometerReading,
     endOdometerPhotoPath: input.endOdometerPhotoPath,
+    closeVehiclePhotos: input.closeVehiclePhotos
+      ? (input.closeVehiclePhotos as unknown as Prisma.InputJsonValue)
+      : Prisma.DbNull,
     odometerDistanceKm: input.odometerDistanceKm,
     gpsDistanceKm: input.gpsDistanceKm,
     discrepancyPercent: input.discrepancyPercent,

@@ -831,11 +831,18 @@ describe('Close trip', () => {
   const serverTime = new Date('2026-10-16T00:55:00.000Z');
   const selfiePath = `trip-end-selfies/${assignedTrip.driverId}/${assignedTrip.id}/${VALID_UUID}`;
   const endOdometerPhotoPath = `trip-evidence/${assignedTrip.driverId}/${assignedTrip.id}/${VALID_UUID}`;
+  const closeVehiclePhotos = {
+    front: `trip-evidence/${assignedTrip.driverId}/${assignedTrip.id}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1`,
+    back: `trip-evidence/${assignedTrip.driverId}/${assignedTrip.id}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee2`,
+    left: `trip-evidence/${assignedTrip.driverId}/${assignedTrip.id}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee3`,
+    right: `trip-evidence/${assignedTrip.driverId}/${assignedTrip.id}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee4`,
+  };
   const selfieDto = { selfiePath };
   const otpDto = {
     otp: '482193',
     endOdometerReading: 42142,
     endOdometerPhotoPath,
+    vehiclePhotos: closeVehiclePhotos,
     gpsDistanceKm: 40,
     location: { latitude: 10.0067, longitude: 76.3626 },
   };
@@ -867,6 +874,7 @@ describe('Close trip', () => {
       selfiePath,
       endOdometerReading: 42142,
       endOdometerPhotoPath,
+      closeVehiclePhotos,
       odometerDistanceKm: 42,
       gpsDistanceKm: 40,
       discrepancyPercent: 5,
@@ -907,6 +915,7 @@ describe('Close trip', () => {
     selfiePath,
     endOdometerReading: 42142,
     endOdometerPhotoPath,
+    closeVehiclePhotos,
     odometerDistanceKm: 42,
     gpsDistanceKm: 40,
     discrepancyPercent: 5,
@@ -1222,6 +1231,18 @@ describe('Close trip', () => {
       assignedTrip.id,
       otpDto,
     )).rejects.toMatchObject({ statusCode: 400, message: 'End selfie must be uploaded and verified before closing the trip' });
+  });
+
+  it('rejects closing a DELIVERY trip when close vehicle photos are missing', async () => {
+    const { vehiclePhotos: _ignored, ...withoutVehiclePhotos } = otpDto;
+    await expect(new DriverTripsService(makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip) }), makeStorage()).closeTrip(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      withoutVehiclePhotos,
+    )).rejects.toMatchObject({
+      statusCode: 400,
+      message: '4 vehicle angle photos are required to close a DELIVERY trip',
+    });
   });
 
   it('rejects closing when end odometer reading is missing or lower than start odometer', async () => {

@@ -166,6 +166,30 @@ describe('TripCategoryPolicyService', () => {
     expect(otpResult).toEqual({ otpRequired: false, otpChannel: 'NONE', expectedOtp: null });
   });
 
+  it('requires 4 close vehicle photos for DELIVERY/RETURN/VEHICLE_CHANGE/B2C but not OTHER_WORKS', () => {
+    const delivery = { entityType: 'B2B' as const, category: 'DELIVERY' as const, otpRequired: true, customChecklistConfig: null };
+    expect(() => policy.validateCloseEvidence(delivery, {
+      endOdometerReading: 1100,
+      endOdometerPhotoPath: evidenceKey('9'),
+    })).toThrow(BadRequestError);
+    expect(policy.validateCloseEvidence(delivery, {
+      endOdometerReading: 1100,
+      endOdometerPhotoPath: evidenceKey('9'),
+      vehiclePhotos: fourPhotos,
+    })).toEqual([evidenceKey('9'), ...Object.values(fourPhotos)]);
+
+    const otherWorks = {
+      entityType: 'B2B' as const,
+      category: 'OTHER_WORKS' as const,
+      otpRequired: false,
+      customChecklistConfig: null,
+    };
+    expect(policy.validateCloseEvidence(otherWorks, {
+      endOdometerReading: 1100,
+      endOdometerPhotoPath: evidenceKey('9'),
+    })).toEqual([evidenceKey('9')]);
+  });
+
   it('validates yardReceiverOtp for RETURN and b2cLinkOtp for B2C trips', () => {
     const returnTrip = {
       entityType: 'B2B' as const,
@@ -355,6 +379,7 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
       otp: '998877',
       endOdometerReading: 10042,
       endOdometerPhotoPath: evidenceKey('9'),
+      vehiclePhotos: fourPhotos,
       gpsDistanceKm: 41,
       confirmZeroExpenses: true,
     });

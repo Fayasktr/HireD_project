@@ -38,15 +38,15 @@ function mapAdminContact(admin: {
   whatsappOperationsNumber: string | null;
   contactEmail: string | null;
   emergencyNumber: string | null;
-  user: { fullName: string | null };
+  user: { fullName: string | null; phone: string | null; email: string | null };
 }): RegionAdminContact {
   return {
     adminId: admin.userId,
     name: cleanValue(admin.user.fullName),
     role: admin.role,
-    phone: cleanValue(admin.contactPhone),
+    phone: cleanValue(admin.contactPhone) ?? cleanValue(admin.user.phone),
     whatsapp: cleanValue(admin.whatsappOperationsNumber),
-    email: cleanValue(admin.contactEmail),
+    email: cleanValue(admin.contactEmail) ?? cleanValue(admin.user.email),
     emergencyNumber: cleanValue(admin.emergencyNumber),
   };
 }
@@ -58,6 +58,8 @@ const ADMIN_WITH_CONTACT_WHERE = {
     { whatsappOperationsNumber: { not: null } },
     { contactEmail: { not: null } },
     { emergencyNumber: { not: null } },
+    { user: { phone: { not: null } } },
+    { user: { email: { not: '' } } },
   ],
 };
 
@@ -69,6 +71,7 @@ export class PrismaRegionSupportContactRepository implements RegionSupportContac
       where: { id: driverId },
       select: {
         regionId: true,
+        zone: true,
         assignedRegions: { select: { regionId: true } },
       },
     });
@@ -84,6 +87,25 @@ export class PrismaRegionSupportContactRepository implements RegionSupportContac
     if (driver.regionId) {
       regionIds.add(driver.regionId);
     }
+
+    // fallback to active region matching legacy zone
+    if (regionIds.size === 0 && driver.zone?.trim()) {
+      const zoneName = driver.zone.trim();
+      const matchedRegion = await this.prisma.region.findFirst({
+        where: {
+          isActive: true,
+          OR: [
+            { name: { equals: zoneName, mode: 'insensitive' } },
+            { code: { equals: zoneName, mode: 'insensitive' } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (matchedRegion) {
+        regionIds.add(matchedRegion.id);
+      }
+    }
+
     return [...regionIds];
   }
 
@@ -106,7 +128,7 @@ export class PrismaRegionSupportContactRepository implements RegionSupportContac
             whatsappOperationsNumber: true,
             contactEmail: true,
             emergencyNumber: true,
-            user: { select: { fullName: true } },
+            user: { select: { fullName: true, phone: true, email: true } },
           },
         },
       },
@@ -131,7 +153,7 @@ export class PrismaRegionSupportContactRepository implements RegionSupportContac
         whatsappOperationsNumber: true,
         contactEmail: true,
         emergencyNumber: true,
-        user: { select: { fullName: true } },
+        user: { select: { fullName: true, phone: true, email: true } },
       },
       orderBy: { createdAt: 'asc' },
     });

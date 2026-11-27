@@ -1007,4 +1007,205 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.data.tripRequests[0].status).toBe('COMPLETED');
     expect(res.body.data.pagination.statusCounts.COMPLETED).toBeGreaterThanOrEqual(1);
   });
+
+  it('creates, updates, lists, and fetches native category fields across all 4 categories', async () => {
+    const schedule = getFutureSchedule(2);
+    const secondaryVehicleId = 'f5db6d7f-13ad-4b15-9f2d-4bd47977e5b2';
+    mockVehicles.set(secondaryVehicleId, {
+      id: secondaryVehicleId,
+      companyId,
+      vehicleNumber: 'KL-32-CD-5678',
+      vehicleModel: 'Maruti Ertiga',
+      vehicleType: 'CAR',
+      transmission: 'MANUAL',
+      fuelType: 'PETROL',
+      isAvailable: true,
+      deletedAt: null,
+    });
+
+    const createRes = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        tripType: 'POINT_TO_POINT',
+        category: 'OTHER_WORKS',
+        workType: 'Service',
+        otpRequired: false,
+        yardRuleRequired: false,
+        customChecklistConfig: [
+          { label: 'Collect service job card', required: true },
+          { label: 'Take odometer photo', required: false },
+        ],
+        pickupAddress: 'Elamkulam, Ernakulam, Kerala',
+        pickupLatitude: 9.9612,
+        pickupLongitude: 76.2973,
+        dropAddress: 'Pulleppady, Ernakulam, Kerala',
+        dropLatitude: 9.9882,
+        dropLongitude: 76.2869,
+        distance: 4.2,
+        eta: 15,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleId: availableVehicleId,
+        note: 'Call gate security on arrival',
+      });
+
+    expect(createRes.status).toBe(201);
+    const createdId = createRes.body.data.tripRequest.id;
+    expect(createRes.body.data.tripRequest.category).toBe('OTHER_WORKS');
+    expect(createRes.body.data.tripRequest.workType).toBe('Service');
+    expect(createRes.body.data.tripRequest.otpRequired).toBe(false);
+    expect(createRes.body.data.tripRequest.yardRuleRequired).toBe(false);
+    expect(createRes.body.data.tripRequest.customChecklistConfig).toEqual([
+      { label: 'Collect service job card', required: true },
+      { label: 'Take odometer photo', required: false },
+    ]);
+
+    const listRes = await request(app)
+      .get('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`);
+    expect(listRes.status).toBe(200);
+    const listItem = listRes.body.data.tripRequests.find((item: any) => item.id === createdId);
+    expect(listItem).toMatchObject({
+      tripType: 'POINT_TO_POINT',
+      category: 'OTHER_WORKS',
+      workType: 'Service',
+      otpRequired: false,
+      yardRuleRequired: false,
+    });
+    expect('tripAmount' in listItem).toBe(true);
+    expect('tripAmout' in listItem).toBe(true);
+
+    const updateRes = await request(app)
+      .put(`/api/v1/company/trip-requests/${createdId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        category: 'VEHICLE_CHANGE',
+        secondaryVehicleId,
+      });
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.data.tripRequest.category).toBe('VEHICLE_CHANGE');
+    expect(updateRes.body.data.tripRequest.secondaryVehicleId).toBe(secondaryVehicleId);
+    expect(updateRes.body.data.tripRequest.otpRequired).toBe(true);
+    expect(updateRes.body.data.tripRequest.yardRuleRequired).toBe(true);
+    expect(updateRes.body.data.tripRequest.workType).toBeNull();
+    expect(updateRes.body.data.tripRequest.customChecklistConfig).toBeNull();
+
+    const detailRes = await request(app)
+      .get(`/api/v1/company/trip-requests/${createdId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.data.tripRequest).toMatchObject({
+      category: 'VEHICLE_CHANGE',
+      secondaryVehicleId,
+      workType: null,
+      otpRequired: true,
+      yardRuleRequired: true,
+      customChecklistConfig: null,
+    });
+
+    const draftSchedule = getFutureSchedule(3);
+    const draftRes = await request(app)
+      .post('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        category: 'RETURN',
+        pickupAddress: 'Elamkulam, Ernakulam, Kerala',
+        pickupLatitude: 9.9612,
+        pickupLongitude: 76.2973,
+        dropAddress: 'Pulleppady, Ernakulam, Kerala',
+        dropLatitude: 9.9882,
+        dropLongitude: 76.2869,
+        date: draftSchedule.date,
+        time: draftSchedule.time,
+        vehicleId: availableVehicleId,
+      });
+    expect(draftRes.status).toBe(201);
+    const draftId = draftRes.body.data.tripRequest.id;
+    expect(draftRes.body.data.tripRequest.category).toBe('RETURN');
+
+    const submitDraftRes = await request(app)
+      .post(`/api/v1/company/trip-requests/drafts/${draftId}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({});
+    expect(submitDraftRes.status).toBe(200);
+    expect(submitDraftRes.body.data.tripRequest.category).toBe('RETURN');
+    expect(submitDraftRes.body.data.tripRequest.otpRequired).toBe(true);
+    expect(submitDraftRes.body.data.tripRequest.yardRuleRequired).toBe(true);
+  });
+
+  it('persists and projects estimatedAmount across create, list, detail, and draft endpoints', async () => {
+    const schedule = getFutureSchedule(4);
+    const createRes = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        tripType: 'POINT_TO_POINT',
+        category: 'DELIVERY',
+        pickupAddress: 'Elamkulam, Ernakulam, Kerala',
+        pickupLatitude: 9.9612,
+        pickupLongitude: 76.2973,
+        dropAddress: 'Pulleppady, Ernakulam, Kerala',
+        dropLatitude: 9.9882,
+        dropLongitude: 76.2869,
+        distance: 4.2,
+        eta: 15,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleId: availableVehicleId,
+        estimatedAmount: 575,
+      });
+
+    expect(createRes.status).toBe(201);
+    const createdId = createRes.body.data.tripRequest.id;
+    expect(createRes.body.data.tripRequest.estimatedAmount).toBe(575);
+
+    const listRes = await request(app)
+      .get('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`);
+    expect(listRes.status).toBe(200);
+    const listItem = listRes.body.data.tripRequests.find((item: any) => item.id === createdId);
+    expect(listItem.estimatedAmount).toBe(575);
+
+    const detailRes = await request(app)
+      .get(`/api/v1/company/trip-requests/${createdId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.data.tripRequest.estimatedAmount).toBe(575);
+    expect('tripAmout' in detailRes.body.data.tripRequest).toBe(true);
+
+    const draftSchedule = getFutureSchedule(5);
+    const draftRes = await request(app)
+      .post('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        pickupAddress: 'Elamkulam, Ernakulam, Kerala',
+        pickupLatitude: 9.9612,
+        pickupLongitude: 76.2973,
+        dropAddress: 'Pulleppady, Ernakulam, Kerala',
+        dropLatitude: 9.9882,
+        dropLongitude: 76.2869,
+        date: draftSchedule.date,
+        time: draftSchedule.time,
+        vehicleId: availableVehicleId,
+        estimatedAmount: 410,
+      });
+    expect(draftRes.status).toBe(201);
+    const draftId = draftRes.body.data.tripRequest.id;
+    expect(draftRes.body.data.tripRequest.estimatedAmount).toBe(410);
+
+    const updateDraftRes = await request(app)
+      .put(`/api/v1/company/trip-requests/drafts/${draftId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ estimatedAmount: 465 });
+    expect(updateDraftRes.status).toBe(200);
+    expect(updateDraftRes.body.data.tripRequest.estimatedAmount).toBe(465);
+
+    const submitDraftRes = await request(app)
+      .post(`/api/v1/company/trip-requests/drafts/${draftId}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ estimatedAmount: 490 });
+    expect(submitDraftRes.status).toBe(200);
+    expect(submitDraftRes.body.data.tripRequest.estimatedAmount).toBe(490);
+  });
 });

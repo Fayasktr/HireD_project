@@ -1912,6 +1912,14 @@ export const handlers = [
     })
   }),
 
+  // --- FIRST-WEEK AVAILABILITY (FR-401) ---
+  http.put('/api/v1/staff/leave-requests/first-week', async () => {
+    return HttpResponse.json({
+      status: 'success',
+      data: [],
+    })
+  }),
+
   // --- DRIVER AVAILABILITY ---
   http.get('/api/v1/staff/drivers/:id/availability', ({ params }) => {
     const { id } = params
@@ -2545,7 +2553,9 @@ export const handlers = [
     let filtered = [...inMemoryAdmins]
 
     if (status === 'ACTIVE') {
-      filtered = filtered.filter((a) => a.isActive)
+      filtered = filtered.filter((a) => a.isActive && a.status !== 'INVITED')
+    } else if (status === 'INVITED') {
+      filtered = filtered.filter((a) => a.isActive && a.status === 'INVITED')
     } else if (status === 'INACTIVE') {
       filtered = filtered.filter((a) => !a.isActive)
     }
@@ -2598,7 +2608,7 @@ export const handlers = [
       role,
       isSuperAdmin: false,
       isActive: true,
-      status: 'ACTIVE',
+      status: 'INVITED',
       createdAt: new Date().toISOString(),
     }
 

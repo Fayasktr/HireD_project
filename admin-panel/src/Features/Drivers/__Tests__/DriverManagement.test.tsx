@@ -604,6 +604,38 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       })
     })
 
+    it('opens First-Week Availability modal for HR after activating a driver and saves schedule', async () => {
+      const user = userEvent.setup()
+      useAuthStore.getState().setSession({
+        accessToken: 'valid_hr_token',
+        expiresIn: 900,
+        admin: {
+          id: 'hr_001',
+          email: 'hr@hired.com',
+          name: 'Fleet HR Specialist',
+          role: 'HR',
+          isSuperAdmin: false,
+        },
+      })
+
+      renderApp('/driver-onboarding')
+
+      expect(await screen.findByText('Deepu Thomas')).toBeInTheDocument()
+      const row = screen.getByText('DRV-ONB-103').closest('[data-testid^="applicant-card"]') as HTMLElement
+      await user.click(within(row).getByRole('button', { name: /Review KYC/i }))
+
+      const submitBtn = await screen.findByRole('button', { name: /Update Verification Status/i })
+      await user.click(submitBtn)
+
+      expect(await screen.findByText('Configure First-Week Availability')).toBeInTheDocument()
+      const saveScheduleBtn = screen.getByRole('button', { name: /Save First-Week Schedule/i })
+      await user.click(saveScheduleBtn)
+
+      await waitFor(() => {
+        expect(screen.queryByText('Configure First-Week Availability')).not.toBeInTheDocument()
+      })
+    })
+
     it('rejects a document with mandatory justification (>= 5 chars)', async () => {
       const user = userEvent.setup()
       renderApp('/driver-onboarding')

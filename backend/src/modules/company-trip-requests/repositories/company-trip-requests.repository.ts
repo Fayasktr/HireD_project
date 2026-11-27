@@ -310,7 +310,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         where,
         skip,
         take: limit,
-        orderBy: { route: { scheduledAt: 'desc' } },
+        orderBy: { createdAt: 'desc' },
         include: tripAssignmentInclude,
       }),
       this.prisma.order.count({ where: statusCountsWhere }),
@@ -359,7 +359,11 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const record = await this.prisma.order.findFirst({
       where: {
         companyId,
-        vehicleRequirement: { is: { vehicleId } },
+        vehicleRequirement: {
+          is: {
+            OR: [{ vehicleId }, { secondaryVehicleId: vehicleId }],
+          },
+        },
         route: { is: { scheduledAt } },
         status: {
           in: [

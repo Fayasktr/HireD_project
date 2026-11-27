@@ -18,7 +18,9 @@ import {
   normalizeRejectedFields,
 } from '@shared/driver-bank/index.js';
 import {
+  driverPreferredZonesInclude,
   driverUserInclude,
+  mapDriverPreferredZones,
   mapToDriverDocumentEntity,
   mapToDriverEntity,
 } from './admin-drivers.repository.mapper.js';
@@ -38,6 +40,7 @@ export class AdminDriversOnboardingRepository {
       where: { id: driverId },
       include: {
         ...driverUserInclude,
+        ...driverPreferredZonesInclude,
         bankAccount: {
           select: {
             accountHolderName: true,
@@ -71,6 +74,7 @@ export class AdminDriversOnboardingRepository {
 
     return {
       driver,
+      preferredZones: mapDriverPreferredZones(record),
       documents,
       bankAccount: bank
         ? {

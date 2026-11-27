@@ -1,5 +1,18 @@
 import type { B2BOtpChannel } from '@shared/utils/otp.util.js';
 
+export type B2BTripCategory = 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+
+export interface CustomChecklistItem {
+  label: string;
+  required: boolean;
+}
+
+export interface SecondaryVehicleSummary {
+  id: string;
+  makeAndModel: string;
+  registrationNumber: string;
+}
+
 // trip type enum
 export enum TripType {
   POINT_TO_POINT = 'POINT_TO_POINT',
@@ -73,8 +86,18 @@ export interface CompanyTripRequestProps {
   cancelledBy?: string | null;
   isCreditHeld?: boolean;
   creditHeldReason?: string | null;
+  category?: B2BTripCategory | string | null;
+  secondaryVehicleId?: string | null;
+  secondaryVehicle?: SecondaryVehicleSummary | null;
+  workType?: string | null;
+  otpRequired?: boolean;
+  yardRuleRequired?: boolean;
+  customChecklistConfig?: CustomChecklistItem[] | null;
+  tripAmount?: number | null;
+  estimatedAmount?: number | null;
   createdAt: Date;
   updatedAt: Date;
+
 }
 
 /** Read-only dispatch information available to the company that owns an order. */
@@ -95,6 +118,20 @@ export interface TripAssignment {
 // domain entity for company trip request
 export class CompanyTripRequestEntity {
   constructor(private readonly props: CompanyTripRequestProps) {}
+  public get category(): string { return this.props.category ?? 'DELIVERY'; }
+  public get secondaryVehicleId(): string | null { return this.props.secondaryVehicleId ?? null; }
+  public get secondaryVehicle(): SecondaryVehicleSummary | null { return this.props.secondaryVehicle ?? null; }
+  public get workType(): string | null { return this.props.workType ?? null; }
+  public get otpRequired(): boolean { return this.props.otpRequired ?? true; }
+  public get yardRuleRequired(): boolean { return this.props.yardRuleRequired ?? true; }
+  public get customChecklistConfig(): CustomChecklistItem[] | null { return this.props.customChecklistConfig ?? null; }
+  public get tripAmount(): number | null { return this.props.tripAmount ?? null; }
+  public get estimatedAmount(): number | null { return this.props.estimatedAmount ?? null; }
+
+  // return copy with updated estimated amount
+  public withEstimatedAmount(estimatedAmount: number | null): CompanyTripRequestEntity {
+    return new CompanyTripRequestEntity({ ...this.props, estimatedAmount });
+  }
 
   public get id(): string { return this.props.id; }
   public get code(): string { return this.props.code; }
@@ -139,6 +176,15 @@ export class CompanyTripRequestEntity {
     return {
       id: this.props.id,
       code: this.props.code,
+      category: this.category,
+      secondaryVehicleId: this.secondaryVehicleId,
+      secondaryVehicle: this.secondaryVehicle,
+      workType: this.workType,
+      otpRequired: this.otpRequired,
+      yardRuleRequired: this.yardRuleRequired,
+      customChecklistConfig: this.customChecklistConfig,
+      tripAmount: this.props.tripAmount ?? null,
+      estimatedAmount: this.props.estimatedAmount ?? null,
       status: this.props.status,
       source: this.props.source,
       companyId: this.props.companyId,
@@ -197,6 +243,13 @@ export interface CreateCompanyTripRequestDto {
   isElectric: boolean;
   contactName?: string;
   contactPhone?: string;
+  category?: B2BTripCategory;
+  secondaryVehicleId?: string | null;
+  workType?: string | null;
+  otpRequired?: boolean;
+  yardRuleRequired?: boolean;
+  customChecklistConfig?: CustomChecklistItem[] | null;
+  estimatedAmount?: number;
 }
 
 // dto for saving trip request draft
@@ -218,6 +271,13 @@ export interface SaveCompanyTripRequestDraftDto {
   isElectric?: boolean;
   contactName?: string;
   contactPhone?: string;
+  category?: B2BTripCategory | null;
+  secondaryVehicleId?: string | null;
+  workType?: string | null;
+  otpRequired?: boolean | null;
+  yardRuleRequired?: boolean | null;
+  customChecklistConfig?: CustomChecklistItem[] | null;
+  estimatedAmount?: number | null;
 }
 
 // repo input to create order
@@ -227,6 +287,12 @@ export interface CreateOrderRepoInput {
   status: OrderStatus;
   source: OrderSource;
   tripType: string;
+  category?: B2BTripCategory | string;
+  secondaryVehicleId?: string | null;
+  workType?: string | null;
+  otpRequired?: boolean;
+  yardRuleRequired?: boolean;
+  customChecklistConfig?: CustomChecklistItem[] | null;
   pickupAddress?: string | null;
   pickupLatitude?: number | null;
   pickupLongitude?: number | null;
@@ -243,6 +309,7 @@ export interface CreateOrderRepoInput {
   notes?: string | null;
   distanceKm?: number | null;
   etaMinutes?: number | null;
+  estimatedAmount?: number | null;
   isCreditHeld?: boolean;
   creditHeldReason?: string | null;
 }
@@ -277,6 +344,13 @@ export interface UpdateCompanyTripRequestDto {
   isElectric?: boolean;
   contactName?: string;
   contactPhone?: string;
+  category?: B2BTripCategory | null;
+  secondaryVehicleId?: string | null;
+  workType?: string | null;
+  otpRequired?: boolean | null;
+  yardRuleRequired?: boolean | null;
+  customChecklistConfig?: CustomChecklistItem[] | null;
+  estimatedAmount?: number | null;
 }
 
 export interface OrderTrackingStep {
@@ -355,6 +429,10 @@ export interface CompanyCreditGuardPort {
     estimatedCharge: number,
     availableCredit: number
   ): Promise<void>;
+  estimateChargesForDistances?(
+    companyId: string,
+    distances: Array<number | null | undefined>
+  ): Promise<Array<number | null>>;
 }
 
 export interface CancelOrderRepoInput {

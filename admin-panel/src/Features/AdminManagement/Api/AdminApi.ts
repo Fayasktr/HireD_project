@@ -39,7 +39,7 @@ function mapRawAdminItem(raw: RawAdminItem): AdminUser {
   const isActive =
     typeof raw.isActive === 'boolean'
       ? raw.isActive
-      : raw.status === 'ACTIVE'
+      : raw.status === 'ACTIVE' || raw.status === 'INVITED'
 
   return {
     id: String(raw.id || raw._id || ''),

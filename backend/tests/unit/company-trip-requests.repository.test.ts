@@ -95,4 +95,176 @@ describe('company trip request repository', () => {
       },
     });
   });
+
+  it('persists and maps native B2B category fields and secondaryVehicle', async () => {
+    const create = vi.fn().mockResolvedValue({
+      id: 'order-vc-1',
+      code: 'ORD-VC-1',
+      status: 'RECEIVED',
+      source: 'B2B_PORTAL',
+      companyId: 'company-1',
+      company: { companyName: 'Apex' },
+      tripType: 'POINT_TO_POINT',
+      category: 'VEHICLE_CHANGE',
+      workType: null,
+      otpRequired: true,
+      yardRuleRequired: true,
+      customChecklistConfig: null,
+      notes: 'Swap at yard',
+      isCreditHeld: false,
+      creditHeldReason: null,
+      route: null,
+      fare: { amount: '1250.00' },
+      vehicleRequirement: {
+        vehicleId: 'veh-1',
+        secondaryVehicleId: 'veh-2',
+        vehicleNeeded: 'car',
+        automatic: false,
+        isElectric: false,
+        vehicle: {
+          makeAndModel: 'Swift',
+          registrationNumber: 'KL-07-AA-1111',
+          transmission: 'manual',
+          fuelType: 'petrol',
+        },
+        secondaryVehicle: {
+          id: 'veh-2',
+          makeAndModel: 'Innova',
+          registrationNumber: 'KL-07-BB-2222',
+        },
+      },
+      contact: null,
+      cancellation: null,
+      rejection: null,
+      trip: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const repository = new PrismaCompanyTripRequestsRepository({
+      order: { create },
+    } as unknown as PrismaClient);
+
+    const created = await repository.create({
+      code: 'ORD-VC-1',
+      companyId: 'company-1',
+      status: 'RECEIVED' as any,
+      source: 'B2B_PORTAL' as any,
+      tripType: 'POINT_TO_POINT',
+      category: 'VEHICLE_CHANGE',
+      secondaryVehicleId: 'veh-2',
+      workType: null,
+      otpRequired: true,
+      yardRuleRequired: true,
+      customChecklistConfig: null,
+      vehicleId: 'veh-1',
+      notes: 'Swap at yard',
+    });
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          category: 'VEHICLE_CHANGE',
+          otpRequired: true,
+          yardRuleRequired: true,
+          vehicleRequirement: {
+            create: expect.objectContaining({
+              vehicleId: 'veh-1',
+              secondaryVehicleId: 'veh-2',
+            }),
+          },
+        }),
+      })
+    );
+    expect(created.category).toBe('VEHICLE_CHANGE');
+    expect(created.secondaryVehicleId).toBe('veh-2');
+    expect(created.secondaryVehicle).toEqual({
+      id: 'veh-2',
+      makeAndModel: 'Innova',
+      registrationNumber: 'KL-07-BB-2222',
+    });
+    expect(created.tripAmount).toBe(1250);
+  });
+
+  it('persists and maps estimatedAmount on create, update, and findByIdAndCompanyId', async () => {
+    const baseRecord = {
+      id: 'order-est-1',
+      code: 'ORD-EST-1',
+      status: 'RECEIVED',
+      source: 'B2B_PORTAL',
+      companyId: 'company-1',
+      company: { companyName: 'Apex' },
+      tripType: 'POINT_TO_POINT',
+      category: 'DELIVERY',
+      workType: null,
+      otpRequired: true,
+      yardRuleRequired: true,
+      customChecklistConfig: null,
+      notes: null,
+      isCreditHeld: false,
+      creditHeldReason: null,
+      route: null,
+      fare: { amount: null, estimatedAmount: '575.00' },
+      vehicleRequirement: null,
+      contact: null,
+      cancellation: null,
+      rejection: null,
+      trip: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const create = vi.fn().mockResolvedValue(baseRecord);
+    const update = vi.fn().mockResolvedValue({
+      ...baseRecord,
+      fare: { amount: null, estimatedAmount: '640.50' },
+    });
+    const findFirst = vi.fn().mockResolvedValue(baseRecord);
+
+    const repository = new PrismaCompanyTripRequestsRepository({
+      order: { create, update, findFirst },
+    } as unknown as PrismaClient);
+
+    const created = await repository.create({
+      code: 'ORD-EST-1',
+      companyId: 'company-1',
+      status: 'RECEIVED' as any,
+      source: 'B2B_PORTAL' as any,
+      tripType: 'POINT_TO_POINT',
+      estimatedAmount: 575,
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          fare: { create: { estimatedAmount: 575 } },
+        }),
+      })
+    );
+    expect(created.estimatedAmount).toBe(575);
+    expect(created.tripAmount).toBeNull();
+
+    const updated = await repository.update('order-est-1', { estimatedAmount: 640.5 });
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          fare: {
+            upsert: {
+              create: { estimatedAmount: 640.5 },
+              update: { estimatedAmount: 640.5 },
+            },
+          },
+        }),
+      })
+    );
+    expect(updated.estimatedAmount).toBe(640.5);
+
+    const found = await repository.findByIdAndCompanyId('order-est-1', 'company-1');
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          fare: { select: { amount: true, estimatedAmount: true } },
+        }),
+      })
+    );
+    expect(found?.estimatedAmount).toBe(575);
+  });
 });

@@ -43,7 +43,7 @@ export class SuperAdminManagementService implements ISuperAdminManagementService
       regionIds: admin.regionIds ?? [],
       regions: admin.regions ?? [],
       isActive: admin.status === UserStatus.ACTIVE,
-      status: admin.status,
+      status: admin.status === UserStatus.ACTIVE && !admin.hasSignedIn ? 'INVITED' : admin.status,
       createdAt: admin.createdAt.toISOString(),
       updatedAt: admin.updatedAt.toISOString(),
     };

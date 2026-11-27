@@ -77,6 +77,13 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
     updatedAt: '2026-01-01T00:00:00.000Z',
   }
 
+  const onboardingApplicant: Driver = {
+    ...singleRegionDriver,
+    status: 'PENDING_REVIEW',
+    zone: 'Bengaluru',
+    preferredZones: ['Bengaluru', 'Mysuru'],
+  }
+
   describe('DriverRegionUtils', () => {
     it('resolves multiple region IDs to proper names', () => {
       const names = getDriverRegionNames(multiRegionDriver, mockAvailableRegions)
@@ -155,7 +162,7 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
       render(
         <QueryClientProvider client={queryClient}>
           <DriverOnboardingTable
-            drivers={[multiRegionDriver]}
+            drivers={[onboardingApplicant]}
             isLoading={false}
             onSelectDriver={vi.fn()}
           />
@@ -163,8 +170,8 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
       )
 
       expect(screen.getByText('Operating Regions')).toBeInTheDocument()
-      expect(screen.getByText('NCR')).toBeInTheDocument()
-      expect(screen.getByText('Mumbai')).toBeInTheDocument()
+      expect(screen.getByText('Bengaluru')).toBeInTheDocument()
+      expect(screen.getByText('Mysuru')).toBeInTheDocument()
     })
   })
 
@@ -173,7 +180,7 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
       render(
         <QueryClientProvider client={queryClient}>
           <DriverOnboardingDrawer
-            driver={multiRegionDriver}
+            driver={onboardingApplicant}
             isOpen={true}
             onClose={vi.fn()}
           />
@@ -181,8 +188,8 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
       )
 
       expect(screen.getByText('Operating Regions')).toBeInTheDocument()
-      expect(screen.getByText('NCR')).toBeInTheDocument()
-      expect(screen.getByText('Mumbai')).toBeInTheDocument()
+      expect(screen.getByText('Bengaluru')).toBeInTheDocument()
+      expect(screen.getByText('Mysuru')).toBeInTheDocument()
     })
   })
 

@@ -1,9 +1,11 @@
 import { BadRequestError } from '@shared/errors/app.error.js';
 import { estimateTransit } from '@shared/utils/distance.util.js';
 import {
+  B2BTripCategory,
   CompanyTripRequestEntity,
   CreateCompanyTripRequestDto,
   CreateOrderRepoInput,
+  CustomChecklistItem,
   OrderSource,
   OrderStatus,
   SaveCompanyTripRequestDraftDto,
@@ -58,6 +60,35 @@ export function resolveTransitMetrics(dto: TransitMetricsInput): {
   return { distanceKm, etaMinutes };
 }
 
+// normalize category fields and enforce category defaults
+export function normalizeCategoryFields(input: {
+  category?: B2BTripCategory | string | null;
+  secondaryVehicleId?: string | null;
+  workType?: string | null;
+  otpRequired?: boolean | null;
+  yardRuleRequired?: boolean | null;
+  customChecklistConfig?: CustomChecklistItem[] | null;
+}) {
+  const category = (input.category ?? 'DELIVERY') as B2BTripCategory;
+  const secondaryVehicleId = category === 'VEHICLE_CHANGE' ? (input.secondaryVehicleId ?? null) : null;
+  const workType = category === 'OTHER_WORKS' ? (input.workType?.trim() || null) : null;
+  const otpRequired = category === 'OTHER_WORKS' ? (input.otpRequired ?? true) : true;
+  const yardRuleRequired = input.yardRuleRequired ?? (category !== 'OTHER_WORKS');
+  const customChecklistConfig =
+    category === 'OTHER_WORKS' && input.customChecklistConfig?.length
+      ? input.customChecklistConfig
+      : null;
+
+  return {
+    category,
+    secondaryVehicleId,
+    workType,
+    otpRequired,
+    yardRuleRequired,
+    customChecklistConfig,
+  };
+}
+
 // build order input for new submitted trip request
 export function buildCreateTripRequestInput(
   companyId: string,
@@ -71,6 +102,7 @@ export function buildCreateTripRequestInput(
     status: OrderStatus.RECEIVED,
     source: OrderSource.B2B_PORTAL,
     tripType: normalizeTripType(dto.tripType, 'POINT_TO_POINT')!,
+    ...normalizeCategoryFields(dto),
     pickupAddress: dto.pickupAddress,
     pickupLatitude: dto.pickupLatitude,
     pickupLongitude: dto.pickupLongitude,
@@ -87,6 +119,7 @@ export function buildCreateTripRequestInput(
     notes: dto.notes ?? dto.note ?? null,
     distanceKm,
     etaMinutes,
+    estimatedAmount: dto.estimatedAmount ?? null,
   };
 }
 
@@ -97,11 +130,18 @@ export function buildCreateDraftInput(
   vehicle: ResolvedVehicleLike | null,
   scheduledAt: Date | null
 ): Omit<CreateOrderRepoInput, 'code'> {
+  const category = dto.category ?? 'DELIVERY';
   return {
     companyId,
     status: OrderStatus.DRAFT,
     source: OrderSource.B2B_PORTAL,
     tripType: normalizeTripType(dto.tripType, 'POINT_TO_POINT')!,
+    category,
+    ...(dto.secondaryVehicleId !== undefined && { secondaryVehicleId: dto.secondaryVehicleId }),
+    ...(dto.workType !== undefined && { workType: dto.workType?.trim() || null }),
+    ...(dto.otpRequired !== undefined && dto.otpRequired !== null && { otpRequired: dto.otpRequired }),
+    yardRuleRequired: dto.yardRuleRequired ?? (category !== 'OTHER_WORKS'),
+    ...(dto.customChecklistConfig !== undefined && { customChecklistConfig: dto.customChecklistConfig }),
     pickupAddress: dto.pickupAddress ?? null,
     pickupLatitude: dto.pickupLatitude ?? null,
     pickupLongitude: dto.pickupLongitude ?? null,
@@ -116,6 +156,7 @@ export function buildCreateDraftInput(
     contactName: dto.contactName ?? null,
     contactPhone: dto.contactPhone ?? null,
     notes: dto.notes ?? dto.note ?? null,
+    ...(dto.estimatedAmount !== undefined && { estimatedAmount: dto.estimatedAmount }),
   };
 }
 
@@ -129,6 +170,7 @@ export function buildSubmitDraftUpdateInput(
   return {
     status: OrderStatus.RECEIVED,
     tripType: validData.tripType,
+    ...normalizeCategoryFields(validData),
     pickupAddress: validData.pickupAddress,
     pickupLatitude: validData.pickupLatitude,
     pickupLongitude: validData.pickupLongitude,
@@ -145,6 +187,7 @@ export function buildSubmitDraftUpdateInput(
     notes: validData.notes ?? validData.note ?? null,
     distanceKm,
     etaMinutes,
+    estimatedAmount: validData.estimatedAmount ?? null,
   };
 }
 
@@ -212,6 +255,13 @@ export function buildTripRequestUpdateInput(
     ...(dto.contactName !== undefined && { contactName: dto.contactName }),
     ...(dto.contactPhone !== undefined && { contactPhone: dto.contactPhone }),
     ...(notes !== undefined && { notes }),
+    ...(dto.category !== undefined && dto.category !== null && { category: dto.category }),
+    ...(dto.secondaryVehicleId !== undefined && { secondaryVehicleId: dto.secondaryVehicleId }),
+    ...(dto.workType !== undefined && { workType: dto.workType?.trim() || null }),
+    ...(dto.otpRequired !== undefined && dto.otpRequired !== null && { otpRequired: dto.otpRequired }),
+    ...(dto.yardRuleRequired !== undefined && dto.yardRuleRequired !== null && { yardRuleRequired: dto.yardRuleRequired }),
+    ...(dto.customChecklistConfig !== undefined && { customChecklistConfig: dto.customChecklistConfig }),
+    ...('estimatedAmount' in dto && dto.estimatedAmount !== undefined && { estimatedAmount: dto.estimatedAmount }),
   };
 }
 
@@ -232,8 +282,35 @@ export function validateDraftSubmissionPayload(
     existingTime = `${hours}:${minutes}`;
   }
 
+  const category = (payload?.category ?? existing.category ?? 'DELIVERY') as B2BTripCategory;
+  const switchedCategory =
+    payload?.category !== undefined && payload?.category !== null && payload.category !== existing.category;
+
   const mergedData = {
     tripType: payload?.tripType ?? existing.tripType,
+    category,
+    secondaryVehicleId:
+      category === 'VEHICLE_CHANGE'
+        ? (payload?.secondaryVehicleId !== undefined ? payload.secondaryVehicleId : existing.secondaryVehicleId)
+        : null,
+    workType:
+      category === 'OTHER_WORKS'
+        ? (payload?.workType !== undefined ? payload.workType : existing.workType)
+        : null,
+    otpRequired:
+      category === 'OTHER_WORKS'
+        ? (payload?.otpRequired !== undefined && payload?.otpRequired !== null ? payload.otpRequired : existing.otpRequired)
+        : (payload?.otpRequired ?? true),
+    yardRuleRequired:
+      payload?.yardRuleRequired !== undefined && payload?.yardRuleRequired !== null
+        ? payload.yardRuleRequired
+        : switchedCategory
+          ? category !== 'OTHER_WORKS'
+          : existing.yardRuleRequired,
+    customChecklistConfig:
+      category === 'OTHER_WORKS'
+        ? (payload?.customChecklistConfig !== undefined ? payload.customChecklistConfig : existing.customChecklistConfig)
+        : (payload?.customChecklistConfig ?? null),
     pickupAddress: payload?.pickupAddress ?? existing.pickupAddress ?? undefined,
     pickupLatitude: payload?.pickupLatitude ?? existing.pickupLatitude ?? undefined,
     pickupLongitude: payload?.pickupLongitude ?? existing.pickupLongitude ?? undefined,
@@ -250,6 +327,10 @@ export function validateDraftSubmissionPayload(
     isElectric: payload?.isElectric ?? existing.isElectric,
     contactName: payload?.contactName ?? existing.contactName ?? undefined,
     contactPhone: payload?.contactPhone ?? existing.contactPhone ?? undefined,
+    estimatedAmount:
+      payload?.estimatedAmount !== undefined
+        ? (payload.estimatedAmount ?? undefined)
+        : (existing.estimatedAmount ?? undefined),
   };
 
   const validation = createCompanyTripRequestSchema.safeParse(mergedData);

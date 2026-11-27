@@ -804,6 +804,8 @@ model Order {
   category              TripCategory   @default(DELIVERY)
   b2cType               B2cTripType?   @map("b2c_type")
   otpRequired           Boolean        @default(true) @map("otp_required")
+  yardRuleRequired      Boolean        @default(true) @map("yard_rule_required")
+  workType              String?        @map("work_type") @db.VarChar(100)
   customChecklistConfig Json?          @map("custom_checklist_config")
   notes                 String?        @db.VarChar(2000)
   deliveryOtp           String?        @map("delivery_otp") @db.VarChar(6)
@@ -853,16 +855,19 @@ model OrderRoute {
 }
 
 model OrderVehicleRequirement {
-  orderId       String  @id @map("order_id") @db.Uuid
-  vehicleId     String? @map("vehicle_id") @db.Uuid
-  vehicleNeeded String? @map("vehicle_needed") @db.VarChar(100)
-  automatic     Boolean @default(false)
-  isElectric    Boolean @default(false) @map("is_electric")
+  orderId            String  @id @map("order_id") @db.Uuid
+  vehicleId          String? @map("vehicle_id") @db.Uuid
+  secondaryVehicleId String? @map("secondary_vehicle_id") @db.Uuid
+  vehicleNeeded      String? @map("vehicle_needed") @db.VarChar(100)
+  automatic          Boolean @default(false)
+  isElectric         Boolean @default(false) @map("is_electric")
 
-  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  vehicle CompanyVehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  order            Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  vehicle          CompanyVehicle? @relation("PrimaryOrderVehicle", fields: [vehicleId], references: [id], onDelete: SetNull)
+  secondaryVehicle CompanyVehicle? @relation("SecondaryOrderVehicle", fields: [secondaryVehicleId], references: [id], onDelete: SetNull)
 
   @@index([vehicleId])
+  @@index([secondaryVehicleId])
   @@map("order_vehicle_requirements")
 }
 
@@ -879,6 +884,7 @@ model OrderContact {
 model OrderFare {
   orderId            String    @id @map("order_id") @db.Uuid
   amount             Decimal?  @db.Decimal(12, 2)
+  estimatedAmount    Decimal?  @map("estimated_amount") @db.Decimal(12, 2)
   fareConfirmedAt    DateTime? @map("fare_confirmed_at") @db.Timestamptz(6)
   fareConfirmedBy    String?   @map("fare_confirmed_by") @db.Uuid
   fareAdjustmentNote String?   @map("fare_adjustment_note") @db.VarChar(1000)
@@ -1012,8 +1018,9 @@ model CompanyVehicle {
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt          DateTime?           @map("deleted_at") @db.Timestamptz(6)
 
-  company                  Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  orderVehicleRequirements OrderVehicleRequirement[]
+  company                           Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  orderVehicleRequirements          OrderVehicleRequirement[] @relation("PrimaryOrderVehicle")
+  secondaryOrderVehicleRequirements OrderVehicleRequirement[] @relation("SecondaryOrderVehicle")
 
   @@index([companyId])
   @@map("company_vehicles")

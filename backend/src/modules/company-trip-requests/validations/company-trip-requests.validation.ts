@@ -2,6 +2,15 @@ import { z } from 'zod';
 import { phoneSchema } from '../../../shared/validation/phone.js';
 import { OrderStatus } from '../types/company-trip-requests.types.js';
 
+export const b2bTripCategorySchema = z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS']);
+
+export const customChecklistItemSchema = z
+  .object({
+    label: z.string().trim().min(1, 'Checklist item label is required').max(255),
+    required: z.boolean(),
+  })
+  .strict();
+
 export const tripRequestIdParamSchema = z.object({
   id: z.string().uuid('Trip request ID must be a valid UUID'),
 });
@@ -24,6 +33,7 @@ export const createCompanyTripRequestSchema = z
   .object({
     eta: z.number().int().min(0).max(2147483647).optional(),
     distance: z.number().finite().min(0).max(99999999.99).optional(),
+    estimatedAmount: z.number().finite().nonnegative().max(99999999.99).optional(),
     tripType: z.string().optional().default('POINT_TO_POINT'),
     pickupAddress: z.string().min(1, 'Pickup address is required').max(500),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90'),
@@ -44,8 +54,54 @@ export const createCompanyTripRequestSchema = z
     draft: z.boolean().optional(),
     contactName: z.string().max(150).optional(),
     contactPhone: phoneSchema.optional(),
+    category: b2bTripCategorySchema.optional().default('DELIVERY'),
+    secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
+    workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
+    otpRequired: z.boolean().optional(),
+    yardRuleRequired: z.boolean().optional(),
+    customChecklistConfig: z.array(customChecklistItemSchema).max(50).optional().nullable(),
   })
   .superRefine((data, ctx) => {
+    if (data.category === 'VEHICLE_CHANGE') {
+      if (!data.secondaryVehicleId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Secondary vehicle is required for vehicle change requests',
+          path: ['secondaryVehicleId'],
+        });
+      } else if (data.vehicleId && data.secondaryVehicleId === data.vehicleId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Secondary vehicle must differ from primary vehicle',
+          path: ['secondaryVehicleId'],
+        });
+      }
+    }
+
+    if (data.category === 'OTHER_WORKS' && (!data.workType || data.workType.trim().length === 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Work type is required for other works requests',
+        path: ['workType'],
+      });
+    }
+
+    if (data.category !== 'OTHER_WORKS') {
+      if (data.otpRequired === false) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Closure OTP is required for this trip category',
+          path: ['otpRequired'],
+        });
+      }
+      if (data.customChecklistConfig && data.customChecklistConfig.length > 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Custom checklist is only supported for other works requests',
+          path: ['customChecklistConfig'],
+        });
+      }
+    }
     if (!data.vehicleId && (!data.vehicleType || data.automatic === undefined || data.isElectric === undefined)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -126,6 +182,13 @@ export const saveCompanyTripRequestDraftSchema = z
     isElectric: z.boolean().optional().nullable(),
     contactName: z.string().max(150).optional().nullable(),
     contactPhone: phoneSchema.optional().nullable(),
+    category: b2bTripCategorySchema.optional().nullable(),
+    secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
+    workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
+    otpRequired: z.boolean().optional().nullable(),
+    yardRuleRequired: z.boolean().optional().nullable(),
+    customChecklistConfig: z.array(customChecklistItemSchema).max(50).optional().nullable(),
+    estimatedAmount: z.number().finite().nonnegative().max(99999999.99).optional().nullable(),
   })
   .superRefine((data, ctx) => {
     // validate note if provided
@@ -179,8 +242,39 @@ export const updateCompanyTripRequestSchema = z
     isElectric: z.boolean().optional(),
     contactName: z.string().max(150).optional(),
     contactPhone: phoneSchema.optional(),
+    category: b2bTripCategorySchema.optional().nullable(),
+    secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
+    workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
+    otpRequired: z.boolean().optional().nullable(),
+    yardRuleRequired: z.boolean().optional().nullable(),
+    customChecklistConfig: z.array(customChecklistItemSchema).max(50).optional().nullable(),
+    estimatedAmount: z.number().finite().nonnegative().max(99999999.99).optional().nullable(),
   })
   .superRefine((data, ctx) => {
+    if (data.category !== undefined && data.category !== null && data.category !== 'OTHER_WORKS') {
+      if (data.otpRequired === false) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Closure OTP is required for this trip category',
+          path: ['otpRequired'],
+        });
+      }
+      if (data.customChecklistConfig && data.customChecklistConfig.length > 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Custom checklist is only supported for other works requests',
+          path: ['customChecklistConfig'],
+        });
+      }
+    }
+
+    if (data.vehicleId && data.secondaryVehicleId && data.secondaryVehicleId === data.vehicleId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Secondary vehicle must differ from primary vehicle',
+        path: ['secondaryVehicleId'],
+      });
+    }
     if (data.date) {
       const now = new Date();
       const todayY = now.getFullYear();

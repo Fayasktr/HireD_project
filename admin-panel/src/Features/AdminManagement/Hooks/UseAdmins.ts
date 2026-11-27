@@ -34,21 +34,24 @@ export function useAdminStats() {
   const statsQuery = useQuery({
     queryKey: ['admin-stats-summary'],
     queryFn: async () => {
-      const res = await adminApi.getAdmins({ limit: 100 })
-      const items = res.items || []
-      const total = res.total ?? items.length
-      const active = items.filter((a) => a.isActive || a.status === 'ACTIVE').length
-      const inactive = items.filter(
-        (a) => !a.isActive || a.status === 'INACTIVE' || a.status === 'DEACTIVATED'
-      ).length
-      return { total, active, inactive }
+      const [active, invited, inactive] = await Promise.all([
+        adminApi.getAdmins({ status: 'ACTIVE', limit: 1 }),
+        adminApi.getAdmins({ status: 'INVITED', limit: 1 }),
+        adminApi.getAdmins({ status: 'INACTIVE', limit: 1 }),
+      ])
+      return {
+        total: active.total + invited.total + inactive.total,
+        active: active.total,
+        invited: invited.total,
+        inactive: inactive.total,
+      }
     },
-    staleTime: 30000,
   })
 
   return {
     total: statsQuery.data?.total ?? 0,
     active: statsQuery.data?.active ?? 0,
+    invited: statsQuery.data?.invited ?? 0,
     inactive: statsQuery.data?.inactive ?? 0,
     isLoading: statsQuery.isLoading,
   }

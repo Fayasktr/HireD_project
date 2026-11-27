@@ -13,9 +13,11 @@ import {
 } from '../types/admin-drivers.types.js';
 import {
   DRIVER_VEHICLE_CAPABILITIES,
+  driverPreferredZonesInclude,
   driverUserInclude,
   fromVehicleTypes,
   mapApiEmail,
+  mapDriverPreferredZones,
   toDriverCalendarDate,
 } from './admin-drivers.repository.mapper.js';
 
@@ -178,6 +180,7 @@ export class AdminDriversDirectoryRepository {
         orderBy,
         include: {
           ...driverUserInclude,
+          ...(onboardingQueue ? driverPreferredZonesInclude : {}),
           documents: {
             select: {
               id: true,
@@ -220,7 +223,7 @@ export class AdminDriversDirectoryRepository {
     ]);
 
     const drivers: AdminDriverListItemDto[] = records.map((record: any) =>
-      this.mapDirectoryDriverRecord(record)
+      this.mapDirectoryDriverRecord(record, onboardingQueue)
     );
 
     const summary: DriverOnboardingSummaryDto = {
@@ -232,7 +235,7 @@ export class AdminDriversDirectoryRepository {
     return { drivers, total, summary };
   }
 
-  private mapDirectoryDriverRecord(record: any): AdminDriverListItemDto {
+  private mapDirectoryDriverRecord(record: any, onboardingQueue?: boolean): AdminDriverListItemDto {
     const docsBySlot = new Map<string, any>();
     for (const doc of record.documents || []) {
       docsBySlot.set(doc.documentType + '_' + doc.side, doc);
@@ -316,6 +319,7 @@ export class AdminDriversDirectoryRepository {
       verificationStage: record.verificationStage ?? 'SUBMITTED',
       zone: record.zone,
       regionId: record.regionId ?? null,
+      ...(onboardingQueue ? { preferredZones: mapDriverPreferredZones(record) } : {}),
       pincode: record.pincode,
       locality: record.locality,
       vehicleType: fromVehicleTypes(record.vehicleTypes),

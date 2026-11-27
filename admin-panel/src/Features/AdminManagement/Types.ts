@@ -28,7 +28,7 @@ export interface AdminUser {
 
 export interface AdminListParams {
   search?: string
-  status?: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
+  status?: 'ACTIVE' | 'INVITED' | 'INACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
   regionId?: string
   page?: number
   limit?: number

@@ -2,16 +2,16 @@ services:
   postgres:
     image: postgres:18
     environment:
-      POSTGRES_USER: hired
+      POSTGRES_USER: hired2
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: hired
+      POSTGRES_DB: hired2
       TZ: Asia/Kolkata
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hired -d hired"]
+      test: ["CMD-SHELL", "pg_isready -U hired2 -d hired2"]
       interval: 5s
       timeout: 5s
       retries: 10

@@ -42,6 +42,7 @@ class InMemoryAdminRepository implements IAdminManagementRepository {
       regionIds: [],
       regions: [],
       status: UserStatus.ACTIVE,
+      hasSignedIn: true,
       createdAt: now,
       updatedAt: now,
     });
@@ -55,6 +56,7 @@ class InMemoryAdminRepository implements IAdminManagementRepository {
       regionIds: [kochiRegionId],
       regions: [availableRegions[kochiRegionId]],
       status: UserStatus.ACTIVE,
+      hasSignedIn: true,
       createdAt: now,
       updatedAt: now,
     });
@@ -72,7 +74,11 @@ class InMemoryAdminRepository implements IAdminManagementRepository {
       item.role !== 'SUPER_ADMIN' &&
       (!query.role || item.role === query.role) &&
       (!query.regionId || item.regionIds.includes(query.regionId)) &&
-      (!query.status || (query.status === 'INACTIVE' ? item.status !== UserStatus.ACTIVE : item.status === query.status)) &&
+      (!query.status || (query.status === 'INACTIVE'
+        ? item.status !== UserStatus.ACTIVE
+        : query.status === 'INVITED'
+          ? item.status === UserStatus.ACTIVE && !item.hasSignedIn
+          : item.status === query.status && (query.status !== 'ACTIVE' || item.hasSignedIn))) &&
       (!query.search || item.email.includes(query.search) || item.phone?.includes(query.search) || item.fullName?.toLowerCase().includes(query.search.toLowerCase()))
     );
     return { items: matching.slice((query.page - 1) * query.limit, query.page * query.limit), total: matching.length };
@@ -100,6 +106,7 @@ class InMemoryAdminRepository implements IAdminManagementRepository {
       regionIds,
       regions: regionIds.map((rid) => availableRegions[rid]).filter(Boolean),
       status: UserStatus.ACTIVE,
+      hasSignedIn: false,
       createdAt: now,
       updatedAt: now,
     };
@@ -161,7 +168,7 @@ describe('Super-admin staff management routes (/api/v1/staff/members)', () => {
     expect(allowed.status).toBe(200);
     expect(allowed.body.data).toMatchObject({ page: 1, limit: 10, total: 1 });
     expect(allowed.body.data.items).toEqual([
-      expect.objectContaining({ id: adminId, role: 'ADMIN', isSuperAdmin: false, regionIds: [kochiRegionId] }),
+      expect.objectContaining({ id: adminId, role: 'ADMIN', isSuperAdmin: false, status: 'ACTIVE', regionIds: [kochiRegionId] }),
     ]);
   });
 
@@ -179,6 +186,8 @@ describe('Super-admin staff management routes (/api/v1/staff/members)', () => {
     expect(opsDefault.body.data.admin).toMatchObject({
       email: 'ops.exec@example.com',
       role: 'OPERATIONS_EXECUTIVE',
+      status: 'INVITED',
+      isActive: true,
       canViewPrices: false,
       regionIds: [kochiRegionId, bengaluruRegionId],
     });

@@ -41,6 +41,13 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       companyId: data.companyId,
       companyName: null,
       tripType: data.tripType,
+      category: data.category ?? 'DELIVERY',
+      secondaryVehicleId: data.secondaryVehicleId ?? null,
+      secondaryVehicle: null,
+      workType: data.workType ?? null,
+      otpRequired: data.otpRequired ?? true,
+      yardRuleRequired: data.yardRuleRequired ?? true,
+      customChecklistConfig: data.customChecklistConfig ?? null,
       pickupAddress: data.pickupAddress ?? null,
       pickupLatitude: data.pickupLatitude ?? null,
       pickupLongitude: data.pickupLongitude ?? null,
@@ -61,6 +68,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       notes: data.notes ?? null,
       distanceKm: data.distanceKm ?? null,
       etaMinutes: data.etaMinutes ?? null,
+      estimatedAmount: data.estimatedAmount ?? null,
       isCreditHeld: data.isCreditHeld ?? false,
       creditHeldReason: data.creditHeldReason ?? null,
       assignment: null,
@@ -70,8 +78,8 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
 
     this.store.set(id, record);
     this.orderMeta.set(id, {
-      category: 'DELIVERY',
-      otpRequired: true,
+      category: data.category ?? 'DELIVERY',
+      otpRequired: data.otpRequired ?? true,
       deliveryOtp: null,
       yardReceiverOtp: null,
     });
@@ -174,8 +182,8 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     }
 
     items.sort((a, b) => {
-      const timeA = a.scheduledAt ? a.scheduledAt.getTime() : 0;
-      const timeB = b.scheduledAt ? b.scheduledAt.getTime() : 0;
+      const timeA = a.createdAt ? a.createdAt.getTime() : 0;
+      const timeB = b.createdAt ? b.createdAt.getTime() : 0;
       return timeB - timeA;
     });
 
@@ -197,7 +205,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
   ): Promise<CompanyTripRequestEntity | null> {
     const match = Array.from(this.store.values()).find((request) =>
       request.companyId === companyId &&
-      request.vehicleId === vehicleId &&
+      (request.vehicleId === vehicleId || request.secondaryVehicleId === vehicleId) &&
       request.scheduledAt?.getTime() === scheduledAt.getTime() &&
       [OrderStatus.RECEIVED, OrderStatus.ACCEPTED, OrderStatus.DRIVER_ASSIGNED, OrderStatus.ONGOING].includes(request.status) &&
       request.id !== excludeId
@@ -220,6 +228,12 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       ...existing,
       ...(data.status !== undefined && { status: data.status }),
       ...(data.tripType !== undefined && { tripType: data.tripType }),
+      ...(data.category !== undefined && { category: data.category }),
+      ...(data.secondaryVehicleId !== undefined && { secondaryVehicleId: data.secondaryVehicleId }),
+      ...(data.workType !== undefined && { workType: data.workType }),
+      ...(data.otpRequired !== undefined && { otpRequired: data.otpRequired }),
+      ...(data.yardRuleRequired !== undefined && { yardRuleRequired: data.yardRuleRequired }),
+      ...(data.customChecklistConfig !== undefined && { customChecklistConfig: data.customChecklistConfig }),
       ...(data.pickupAddress !== undefined && { pickupAddress: data.pickupAddress }),
       ...(data.pickupLatitude !== undefined && { pickupLatitude: data.pickupLatitude }),
       ...(data.pickupLongitude !== undefined && { pickupLongitude: data.pickupLongitude }),
@@ -236,12 +250,18 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       ...(data.notes !== undefined && { notes: data.notes }),
       ...(data.distanceKm !== undefined && { distanceKm: data.distanceKm }),
       ...(data.etaMinutes !== undefined && { etaMinutes: data.etaMinutes }),
+      ...(data.estimatedAmount !== undefined && { estimatedAmount: data.estimatedAmount }),
       ...(data.isCreditHeld !== undefined && { isCreditHeld: data.isCreditHeld }),
       ...(data.creditHeldReason !== undefined && { creditHeldReason: data.creditHeldReason }),
       updatedAt: new Date(),
     };
 
     this.store.set(id, updated);
+    const prevMeta = this.orderMeta.get(id);
+    if (prevMeta) {
+      if (data.category !== undefined) prevMeta.category = data.category;
+      if (data.otpRequired !== undefined) prevMeta.otpRequired = data.otpRequired;
+    }
     return this.toDomain(updated);
   }
 

@@ -4,6 +4,7 @@ import { logger } from '@shared/utils/logger.util.js';
 import {
   calculateOperatingElapsedMs,
   getTomorrowIsoDate,
+  isAtOrPastLocalTime,
   OperatingHoursConfig,
   toLocalIsoDate,
 } from '@shared/utils/operating-hours.util.js';
@@ -29,6 +30,7 @@ import {
 export interface LeaveRequestServiceConfig {
   operatingHours: OperatingHoursConfig;
   escalationSlaMinutes: number;
+  promptTime?: string;
   now?: () => Date;
 }
 
@@ -39,11 +41,13 @@ const DEFAULT_CONFIG: LeaveRequestServiceConfig = {
     timeZone: 'Asia/Kolkata',
   },
   escalationSlaMinutes: 180,
+  promptTime: '18:00',
 };
 
 export class LeaveRequestService implements ILeaveRequestService {
   private readonly operatingHours: OperatingHoursConfig;
   private readonly escalationSlaMs: number;
+  private readonly promptTime: string;
   private readonly clock: () => Date;
 
   constructor(
@@ -53,6 +57,7 @@ export class LeaveRequestService implements ILeaveRequestService {
   ) {
     this.operatingHours = config.operatingHours ?? DEFAULT_CONFIG.operatingHours;
     this.escalationSlaMs = (config.escalationSlaMinutes ?? DEFAULT_CONFIG.escalationSlaMinutes) * 60 * 1000;
+    this.promptTime = config.promptTime ?? DEFAULT_CONFIG.promptTime ?? '18:00';
     this.clock = config.now ?? (() => new Date());
   }
 
@@ -68,6 +73,7 @@ export class LeaveRequestService implements ILeaveRequestService {
     const pendingLeaveDates: string[] = [];
     const rejectedLeaveDates: string[] = [];
     let tomorrowStatus: TomorrowCalendarStatus = 'NOT_MARKED';
+    let tomorrowRow: LeaveRequestRecord | null = null;
 
     for (const row of rows) {
       if (row.responseStatus === AvailabilityResponseStatus.NO) {
@@ -82,8 +88,14 @@ export class LeaveRequestService implements ILeaveRequestService {
 
       if (row.forDate === tomorrowIso) {
         tomorrowStatus = this.toTomorrowStatus(row);
+        tomorrowRow = row;
       }
     }
+
+    const promptSentAt = tomorrowRow?.promptSentAt ?? null;
+    const isPastPromptTime = isAtOrPastLocalTime(now, this.promptTime, this.operatingHours.timeZone);
+    const shouldPrompt =
+      tomorrowStatus === 'NOT_MARKED' && (promptSentAt !== null || isPastPromptTime);
 
     return {
       driverId: driver.id,
@@ -91,7 +103,12 @@ export class LeaveRequestService implements ILeaveRequestService {
       unavailableDates,
       pendingLeaveDates,
       rejectedLeaveDates,
-      tomorrow: { forDate: tomorrowIso, status: tomorrowStatus },
+      tomorrow: {
+        forDate: tomorrowIso,
+        status: tomorrowStatus,
+        shouldPrompt,
+        promptSentAt,
+      },
     };
   }
 

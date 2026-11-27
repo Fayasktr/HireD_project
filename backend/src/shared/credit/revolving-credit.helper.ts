@@ -12,16 +12,8 @@ export interface CreditCheckResult {
   availableCredit: number;
 }
 
-// estimate client billable amount using active price chart for company or global default
-export async function estimateClientCharge(
-  db: DbClient,
-  companyId: string,
-  distanceKm: number | null | undefined,
-): Promise<number> {
-  if (distanceKm == null || !Number.isFinite(distanceKm) || distanceKm <= 0) {
-    return 0;
-  }
-
+// load active price chart for company or default
+async function findActiveClientPriceChart(db: DbClient, companyId: string) {
   let chart = await db.clientPriceChart.findFirst({
     where: { companyId, isActive: true },
     orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
@@ -36,12 +28,51 @@ export async function estimateClientCharge(
     });
   }
 
-  if (!chart || chart.bands.length === 0) {
+  return chart && chart.bands.length > 0 ? chart : null;
+}
+
+// estimate client billable amount using active price chart for company or global default
+export async function estimateClientCharge(
+  db: DbClient,
+  companyId: string,
+  distanceKm: number | null | undefined,
+): Promise<number> {
+  if (distanceKm == null || !Number.isFinite(distanceKm) || distanceKm <= 0) {
+    return 0;
+  }
+
+  const chart = await findActiveClientPriceChart(db, companyId);
+  if (!chart) {
     return 0;
   }
 
   const calc = calculateClientFare(chart.bands, distanceKm, chart.pricingMode);
   return calc ? calc.estimatedTotal : 0;
+}
+
+// batch estimate client charges for multiple distances using one chart lookup
+export async function estimateClientChargesForDistances(
+  db: DbClient,
+  companyId: string,
+  distances: Array<number | null | undefined>,
+): Promise<Array<number | null>> {
+  const hasValidDistance = distances.some((d) => d != null && Number.isFinite(d) && d > 0);
+  if (!hasValidDistance) {
+    return distances.map(() => null);
+  }
+
+  const chart = await findActiveClientPriceChart(db, companyId);
+  if (!chart) {
+    return distances.map(() => null);
+  }
+
+  return distances.map((distanceKm) => {
+    if (distanceKm == null || !Number.isFinite(distanceKm) || distanceKm <= 0) {
+      return null;
+    }
+    const calc = calculateClientFare(chart.bands, distanceKm, chart.pricingMode);
+    return calc && calc.estimatedTotal > 0 ? calc.estimatedTotal : null;
+  });
 }
 
 // check whether adding estimatedCharge exceeds company's revolving credit limit

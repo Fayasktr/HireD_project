@@ -70,11 +70,15 @@ export function calculateClientFareFromChart(
     throw new BadRequestError(`Distance ${distanceKm} km does not match any configured rate card band`);
   }
 
+  const roundedEstimatedTotal = new Prisma.Decimal(calc.estimatedTotal)
+    .toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
+    .toNumber();
+
   const wouldExceedCredit =
     creditStatus.creditLimit > 0
       ? new Prisma.Decimal(creditStatus.usedCredit)
           .plus(creditStatus.reservedCredit)
-          .plus(calc.estimatedTotal)
+          .plus(roundedEstimatedTotal)
           .gt(creditStatus.creditLimit)
       : false;
 
@@ -94,10 +98,10 @@ export function calculateClientFareFromChart(
       distanceKm,
       billableKm: calc.billableKm,
       distanceFare: calc.distanceFare,
-      estimatedTotal: calc.estimatedTotal,
+      estimatedTotal: roundedEstimatedTotal,
       ...(calc.tiers ? { tiers: calc.tiers } : {}),
     },
-    estimatedFare: calc.estimatedTotal,
+    estimatedFare: roundedEstimatedTotal,
     creditCheck: {
       creditLimit: creditStatus.creditLimit,
       usedCredit: creditStatus.usedCredit,

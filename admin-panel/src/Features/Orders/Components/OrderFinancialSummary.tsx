@@ -19,10 +19,11 @@ export const OrderFinancialSummary: React.FC<OrderFinancialSummaryProps> = ({
 }) => {
   const { formatAmount } = usePriceVisibility()
   const numericAmount = fare ?? amount
-  const formattedAmount =
+  const roundedAmount =
     numericAmount != null && !isNaN(Number(numericAmount))
-      ? formatAmount(numericAmount)
+      ? Math.round(Number(numericAmount))
       : null
+  const formattedAmount = roundedAmount != null ? formatAmount(roundedAmount) : null
 
   // Status: REJECTED
   if (status === 'REJECTED') {

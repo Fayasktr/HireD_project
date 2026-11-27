@@ -47,6 +47,14 @@ describe('Phase 2 Workstream 2: Revolving Credit Limit Lifecycle', () => {
       ],
     });
     expect(await estimateClientCharge(db, 'comp-1', 25)).toBe(575);
+
+    // rounds fractional estimated fare to whole rupees (600 + 0.31 * 25 = 607.75 -> 608)
+    db.clientPriceChart.findFirst.mockResolvedValueOnce({
+      id: 'chart-3',
+      pricingMode: 'EXCESS_KM',
+      bands: [{ minDistanceKm: 0, maxDistanceKm: null, baseFare: 600, ratePerKm: 25 }],
+    });
+    expect(await estimateClientCharge(db, 'comp-1', 0.31)).toBe(608);
   });
 
   it('detects credit limit breach and tracks reserve -> used -> payment restoration', async () => {

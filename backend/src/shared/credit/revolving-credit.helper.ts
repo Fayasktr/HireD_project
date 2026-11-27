@@ -49,7 +49,11 @@ export async function estimateClientCharge(
   }
 
   const calc = calculateClientFare(chart.bands, distanceKm, chart.pricingMode);
-  return calc ? calc.estimatedTotal : 0;
+  return calc
+    ? new Prisma.Decimal(calc.estimatedTotal)
+        .toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
+        .toNumber()
+    : 0;
 }
 
 // batch estimate client charges for multiple distances using one chart lookup
@@ -73,7 +77,11 @@ export async function estimateClientChargesForDistances(
       return null;
     }
     const calc = calculateClientFare(chart.bands, distanceKm, chart.pricingMode);
-    return calc && calc.estimatedTotal > 0 ? calc.estimatedTotal : null;
+    if (!calc) return null;
+    const rounded = new Prisma.Decimal(calc.estimatedTotal)
+      .toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
+      .toNumber();
+    return rounded > 0 ? rounded : null;
   });
 }
 

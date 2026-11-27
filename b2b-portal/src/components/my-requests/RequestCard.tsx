@@ -43,7 +43,7 @@ const formatINR = (val?: number | string | null): string => {
   if (val === undefined || val === null) return '—';
   const num = typeof val === 'number' ? val : parseFloat(String(val));
   if (isNaN(num)) return '—';
-  return `₹${num.toLocaleString('en-IN')}`;
+  return `₹${Math.round(num).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 };
 
 export interface RequestCardProps {

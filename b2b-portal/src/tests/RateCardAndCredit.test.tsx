@@ -185,8 +185,8 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
     );
     expect(screen.getByText('~78.4 km')).toBeInTheDocument();
     expect(screen.getByText('Est. 1 hr 35 mins')).toBeInTheDocument();
-    expect(screen.getByText(/3 progressive tiers/i)).toBeInTheDocument();
-    expect(screen.getByText(/final bill uses verified odometer km/i)).toBeInTheDocument();
+    expect(screen.queryByText(/progressive tier/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/final bill uses verified odometer km/i)).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/Operations Admin approval/i);
     expect(screen.getByRole('button', { name: /Submit Driver Request/i })).not.toBeDisabled();
   });
@@ -444,5 +444,53 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
     expect(sentBody.estimatedAmount).toBe(575);
     expect(sentBody.category).toBe('DELIVERY');
     expect('tripType' in sentBody).toBe(false);
+  });
+
+  it('displays rounded whole-rupee estimated fare without decimals in BookingSummarySidebar', async () => {
+    vi.spyOn(rateCardService, 'estimateTripFare').mockResolvedValue({
+      chartId: 'chart-3',
+      chartName: 'Standard Tariff',
+      companyId: null,
+      isDefault: true,
+      source: 'GLOBAL_DEFAULT',
+      pricingMode: 'EXCESS_KM',
+      currency: 'INR',
+      distanceKm: 0.31,
+      etaMinutes: 1,
+      matchedBand: { id: 'b1', minDistanceKm: 0, maxDistanceKm: null, baseFare: 600, ratePerKm: 25 },
+      breakdown: {
+        baseFare: 600,
+        ratePerKm: 25,
+        distanceKm: 0.31,
+        billableKm: 0.31,
+        distanceFare: 7.75,
+        estimatedTotal: 607.75,
+      },
+      estimatedFare: 607.75,
+      creditCheck: {
+        creditLimit: 50000,
+        usedCredit: 0,
+        reservedCredit: 0,
+        availableCredit: 50000,
+        wouldExceedCredit: false,
+      },
+    });
+
+    renderWithProviders(
+      <BookingSummarySidebar
+        reportingDate="2026-11-28"
+        reportingTime="10:00"
+        pickupLocation="Kochi Yard"
+        pickupCoords={{ lat: 9.9312, lng: 76.2673 }}
+        destinationLocation="Ernakulam Hub"
+        destinationCoords={{ lat: 9.9816, lng: 76.2999 }}
+        onSubmit={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('₹608')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/607\.75/)).not.toBeInTheDocument();
   });
 });

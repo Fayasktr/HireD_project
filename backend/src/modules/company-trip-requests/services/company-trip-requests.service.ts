@@ -166,7 +166,10 @@ export class CompanyTripRequestsService {
       }
       target.estimatedAmount = credit.estimatedCharge;
     } else if (clientEstimatedAmount !== undefined) {
-      target.estimatedAmount = clientEstimatedAmount;
+      target.estimatedAmount =
+        clientEstimatedAmount !== null
+          ? Math.round(clientEstimatedAmount)
+          : null;
     }
     if (credit.exceedsCredit) {
       target.status = OrderStatus.HELD_FOR_CREDIT_APPROVAL;

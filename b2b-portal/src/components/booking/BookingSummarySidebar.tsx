@@ -297,27 +297,8 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
                     Calculating...
                   </span>
                 ) : fareEstimate && typeof fareEstimate.estimatedFare === 'number' ? (
-                  <div className="space-y-0.5">
-                    <div className="text-sm font-bold text-[#6F2794]">
-                      ₹{fareEstimate.estimatedFare.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                    </div>
-                    {fareEstimate.breakdown && (
-                      <div className="text-[11px] text-slate-500">
-                        Base ₹{fareEstimate.breakdown.baseFare.toLocaleString('en-IN')}
-                        {fareEstimate.breakdown.billableKm > 0 && fareEstimate.breakdown.ratePerKm > 0
-                          ? ` + ${fareEstimate.breakdown.billableKm} km × ₹${fareEstimate.breakdown.ratePerKm}`
-                          : ''}
-                      </div>
-                    )}
-                    {fareEstimate.breakdown?.tiers && fareEstimate.breakdown.tiers.length > 0 && (
-                      <div className="text-[10px] text-slate-400">
-                        {fareEstimate.breakdown.tiers.length} progressive tier
-                        {fareEstimate.breakdown.tiers.length === 1 ? '' : 's'}
-                      </div>
-                    )}
-                    <div className="text-[10px] text-slate-400">
-                      Map estimate; final bill uses verified odometer km
-                    </div>
+                  <div className="text-sm font-bold text-[#6F2794]">
+                    ₹{Math.round(fareEstimate.estimatedFare).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   </div>
                 ) : (
                   <span className="text-xs text-slate-400 italic">Fare estimate unavailable</span>

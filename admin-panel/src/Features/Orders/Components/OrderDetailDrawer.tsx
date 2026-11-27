@@ -289,7 +289,14 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                     <div>
                       <span className="text-[11px] font-semibold text-emerald-800 uppercase">Confirmed Price</span>
                       <p className="text-lg font-bold text-emerald-950 mt-0.5">
-                        <MaskedAmount amount={activeOrder.fare} showLockIcon />
+                        <MaskedAmount
+                          amount={
+                            activeOrder.fare != null && !isNaN(Number(activeOrder.fare))
+                              ? Math.round(Number(activeOrder.fare))
+                              : activeOrder.fare
+                          }
+                          showLockIcon
+                        />
                       </p>
                     </div>
                     {activeOrder.deliveryOtp && (

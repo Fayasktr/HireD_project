@@ -288,11 +288,11 @@ describe('PriceChartsService Unit Tests', () => {
     // exact boundary 10 belongs to [10, 25); excess km = 12.34 - 10 = 2.34
     const boundary = await service.estimateCompanyTripFare(companyId, 12.34);
     expect(boundary.matchedBand.id).toBe(band2Id);
-    // 2.34 * 15.55 = 36.387 -> 36.39; 125.50 + 36.39 = 161.89
+    // 2.34 * 15.55 = 36.387 -> 36.39; 125.50 + 36.39 = 161.89 -> rounded to 162
     expect(boundary.breakdown.billableKm).toBe(2.34);
     expect(boundary.breakdown.distanceFare).toBe(36.39);
-    expect(boundary.breakdown.estimatedTotal).toBe(161.89);
-    expect(boundary.estimatedFare).toBe(161.89);
+    expect(boundary.breakdown.estimatedTotal).toBe(162);
+    expect(boundary.estimatedFare).toBe(162);
 
     // open-ended upper band at exact boundary 25 -> excess km = 0
     const upper = await service.estimateCompanyTripFare(companyId, 25);
@@ -306,7 +306,7 @@ describe('PriceChartsService Unit Tests', () => {
     // 12.34 * 15.55 = 191.887 -> 191.89; 125.50 + 191.89 = 317.39
     expect(legacy.pricingMode).toBe('TOTAL_KM');
     expect(legacy.breakdown.distanceFare).toBe(191.89);
-    expect(legacy.breakdown.estimatedTotal).toBe(317.39);
+    expect(legacy.breakdown.estimatedTotal).toBe(317);
 
     // PROGRESSIVE cumulative tiers
     repo.clientChartOverride = {

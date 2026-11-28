@@ -221,6 +221,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       vehicleType: 'car',
       automatic: true,
       isElectric: true,
+      contactName: 'Rahul Menon',
+      contactPhone: '+919876543210',
     };
 
     const res = await request(app)
@@ -276,6 +278,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleType: 'car',
         automatic: true,
         isElectric: true,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
 
     const res = await request(app)
@@ -551,6 +555,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleType: 'car',
         automatic: true,
         isElectric: true,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
 
     const requestId = createdRes.body.data.tripRequest.id;
@@ -672,6 +678,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         dropLongitude: 76.39,
         date: schedule.date,
         time: schedule.time,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
         note: 'Complete airport trip',
       });
 
@@ -716,6 +724,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleType: 'car',
         automatic: true,
         isElectric: true,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
         note: 'Original note text',
       });
 
@@ -767,6 +777,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleType: 'car',
         automatic: true,
         isElectric: true,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
     const orderId = orderRes.body.data.tripRequest.id;
     const stored = repository.store.get(orderId)!;
@@ -796,6 +808,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleType: 'car',
         automatic: true,
         isElectric: true,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
 
     const requestId = createdRes.body.data.tripRequest.id;
@@ -831,6 +845,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleType: 'car',
         automatic: true,
         isElectric: true,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
     const orderId = orderRes.body.data.tripRequest.id;
     const stored = repository.store.get(orderId)!;
@@ -890,6 +906,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleType: 'car',
         automatic: true,
         isElectric: true,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
     const orderId = orderRes.body.data.tripRequest.id;
     const stored = repository.store.get(orderId)!;
@@ -916,6 +934,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         date: todaySchedule.date,
         time: todaySchedule.time,
         vehicleId: unavailableVehicleId,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
 
     expect(res.status).toBe(400);
@@ -941,6 +961,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         date: tomorrowSchedule.date,
         time: tomorrowSchedule.time,
         vehicleId: unavailableVehicleId,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
 
     expect(res.status).toBe(201);
@@ -964,6 +986,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         date: tomorrowSchedule.date,
         time: tomorrowSchedule.time,
         vehicleId: '00000000-0000-0000-0000-000000000000',
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
 
     expect(res.status).toBe(404);
@@ -1032,6 +1056,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         date: schedule.date,
         time: schedule.time,
         vehicleId: availableVehicleId,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
         note: 'Call gate security on arrival',
       });
 
@@ -1111,7 +1137,10 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     const submitDraftRes = await request(app)
       .post(`/api/v1/company/trip-requests/drafts/${draftId}/submit`)
       .set('Authorization', `Bearer ${token}`)
-      .send({});
+      .send({
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
+      });
     expect(submitDraftRes.status).toBe(200);
     expect(submitDraftRes.body.data.tripRequest.category).toBe('RETURN');
     expect(submitDraftRes.body.data.tripRequest.otpRequired).toBe(true);
@@ -1137,6 +1166,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         time: schedule.time,
         vehicleId: availableVehicleId,
         estimatedAmount: 575,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
 
     expect(createRes.status).toBe(201);
@@ -1187,7 +1218,11 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     const submitDraftRes = await request(app)
       .post(`/api/v1/company/trip-requests/drafts/${draftId}/submit`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ estimatedAmount: 490 });
+      .send({
+        estimatedAmount: 490,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
+      });
     expect(submitDraftRes.status).toBe(200);
     expect(submitDraftRes.body.data.tripRequest.estimatedAmount).toBe(490);
   });

@@ -458,6 +458,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       vehicleType: 'car',
       automatic: true,
       isElectric: true,
+      contactName: 'Rahul Menon',
+      contactPhone: '+919876543210',
       note: 'Executive transfer',
     });
 
@@ -815,6 +817,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         vehicleType: 'car',
         automatic: true,
         isElectric: false,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
 
       expect(submitted.status).toBe(OrderStatus.HELD_FOR_CREDIT_APPROVAL);
@@ -1051,6 +1055,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         workType: 'Service',
         otpRequired: false,
         customChecklistConfig: [{ label: 'Collect job card', required: true }],
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
       expect(submitted.status).toBe(OrderStatus.RECEIVED);
       expect(submitted.workType).toBe('Service');
@@ -1187,7 +1193,11 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         guard
       );
 
-      const submitted = await guardedService.submitDraft(companyId, draft.id, { estimatedAmount: 520 });
+      const submitted = await guardedService.submitDraft(companyId, draft.id, {
+        estimatedAmount: 520,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
+      });
       expect(submitted.status).toBe(OrderStatus.RECEIVED);
       expect(submitted.estimatedAmount).toBe(680);
     });
@@ -1428,6 +1438,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         vehicleType: 'car',
         automatic: false,
         isElectric: false,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
 
       expect(getAlternativeRoutes).toHaveBeenCalledTimes(1);

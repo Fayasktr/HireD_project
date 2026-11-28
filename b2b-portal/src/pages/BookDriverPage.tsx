@@ -27,6 +27,7 @@ import { useDashboardCountsActions } from '../hooks/useDashboardCounts';
 import { addTripRequestToCache, updateTripRequestInCache } from '../hooks/useTripRequests';
 import { resolveCompanyName } from '../utils/companyName';
 import { calculateDistanceAndEta } from '../utils/distanceUtils';
+import { extractShortPlaceName } from '../services/geocodingService';
 import { useTripFareEstimate } from '../hooks/useRateCard';
 import { useCompanyProfile } from '../hooks/useCompanyProfile';
 import { useLogout } from '../hooks/useLogout';
@@ -559,9 +560,15 @@ export const BookDriverPage: React.FC = () => {
         ...buildCategoryAndContactFields(),
         ...(effectivePickupRegionId ? { pickupRegionId: effectivePickupRegionId } : {}),
         pickupAddress: pickupLocation.trim(),
+        ...(pickupCoords.shortName || extractShortPlaceName(pickupLocation)
+          ? { pickupShortName: pickupCoords.shortName || extractShortPlaceName(pickupLocation) }
+          : {}),
         pickupLatitude: pickupCoords.lat,
         pickupLongitude: pickupCoords.lng,
         dropAddress: destinationLocation.trim(),
+        ...(destinationCoords.shortName || extractShortPlaceName(destinationLocation)
+          ? { dropShortName: destinationCoords.shortName || extractShortPlaceName(destinationLocation) }
+          : {}),
         dropLatitude: destinationCoords.lat,
         dropLongitude: destinationCoords.lng,
         distance: distanceKm,
@@ -756,9 +763,15 @@ export const BookDriverPage: React.FC = () => {
         ...buildCategoryAndContactFields(),
         ...(effectivePickupRegionId ? { pickupRegionId: effectivePickupRegionId } : {}),
         pickupAddress: pickupLocation.trim(),
+        ...(pickupCoords.shortName || extractShortPlaceName(pickupLocation)
+          ? { pickupShortName: pickupCoords.shortName || extractShortPlaceName(pickupLocation) }
+          : {}),
         pickupLatitude: pickupCoords.lat,
         pickupLongitude: pickupCoords.lng,
         dropAddress: destinationLocation.trim(),
+        ...(destinationCoords.shortName || extractShortPlaceName(destinationLocation)
+          ? { dropShortName: destinationCoords.shortName || extractShortPlaceName(destinationLocation) }
+          : {}),
         dropLatitude: destinationCoords.lat,
         dropLongitude: destinationCoords.lng,
         distance: distanceKm,

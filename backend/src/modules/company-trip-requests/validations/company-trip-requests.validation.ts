@@ -46,9 +46,11 @@ export const createCompanyTripRequestSchema = z
     distance: z.number().finite().min(0).max(99999999.99).optional(),
     estimatedAmount: z.number().finite().nonnegative().max(99999999.99).optional(),
     pickupAddress: z.string().min(1, 'Pickup address is required').max(500),
+    pickupShortName: z.string().trim().max(150).optional().nullable(),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90'),
     pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180'),
     dropAddress: z.string().min(1, 'Drop address is required').max(500),
+    dropShortName: z.string().trim().max(150).optional().nullable(),
     dropLatitude: z.number().min(-90, 'Drop latitude must be between -90 and 90').max(90, 'Drop latitude must be between -90 and 90'),
     dropLongitude: z.number().min(-180, 'Drop longitude must be between -180 and 180').max(180, 'Drop longitude must be between -180 and 180'),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format'),
@@ -212,9 +214,11 @@ export const createCompanyTripRequestSchema = z
 export const saveCompanyTripRequestDraftSchema = z
   .object({
     pickupAddress: z.string().max(500).optional().nullable(),
+    pickupShortName: z.string().trim().max(150).optional().nullable(),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90').optional().nullable(),
     pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180').optional().nullable(),
     dropAddress: z.string().max(500).optional().nullable(),
+    dropShortName: z.string().trim().max(150).optional().nullable(),
     dropLatitude: z.number().min(-90, 'Drop latitude must be between -90 and 90').max(90, 'Drop latitude must be between -90 and 90').optional().nullable(),
     dropLongitude: z.number().min(-180, 'Drop longitude must be between -180 and 180').max(180, 'Drop longitude must be between -180 and 180').optional().nullable(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').optional().nullable(),
@@ -274,9 +278,11 @@ export const listCompanyOrdersQuerySchema = listCompanyTripRequestsSchema;
 export const updateCompanyTripRequestSchema = z
   .object({
     pickupAddress: z.string().min(1, 'Pickup address is required').max(500).optional(),
+    pickupShortName: z.string().trim().max(150).optional().nullable(),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90').optional(),
     pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180').optional(),
     dropAddress: z.string().min(1, 'Drop address is required').max(500).optional(),
+    dropShortName: z.string().trim().max(150).optional().nullable(),
     dropLatitude: z.number().min(-90, 'Drop latitude must be between -90 and 90').max(90, 'Drop latitude must be between -90 and 90').optional(),
     dropLongitude: z.number().min(-180, 'Drop longitude must be between -180 and 180').max(180, 'Drop longitude must be between -180 and 180').optional(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').optional(),

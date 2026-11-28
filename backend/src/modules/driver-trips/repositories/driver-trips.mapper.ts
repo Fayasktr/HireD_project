@@ -169,6 +169,8 @@ export function toTripRecord(trip: any): TripRecord {
     destinationLongitude: route.destinationLongitude ?? 0,
     pickupAddress: route.pickupAddress ?? '',
     dropAddress: route.dropAddress ?? '',
+    pickupShortName: route.pickupShortName ?? null,
+    dropShortName: route.dropShortName ?? null,
     routeShortLabel: route.routeShortLabel ?? null,
     company: trip.company,
     vehicleNeeded: route.vehicleNeeded ?? '',

@@ -38,6 +38,8 @@ export interface TripRecord {
   destinationLongitude: DecimalLike;
   pickupAddress: string;
   dropAddress: string;
+  pickupShortName?: string | null;
+  dropShortName?: string | null;
   routeShortLabel: string | null;
   company: string;
   vehicleNeeded: string;

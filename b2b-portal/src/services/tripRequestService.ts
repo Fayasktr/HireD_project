@@ -30,9 +30,11 @@ export interface CreateTripRequestPayload {
   yardRuleRequired?: boolean;
   customChecklistConfig?: SerializedChecklistItem[];
   pickupAddress: string;
+  pickupShortName?: string;
   pickupLatitude: number;
   pickupLongitude: number;
   dropAddress: string;
+  dropShortName?: string;
   dropLatitude: number;
   dropLongitude: number;
   distance?: number;
@@ -81,9 +83,11 @@ export interface TripRequestData {
   yardRuleRequired?: boolean | null;
   customChecklistConfig?: SerializedChecklistItem[] | null;
   pickupAddress: string;
+  pickupShortName?: string;
   pickupLatitude: number;
   pickupLongitude: number;
   dropAddress: string;
+  dropShortName?: string;
   dropLatitude: number;
   dropLongitude: number;
   scheduledAt?: string;
@@ -209,9 +213,11 @@ export interface UpdateTripRequestPayload {
   yardRuleRequired?: boolean;
   customChecklistConfig?: SerializedChecklistItem[];
   pickupAddress?: string;
+  pickupShortName?: string;
   pickupLatitude?: number;
   pickupLongitude?: number;
   dropAddress?: string;
+  dropShortName?: string;
   dropLatitude?: number;
   dropLongitude?: number;
   distanceKm?: number;
@@ -966,9 +972,11 @@ export interface SaveDraftPayload {
   yardRuleRequired?: boolean;
   customChecklistConfig?: SerializedChecklistItem[];
   pickupAddress?: string;
+  pickupShortName?: string;
   pickupLatitude?: number;
   pickupLongitude?: number;
   dropAddress?: string;
+  dropShortName?: string;
   dropLatitude?: number;
   dropLongitude?: number;
   distanceKm?: number;

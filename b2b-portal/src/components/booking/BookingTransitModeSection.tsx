@@ -388,10 +388,10 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
         onConfirm={(loc) => {
           if (activePicker === 'pickup') {
             onPickupLocationChange(loc.address);
-            onPickupCoordsChange?.({ address: loc.address, lat: loc.lat, lng: loc.lng });
+            onPickupCoordsChange?.({ address: loc.address, shortName: loc.shortName, lat: loc.lat, lng: loc.lng });
           } else {
             onDestinationLocationChange(loc.address);
-            onDestinationCoordsChange?.({ address: loc.address, lat: loc.lat, lng: loc.lng });
+            onDestinationCoordsChange?.({ address: loc.address, shortName: loc.shortName, lat: loc.lat, lng: loc.lng });
           }
         }}
       />

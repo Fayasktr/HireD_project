@@ -1,5 +1,9 @@
 import type { TripSupportContact } from '@shared/ports/trip-support-contact.port.js';
 import {
+  buildRouteShortLabel,
+  extractShortPlaceName,
+} from '../../../shared/location/short-place-name.util.js';
+import {
   HistoryTripDetailsRecord,
   HistoryTripRecord,
   TripRecord,
@@ -46,7 +50,16 @@ export class TripPresentationMapper {
       },
       pickupAddress: record.pickupAddress,
       dropAddress: record.dropAddress,
-      routeShortLabel: record.routeShortLabel,
+      pickupShortName: record.pickupShortName ?? extractShortPlaceName(record.pickupAddress),
+      dropShortName: record.dropShortName ?? extractShortPlaceName(record.dropAddress),
+      routeShortLabel:
+        record.routeShortLabel ??
+        buildRouteShortLabel(
+          record.pickupAddress,
+          record.dropAddress,
+          record.pickupShortName,
+          record.dropShortName,
+        ),
       company: record.company,
       vehicleNeeded: record.vehicleNeeded,
       distanceKm: Number(record.distanceKm),

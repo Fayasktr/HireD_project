@@ -48,7 +48,7 @@ export interface LocationPickerModalProps {
   pointType: 'pickup' | 'destination';
   currentAddress: string;
   initialCoords?: { lat: number; lng: number };
-  onConfirm: (location: { address: string; lat: number; lng: number }) => void;
+  onConfirm: (location: { address: string; shortName?: string; lat: number; lng: number }) => void;
 }
 
 // Default center: Ernakulam Central (Kochi)
@@ -561,8 +561,14 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
       address.trim() ||
       `Selected Location (${coords[0].toFixed(4)}, ${coords[1].toFixed(4)})`;
 
+    const firstToken = finalAddress.split(',')[0]?.replace(/\b\d{6}\b/g, '').trim();
+    const shortName = firstToken && !/^[A-Z0-9]{4,8}\+[A-Z0-9]{2,4}$/i.test(firstToken)
+      ? firstToken
+      : undefined;
+
     onConfirm({
       address: finalAddress,
+      ...(shortName ? { shortName } : {}),
       lat: coords[0],
       lng: coords[1],
     });

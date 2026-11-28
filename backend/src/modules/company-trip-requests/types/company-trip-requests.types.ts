@@ -236,9 +236,11 @@ export interface CreateCompanyTripRequestDto {
   /** Estimated travel distance in kilometres. */
   distance?: number;
   pickupAddress: string;
+  pickupShortName?: string | null;
   pickupLatitude: number;
   pickupLongitude: number;
   dropAddress: string;
+  dropShortName?: string | null;
   dropLatitude: number;
   dropLongitude: number;
   date: string;
@@ -266,9 +268,11 @@ export interface CreateCompanyTripRequestDto {
 // dto for saving trip request draft
 export interface SaveCompanyTripRequestDraftDto {
   pickupAddress?: string;
+  pickupShortName?: string | null;
   pickupLatitude?: number;
   pickupLongitude?: number;
   dropAddress?: string;
+  dropShortName?: string | null;
   dropLatitude?: number;
   dropLongitude?: number;
   date?: string;
@@ -307,9 +311,11 @@ export interface CreateOrderRepoInput {
   yardRuleRequired?: boolean;
   customChecklistConfig?: CustomChecklistItem[] | null;
   pickupAddress?: string | null;
+  pickupShortName?: string | null;
   pickupLatitude?: number | null;
   pickupLongitude?: number | null;
   dropAddress?: string | null;
+  dropShortName?: string | null;
   dropLatitude?: number | null;
   dropLongitude?: number | null;
   scheduledAt?: Date | null;
@@ -343,9 +349,11 @@ export interface ListCompanyTripRequestsQuery {
 // dto for updating submitted trip request
 export interface UpdateCompanyTripRequestDto {
   pickupAddress?: string;
+  pickupShortName?: string | null;
   pickupLatitude?: number;
   pickupLongitude?: number;
   dropAddress?: string;
+  dropShortName?: string | null;
   dropLatitude?: number;
   dropLongitude?: number;
   date?: string;

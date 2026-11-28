@@ -1,4 +1,5 @@
 import { BadRequestError } from '@shared/errors/app.error.js';
+import { extractShortPlaceName } from '@shared/location/short-place-name.util.js';
 import {
   IRouteDistanceProvider,
   resolvePrimaryRouteMetrics,
@@ -103,9 +104,11 @@ export function buildCreateTripRequestInput(
     ...(dto.pickupRegionId !== undefined && { pickupRegionId: dto.pickupRegionId }),
     ...normalizeCategoryFields(dto),
     pickupAddress: dto.pickupAddress,
+    pickupShortName: dto.pickupShortName?.trim() || extractShortPlaceName(dto.pickupAddress),
     pickupLatitude: dto.pickupLatitude,
     pickupLongitude: dto.pickupLongitude,
     dropAddress: dto.dropAddress,
+    dropShortName: dto.dropShortName?.trim() || extractShortPlaceName(dto.dropAddress),
     dropLatitude: dto.dropLatitude,
     dropLongitude: dto.dropLongitude,
     scheduledAt,
@@ -144,9 +147,11 @@ export function buildCreateDraftInput(
     yardRuleRequired: dto.yardRuleRequired ?? (category !== 'OTHER_WORKS'),
     ...(dto.customChecklistConfig !== undefined && { customChecklistConfig: dto.customChecklistConfig }),
     pickupAddress: dto.pickupAddress ?? null,
+    pickupShortName: dto.pickupShortName?.trim() || extractShortPlaceName(dto.pickupAddress),
     pickupLatitude: dto.pickupLatitude ?? null,
     pickupLongitude: dto.pickupLongitude ?? null,
     dropAddress: dto.dropAddress ?? null,
+    dropShortName: dto.dropShortName?.trim() || extractShortPlaceName(dto.dropAddress),
     dropLatitude: dto.dropLatitude ?? null,
     dropLongitude: dto.dropLongitude ?? null,
     scheduledAt,
@@ -175,9 +180,11 @@ export function buildSubmitDraftUpdateInput(
     ...(validData.pickupRegionId !== undefined && { pickupRegionId: validData.pickupRegionId }),
     ...normalizeCategoryFields(validData),
     pickupAddress: validData.pickupAddress,
+    pickupShortName: validData.pickupShortName?.trim() || extractShortPlaceName(validData.pickupAddress),
     pickupLatitude: validData.pickupLatitude,
     pickupLongitude: validData.pickupLongitude,
     dropAddress: validData.dropAddress,
+    dropShortName: validData.dropShortName?.trim() || extractShortPlaceName(validData.dropAddress),
     dropLatitude: validData.dropLatitude,
     dropLongitude: validData.dropLongitude,
     scheduledAt,
@@ -303,10 +310,22 @@ export function buildTripRequestUpdateInput(
   const notes = dto.notes !== undefined ? dto.notes : dto.note !== undefined ? dto.note : undefined;
 
   return {
-    ...(dto.pickupAddress !== undefined && { pickupAddress: dto.pickupAddress }),
+    ...(dto.pickupAddress !== undefined && {
+      pickupAddress: dto.pickupAddress,
+      pickupShortName: dto.pickupShortName?.trim() || extractShortPlaceName(dto.pickupAddress),
+    }),
+    ...(dto.pickupAddress === undefined && dto.pickupShortName !== undefined && {
+      pickupShortName: dto.pickupShortName?.trim() || null,
+    }),
     ...(dto.pickupLatitude !== undefined && { pickupLatitude: dto.pickupLatitude }),
     ...(dto.pickupLongitude !== undefined && { pickupLongitude: dto.pickupLongitude }),
-    ...(dto.dropAddress !== undefined && { dropAddress: dto.dropAddress }),
+    ...(dto.dropAddress !== undefined && {
+      dropAddress: dto.dropAddress,
+      dropShortName: dto.dropShortName?.trim() || extractShortPlaceName(dto.dropAddress),
+    }),
+    ...(dto.dropAddress === undefined && dto.dropShortName !== undefined && {
+      dropShortName: dto.dropShortName?.trim() || null,
+    }),
     ...(dto.dropLatitude !== undefined && { dropLatitude: dto.dropLatitude }),
     ...(dto.dropLongitude !== undefined && { dropLongitude: dto.dropLongitude }),
     ...(scheduledAt !== existingScheduledAt && { scheduledAt }),

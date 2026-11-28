@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Prisma, PrismaClient, TripPayoutStatus, TripStatus } from '@prisma/client';
 import { NotFoundError } from '@shared/errors/app.error.js';
 import { releaseReservedCredit, reserveCompanyCredit } from '@shared/credit/revolving-credit.helper.js';
+import { buildRouteShortLabel, extractShortPlaceName } from '@shared/location/short-place-name.util.js';
 import {
   AdminTripEntity,
   CreateDirectTripDto,
@@ -153,11 +154,14 @@ export async function atomicDispatchOrder(
     }
 
     const companyLabel = order.company?.companyName ?? 'B2B Client';
+    const pickupShortName =
+      order.route?.pickupShortName ?? extractShortPlaceName(flat.pickupAddress) ?? null;
+    const dropShortName =
+      order.route?.dropShortName ?? extractShortPlaceName(flat.dropAddress) ?? null;
     const routeShortLabel =
       input.routeShortLabel ??
-      (flat.pickupAddress && flat.dropAddress
-        ? `${flat.pickupAddress.slice(0, 30)} → ${flat.dropAddress.slice(0, 30)}`
-        : 'Freight Haul');
+      buildRouteShortLabel(flat.pickupAddress, flat.dropAddress, pickupShortName, dropShortName) ??
+      'Freight Haul';
 
     const createdTrip = await tx.trip.create({
       data: {
@@ -182,6 +186,8 @@ export async function atomicDispatchOrder(
             destinationLongitude: flat.dropLongitude ?? 0,
             pickupAddress: flat.pickupAddress ?? '',
             dropAddress: flat.dropAddress ?? '',
+            pickupShortName,
+            dropShortName,
             routeShortLabel,
             vehicleNeeded: flat.vehicleNeeded ?? '',
             distanceKm: flat.distanceKm ?? 0,
@@ -308,10 +314,11 @@ export async function createDirectTrip(
   const driverShareAmount = Number(((tripAmount * driverSplitPercent) / 100).toFixed(2));
   const companyShareAmount = Number((tripAmount - driverShareAmount).toFixed(2));
 
+  const pickupShortName = extractShortPlaceName(dto.pickupAddress) ?? null;
+  const dropShortName = extractShortPlaceName(dto.dropAddress) ?? null;
   const routeShortLabel =
-    dto.pickupAddress && dto.dropAddress
-      ? `${dto.pickupAddress.slice(0, 30)} → ${dto.dropAddress.slice(0, 30)}`
-      : 'Direct Haul';
+    buildRouteShortLabel(dto.pickupAddress, dto.dropAddress, pickupShortName, dropShortName) ??
+    'Direct Haul';
 
   const vehicleNeeded = dto.vehicleName || dto.vehicleType || 'Car';
   const vehicleNumber = dto.vehicleNumber || driver.vehicleNumber || null;
@@ -346,6 +353,8 @@ export async function createDirectTrip(
           destinationLongitude: dto.dropLongitude,
           pickupAddress: dto.pickupAddress,
           dropAddress: dto.dropAddress,
+          pickupShortName,
+          dropShortName,
           routeShortLabel,
           vehicleNeeded,
           distanceKm,

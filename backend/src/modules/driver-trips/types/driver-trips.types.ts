@@ -91,6 +91,8 @@ export interface DriverTrip {
   destination: Coordinates;
   pickupAddress: string;
   dropAddress: string;
+  pickupShortName: string | null;
+  dropShortName: string | null;
   routeShortLabel: string | null;
   company: string;
   vehicleNeeded: string;

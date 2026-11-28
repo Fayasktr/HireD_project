@@ -196,9 +196,11 @@ export function buildOrderCreateData(data: CreateOrderRepoInput): Prisma.OrderUn
     route: {
       create: {
         pickupAddress: data.pickupAddress ?? null,
+        pickupShortName: data.pickupShortName ?? null,
         pickupLatitude: data.pickupLatitude ?? null,
         pickupLongitude: data.pickupLongitude ?? null,
         dropAddress: data.dropAddress ?? null,
+        dropShortName: data.dropShortName ?? null,
         dropLatitude: data.dropLatitude ?? null,
         dropLongitude: data.dropLongitude ?? null,
         scheduledAt: data.scheduledAt ?? null,
@@ -341,9 +343,11 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
 
   const hasRouteUpdate =
     data.pickupAddress !== undefined ||
+    data.pickupShortName !== undefined ||
     data.pickupLatitude !== undefined ||
     data.pickupLongitude !== undefined ||
     data.dropAddress !== undefined ||
+    data.dropShortName !== undefined ||
     data.dropLatitude !== undefined ||
     data.dropLongitude !== undefined ||
     data.scheduledAt !== undefined ||
@@ -355,9 +359,11 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
       upsert: {
         create: {
           pickupAddress: data.pickupAddress ?? null,
+          pickupShortName: data.pickupShortName ?? null,
           pickupLatitude: data.pickupLatitude ?? null,
           pickupLongitude: data.pickupLongitude ?? null,
           dropAddress: data.dropAddress ?? null,
+          dropShortName: data.dropShortName ?? null,
           dropLatitude: data.dropLatitude ?? null,
           dropLongitude: data.dropLongitude ?? null,
           scheduledAt: data.scheduledAt ?? null,
@@ -366,9 +372,11 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
         },
         update: {
           ...(data.pickupAddress !== undefined && { pickupAddress: data.pickupAddress }),
+          ...(data.pickupShortName !== undefined && { pickupShortName: data.pickupShortName }),
           ...(data.pickupLatitude !== undefined && { pickupLatitude: data.pickupLatitude }),
           ...(data.pickupLongitude !== undefined && { pickupLongitude: data.pickupLongitude }),
           ...(data.dropAddress !== undefined && { dropAddress: data.dropAddress }),
+          ...(data.dropShortName !== undefined && { dropShortName: data.dropShortName }),
           ...(data.dropLatitude !== undefined && { dropLatitude: data.dropLatitude }),
           ...(data.dropLongitude !== undefined && { dropLongitude: data.dropLongitude }),
           ...(data.scheduledAt !== undefined && { scheduledAt: data.scheduledAt }),

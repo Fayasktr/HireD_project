@@ -26,6 +26,7 @@ class _FakeLocal implements OnboardingLocalDataSource {
     this.onboardingToken,
     this.accessToken,
     this.profilePictureUploaded = false,
+    this.addressSubmitted = true,
     this.vehicleSaved = false,
     this.locationSaved = false,
     this.onboardingCompleted = false,
@@ -37,6 +38,7 @@ class _FakeLocal implements OnboardingLocalDataSource {
   String? accessToken;
   bool onboardingCompleted;
   bool profilePictureUploaded;
+  bool addressSubmitted;
   bool vehicleSaved;
   bool locationSaved;
   bool bankSaved;
@@ -89,6 +91,13 @@ class _FakeLocal implements OnboardingLocalDataSource {
   Future<bool> isProfilePictureUploaded() async => profilePictureUploaded;
 
   @override
+  Future<bool> isAddressSubmitted() async => addressSubmitted;
+
+  @override
+  Future<void> setAddressSubmitted({required bool value}) async =>
+      addressSubmitted = value;
+
+  @override
   Future<void> setProfilePictureUploaded({required bool value}) async =>
       profilePictureUploaded = value;
 
@@ -119,6 +128,7 @@ class _FakeLocal implements OnboardingLocalDataSource {
     locationSaved = false;
     bankSaved = false;
     profilePictureUploaded = false;
+    addressSubmitted = false;
     for (final type in DocumentType.values) {
       documents[type] = false;
     }
@@ -150,6 +160,7 @@ class _FakeLocal implements OnboardingLocalDataSource {
       return;
     }
 
+    addressSubmitted = status.addressCompleted;
     vehicleSaved = status.vehicle != null;
     locationSaved = status.location != null;
 
@@ -206,6 +217,7 @@ OnboardingStatus _pendingStatus({
   String? nextStep,
   VehicleDetails? vehicle,
   OperatingLocation? location,
+  bool addressCompleted = true,
   List<DocumentChecklistItem> documents = const [],
 }) {
   return OnboardingStatus(
@@ -215,6 +227,7 @@ OnboardingStatus _pendingStatus({
     nextStep: nextStep ?? 'UPLOAD_VEHICLE',
     vehicle: vehicle,
     location: location,
+    addressCompleted: addressCompleted,
     documents: documents,
   );
 }
@@ -350,6 +363,43 @@ void main() {
       )();
 
       expect(destination, isA<GoToProfilePicture>());
+    });
+
+    test('routes to address when addressCompleted is false', () async {
+      final local = _FakeLocal(
+        onboardingToken: 'onboard',
+        profilePictureUploaded: true,
+        addressSubmitted: false,
+      );
+
+      final destination = await _useCase(
+        local: local,
+        statusResult: Right(
+          _pendingStatus(
+            nextStep: 'UPLOAD_VEHICLE',
+            addressCompleted: false,
+          ),
+        ),
+      )();
+
+      expect(destination, isA<GoToAddressDetails>());
+    });
+
+    test('offline resume uses isAddressSubmitted before vehicle', () async {
+      final local = _FakeLocal(
+        loggedIn: true,
+        accessToken: 'access',
+        profilePictureUploaded: true,
+        addressSubmitted: false,
+        vehicleSaved: false,
+      );
+
+      final destination = await _useCase(
+        local: local,
+        statusResult: const Left(NetworkFailure()),
+      )();
+
+      expect(destination, isA<GoToAddressDetails>());
     });
 
     test('nextStep VEHICLE resumes vehicle details', () async {

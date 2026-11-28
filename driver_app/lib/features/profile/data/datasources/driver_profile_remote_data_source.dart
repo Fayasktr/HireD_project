@@ -4,7 +4,9 @@ import 'dart:io';
 
 import 'package:driver_app/core/constants/api_constants.dart';
 import 'package:driver_app/core/error/exceptions.dart';
+import 'package:driver_app/features/onboardings/data/models/driver_residential_address_model.dart';
 import 'package:driver_app/features/onboardings/data/models/upload_url_result_model.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
 import 'package:driver_app/features/profile/data/models/driver_bank_details_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_document_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_personal_info_model.dart';
@@ -41,6 +43,17 @@ abstract class DriverProfileRemoteDataSource {
     required String zone,
     String? regionId,
     List<String> regionIds = const [],
+  });
+
+  /// `GET /driver/me/address` — ACTIVE drivers only.
+  Future<DriverResidentialAddressModel> getAddress({
+    required String accessToken,
+  });
+
+  /// `PUT /driver/me/address` — ACTIVE drivers only.
+  Future<DriverResidentialAddressModel> updateAddress({
+    required String accessToken,
+    required DriverResidentialAddress address,
   });
 
   Future<DriverBankDetailsModel> getBankDetails({
@@ -146,6 +159,33 @@ class DriverProfileRemoteDataSourceImpl
       fallbackMessage: 'Failed to load personal information',
     );
     return DriverPersonalInfoModel.fromJson(decoded);
+  }
+
+  @override
+  Future<DriverResidentialAddressModel> getAddress({
+    required String accessToken,
+  }) async {
+    final decoded = await _sendJson(
+      path: ApiConstants.driverAddress,
+      accessToken: accessToken,
+      fallbackMessage: 'Failed to load residential address',
+    );
+    return DriverResidentialAddressModel.fromJson(decoded);
+  }
+
+  @override
+  Future<DriverResidentialAddressModel> updateAddress({
+    required String accessToken,
+    required DriverResidentialAddress address,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'PUT',
+      path: ApiConstants.driverAddress,
+      accessToken: accessToken,
+      body: address.toUpsertJson(),
+      fallbackMessage: 'Failed to update residential address',
+    );
+    return DriverResidentialAddressModel.fromJson(decoded);
   }
 
   @override

@@ -1,14 +1,97 @@
 import 'package:driver_app/config/theme/app_theme.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
+import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
+import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/save_residential_address_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/address_details_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_prefixed_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
+
+class _FakeProfileRepository implements OnboardingProfileRepository {
+  DriverResidentialAddress? lastAddress;
+  Either<Failure, Unit> saveResult = const Right(unit);
+
+  @override
+  Future<Either<Failure, PickedDocumentImage>> compressProfilePicture(
+    PickedDocumentImage image,
+  ) async =>
+      Right(image);
+
+  @override
+  Future<Either<Failure, Unit>> uploadProfilePicture(
+    PickedDocumentImage image,
+  ) async =>
+      const Right(unit);
+
+  @override
+  Future<bool> isProfilePictureUploaded() async => true;
+
+  @override
+  Future<void> setProfilePictureUploaded({required bool value}) async {}
+
+  @override
+  Future<String?> readDriverName() async => null;
+
+  @override
+  Future<Either<Failure, Unit>> saveResidentialAddress(
+    DriverResidentialAddress address,
+  ) async {
+    lastAddress = address;
+    return saveResult;
+  }
+
+  @override
+  Future<Either<Failure, DriverResidentialAddress>>
+      getResidentialAddress() async =>
+          Left(const ServerFailure('not implemented'));
+
+  @override
+  Future<Either<Failure, Unit>> saveVehicleDetails(
+    DriverVehicleCapabilities capabilities,
+  ) async =>
+      const Right(unit);
+
+  @override
+  Future<Either<Failure, Unit>> saveOperatingLocation(
+    OperatingLocation location,
+  ) async =>
+      const Right(unit);
+
+  @override
+  Future<Either<Failure, Unit>> saveBankDetails(DriverBankDetails details) =>
+      Future.value(const Right(unit));
+
+  @override
+  Future<bool> isBankDetailsSaved() async => false;
+
+  @override
+  Future<void> setBankDetailsSaved({required bool value}) async {}
+
+  @override
+  Future<Either<Failure, DriverBankAccount>> getBankDetails() =>
+      Future.value(
+        const Right(
+          DriverBankAccount(
+            accountHolderName: 'Ravi',
+            accountNumberMasked: 'XXXXXXXX9012',
+            ifscCode: 'SBIN0001234',
+          ),
+        ),
+      );
+}
 
 Future<void> _pump(
   WidgetTester tester, {
   VoidCallback? onContinue,
+  SaveResidentialAddressUseCase? saveAddress,
 }) async {
   tester.view.physicalSize = const Size(390 * 3, 1200 * 3);
   tester.view.devicePixelRatio = 3;
@@ -17,7 +100,10 @@ Future<void> _pump(
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.lightTheme,
-      home: AddressDetailsScreen(onContinue: onContinue),
+      home: AddressDetailsScreen(
+        onContinue: onContinue,
+        saveAddress: saveAddress,
+      ),
     ),
   );
   await tester.pump();
@@ -235,5 +321,65 @@ void main() {
     expect(fields[6].controller.text, 'Perm Street');
     expect(fields[7].controller.text, 'Thrissur');
     expect(fields[9].controller.text, '680001');
+  });
+
+  testWidgets('Continue saves via use case then invokes onContinue',
+      (tester) async {
+    final repository = _FakeProfileRepository();
+    var continued = false;
+    await _pump(
+      tester,
+      saveAddress: SaveResidentialAddressUseCase(repository),
+      onContinue: () => continued = true,
+    );
+
+    await _fillAddressBlock(
+      tester,
+      blockIndex: 0,
+      house: 'Rose Villa',
+      street: 'MG Road',
+      district: 'Ernakulam',
+      state: 'Kerala',
+      pin: '682030',
+    );
+    await tester.tap(find.text(OnboardingStrings.sameAsPermanentLabel));
+    await tester.pump();
+
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(repository.lastAddress, isNotNull);
+    expect(repository.lastAddress!.sameAsPermanent, isTrue);
+    expect(repository.lastAddress!.permanent.pinCode, '682030');
+    expect(continued, isTrue);
+  });
+
+  testWidgets('save failure keeps address screen and does not navigate',
+      (tester) async {
+    final repository = _FakeProfileRepository()
+      ..saveResult = const Left(ServerFailure('Could not save address'));
+    await _pump(
+      tester,
+      saveAddress: SaveResidentialAddressUseCase(repository),
+    );
+
+    await _fillAddressBlock(
+      tester,
+      blockIndex: 0,
+      house: 'Rose Villa',
+      street: 'MG Road',
+      district: 'Ernakulam',
+      state: 'Kerala',
+      pin: '682030',
+    );
+    await tester.tap(find.text(OnboardingStrings.sameAsPermanentLabel));
+    await tester.pump();
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byType(AddressDetailsScreen), findsOneWidget);
+    expect(find.text(OnboardingStrings.addressTitle), findsOneWidget);
   });
 }

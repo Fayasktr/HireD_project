@@ -15,6 +15,7 @@ import 'package:driver_app/features/profile/presentation/content/profile_strings
 import 'package:driver_app/features/profile/presentation/pages/bank_details_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/personal_info_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
+import 'package:driver_app/features/profile/presentation/pages/residential_address_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/vehicle_profile_screen.dart';
 import 'package:driver_app/features/profile/presentation/widgets/driver_online_status_chip.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_header_card.dart';
@@ -221,6 +222,21 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                       onTap: () => _openPersonalInfo(
                         profileImageUrl: driver?.profileImageUrl,
                       ),
+                    ),
+                    ProfileMenuItem(
+                      icon: Icons.home_outlined,
+                      label: ProfileStrings.residentialAddress,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => ResidentialAddressScreen(
+                              controller: ProfileInjector
+                                  .createAddressDetailsController(),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                     ProfileMenuItem(
                       icon: Icons.description_outlined,

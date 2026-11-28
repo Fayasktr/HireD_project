@@ -26,6 +26,15 @@ class ProfileStrings {
   static const String vehicleDetailsAndLocation =
       'Vehicle details and operational location';
   static const String bankDetails = 'Bank details';
+  static const String residentialAddress = 'Residential address';
+  static const String addressTitle = 'Address';
+  static const String addressUpdated = 'Address updated';
+  static const String addressNotFoundTitle = 'Address not found';
+  static const String addressNotFoundBody =
+      'No residential address is saved for this account yet.';
+  static const String editCta = 'Edit';
+  static const String cancelCta = 'Cancel';
+  static const String saveCta = 'Save';
   static const String helpSupport = 'Help and support';
   static const String privacyConsent = 'Privacy and consent';
   static const String aboutHired = 'About HireD';

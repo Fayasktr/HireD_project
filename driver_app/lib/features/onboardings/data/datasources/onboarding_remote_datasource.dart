@@ -3,10 +3,12 @@ import 'dart:io';
 
 import 'package:driver_app/core/constants/api_constants.dart';
 import 'package:driver_app/core/error/exceptions.dart';
+import 'package:driver_app/features/onboardings/data/models/driver_residential_address_model.dart';
 import 'package:driver_app/features/onboardings/data/models/onboarding_status_model.dart';
 import 'package:driver_app/features/onboardings/data/models/upload_url_result_model.dart';
 import 'package:driver_app/features/onboardings/domain/entities/document_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
 import 'package:http/http.dart' as http;
 
 /// Remote API + S3 access for driver document onboarding.
@@ -36,6 +38,17 @@ abstract class OnboardingRemoteDataSource {
   });
 
   Future<void> submitOnboarding({required String token});
+
+  /// `PUT /driver-onboarding/profile/address`
+  Future<DriverResidentialAddressModel> saveResidentialAddress({
+    required String token,
+    required DriverResidentialAddress address,
+  });
+
+  /// `GET /driver-onboarding/profile/address`
+  Future<DriverResidentialAddressModel> getResidentialAddress({
+    required String token,
+  });
 
   /// `PUT /driver-onboarding/profile/vehicle` — full vehicle-capabilities save.
   Future<void> saveVehicleDetails({
@@ -202,6 +215,35 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
       body: const {},
       fallbackMessage: 'Failed to submit documents for review',
     );
+  }
+
+  @override
+  Future<DriverResidentialAddressModel> saveResidentialAddress({
+    required String token,
+    required DriverResidentialAddress address,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'PUT',
+      path: ApiConstants.onboardingAddress,
+      token: token,
+      body: address.toUpsertJson(),
+      fallbackMessage: 'Failed to save residential address',
+    );
+    return DriverResidentialAddressModel.fromJson(decoded);
+  }
+
+  @override
+  Future<DriverResidentialAddressModel> getResidentialAddress({
+    required String token,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'GET',
+      path: ApiConstants.onboardingAddress,
+      token: token,
+      body: const {},
+      fallbackMessage: 'Failed to load residential address',
+    );
+    return DriverResidentialAddressModel.fromJson(decoded);
   }
 
   @override
@@ -424,6 +466,9 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
       if (parsed.statusCode == 401) {
         throw UnauthorizedException(message);
       }
+      if (parsed.statusCode == 404) {
+        throw NotFoundException(message);
+      }
       if (parsed.statusCode == 409) {
         throw ConflictException(message);
       }
@@ -432,6 +477,8 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
       }
       throw ServerException(message);
     } on UnauthorizedException {
+      rethrow;
+    } on NotFoundException {
       rethrow;
     } on ConflictException {
       rethrow;

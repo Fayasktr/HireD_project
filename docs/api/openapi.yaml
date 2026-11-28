@@ -11907,6 +11907,12 @@ components:
         pickupAddress:
           type: string
           example: Warehouse A, Peenya, Bangalore
+        pickupShortName:
+          type: string
+          nullable: true
+          maxLength: 150
+          example: Peenya
+          description: Optional concise pickup place name (auto-extracted from pickupAddress if omitted)
         pickupLatitude:
           type: number
           example: 13.0312
@@ -11916,6 +11922,12 @@ components:
         dropAddress:
           type: string
           example: Distribution Center, Whitefield, Bangalore
+        dropShortName:
+          type: string
+          nullable: true
+          maxLength: 150
+          example: Whitefield
+          description: Optional concise drop place name (auto-extracted from dropAddress if omitted)
         dropLatitude:
           type: number
           example: 12.9698
@@ -11966,9 +11978,19 @@ components:
         pickupAddress:
           type: string
           example: Warehouse A, Peenya, Bangalore
+        pickupShortName:
+          type: string
+          nullable: true
+          maxLength: 150
+          example: Peenya
         dropAddress:
           type: string
           example: Distribution Center, Whitefield, Bangalore
+        dropShortName:
+          type: string
+          nullable: true
+          maxLength: 150
+          example: Whitefield
         vehicleNeeded:
           type: string
           example: VAN

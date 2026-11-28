@@ -14,6 +14,12 @@ import {
 
 export * from './company-auth.entities.types.js';
 
+export interface CompanyRegionDto {
+  id: string;
+  name: string;
+  code: string;
+}
+
 export interface CompanyPublicDto {
   id: string;
   companyName: string;
@@ -28,6 +34,7 @@ export interface CompanyPublicDto {
   isSuspended: boolean;
   mustChangePassword: boolean;
   hasPasskeys?: boolean;
+  regions?: CompanyRegionDto[];
   createdAt: string;
   updatedAt: string;
 }

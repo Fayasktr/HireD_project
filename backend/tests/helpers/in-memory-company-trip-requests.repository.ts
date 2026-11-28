@@ -40,6 +40,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       source: data.source,
       companyId: data.companyId,
       companyName: null,
+      pickupRegionId: data.pickupRegionId ?? null,
       category: data.category ?? 'DELIVERY',
       secondaryVehicleId: data.secondaryVehicleId ?? null,
       secondaryVehicle: null,
@@ -226,6 +227,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     const updated: CompanyTripRequestProps = {
       ...existing,
       ...(data.status !== undefined && { status: data.status }),
+      ...(data.pickupRegionId !== undefined && { pickupRegionId: data.pickupRegionId }),
       ...(data.category !== undefined && { category: data.category }),
       ...(data.secondaryVehicleId !== undefined && { secondaryVehicleId: data.secondaryVehicleId }),
       ...(data.workType !== undefined && { workType: data.workType }),

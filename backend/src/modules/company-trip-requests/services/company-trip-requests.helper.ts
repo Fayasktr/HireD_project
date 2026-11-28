@@ -100,6 +100,7 @@ export function buildCreateTripRequestInput(
     companyId,
     status: OrderStatus.RECEIVED,
     source: OrderSource.B2B_PORTAL,
+    ...(dto.pickupRegionId !== undefined && { pickupRegionId: dto.pickupRegionId }),
     ...normalizeCategoryFields(dto),
     pickupAddress: dto.pickupAddress,
     pickupLatitude: dto.pickupLatitude,
@@ -133,6 +134,7 @@ export function buildCreateDraftInput(
     companyId,
     status: OrderStatus.DRAFT,
     source: OrderSource.B2B_PORTAL,
+    ...(dto.pickupRegionId !== undefined && { pickupRegionId: dto.pickupRegionId }),
     category,
     ...(dto.secondaryVehicleId !== undefined && { secondaryVehicleId: dto.secondaryVehicleId }),
     ...(dto.workType !== undefined && { workType: dto.workType?.trim() || null }),
@@ -166,6 +168,7 @@ export function buildSubmitDraftUpdateInput(
   const { distanceKm, etaMinutes } = resolveTransitMetrics(validData);
   return {
     status: OrderStatus.RECEIVED,
+    ...(validData.pickupRegionId !== undefined && { pickupRegionId: validData.pickupRegionId }),
     ...normalizeCategoryFields(validData),
     pickupAddress: validData.pickupAddress,
     pickupLatitude: validData.pickupLatitude,
@@ -322,6 +325,7 @@ export function buildTripRequestUpdateInput(
     ...(dto.otpRequired !== undefined && dto.otpRequired !== null && { otpRequired: dto.otpRequired }),
     ...(dto.yardRuleRequired !== undefined && dto.yardRuleRequired !== null && { yardRuleRequired: dto.yardRuleRequired }),
     ...(dto.customChecklistConfig !== undefined && { customChecklistConfig: dto.customChecklistConfig }),
+    ...(dto.pickupRegionId !== undefined && { pickupRegionId: dto.pickupRegionId }),
     ...('estimatedAmount' in dto && dto.estimatedAmount !== undefined && { estimatedAmount: dto.estimatedAmount }),
   };
 }
@@ -349,6 +353,8 @@ export function validateDraftSubmissionPayload(
 
   const mergedData = {
     category,
+    pickupRegionId:
+      payload?.pickupRegionId !== undefined ? payload.pickupRegionId : existing.pickupRegionId,
     secondaryVehicleId:
       category === 'VEHICLE_CHANGE'
         ? (payload?.secondaryVehicleId !== undefined ? payload.secondaryVehicleId : existing.secondaryVehicleId)

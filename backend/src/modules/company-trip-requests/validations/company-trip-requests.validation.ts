@@ -59,6 +59,7 @@ export const createCompanyTripRequestSchema = z
     otpRequired: z.boolean().optional(),
     yardRuleRequired: z.boolean().optional(),
     customChecklistConfig: z.array(customChecklistItemSchema).max(50).optional().nullable(),
+    pickupRegionId: z.string().uuid('Select a valid pickup region.').optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.category === 'VEHICLE_CHANGE') {
@@ -187,6 +188,7 @@ export const saveCompanyTripRequestDraftSchema = z
     yardRuleRequired: z.boolean().optional().nullable(),
     customChecklistConfig: z.array(customChecklistItemSchema).max(50).optional().nullable(),
     estimatedAmount: z.number().finite().nonnegative().max(99999999.99).optional().nullable(),
+    pickupRegionId: z.string().uuid('Select a valid pickup region.').optional().nullable(),
   })
   .superRefine((data, ctx) => {
     // validate note if provided
@@ -246,6 +248,7 @@ export const updateCompanyTripRequestSchema = z
     yardRuleRequired: z.boolean().optional().nullable(),
     customChecklistConfig: z.array(customChecklistItemSchema).max(50).optional().nullable(),
     estimatedAmount: z.number().finite().nonnegative().max(99999999.99).optional().nullable(),
+    pickupRegionId: z.string().uuid('Select a valid pickup region.').optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.category !== undefined && data.category !== null && data.category !== 'OTHER_WORKS') {

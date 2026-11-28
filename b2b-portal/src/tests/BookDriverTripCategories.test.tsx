@@ -347,4 +347,75 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
 
     expect(await screen.findByText('Credit Hold: Pending Admin Approval')).toBeInTheDocument();
   });
+
+  it('auto-selects single assigned region and sends pickupRegionId in POST payload', async () => {
+    useAuthStore.setState((prev) => ({
+      ...prev,
+      company: {
+        ...prev.company!,
+        regions: [{ id: 'reg-kochi', name: 'Kochi', code: 'COK' }],
+      },
+    }));
+
+    const { submittedBodies } = setupFetchMock();
+    renderBookDriverPage();
+
+    expect(await screen.findByText(/Kochi \(COK\)/i)).toBeInTheDocument();
+    await fillCommonRouteAndSchedule();
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+
+    await waitFor(() => {
+      expect(submittedBodies).toHaveLength(1);
+    });
+    expect(submittedBodies[0].pickupRegionId).toBe('reg-kochi');
+  });
+
+  it('requires pickup region for multi-region companies, auto-preselects from pickupAddress, and allows manual override', async () => {
+    useAuthStore.setState((prev) => ({
+      ...prev,
+      company: {
+        ...prev.company!,
+        regions: [
+          { id: 'reg-kochi', name: 'Kochi', code: 'COK' },
+          { id: 'reg-tvm', name: 'Thiruvananthapuram', code: 'TRV' },
+        ],
+      },
+    }));
+
+    const { submittedBodies } = setupFetchMock();
+    renderBookDriverPage();
+
+    const regionSelect = (await screen.findByLabelText(/PICKUP REGION/i)) as HTMLSelectElement;
+    expect(regionSelect.value).toBe('');
+
+    // Submitting without region shows validation error
+    await fillCommonRouteAndSchedule();
+    fireEvent.change(screen.getByLabelText(/PARTNER YARD PICKUP/i), {
+      target: { value: 'Unknown Yard' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+    expect(
+      await screen.findByText(/Please select the pickup region for this trip/i)
+    ).toBeInTheDocument();
+    expect(submittedBodies).toHaveLength(0);
+
+    // Typing a pickup address matching a region name auto-preselects it
+    fireEvent.change(screen.getByLabelText(/PARTNER YARD PICKUP/i), {
+      target: { value: 'Kochi Infopark Yard' },
+    });
+    expect(regionSelect.value).toBe('reg-kochi');
+
+    // Manual override stays respected even if pickup address changes again
+    fireEvent.change(regionSelect, { target: { value: 'reg-tvm' } });
+    fireEvent.change(screen.getByLabelText(/PARTNER YARD PICKUP/i), {
+      target: { value: 'Kochi Airport Road' },
+    });
+    expect(regionSelect.value).toBe('reg-tvm');
+
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+    await waitFor(() => {
+      expect(submittedBodies).toHaveLength(1);
+    });
+    expect(submittedBodies[0].pickupRegionId).toBe('reg-tvm');
+  });
 });

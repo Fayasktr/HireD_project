@@ -37,6 +37,13 @@ type CompanyWithUser = PrismaCompany & {
     phone: string | null;
     passwordHash: string;
   };
+  regions?: Array<{
+    region: {
+      id: string;
+      name: string;
+      code: string;
+    };
+  }>;
 };
 
 const companyWithUserInclude = {
@@ -45,6 +52,19 @@ const companyWithUserInclude = {
       email: true,
       phone: true,
       passwordHash: true,
+    },
+  },
+  regions: {
+    where: { region: { isActive: true } },
+    orderBy: { region: { name: 'asc' as const } },
+    select: {
+      region: {
+        select: {
+          id: true,
+          name: true,
+          code: true,
+        },
+      },
     },
   },
 } as const;
@@ -77,6 +97,7 @@ export class PrismaCompanyAuthRepository
       mustChangePassword: raw.mustChangePassword,
       currentChallenge: raw.currentChallenge,
       challengeExpiresAt: raw.challengeExpiresAt,
+      regions: raw.regions?.map((entry) => entry.region) ?? [],
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
     });

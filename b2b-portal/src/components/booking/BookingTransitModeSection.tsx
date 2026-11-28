@@ -8,6 +8,7 @@ import {
 import type { LocationCoordinate } from './bookingTypes';
 import type { CompanyVehicle } from '@/components/dashboard/fleetTypes';
 import type { TripRequestData } from '@/services/tripRequestService';
+import type { CompanyRegionSummary } from '@/store/useAuthStore';
 import { LocationPickerModal } from './LocationPickerModal';
 import { DraftsDropdown } from './DraftsDropdown';
 import { VehicleScheduleSection } from './VehicleScheduleSection';
@@ -23,6 +24,9 @@ export interface BookingTransitModeSectionProps {
   onDestinationLocationChange: (val: string) => void;
   destinationCoords?: LocationCoordinate;
   onDestinationCoordsChange?: (coords: LocationCoordinate) => void;
+  companyRegions?: CompanyRegionSummary[];
+  pickupRegionId?: string;
+  onPickupRegionChange?: (regionId: string) => void;
   pickupDate: string;
   onPickupDateChange: (val: string) => void;
   pickupTime: string;
@@ -36,6 +40,7 @@ export interface BookingTransitModeSectionProps {
   errors?: {
     pickupLocation?: string;
     destinationLocation?: string;
+    pickupRegionId?: string;
     pickupDate?: string;
     pickupTime?: string;
     selectedVehicle?: string;
@@ -68,6 +73,9 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
   onDestinationLocationChange,
   destinationCoords,
   onDestinationCoordsChange,
+  companyRegions = [],
+  pickupRegionId = '',
+  onPickupRegionChange,
   pickupDate,
   onPickupDateChange,
   pickupTime,
@@ -207,6 +215,54 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
             )}
           </div>
         </div>
+
+        {/* Pickup Region (auto-assigned if 1 region, required selector if 2+ regions) */}
+        {companyRegions.length === 1 && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+            <MapPin size={14} className="text-[#6F2794] shrink-0" />
+            <span>
+              Pickup Region:{' '}
+              <strong className="text-slate-900">
+                {companyRegions[0].name} ({companyRegions[0].code})
+              </strong>
+            </span>
+          </div>
+        )}
+
+        {companyRegions.length > 1 && (
+          <div className="form-field-group">
+            <div className="form-field-header">
+              <label htmlFor="pickup-region-select" className="form-field-label">
+                <span>PICKUP REGION</span>
+                <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
+              </label>
+            </div>
+            <div className={`form-input-container ${errors?.pickupRegionId ? 'has-error' : ''}`}>
+              <MapPin
+                size={15}
+                className={errors?.pickupRegionId ? 'text-rose-500 shrink-0' : 'text-[#6F2794] shrink-0'}
+              />
+              <select
+                id="pickup-region-select"
+                value={pickupRegionId}
+                onChange={(e) => onPickupRegionChange?.(e.target.value)}
+                className="w-full bg-transparent font-medium text-slate-800 focus:outline-none cursor-pointer"
+              >
+                <option value="">Select pickup region...</option>
+                {companyRegions.map((region) => (
+                  <option key={region.id} value={region.id}>
+                    {region.name} ({region.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+            {errors?.pickupRegionId && (
+              <p className="field-error-message">
+                <span>{errors.pickupRegionId}</span>
+              </p>
+            )}
+          </div>
+        )}
 
         {/* 2-column schedule inputs: 3. Pickup Date and 4. Pickup Time */}
         <div className="booking-field-row-divider booking-fields-grid-2">

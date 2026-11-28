@@ -28,7 +28,9 @@ import { addTripRequestToCache, updateTripRequestInCache } from '../hooks/useTri
 import { resolveCompanyName } from '../utils/companyName';
 import { calculateDistanceAndEta } from '../utils/distanceUtils';
 import { useTripFareEstimate } from '../hooks/useRateCard';
+import { useCompanyProfile } from '../hooks/useCompanyProfile';
 import { useLogout } from '../hooks/useLogout';
+import type { CompanyRegionSummary } from '../store/useAuthStore';
 
 // Shell Navigation Components
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar';
@@ -183,6 +185,7 @@ export const BookDriverPage: React.FC = () => {
 
   const companyName = resolveCompanyName(company?.companyName || user?.companyName);
   const userRole = user?.role || 'Transport Admin';
+  const { regions: companyRegions } = useCompanyProfile();
 
   // Navigation & Shell State
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -195,6 +198,43 @@ export const BookDriverPage: React.FC = () => {
   );
   const [pickupLocation, setPickupLocation] = useState('');
   const [pickupCoords, setPickupCoords] = useState<LocationCoordinate | undefined>(undefined);
+  const [pickupRegionId, setPickupRegionId] = useState('');
+  const [isRegionManuallySelected, setIsRegionManuallySelected] = useState(false);
+
+  const effectivePickupRegionId = React.useMemo(() => {
+    if (companyRegions.length === 1) return companyRegions[0].id;
+    if (companyRegions.length > 1) {
+      return companyRegions.some((r) => r.id === pickupRegionId) ? pickupRegionId : '';
+    }
+    return pickupRegionId;
+  }, [companyRegions, pickupRegionId]);
+
+  const matchRegionFromAddress = (address: string, regions: CompanyRegionSummary[]): string | null => {
+    const normalized = address.trim().toLowerCase();
+    if (!normalized || regions.length <= 1) return null;
+    const matches = regions.filter(
+      (r) =>
+        normalized.includes(r.name.trim().toLowerCase()) ||
+        (r.code.trim().length >= 2 && new RegExp(`\\b${r.code.trim().toLowerCase()}\\b`).test(normalized))
+    );
+    return matches.length === 1 ? matches[0].id : null;
+  };
+
+  const handlePickupLocationChange = (val: string) => {
+    setPickupLocation(val);
+    if (errors.pickupLocation) {
+      setErrors((prev) => ({ ...prev, pickupLocation: undefined }));
+    }
+    if (!isRegionManuallySelected && companyRegions.length > 1) {
+      const matchedId = matchRegionFromAddress(val, companyRegions);
+      if (matchedId) {
+        setPickupRegionId(matchedId);
+        if (errors.pickupRegionId) {
+          setErrors((prev) => ({ ...prev, pickupRegionId: undefined }));
+        }
+      }
+    }
+  };
   const [destinationLocation, setDestinationLocation] = useState('');
   const [destinationCoords, setDestinationCoords] = useState<LocationCoordinate | undefined>(undefined);
   const [pickupDate, setPickupDate] = useState('');
@@ -231,6 +271,7 @@ export const BookDriverPage: React.FC = () => {
   const [errors, setErrors] = useState<{
     pickupLocation?: string;
     destinationLocation?: string;
+    pickupRegionId?: string;
     pickupDate?: string;
     pickupTime?: string;
     tripNotes?: string;
@@ -311,6 +352,8 @@ export const BookDriverPage: React.FC = () => {
     setCategoryConfig(createDefaultTripCategoryConfig(DEFAULT_B2B_TRIP_CATEGORY));
     setPickupLocation('');
     setPickupCoords(undefined);
+    setPickupRegionId('');
+    setIsRegionManuallySelected(false);
     setDestinationLocation('');
     setDestinationCoords(undefined);
     setPickupDate('');
@@ -331,6 +374,15 @@ export const BookDriverPage: React.FC = () => {
    */
   const hydrateFormFromOrder = (record: TripRequestData) => {
     setPickupLocation(record.pickupAddress || '');
+    if (record.pickupRegionId) {
+      const isStillAssigned =
+        companyRegions.length === 0 || companyRegions.some((r) => r.id === record.pickupRegionId);
+      setPickupRegionId(isStillAssigned ? record.pickupRegionId : '');
+      setIsRegionManuallySelected(isStillAssigned);
+    } else {
+      setPickupRegionId('');
+      setIsRegionManuallySelected(false);
+    }
     if (record.pickupLatitude && record.pickupLongitude) {
       setPickupCoords({
         lat: Number(record.pickupLatitude),
@@ -481,6 +533,7 @@ export const BookDriverPage: React.FC = () => {
 
       const draftPayload: SaveDraftPayload = {
         ...buildCategoryAndContactFields(),
+        ...(effectivePickupRegionId ? { pickupRegionId: effectivePickupRegionId } : {}),
         pickupAddress: pickupLocation.trim(),
         pickupLatitude: pickupCoords?.lat ?? 12.9716,
         pickupLongitude: pickupCoords?.lng ?? 77.5946,
@@ -536,6 +589,11 @@ export const BookDriverPage: React.FC = () => {
     // 2. Drop Location mandatory
     if (!destinationLocation || !destinationLocation.trim()) {
       newErrors.destinationLocation = 'Drop location is required.';
+    }
+
+    // 2b. Pickup Region mandatory when company operates in multiple regions
+    if (companyRegions.length > 1 && !effectivePickupRegionId) {
+      newErrors.pickupRegionId = 'Please select the pickup region for this trip.';
     }
 
     // 3. Reporting Date mandatory & must be today or after
@@ -652,6 +710,7 @@ export const BookDriverPage: React.FC = () => {
 
       const payload: CreateTripRequestPayload = {
         ...buildCategoryAndContactFields(),
+        ...(effectivePickupRegionId ? { pickupRegionId: effectivePickupRegionId } : {}),
         pickupAddress: pickupLocation.trim(),
         pickupLatitude: pickupCoords?.lat ?? 12.9716,
         pickupLongitude: pickupCoords?.lng ?? 77.5946,
@@ -861,12 +920,7 @@ export const BookDriverPage: React.FC = () => {
                 <BookingTransitModeSection
                   category={categoryConfig.category}
                   pickupLocation={pickupLocation}
-                  onPickupLocationChange={(val) => {
-                    setPickupLocation(val);
-                    if (errors.pickupLocation) {
-                      setErrors((prev) => ({ ...prev, pickupLocation: undefined }));
-                    }
-                  }}
+                  onPickupLocationChange={handlePickupLocationChange}
                   pickupCoords={pickupCoords}
                   onPickupCoordsChange={setPickupCoords}
                   destinationLocation={destinationLocation}
@@ -878,6 +932,15 @@ export const BookDriverPage: React.FC = () => {
                   }}
                   destinationCoords={destinationCoords}
                   onDestinationCoordsChange={setDestinationCoords}
+                  companyRegions={companyRegions}
+                  pickupRegionId={effectivePickupRegionId}
+                  onPickupRegionChange={(regionId) => {
+                    setPickupRegionId(regionId);
+                    setIsRegionManuallySelected(Boolean(regionId));
+                    if (errors.pickupRegionId) {
+                      setErrors((prev) => ({ ...prev, pickupRegionId: undefined }));
+                    }
+                  }}
                   pickupDate={pickupDate}
                   onPickupDateChange={(val) => {
                     setPickupDate(val);
@@ -936,6 +999,7 @@ export const BookDriverPage: React.FC = () => {
                   errors={{
                     pickupLocation: errors.pickupLocation,
                     destinationLocation: errors.destinationLocation,
+                    pickupRegionId: errors.pickupRegionId,
                     pickupDate: errors.pickupDate,
                     pickupTime: errors.pickupTime,
                     selectedVehicle: errors.vehicleId,

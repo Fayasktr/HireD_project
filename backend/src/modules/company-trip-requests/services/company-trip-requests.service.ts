@@ -212,10 +212,50 @@ export class CompanyTripRequestsService {
     }
   }
 
+  private async resolvePickupRegionId(
+    companyId: string,
+    requestedRegionId: string | null | undefined,
+    isDraft: boolean
+  ): Promise<string | null | undefined> {
+    if (!this.repository.findCompanyActiveRegionIds) {
+      return requestedRegionId;
+    }
+
+    const assignedRegionIds = await this.repository.findCompanyActiveRegionIds(companyId);
+
+    if (assignedRegionIds.length === 1) {
+      const singleRegionId = assignedRegionIds[0];
+      if (requestedRegionId && requestedRegionId !== singleRegionId) {
+        throw new BadRequestError('Selected pickup region is not assigned to your company');
+      }
+      return singleRegionId;
+    }
+
+    if (assignedRegionIds.length > 1) {
+      if (!isDraft && !requestedRegionId) {
+        throw new BadRequestError('Pickup region is required for multi-region companies');
+      }
+      if (requestedRegionId && !assignedRegionIds.includes(requestedRegionId)) {
+        throw new BadRequestError('Selected pickup region is not assigned to your company');
+      }
+      return requestedRegionId ?? null;
+    }
+
+    if (requestedRegionId && this.repository.isRegionActive) {
+      const active = await this.repository.isRegionActive(requestedRegionId);
+      if (!active) {
+        throw new BadRequestError('Selected pickup region is invalid or inactive');
+      }
+    }
+
+    return requestedRegionId ?? null;
+  }
+
   public async createTripRequest(
     companyId: string,
     dto: CreateCompanyTripRequestDto
   ): Promise<CompanyTripRequestEntity> {
+    const resolvedPickupRegionId = await this.resolvePickupRegionId(companyId, dto.pickupRegionId, false);
     const scheduledAt = this.scheduleService.parse(dto.date, dto.time);
     const vehicle = dto.vehicleId
       ? await this.getCompanyVehicle(companyId, dto.vehicleId, scheduledAt)
@@ -227,7 +267,12 @@ export class CompanyTripRequestsService {
       await this.validateSecondaryVehicle(companyId, dto.vehicleId, dto.secondaryVehicleId, scheduledAt);
     }
 
-    const input = buildCreateTripRequestInput(companyId, dto, vehicle, scheduledAt);
+    const input = buildCreateTripRequestInput(
+      companyId,
+      { ...dto, ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}) },
+      vehicle,
+      scheduledAt
+    );
     const transit = await resolveAuthoritativeTransit(
       this.routeDistanceProvider,
       {
@@ -337,6 +382,7 @@ export class CompanyTripRequestsService {
     companyId: string,
     dto: SaveCompanyTripRequestDraftDto
   ): Promise<CompanyTripRequestEntity> {
+    const resolvedPickupRegionId = await this.resolvePickupRegionId(companyId, dto.pickupRegionId, true);
     const vehicle = dto.vehicleId ? await this.getCompanyVehicle(companyId, dto.vehicleId) : null;
     if (dto.secondaryVehicleId) {
       await this.getCompanyVehicle(companyId, dto.secondaryVehicleId);
@@ -344,7 +390,12 @@ export class CompanyTripRequestsService {
     const scheduledAt = dto.date ? this.scheduleService.parse(dto.date, dto.time || '00:00') : null;
 
     return this.orderCodeService.createWithUniqueCode(
-      buildCreateDraftInput(companyId, dto, vehicle, scheduledAt)
+      buildCreateDraftInput(
+        companyId,
+        { ...dto, ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}) },
+        vehicle,
+        scheduledAt
+      )
     );
   }
 
@@ -372,10 +423,22 @@ export class CompanyTripRequestsService {
     const scheduledAt = dto.date
       ? this.scheduleService.parse(dto.date, dto.time || '00:00')
       : existing.scheduledAt;
+    const resolvedPickupRegionId =
+      dto.pickupRegionId !== undefined
+        ? await this.resolvePickupRegionId(companyId, dto.pickupRegionId, true)
+        : undefined;
 
     return this.repository.update(
       id,
-      buildTripRequestUpdateInput(dto, vehicle, scheduledAt, existing.scheduledAt)
+      buildTripRequestUpdateInput(
+        {
+          ...dto,
+          ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
+        },
+        vehicle,
+        scheduledAt,
+        existing.scheduledAt
+      )
     );
   }
 
@@ -389,6 +452,11 @@ export class CompanyTripRequestsService {
     this.mutationPolicy.assertIsDraft(existing, 'Only draft trip requests can be submitted');
 
     const validData = validateDraftSubmissionPayload(existing, payload);
+    const resolvedPickupRegionId = await this.resolvePickupRegionId(
+      companyId,
+      validData.pickupRegionId,
+      false
+    );
     const scheduledAt = this.scheduleService.parse(validData.date, validData.time);
     const vehicle = validData.vehicleId
       ? await this.getCompanyVehicle(companyId, validData.vehicleId, scheduledAt)
@@ -406,7 +474,14 @@ export class CompanyTripRequestsService {
       );
     }
 
-    const updateInput = buildSubmitDraftUpdateInput(validData, vehicle, scheduledAt);
+    const updateInput = buildSubmitDraftUpdateInput(
+      {
+        ...validData,
+        ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
+      },
+      vehicle,
+      scheduledAt
+    );
     const transit = await resolveAuthoritativeTransit(
       this.routeDistanceProvider,
       {
@@ -606,8 +681,24 @@ export class CompanyTripRequestsService {
     }
 
     const transit = await resolveUpdatedAuthoritativeTransit(this.routeDistanceProvider, existing, dto);
+    const resolvedPickupRegionId =
+      dto.pickupRegionId !== undefined || existing.pickupRegionId == null
+        ? await this.resolvePickupRegionId(
+            companyId,
+            dto.pickupRegionId !== undefined ? dto.pickupRegionId : existing.pickupRegionId,
+            false
+          )
+        : undefined;
     const updateInput = {
-      ...buildTripRequestUpdateInput(dto, vehicle, scheduledAt, existing.scheduledAt),
+      ...buildTripRequestUpdateInput(
+        {
+          ...dto,
+          ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
+        },
+        vehicle,
+        scheduledAt,
+        existing.scheduledAt
+      ),
       ...normalizeCategoryFields({
         category: effectiveCategory,
         secondaryVehicleId: effectiveSecondaryVehicleId,

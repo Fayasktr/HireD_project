@@ -20,6 +20,7 @@ export function num(value: unknown): number | null {
 
 export const tripAssignmentInclude = {
   company: { select: { companyName: true } },
+  pickupRegion: { select: { id: true, name: true, code: true } },
   route: true,
   fare: { select: { amount: true, estimatedAmount: true } },
   vehicleRequirement: {
@@ -102,6 +103,8 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     source: record.source as OrderSource,
     companyId: record.companyId,
     companyName: record.company?.companyName ?? null,
+    pickupRegionId: record.pickupRegionId ?? null,
+    pickupRegion: record.pickupRegion ?? null,
     category: record.category ?? 'DELIVERY',
     secondaryVehicleId: vr?.secondaryVehicleId ?? null,
     secondaryVehicle: vr?.secondaryVehicle
@@ -173,6 +176,7 @@ export function buildOrderCreateData(data: CreateOrderRepoInput): Prisma.OrderUn
     status: data.status as Prisma.OrderCreateInput['status'],
     source: data.source as Prisma.OrderCreateInput['source'],
     companyId: data.companyId,
+    ...(data.pickupRegionId !== undefined && { pickupRegionId: data.pickupRegionId }),
     ...(data.category !== undefined && {
       category: data.category as Prisma.OrderCreateInput['category'],
     }),
@@ -314,6 +318,7 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
   const coreData: Prisma.OrderUpdateInput = {
     ...(data.code !== undefined && { code: data.code }),
     ...(data.status !== undefined && { status: data.status }),
+    ...(data.pickupRegionId !== undefined && { pickupRegionId: data.pickupRegionId }),
     ...(data.category !== undefined && {
       category: data.category as Prisma.OrderUpdateInput['category'],
     }),

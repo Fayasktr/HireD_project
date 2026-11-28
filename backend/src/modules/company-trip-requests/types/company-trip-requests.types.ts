@@ -57,6 +57,8 @@ export interface CompanyTripRequestProps {
   source: OrderSource;
   companyId: string | null;
   companyName: string | null;
+  pickupRegionId?: string | null;
+  pickupRegion?: { id: string; name: string; code: string } | null;
   pickupAddress: string | null;
   pickupLatitude: number | null;
   pickupLongitude: number | null;
@@ -138,6 +140,8 @@ export class CompanyTripRequestEntity {
   public get source(): OrderSource { return this.props.source; }
   public get companyId(): string | null { return this.props.companyId; }
   public get companyName(): string | null { return this.props.companyName; }
+  public get pickupRegionId(): string | null { return this.props.pickupRegionId ?? null; }
+  public get pickupRegion(): { id: string; name: string; code: string } | null { return this.props.pickupRegion ?? null; }
   public get pickupAddress(): string | null { return this.props.pickupAddress; }
   public get pickupLatitude(): number | null { return this.props.pickupLatitude; }
   public get pickupLongitude(): number | null { return this.props.pickupLongitude; }
@@ -187,6 +191,8 @@ export class CompanyTripRequestEntity {
       source: this.props.source,
       companyId: this.props.companyId,
       companyName: this.props.companyName,
+      pickupRegionId: this.props.pickupRegionId ?? null,
+      pickupRegion: this.props.pickupRegion ?? null,
       pickupAddress: this.props.pickupAddress,
       pickupLatitude: this.props.pickupLatitude,
       pickupLongitude: this.props.pickupLongitude,
@@ -246,6 +252,7 @@ export interface CreateCompanyTripRequestDto {
   yardRuleRequired?: boolean;
   customChecklistConfig?: CustomChecklistItem[] | null;
   estimatedAmount?: number;
+  pickupRegionId?: string | null;
 }
 
 // dto for saving trip request draft
@@ -273,6 +280,7 @@ export interface SaveCompanyTripRequestDraftDto {
   yardRuleRequired?: boolean | null;
   customChecklistConfig?: CustomChecklistItem[] | null;
   estimatedAmount?: number | null;
+  pickupRegionId?: string | null;
 }
 
 // repo input to create order
@@ -281,6 +289,7 @@ export interface CreateOrderRepoInput {
   companyId: string;
   status: OrderStatus;
   source: OrderSource;
+  pickupRegionId?: string | null;
   category?: B2BTripCategory | string;
   secondaryVehicleId?: string | null;
   workType?: string | null;
@@ -344,6 +353,7 @@ export interface UpdateCompanyTripRequestDto {
   yardRuleRequired?: boolean | null;
   customChecklistConfig?: CustomChecklistItem[] | null;
   estimatedAmount?: number | null;
+  pickupRegionId?: string | null;
 }
 
 export interface OrderTrackingStep {

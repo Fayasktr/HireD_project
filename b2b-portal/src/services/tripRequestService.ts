@@ -40,6 +40,7 @@ export interface CreateTripRequestPayload {
   distanceKm?: number;
   etaMinutes?: number;
   estimatedAmount?: number;
+  pickupRegionId?: string | null;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm or HH:mm:ss
   vehicleId: string;
@@ -61,6 +62,8 @@ export interface TripRequestData {
   status: 'RECEIVED' | 'HELD_FOR_CREDIT_APPROVAL' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | string;
   isCreditHeld?: boolean;
   creditHeldReason?: string | null;
+  pickupRegionId?: string | null;
+  pickupRegion?: { id: string; name: string; code: string } | null;
   source: string;
   companyId: string;
   companyName?: string | null;
@@ -212,6 +215,7 @@ export interface UpdateTripRequestPayload {
   distance?: number;
   eta?: number | string;
   estimatedAmount?: number;
+  pickupRegionId?: string | null;
   date?: string; // YYYY-MM-DD (must be today or future)
   time?: string; // HH:mm or HH:mm:ss
   vehicleId?: string; // UUID of valid company vehicle
@@ -496,6 +500,9 @@ export async function createTripRequestApi(
   ) {
     requestBody.estimatedAmount = Number(payload.estimatedAmount);
   }
+  if (payload.pickupRegionId) {
+    requestBody.pickupRegionId = payload.pickupRegionId;
+  }
 
   try {
     const response = await fetch(API_ENDPOINTS.TRIP_REQUESTS.BASE, {
@@ -738,6 +745,9 @@ export async function updateTripRequestApi(
   // Sanitize and normalize payload according to API contract (all fields optional)
   const requestBody: Record<string, unknown> = {};
 
+  if (payload.pickupRegionId !== undefined) {
+    requestBody.pickupRegionId = payload.pickupRegionId;
+  }
   if (payload.pickupAddress !== undefined) {
     requestBody.pickupAddress = payload.pickupAddress.trim();
   }
@@ -791,6 +801,9 @@ export async function updateTripRequestApi(
     Number.isFinite(Number(payload.estimatedAmount))
   ) {
     requestBody.estimatedAmount = Number(payload.estimatedAmount);
+  }
+  if (payload.pickupRegionId) {
+    requestBody.pickupRegionId = payload.pickupRegionId;
   }
 
   try {
@@ -946,6 +959,7 @@ export interface SaveDraftPayload {
   distance?: number;
   eta?: number | string;
   estimatedAmount?: number;
+  pickupRegionId?: string | null;
   date?: string;
   time?: string;
   vehicleId?: string;

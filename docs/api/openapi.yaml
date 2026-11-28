@@ -9493,7 +9493,7 @@ paths:
   /api/v1/driver/trips:
     get:
       summary: Get Active Assigned & Ongoing Trips
-      description: Returns active trips assigned to the driver.
+      description: Returns active trips assigned to the driver, including pickupRegionId and resolved regional admin supportContact for offline access.
       tags:
       - Driver Mobile - Trips & Execution
       responses:
@@ -9535,6 +9535,46 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '500':
           description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+      - DriverBearerAuth: []
+  /api/v1/driver/trips/{tripId}/support-contact:
+    get:
+      summary: Get Regional Admin Support Contact for a Trip
+      description: Returns the primary active admin support contact (ADMIN -> LEAD_HEAD -> OPERATIONS_EXECUTIVE) assigned to the trip's pickup region, or the default admin fallback when unavailable.
+      tags:
+      - Driver Mobile - Trips & Execution
+      parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Trip support contact retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Invalid tripId parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Missing or invalid authentication credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Trip not found for authenticated driver
           content:
             application/json:
               schema:

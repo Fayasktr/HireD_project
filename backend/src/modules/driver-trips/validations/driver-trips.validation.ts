@@ -215,6 +215,14 @@ export function parseCreateDriverConcernRequest(tripId: string, body: unknown): 
   return parseTripRequest(tripId, body, createDriverConcernSchema);
 }
 
+export function parseTripId(tripId: unknown): string {
+  const result = tripIdSchema.safeParse(tripId);
+  if (!result.success) {
+    throw new BadRequestError('Invalid trip ID', result.error.errors.map((issue) => ({ field: issue.path.join('.'), message: issue.message })));
+  }
+  return result.data;
+}
+
 export function parseConcernId(concernId: unknown): string {
   const result = tripIdSchema.safeParse(concernId);
   if (!result.success) {

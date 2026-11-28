@@ -19,6 +19,7 @@ const assignedTrip: TripRecord = {
   id: '1d52b7b5-4595-47b2-a31d-4b53f2503e89',
   code: 'HD-1024',
   orderId: null,
+  pickupRegionId: null,
   driverId: '3a15a7da-3dc1-4772-b218-150e6376fc88',
   status: 'ASSIGNED',
   entityType: 'B2B',
@@ -65,6 +66,9 @@ const ACTIVE_TRIP_INCLUDE = {
   execution: true,
   closure: true,
   commercial: true,
+  order: {
+    select: { pickupRegionId: true },
+  },
   concerns: {
     orderBy: { createdAt: 'desc' },
     take: 1,
@@ -76,6 +80,7 @@ function toPrismaTrip(trip: TripRecord, concerns: any[] = []) {
     id: trip.id,
     code: trip.code,
     orderId: trip.orderId ?? null,
+    pickupRegionId: trip.pickupRegionId ?? null,
     driverId: trip.driverId,
     status: trip.status,
     entityType: trip.entityType,
@@ -129,6 +134,7 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
   return {
     findActiveByDriverId: vi.fn().mockResolvedValue([]),
     findByIdForDriver: vi.fn().mockResolvedValue(null),
+    findRegionContextForDriver: vi.fn().mockResolvedValue(null),
     findById: vi.fn().mockResolvedValue(null),
     markConcernPending: vi.fn().mockResolvedValue(true),
     setCloseSelfiePath: vi.fn().mockResolvedValue(true),
@@ -410,6 +416,8 @@ describe('Get my trips', () => {
         payoutHoldStatus: 'NONE',
         walletCreditAmount: null,
         hasCloseSelfie: false,
+        pickupRegionId: null,
+        supportContact: null,
       },
     ]);
   });

@@ -5,6 +5,11 @@ import {
   ITripActivityLogger,
   noopTripActivityLogger,
 } from '@shared/ports/trip-activity-logger.port.js';
+import {
+  ITripSupportContactResolver,
+  noopTripSupportContactResolver,
+  TripSupportContact,
+} from '@shared/ports/trip-support-contact.port.js';
 import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
 import {
   AddTripExpenseDto,
@@ -42,6 +47,7 @@ import { TripStatePolicy } from './trip-state.policy.js';
 
 export interface IDriverTripsService {
   getMyTrips(driverId: string): Promise<DriverTripsResult>;
+  getTripSupportContact(driverId: string, tripId: string): Promise<TripSupportContact | null>;
   raiseConcern(driverId: string, tripId: string, dto: RaiseTripConcernDto): Promise<void>;
   requestStartSelfieUpload(driverId: string, tripId: string, dto: RequestStartSelfieUploadDto): Promise<StartSelfieUploadResult>;
   requestCloseSelfieUpload(driverId: string, tripId: string, dto: RequestCloseSelfieUploadDto): Promise<CloseSelfieUploadResult>;
@@ -76,6 +82,7 @@ export class DriverTripsService implements IDriverTripsService {
     notificationService: INotificationService = noopNotificationService,
     routeDistanceProvider?: IRouteDistanceProvider,
     activityLogger: ITripActivityLogger = noopTripActivityLogger,
+    supportContactResolver: ITripSupportContactResolver = noopTripSupportContactResolver,
   ) {
     this.selfie = new TripSelfieService(repository, storage);
     this.lifecycle = new DriverTripLifecycleService(
@@ -89,6 +96,7 @@ export class DriverTripsService implements IDriverTripsService {
       notificationService,
       routeDistanceProvider,
       activityLogger,
+      supportContactResolver,
     );
     this.expense = new TripExpenseService(repository, storage);
     this.concern = new DriverConcernService(repository, undefined, activityLogger);
@@ -97,6 +105,10 @@ export class DriverTripsService implements IDriverTripsService {
 
   getMyTrips(driverId: string): Promise<DriverTripsResult> {
     return this.lifecycle.getMyTrips(driverId);
+  }
+
+  getTripSupportContact(driverId: string, tripId: string): Promise<TripSupportContact | null> {
+    return this.lifecycle.getTripSupportContact(driverId, tripId);
   }
 
   getHistory(driverId: string, query: TripHistoryQuery): Promise<TripHistoryPage> {

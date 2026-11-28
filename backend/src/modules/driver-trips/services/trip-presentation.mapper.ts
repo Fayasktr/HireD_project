@@ -1,3 +1,4 @@
+import type { TripSupportContact } from '@shared/ports/trip-support-contact.port.js';
 import {
   HistoryTripDetailsRecord,
   HistoryTripRecord,
@@ -14,7 +15,11 @@ import { tripStatePolicy } from './trip-state.policy.js';
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
 
 export class TripPresentationMapper {
-  toDriverTrip(record: TripRecord, now: Date): DriverTrip {
+  toDriverTrip(
+    record: TripRecord,
+    now: Date,
+    supportContact: TripSupportContact | null = null,
+  ): DriverTrip {
     const isToday = this.sameDay(this.calendarDay(record.scheduledAt), this.calendarDay(now));
     return {
       id: record.id,
@@ -60,6 +65,8 @@ export class TripPresentationMapper {
       payoutHoldStatus: record.payoutHoldStatus,
       walletCreditAmount: record.walletCreditAmount === null ? null : Number(record.walletCreditAmount),
       hasCloseSelfie: Boolean(record.closeSelfiePath),
+      pickupRegionId: record.pickupRegionId ?? null,
+      supportContact,
     };
   }
 

@@ -184,6 +184,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
 
   const driverTripsModule = createDriverTripsModule(undefined, {
     activityLogger: tripLogsModule.activityLogger,
+    tripSupportContactResolver: supportContactsModule.tripContactResolver,
   });
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/drivers/me/trips', driverTripsModule.historyRouter);

@@ -131,6 +131,7 @@ export async function createBackdatedTripRecord(
         entityType: 'B2B',
         category: dto.category ?? 'DELIVERY',
         scheduledAt,
+        pickupRegionId: dto.pickupRegionId ?? null,
         company: dto.clientName,
         notes: dto.justification,
         isBackdated: true,

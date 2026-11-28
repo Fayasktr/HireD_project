@@ -88,6 +88,7 @@ function makeRepo(overrides: Partial<IDriverTripsRepository> = {}): IDriverTrips
   return {
     findActiveByDriverId: vi.fn().mockResolvedValue([]),
     findByIdForDriver: vi.fn().mockResolvedValue(null),
+    findRegionContextForDriver: vi.fn().mockResolvedValue(null),
     findById: vi.fn().mockResolvedValue(null),
     markConcernPending: vi.fn().mockResolvedValue(true),
     setCloseSelfiePath: vi.fn().mockResolvedValue(true),

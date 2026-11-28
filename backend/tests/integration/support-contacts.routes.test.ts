@@ -66,6 +66,12 @@ describe('Support contacts after backend normalization', () => {
     const regionRepo: RegionSupportContactRepository = {
       findDriverRegionIds: async () => driverRegionIds,
       findAdminsByRegionIds: async (ids) => regionRows.filter((row) => ids.includes(row.region.id)),
+      findTripSupportAdminsByRegionIds: async (ids) =>
+        regionRows.filter(
+          (row) =>
+            ids.includes(row.region.id) &&
+            ['ADMIN', 'LEAD_HEAD', 'OPERATIONS_EXECUTIVE'].includes(row.contact.role),
+        ),
       findDefaultAdminContact: async () => fallbackAdmin,
     };
 

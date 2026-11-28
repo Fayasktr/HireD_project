@@ -203,6 +203,7 @@ export interface CreateDirectTripDto {
   driverSplitPercent: number;
   driverId: string;
   companyId?: string | null;
+  pickupRegionId?: string | null;
   opsOverrideConfirm?: boolean;
   creatorAdminId?: string;
   manualEvidence?: boolean;
@@ -322,6 +323,7 @@ export interface CreateBackdatedTripDto {
   driverId: string;
   clientName: string;
   companyId?: string | null;
+  pickupRegionId?: string | null;
   contactPersonName: string;
   contactPersonPhone: string;
   pickupAddress: string;

@@ -139,6 +139,7 @@ export const createDirectTripSchema = z
       .string({ required_error: 'driverId is required for direct trip dispatch' })
       .uuid('driverId must be a valid UUID'),
     companyId: z.string().uuid().optional().nullable(),
+    pickupRegionId: z.string().uuid('pickupRegionId must be a valid UUID').nullish(),
     opsOverrideConfirm: z.boolean().optional().default(false),
     isBackdated: z.boolean().optional(),
     manualEvidence: z.boolean().optional(),

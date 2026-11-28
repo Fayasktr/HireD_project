@@ -171,6 +171,7 @@ export async function atomicDispatchOrder(
         otpRequired: order.otpRequired,
         customChecklistConfig: order.customChecklistConfig ?? Prisma.DbNull,
         scheduledAt: input.scheduledAt,
+        pickupRegionId: order.pickupRegionId ?? null,
         company: companyLabel,
         notes: order.notes,
         route: {
@@ -334,6 +335,7 @@ export async function createDirectTrip(
       isBackdated: dto.isBackdated ?? false,
       manualEvidence: dto.manualEvidence ?? false,
       creatorAdminId: dto.creatorAdminId ?? null,
+      pickupRegionId: dto.pickupRegionId ?? null,
       company: dto.clientName,
       notes,
       route: {

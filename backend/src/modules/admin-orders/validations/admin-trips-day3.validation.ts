@@ -44,6 +44,7 @@ export const createBackdatedTripSchema = z
     driverId: z.string().uuid('driverId must be a valid UUID'),
     clientName: z.string().trim().min(2).max(200),
     companyId: z.string().uuid('companyId must be a valid UUID').optional().nullable(),
+    pickupRegionId: z.string().uuid('pickupRegionId must be a valid UUID').nullish(),
     contactPersonName: z.string().trim().min(2).max(150),
     contactPersonPhone: phoneSchema,
     pickupAddress: z.string().trim().min(5).max(500),

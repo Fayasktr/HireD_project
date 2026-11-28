@@ -1,11 +1,4 @@
 export const DEFAULT_ROUTE_TOLERANCE_PERCENT = 10;
-export const MAX_DISCREPANCY_PERCENT = 99_999_999.99;
-
-// cap discrepancy percentage to Decimal(10, 2) bounds
-export function clampDiscrepancyPercent(value: number): number {
-  if (!Number.isFinite(value) || value < 0) return 0;
-  return Math.min(Number(value.toFixed(2)), MAX_DISCREPANCY_PERCENT);
-}
 
 export interface RouteToleranceResult {
   routeDistancesKm: number[];
@@ -43,7 +36,7 @@ export function evaluateRouteDistanceTolerance(
     if (routeKm === 0) {
       discrepancy = actualDistanceKm === 0 ? 0 : 100;
     } else {
-      discrepancy = clampDiscrepancyPercent((Math.abs(actualDistanceKm - routeKm) / routeKm) * 100);
+      discrepancy = Number(((Math.abs(actualDistanceKm - routeKm) / routeKm) * 100).toFixed(2));
     }
 
     if (minDiscrepancyPercent === null || discrepancy < minDiscrepancyPercent) {

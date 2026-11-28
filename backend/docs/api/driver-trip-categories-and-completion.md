@@ -23,7 +23,7 @@ Every `Trip` (and `Order`) carries classification fields that drive dynamic star
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | **B2B Delivery** | `B2B` | `DELIVERY` | `null` | Start odometer reading + photo, 4 vehicle angle photos (`front`, `back`, `left`, `right`) | End odometer reading + photo, **Receiver OTP** (`dropOtp`) | Auto-credit or hold payout |
 | 2 | **B2B Return** | `B2B` | `RETURN` | `null` | Start odometer reading + photo, 4 vehicle angle photos | End odometer reading + photo, **Yard Receiver OTP** (`yardReceiverOtp`) | Auto-credit or hold payout |
-| 3 | **B2B Vehicle Change** | `B2B` | `VEHICLE_CHANGE` | `null` | **Parent + 2 legs** (see [vehicle-change-legs](./driver-trip-vehicle-change-legs.md)): each leg = start odometer + 4 vehicle photos. Legacy flat VC (no legs) still uses dual photos + handover checklist. | Each leg: end odometer + **Receiver OTP**. Parent settles after Leg 2. | Single wallet credit on **parent** after Leg 2; admin notify on Leg 1 close |
+| 3 | **B2B Vehicle Change** | `B2B` | `VEHICLE_CHANGE` | `null` | Start odometer reading + photo, Vehicle 1 (4 angles) + Vehicle 2 (4 angles) + **Key Handover Checklist** (`keyHandoverConfirmed: true`) | End odometer reading + photo, **Receiver OTP** (`dropOtp`), handover verified | Auto-credit or hold payout |
 | 4 | **B2B Other Works** | `B2B` | `OTHER_WORKS` | `null` | Start odometer reading + photo, Admin-configured **Custom Checklist** (all required items completed) | End odometer reading + photo, **Optional OTP** (enforced only if `otpRequired === true`) | Auto-credit or hold payout |
 | 5 | **B2C One-Way / Round-Trip** | `B2C` | `DELIVERY` | `ONE_WAY` \| `ROUND_TRIP` | Start odometer reading + photo, 4 vehicle angle photos | End odometer reading + photo, **Customer Dynamic Link OTP** (`b2cLinkOtp`) | Auto-credit or hold payout **+ Auto-notify `ACCOUNTS` admins** |
 
@@ -216,8 +216,8 @@ Content-Type: application/json
 | `endOdometerPhotoPath` | `string` | **Yes** | Valid S3 object key under `trip-evidence/<driverId>/<tripId>/<uuid>` |
 | `vehiclePhotos` | `{ front, back, left, right }` | Conditional | Required for `DELIVERY`, `RETURN`, `VEHICLE_CHANGE`, and `B2C`. Optional for `OTHER_WORKS`. Persisted as `TripExecution.closeVehiclePhotos` (does not overwrite start `vehiclePhotos`). |
 | `otp` | `string \| null` | Conditional | 6-digit string (`^\d{6}$`). Required for `DELIVERY`, `RETURN`, `VEHICLE_CHANGE`, `B2C`, and `OTHER_WORKS` when `otpRequired === true`. Optional/omitted when `OTHER_WORKS` has `otpRequired === false`. |
-| `gpsDistanceKm` | `number \| null` | Optional | Start→end device haversine km (`>= 0`). Used as fallback when route distances are unavailable. If omitted/`null` (or `0` when odometer > 0) under GPS-only fallback → poor/missing GPS. |
-| `gpsSignalPoor` | `boolean` | Optional | Explicitly flags degraded/dropped GPS signal (or missing start/close GPS points) |
+| `gpsDistanceKm` | `number \| null` | Optional | Tracked GPS distance in km (`>= 0`). If omitted or `<= 0` when `odometerDistance > 0`, treated as missing/poor GPS. |
+| `gpsSignalPoor` | `boolean` | Optional | Explicitly flags degraded/dropped GPS signal during the trip |
 | `driverExplanation` | `string \| null` | Conditional | Trimmed string (10–1000 chars). **Mandatory** if `discrepancy > 10%` or GPS signal was poor/missing. |
 | `confirmZeroExpenses` | `boolean` | Conditional | Must be `true` if the driver has recorded zero expenses on the trip |
 | `location` | `{ latitude: number, longitude: number } \| null` | Optional | Drop-off GPS coordinates |
@@ -233,23 +233,20 @@ Content-Type: application/json
   - If `trip.otpRequired === false`: OTP verification is bypassed.
 - **`B2C` (`ONE_WAY` / `ROUND_TRIP`)**: `dto.otp` must match `execution.b2cLinkOtp ?? execution.dropOtp` (Dynamic Link OTP sent via SMS to the customer).
 
-### Odometer vs. Route / GPS Cross-Check Engine
+### Odometer vs. GPS Cross-Check Engine
 
 1. Calculate `odometerDistanceKm = endOdometerReading - startOdometerReading`.
    - If `odometerDistanceKm < 0`, return `400 Bad Request`.
-2. Always resolve **pickup → destination** route distances (Google Routes when `MAP_API` / `GOOGLE_MAPS_API_KEY` is set; otherwise Haversine). Prefer routes over client GPS.
-3. When route distances exist: compare odometer to the **closest** route within **10%** (`FR-606`). Flag when outside tolerance (client GPS does not override a route mismatch).
-4. When **no** route distances are available, fall back to `gpsDistanceKm`:
+2. Evaluate discrepancy against `gpsDistanceKm`:
    - If `gpsSignalPoor === true` OR `gpsDistanceKm == null` OR (`gpsDistanceKm === 0` and `odometerDistanceKm > 0`): **Flagged**.
    - Else if `gpsDistanceKm > 0`:
      `discrepancyPercent = (|odometerDistanceKm - gpsDistanceKm| / gpsDistanceKm) * 100`.
      If `discrepancyPercent > 10`: **Flagged**.
-   - Else if `gpsDistanceKm === 0 && odometerDistanceKm === 0`: **Clean** (GPS-only 0/0; not used when a meaningful route exists).
-5. If **Flagged**:
-   - Two-step close: `/close` may defer explanation (`explanationRequired: true`, hold payout). Inline `driverExplanation` is optional on close; otherwise submit via `/discrepancy-explanation`.
-   - When deferred explanation is not allowed and explanation is missing/short → `400 Bad Request`.
-   - Flagged close freezes payout snapshot, sets `payoutHoldStatus = PENDING_REVIEW` and `payoutStatus = DECIDED_BY_ADMIN`, and **does not** post the `TRIP_EARNING` ledger credit.
-6. If **Clean**:
+   - Otherwise: **Clean**.
+3. If **Flagged**:
+   - If `driverExplanation` is missing or shorter than 10 characters → reject with `400 Bad Request` (`"Driver explanation is required when odometer and GPS distance differ by more than 10% or GPS signal is poor"`).
+   - If `driverExplanation` is provided → close trip, freeze payout snapshot, set `payoutHoldStatus = PENDING_REVIEW` and `payoutStatus = DECIDED_BY_ADMIN`, and **do not** post the `TRIP_EARNING` ledger credit.
+4. If **Clean**:
    - Close trip, freeze payout snapshot, set `payoutHoldStatus = NONE` and `payoutStatus = CREDITED` (when calculated credit `> 0`, else `NONE`), and atomically post the `TRIP_EARNING` ledger credit.
 
 ### Payout Snapshotting (`TripCommercial`)

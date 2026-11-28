@@ -66,7 +66,6 @@ describe('PrismaDriverWalletRepository driver isolation', () => {
           { id: 'sal-1', month: '2026-11', amount: new Prisma.Decimal('25000.00'), status: 'ACCRUED' },
         ]),
         createMany: vi.fn().mockResolvedValue({ count: 1 }),
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       driverMonthlyPayout: {
         findMany: vi.fn().mockResolvedValue([{ month: '2026-11' }]),
@@ -92,14 +91,10 @@ describe('PrismaDriverWalletRepository driver isolation', () => {
       { id: 'sal-1', month: '2026-11', amount: new Prisma.Decimal('25000.00'), status: 'ON_HOLD' },
     ]);
 
-    await repo.ensureSalaryAccrual(driverId, '2026-11', new Prisma.Decimal('22000.00'));
+    await repo.ensureSalaryAccrual(driverId, '2026-11', new Prisma.Decimal('25000.00'));
     expect(prisma.driverSalaryAccrual.createMany).toHaveBeenCalledWith({
-      data: [{ driverId, month: '2026-11', amount: new Prisma.Decimal('22000.00') }],
+      data: [{ driverId, month: '2026-11', amount: new Prisma.Decimal('25000.00') }],
       skipDuplicates: true,
-    });
-    expect(prisma.driverSalaryAccrual.updateMany).toHaveBeenCalledWith({
-      where: { driverId, month: '2026-11', status: { not: 'PAID' } },
-      data: { amount: new Prisma.Decimal('22000.00') },
     });
   });
 });

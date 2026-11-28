@@ -49,8 +49,6 @@ const assignedTrip: TripRecord = {
   b2cLinkOtp: null,
   closeSelfiePath: null,
   startOdometerReading: null,
-  startLatitude: null,
-  startLongitude: null,
   endOdometerReading: null,
   odometerDistanceKm: null,
   gpsDistanceKm: null,
@@ -59,12 +57,9 @@ const assignedTrip: TripRecord = {
   startedAt: null,
   completedAt: null,
   walletCreditAmount: null,
-  parentTripId: null,
-  legIndex: null,
-  legs: [],
 };
 
-const ACTIVE_TRIP_CORE_INCLUDE = {
+const ACTIVE_TRIP_INCLUDE = {
   route: true,
   contact: true,
   execution: true,
@@ -73,14 +68,6 @@ const ACTIVE_TRIP_CORE_INCLUDE = {
   concerns: {
     orderBy: { createdAt: 'desc' },
     take: 1,
-  },
-};
-
-const ACTIVE_TRIP_INCLUDE = {
-  ...ACTIVE_TRIP_CORE_INCLUDE,
-  childLegs: {
-    orderBy: { legIndex: 'asc' },
-    include: ACTIVE_TRIP_CORE_INCLUDE,
   },
 };
 
@@ -97,8 +84,6 @@ function toPrismaTrip(trip: TripRecord, concerns: any[] = []) {
     otpRequired: trip.otpRequired,
     customChecklistConfig: trip.customChecklistConfig,
     scheduledAt: trip.scheduledAt,
-    parentTripId: trip.parentTripId ?? null,
-    legIndex: trip.legIndex ?? null,
     company: trip.company,
     notes: trip.notes,
     route: {
@@ -124,8 +109,6 @@ function toPrismaTrip(trip: TripRecord, concerns: any[] = []) {
       b2cLinkOtp: trip.b2cLinkOtp ?? null,
       closeSelfiePath: trip.closeSelfiePath,
       startOdometerReading: trip.startOdometerReading,
-      startLatitude: trip.startLatitude,
-      startLongitude: trip.startLongitude,
       endOdometerReading: trip.endOdometerReading,
       odometerDistanceKm: trip.odometerDistanceKm,
       gpsDistanceKm: trip.gpsDistanceKm,
@@ -139,7 +122,6 @@ function toPrismaTrip(trip: TripRecord, concerns: any[] = []) {
       payoutHoldStatus: trip.payoutHoldStatus,
     },
     concerns,
-    childLegs: (trip.legs ?? []).map((leg) => toPrismaTrip(leg)),
   };
 }
 
@@ -148,14 +130,10 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     findActiveByDriverId: vi.fn().mockResolvedValue([]),
     findByIdForDriver: vi.fn().mockResolvedValue(null),
     findById: vi.fn().mockResolvedValue(null),
-    findParentWithLegs: vi.fn().mockResolvedValue(null),
-    syncParentHoldFromLegs: vi.fn().mockResolvedValue(null),
-    settleVehicleChangeParent: vi.fn().mockResolvedValue(null),
     markConcernPending: vi.fn().mockResolvedValue(true),
     setCloseSelfiePath: vi.fn().mockResolvedValue(true),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
     closeOngoingTrip: vi.fn().mockResolvedValue(null),
-    saveDiscrepancyExplanation: vi.fn().mockResolvedValue(true),
     hasPendingConcernOfType: vi.fn().mockResolvedValue(false),
     findDriverConcernById: vi.fn().mockResolvedValue(null),
     createDriverConcern: vi.fn().mockResolvedValue(null),
@@ -340,7 +318,6 @@ describe('Get my trips', () => {
       where: {
         driverId: assignedTrip.driverId,
         status: { in: ['ASSIGNED', 'ONGOING'] },
-        parentTripId: null,
       },
       orderBy: [{ status: 'desc' }, { scheduledAt: 'asc' }],
       include: ACTIVE_TRIP_INCLUDE,
@@ -425,7 +402,6 @@ describe('Get my trips', () => {
         notes: 'Pickup from main lobby.',
         startedAt: null,
         completedAt: null,
-        startLocation: null,
         startOdometerReading: null,
         endOdometerReading: null,
         odometerDistanceKm: null,
@@ -434,9 +410,6 @@ describe('Get my trips', () => {
         payoutHoldStatus: 'NONE',
         walletCreditAmount: null,
         hasCloseSelfie: false,
-        parentTripId: null,
-        legIndex: null,
-        legs: [],
       },
     ]);
   });
@@ -616,7 +589,7 @@ describe('Start trip', () => {
         status: 'ASSIGNED',
         scheduledAt: { lte: serverTime },
       },
-      select: { id: true, orderId: true, parentTripId: true },
+      select: { id: true, orderId: true },
     });
     expect(update).toHaveBeenCalledWith({
       where: { id: assignedTrip.id },
@@ -913,8 +886,6 @@ describe('Close trip', () => {
       outcome: 'COMPLETED',
       closedBy: 'DRIVER',
       payoutStatus: 'CREDITED',
-      skipPayout: false,
-      skipOrderCompletion: false,
     });
     expect(result).toMatchObject({ status: 'closed', completedAt: serverTime.toISOString(), odometerDistanceKm: 42, payoutHoldStatus: 'NONE' });
   });

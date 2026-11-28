@@ -18,7 +18,7 @@ import type {
   TripRecord,
 } from './driver-trips.repository.js';
 
-const ACTIVE_TRIP_CORE_INCLUDE = {
+export const ACTIVE_TRIP_INCLUDE = {
   route: true,
   contact: true,
   execution: true,
@@ -27,14 +27,6 @@ const ACTIVE_TRIP_CORE_INCLUDE = {
   concerns: {
     orderBy: { createdAt: 'desc' as const },
     take: 1,
-  },
-};
-
-export const ACTIVE_TRIP_INCLUDE = {
-  ...ACTIVE_TRIP_CORE_INCLUDE,
-  childLegs: {
-    orderBy: { legIndex: 'asc' as const },
-    include: ACTIVE_TRIP_CORE_INCLUDE,
   },
 };
 
@@ -189,8 +181,6 @@ export function toTripRecord(trip: any): TripRecord {
     b2cLinkOtp: execution.b2cLinkOtp ?? null,
     closeSelfiePath: execution.closeSelfiePath ?? null,
     startOdometerReading: execution.startOdometerReading ?? null,
-    startLatitude: execution.startLatitude ?? null,
-    startLongitude: execution.startLongitude ?? null,
     endOdometerReading: execution.endOdometerReading ?? null,
     odometerDistanceKm: execution.odometerDistanceKm ?? null,
     gpsDistanceKm: execution.gpsDistanceKm ?? null,
@@ -199,11 +189,6 @@ export function toTripRecord(trip: any): TripRecord {
     startedAt: execution.startedAt ?? null,
     completedAt: execution.completedAt ?? null,
     walletCreditAmount: commercial.walletCreditAmount ?? null,
-    parentTripId: trip.parentTripId ?? null,
-    legIndex: trip.legIndex ?? null,
-    legs: Array.isArray(trip.childLegs)
-      ? trip.childLegs.map((leg: unknown) => toTripRecord(leg))
-      : [],
   };
 }
 

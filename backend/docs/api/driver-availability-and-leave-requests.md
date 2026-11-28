@@ -12,10 +12,9 @@ Auth: `Authorization: Bearer <driverAccessToken>` (`createDriverAccessTokenMiddl
 | Method | Path | Purpose |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/driver/availability` | Read-only calendar: returns `unavailableDates`, `pendingLeaveDates`, `rejectedLeaveDates`, `tomorrow` status, and `tripAssignedDates` |
-| `PATCH` | `/api/v1/driver/availability` | Driver taps **YES** for tomorrow (or target future date) via the daily prompt |
-| `POST` | `/api/v1/driver/leave-requests` | Driver taps **NO** in the daily prompt to submit leave pending HR/Admin review |
+| `PATCH` | `/api/v1/driver/availability` | Driver taps **YES** for tomorrow (or target future date) |
+| `POST` | `/api/v1/driver/leave-requests` | Driver taps **NO** to submit a leave request pending HR/Admin review |
 
-> **Driver app calendar is view-only.** Multi-day tap-to-select / “Save changes” marking is **not** supported. Drivers only answer the **tomorrow** prompt (Yes → `PATCH`, No → leave request).  
 > **Removed legacy endpoints:** `PUT /api/v1/driver/availability` and `DELETE /api/v1/driver/availability/:date` have been removed and return `404`.
 
 ### Staff / Admin Portal Endpoints

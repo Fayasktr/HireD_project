@@ -317,14 +317,6 @@ export async function findOrderDetailsById(
           makeAndModel: flat.vehicle.makeAndModel ?? '',
         }
       : null,
-    secondaryVehicle: flat.secondaryVehicle
-      ? {
-          vehicleType: flat.secondaryVehicle.vehicleType ?? '',
-          fuelType: flat.secondaryVehicle.fuelType ?? '',
-          vehicleNumber: flat.secondaryVehicle.registrationNumber ?? '',
-          makeAndModel: flat.secondaryVehicle.makeAndModel ?? '',
-        }
-      : null,
     trip: tripDto,
     cancellationFee: flat.cancellationFee,
     cancellationReason: flat.cancellationReason,

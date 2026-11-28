@@ -1,17 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BadRequestError } from '@shared/errors/app.error.js';
 import { GoogleRoutesProvider } from '@shared/routing/google-routes.provider.js';
-import {
-  HaversineRouteDistanceProvider,
-  type IRouteDistanceProvider,
-} from '@shared/routing/route-distance.provider.js';
-import {
-  evaluateRouteDistanceTolerance,
-  MAX_DISCREPANCY_PERCENT,
-} from '@shared/routing/route-tolerance.util.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
+import { evaluateRouteDistanceTolerance } from '@shared/routing/route-tolerance.util.js';
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import type { IDriverTripsRepository, TripRecord } from '@modules/driver-trips/repositories/driver-trips.repository.js';
-import { resolveDriverTripRouteDistanceProvider } from '@modules/driver-trips/services/driver-trip-route-provider.js';
 import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service.js';
 import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service.js';
 
@@ -54,16 +47,6 @@ describe('evaluateRouteDistanceTolerance', () => {
     const filtered = evaluateRouteDistanceTolerance(10, [-5, Number.NaN, 10.5], 10);
     expect(filtered.routeDistancesKm).toEqual([10.5]);
     expect(filtered.withinTolerance).toBe(true);
-  });
-
-  it('supports discrepancies above 10,000% and clamps extreme ratios to Decimal(10, 2) max', () => {
-    const high = evaluateRouteDistanceTolerance(200, [0.5], 10);
-    expect(high.discrepancyPercent).toBe(39900);
-    expect(high.withinTolerance).toBe(false);
-
-    const extreme = evaluateRouteDistanceTolerance(9_999_999.99, [0.01], 10);
-    expect(extreme.discrepancyPercent).toBe(MAX_DISCREPANCY_PERCENT);
-    expect(extreme.withinTolerance).toBe(false);
   });
 });
 
@@ -180,19 +163,6 @@ describe('TripOdometerCrosscheckService with alternative routes', () => {
       payoutStatus: 'DECIDED_BY_ADMIN',
     });
   });
-
-  it('clamps extreme GPS fallback discrepancy percent to Decimal(10, 2) max', () => {
-    const result = crosscheck.preview({
-      startOdometerReading: 0,
-      endOdometerReading: 9_999_999.99,
-      gpsDistanceKm: 0.01,
-      routeDistancesKm: [],
-    });
-
-    expect(result.discrepancyPercent).toBe(MAX_DISCREPANCY_PERCENT);
-    expect(result.flagged).toBe(true);
-    expect(result.expectedPayoutHoldStatus).toBe('PENDING_REVIEW');
-  });
 });
 
 describe('DriverTripsService.closeTrip with routeDistanceProvider', () => {
@@ -235,8 +205,6 @@ describe('DriverTripsService.closeTrip with routeDistanceProvider', () => {
     b2cLinkOtp: null,
     closeSelfiePath: `trip-end-selfies/${DRIVER_ID}/${TRIP_ID}/00000000-0000-4000-8000-000000000001`,
     startOdometerReading: '1000',
-    startLatitude: null,
-    startLongitude: null,
     endOdometerReading: null,
     odometerDistanceKm: null,
     gpsDistanceKm: null,
@@ -245,9 +213,6 @@ describe('DriverTripsService.closeTrip with routeDistanceProvider', () => {
     startedAt: new Date('2026-10-16T00:00:00.000Z'),
     completedAt: null,
     walletCreditAmount: null,
-    parentTripId: null,
-    legIndex: null,
-    legs: [],
   };
 
   it('fetches alternative routes from pickup to destination and applies 10% tolerance on close', async () => {
@@ -302,62 +267,5 @@ describe('DriverTripsService.closeTrip with routeDistanceProvider', () => {
         payoutStatus: 'CREDITED',
       }),
     );
-  });
-
-  it('flags odometer 0 when Haversine routes report non-zero pickup→drop distance', async () => {
-    const closeOngoingTrip = vi.fn().mockResolvedValue({
-      ...ongoingTrip,
-      status: 'CLOSED',
-      endOdometerReading: '1000',
-      odometerDistanceKm: '0',
-      discrepancyPercent: '100',
-      payoutHoldStatus: 'PENDING_REVIEW',
-      completedAt: serverTime,
-    });
-    const repo = {
-      findByIdForDriver: vi.fn().mockResolvedValue(ongoingTrip),
-      closeOngoingTrip,
-    } as unknown as IDriverTripsRepository;
-
-    const storage: PrivateObjectStorage = {
-      createUploadUrl: vi.fn(),
-      createDownloadUrl: vi.fn(),
-      getObjectMetadata: vi.fn().mockResolvedValue({ contentType: 'image/jpeg', sizeBytes: 1024 }),
-    };
-
-    const service = new DriverTripsService(
-      repo,
-      storage,
-      () => serverTime,
-      undefined,
-      new HaversineRouteDistanceProvider(),
-    );
-
-    const result = await service.closeTrip(DRIVER_ID, TRIP_ID, {
-      otp: '482193',
-      endOdometerReading: 1000,
-      endOdometerPhotoPath,
-      confirmZeroExpenses: true,
-    });
-
-    expect(closeOngoingTrip).toHaveBeenCalledWith(
-      expect.objectContaining({
-        odometerDistanceKm: 0,
-        payoutHoldStatus: 'PENDING_REVIEW',
-      }),
-    );
-    expect(result.explanationRequired).toBe(true);
-  });
-});
-
-describe('resolveDriverTripRouteDistanceProvider', () => {
-  it('wires GoogleRoutesProvider when a maps API key is present', () => {
-    const provider = resolveDriverTripRouteDistanceProvider('test-maps-key');
-    expect(provider).toBeInstanceOf(GoogleRoutesProvider);
-  });
-
-  it('wires HaversineRouteDistanceProvider when maps API key is absent', () => {
-    const provider = resolveDriverTripRouteDistanceProvider(undefined);
-    expect(provider).toBeInstanceOf(HaversineRouteDistanceProvider);
   });
 });

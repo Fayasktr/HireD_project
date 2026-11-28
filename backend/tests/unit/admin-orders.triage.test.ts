@@ -197,7 +197,6 @@ describe('Admin Order Detail Serialization', () => {
         vehicleNumber: 'KL-07-AB-1234',
         makeAndModel: 'Tata Ace Gold',
       },
-      secondaryVehicle: null,
       trip: null,
     });
 
@@ -209,7 +208,6 @@ describe('Admin Order Detail Serialization', () => {
       vehicleNumber: 'KL-07-AB-1234',
       makeAndModel: 'Tata Ace Gold',
     });
-    expect(json.secondaryVehicle).toBeNull();
     expect(json).not.toHaveProperty('vehicleNeeded');
     expect(json).not.toHaveProperty('automatic');
     expect(json).not.toHaveProperty('isElectric');

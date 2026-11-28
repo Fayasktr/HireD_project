@@ -238,15 +238,10 @@ export class PrismaDriverWalletRepository implements IDriverWalletRepository {
     }));
   }
 
-  // create or sync unpaid monthly salary accrual
   async ensureSalaryAccrual(driverId: string, month: string, amount: Prisma.Decimal): Promise<void> {
     await this.prisma.driverSalaryAccrual.createMany({
       data: [{ driverId, month, amount }],
       skipDuplicates: true,
-    });
-    await this.prisma.driverSalaryAccrual.updateMany({
-      where: { driverId, month, status: { not: 'PAID' } },
-      data: { amount },
     });
   }
 }

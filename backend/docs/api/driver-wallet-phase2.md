@@ -100,13 +100,6 @@ Returns the driver's lifetime withdrawable trip earnings, current IST month trip
 
 Returns the current IST month ledger ordered newest-first, plus the summary fields.
 
-### Response envelope notes (matches `DriverWalletController`)
-
-- HTTP `200` body always has `success`, `message`, and `data`.
-- For **transactions** routes only, Phase 1 compat also mirrors `totalEarned`, `monthEarnings`, and `lastCreditedAt` at the **root** (same values as inside `data`). Prefer reading from `data`.
-- `data` is the full `WalletTransactionsResult`: earnings summary fields **plus** `transactions: WalletTransaction[]`.
-- Driver app: purple card uses `GET …/earnings`; the list uses `transactions` (or `transactions/range` for filters). A ledger parse failure must not blank a successful earnings card.
-
 ## 3. `GET /api/v1/driver/wallet/transactions/range`
 
 Returns the ledger for a custom half-open UTC range `[from, to)`.

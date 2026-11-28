@@ -3,11 +3,6 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Allows checking whether the device currently has network connectivity. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-    <!-- One-shot GPS for trip start/close location (geolocator). No background tracking. -->
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
-    <!-- Camera for evidence / selfie capture via image_picker. -->
-    <uses-permission android:name="android.permission.CAMERA"/>
     <!--
       Android 13+ (API 33) runtime permission for posting notifications.
       Declared on all build variants so FCM / local notifications can prompt.

@@ -16,8 +16,6 @@ export interface CategoryPolicyTripContext {
   dropOtp?: string | null;
   yardReceiverOtp?: string | null;
   b2cLinkOtp?: string | null;
-  parentTripId?: string | null;
-  legIndex?: number | null;
 }
 
 export interface OtpValidationResult {
@@ -54,15 +52,6 @@ export class TripCategoryPolicyService {
         return evidenceKeys;
 
       case 'VEHICLE_CHANGE':
-        // Parent+child legs: each leg uses single-vehicle evidence (handover = Leg 1 OTP close).
-        if (trip.parentTripId) {
-          if (!dto.vehiclePhotos) {
-            throw new BadRequestError('4 vehicle angle photos are required to start a vehicle change leg');
-          }
-          evidenceKeys.push(...collectVehiclePhotoKeys(dto.vehiclePhotos));
-          return evidenceKeys;
-        }
-        // Legacy flat Vehicle Change (no parent/legs): dual photos + handover checklist.
         if (!dto.vehiclePhotos) {
           throw new BadRequestError('4 vehicle angle photos for the primary vehicle are required');
         }

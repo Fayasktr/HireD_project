@@ -10,14 +10,10 @@
 
 1. **Step 1 — Close Trip (`POST /api/v1/driver/trips/:tripId/close`):**
    - Driver submits end odometer reading, end odometer photo, OTP (when required), and optional GPS distance.
-   - Backend computes `odometerDistanceKm = endOdometerReading - startOdometerReading`, then always fetches **pickup → destination** route distances:
-     - **`MAP_API` / `GOOGLE_MAPS_API_KEY` present:** Google Routes API v2 (falls back to Haversine on API failure).
-     - **Maps key absent:** Haversine route estimate (always-on; close never skips the route check).
-   - Preference order for the 10% check (`FR-606`): **route alternatives first**; client `gpsDistanceKm` only when no route distances are available. `gpsDistanceKm === 0 && odometerDistanceKm === 0` is clean **only** in that GPS-only fallback (never when a non-zero route contradicts it).
-   - Client `gpsDistanceKm` is the **start→end device haversine** (GPS points captured at start and close). Send `null` + `gpsSignalPoor: true` when either point is missing/poor.
+   - Backend computes `odometerDistanceKm = endOdometerReading - startOdometerReading`, fetches **alternative driving routes** between pickup and destination using **Google Routes API v2 (`MAP_API`)** (falling back to Haversine / `gpsDistanceKm`), and evaluates the **10% tolerance threshold** (`FR-606`).
    - **Clean (`<= 10%` & GPS OK):** Trip closes (`status = CLOSED`), `payoutHoldStatus = "NONE"`, `payoutStatus = "CREDITED"`, `explanationRequired = false`, and wallet is credited immediately (`FR-609`, `FR-702`).
    - **Discrepancy (`> 10%` or poor/missing GPS):** Trip closes and **locks** the odometer readings/photo (`status = CLOSED`), sets **`payoutHoldStatus = "PENDING_REVIEW"`** and **`payoutStatus = "DECIDED_BY_ADMIN"`** (wallet is held, not credited), and returns `200 OK` with **`explanationRequired: true`**.
-     - Locking on `/close` prevents odometer tampering and avoids making a second maps call or re-sending OTP/photo/odometer data.
+     - Locking on `/close` prevents odometer tampering and avoids making a second `MAP_API` call or re-sending OTP/photo/odometer data.
 2. **Step 2 — Submit Driver Explanation (`POST /api/v1/driver/trips/:tripId/discrepancy-explanation`):**
    - Triggered by the Driver App when Step 1 returns `explanationRequired: true`.
    - Driver sends **only** `{ driverExplanation }` (10–1000 chars) — no OTP, photo, or odometer fields are re-sent.
@@ -40,8 +36,8 @@ Content-Type: application/json
 | `endOdometerReading` | `number` | **Yes** | Finite number `>= startOdometerReading`, max `9999999.99`, at most 2 decimal places |
 | `endOdometerPhotoPath` | `string` | **Yes** | Verified S3 key: `trip-evidence/<driverId>/<tripId>/<uuid-v4>` |
 | `otp` | `string \| null` | Conditional | 6-digit string (`^\d{6}$`); required unless `OTHER_WORKS` with `otpRequired: false` |
-| `gpsDistanceKm` | `number \| null` | Optional | Start→end device haversine km (`>= 0`, ≤2 decimals). Prefer non-null when both start and close GPS exist. |
-| `gpsSignalPoor` | `boolean` | Optional | Set `true` if device GPS was degraded/lost or start/close points are missing |
+| `gpsDistanceKm` | `number \| null` | Optional | Finite number `>= 0`, at most 2 decimal places |
+| `gpsSignalPoor` | `boolean` | Optional | Set `true` if device GPS signal was degraded/lost |
 | `driverExplanation` | `string \| null` | Optional | Optional inline explanation (10–1000 chars); if omitted on a flagged trip, submit via Step 2 |
 | `confirmZeroExpenses` | `boolean` | Conditional | Required (`true`) when no expenses were added on the trip |
 | `location` | `{ latitude: number, longitude: number } \| null` | Optional | Drop-off GPS coordinates |

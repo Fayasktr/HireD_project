@@ -123,9 +123,6 @@ export const createDirectTripSchema = z
     vehicleType: z.string().trim().min(1).max(100).optional().default('Car'),
     vehicleName: z.string().trim().max(100).optional().nullable(),
     vehicleNumber: z.string().trim().max(50).optional().nullable(),
-    secondaryVehicleType: z.string().trim().min(1).max(100).optional().nullable(),
-    secondaryVehicleName: z.string().trim().max(100).optional().nullable(),
-    secondaryVehicleNumber: z.string().trim().max(50).optional().nullable(),
     transmission: z.string().trim().max(50).optional().nullable(),
     tripAmount: z
       .number({ required_error: 'tripAmount is required' })
@@ -148,30 +145,7 @@ export const createDirectTripSchema = z
     evidenceNotes: z.string().max(2000).optional(),
     ...tripClassificationFields,
   })
-  .strict()
-  .superRefine((data, ctx) => {
-    if (data.category !== 'VEHICLE_CHANGE') return;
-
-    const hasSecondary =
-      Boolean(data.secondaryVehicleName?.trim()) || Boolean(data.secondaryVehicleType?.trim());
-    if (!hasSecondary) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Vehicle Change requires secondaryVehicleName or secondaryVehicleType.',
-        path: ['secondaryVehicleName'],
-      });
-    }
-
-    const primaryNumber = data.vehicleNumber?.trim();
-    const secondaryNumber = data.secondaryVehicleNumber?.trim();
-    if (primaryNumber && secondaryNumber && primaryNumber === secondaryNumber) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Primary and secondary vehicles must be different.',
-        path: ['secondaryVehicleNumber'],
-      });
-    }
-  });
+  .strict();
 
 export type CreateDirectTripInput = z.infer<typeof createDirectTripSchema>;
 

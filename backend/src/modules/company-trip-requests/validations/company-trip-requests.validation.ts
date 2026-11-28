@@ -51,7 +51,7 @@ export const createCompanyTripRequestSchema = z
     automatic: z.boolean().optional(),
     isElectric: z.boolean().optional(),
     draft: z.boolean().optional(),
-    contactName: z.string().max(150).optional(),
+    contactName: z.string().trim().max(150).optional(),
     contactPhone: phoneSchema.optional(),
     category: b2bTripCategorySchema.optional().default('DELIVERY'),
     secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
@@ -141,6 +141,24 @@ export const createCompanyTripRequestSchema = z
         message: 'Reporting date and time must be at or after the submission time',
         path: ['time'],
       });
+    }
+
+    // require receiver contact for non-draft trip requests
+    if (!data.draft) {
+      if (!data.contactName || data.contactName.trim().length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Receiver contact person name is required (at least 2 characters)',
+          path: ['contactName'],
+        });
+      }
+      if (!data.contactPhone || !data.contactPhone.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Receiver contact phone number is required',
+          path: ['contactPhone'],
+        });
+      }
     }
 
     // validate note field if provided
@@ -239,7 +257,7 @@ export const updateCompanyTripRequestSchema = z
     vehicleType: z.string().max(100).optional(),
     automatic: z.boolean().optional(),
     isElectric: z.boolean().optional(),
-    contactName: z.string().max(150).optional(),
+    contactName: z.string().trim().max(150).optional(),
     contactPhone: phoneSchema.optional(),
     category: b2bTripCategorySchema.optional().nullable(),
     secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),

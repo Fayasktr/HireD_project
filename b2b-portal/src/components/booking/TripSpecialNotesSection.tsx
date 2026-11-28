@@ -10,12 +10,9 @@ export interface TripSpecialNotesSectionProps {
 const MAX_NOTES_LENGTH = 500;
 
 const POPULAR_NOTE_PRESETS = [
-  'VIP Executive Protocol',
-  'Luggage Assistance Needed',
-  'Airport Terminal Gate Pickup',
-  'Quiet / Silent Ride Preferred',
-  'Driver Should Speak English',
-  'Call Upon Arrival',
+  'Call on arrival',
+  'Gate pass required',
+  'Priority dispatch',
 ];
 
 export const TripSpecialNotesSection: React.FC<TripSpecialNotesSectionProps> = ({
@@ -37,41 +34,34 @@ export const TripSpecialNotesSection: React.FC<TripSpecialNotesSectionProps> = (
   return (
     <section className="booking-section-card" aria-labelledby="section-trip-notes-title">
       <div className="booking-section-header">
-        <div>
+        <div className="flex items-center gap-2">
           <h2 id="section-trip-notes-title" className="booking-section-title">
             3. Special Notes &amp; Trip Instructions
           </h2>
+          <span className="text-[11px] font-medium text-slate-400 px-1.5 py-0.5 rounded bg-slate-100">Optional</span>
         </div>
+        <span
+          className={`text-[11.5px] font-medium ${
+            notes.length >= MAX_NOTES_LENGTH ? 'text-amber-600 font-semibold' : 'text-slate-400'
+          }`}
+        >
+          {Math.min(notes.length, MAX_NOTES_LENGTH)} / {MAX_NOTES_LENGTH} characters
+        </span>
       </div>
 
       <div className="booking-section-body">
         <div className="form-field-group">
-          <div className="form-field-header">
-            <div className="flex items-center gap-2">
-              <label htmlFor="special-trip-notes-input" className="form-field-label">
-                <span>SPECIAL INSTRUCTIONS / DRIVER NOTES</span>
-              </label>
-              <span className="text-[11px] font-medium text-slate-400 px-1.5 py-0.5 rounded bg-slate-100">Optional</span>
-            </div>
-            <span
-              className={`text-[11.5px] font-medium ${
-                notes.length >= MAX_NOTES_LENGTH ? 'text-amber-600 font-semibold' : 'text-slate-400'
-              }`}
-            >
-              {Math.min(notes.length, MAX_NOTES_LENGTH)} / {MAX_NOTES_LENGTH} characters
-            </span>
-          </div>
-
           <div className={`trip-notes-textarea-container ${error ? 'has-error' : ''}`}>
             <div className="trip-notes-icon-wrapper">
               <FileText size={16} />
             </div>
             <textarea
               id="special-trip-notes-input"
+              aria-label="Special Notes & Trip Instructions"
               value={notes}
               maxLength={MAX_NOTES_LENGTH}
               onChange={(e) => onNotesChange(e.target.value.slice(0, MAX_NOTES_LENGTH))}
-              placeholder="e.g., Please enter via Gate 3 VIP porch, passenger has 2 large luggage bags, driver should coordinate in English/Hindi, maintain cabin temp at 22°C..."
+              placeholder="e.g., Gate pass required at yard, call security on arrival, priority handover..."
               rows={2}
               className="trip-notes-textarea"
             />

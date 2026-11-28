@@ -54,7 +54,8 @@ import {
   normalizeB2BTripCategory,
   parseTripCategoryFromApiData,
   sanitizeChecklistItems,
-  validateOptionalContactPhone,
+  validateRequiredContactName,
+  validateRequiredContactPhone,
   validateTripCategoryConfig,
 } from '@/constants/tripCategories';
 import {
@@ -279,6 +280,7 @@ export const BookDriverPage: React.FC = () => {
     secondaryVehicleId?: string;
     workType?: string;
     customChecklist?: string;
+    contactName?: string;
     contactPhone?: string;
   }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -591,9 +593,9 @@ export const BookDriverPage: React.FC = () => {
       newErrors.destinationLocation = 'Drop location is required.';
     }
 
-    // 2b. Pickup Region mandatory when company operates in multiple regions
+    // 2b. Operating Region mandatory when company operates in multiple regions
     if (companyRegions.length > 1 && !effectivePickupRegionId) {
-      newErrors.pickupRegionId = 'Please select the pickup region for this trip.';
+      newErrors.pickupRegionId = 'Please select the operating region for this trip.';
     }
 
     // 3. Reporting Date mandatory & must be today or after
@@ -653,8 +655,12 @@ export const BookDriverPage: React.FC = () => {
       newErrors.customChecklist = categoryErrors.customChecklist;
     }
 
-    // 8. Optional receiver contact phone (must satisfy E.164 when provided)
-    const phoneErr = validateOptionalContactPhone(contactPhone);
+    // 8. Mandatory receiver contact name & phone
+    const contactNameErr = validateRequiredContactName(contactName);
+    if (contactNameErr) {
+      newErrors.contactName = contactNameErr;
+    }
+    const phoneErr = validateRequiredContactPhone(contactPhone);
     if (phoneErr) {
       newErrors.contactPhone = phoneErr;
     }
@@ -827,6 +833,7 @@ export const BookDriverPage: React.FC = () => {
             if (item.field === 'time') mappedErrors.pickupTime = item.message;
             if (item.field === 'note' || item.field === 'notes') mappedErrors.tripNotes = item.message;
             if (item.field === 'vehicleId') mappedErrors.vehicleId = item.message;
+            if (item.field === 'contactName') mappedErrors.contactName = item.message;
             if (item.field === 'contactPhone') mappedErrors.contactPhone = item.message;
           });
           setErrors((prev) => ({ ...prev, ...mappedErrors }));
@@ -1072,14 +1079,23 @@ export const BookDriverPage: React.FC = () => {
                 <CategoryReceiverSection
                   category={categoryConfig.category}
                   contactName={contactName}
-                  onContactNameChange={setContactName}
+                  onContactNameChange={(val) => {
+                    setContactName(val);
+                    if (errors.contactName) {
+                      setErrors((prev) => ({
+                        ...prev,
+                        contactName: validateRequiredContactName(val),
+                      }));
+                    }
+                  }}
+                  contactNameError={errors.contactName}
                   contactPhone={contactPhone}
                   onContactPhoneChange={(val) => {
                     setContactPhone(val);
                     if (errors.contactPhone) {
                       setErrors((prev) => ({
                         ...prev,
-                        contactPhone: validateOptionalContactPhone(val),
+                        contactPhone: validateRequiredContactPhone(val),
                       }));
                     }
                   }}

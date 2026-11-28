@@ -211,6 +211,13 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     fireEvent.change(primarySelect, {
       target: { value: TWO_VEHICLES[0].id },
     });
+
+    fireEvent.change(screen.getByLabelText(/CONTACT PERSON NAME/i), {
+      target: { value: 'Arjun Menon' },
+    });
+    fireEvent.change(screen.getByLabelText(/CONTACT PHONE NUMBER/i), {
+      target: { value: '9845011223' },
+    });
   }
 
   it('defaults to Delivery and updates labels cleanly for Return with Yard Receiver contact', async () => {
@@ -370,13 +377,13 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     expect(submittedBodies[0].pickupRegionId).toBe('reg-kochi');
   });
 
-  it('requires pickup region for multi-region companies, auto-preselects from pickupAddress, and allows manual override', async () => {
+  it('requires operating region for multi-region companies, deduplicates matching code, auto-preselects from pickupAddress, and combines +91 country code with local digits', async () => {
     useAuthStore.setState((prev) => ({
       ...prev,
       company: {
         ...prev.company!,
         regions: [
-          { id: 'reg-kochi', name: 'Kochi', code: 'COK' },
+          { id: 'reg-ang', name: 'Angamaly', code: 'ANGAMALY' },
           { id: 'reg-tvm', name: 'Thiruvananthapuram', code: 'TRV' },
         ],
       },
@@ -385,8 +392,10 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     const { submittedBodies } = setupFetchMock();
     renderBookDriverPage();
 
-    const regionSelect = (await screen.findByLabelText(/PICKUP REGION/i)) as HTMLSelectElement;
+    const regionSelect = (await screen.findByLabelText(/OPERATING REGION/i)) as HTMLSelectElement;
     expect(regionSelect.value).toBe('');
+    expect(screen.getByRole('option', { name: 'Angamaly' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Angamaly (ANGAMALY)' })).not.toBeInTheDocument();
 
     // Submitting without region shows validation error
     await fillCommonRouteAndSchedule();
@@ -395,27 +404,81 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
     expect(
-      await screen.findByText(/Please select the pickup region for this trip/i)
+      await screen.findByText(/Please select the operating region for this trip/i)
     ).toBeInTheDocument();
     expect(submittedBodies).toHaveLength(0);
 
     // Typing a pickup address matching a region name auto-preselects it
     fireEvent.change(screen.getByLabelText(/PARTNER YARD PICKUP/i), {
-      target: { value: 'Kochi Infopark Yard' },
+      target: { value: 'Angamaly Yard' },
     });
-    expect(regionSelect.value).toBe('reg-kochi');
+    expect(regionSelect.value).toBe('reg-ang');
 
     // Manual override stays respected even if pickup address changes again
     fireEvent.change(regionSelect, { target: { value: 'reg-tvm' } });
     fireEvent.change(screen.getByLabelText(/PARTNER YARD PICKUP/i), {
-      target: { value: 'Kochi Airport Road' },
+      target: { value: 'Angamaly Airport Road' },
     });
     expect(regionSelect.value).toBe('reg-tvm');
+
+    // Country code dropdown defaults to India (IN / +91) and combines with local digits
+    const countryCodeSelect = screen.getByLabelText(/Country code/i) as HTMLSelectElement;
+    expect(countryCodeSelect.value).toBe('IN');
+    fireEvent.change(screen.getByLabelText(/CONTACT PHONE NUMBER/i), {
+      target: { value: '9845011223' },
+    });
 
     fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
     await waitFor(() => {
       expect(submittedBodies).toHaveLength(1);
     });
     expect(submittedBodies[0].pickupRegionId).toBe('reg-tvm');
+    expect(submittedBodies[0].contactPhone).toBe('+919845011223');
+  });
+
+  it('requires receiver contact name and phone and supports all libphonenumber-js country codes', async () => {
+    const { submittedBodies } = setupFetchMock();
+    renderBookDriverPage();
+
+    fireEvent.change(await screen.findByLabelText(/PARTNER YARD PICKUP/i), {
+      target: { value: 'Kakkanad Yard Gate 1' },
+    });
+    fireEvent.change(screen.getByLabelText(/DELIVERY DESTINATION/i), {
+      target: { value: 'Edappally Showroom' },
+    });
+    fireEvent.change(screen.getByLabelText(/REPORTING DATE/i), {
+      target: { value: getFutureDateStr() },
+    });
+    fireEvent.change(screen.getByLabelText(/REPORTING TIME/i), {
+      target: { value: '14:30' },
+    });
+    const primarySelect = document.getElementById('vehicle-selection-input') as HTMLSelectElement;
+    fireEvent.change(primarySelect, {
+      target: { value: TWO_VEHICLES[0].id },
+    });
+
+    // Submitting without receiver contact blocks submission with field errors
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+    expect(await screen.findByText(/Receiver contact person name is required/i)).toBeInTheDocument();
+    expect(screen.getByText(/Receiver contact phone number is required/i)).toBeInTheDocument();
+    expect(submittedBodies).toHaveLength(0);
+
+    // Selecting UAE (+971) from full country list and entering valid UAE mobile number
+    const countryCodeSelect = screen.getByLabelText(/Country code/i) as HTMLSelectElement;
+    expect(countryCodeSelect.options.length).toBeGreaterThan(200);
+    fireEvent.change(countryCodeSelect, { target: { value: 'AE' } });
+    fireEvent.change(screen.getByLabelText(/CONTACT PERSON NAME/i), {
+      target: { value: 'Tariq Al Mansoor' },
+    });
+    fireEvent.change(screen.getByLabelText(/CONTACT PHONE NUMBER/i), {
+      target: { value: '501234567' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+    await waitFor(() => {
+      expect(submittedBodies).toHaveLength(1);
+    });
+    expect(submittedBodies[0].contactName).toBe('Tariq Al Mansoor');
+    expect(submittedBodies[0].contactPhone).toBe('+971501234567');
   });
 });

@@ -3,6 +3,8 @@
  * Aligned with HireD Phase 2 PRD Section 4.8 (FR-801..FR-804, FR-820, FR-824, FR-830).
  */
 
+import { isValidPhoneNumber } from 'libphonenumber-js';
+
 export const B2B_TRIP_CATEGORIES = [
   'DELIVERY',
   'RETURN',
@@ -74,7 +76,7 @@ export const TRIP_CATEGORY_META: Record<B2BTripCategory, TripCategoryMetadata> =
   DELIVERY: {
     id: 'DELIVERY',
     label: 'Delivery',
-    shortTag: 'Yard to Destination',
+    shortTag: 'Yard to customer',
     shortDescription: 'Take vehicle from partner yard to delivery point.',
     pickupLabel: 'PARTNER YARD PICKUP',
     pickupPlaceholder: 'Search partner yard or pickup point...',
@@ -92,7 +94,7 @@ export const TRIP_CATEGORY_META: Record<B2BTripCategory, TripCategoryMetadata> =
   RETURN: {
     id: 'RETURN',
     label: 'Return',
-    shortTag: 'Collection to Yard',
+    shortTag: 'Customer to yard',
     shortDescription: 'Collect vehicle and return it to your partner yard.',
     pickupLabel: 'COLLECTION POINT PICKUP',
     pickupPlaceholder: 'Search customer collection point...',
@@ -110,7 +112,7 @@ export const TRIP_CATEGORY_META: Record<B2BTripCategory, TripCategoryMetadata> =
   VEHICLE_CHANGE: {
     id: 'VEHICLE_CHANGE',
     label: 'Vehicle Change',
-    shortTag: 'Dual-Vehicle Swap',
+    shortTag: 'Dual-vehicle swap',
     shortDescription: 'Swap primary & second vehicle with 4+4 photos and key handover.',
     pickupLabel: 'HANDOVER PICKUP LOCATION',
     pickupPlaceholder: 'Search handover / swap pickup point...',
@@ -128,7 +130,7 @@ export const TRIP_CATEGORY_META: Record<B2BTripCategory, TripCategoryMetadata> =
   OTHER_WORKS: {
     id: 'OTHER_WORKS',
     label: 'Other Works',
-    shortTag: 'Custom Task & Checklist',
+    shortTag: 'Service, RTO, or custom',
     shortDescription: 'Service, RTO, detailing, or custom task with optional OTP.',
     pickupLabel: 'SERVICE PICKUP LOCATION',
     pickupPlaceholder: 'Search pickup yard or site location...',
@@ -416,6 +418,28 @@ export function validateTripCategoryConfig(
  */
 export function normalizeInternationalPhone(rawPhone: string): string {
   return rawPhone.trim().replace(/[\s\-()]/g, '');
+}
+
+export function validateRequiredContactName(rawName: string): string | undefined {
+  const trimmed = (rawName || '').trim();
+  if (!trimmed) {
+    return 'Receiver contact person name is required.';
+  }
+  if (trimmed.length < 2) {
+    return 'Contact person name must be at least 2 characters.';
+  }
+  return undefined;
+}
+
+export function validateRequiredContactPhone(rawPhone: string): string | undefined {
+  if (!rawPhone || !rawPhone.trim()) {
+    return 'Receiver contact phone number is required.';
+  }
+  const normalized = normalizeInternationalPhone(rawPhone);
+  if (!/^\+[1-9]\d{6,14}$/.test(normalized) || !isValidPhoneNumber(normalized)) {
+    return 'Enter a valid international phone number (e.g., +91 9845011223).';
+  }
+  return undefined;
 }
 
 export function validateOptionalContactPhone(rawPhone: string): string | undefined {

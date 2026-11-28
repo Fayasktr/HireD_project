@@ -1,8 +1,6 @@
 import React from 'react';
 import {
   Send,
-  Zap,
-  Shield,
   Clock,
   Loader2,
   Navigation,
@@ -60,8 +58,6 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
   vehicleName,
   selectedVehicleTier,
   selectedVehicle,
-  transmission = 'automatic',
-  fuelType = 'non-electric',
   tripNotes,
   reportingDate,
   reportingTime,
@@ -236,12 +232,21 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
               }
             >
               {selectedVehicle ? (
-                <span className="inline-flex items-center gap-1.5 flex-wrap justify-end">
-                  <span>{selectedVehicle.makeAndModel}</span>
-                  <span className="text-[11px] font-mono font-bold bg-slate-100 text-slate-700 px-1 rounded border border-slate-200">
-                    {selectedVehicle.registrationNumber}
+                <div className="text-right">
+                  <span className="inline-flex items-center gap-1.5 flex-wrap justify-end">
+                    <span>{selectedVehicle.makeAndModel}</span>
+                    <span className="text-[11px] font-mono font-bold bg-slate-100 text-slate-700 px-1 rounded border border-slate-200">
+                      {selectedVehicle.registrationNumber}
+                    </span>
                   </span>
-                </span>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {selectedVehicle.transmission === 'automatic' ? 'Automatic' : 'Manual'}
+                    {' • '}
+                    {selectedVehicle.fuelType === 'electric'
+                      ? 'EV'
+                      : selectedVehicle.fuelType.toUpperCase()}
+                  </div>
+                </div>
               ) : vehicleName ? (
                 <span>{vehicleName}</span>
               ) : (
@@ -250,49 +255,17 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
             </span>
           </div>
 
-          <div className="summary-detail-row">
-            <span className="summary-detail-label">Transmission</span>
-            <span className="summary-detail-value font-semibold">
-              {selectedVehicle ? (
-                selectedVehicle.transmission === 'automatic' ? (
-                  '⚡ Automatic (Gearless)'
-                ) : (
-                  '🕹️ Manual (Geared)'
-                )
-              ) : transmission ? (
-                transmission === 'automatic' ? '⚡ Automatic (Gearless)' : '🕹️ Manual (Geared)'
-              ) : (
-                <span className="text-slate-400 italic font-normal">Pending vehicle selection</span>
-              )}
-            </span>
-          </div>
-
-          <div className="summary-detail-row">
-            <span className="summary-detail-label">Powertrain</span>
-            <span className="summary-detail-value font-semibold">
-              {selectedVehicle ? (
-                selectedVehicle.fuelType === 'electric' ? (
-                  '⚡ Electric (EV)'
-                ) : (
-                  `⛽ ${selectedVehicle.fuelType.toUpperCase()} Engine`
-                )
-              ) : fuelType ? (
-                fuelType === 'electric' ? '⚡ Electric (EV)' : '⛽ Non-Electric (Fuel Engine)'
-              ) : (
-                <span className="text-slate-400 italic font-normal">Pending vehicle selection</span>
-              )}
-            </span>
-          </div>
-
-          <div className="summary-detail-row">
-            <span className="summary-detail-label">Special Notes</span>
-            <span
-              className="summary-detail-value text-slate-700 max-w-[180px] truncate"
-              title={tripNotes || 'None specified'}
-            >
-              {tripNotes ? (tripNotes.length > 25 ? `${tripNotes.slice(0, 25)}...` : tripNotes) : 'None specified'}
-            </span>
-          </div>
+          {tripNotes && tripNotes.trim().length > 0 && (
+            <div className="summary-detail-row">
+              <span className="summary-detail-label">Special Notes</span>
+              <span
+                className="summary-detail-value text-slate-700 max-w-[180px] truncate"
+                title={tripNotes}
+              >
+                {tripNotes.length > 25 ? `${tripNotes.slice(0, 25)}...` : tripNotes}
+              </span>
+            </div>
+          )}
 
           {hasLocations && (
             <div className="summary-detail-row items-start">
@@ -398,36 +371,6 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
         >
           Save as Draft Template
         </button>
-
-        {/* Trust Badges */}
-        <div className="summary-trust-list">
-          <div className="summary-trust-item">
-            <Zap size={13} className="text-amber-500 shrink-0" />
-            <span>Instantly dispatched to HireD Ops desk</span>
-          </div>
-          <div className="summary-trust-item">
-            <Shield size={13} className="text-emerald-500 shrink-0" />
-            <span>
-              {categoryConfig?.category === 'OTHER_WORKS' && !categoryConfig.otpRequired
-                ? 'Closure OTP disabled (photo + odometer closure)'
-                : categoryConfig?.category === 'RETURN'
-                  ? '6-digit Yard Receiver OTP shown after collection'
-                  : '6-digit closure OTP generated upon arrival'}
-            </span>
-          </div>
-          {(!categoryConfig ||
-            categoryConfig.category !== 'OTHER_WORKS' ||
-            categoryConfig.yardRuleRequired) && (
-            <div className="summary-trust-item">
-              <Clock size={13} className="text-sky-500 shrink-0" />
-              <span>
-                {categoryConfig?.category === 'RETURN'
-                  ? '30-min early arrival rule applies at Collection Point'
-                  : '30-min early arrival rule applies at Pickup Yard'}
-              </span>
-            </div>
-          )}
-        </div>
       </div>
     </aside>
   );

@@ -9,6 +9,7 @@ import {
 import {
   createBackdatedTripSchema,
   editPreStartTripSchema,
+  editTripAmountSchema,
   pendingReviewsQuerySchema,
   rejectBackdatedTripSchema,
 } from '../validations/admin-trips-day3.validation.js';
@@ -19,7 +20,7 @@ import {
   validateQuery,
 } from '../middlewares/admin-orders.middleware.js';
 
-const PRESTART_EDIT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE'] as const;
+const PRESTART_EDIT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'LEAD_HEAD'] as const;
 
 export function createAdminTripsRouter(
   controller: IAdminOrdersController,
@@ -28,6 +29,7 @@ export function createAdminTripsRouter(
   const router = Router();
   const opsAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS });
   const preStartEditAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: PRESTART_EDIT_ROLES });
+  const financeAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE });
   const adminOnlyAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.ADMIN_LEVEL });
 
   router.post(
@@ -57,6 +59,14 @@ export function createAdminTripsRouter(
     validateParams(tripIdParamSchema),
     validateBody(editPreStartTripSchema),
     (req, res, next) => controller.editPreStartTrip(req, res, next),
+  );
+
+  router.patch(
+    '/:id/amount',
+    financeAuth,
+    validateParams(tripIdParamSchema),
+    validateBody(editTripAmountSchema),
+    (req, res, next) => controller.editTripAmount(req, res, next),
   );
 
   router.post(

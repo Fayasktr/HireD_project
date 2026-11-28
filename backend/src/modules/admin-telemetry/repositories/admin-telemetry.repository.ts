@@ -36,6 +36,13 @@ const liveTripInclude = {
   execution: true,
   commercial: true,
   b2cDetail: true,
+  statementLineItems: {
+    select: {
+      statement: {
+        select: { status: true },
+      },
+    },
+  },
   odometerVerification: {
     select: {
       isDiscrepancyHeld: true,
@@ -273,6 +280,10 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       customChecklistItems: execution?.customChecklistItems ?? null,
       isBackdated: row.isBackdated,
       manualEvidence: row.manualEvidence,
+      pickupRegionId: row.pickupRegionId ?? null,
+      isBilledInStatement: Array.isArray(row.statementLineItems)
+        ? row.statementLineItems.some((li) => li.statement.status !== 'DRAFT')
+        : false,
       backdatedApprovedById: row.backdatedApprovedById ?? null,
       backdatedRejectedById: row.backdatedRejectedById ?? null,
       backdatedJustification: row.backdatedJustification ?? null,
@@ -294,6 +305,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
             customerEmail: row.b2cDetail.customerEmail ?? null,
             extraContactPhone: row.b2cDetail.extraContactPhone ?? null,
             trackingToken: row.b2cDetail.trackingToken,
+            invoicedAt: row.b2cDetail.invoicedAt ?? null,
           }
         : null,
       odometerVerification: row.odometerVerification

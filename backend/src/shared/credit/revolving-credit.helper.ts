@@ -378,6 +378,44 @@ export async function applyCreditAdjustment(
   return summary ?? buildCompanyCreditSummary(null);
 }
 
+// adjust reserved or used credit by signed delta when an order or trip fare changes
+export async function adjustCompanyCreditDelta(
+  tx: DbClient,
+  input: {
+    companyId: string;
+    delta: number | string | Prisma.Decimal;
+    target: 'USED' | 'RESERVED';
+    referenceId?: string | null;
+    reason?: string | null;
+    actorAdminId?: string | null;
+  },
+): Promise<CompanyCreditSummary | null> {
+  const deltaDec = new Prisma.Decimal(input.delta);
+  if (deltaDec.isZero()) return null;
+
+  const isIncrease = deltaDec.gt(0);
+  const absDec = deltaDec.abs();
+  const type: CompanyCreditLedgerType = isIncrease
+    ? input.target === 'USED'
+      ? 'TRIP_BILLED'
+      : 'ORDER_RESERVED'
+    : 'CREDIT_NOTE';
+
+  return applyCreditChange(tx, {
+    companyId: input.companyId,
+    type,
+    amount: absDec,
+    next: (b) =>
+      input.target === 'USED'
+        ? { usedCredit: clampZero(b.usedCredit.plus(deltaDec)), reservedCredit: b.reservedCredit }
+        : { usedCredit: b.usedCredit, reservedCredit: clampZero(b.reservedCredit.plus(deltaDec)) },
+    referenceId: input.referenceId,
+    reason: input.reason,
+    actorAdminId: input.actorAdminId,
+    notify: isIncrease,
+  });
+}
+
 // notify ADMIN and ACCOUNTS staff when an order is placed on credit hold
 export async function notifyCreditHoldAdmins(
   db: DbClient,

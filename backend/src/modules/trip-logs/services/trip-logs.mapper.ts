@@ -56,7 +56,11 @@ function redactObjectPrices(value: unknown): unknown {
     const result: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
       if (SENSITIVE_PRICE_KEYS.has(key)) {
-        result[key] = '[Restricted]';
+        if (val && typeof val === 'object' && !Array.isArray(val) && ('from' in val || 'to' in val)) {
+          result[key] = { from: '[Restricted]', to: '[Restricted]' };
+        } else {
+          result[key] = '[Restricted]';
+        }
       } else {
         result[key] = redactObjectPrices(val);
       }
@@ -72,8 +76,12 @@ export function applyPriceMasking(
 ): TripActivityLogItemDto {
   if (canViewPrices) return item;
 
+  const changes = item.metadata?.changes as Record<string, unknown> | undefined;
   const isFinancialEvent =
-    item.eventType === 'OUTSOURCED_SHARE_UPDATED' || item.eventType === 'PAYOUT_UPDATED';
+    item.eventType === 'OUTSOURCED_SHARE_UPDATED' ||
+    item.eventType === 'PAYOUT_UPDATED' ||
+    Boolean(item.metadata?.amountEdited) ||
+    Boolean(changes && 'tripAmount' in changes);
 
   const maskedSummary = isFinancialEvent
     ? item.summary.replace(/₹\s?[\d,]+(?:\.\d{1,2})?/g, '₹[Restricted]')

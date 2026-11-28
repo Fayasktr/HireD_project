@@ -174,8 +174,11 @@ export interface LiveTripDto {
   closeSelfieVerified: boolean;
   dropOtp: string | null;
   notes: string | null;
+  pickupRegionId?: string | null;
   isEditable?: boolean;
   editLockReason?: string | null;
+  isAmountEditable?: boolean;
+  amountEditLockReason?: string | null;
   isBackdated?: boolean;
   manualEvidence?: boolean;
   backdatedApprovedById?: string | null;
@@ -297,6 +300,8 @@ export interface LiveTripRecord {
   customChecklistItems?: unknown;
   isBackdated?: boolean;
   manualEvidence?: boolean;
+  pickupRegionId?: string | null;
+  isBilledInStatement?: boolean;
   backdatedApprovedById?: string | null;
   backdatedRejectedById?: string | null;
   backdatedJustification?: string | null;
@@ -315,6 +320,7 @@ export interface LiveTripRecord {
     customerEmail: string | null;
     extraContactPhone: string | null;
     trackingToken: string;
+    invoicedAt?: Date | null;
   } | null;
   odometerVerification?: {
     isDiscrepancyHeld: boolean;

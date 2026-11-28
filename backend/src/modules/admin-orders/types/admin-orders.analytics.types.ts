@@ -341,6 +341,7 @@ export interface OrderActorContext {
   id?: string;
   role?: string;
   canViewPrices?: boolean;
+  regionIds?: string[];
 }
 
 export interface OrderClientFareEstimateDto {

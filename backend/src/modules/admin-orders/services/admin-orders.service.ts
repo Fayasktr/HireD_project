@@ -27,6 +27,8 @@ import {
   DispatchAdminOrderDto,
   DispatchOrderResponseDto,
   EditPreStartTripDto,
+  EditTripAmountDto,
+  EditTripAmountResultDto,
   FreezeOrderPayrollDto,
   FreezeOrderPayrollResponseDto,
   IAdminOrdersRepository,
@@ -63,6 +65,7 @@ import { OrderOtpService } from './order-otp.service.js';
 import { OrderPayrollService } from './order-payroll.service.js';
 import { OrderRecoveryTreeService } from './order-recovery-tree.service.js';
 import { TripBackdatedService } from './trip-backdated.service.js';
+import { TripAmountEditService } from './trip-amount-edit.service.js';
 import { TripPreStartEditService } from './trip-prestart-edit.service.js';
 
 // thin facade delegating to focused admin-orders domain services
@@ -76,6 +79,7 @@ export class AdminOrdersService implements IAdminOrdersService {
   private readonly otp: OrderOtpService;
   private readonly payroll: OrderPayrollService;
   private readonly preStartEdit: TripPreStartEditService;
+  private readonly amountEdit: TripAmountEditService;
   private readonly backdated: TripBackdatedService;
 
   constructor(
@@ -99,6 +103,7 @@ export class AdminOrdersService implements IAdminOrdersService {
     this.otp = new OrderOtpService(repo);
     this.payroll = new OrderPayrollService(repo);
     this.preStartEdit = new TripPreStartEditService(repo, this.dispatch, resolvedNotifier, activityLogger);
+    this.amountEdit = new TripAmountEditService(repo, resolvedNotifier, activityLogger);
     this.backdated = new TripBackdatedService(repo, resolvedNotifier, activityLogger);
   }
 
@@ -163,8 +168,18 @@ export class AdminOrdersService implements IAdminOrdersService {
     tripId: string,
     dto: EditPreStartTripDto,
     editorAdminId: string,
+    actor?: OrderActorContext,
   ): Promise<PreStartTripRecord> {
-    return this.preStartEdit.editPreStartTrip(tripId, dto, editorAdminId);
+    return this.preStartEdit.editPreStartTrip(tripId, dto, editorAdminId, actor);
+  }
+
+  public editTripAmount(
+    tripId: string,
+    dto: EditTripAmountDto,
+    editorAdminId: string,
+    actor?: OrderActorContext,
+  ): Promise<EditTripAmountResultDto> {
+    return this.amountEdit.editTripAmount(tripId, dto, editorAdminId, actor);
   }
 
   public createBackdatedTrip(

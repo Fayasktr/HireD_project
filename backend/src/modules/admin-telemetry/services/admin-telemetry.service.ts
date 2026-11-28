@@ -125,8 +125,8 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       company: {
         id: record.order?.company?.id ?? record.order?.companyId ?? null,
         name: record.order?.company?.companyName ?? record.company,
-        contactPerson: record.order?.company?.contactPerson ?? null,
-        contactPhone: record.order?.company?.contactPhone ?? null,
+        contactPerson: record.contactName || record.order?.company?.contactPerson || null,
+        contactPhone: record.contactPhone || record.order?.company?.contactPhone || null,
       },
       driver: {
         id: record.driver.id,
@@ -185,7 +185,13 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       closeSelfieVerified: Boolean(record.closeSelfiePath),
       dropOtp: record.dropOtp ?? null,
       notes: record.notes,
+      pickupRegionId: record.pickupRegionId ?? null,
       ...resolveTripEditLock(record.status),
+      isAmountEditable: !(record.isBilledInStatement || Boolean(record.b2cDetail?.invoicedAt)),
+      amountEditLockReason:
+        record.isBilledInStatement || Boolean(record.b2cDetail?.invoicedAt)
+          ? 'Trip amount is locked because this trip is already included in a submitted statement or invoice'
+          : null,
       isBackdated: record.isBackdated ?? false,
       manualEvidence: record.manualEvidence ?? false,
       backdatedApprovedById: record.backdatedApprovedById ?? null,

@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import {
   checkCreditAvailability,
   estimateClientCharge,
@@ -24,6 +24,7 @@ import {
   DispatchCandidateDriverDto,
   DispatchedOrderResult,
   EditPreStartTripDto,
+  EditTripAmountResultDto,
   FindTriageOrdersParams,
   FreezeOrderPayrollRepoInput,
   FreezeOrderPayrollResult,
@@ -48,17 +49,22 @@ import {
   SplitPayoutResponseDto,
   SuggestedDriverDto,
   TriageOrderEntity,
+  TripAmountRecord,
   TripEditAuditEntry,
 } from '../types/admin-orders.types.js';
 import {
-  applyPreStartTripEdit,
   approveBackdatedTripAtomic,
   createBackdatedTripRecord,
   findPendingBackdatedReviews,
-  findPreStartTripById,
   findReviewerAdminUserIds,
   rejectBackdatedTripAtomic,
 } from './admin-orders-backdated.repository.js';
+import {
+  applyPreStartTripEdit,
+  applyTripAmountEdit,
+  findPreStartTripById,
+  findTripForAmountEdit,
+} from './admin-orders-trip-edit.repository.js';
 import {
   acceptOrder,
   adjustFare,
@@ -247,8 +253,29 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     tripId: string,
     dto: EditPreStartTripDto,
     auditLog: TripEditAuditEntry[],
+    onBeforeCommit?: (tx: Prisma.TransactionClient, updated: PreStartTripRecord) => Promise<void>,
   ): Promise<PreStartTripRecord> {
-    return applyPreStartTripEdit(this.prisma, tripId, dto, auditLog);
+    return applyPreStartTripEdit(this.prisma, tripId, dto, auditLog, onBeforeCommit);
+  }
+
+  public findTripForAmountEdit(tripId: string): Promise<TripAmountRecord | null> {
+    return findTripForAmountEdit(this.prisma, tripId);
+  }
+
+  public applyTripAmountEdit(params: {
+    tripId: string;
+    code: string;
+    status: string;
+    companyId: string | null;
+    previousAmount: number;
+    newAmount: number;
+    walletCreditAmount: number;
+    reason: string;
+    editorAdminId: string;
+    auditLog: TripEditAuditEntry[];
+    onBeforeCommit?: (tx: Prisma.TransactionClient) => Promise<void>;
+  }): Promise<EditTripAmountResultDto> {
+    return applyTripAmountEdit(this.prisma, params);
   }
 
   public reassignTripDriver(

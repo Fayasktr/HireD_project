@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { Request, Response, NextFunction } from 'express';
 import {
   AcceptAdminOrderDto,
@@ -50,6 +51,8 @@ import {
   DispatchedOrderResult,
   DispatchOrderResponseDto,
   EditPreStartTripDto,
+  EditTripAmountDto,
+  EditTripAmountResultDto,
   ListCandidateDriversQueryDto,
   PendingBackdatedReviewsResponseDto,
   PreStartTripRecord,
@@ -57,6 +60,7 @@ import {
   ReassignedTripResponseDto,
   ReassignTripDto,
   ReassignTripRepoInput,
+  TripAmountRecord,
   TripEditAuditEntry,
 } from './admin-orders.dispatch.types.js';
 import {
@@ -140,7 +144,26 @@ export interface IAdminOrdersRepository {
   findPendingBackdatedReviews?(page: number, limit: number): Promise<{ items: BackdatedReviewItemDto[]; total: number }>;
   findReviewerAdminUserIds?(excludeAdminId: string): Promise<string[]>;
   findPreStartTripById?(tripId: string): Promise<PreStartTripRecord | null>;
-  applyPreStartTripEdit?(tripId: string, dto: EditPreStartTripDto, auditLog: TripEditAuditEntry[]): Promise<PreStartTripRecord>;
+  applyPreStartTripEdit?(
+    tripId: string,
+    dto: EditPreStartTripDto,
+    auditLog: TripEditAuditEntry[],
+    onBeforeCommit?: (tx: Prisma.TransactionClient, updated: PreStartTripRecord) => Promise<void>,
+  ): Promise<PreStartTripRecord>;
+  findTripForAmountEdit?(tripId: string): Promise<TripAmountRecord | null>;
+  applyTripAmountEdit?(params: {
+    tripId: string;
+    code: string;
+    status: string;
+    companyId: string | null;
+    previousAmount: number;
+    newAmount: number;
+    walletCreditAmount: number;
+    reason: string;
+    editorAdminId: string;
+    auditLog: TripEditAuditEntry[];
+    onBeforeCommit?: (tx: Prisma.TransactionClient) => Promise<void>;
+  }): Promise<EditTripAmountResultDto>;
   checkCompanyCredit?(companyId: string, distanceKm: number | null, explicitAmount?: number | null): Promise<{
     exceedsCredit: boolean;
     estimatedCharge: number;
@@ -186,7 +209,18 @@ export interface IAdminOrdersService {
   freezeOrderPayroll(orderId: string, dto: FreezeOrderPayrollDto, adminId: string): Promise<FreezeOrderPayrollResponseDto>;
   allocateSplitPayout(orderId: string, dto: SplitPayoutDto, adminId: string): Promise<SplitPayoutResponseDto>;
   createDirectTrip(dto: CreateDirectTripDto): Promise<DirectTripResponseDto>;
-  editPreStartTrip(tripId: string, dto: EditPreStartTripDto, editorAdminId: string): Promise<PreStartTripRecord>;
+  editPreStartTrip(
+    tripId: string,
+    dto: EditPreStartTripDto,
+    editorAdminId: string,
+    actor?: OrderActorContext,
+  ): Promise<PreStartTripRecord>;
+  editTripAmount(
+    tripId: string,
+    dto: EditTripAmountDto,
+    editorAdminId: string,
+    actor?: OrderActorContext,
+  ): Promise<EditTripAmountResultDto>;
   createBackdatedTrip(dto: CreateBackdatedTripDto, creatorAdminId: string): Promise<BackdatedReviewItemDto>;
   listPendingBackdatedReviews(page?: number, limit?: number): Promise<PendingBackdatedReviewsResponseDto>;
   approveBackdatedTrip(tripId: string, approverAdminId: string): Promise<BackdatedTripRecord>;
@@ -208,6 +242,7 @@ export interface IAdminOrdersController {
   reassignTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   createDirectTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   editPreStartTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
+  editTripAmount(req: Request, res: Response, next: NextFunction): Promise<void>;
   createBackdatedTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   listPendingBackdatedReviews(req: Request, res: Response, next: NextFunction): Promise<void>;
   approveBackdatedTrip(req: Request, res: Response, next: NextFunction): Promise<void>;

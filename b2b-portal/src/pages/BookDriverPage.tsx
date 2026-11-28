@@ -226,6 +226,7 @@ export const BookDriverPage: React.FC = () => {
 
   const handlePickupLocationChange = (val: string) => {
     setPickupLocation(val);
+    setPickupCoords(undefined);
     if (errors.pickupLocation) {
       setErrors((prev) => ({ ...prev, pickupLocation: undefined }));
     }
@@ -540,6 +541,10 @@ export const BookDriverPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
+      if (!pickupCoords || !destinationCoords) {
+        return;
+      }
+
       const fallbackTransit = calculateDistanceAndEta(pickupCoords, destinationCoords);
       const distanceKm =
         typeof fareEstimate?.distanceKm === 'number'
@@ -554,11 +559,11 @@ export const BookDriverPage: React.FC = () => {
         ...buildCategoryAndContactFields(),
         ...(effectivePickupRegionId ? { pickupRegionId: effectivePickupRegionId } : {}),
         pickupAddress: pickupLocation.trim(),
-        pickupLatitude: pickupCoords?.lat ?? 12.9716,
-        pickupLongitude: pickupCoords?.lng ?? 77.5946,
+        pickupLatitude: pickupCoords.lat,
+        pickupLongitude: pickupCoords.lng,
         dropAddress: destinationLocation.trim(),
-        dropLatitude: destinationCoords?.lat ?? 13.1986,
-        dropLongitude: destinationCoords?.lng ?? 77.7066,
+        dropLatitude: destinationCoords.lat,
+        dropLongitude: destinationCoords.lng,
         distance: distanceKm,
         eta: etaMinutes,
         ...(typeof fareEstimate?.estimatedFare === 'number' &&
@@ -600,14 +605,18 @@ export const BookDriverPage: React.FC = () => {
   const validateForm = (): boolean => {
     const newErrors: typeof errors = {};
 
-    // 1. Pickup Location mandatory
+    // 1. Pickup Location & coordinates mandatory
     if (!pickupLocation || !pickupLocation.trim()) {
       newErrors.pickupLocation = 'Pickup location is required.';
+    } else if (!pickupCoords || !Number.isFinite(pickupCoords.lat) || !Number.isFinite(pickupCoords.lng)) {
+      newErrors.pickupLocation = 'Please select a valid pickup location from the map or search.';
     }
 
-    // 2. Drop Location mandatory
+    // 2. Drop Location & coordinates mandatory
     if (!destinationLocation || !destinationLocation.trim()) {
       newErrors.destinationLocation = 'Drop location is required.';
+    } else if (!destinationCoords || !Number.isFinite(destinationCoords.lat) || !Number.isFinite(destinationCoords.lng)) {
+      newErrors.destinationLocation = 'Please select a valid drop location from the map or search.';
     }
 
     // 2b. Operating Region mandatory when company operates in multiple regions
@@ -729,6 +738,10 @@ export const BookDriverPage: React.FC = () => {
     setIsSubmitting(true);
 
     try {
+      if (!pickupCoords || !destinationCoords) {
+        return;
+      }
+
       const fallbackTransit = calculateDistanceAndEta(pickupCoords, destinationCoords);
       const distanceKm =
         typeof fareEstimate?.distanceKm === 'number'
@@ -743,11 +756,11 @@ export const BookDriverPage: React.FC = () => {
         ...buildCategoryAndContactFields(),
         ...(effectivePickupRegionId ? { pickupRegionId: effectivePickupRegionId } : {}),
         pickupAddress: pickupLocation.trim(),
-        pickupLatitude: pickupCoords?.lat ?? 12.9716,
-        pickupLongitude: pickupCoords?.lng ?? 77.5946,
+        pickupLatitude: pickupCoords.lat,
+        pickupLongitude: pickupCoords.lng,
         dropAddress: destinationLocation.trim(),
-        dropLatitude: destinationCoords?.lat ?? 13.1986,
-        dropLongitude: destinationCoords?.lng ?? 77.7066,
+        dropLatitude: destinationCoords.lat,
+        dropLongitude: destinationCoords.lng,
         distance: distanceKm,
         eta: etaMinutes,
         ...(typeof fareEstimate?.estimatedFare === 'number' &&
@@ -960,6 +973,7 @@ export const BookDriverPage: React.FC = () => {
                   destinationLocation={destinationLocation}
                   onDestinationLocationChange={(val) => {
                     setDestinationLocation(val);
+                    setDestinationCoords(undefined);
                     if (errors.destinationLocation) {
                       setErrors((prev) => ({ ...prev, destinationLocation: undefined }));
                     }

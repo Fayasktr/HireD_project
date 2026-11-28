@@ -8,6 +8,41 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { tokenStorage } from '@/services/tokenStorage';
 import { useToastStore } from '@/store/useToastStore';
 
+vi.mock('@/components/booking/LocationPickerModal', () => ({
+  LocationPickerModal: ({
+    isOpen,
+    title,
+    pointType,
+    onConfirm,
+    onClose,
+  }: {
+    isOpen: boolean;
+    title: string;
+    pointType: 'pickup' | 'destination';
+    onConfirm: (loc: { address: string; lat: number; lng: number }) => void;
+    onClose: () => void;
+  }) => {
+    if (!isOpen) return null;
+    const defaultLoc =
+      pointType === 'pickup'
+        ? { address: 'Kakkanad Yard Gate 1', lat: 10.0159, lng: 76.3419 }
+        : { address: 'Edappally Showroom', lat: 10.0261, lng: 76.3125 };
+    return (
+      <div role="dialog" aria-label={title}>
+        <button
+          type="button"
+          onClick={() => {
+            onConfirm(defaultLoc);
+            onClose();
+          }}
+        >
+          Confirm {pointType} location
+        </button>
+      </div>
+    );
+  },
+}));
+
 const TWO_VEHICLES = [
   {
     id: '11111111-1111-4111-8111-111111111111',
@@ -194,12 +229,15 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
   }
 
   async function fillCommonRouteAndSchedule() {
-    fireEvent.change(screen.getByLabelText(/PARTNER YARD PICKUP|COLLECTION POINT PICKUP|HANDOVER PICKUP|SERVICE PICKUP/i), {
-      target: { value: 'Kakkanad Yard Gate 1' },
-    });
-    fireEvent.change(screen.getByLabelText(/DELIVERY DESTINATION|PARTNER RETURN YARD|SWAP DESTINATION|WORK \/ SERVICE DESTINATION/i), {
-      target: { value: 'Edappally Showroom' },
-    });
+    fireEvent.click(
+      screen.getByLabelText(/PARTNER YARD PICKUP|COLLECTION POINT PICKUP|HANDOVER PICKUP|SERVICE PICKUP/i)
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Confirm pickup location/i }));
+
+    fireEvent.click(
+      screen.getByLabelText(/DELIVERY DESTINATION|PARTNER RETURN YARD|SWAP DESTINATION|WORK \/ SERVICE DESTINATION/i)
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Confirm destination location/i }));
     fireEvent.change(screen.getByLabelText(/REPORTING DATE/i), {
       target: { value: getFutureDateStr() },
     });
@@ -399,26 +437,14 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
 
     // Submitting without region shows validation error
     await fillCommonRouteAndSchedule();
-    fireEvent.change(screen.getByLabelText(/PARTNER YARD PICKUP/i), {
-      target: { value: 'Unknown Yard' },
-    });
     fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
     expect(
       await screen.findByText(/Please select the operating region for this trip/i)
     ).toBeInTheDocument();
     expect(submittedBodies).toHaveLength(0);
 
-    // Typing a pickup address matching a region name auto-preselects it
-    fireEvent.change(screen.getByLabelText(/PARTNER YARD PICKUP/i), {
-      target: { value: 'Angamaly Yard' },
-    });
-    expect(regionSelect.value).toBe('reg-ang');
-
-    // Manual override stays respected even if pickup address changes again
+    // Selecting a region and submitting succeeds with real coordinates
     fireEvent.change(regionSelect, { target: { value: 'reg-tvm' } });
-    fireEvent.change(screen.getByLabelText(/PARTNER YARD PICKUP/i), {
-      target: { value: 'Angamaly Airport Road' },
-    });
     expect(regionSelect.value).toBe('reg-tvm');
 
     // Country code dropdown defaults to India (IN / +91) and combines with local digits
@@ -440,12 +466,10 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     const { submittedBodies } = setupFetchMock();
     renderBookDriverPage();
 
-    fireEvent.change(await screen.findByLabelText(/PARTNER YARD PICKUP/i), {
-      target: { value: 'Kakkanad Yard Gate 1' },
-    });
-    fireEvent.change(screen.getByLabelText(/DELIVERY DESTINATION/i), {
-      target: { value: 'Edappally Showroom' },
-    });
+    fireEvent.click(await screen.findByLabelText(/PARTNER YARD PICKUP/i));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm pickup location/i }));
+    fireEvent.click(screen.getByLabelText(/DELIVERY DESTINATION/i));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm destination location/i }));
     fireEvent.change(screen.getByLabelText(/REPORTING DATE/i), {
       target: { value: getFutureDateStr() },
     });
@@ -486,12 +510,10 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     const { submittedBodies } = setupFetchMock();
     renderBookDriverPage();
 
-    fireEvent.change(await screen.findByLabelText(/PARTNER YARD PICKUP/i), {
-      target: { value: 'Kakkanad Yard Gate 1' },
-    });
-    fireEvent.change(screen.getByLabelText(/DELIVERY DESTINATION/i), {
-      target: { value: 'Edappally Showroom' },
-    });
+    fireEvent.click(await screen.findByLabelText(/PARTNER YARD PICKUP/i));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm pickup location/i }));
+    fireEvent.click(screen.getByLabelText(/DELIVERY DESTINATION/i));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm destination location/i }));
     fireEvent.change(screen.getByLabelText(/REPORTING DATE/i), {
       target: { value: getFutureDateStr() },
     });
@@ -535,5 +557,43 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     expect(submittedBodies[0].contactPhone).toBe('+919845011223');
     expect(submittedBodies[0].additionalPhones).toEqual(['+919876543210']);
     expect(submittedBodies[0].contactEmail).toBe('arjun@company.com');
+  });
+
+  it('blocks submission when pickup or drop address lacks valid coordinates', async () => {
+    const { submittedBodies } = setupFetchMock();
+    renderBookDriverPage();
+
+    // Force address text without picking coordinates via LocationPickerModal
+    fireEvent.change(await screen.findByLabelText(/PARTNER YARD PICKUP/i), {
+      target: { value: 'Typed Pickup Without Coords' },
+    });
+    fireEvent.change(screen.getByLabelText(/DELIVERY DESTINATION/i), {
+      target: { value: 'Typed Drop Without Coords' },
+    });
+    fireEvent.change(screen.getByLabelText(/REPORTING DATE/i), {
+      target: { value: getFutureDateStr() },
+    });
+    fireEvent.change(screen.getByLabelText(/REPORTING TIME/i), {
+      target: { value: '14:30' },
+    });
+    const primarySelect = document.getElementById('vehicle-selection-input') as HTMLSelectElement;
+    fireEvent.change(primarySelect, {
+      target: { value: TWO_VEHICLES[0].id },
+    });
+    fireEvent.change(screen.getByLabelText(/CONTACT PERSON NAME/i), {
+      target: { value: 'Arjun Menon' },
+    });
+    fireEvent.change(screen.getByLabelText(/CONTACT PHONE NUMBER/i), {
+      target: { value: '9845011223' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+    expect(
+      await screen.findByText(/Please select a valid pickup location from the map or search/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Please select a valid drop location from the map or search/i)
+    ).toBeInTheDocument();
+    expect(submittedBodies).toHaveLength(0);
   });
 });

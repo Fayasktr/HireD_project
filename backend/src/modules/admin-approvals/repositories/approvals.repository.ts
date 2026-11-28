@@ -1,6 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import {
   buildCompanyCreditSummary,
+  MAX_CREDIT_AMOUNT,
   notifyCreditLimitReachedOrExceeded,
   recordCompanyCreditLedger,
 } from '@shared/credit/revolving-credit.helper.js';
@@ -86,7 +87,7 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
 
     if (record.requestType === ApprovalRequestType.COMPANY_CREDIT_LIMIT) {
       const creditLimit = Number(payload.creditLimit);
-      if (!Number.isFinite(creditLimit) || creditLimit < 0) {
+      if (!Number.isFinite(creditLimit) || creditLimit < 0 || creditLimit > MAX_CREDIT_AMOUNT) {
         throw new BadRequestError('Approval payload has invalid creditLimit');
       }
       const limit = new Prisma.Decimal(creditLimit);

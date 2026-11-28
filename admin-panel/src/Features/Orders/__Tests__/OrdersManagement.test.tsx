@@ -124,11 +124,13 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
       await screen.findByRole('heading', { name: /Approve Trip Request/i })
     ).toBeInTheDocument()
 
-    // Enter approved amount
+    // Enter approved amount (override from estimated fare requires audit reason)
     const dialog = screen.getByRole('dialog')
     const amountInput = within(dialog).getByLabelText(/Approved Fare Amount/i)
     await user.clear(amountInput)
     await user.type(amountInput, '1200')
+    const overrideInput = await within(dialog).findByLabelText(/Fare Override Reason/i)
+    await user.type(overrideInput, 'Agreed special rate with client')
 
     // Submit
     const submitBtn = within(dialog).getByRole('button', { name: /Approve Request/i })
@@ -172,9 +174,11 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     // Validation error should show
     expect(await within(dialog).findByText(/Amount must be greater than 0/i)).toBeInTheDocument()
 
-    // Provide valid amount > 0 (e.g. 250)
+    // Provide valid amount > 0 (e.g. 250) with override reason
     await user.clear(amountInput)
     await user.type(amountInput, '250')
+    const overrideInput = await within(dialog).findByLabelText(/Fare Override Reason/i)
+    await user.type(overrideInput, 'Short distance manual override')
     await user.click(submitBtn)
 
     // Modal closes
@@ -274,6 +278,8 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     const amountInput = within(dialog).getByLabelText(/Approved Fare Amount/i)
     await user.clear(amountInput)
     await user.type(amountInput, '1850')
+    const overrideInput = await within(dialog).findByLabelText(/Fare Override Reason/i)
+    await user.type(overrideInput, 'Detention charge included')
 
     const submitBtn = within(dialog).getByRole('button', { name: /Approve Request/i })
     await user.click(submitBtn)

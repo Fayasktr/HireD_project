@@ -8,6 +8,10 @@ import {
 import { clampDiscrepancyPercent } from '@shared/routing/route-tolerance.util.js';
 import { ITripOdometerRepository } from '../repositories/trip-odometer.repository.js';
 import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
+import {
   DiscrepancyQueryDto,
   EndOdometerDto,
   OdometerExplanationDto,
@@ -56,7 +60,10 @@ export interface ITripOdometerService {
 }
 
 export class TripOdometerService implements ITripOdometerService {
-  constructor(private readonly repository: ITripOdometerRepository) {}
+  constructor(
+    private readonly repository: ITripOdometerRepository,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+  ) {}
 
   private mapEntityToResponse(entity: TripOdometerVerification): OdometerVerificationResponse {
     return {
@@ -247,6 +254,23 @@ export class TripOdometerService implements ITripOdometerService {
 
     // Release payout from review to CREDITED
     await this.repository.updateTripCommercialPayoutStatus(tripId, TripPayoutStatus.CREDITED);
+
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'ODOMETER_DISCREPANCY_RESOLVED',
+      actorType: 'ADMIN',
+      actorUserId: staffAdminId,
+      summary:
+        dto.action === 'ADJUST'
+          ? `Odometer distance adjusted (${originalDistanceKm ?? 'N/A'} km → ${dto.adjustedDistanceKm} km)`
+          : 'Odometer discrepancy resolved (original distance accepted)',
+      reason: dto.resolutionNotes,
+      metadata: {
+        action: dto.action,
+        originalDistanceKm,
+        adjustedDistanceKm: dto.action === 'ADJUST' ? dto.adjustedDistanceKm : originalDistanceKm,
+      },
+    });
 
     return this.mapEntityToResponse(resolved);
   }

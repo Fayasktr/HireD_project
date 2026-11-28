@@ -68,6 +68,36 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                     {trip.tripCode}
                   </span>
 
+                  {trip.entityType === 'B2C' ? (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300 uppercase tracking-wider">
+                      B2C {trip.b2cType === 'ROUND_TRIP' ? '• Round Trip' : '• One Way'}
+                    </span>
+                  ) : trip.category ? (
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider ${
+                        trip.category === 'RETURN'
+                          ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                          : trip.category === 'VEHICLE_CHANGE'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : trip.category === 'OTHER_WORKS'
+                              ? 'bg-teal-50 text-teal-700 border-teal-200'
+                              : 'bg-blue-50 text-blue-700 border-blue-200'
+                      }`}
+                    >
+                      {trip.category === 'VEHICLE_CHANGE'
+                        ? 'Veh. Change'
+                        : trip.category === 'OTHER_WORKS'
+                          ? 'Other Works'
+                          : trip.category}
+                    </span>
+                  ) : null}
+
+                  {trip.isBackdated && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 uppercase tracking-wider">
+                      Offline
+                    </span>
+                  )}
+
                   {isUnassigned ? (
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200 uppercase tracking-wider inline-flex items-center gap-1">
                       <Clock className="w-3 h-3" />

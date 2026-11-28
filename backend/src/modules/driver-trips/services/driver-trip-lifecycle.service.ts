@@ -2,6 +2,10 @@ import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/ap
 import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import { logger } from '@shared/utils/logger.util.js';
 import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
 import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
 import {
   CloseTripDto,
@@ -30,6 +34,7 @@ export class DriverTripLifecycleService {
     private readonly odometerCrosscheck: TripOdometerCrosscheckService = tripOdometerCrosscheckService,
     private readonly notificationService: INotificationService = noopNotificationService,
     private readonly routeDistanceProvider?: IRouteDistanceProvider,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
 
   async getMyTrips(driverId: string): Promise<DriverTripsResult> {
@@ -41,41 +46,23 @@ export class DriverTripLifecycleService {
   async startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip> {
     const trip = await this.repository.findByIdForDriver(tripId, driverId);
     if (!trip) throw new NotFoundError('Trip', tripId);
-
-    if (this.isVehicleChangeParent(trip)) {
-      throw new BadRequestError('Start each vehicle leg of the exchange trip, not the parent trip');
-    }
-
     this.policy.requireAssigned(trip.status, 'Only an assigned trip can be started');
-
-    if (trip.parentTripId && trip.legIndex === 2) {
-      const parent = await this.repository.findParentWithLegs(trip.parentTripId, driverId);
-      const leg1 = parent?.legs.find((leg) => leg.legIndex === 1);
-      if (!leg1 || leg1.status !== 'CLOSED') {
-        throw new ConflictError('Complete vehicle 1 (Leg 1) before starting vehicle 2');
-      }
-    }
 
     const startedAt = this.now();
     this.policy.requireWithinStartWindow(trip.scheduledAt, startedAt);
 
+    // validate category-specific start evidence
     const evidenceKeys = this.categoryPolicy.validateStartEvidence(trip, dto);
     for (const key of evidenceKeys) {
       await this.selfieService.verifyEvidenceObject(key, driverId, tripId);
     }
 
-    if (dto.selfiePath) {
-      const uploadId = dto.selfiePath.split('/').at(-1) ?? '';
-      if (dto.selfiePath !== `trip-start-selfies/${driverId}/${tripId}/${uploadId}` || !UUID_V4_REGEX.test(uploadId)) {
-        throw new BadRequestError('Start selfie object key does not belong to this driver and trip');
-      }
-      await this.selfieService.verifySelfieObject(dto.selfiePath);
-    }
+    await this.selfieService.verifyStartSelfieObject(dto.selfiePath, driverId, tripId);
 
     const startedTrip = await this.repository.startAssignedTrip({
       tripId,
       driverId,
-      selfiePath: dto.selfiePath ?? null,
+      selfiePath: dto.selfiePath,
       startOdometerReading: dto.startOdometerReading,
       startOdometerPhotoPath: dto.startOdometerPhotoPath,
       vehiclePhotos: dto.vehiclePhotos ?? null,
@@ -87,32 +74,42 @@ export class DriverTripLifecycleService {
       location: dto.location,
     });
     if (!startedTrip) throw new ConflictError('Trip is no longer available to start');
-
-    if (trip.parentTripId) {
-      const parent = await this.repository.findParentWithLegs(trip.parentTripId, driverId);
-      if (parent) return this.mapper.toDriverTrip(parent, startedAt);
-    }
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'TRIP_STARTED',
+      actorType: 'DRIVER',
+      toDriverId: driverId,
+      summary: `Driver started trip ${startedTrip.code}`,
+      metadata: {
+        ...(dto.startOdometerReading !== undefined ? { startOdometerReading: dto.startOdometerReading } : {}),
+      },
+    });
     return this.mapper.toDriverTrip(startedTrip, startedAt);
   }
 
   async closeTrip(driverId: string, tripId: string, dto: CloseTripDto): Promise<DriverTrip> {
     const trip = await this.repository.findByIdForDriver(tripId, driverId);
     if (!trip) throw new NotFoundError('Trip', tripId);
-
-    if (this.isVehicleChangeParent(trip)) {
-      throw new BadRequestError('Close each vehicle leg of the exchange trip, not the parent trip');
-    }
-
     this.policy.requireOngoing(trip.status, 'Only an ongoing trip can be closed');
 
+    // validate category-specific OTP
     const otpCheck = this.categoryPolicy.validateCloseOtp(trip, dto);
+
+    // verify end selfie was uploaded and verified prior to closing
+    if (!trip.closeSelfiePath) {
+      throw new BadRequestError('End selfie must be uploaded and verified before closing the trip');
+    }
+
+    // verify end odometer photo in S3
     await this.selfieService.verifyEvidenceObject(dto.endOdometerPhotoPath, driverId, tripId);
 
+    // fetch alternative route distances when route provider is configured
     let routeDistancesKm: number[] | null = null;
     if (this.routeDistanceProvider) {
       routeDistancesKm = await this.fetchAlternativeRouteDistances(trip);
     }
 
+    // evaluate odometer vs route list or GPS discrepancy (allow deferred explanation via separate endpoint)
     const crosscheck = this.odometerCrosscheck.evaluate({
       startOdometerReading: trip.startOdometerReading !== null ? Number(trip.startOdometerReading) : null,
       endOdometerReading: dto.endOdometerReading,
@@ -124,7 +121,6 @@ export class DriverTripLifecycleService {
     });
 
     const completedAt = this.now();
-    const isVcLeg = Boolean(trip.parentTripId);
     const closedTrip = await this.repository.closeOngoingTrip({
       tripId,
       driverId,
@@ -145,35 +141,24 @@ export class DriverTripLifecycleService {
       outcome: 'COMPLETED',
       closedBy: 'DRIVER',
       payoutStatus: crosscheck.payoutStatus,
-      skipPayout: isVcLeg,
-      skipOrderCompletion: isVcLeg,
     });
     if (!closedTrip) throw new ConflictError('Trip is no longer available to close');
 
-    if (isVcLeg && trip.parentTripId) {
-      if (trip.legIndex === 1) {
-        await this.notifyAdminVehicleChangeLeg1Closed(closedTrip, trip.parentTripId);
-        // Mirror Leg 1 hold onto parent so exchange status reflects both children.
-        await this.repository.syncParentHoldFromLegs(trip.parentTripId, driverId);
-      } else if (trip.legIndex === 2) {
-        await this.repository.settleVehicleChangeParent({
-          parentTripId: trip.parentTripId,
-          driverId,
-          completedAt,
-          payoutHoldStatus: crosscheck.payoutHoldStatus,
-        });
-        await this.repository.syncParentHoldFromLegs(trip.parentTripId, driverId);
-      }
-      const parent = await this.repository.findParentWithLegs(trip.parentTripId, driverId);
-      if (parent) {
-        const presented = this.mapper.toDriverTrip(parent, completedAt);
-        return {
-          ...presented,
-          explanationRequired: crosscheck.flagged && !crosscheck.driverExplanation,
-        };
-      }
-    }
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'TRIP_CLOSED',
+      actorType: 'DRIVER',
+      toDriverId: driverId,
+      summary: `Driver closed trip ${closedTrip.code} (${crosscheck.odometerDistanceKm} km)`,
+      metadata: {
+        odometerDistanceKm: crosscheck.odometerDistanceKm,
+        gpsDistanceKm: crosscheck.gpsDistanceKm,
+        discrepancyPercent: crosscheck.discrepancyPercent,
+        payoutHoldStatus: crosscheck.payoutHoldStatus,
+      },
+    });
 
+    // notify accounts admins when a B2C trip completes
     if (closedTrip.entityType === 'B2C') {
       await this.notifyAccountsForB2cCompletion(closedTrip, crosscheck.odometerDistanceKm, crosscheck.payoutHoldStatus);
     }
@@ -204,46 +189,20 @@ export class DriverTripLifecycleService {
       throw new ConflictError('Trip is no longer in PENDING_REVIEW hold status');
     }
 
+    await this.activityLogger.recordSafe({
+      tripId: trip.id,
+      eventType: 'ODOMETER_EXPLANATION_SUBMITTED',
+      actorType: 'DRIVER',
+      toDriverId: driverId,
+      summary: `Driver submitted odometer discrepancy explanation`,
+      reason: explanation,
+    });
+
     return {
       tripId: trip.id,
       payoutHoldStatus: 'PENDING_REVIEW',
       driverExplanation: explanation,
     };
-  }
-
-  private isVehicleChangeParent(trip: {
-    category: string;
-    parentTripId: string | null;
-    legs?: unknown[];
-  }): boolean {
-    return trip.category === 'VEHICLE_CHANGE' && !trip.parentTripId && (trip.legs?.length ?? 0) > 0;
-  }
-
-  private async notifyAdminVehicleChangeLeg1Closed(
-    leg: { id: string; code: string },
-    parentTripId: string,
-  ): Promise<void> {
-    try {
-      const accountAdminUserIds = await this.repository.findAccountsAdminUserIds();
-      await Promise.allSettled(
-        accountAdminUserIds.map((userId) =>
-          this.notificationService.sendToAdmin({
-            userId,
-            title: 'Vehicle Change — Leg 1 handed over',
-            body: `Vehicle 1 leg ${leg.code} closed. Driver can start Vehicle 2.`,
-            type: 'VEHICLE_CHANGE_LEG1_CLOSED',
-            data: {
-              tripId: leg.id,
-              parentTripId,
-              tripCode: leg.code,
-              legIndex: '1',
-            },
-          }),
-        ),
-      );
-    } catch (err) {
-      logger.error({ err, tripId: leg.id }, 'Failed to notify admins for Vehicle Change Leg 1 close');
-    }
   }
 
   private async fetchAlternativeRouteDistances(trip: {

@@ -274,7 +274,6 @@ export function useBookDriverForm() {
       const { distanceKm, etaMinutes } = calculateDistanceAndEta(pickupCoords, destinationCoords);
 
       const draftPayload: SaveDraftPayload = {
-        tripType: 'POINT_TO_POINT',
         pickupAddress: pickupLocation.trim(),
         pickupLatitude: pickupCoords?.lat ?? 12.9716,
         pickupLongitude: pickupCoords?.lng ?? 77.5946,
@@ -325,7 +324,6 @@ export function useBookDriverForm() {
       const { distanceKm, etaMinutes } = calculateDistanceAndEta(pickupCoords, destinationCoords);
 
       const payload: CreateTripRequestPayload = {
-        tripType: 'POINT_TO_POINT',
         pickupAddress: pickupLocation.trim(),
         pickupLatitude: pickupCoords?.lat ?? 12.9716,
         pickupLongitude: pickupCoords?.lng ?? 77.5946,

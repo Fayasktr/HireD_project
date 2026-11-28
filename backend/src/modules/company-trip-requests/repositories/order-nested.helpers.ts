@@ -3,6 +3,7 @@ import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '@shared/er
 import {
   CompanyTripRequestEntity,
   CreateOrderRepoInput,
+  CustomChecklistItem,
   OrderDriverInfo,
   OrderSource,
   OrderStatus,
@@ -20,6 +21,7 @@ export function num(value: unknown): number | null {
 export const tripAssignmentInclude = {
   company: { select: { companyName: true } },
   route: true,
+  fare: { select: { amount: true, estimatedAmount: true } },
   vehicleRequirement: {
     include: {
       vehicle: {
@@ -28,6 +30,13 @@ export const tripAssignmentInclude = {
           registrationNumber: true,
           transmission: true,
           fuelType: true,
+        },
+      },
+      secondaryVehicle: {
+        select: {
+          id: true,
+          makeAndModel: true,
+          registrationNumber: true,
         },
       },
     },
@@ -93,7 +102,21 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     source: record.source as OrderSource,
     companyId: record.companyId,
     companyName: record.company?.companyName ?? null,
-    tripType: record.tripType,
+    category: record.category ?? 'DELIVERY',
+    secondaryVehicleId: vr?.secondaryVehicleId ?? null,
+    secondaryVehicle: vr?.secondaryVehicle
+      ? {
+          id: vr.secondaryVehicle.id,
+          makeAndModel: vr.secondaryVehicle.makeAndModel,
+          registrationNumber: vr.secondaryVehicle.registrationNumber,
+        }
+      : null,
+    workType: record.workType ?? null,
+    otpRequired: record.otpRequired ?? true,
+    yardRuleRequired: record.yardRuleRequired ?? true,
+    customChecklistConfig: Array.isArray(record.customChecklistConfig)
+      ? (record.customChecklistConfig as unknown as CustomChecklistItem[])
+      : null,
     pickupAddress: route?.pickupAddress ?? null,
     pickupLatitude: num(route?.pickupLatitude),
     pickupLongitude: num(route?.pickupLongitude),
@@ -114,6 +137,8 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     notes: record.notes,
     distanceKm: num(route?.distanceKm),
     etaMinutes: route?.etaMinutes ?? null,
+    tripAmount: num(record.fare?.amount),
+    estimatedAmount: num(record.fare?.estimatedAmount),
     assignment: trip
       ? {
           tripId: trip.id,
@@ -148,7 +173,17 @@ export function buildOrderCreateData(data: CreateOrderRepoInput): Prisma.OrderUn
     status: data.status as Prisma.OrderCreateInput['status'],
     source: data.source as Prisma.OrderCreateInput['source'],
     companyId: data.companyId,
-    tripType: data.tripType,
+    ...(data.category !== undefined && {
+      category: data.category as Prisma.OrderCreateInput['category'],
+    }),
+    ...(data.workType !== undefined && { workType: data.workType }),
+    ...(data.otpRequired !== undefined && { otpRequired: data.otpRequired }),
+    ...(data.yardRuleRequired !== undefined && { yardRuleRequired: data.yardRuleRequired }),
+    ...(data.customChecklistConfig !== undefined && {
+      customChecklistConfig: data.customChecklistConfig
+        ? (data.customChecklistConfig as unknown as Prisma.InputJsonValue)
+        : Prisma.DbNull,
+    }),
     notes: data.notes ?? null,
     ...(data.isCreditHeld !== undefined ? { isCreditHeld: data.isCreditHeld } : {}),
     ...(data.creditHeldReason !== undefined ? { creditHeldReason: data.creditHeldReason } : {}),
@@ -168,6 +203,7 @@ export function buildOrderCreateData(data: CreateOrderRepoInput): Prisma.OrderUn
     vehicleRequirement: {
       create: {
         vehicleId: data.vehicleId ?? null,
+        secondaryVehicleId: data.secondaryVehicleId ?? null,
         vehicleNeeded: data.vehicleNeeded ?? null,
         automatic: data.automatic ?? false,
         isElectric: data.isElectric ?? false,
@@ -179,6 +215,14 @@ export function buildOrderCreateData(data: CreateOrderRepoInput): Prisma.OrderUn
         contactPhone: data.contactPhone ?? null,
       },
     },
+    ...(data.estimatedAmount !== undefined &&
+      data.estimatedAmount !== null && {
+        fare: {
+          create: {
+            estimatedAmount: data.estimatedAmount,
+          },
+        },
+      }),
   };
 }
 
@@ -270,7 +314,17 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
   const coreData: Prisma.OrderUpdateInput = {
     ...(data.code !== undefined && { code: data.code }),
     ...(data.status !== undefined && { status: data.status }),
-    ...(data.tripType !== undefined && { tripType: data.tripType }),
+    ...(data.category !== undefined && {
+      category: data.category as Prisma.OrderUpdateInput['category'],
+    }),
+    ...(data.workType !== undefined && { workType: data.workType }),
+    ...(data.otpRequired !== undefined && { otpRequired: data.otpRequired }),
+    ...(data.yardRuleRequired !== undefined && { yardRuleRequired: data.yardRuleRequired }),
+    ...(data.customChecklistConfig !== undefined && {
+      customChecklistConfig: data.customChecklistConfig
+        ? (data.customChecklistConfig as unknown as Prisma.InputJsonValue)
+        : Prisma.DbNull,
+    }),
     ...(data.notes !== undefined && { notes: data.notes }),
     ...(data.isCreditHeld !== undefined && { isCreditHeld: data.isCreditHeld }),
     ...(data.creditHeldReason !== undefined && { creditHeldReason: data.creditHeldReason }),
@@ -316,17 +370,25 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
     };
   }
 
-  if (data.vehicleId !== undefined || data.vehicleNeeded !== undefined || data.automatic !== undefined || data.isElectric !== undefined) {
+  if (
+    data.vehicleId !== undefined ||
+    data.secondaryVehicleId !== undefined ||
+    data.vehicleNeeded !== undefined ||
+    data.automatic !== undefined ||
+    data.isElectric !== undefined
+  ) {
     coreData.vehicleRequirement = {
       upsert: {
         create: {
           vehicleId: data.vehicleId ?? null,
+          secondaryVehicleId: data.secondaryVehicleId ?? null,
           vehicleNeeded: data.vehicleNeeded ?? null,
           automatic: data.automatic ?? false,
           isElectric: data.isElectric ?? false,
         },
         update: {
           ...(data.vehicleId !== undefined && { vehicleId: data.vehicleId }),
+          ...(data.secondaryVehicleId !== undefined && { secondaryVehicleId: data.secondaryVehicleId }),
           ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
           ...(data.automatic !== undefined && { automatic: data.automatic }),
           ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
@@ -343,6 +405,15 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
           ...(data.contactName !== undefined && { contactName: data.contactName }),
           ...(data.contactPhone !== undefined && { contactPhone: data.contactPhone }),
         },
+      },
+    };
+  }
+
+  if (data.estimatedAmount !== undefined) {
+    coreData.fare = {
+      upsert: {
+        create: { estimatedAmount: data.estimatedAmount },
+        update: { estimatedAmount: data.estimatedAmount },
       },
     };
   }

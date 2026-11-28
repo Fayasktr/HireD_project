@@ -35,7 +35,6 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
   const getValidBookingPayload = () => {
     const schedule = getFutureSchedule();
     return {
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Plot 42, KINFRA Hi-Tech Park, Kalamassery, Kochi',
       pickupLatitude: 10.0543,
       pickupLongitude: 76.3541,
@@ -216,7 +215,6 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         companyId,
         status: 'RECEIVED' as any,
         source: 'DIRECT_COMPANY' as any,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Plot 42, KINFRA Hi-Tech Park, Kalamassery',
         pickupLatitude: 10.0543,
         pickupLongitude: 76.3541,
@@ -233,7 +231,6 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         companyId: foreignCompanyId,
         status: 'RECEIVED' as any,
         source: 'DIRECT_COMPANY' as any,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Secret Facility',
         dropAddress: 'Classified Dock',
       });
@@ -378,7 +375,6 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         companyId,
         status: 'RECEIVED' as any,
         source: 'DIRECT_COMPANY' as any,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Warehouse A',
         dropAddress: 'Warehouse B',
       });
@@ -390,7 +386,6 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         companyId,
         status: 'ACCEPTED' as any,
         source: 'DIRECT_COMPANY' as any,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Plot 42, KINFRA Hi-Tech Park, Kalamassery',
         dropAddress: 'Apex Distribution Center, Willingdon Island',
       });
@@ -410,7 +405,6 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         companyId: foreignCompanyId,
         status: 'ACCEPTED' as any,
         source: 'DIRECT_COMPANY' as any,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Secret Dock',
         dropAddress: 'Confidential Site',
       });
@@ -518,7 +512,6 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         companyId,
         status: 'ACCEPTED' as any,
         source: 'DIRECT_COMPANY' as any,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Depot X',
         dropAddress: 'Depot Y',
       });
@@ -555,7 +548,6 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         companyId,
         status: 'ACCEPTED' as any,
         source: 'B2B_PORTAL' as any,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Customer Site',
         dropAddress: 'Company Yard',
       });
@@ -587,7 +579,6 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         companyId,
         status: 'ACCEPTED' as any,
         source: 'B2B_PORTAL' as any,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Yard',
         dropAddress: 'Service Bay',
       });
@@ -632,7 +623,6 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         companyId,
         status: 'RECEIVED' as any,
         source: 'DIRECT_COMPANY' as any,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Depot Alpha',
         dropAddress: 'Depot Beta',
       });
@@ -644,7 +634,6 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         companyId,
         status: 'ACCEPTED' as any,
         source: 'DIRECT_COMPANY' as any,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Factory 1',
         dropAddress: 'Hub 2',
       });
@@ -662,7 +651,6 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         companyId,
         status: 'ACCEPTED' as any,
         source: 'DIRECT_COMPANY' as any,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Harbor 4',
         dropAddress: 'Silo 9',
       });
@@ -681,7 +669,6 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
         companyId: foreignCompanyId,
         status: 'RECEIVED' as any,
         source: 'DIRECT_COMPANY' as any,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Competitor Warehouse',
         dropAddress: 'Private Dock',
       });

@@ -13,6 +13,8 @@ export interface DriverAvailabilityResponse {
   tomorrow: {
     forDate: AvailabilityDate;
     status: TomorrowCalendarStatus;
+    shouldPrompt: boolean;
+    promptSentAt: string | null;
   };
   tripAssignedDates: AvailabilityDate[];
 }

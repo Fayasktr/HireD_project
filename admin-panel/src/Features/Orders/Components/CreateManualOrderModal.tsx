@@ -55,6 +55,7 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
   const [pickupAddress, setPickupAddress] = useState<string>('')
   const [dropAddress, setDropAddress] = useState<string>('')
   const [vehicleNeeded, setVehicleNeeded] = useState<string>('Car')
+  const [category, setCategory] = useState<'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS'>('DELIVERY')
   const [gearType, setGearType] = useState<'AUTOMATIC' | 'MANUAL'>('AUTOMATIC')
   const [isElectric, setIsElectric] = useState<boolean>(false)
   const [vehicleNumber, setVehicleNumber] = useState<string>('')
@@ -208,6 +209,7 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
         contactPhone: contactPhone.trim()
           ? (contactPhone.trim().startsWith('+') ? contactPhone.trim() : `${countryCode}${contactPhone.trim()}`)
           : undefined,
+        category,
         notes: notes.trim() || undefined,
       }
 
@@ -359,6 +361,21 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <Select
+              id="orderCategorySelect"
+              label="B2B Trip Category"
+              value={category}
+              onChange={(val) => setCategory(val as 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS')}
+              options={[
+                { value: 'DELIVERY', label: 'Delivery (Yard to Destination)' },
+                { value: 'RETURN', label: 'Return (Collection to Yard)' },
+                { value: 'VEHICLE_CHANGE', label: 'Vehicle Change (Exchange Handover)' },
+                { value: 'OTHER_WORKS', label: 'Other Works (Custom Maintenance/Service)' },
+              ]}
+            />
+          </div>
+
+          <div>
+            <Select
               id="vehicleSelect"
               label="Vehicle Type"
               required
@@ -373,6 +390,9 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
               leftIcon={<Car className="w-3.5 h-3.5 text-primary" />}
             />
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
           <div>
             <label htmlFor="vehicleNumberInput" className="block text-xs font-semibold text-text mb-1.5">

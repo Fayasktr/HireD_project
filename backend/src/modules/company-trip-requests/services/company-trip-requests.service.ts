@@ -1,15 +1,21 @@
 import {
   checkCreditAvailability,
   estimateClientCharge,
+  estimateClientChargesForDistances,
   notifyCreditHoldAdmins,
 } from '@shared/credit/revolving-credit.helper.js';
 import { prisma as defaultPrisma } from '@shared/database/prisma.js';
 import {
+  BadRequestError,
   ERROR_MESSAGES,
   NotFoundError,
   VehicleNotFoundError,
   VehicleUnavailableTodayError,
 } from '@shared/errors/app.error.js';
+import {
+  HaversineRouteDistanceProvider,
+  IRouteDistanceProvider,
+} from '@shared/routing/route-distance.provider.js';
 import { logger } from '@shared/utils/logger.util.js';
 import { generateSixDigitOtp, resolveExistingB2bOtp } from '@shared/utils/otp.util.js';
 import { formatLocalDate } from '@shared/utils/schedule-date.util.js';
@@ -19,6 +25,7 @@ import {
   PrismaCompanyTripRequestsRepository,
 } from '../repositories/company-trip-requests.repository.js';
 import {
+  B2BTripCategory,
   CancelOrderRepoInput,
   CompanyCreditEvaluation,
   CompanyCreditGuardPort,
@@ -39,8 +46,10 @@ import {
   buildCreateTripRequestInput,
   buildSubmitDraftUpdateInput,
   buildTripRequestUpdateInput,
+  normalizeCategoryFields,
+  resolveAuthoritativeTransit,
+  resolveUpdatedAuthoritativeTransit,
   resolveUpdatedSchedule,
-  resolveUpdatedTransitMetrics,
   validateDraftSubmissionPayload,
 } from './company-trip-requests.helper.js';
 import { IOrderCodeGenerator } from './order-code.service.js';
@@ -64,6 +73,9 @@ function createDefaultCreditGuard(): CompanyCreditGuardPort {
     async notifyCreditHold(companyId, orderCode, estimatedCharge, availableCredit) {
       await notifyCreditHoldAdmins(defaultPrisma, companyId, orderCode, estimatedCharge, availableCredit);
     },
+    async estimateChargesForDistances(companyId, distances) {
+      return estimateClientChargesForDistances(defaultPrisma, companyId, distances);
+    },
   };
 }
 
@@ -76,7 +88,8 @@ export class CompanyTripRequestsService {
     private readonly scheduleService: ITripRequestSchedule,
     private readonly orderCodeService: IOrderCodeGenerator,
     private readonly mutationPolicy: TripRequestMutationPolicy = tripRequestMutationPolicy,
-    creditGuard?: CompanyCreditGuardPort
+    creditGuard?: CompanyCreditGuardPort,
+    private readonly routeDistanceProvider: IRouteDistanceProvider = new HaversineRouteDistanceProvider()
   ) {
     this.creditGuard =
       creditGuard ??
@@ -100,14 +113,70 @@ export class CompanyTripRequestsService {
     return vehicle;
   }
 
+  // validate secondary vehicle ownership, distinctness, and schedule availability
+  private async validateSecondaryVehicle(
+    companyId: string,
+    primaryVehicleId: string | null | undefined,
+    secondaryVehicleId: string,
+    scheduledAt?: Date | null,
+    excludeId?: string
+  ) {
+    if (primaryVehicleId && secondaryVehicleId === primaryVehicleId) {
+      throw new BadRequestError('Secondary vehicle must differ from primary vehicle');
+    }
+    const secondaryVehicle = await this.getCompanyVehicle(
+      companyId,
+      secondaryVehicleId,
+      scheduledAt ?? undefined
+    );
+    if (scheduledAt) {
+      await this.scheduleService.ensureVehicleIsAvailable(
+        companyId,
+        secondaryVehicle.id,
+        scheduledAt,
+        excludeId
+      );
+    }
+    return secondaryVehicle;
+  }
+
   private async evaluateCreditHold(
     companyId: string,
     distanceKm: number | null | undefined,
-    target: { status?: OrderStatus; isCreditHeld?: boolean; creditHeldReason?: string | null },
-    wasCreditHeld = false
+    target: {
+      status?: OrderStatus;
+      isCreditHeld?: boolean;
+      creditHeldReason?: string | null;
+      estimatedAmount?: number | null;
+    },
+    wasCreditHeld = false,
+    clientEstimatedAmount?: number | null
   ): Promise<CompanyCreditEvaluation | null> {
     if (!this.creditGuard) return null;
     const credit = await this.creditGuard.checkOrderCreditHold(companyId, distanceKm);
+    if (credit.estimatedCharge > 0) {
+      if (
+        clientEstimatedAmount !== undefined &&
+        clientEstimatedAmount !== null &&
+        Math.abs(credit.estimatedCharge - clientEstimatedAmount) > 0.01
+      ) {
+        logger.warn(
+          {
+            companyId,
+            distanceKm,
+            clientEstimatedAmount,
+            serverEstimatedAmount: credit.estimatedCharge,
+          },
+          'Client estimatedAmount differs from server rate-card estimate'
+        );
+      }
+      target.estimatedAmount = credit.estimatedCharge;
+    } else if (clientEstimatedAmount !== undefined) {
+      target.estimatedAmount =
+        clientEstimatedAmount !== null
+          ? Math.round(clientEstimatedAmount)
+          : null;
+    }
     if (credit.exceedsCredit) {
       target.status = OrderStatus.HELD_FOR_CREDIT_APPROVAL;
       target.isCreditHeld = true;
@@ -154,13 +223,69 @@ export class CompanyTripRequestsService {
     if (vehicle) {
       await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt);
     }
+    if (dto.category === 'VEHICLE_CHANGE' && dto.secondaryVehicleId) {
+      await this.validateSecondaryVehicle(companyId, dto.vehicleId, dto.secondaryVehicleId, scheduledAt);
+    }
 
     const input = buildCreateTripRequestInput(companyId, dto, vehicle, scheduledAt);
-    const creditHoldMeta = await this.evaluateCreditHold(companyId, input.distanceKm, input);
+    const transit = await resolveAuthoritativeTransit(
+      this.routeDistanceProvider,
+      {
+        pickupLatitude: dto.pickupLatitude,
+        pickupLongitude: dto.pickupLongitude,
+        dropLatitude: dto.dropLatitude,
+        dropLongitude: dto.dropLongitude,
+      },
+      { companyId, clientDistanceKm: dto.distance }
+    );
+    input.distanceKm = transit.distanceKm;
+    input.etaMinutes = transit.etaMinutes;
+
+    const creditHoldMeta = await this.evaluateCreditHold(
+      companyId,
+      input.distanceKm,
+      input,
+      false,
+      dto.estimatedAmount
+    );
 
     const created = await this.orderCodeService.createWithUniqueCode(input);
     await this.dispatchCreditHoldNotification(companyId, created.code, creditHoldMeta);
     return created;
+  }
+
+  // fill missing estimated amounts from active price chart
+  private async enrichEstimatedAmounts(
+    companyId: string,
+    items: CompanyTripRequestEntity[]
+  ): Promise<CompanyTripRequestEntity[]> {
+    if (!this.creditGuard?.estimateChargesForDistances || items.length === 0) {
+      return items;
+    }
+
+    const missingIndices: number[] = [];
+    const missingDistances: number[] = [];
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      if (item.estimatedAmount === null && item.distanceKm !== null && item.distanceKm > 0) {
+        missingIndices.push(i);
+        missingDistances.push(item.distanceKm);
+      }
+    }
+
+    if (missingIndices.length === 0) {
+      return items;
+    }
+
+    const estimates = await this.creditGuard.estimateChargesForDistances(companyId, missingDistances);
+    const enriched = [...items];
+    for (let i = 0; i < missingIndices.length; i += 1) {
+      const amount = estimates[i];
+      if (amount !== null && amount !== undefined && amount > 0) {
+        enriched[missingIndices[i]] = enriched[missingIndices[i]].withEstimatedAmount(amount);
+      }
+    }
+    return enriched;
   }
 
   public async listTripRequests(
@@ -181,12 +306,13 @@ export class CompanyTripRequestsService {
       page,
       limit,
     });
+    const enrichedItems = await this.enrichEstimatedAmounts(companyId, items);
     const filteredTotal = query.status
-      ? (statusCounts[query.status as keyof CompanyTripRequestStatusCounts] ?? items.length)
+      ? (statusCounts[query.status as keyof CompanyTripRequestStatusCounts] ?? enrichedItems.length)
       : total;
 
     return {
-      items,
+      items: enrichedItems,
       total,
       page,
       limit,
@@ -198,11 +324,13 @@ export class CompanyTripRequestsService {
   public async getTripRequestById(companyId: string, id: string): Promise<CompanyTripRequestEntity> {
     const request = await this.repository.findByIdAndCompanyId(id, companyId);
     if (!request) throw new NotFoundError('TripRequest', id);
-    return request;
+    const [enriched] = await this.enrichEstimatedAmounts(companyId, [request]);
+    return enriched;
   }
 
   public async listActiveTrips(companyId: string): Promise<CompanyTripRequestEntity[]> {
-    return this.repository.findActiveByCompanyId(companyId);
+    const activeTrips = await this.repository.findActiveByCompanyId(companyId);
+    return this.enrichEstimatedAmounts(companyId, activeTrips);
   }
 
   public async createDraft(
@@ -210,6 +338,9 @@ export class CompanyTripRequestsService {
     dto: SaveCompanyTripRequestDraftDto
   ): Promise<CompanyTripRequestEntity> {
     const vehicle = dto.vehicleId ? await this.getCompanyVehicle(companyId, dto.vehicleId) : null;
+    if (dto.secondaryVehicleId) {
+      await this.getCompanyVehicle(companyId, dto.secondaryVehicleId);
+    }
     const scheduledAt = dto.date ? this.scheduleService.parse(dto.date, dto.time || '00:00') : null;
 
     return this.orderCodeService.createWithUniqueCode(
@@ -221,7 +352,8 @@ export class CompanyTripRequestsService {
     const draft = await this.repository.findByIdAndCompanyId(id, companyId);
     if (!draft) throw new NotFoundError('Draft', id);
     this.mutationPolicy.assertIsDraft(draft, 'Requested item is not a draft');
-    return draft;
+    const [enriched] = await this.enrichEstimatedAmounts(companyId, [draft]);
+    return enriched;
   }
 
   public async updateDraft(
@@ -234,6 +366,9 @@ export class CompanyTripRequestsService {
     this.mutationPolicy.assertIsDraft(existing, 'Only draft trip requests can be updated');
 
     const vehicle = dto.vehicleId ? await this.getCompanyVehicle(companyId, dto.vehicleId) : null;
+    if (dto.secondaryVehicleId) {
+      await this.getCompanyVehicle(companyId, dto.secondaryVehicleId);
+    }
     const scheduledAt = dto.date
       ? this.scheduleService.parse(dto.date, dto.time || '00:00')
       : existing.scheduledAt;
@@ -261,9 +396,37 @@ export class CompanyTripRequestsService {
     if (vehicle) {
       await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt, id);
     }
+    if (validData.category === 'VEHICLE_CHANGE' && validData.secondaryVehicleId) {
+      await this.validateSecondaryVehicle(
+        companyId,
+        validData.vehicleId,
+        validData.secondaryVehicleId,
+        scheduledAt,
+        id
+      );
+    }
 
     const updateInput = buildSubmitDraftUpdateInput(validData, vehicle, scheduledAt);
-    const creditHoldMeta = await this.evaluateCreditHold(companyId, updateInput.distanceKm, updateInput);
+    const transit = await resolveAuthoritativeTransit(
+      this.routeDistanceProvider,
+      {
+        pickupLatitude: validData.pickupLatitude,
+        pickupLongitude: validData.pickupLongitude,
+        dropLatitude: validData.dropLatitude,
+        dropLongitude: validData.dropLongitude,
+      },
+      { companyId, clientDistanceKm: validData.distance }
+    );
+    updateInput.distanceKm = transit.distanceKm;
+    updateInput.etaMinutes = transit.etaMinutes;
+
+    const creditHoldMeta = await this.evaluateCreditHold(
+      companyId,
+      updateInput.distanceKm,
+      updateInput,
+      false,
+      validData.estimatedAmount
+    );
 
     const submitted = await this.repository.update(id, updateInput);
     await this.dispatchCreditHoldNotification(companyId, submitted.code, creditHoldMeta);
@@ -392,9 +555,67 @@ export class CompanyTripRequestsService {
       }
     }
 
-    const transit = resolveUpdatedTransitMetrics(existing, dto);
+    const effectiveCategory = (dto.category ?? existing.category ?? 'DELIVERY') as B2BTripCategory;
+    const switchedCategory =
+      dto.category !== undefined && dto.category !== null && dto.category !== existing.category;
+    const effectiveSecondaryVehicleId =
+      effectiveCategory === 'VEHICLE_CHANGE'
+        ? (dto.secondaryVehicleId !== undefined ? dto.secondaryVehicleId : existing.secondaryVehicleId)
+        : null;
+    const effectiveWorkType =
+      effectiveCategory === 'OTHER_WORKS'
+        ? (dto.workType !== undefined ? dto.workType : existing.workType)
+        : null;
+    const effectiveOtpRequired =
+      effectiveCategory === 'OTHER_WORKS'
+        ? (dto.otpRequired !== undefined && dto.otpRequired !== null ? dto.otpRequired : existing.otpRequired)
+        : true;
+    const effectiveYardRuleRequired =
+      dto.yardRuleRequired !== undefined && dto.yardRuleRequired !== null
+        ? dto.yardRuleRequired
+        : switchedCategory
+          ? effectiveCategory !== 'OTHER_WORKS'
+          : existing.yardRuleRequired;
+    const effectiveChecklist =
+      effectiveCategory === 'OTHER_WORKS'
+        ? (dto.customChecklistConfig !== undefined ? dto.customChecklistConfig : existing.customChecklistConfig)
+        : null;
+
+    if (effectiveCategory === 'VEHICLE_CHANGE') {
+      if (!effectiveSecondaryVehicleId) {
+        throw new BadRequestError('Secondary vehicle is required for vehicle change requests');
+      }
+      await this.validateSecondaryVehicle(
+        companyId,
+        targetVehicleId,
+        effectiveSecondaryVehicleId,
+        scheduledAt,
+        id
+      );
+    }
+    if (effectiveCategory === 'OTHER_WORKS' && (!effectiveWorkType || effectiveWorkType.trim().length === 0)) {
+      throw new BadRequestError('Work type is required for other works requests');
+    }
+    if (effectiveCategory !== 'OTHER_WORKS') {
+      if (dto.otpRequired === false) {
+        throw new BadRequestError('Closure OTP is required for this trip category');
+      }
+      if (dto.customChecklistConfig && dto.customChecklistConfig.length > 0) {
+        throw new BadRequestError('Custom checklist is only supported for other works requests');
+      }
+    }
+
+    const transit = await resolveUpdatedAuthoritativeTransit(this.routeDistanceProvider, existing, dto);
     const updateInput = {
       ...buildTripRequestUpdateInput(dto, vehicle, scheduledAt, existing.scheduledAt),
+      ...normalizeCategoryFields({
+        category: effectiveCategory,
+        secondaryVehicleId: effectiveSecondaryVehicleId,
+        workType: effectiveWorkType,
+        otpRequired: effectiveOtpRequired,
+        yardRuleRequired: effectiveYardRuleRequired,
+        customChecklistConfig: effectiveChecklist,
+      }),
       distanceKm: transit.distanceKm,
       etaMinutes: transit.etaMinutes,
     };
@@ -407,7 +628,8 @@ export class CompanyTripRequestsService {
           companyId,
           transit.distanceKm,
           updateInput,
-          existing.status === OrderStatus.HELD_FOR_CREDIT_APPROVAL
+          existing.status === OrderStatus.HELD_FOR_CREDIT_APPROVAL,
+          dto.estimatedAmount
         )
       : null;
 

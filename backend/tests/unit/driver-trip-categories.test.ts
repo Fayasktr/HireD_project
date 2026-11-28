@@ -396,6 +396,7 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
       entityType: 'B2C',
       b2cType: 'ROUND_TRIP',
       b2cLinkOtp: '998877',
+      closeSelfiePath: `trip-end-selfies/${DRIVER_ID}/${TRIP_ID}/00000000-0000-4000-8000-000000000001`,
       startOdometerReading: '10000',
       startedAt: new Date('2026-10-15T23:00:00.000Z'),
     };

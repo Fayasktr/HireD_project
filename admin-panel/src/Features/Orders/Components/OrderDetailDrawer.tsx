@@ -289,7 +289,14 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                     <div>
                       <span className="text-[11px] font-semibold text-emerald-800 uppercase">Confirmed Price</span>
                       <p className="text-lg font-bold text-emerald-950 mt-0.5">
-                        <MaskedAmount amount={activeOrder.fare} showLockIcon />
+                        <MaskedAmount
+                          amount={
+                            activeOrder.fare != null && !isNaN(Number(activeOrder.fare))
+                              ? Math.round(Number(activeOrder.fare))
+                              : activeOrder.fare
+                          }
+                          showLockIcon
+                        />
                       </p>
                     </div>
                     {activeOrder.deliveryOtp && (
@@ -325,13 +332,15 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                     <span>Rate has not been confirmed yet.</span>
                   </div>
-                  <Button
-                    size="sm"
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                    onClick={() => onAcceptOrder(activeOrder)}
-                  >
-                    Approve Request
-                  </Button>
+                  {(isReceived || isCreditHeld) && (
+                    <Button
+                      size="sm"
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                      onClick={() => onAcceptOrder(activeOrder)}
+                    >
+                      {isCreditHeld ? 'Approve (Credit Override)' : 'Approve Request'}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

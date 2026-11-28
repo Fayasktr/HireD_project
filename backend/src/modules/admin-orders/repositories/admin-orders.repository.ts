@@ -32,6 +32,7 @@ import {
   OrderAnalyticsCounts,
   OrderAnalyticsRange,
   OrderAttemptTreeDbRecord,
+  OrderEstimateContextRecord,
   OrderPayrollFreezeDbRecord,
   OrderRecoveryTreeDbRecord,
   OrderSplitPayoutDbRecord,
@@ -75,6 +76,7 @@ import {
   createDirectTrip,
   findDriverForDispatch,
   findTripById,
+  listCandidateDrivers,
   reassignTripDriver,
 } from './admin-orders-dispatch.repository.js';
 import {
@@ -162,6 +164,13 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
 
   public findDriverForDispatch(driverId: string): Promise<DispatchCandidateDriverDto | null> {
     return findDriverForDispatch(this.prisma, driverId);
+  }
+
+  public listCandidateDrivers(filter?: {
+    regionId?: string;
+    regionIds?: string[];
+  }): Promise<DispatchCandidateDriverDto[]> {
+    return listCandidateDrivers(this.prisma, filter);
   }
 
   public atomicDispatchOrder(
@@ -291,6 +300,113 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     input: SplitPayoutRepoInput,
   ): Promise<SplitPayoutResponseDto> {
     return allocateSplitPayout(this.prisma, orderId, input);
+  }
+
+  public async estimateOrderClientCharge(
+    companyId: string | null,
+    distanceKm: number | null,
+  ): Promise<number> {
+    return estimateClientCharge(this.prisma, companyId ?? '', distanceKm);
+  }
+
+  public async getOrderFareEstimateContext(
+    orderId: string,
+    driverId?: string,
+  ): Promise<OrderEstimateContextRecord | null> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        companyId: true,
+        route: { select: { distanceKm: true, scheduledAt: true } },
+        fare: { select: { amount: true, estimatedAmount: true } },
+      },
+    });
+    if (!order) return null;
+
+    let clientChart = order.companyId
+      ? await this.prisma.clientPriceChart.findFirst({
+          where: { companyId: order.companyId, isActive: true },
+          orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+          include: { bands: { orderBy: { minDistanceKm: 'asc' } } },
+        })
+      : null;
+
+    if (!clientChart) {
+      clientChart = await this.prisma.clientPriceChart.findFirst({
+        where: { companyId: null, isDefault: true, isActive: true },
+        orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+        include: { bands: { orderBy: { minDistanceKm: 'asc' } } },
+      });
+    }
+
+    let driverRecord: OrderEstimateContextRecord['driver'] = null;
+    let driverChartRecord: OrderEstimateContextRecord['driverChart'] = null;
+    if (driverId) {
+      const [driver, driverChart] = await Promise.all([
+        this.prisma.driver.findUnique({
+          where: { id: driverId },
+          select: {
+            id: true,
+            driverType: true,
+            salaryPayoutPercent: true,
+            user: { select: { fullName: true } },
+          },
+        }),
+        this.prisma.driverPayoutChart.findFirst({
+          where: { isActive: true },
+          orderBy: [{ effectiveFrom: 'desc' }, { updatedAt: 'desc' }],
+          include: { bands: { orderBy: { minDistanceKm: 'asc' } } },
+        }),
+      ]);
+
+      if (driver) {
+        driverRecord = {
+          id: driver.id,
+          fullName: driver.user?.fullName ?? '',
+          driverType: driver.driverType,
+          salaryPayoutPercent: driver.salaryPayoutPercent != null ? Number(driver.salaryPayoutPercent) : null,
+        };
+      }
+      if (driverChart && driverChart.bands.length > 0) {
+        driverChartRecord = {
+          id: driverChart.id,
+          name: driverChart.name,
+          bands: driverChart.bands.map((b) => ({
+            minDistanceKm: Number(b.minDistanceKm),
+            maxDistanceKm: b.maxDistanceKm != null ? Number(b.maxDistanceKm) : null,
+            standardRate: Number(b.standardRate),
+            afterEightRate: Number(b.afterEightRate),
+          })),
+        };
+      }
+    }
+
+    return {
+      orderId: order.id,
+      companyId: order.companyId ?? null,
+      distanceKm: order.route?.distanceKm != null ? Number(order.route.distanceKm) : null,
+      scheduledAt: order.route?.scheduledAt ?? null,
+      storedAmount: order.fare?.amount != null ? Number(order.fare.amount) : null,
+      storedEstimatedAmount: order.fare?.estimatedAmount != null ? Number(order.fare.estimatedAmount) : null,
+      clientChart:
+        clientChart && clientChart.bands.length > 0
+          ? {
+              id: clientChart.id,
+              name: clientChart.name,
+              companyId: clientChart.companyId,
+              pricingMode: clientChart.pricingMode,
+              bands: clientChart.bands.map((b) => ({
+                minDistanceKm: Number(b.minDistanceKm),
+                maxDistanceKm: b.maxDistanceKm != null ? Number(b.maxDistanceKm) : null,
+                baseFare: Number(b.baseFare),
+                ratePerKm: Number(b.ratePerKm),
+              })),
+            }
+          : null,
+      driver: driverRecord,
+      driverChart: driverChartRecord,
+    };
   }
 
   public async checkCompanyCredit(

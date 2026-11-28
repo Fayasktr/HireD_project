@@ -74,6 +74,15 @@ export class TripSelfieService {
     }
   }
 
+  // verify start selfie key ownership and S3 metadata
+  async verifyStartSelfieObject(objectKey: string, driverId: string, tripId: string): Promise<void> {
+    const uploadId = objectKey.split('/').at(-1) ?? '';
+    if (objectKey !== `trip-start-selfies/${driverId}/${tripId}/${uploadId}` || !UUID_V4_REGEX.test(uploadId)) {
+      throw new BadRequestError('Start selfie object key does not belong to this driver and trip');
+    }
+    await this.verifySelfieObject(objectKey);
+  }
+
   // verify evidence key ownership and S3 metadata
   async verifyEvidenceObject(objectKey: string, driverId: string, tripId: string): Promise<void> {
     const uploadId = objectKey.split('/').at(-1) ?? '';

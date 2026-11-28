@@ -1,5 +1,18 @@
 import type { B2BOtpChannel } from '@shared/utils/otp.util.js';
 
+export type B2BTripCategory = 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+
+export interface CustomChecklistItem {
+  label: string;
+  required: boolean;
+}
+
+export interface SecondaryVehicleSummary {
+  id: string;
+  makeAndModel: string;
+  registrationNumber: string;
+}
+
 // trip type enum
 export enum TripType {
   POINT_TO_POINT = 'POINT_TO_POINT',
@@ -44,7 +57,6 @@ export interface CompanyTripRequestProps {
   source: OrderSource;
   companyId: string | null;
   companyName: string | null;
-  tripType: string;
   pickupAddress: string | null;
   pickupLatitude: number | null;
   pickupLongitude: number | null;
@@ -52,15 +64,10 @@ export interface CompanyTripRequestProps {
   dropLatitude: number | null;
   dropLongitude: number | null;
   scheduledAt: Date | null;
-  category: 'DELIVERY' | 'VEHICLE_CHANGE' | 'RETURN' | 'OTHER_WORKS';
   vehicleId: string | null;
   vehicleMakeAndModel: string | null;
   vehicleRegistrationNumber: string | null;
   vehicleNeeded: string | null;
-  secondaryVehicleId: string | null;
-  secondaryVehicleMakeAndModel: string | null;
-  secondaryVehicleRegistrationNumber: string | null;
-  secondaryVehicleNeeded: string | null;
   transmission: string | null;
   fuelType: string | null;
   automatic: boolean;
@@ -78,8 +85,18 @@ export interface CompanyTripRequestProps {
   cancelledBy?: string | null;
   isCreditHeld?: boolean;
   creditHeldReason?: string | null;
+  category?: B2BTripCategory | string | null;
+  secondaryVehicleId?: string | null;
+  secondaryVehicle?: SecondaryVehicleSummary | null;
+  workType?: string | null;
+  otpRequired?: boolean;
+  yardRuleRequired?: boolean;
+  customChecklistConfig?: CustomChecklistItem[] | null;
+  tripAmount?: number | null;
+  estimatedAmount?: number | null;
   createdAt: Date;
   updatedAt: Date;
+
 }
 
 /** Read-only dispatch information available to the company that owns an order. */
@@ -100,6 +117,20 @@ export interface TripAssignment {
 // domain entity for company trip request
 export class CompanyTripRequestEntity {
   constructor(private readonly props: CompanyTripRequestProps) {}
+  public get category(): string { return this.props.category ?? 'DELIVERY'; }
+  public get secondaryVehicleId(): string | null { return this.props.secondaryVehicleId ?? null; }
+  public get secondaryVehicle(): SecondaryVehicleSummary | null { return this.props.secondaryVehicle ?? null; }
+  public get workType(): string | null { return this.props.workType ?? null; }
+  public get otpRequired(): boolean { return this.props.otpRequired ?? true; }
+  public get yardRuleRequired(): boolean { return this.props.yardRuleRequired ?? true; }
+  public get customChecklistConfig(): CustomChecklistItem[] | null { return this.props.customChecklistConfig ?? null; }
+  public get tripAmount(): number | null { return this.props.tripAmount ?? null; }
+  public get estimatedAmount(): number | null { return this.props.estimatedAmount ?? null; }
+
+  // return copy with updated estimated amount
+  public withEstimatedAmount(estimatedAmount: number | null): CompanyTripRequestEntity {
+    return new CompanyTripRequestEntity({ ...this.props, estimatedAmount });
+  }
 
   public get id(): string { return this.props.id; }
   public get code(): string { return this.props.code; }
@@ -107,7 +138,6 @@ export class CompanyTripRequestEntity {
   public get source(): OrderSource { return this.props.source; }
   public get companyId(): string | null { return this.props.companyId; }
   public get companyName(): string | null { return this.props.companyName; }
-  public get tripType(): string { return this.props.tripType; }
   public get pickupAddress(): string | null { return this.props.pickupAddress; }
   public get pickupLatitude(): number | null { return this.props.pickupLatitude; }
   public get pickupLongitude(): number | null { return this.props.pickupLongitude; }
@@ -115,17 +145,10 @@ export class CompanyTripRequestEntity {
   public get dropLatitude(): number | null { return this.props.dropLatitude; }
   public get dropLongitude(): number | null { return this.props.dropLongitude; }
   public get scheduledAt(): Date | null { return this.props.scheduledAt; }
-  public get category(): CompanyTripRequestProps['category'] { return this.props.category; }
   public get vehicleId(): string | null { return this.props.vehicleId; }
   public get vehicleMakeAndModel(): string | null { return this.props.vehicleMakeAndModel; }
   public get vehicleRegistrationNumber(): string | null { return this.props.vehicleRegistrationNumber; }
   public get vehicleNeeded(): string | null { return this.props.vehicleNeeded; }
-  public get secondaryVehicleId(): string | null { return this.props.secondaryVehicleId; }
-  public get secondaryVehicleMakeAndModel(): string | null { return this.props.secondaryVehicleMakeAndModel; }
-  public get secondaryVehicleRegistrationNumber(): string | null {
-    return this.props.secondaryVehicleRegistrationNumber;
-  }
-  public get secondaryVehicleNeeded(): string | null { return this.props.secondaryVehicleNeeded; }
   public get transmission(): string | null { return this.props.transmission; }
   public get fuelType(): string | null { return this.props.fuelType; }
   public get automatic(): boolean { return this.props.automatic; }
@@ -151,11 +174,19 @@ export class CompanyTripRequestEntity {
     return {
       id: this.props.id,
       code: this.props.code,
+      category: this.category,
+      secondaryVehicleId: this.secondaryVehicleId,
+      secondaryVehicle: this.secondaryVehicle,
+      workType: this.workType,
+      otpRequired: this.otpRequired,
+      yardRuleRequired: this.yardRuleRequired,
+      customChecklistConfig: this.customChecklistConfig,
+      tripAmount: this.props.tripAmount ?? null,
+      estimatedAmount: this.props.estimatedAmount ?? null,
       status: this.props.status,
       source: this.props.source,
       companyId: this.props.companyId,
       companyName: this.props.companyName,
-      tripType: this.props.tripType,
       pickupAddress: this.props.pickupAddress,
       pickupLatitude: this.props.pickupLatitude,
       pickupLongitude: this.props.pickupLongitude,
@@ -163,18 +194,9 @@ export class CompanyTripRequestEntity {
       dropLatitude: this.props.dropLatitude,
       dropLongitude: this.props.dropLongitude,
       scheduledAt: this.props.scheduledAt ? this.props.scheduledAt.toISOString() : null,
-      category: this.props.category,
       vehicleId: this.props.vehicleId,
       vehicleMakeAndModel: this.props.vehicleMakeAndModel,
       vehicleType: this.props.vehicleNeeded,
-      secondaryVehicleId: this.props.secondaryVehicleId,
-      secondaryVehicle: this.props.secondaryVehicleId
-        ? {
-            id: this.props.secondaryVehicleId,
-            model: this.props.secondaryVehicleMakeAndModel,
-            registrationNumber: this.props.secondaryVehicleRegistrationNumber,
-          }
-        : null,
       transmission: this.props.transmission,
       fuelType: this.props.fuelType,
       contactName: this.props.contactName,
@@ -201,7 +223,6 @@ export interface CreateCompanyTripRequestDto {
   eta?: number;
   /** Estimated travel distance in kilometres. */
   distance?: number;
-  tripType?: string;
   pickupAddress: string;
   pickupLatitude: number;
   pickupLongitude: number;
@@ -211,8 +232,6 @@ export interface CreateCompanyTripRequestDto {
   date: string;
   time: string;
   vehicleId?: string;
-  secondaryVehicleId?: string;
-  category?: 'DELIVERY' | 'VEHICLE_CHANGE';
   note?: string;
   notes?: string;
   vehicleType: string;
@@ -220,11 +239,17 @@ export interface CreateCompanyTripRequestDto {
   isElectric: boolean;
   contactName?: string;
   contactPhone?: string;
+  category?: B2BTripCategory;
+  secondaryVehicleId?: string | null;
+  workType?: string | null;
+  otpRequired?: boolean;
+  yardRuleRequired?: boolean;
+  customChecklistConfig?: CustomChecklistItem[] | null;
+  estimatedAmount?: number;
 }
 
 // dto for saving trip request draft
 export interface SaveCompanyTripRequestDraftDto {
-  tripType?: string;
   pickupAddress?: string;
   pickupLatitude?: number;
   pickupLongitude?: number;
@@ -234,8 +259,6 @@ export interface SaveCompanyTripRequestDraftDto {
   date?: string;
   time?: string;
   vehicleId?: string;
-  secondaryVehicleId?: string | null;
-  category?: 'DELIVERY' | 'VEHICLE_CHANGE' | null;
   note?: string;
   notes?: string;
   vehicleType?: string;
@@ -243,6 +266,13 @@ export interface SaveCompanyTripRequestDraftDto {
   isElectric?: boolean;
   contactName?: string;
   contactPhone?: string;
+  category?: B2BTripCategory | null;
+  secondaryVehicleId?: string | null;
+  workType?: string | null;
+  otpRequired?: boolean | null;
+  yardRuleRequired?: boolean | null;
+  customChecklistConfig?: CustomChecklistItem[] | null;
+  estimatedAmount?: number | null;
 }
 
 // repo input to create order
@@ -251,8 +281,12 @@ export interface CreateOrderRepoInput {
   companyId: string;
   status: OrderStatus;
   source: OrderSource;
-  tripType: string;
-  category?: 'DELIVERY' | 'VEHICLE_CHANGE' | 'RETURN' | 'OTHER_WORKS';
+  category?: B2BTripCategory | string;
+  secondaryVehicleId?: string | null;
+  workType?: string | null;
+  otpRequired?: boolean;
+  yardRuleRequired?: boolean;
+  customChecklistConfig?: CustomChecklistItem[] | null;
   pickupAddress?: string | null;
   pickupLatitude?: number | null;
   pickupLongitude?: number | null;
@@ -262,8 +296,6 @@ export interface CreateOrderRepoInput {
   scheduledAt?: Date | null;
   vehicleId?: string | null;
   vehicleNeeded?: string | null;
-  secondaryVehicleId?: string | null;
-  secondaryVehicleNeeded?: string | null;
   automatic?: boolean;
   isElectric?: boolean;
   contactName?: string | null;
@@ -271,6 +303,7 @@ export interface CreateOrderRepoInput {
   notes?: string | null;
   distanceKm?: number | null;
   etaMinutes?: number | null;
+  estimatedAmount?: number | null;
   isCreditHeld?: boolean;
   creditHeldReason?: string | null;
 }
@@ -288,7 +321,6 @@ export interface ListCompanyTripRequestsQuery {
 
 // dto for updating submitted trip request
 export interface UpdateCompanyTripRequestDto {
-  tripType?: string;
   pickupAddress?: string;
   pickupLatitude?: number;
   pickupLongitude?: number;
@@ -298,8 +330,6 @@ export interface UpdateCompanyTripRequestDto {
   date?: string;
   time?: string;
   vehicleId?: string;
-  secondaryVehicleId?: string;
-  category?: 'DELIVERY' | 'VEHICLE_CHANGE';
   note?: string;
   notes?: string;
   vehicleType?: string;
@@ -307,6 +337,13 @@ export interface UpdateCompanyTripRequestDto {
   isElectric?: boolean;
   contactName?: string;
   contactPhone?: string;
+  category?: B2BTripCategory | null;
+  secondaryVehicleId?: string | null;
+  workType?: string | null;
+  otpRequired?: boolean | null;
+  yardRuleRequired?: boolean | null;
+  customChecklistConfig?: CustomChecklistItem[] | null;
+  estimatedAmount?: number | null;
 }
 
 export interface OrderTrackingStep {
@@ -385,6 +422,10 @@ export interface CompanyCreditGuardPort {
     estimatedCharge: number,
     availableCredit: number
   ): Promise<void>;
+  estimateChargesForDistances?(
+    companyId: string,
+    distances: Array<number | null | undefined>
+  ): Promise<Array<number | null>>;
 }
 
 export interface CancelOrderRepoInput {

@@ -51,6 +51,8 @@ export interface DriverCalendarData {
   tomorrow: {
     forDate: string;
     status: TomorrowCalendarStatus;
+    shouldPrompt: boolean;
+    promptSentAt: string | null;
   };
 }
 

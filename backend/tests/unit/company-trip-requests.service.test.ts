@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import { CompanyTripRequestsService } from '../../src/modules/company-trip-requests/services/company-trip-requests.service.js';
 import { OrderCodeService } from '../../src/modules/company-trip-requests/services/order-code.service.js';
 import { TripRequestScheduleService } from '../../src/modules/company-trip-requests/services/trip-request-schedule.service.js';
@@ -63,7 +64,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     { eta: undefined, distance: 20.1 },
     { eta: undefined, distance: undefined },
     { eta: 0, distance: 0 },
-  ])('persists supplied estimates with fallback for omitted values: %j', async (estimates) => {
+  ])('always overrides client estimates with server route distance and eta: %j', async (estimates) => {
     const payload = {
       ...getFutureSchedule(),
       ...estimates,
@@ -77,20 +78,19 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       automatic: true,
       isElectric: false,
     };
-    const fallback = estimateTransit(
+    const expected = estimateTransit(
       { latitude: payload.pickupLatitude, longitude: payload.pickupLongitude },
       { latitude: payload.dropLatitude, longitude: payload.dropLongitude }
     );
     const created = await service.createTripRequest(companyId, payload);
     const saved = await service.getTripRequestById(companyId, created.id);
-    expect(saved.etaMinutes).toBe(estimates.eta ?? fallback.etaMinutes);
-    expect(saved.distanceKm).toBe(estimates.distance ?? fallback.distanceKm);
+    expect(saved.etaMinutes).toBe(expected.etaMinutes);
+    expect(saved.distanceKm).toBe(expected.distanceKm);
   });
 
   it('creates a trip request with status RECEIVED and source B2B_PORTAL', async () => {
     const schedule = getFutureSchedule();
     const payload = {
-      tripType: 'point to point',
       pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
       pickupLatitude: 9.9312,
       pickupLongitude: 76.2673,
@@ -112,7 +112,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     expect(result.status).toBe(OrderStatus.RECEIVED);
     expect(result.source).toBe(OrderSource.B2B_PORTAL);
     expect(result.companyId).toBe(companyId);
-    expect(result.tripType).toBe('POINT_TO_POINT');
+    expect('tripType' in result.toJSON()).toBe(false);
     expect(result.pickupAddress).toBe('Infopark Phase 2, Kakkanad, Kochi');
     expect(result.pickupLatitude).toBe(9.9312);
     expect(result.pickupLongitude).toBe(76.2673);
@@ -136,7 +136,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       source: OrderSource.B2B_PORTAL,
       companyId,
       companyName: 'Acme Fleet Solutions',
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Pickup',
       pickupLatitude: 9.93,
       pickupLongitude: 76.26,
@@ -699,7 +698,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
       await expect(
         service.createTripRequest(companyId, {
-          tripType: 'point to point',
           pickupAddress: 'Bangalore Office',
           pickupLatitude: 12.9716,
           pickupLongitude: 77.5946,
@@ -720,7 +718,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       const tomorrow = getFutureSchedule(1);
 
       const created = await service.createTripRequest(companyId, {
-        tripType: 'point to point',
         pickupAddress: 'Bangalore Office',
         pickupLatitude: 12.9716,
         pickupLongitude: 77.5946,
@@ -747,7 +744,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
       await expect(
         service.createTripRequest(companyId, {
-          tripType: 'point to point',
           pickupAddress: 'Bangalore Office',
           pickupLatitude: 12.9716,
           pickupLongitude: 77.5946,
@@ -887,7 +883,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         companyId,
         status: OrderStatus.HELD_FOR_CREDIT_APPROVAL,
         source: OrderSource.B2B_PORTAL,
-        tripType: 'POINT_TO_POINT',
       });
       await expect(service.getOrderDeliveryOtp(companyId, held.id)).rejects.toThrow(
         'Delivery OTP is generated only after order acceptance'
@@ -898,7 +893,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         companyId,
         status: OrderStatus.ACCEPTED,
         source: OrderSource.B2B_PORTAL,
-        tripType: 'POINT_TO_POINT',
       });
       repository.orderMeta.set(returnOrder.id, {
         category: 'RETURN',
@@ -919,7 +913,6 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         companyId,
         status: OrderStatus.ACCEPTED,
         source: OrderSource.B2B_PORTAL,
-        tripType: 'POINT_TO_POINT',
       });
       repository.orderMeta.set(otherWorksOrder.id, {
         category: 'OTHER_WORKS',
@@ -937,6 +930,532 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         deliveryOtp: null,
         instructions: 'OTP closure is not required for this work order.',
       });
+    });
+
+    it('validates secondaryVehicle ownership and schedule conflicts for VEHICLE_CHANGE', async () => {
+      const schedule = getFutureSchedule(3);
+      const primaryId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      const secondaryId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+      const foreignVehicleId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+
+      mockVehicles.set(primaryId, {
+        id: primaryId,
+        companyId,
+        vehicleType: 'CAR',
+        transmission: 'manual',
+        fuelType: 'petrol',
+        isAvailable: true,
+      });
+      mockVehicles.set(secondaryId, {
+        id: secondaryId,
+        companyId,
+        vehicleType: 'CAR',
+        transmission: 'automatic',
+        fuelType: 'diesel',
+        isAvailable: true,
+      });
+      mockVehicles.set(foreignVehicleId, {
+        id: foreignVehicleId,
+        companyId: 'other-company',
+        vehicleType: 'CAR',
+        transmission: 'manual',
+        fuelType: 'petrol',
+        isAvailable: true,
+      });
+
+      const base = {
+        pickupAddress: 'Elamkulam, Kochi',
+        pickupLatitude: 9.9612,
+        pickupLongitude: 76.2973,
+        dropAddress: 'Pulleppady, Kochi',
+        dropLatitude: 9.9882,
+        dropLongitude: 76.2869,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleId: primaryId,
+        vehicleType: 'car',
+        automatic: false,
+        isElectric: false,
+      };
+
+      await expect(
+        service.createTripRequest(companyId, {
+          ...base,
+          category: 'VEHICLE_CHANGE',
+          secondaryVehicleId: foreignVehicleId,
+        })
+      ).rejects.toThrow(VehicleNotFoundError);
+
+      await expect(
+        service.createTripRequest(companyId, {
+          ...base,
+          category: 'VEHICLE_CHANGE',
+          secondaryVehicleId: primaryId,
+        })
+      ).rejects.toThrow(BadRequestError);
+
+      const created = await service.createTripRequest(companyId, {
+        ...base,
+        category: 'VEHICLE_CHANGE',
+        secondaryVehicleId: secondaryId,
+      });
+      expect(created.category).toBe('VEHICLE_CHANGE');
+      expect(created.secondaryVehicleId).toBe(secondaryId);
+      expect(created.otpRequired).toBe(true);
+      expect(created.yardRuleRequired).toBe(true);
+
+      const thirdVehicleId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+      mockVehicles.set(thirdVehicleId, {
+        id: thirdVehicleId,
+        companyId,
+        vehicleType: 'CAR',
+        transmission: 'manual',
+        fuelType: 'petrol',
+        isAvailable: true,
+      });
+      await expect(
+        service.createTripRequest(companyId, {
+          ...base,
+          vehicleId: thirdVehicleId,
+          category: 'VEHICLE_CHANGE',
+          secondaryVehicleId: secondaryId,
+        })
+      ).rejects.toThrow(VehicleAlreadyRequestedError);
+    });
+
+    it('defaults OTHER_WORKS yardRuleRequired=false, persists customChecklistConfig, and enforces category rules on draft submit & update', async () => {
+      const schedule = getFutureSchedule(4);
+      const primaryId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+      mockVehicles.set(primaryId, {
+        id: primaryId,
+        companyId,
+        vehicleType: 'CAR',
+        transmission: 'manual',
+        fuelType: 'petrol',
+        isAvailable: true,
+      });
+
+      const draft = await service.createDraft(companyId, {
+        category: 'OTHER_WORKS',
+        pickupAddress: 'Kochi Yard',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.29,
+        dropAddress: 'Service Center',
+        dropLatitude: 9.98,
+        dropLongitude: 76.28,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleId: primaryId,
+      });
+      expect(draft.category).toBe('OTHER_WORKS');
+      expect(draft.yardRuleRequired).toBe(false);
+
+      await expect(service.submitDraft(companyId, draft.id)).rejects.toThrow(BadRequestError);
+
+      const submitted = await service.submitDraft(companyId, draft.id, {
+        workType: 'Service',
+        otpRequired: false,
+        customChecklistConfig: [{ label: 'Collect job card', required: true }],
+      });
+      expect(submitted.status).toBe(OrderStatus.RECEIVED);
+      expect(submitted.workType).toBe('Service');
+      expect(submitted.otpRequired).toBe(false);
+      expect(submitted.yardRuleRequired).toBe(false);
+      expect(submitted.customChecklistConfig).toEqual([{ label: 'Collect job card', required: true }]);
+
+      await expect(
+        service.updateTripRequest(companyId, submitted.id, {
+          category: 'RETURN',
+          otpRequired: false,
+        })
+      ).rejects.toThrow(BadRequestError);
+
+      const switched = await service.updateTripRequest(companyId, submitted.id, {
+        category: 'RETURN',
+      });
+      expect(switched.category).toBe('RETURN');
+      expect(switched.otpRequired).toBe(true);
+      expect(switched.yardRuleRequired).toBe(true);
+      expect(switched.workType).toBeNull();
+      expect(switched.customChecklistConfig).toBeNull();
+
+      await repository.update(switched.id, { status: OrderStatus.ACCEPTED });
+      const returnOtp = await service.getOrderDeliveryOtp(companyId, switched.id);
+      expect(returnOtp.otpChannel).toBe('YARD_RECEIVER_OTP');
+      expect(returnOtp.otpRequired).toBe(true);
+    });
+
+    it('uses server-authoritative estimatedCharge on createTripRequest and falls back to client estimatedAmount when unavailable', async () => {
+      const schedule = getFutureSchedule(4);
+      const basePayload = {
+        pickupAddress: 'Elamkulam, Kochi',
+        pickupLatitude: 9.9612,
+        pickupLongitude: 76.2973,
+        dropAddress: 'Pulleppady, Kochi',
+        dropLatitude: 9.9882,
+        dropLongitude: 76.2869,
+        distance: 4.2,
+        eta: 15,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'car',
+        automatic: false,
+        isElectric: false,
+      };
+
+      const authoritativeGuard: CompanyCreditGuardPort = {
+        checkOrderCreditHold: vi.fn().mockResolvedValue({
+          exceedsCredit: false,
+          estimatedCharge: 720,
+          availableCredit: 5000,
+        }),
+        notifyCreditHold: vi.fn().mockResolvedValue(undefined),
+      };
+      const authoritativeService = new CompanyTripRequestsService(
+        repository,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(repository),
+        new OrderCodeService(repository),
+        undefined,
+        authoritativeGuard
+      );
+
+      const created = await authoritativeService.createTripRequest(companyId, {
+        ...basePayload,
+        estimatedAmount: 100,
+      });
+      expect(created.estimatedAmount).toBe(720);
+      expect(created.tripAmount).toBeNull();
+
+      const fallbackGuard: CompanyCreditGuardPort = {
+        checkOrderCreditHold: vi.fn().mockResolvedValue({
+          exceedsCredit: false,
+          estimatedCharge: 0,
+          availableCredit: 5000,
+        }),
+        notifyCreditHold: vi.fn().mockResolvedValue(undefined),
+      };
+      const fallbackService = new CompanyTripRequestsService(
+        repository,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(repository),
+        new OrderCodeService(repository),
+        undefined,
+        fallbackGuard
+      );
+
+      const fallbackCreated = await fallbackService.createTripRequest(companyId, {
+        ...basePayload,
+        estimatedAmount: 575,
+      });
+      expect(fallbackCreated.estimatedAmount).toBe(575);
+    });
+
+    it('persists, updates, clears, and overrides estimatedAmount across draft lifecycle', async () => {
+      const schedule = getFutureSchedule(4);
+      const draft = await service.createDraft(companyId, {
+        pickupAddress: 'Elamkulam',
+        pickupLatitude: 9.96,
+        pickupLongitude: 76.29,
+        dropAddress: 'Pulleppady',
+        dropLatitude: 9.98,
+        dropLongitude: 76.28,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'car',
+        automatic: false,
+        isElectric: false,
+        estimatedAmount: 450,
+      });
+      expect(draft.estimatedAmount).toBe(450);
+
+      const cleared = await service.updateDraft(companyId, draft.id, { estimatedAmount: null });
+      expect(cleared.estimatedAmount).toBeNull();
+
+      const updated = await service.updateDraft(companyId, draft.id, { estimatedAmount: 500 });
+      expect(updated.estimatedAmount).toBe(500);
+
+      const guard: CompanyCreditGuardPort = {
+        checkOrderCreditHold: vi.fn().mockResolvedValue({
+          exceedsCredit: false,
+          estimatedCharge: 680,
+          availableCredit: 5000,
+        }),
+        notifyCreditHold: vi.fn().mockResolvedValue(undefined),
+      };
+      const guardedService = new CompanyTripRequestsService(
+        repository,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(repository),
+        new OrderCodeService(repository),
+        undefined,
+        guard
+      );
+
+      const submitted = await guardedService.submitDraft(companyId, draft.id, { estimatedAmount: 520 });
+      expect(submitted.status).toBe(OrderStatus.RECEIVED);
+      expect(submitted.estimatedAmount).toBe(680);
+    });
+
+    it('computes missing estimatedAmount in a single batch call on list, detail, and active-trips without overwriting persisted values', async () => {
+      const legacyOrder = await repository.create({
+        code: 'ORD-LEGACY-001',
+        companyId,
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.B2B_PORTAL,
+        distanceKm: 12.5,
+      });
+      const persistedOrder = await repository.create({
+        code: 'ORD-PERSISTED-002',
+        companyId,
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.B2B_PORTAL,
+        distanceKm: 10,
+        estimatedAmount: 550,
+      });
+      const noDistanceOrder = await repository.create({
+        code: 'ORD-NODIST-003',
+        companyId,
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.B2B_PORTAL,
+        distanceKm: null,
+      });
+
+      const estimateChargesForDistances = vi.fn().mockResolvedValue([840]);
+      const guard: CompanyCreditGuardPort = {
+        checkOrderCreditHold: vi.fn().mockResolvedValue({
+          exceedsCredit: false,
+          estimatedCharge: 0,
+          availableCredit: 5000,
+        }),
+        notifyCreditHold: vi.fn().mockResolvedValue(undefined),
+        estimateChargesForDistances,
+      };
+      const guardedService = new CompanyTripRequestsService(
+        repository,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(repository),
+        new OrderCodeService(repository),
+        undefined,
+        guard
+      );
+
+      const listRes = await guardedService.listTripRequests(companyId, { page: 1, limit: 10, excludeDrafts: true });
+      expect(estimateChargesForDistances).toHaveBeenCalledTimes(1);
+      expect(estimateChargesForDistances).toHaveBeenCalledWith(companyId, [12.5]);
+
+      const byId = new Map(listRes.items.map((i) => [i.id, i]));
+      expect(byId.get(legacyOrder.id)?.estimatedAmount).toBe(840);
+      expect(byId.get(persistedOrder.id)?.estimatedAmount).toBe(550);
+      expect(byId.get(noDistanceOrder.id)?.estimatedAmount).toBeNull();
+
+      const detail = await guardedService.getTripRequestById(companyId, legacyOrder.id);
+      expect(detail.estimatedAmount).toBe(840);
+
+      estimateChargesForDistances.mockClear();
+      const persistedDetail = await guardedService.getTripRequestById(companyId, persistedOrder.id);
+      expect(persistedDetail.estimatedAmount).toBe(550);
+      expect(estimateChargesForDistances).not.toHaveBeenCalled();
+
+      repository.store.get(legacyOrder.id)!.assignment = {
+        tripId: 'trip-1',
+        tripCode: 'TRP-001',
+        status: 'ONGOING',
+        driver: { id: 'drv-1', fullName: 'Driver One', phone: '+919999999999', vehicleTypes: [], fuelTypes: [], gearTypes: [] },
+      };
+      const activeTrips = await guardedService.listActiveTrips(companyId);
+      expect(activeTrips).toHaveLength(1);
+      expect(activeTrips[0].estimatedAmount).toBe(840);
+    });
+
+    it('applies server-authoritative estimatedCharge or client fallback on updateTripRequest', async () => {
+      const schedule = getFutureSchedule(4);
+      const created = await service.createTripRequest(companyId, {
+        pickupAddress: 'Elamkulam, Kochi',
+        pickupLatitude: 9.9612,
+        pickupLongitude: 76.2973,
+        dropAddress: 'Pulleppady, Kochi',
+        dropLatitude: 9.9882,
+        dropLongitude: 76.2869,
+        distance: 5,
+        eta: 15,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'car',
+        automatic: false,
+        isElectric: false,
+      });
+
+      const fallbackGuard: CompanyCreditGuardPort = {
+        checkOrderCreditHold: vi.fn().mockResolvedValue({
+          exceedsCredit: false,
+          estimatedCharge: 0,
+          availableCredit: 5000,
+        }),
+        notifyCreditHold: vi.fn().mockResolvedValue(undefined),
+      };
+      const fallbackService = new CompanyTripRequestsService(
+        repository,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(repository),
+        new OrderCodeService(repository),
+        undefined,
+        fallbackGuard
+      );
+
+      const updatedFallback = await fallbackService.updateTripRequest(companyId, created.id, {
+        estimatedAmount: 615,
+      });
+      expect(updatedFallback.estimatedAmount).toBe(615);
+
+      const authoritativeGuard: CompanyCreditGuardPort = {
+        checkOrderCreditHold: vi.fn().mockResolvedValue({
+          exceedsCredit: false,
+          estimatedCharge: 790,
+          availableCredit: 5000,
+        }),
+        notifyCreditHold: vi.fn().mockResolvedValue(undefined),
+      };
+      const authoritativeService = new CompanyTripRequestsService(
+        repository,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(repository),
+        new OrderCodeService(repository),
+        undefined,
+        authoritativeGuard
+      );
+
+      const updatedAuthoritative = await authoritativeService.updateTripRequest(companyId, created.id, {
+        estimatedAmount: 100,
+      });
+      expect(updatedAuthoritative.estimatedAmount).toBe(790);
+    });
+  });
+
+  describe('FR-1007 Server-Side Route Distance Verification', () => {
+    it('overrides tampered client distance on createTripRequest and passes server distanceKm to credit guard', async () => {
+      const routeProvider: IRouteDistanceProvider = {
+        getAlternativeRoutes: vi.fn().mockResolvedValue([
+          { distanceKm: 28.4, durationMinutes: 52, description: 'NH 544' },
+          { distanceKm: 33.1, durationMinutes: 58, description: 'Bypass' },
+        ]),
+      };
+      const checkOrderCreditHold = vi.fn().mockResolvedValue({
+        exceedsCredit: true,
+        estimatedCharge: 920,
+        availableCredit: 500,
+      });
+      const creditGuard: CompanyCreditGuardPort = {
+        checkOrderCreditHold,
+        notifyCreditHold: vi.fn().mockResolvedValue(undefined),
+      };
+
+      const verifiedService = new CompanyTripRequestsService(
+        repository,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(repository),
+        new OrderCodeService(repository),
+        undefined,
+        creditGuard,
+        routeProvider
+      );
+
+      const schedule = getFutureSchedule(4);
+      const created = await verifiedService.createTripRequest(companyId, {
+        pickupAddress: 'Yard A',
+        pickupLatitude: 9.9312,
+        pickupLongitude: 76.2673,
+        dropAddress: 'Port B',
+        dropLatitude: 10.1518,
+        dropLongitude: 76.393,
+        distance: 1,
+        eta: 2,
+        estimatedAmount: 50,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'car',
+        automatic: true,
+        isElectric: false,
+      });
+
+      expect(routeProvider.getAlternativeRoutes).toHaveBeenCalledWith(
+        { latitude: 9.9312, longitude: 76.2673 },
+        { latitude: 10.1518, longitude: 76.393 }
+      );
+      expect(checkOrderCreditHold).toHaveBeenCalledWith(companyId, 28.4);
+      expect(created.distanceKm).toBe(28.4);
+      expect(created.etaMinutes).toBe(52);
+      expect(created.estimatedAmount).toBe(920);
+      expect(created.status).toBe(OrderStatus.HELD_FOR_CREDIT_APPROVAL);
+    });
+
+    it('uses server routeDistanceProvider on submitDraft and only re-queries on updateTripRequest when coords change', async () => {
+      const getAlternativeRoutes = vi
+        .fn()
+        .mockResolvedValueOnce([{ distanceKm: 19.6, durationMinutes: 38 }])
+        .mockResolvedValueOnce([{ distanceKm: 41.2, durationMinutes: 74 }]);
+      const routeProvider: IRouteDistanceProvider = { getAlternativeRoutes };
+
+      const checkOrderCreditHold = vi.fn().mockResolvedValue({
+        exceedsCredit: false,
+        estimatedCharge: 550,
+        availableCredit: 2000,
+      });
+      const creditGuard: CompanyCreditGuardPort = {
+        checkOrderCreditHold,
+        notifyCreditHold: vi.fn().mockResolvedValue(undefined),
+      };
+
+      const verifiedService = new CompanyTripRequestsService(
+        repository,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(repository),
+        new OrderCodeService(repository),
+        undefined,
+        creditGuard,
+        routeProvider
+      );
+
+      const schedule = getFutureSchedule(4);
+      const draft = await verifiedService.createDraft(companyId, {
+        pickupAddress: 'Yard A',
+        pickupLatitude: 9.9312,
+        pickupLongitude: 76.2673,
+      });
+      expect(getAlternativeRoutes).not.toHaveBeenCalled();
+
+      const submitted = await verifiedService.submitDraft(companyId, draft.id, {
+        dropAddress: 'Port B',
+        dropLatitude: 10.1518,
+        dropLongitude: 76.393,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'car',
+        automatic: false,
+        isElectric: false,
+      });
+
+      expect(getAlternativeRoutes).toHaveBeenCalledTimes(1);
+      expect(checkOrderCreditHold).toHaveBeenLastCalledWith(companyId, 19.6);
+      expect(submitted.distanceKm).toBe(19.6);
+      expect(submitted.etaMinutes).toBe(38);
+
+      // Non-coordinate update should not re-query route provider
+      await verifiedService.updateTripRequest(companyId, submitted.id, {
+        notes: 'Updated contact notes only',
+      });
+      expect(getAlternativeRoutes).toHaveBeenCalledTimes(1);
+      expect(checkOrderCreditHold).toHaveBeenLastCalledWith(companyId, 19.6);
+
+      // Coordinate update re-queries route provider and updates credit check distance
+      const updated = await verifiedService.updateTripRequest(companyId, submitted.id, {
+        dropLatitude: 10.35,
+        dropLongitude: 76.55,
+      });
+      expect(getAlternativeRoutes).toHaveBeenCalledTimes(2);
+      expect(checkOrderCreditHold).toHaveBeenLastCalledWith(companyId, 41.2);
+      expect(updated.distanceKm).toBe(41.2);
+      expect(updated.etaMinutes).toBe(74);
     });
   });
 });

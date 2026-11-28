@@ -8,6 +8,9 @@ import {
   CheckCircle2,
   Edit3,
   ShieldAlert,
+  Pencil,
+  Gauge,
+  History,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
@@ -15,12 +18,16 @@ import { formatPhoneNumber } from '@/Components/Ui'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useUpdateTripOutsourcedShare } from '../Hooks/UseTripQueries'
 import { toast } from '@/Store/UseToastStore'
+import { TripB2CDetailsCard } from './TripB2CDetailsCard'
+import { EditPreStartTripModal } from './EditPreStartTripModal'
 import { TripOdometerVerificationCard } from './TripOdometerVerificationCard'
+import { TripActivityTimeline } from '@/Features/TripLogs/Components/TripActivityTimeline'
 import type { Trip } from '../Types'
 
 interface TripDetailDrawerProps {
   trip: Trip | null
   isOpen: boolean
+  initialTab?: 'details' | 'logs'
   onClose: () => void
   onAssignDriver: (trip: Trip) => void
 }
@@ -28,16 +35,28 @@ interface TripDetailDrawerProps {
 export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
   trip,
   isOpen,
+  initialTab = 'details',
   onClose,
   onAssignDriver,
 }) => {
   const currentAdmin = useAuthStore((s) => s.admin)
   const updateOutsourcedMutation = useUpdateTripOutsourcedShare()
 
+  const [activeTab, setActiveTab] = useState<'details' | 'logs'>(initialTab)
+  const [prevDrawerKey, setPrevDrawerKey] = useState(`${isOpen}-${initialTab}-${trip?.id ?? ''}`)
   const [isEditingOutsourced, setIsEditingOutsourced] = useState(false)
+  const [isEditPreStartOpen, setIsEditPreStartOpen] = useState(false)
   const [editAmount, setEditAmount] = useState<number | ''>('')
   const [editReason, setEditReason] = useState('')
   const [editError, setEditError] = useState<string | null>(null)
+
+  const currentDrawerKey = `${isOpen}-${initialTab}-${trip?.id ?? ''}`
+  if (prevDrawerKey !== currentDrawerKey) {
+    setPrevDrawerKey(currentDrawerKey)
+    if (isOpen) {
+      setActiveTab(initialTab)
+    }
+  }
 
   if (!isOpen || !trip) return null
 
@@ -53,6 +72,12 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
     currentAdmin?.role === 'OPS_EXECUTIVE' ||
     currentAdmin?.role === 'LEAD_HEAD'
 
+  const canEditPreStart =
+    Boolean(currentAdmin?.isSuperAdmin) ||
+    currentAdmin?.role === 'SUPER_ADMIN' ||
+    currentAdmin?.role === 'ADMIN' ||
+    currentAdmin?.role === 'OPERATIONS_EXECUTIVE' ||
+    currentAdmin?.role === 'OPS_EXECUTIVE'
   const handleStartEditOutsourced = () => {
     setEditAmount(currentOutsourcedAmount)
     setEditReason('')
@@ -116,37 +141,125 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
         role="dialog"
       >
         {/* Header */}
-        <div className="p-4 sm:p-6 border-b border-border flex items-start justify-between bg-surface shrink-0">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
-                {trip.tripCode}
-              </span>
-              <span
-                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${
-                  statusStyles[trip.status] || 'bg-gray-100 text-gray-600 border-gray-200'
-                }`}
-              >
-                {trip.status}
-              </span>
+        <div className="p-4 sm:p-6 border-b border-border bg-surface shrink-0 space-y-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
+                  {trip.tripCode}
+                </span>
+              {trip.entityType === 'B2C' && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300 uppercase tracking-wider">
+                  B2C Retail
+                </span>
+              )}
+                <span
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${
+                    statusStyles[trip.status] || 'bg-gray-100 text-gray-600 border-gray-200'
+                  }`}
+                >
+                  {trip.status}
+                </span>
+              </div>
+              <h2 className="text-xl font-bold text-text mt-2">{trip.clientName}</h2>
+              <p className="text-xs text-text-muted mt-0.5 font-mono">
+                Contact: {trip.contactPersonName} • {formatPhoneNumber(trip.contactPersonPhone)}
+              </p>
             </div>
-            <h2 className="text-xl font-bold text-text mt-2">{trip.clientName}</h2>
-            <p className="text-xs text-text-muted mt-0.5 font-mono">
-              Contact: {trip.contactPersonName} • {formatPhoneNumber(trip.contactPersonPhone)}
-            </p>
+
+            <button
+              onClick={onClose}
+              className="p-2 text-text-muted hover:text-text hover:bg-page rounded-xl transition-colors cursor-pointer"
+              title="Close Drawer"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-2 text-text-muted hover:text-text hover:bg-page rounded-xl transition-colors cursor-pointer"
-            title="Close Drawer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1.5 bg-page p-1 rounded-xl border border-border w-fit">
+            <button
+              type="button"
+              onClick={() => setActiveTab('details')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                activeTab === 'details'
+                  ? 'bg-surface text-text shadow-2xs border border-border'
+                  : 'text-text-muted hover:text-text'
+              }`}
+            >
+              Overview
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('logs')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                activeTab === 'logs'
+                  ? 'bg-surface text-primary shadow-2xs border border-border'
+                  : 'text-text-muted hover:text-text'
+              }`}
+            >
+              <History className="w-3.5 h-3.5" />
+              Activity Log
+            </button>
+          </div>
         </div>
 
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {activeTab === 'logs' ? (
+            <TripActivityTimeline tripId={trip.id} />
+          ) : (
+            <>
+          {/* B2C Retail Trip Details & Actions (FR-805, FR-807, FR-1201) */}
+          {(trip.entityType === 'B2C' || trip.b2cType != null || trip.b2cDetail != null) && (
+            <TripB2CDetailsCard trip={trip} />
+          )}
+
+          {/* Back-Dated (Offline) Trip Audit & Maker-Checker Status (FR-1105, FR-1106) */}
+          {trip.isBackdated && (
+            <div className="p-4 bg-amber-50/60 border border-amber-200 rounded-2xl space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-amber-700" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-amber-900">
+                    Offline Physical Trip Sheet Audit (FR-1106)
+                  </h3>
+                </div>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider ${
+                  trip.reviewStatus === 'APPROVED'
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                    : trip.reviewStatus === 'REJECTED'
+                      ? 'bg-rose-100 text-rose-800 border-rose-300'
+                      : 'bg-amber-100 text-amber-800 border-amber-300'
+                }`}>
+                  {trip.reviewStatus || 'PENDING_REVIEW'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-xs bg-white p-3 rounded-xl border border-amber-100">
+                <div>
+                  <span className="text-[10px] font-semibold text-text-muted uppercase">Manual Odometer</span>
+                  <p className="font-mono font-bold text-text mt-0.5 flex items-center gap-1">
+                    <Gauge className="w-3.5 h-3.5 text-primary" />
+                    {trip.startOdometerReading ?? 0} km → {trip.endOdometerReading ?? 0} km
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[10px] font-semibold text-text-muted uppercase">Calculated Distance</span>
+                  <p className="font-mono font-bold text-primary mt-0.5">
+                    {(trip.endOdometerReading || 0) - (trip.startOdometerReading || 0)} km
+                  </p>
+                </div>
+              </div>
+
+              {trip.justification && (
+                <div className="text-xs text-amber-900 bg-amber-100/50 p-2.5 rounded-xl border border-amber-200/60">
+                  <span className="font-semibold block text-[10px] uppercase text-amber-800">Audit Justification</span>
+                  <p className="italic mt-0.5">{trip.justification}</p>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Route & Coordinate Details */}
           <div className="p-4 bg-surface border border-border rounded-2xl space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
@@ -421,6 +534,8 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
 
           {/* Odometer & Distance Verification (FR-601 – FR-610) */}
           <TripOdometerVerificationCard trip={trip} />
+            </>
+          )}
         </div>
 
         {/* Footer */}
@@ -429,16 +544,46 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
             Close
           </Button>
 
-          {!trip.driverId && trip.status === 'UNASSIGNED' && (
-            <Button
-              onClick={() => onAssignDriver(trip)}
-              className="bg-primary hover:bg-primary-dark text-white font-semibold px-4 cursor-pointer"
-            >
-              Assign Driver
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {(trip.status === 'ASSIGNED' || trip.status === 'UNASSIGNED') && canEditPreStart && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsEditPreStartOpen(true)}
+                className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Edit Pre-Start</span>
+              </Button>
+            )}
+
+            {trip.status === 'STARTED' && (
+              <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                In Transit — Pre-Start Edits Locked
+              </span>
+            )}
+
+            {!trip.driverId && trip.status === 'UNASSIGNED' && (
+              <Button
+                onClick={() => onAssignDriver(trip)}
+                className="bg-primary hover:bg-primary-dark text-white font-semibold px-4 cursor-pointer"
+              >
+                Assign Driver
+              </Button>
+            )}
+          </div>
         </div>
       </aside>
+
+      {/* Edit Pre-Start Trip Modal */}
+      {isEditPreStartOpen && (
+        <EditPreStartTripModal
+          trip={trip}
+          isOpen={isEditPreStartOpen}
+          onClose={() => setIsEditPreStartOpen(false)}
+        />
+      )}
     </>
   )
 }

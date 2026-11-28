@@ -128,6 +128,45 @@ describe('PhoneInput UI Component', () => {
     expect(screen.getByLabelText(/Phone Number/i)).toHaveAttribute('aria-invalid', 'true')
   })
 
+  it('correctly elevates z-index when country dropdown opens without trapping inside a lower z-index wrapper', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <div>
+        <PhoneInput
+          id="secondary-phone"
+          label="Secondary Phone"
+          value="9909909903"
+          onChange={() => {}}
+        />
+        <PhoneInput
+          id="emergency-phone"
+          label="Emergency Hotline"
+          value="28966"
+          onChange={() => {}}
+        />
+      </div>
+    )
+
+    const triggers = screen.getAllByTestId('dropdown-trigger')
+    expect(triggers).toHaveLength(2)
+
+    // Open first phone input's country dropdown
+    await user.click(triggers[0])
+
+    const listbox = screen.getByRole('listbox')
+    expect(listbox).toBeInTheDocument()
+
+    // The open dropdown container has z-[100] and listbox has z-[110]
+    const openDropdownContainer = triggers[0].closest('.relative')
+    expect(openDropdownContainer).toHaveClass('z-[100]')
+    expect(listbox).toHaveClass('z-[110]')
+
+    // Neither country code wrapper has trapped z-20 class
+    expect(triggers[0].parentElement?.parentElement).not.toHaveClass('z-20')
+    expect(triggers[1].parentElement?.parentElement).not.toHaveClass('z-20')
+  })
+
   describe('formatPhoneNumber utility', () => {
     it('returns empty string for null, undefined, or empty values', () => {
       expect(formatPhoneNumber(null)).toBe('')

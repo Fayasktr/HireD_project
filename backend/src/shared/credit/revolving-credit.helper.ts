@@ -4,6 +4,8 @@ import { calculateClientFare } from '@shared/pricing/client-fare-calculator.js';
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
+export const MAX_CREDIT_AMOUNT = 1_000_000_000;
+
 export interface CreditCheckResult {
   exceedsCredit: boolean;
   creditLimit: number;
@@ -12,16 +14,8 @@ export interface CreditCheckResult {
   availableCredit: number;
 }
 
-// estimate client billable amount using active price chart for company or global default
-export async function estimateClientCharge(
-  db: DbClient,
-  companyId: string,
-  distanceKm: number | null | undefined,
-): Promise<number> {
-  if (distanceKm == null || !Number.isFinite(distanceKm) || distanceKm <= 0) {
-    return 0;
-  }
-
+// load active price chart for company or default
+async function findActiveClientPriceChart(db: DbClient, companyId: string) {
   let chart = await db.clientPriceChart.findFirst({
     where: { companyId, isActive: true },
     orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
@@ -36,12 +30,59 @@ export async function estimateClientCharge(
     });
   }
 
-  if (!chart || chart.bands.length === 0) {
+  return chart && chart.bands.length > 0 ? chart : null;
+}
+
+// estimate client billable amount using active price chart for company or global default
+export async function estimateClientCharge(
+  db: DbClient,
+  companyId: string,
+  distanceKm: number | null | undefined,
+): Promise<number> {
+  if (distanceKm == null || !Number.isFinite(distanceKm) || distanceKm <= 0) {
+    return 0;
+  }
+
+  const chart = await findActiveClientPriceChart(db, companyId);
+  if (!chart) {
     return 0;
   }
 
   const calc = calculateClientFare(chart.bands, distanceKm, chart.pricingMode);
-  return calc ? calc.estimatedTotal : 0;
+  return calc
+    ? new Prisma.Decimal(calc.estimatedTotal)
+        .toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
+        .toNumber()
+    : 0;
+}
+
+// batch estimate client charges for multiple distances using one chart lookup
+export async function estimateClientChargesForDistances(
+  db: DbClient,
+  companyId: string,
+  distances: Array<number | null | undefined>,
+): Promise<Array<number | null>> {
+  const hasValidDistance = distances.some((d) => d != null && Number.isFinite(d) && d > 0);
+  if (!hasValidDistance) {
+    return distances.map(() => null);
+  }
+
+  const chart = await findActiveClientPriceChart(db, companyId);
+  if (!chart) {
+    return distances.map(() => null);
+  }
+
+  return distances.map((distanceKm) => {
+    if (distanceKm == null || !Number.isFinite(distanceKm) || distanceKm <= 0) {
+      return null;
+    }
+    const calc = calculateClientFare(chart.bands, distanceKm, chart.pricingMode);
+    if (!calc) return null;
+    const rounded = new Prisma.Decimal(calc.estimatedTotal)
+      .toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
+      .toNumber();
+    return rounded > 0 ? rounded : null;
+  });
 }
 
 // check whether adding estimatedCharge exceeds company's revolving credit limit
@@ -353,21 +394,36 @@ export async function notifyCreditHoldAdmins(
     select: { userId: true },
   });
 
-  if (staff.length === 0) return;
+  const companyNotification = {
+    userId: null,
+    companyId,
+    title: 'Revolving Credit Limit Reached',
+    body: `Order ${orderCode} (estimated ₹${estimatedCharge.toFixed(2)}) exceeded your available credit (₹${availableCredit.toFixed(2)} remaining) and is held for Admin approval.`,
+    type: 'CREDIT_LIMIT_EXCEEDED',
+    data: {
+      orderCode,
+      companyId,
+      estimatedCharge,
+      availableCredit,
+    },
+  };
 
   await db.notification.createMany({
-    data: staff.map((admin) => ({
-      userId: admin.userId,
-      companyId,
-      title: `Order ${orderCode} held for credit approval`,
-      body: `Order ${orderCode} (estimated ₹${estimatedCharge.toFixed(2)}) exceeds available credit (₹${availableCredit.toFixed(2)}).`,
-      type: 'ORDER_HELD_FOR_CREDIT',
-      data: {
-        orderCode,
+    data: [
+      companyNotification,
+      ...staff.map((admin) => ({
+        userId: admin.userId,
         companyId,
-        estimatedCharge,
-        availableCredit,
-      },
-    })),
+        title: `Order ${orderCode} held for credit approval`,
+        body: `Order ${orderCode} (estimated ₹${estimatedCharge.toFixed(2)}) exceeds available credit (₹${availableCredit.toFixed(2)}).`,
+        type: 'ORDER_HELD_FOR_CREDIT',
+        data: {
+          orderCode,
+          companyId,
+          estimatedCharge,
+          availableCredit,
+        },
+      })),
+    ],
   });
 }

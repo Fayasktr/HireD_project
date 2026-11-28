@@ -2,6 +2,13 @@ import { NextFunction, Request, Response } from 'express';
 import { AppError } from '../../../shared/errors/app.error.js';
 import { sendError, sendSuccess } from '../../../shared/utils/response.util.js';
 import { PriceChartsService } from '../services/price-charts.service.js';
+import { EstimateClientFareQuery } from '../types/price-charts.types.js';
+
+function parseOptionalQueryNumber(val: unknown): number | undefined {
+  if (val === undefined || val === null || val === '') return undefined;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : undefined;
+}
 
 export class PriceChartsController {
   constructor(private readonly service: PriceChartsService) {}
@@ -100,11 +107,17 @@ export class PriceChartsController {
       (req as any).company?.companyId ??
       (req as any).company?.sub ??
       (req as any).user?.companyId;
-    const distanceKm = Number(req.query.distanceKm);
+    const query: EstimateClientFareQuery = {
+      distanceKm: parseOptionalQueryNumber(req.query.distanceKm),
+      pickupLat: parseOptionalQueryNumber(req.query.pickupLat),
+      pickupLng: parseOptionalQueryNumber(req.query.pickupLng),
+      dropLat: parseOptionalQueryNumber(req.query.dropLat),
+      dropLng: parseOptionalQueryNumber(req.query.dropLng),
+    };
     return this.execute(
       res,
       next,
-      () => this.service.estimateCompanyTripFare(companyId, distanceKm),
+      () => this.service.estimateCompanyTripFare(companyId, query),
       'Trip fare estimated successfully.'
     );
   };

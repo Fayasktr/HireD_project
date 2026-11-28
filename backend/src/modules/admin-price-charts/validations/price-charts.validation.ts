@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
 
 export const companyIdParamSchema = z
   .object({
@@ -82,19 +83,62 @@ export const upsertDriverPayoutChartSchema = z
 
 export const updateCreditLimitSchema = z
   .object({
-    creditLimit: z.number().min(0, 'Credit limit cannot be negative'),
+    creditLimit: z
+      .number()
+      .finite('Credit limit must be a valid finite number')
+      .min(0, 'Credit limit cannot be negative')
+      .max(MAX_CREDIT_AMOUNT, 'Credit limit cannot exceed ₹1,00,00,00,000'),
   })
   .strict();
 
+const optionalQueryCoord = (min: number, max: number, label: string) =>
+  z.preprocess(
+    (val) => (typeof val === 'string' && val.trim() === '' ? Number.NaN : val),
+    z.coerce
+      .number()
+      .finite(`${label} must be a valid finite number`)
+      .min(min, `${label} must be between ${min} and ${max}`)
+      .max(max, `${label} must be between ${min} and ${max}`)
+      .optional(),
+  );
+
 export const estimateClientFareQuerySchema = z
   .object({
-    distanceKm: z.coerce
-      .number()
-      .finite('distanceKm must be a valid finite number')
-      .positive('distanceKm must be greater than zero')
-      .max(100000, 'distanceKm exceeds maximum supported distance'),
+    distanceKm: z.preprocess(
+      (val) => (typeof val === 'string' && val.trim() === '' ? Number.NaN : val),
+      z.coerce
+        .number()
+        .finite('distanceKm must be a valid finite number')
+        .positive('distanceKm must be greater than zero')
+        .max(100000, 'distanceKm exceeds maximum supported distance')
+        .optional(),
+    ),
+    pickupLat: optionalQueryCoord(-90, 90, 'pickupLat'),
+    pickupLng: optionalQueryCoord(-180, 180, 'pickupLng'),
+    dropLat: optionalQueryCoord(-90, 90, 'dropLat'),
+    dropLng: optionalQueryCoord(-180, 180, 'dropLng'),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    const coords = [data.pickupLat, data.pickupLng, data.dropLat, data.dropLng];
+    const presentCount = coords.filter((v) => v !== undefined).length;
+
+    if (presentCount > 0 && presentCount < 4) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'pickupLat, pickupLng, dropLat, and dropLng must all be provided together',
+        path: ['pickupLat'],
+      });
+    }
+
+    if (presentCount === 0 && data.distanceKm === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Either distanceKm or all route coordinates are required',
+        path: ['distanceKm'],
+      });
+    }
+  });
 
 export const proposeOutsourcedShareSchema = z
   .object({

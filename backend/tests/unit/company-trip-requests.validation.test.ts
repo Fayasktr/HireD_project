@@ -16,7 +16,6 @@ describe('Company Trip Request Validation Tests', () => {
   const schedule = getFutureSchedule();
 
   const validPayload = {
-    tripType: 'point to point',
     pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
     pickupLatitude: 9.9312,
     pickupLongitude: 76.2673,
@@ -181,36 +180,6 @@ describe('Company Trip Request Validation Tests', () => {
     const result = createCompanyTripRequestSchema.safeParse(payload);
     expect(result.success).toBe(false);
   });
-
-  it('requires both vehicles for VEHICLE_CHANGE create', () => {
-    const result = createCompanyTripRequestSchema.safeParse({
-      ...validPayload,
-      category: 'VEHICLE_CHANGE',
-      vehicleId: 'd64a3888-87db-4b38-983c-ec4cca6f5461',
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects secondaryVehicleId when category is DELIVERY', () => {
-    const result = createCompanyTripRequestSchema.safeParse({
-      ...validPayload,
-      category: 'DELIVERY',
-      vehicleId: 'd64a3888-87db-4b38-983c-ec4cca6f5461',
-      secondaryVehicleId: 'd64a3888-87db-4b38-983c-ec4cca6f5462',
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it('accepts VEHICLE_CHANGE with distinct primary and secondary vehicles', () => {
-    const { vehicleType, automatic, isElectric, ...payload } = validPayload;
-    const result = createCompanyTripRequestSchema.safeParse({
-      ...payload,
-      category: 'VEHICLE_CHANGE',
-      vehicleId: 'd64a3888-87db-4b38-983c-ec4cca6f5461',
-      secondaryVehicleId: 'd64a3888-87db-4b38-983c-ec4cca6f5462',
-    });
-    expect(result.success).toBe(true);
-  });
 });
 
 describe('Company Trip Request Draft Validation Tests', () => {
@@ -249,4 +218,138 @@ describe('Company Trip Request Draft Validation Tests', () => {
     expect(result.success).toBe(false);
   });
 
+  it('defaults category to DELIVERY on create and accepts RETURN', () => {
+    const schedule = { date: '2099-12-05', time: '10:30' };
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+    };
+    const delivery = createCompanyTripRequestSchema.parse(base);
+    expect(delivery.category).toBe('DELIVERY');
+
+    const ret = createCompanyTripRequestSchema.safeParse({
+      ...base,
+      category: 'RETURN',
+      otpRequired: true,
+      yardRuleRequired: true,
+    });
+    expect(ret.success).toBe(true);
+  });
+
+  it('validates VEHICLE_CHANGE secondaryVehicleId requirements', () => {
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: '2099-12-05',
+      time: '10:30',
+      vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+      category: 'VEHICLE_CHANGE',
+    };
+    expect(createCompanyTripRequestSchema.safeParse(base).success).toBe(false);
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        secondaryVehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+      }).success
+    ).toBe(false);
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        secondaryVehicleId: '5adb428d-d541-4b0d-9d1e-1ddfe04fe50b',
+      }).success
+    ).toBe(true);
+  });
+
+  it('validates OTHER_WORKS workType, otpRequired=false, and customChecklistConfig', () => {
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: '2099-12-05',
+      time: '10:30',
+      vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+    };
+    expect(
+      createCompanyTripRequestSchema.safeParse({ ...base, category: 'OTHER_WORKS' }).success
+    ).toBe(false);
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        category: 'DELIVERY',
+        otpRequired: false,
+      }).success
+    ).toBe(false);
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        category: 'DELIVERY',
+        customChecklistConfig: [{ label: 'Job card', required: true }],
+      }).success
+    ).toBe(false);
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        category: 'OTHER_WORKS',
+        workType: 'Service',
+        otpRequired: false,
+        yardRuleRequired: false,
+        customChecklistConfig: [{ label: 'Collect service job card', required: true }],
+      }).success
+    ).toBe(true);
+  });
+
+  it('allows partial nullable category fields on drafts', () => {
+    const result = saveCompanyTripRequestDraftSchema.safeParse({
+      category: 'OTHER_WORKS',
+      workType: null,
+      secondaryVehicleId: null,
+      otpRequired: false,
+      yardRuleRequired: false,
+      customChecklistConfig: null,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('validates estimatedAmount on create and draft schemas', () => {
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: '2099-12-05',
+      time: '10:30',
+      vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+    };
+    expect(createCompanyTripRequestSchema.parse({ ...base, estimatedAmount: 0 }).estimatedAmount).toBe(0);
+    expect(createCompanyTripRequestSchema.parse({ ...base, estimatedAmount: 575 }).estimatedAmount).toBe(575);
+    expect(createCompanyTripRequestSchema.parse({ ...base, estimatedAmount: 99999999.99 }).estimatedAmount).toBe(99999999.99);
+
+    for (const bad of [-1, '575', null, Infinity, 100000000]) {
+      expect(createCompanyTripRequestSchema.safeParse({ ...base, estimatedAmount: bad }).success).toBe(false);
+    }
+
+    expect(saveCompanyTripRequestDraftSchema.parse({ estimatedAmount: 420.5 }).estimatedAmount).toBe(420.5);
+    expect(saveCompanyTripRequestDraftSchema.parse({ estimatedAmount: null }).estimatedAmount).toBeNull();
+    expect(saveCompanyTripRequestDraftSchema.parse({}).estimatedAmount).toBeUndefined();
+
+    for (const bad of [-5, '420', Infinity, 100000000]) {
+      expect(saveCompanyTripRequestDraftSchema.safeParse({ estimatedAmount: bad }).success).toBe(false);
+    }
+  });
 });

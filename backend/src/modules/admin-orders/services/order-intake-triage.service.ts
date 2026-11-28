@@ -1,8 +1,10 @@
 import crypto from 'node:crypto';
-import { NotFoundError, BadRequestError } from '@shared/errors/app.error.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
+import { NotFoundError, BadRequestError, ForbiddenError } from '@shared/errors/app.error.js';
 import { estimateTransit } from '@shared/utils/distance.util.js';
 import { IEmailService } from '@shared/utils/email.util.js';
 import { logger } from '@shared/utils/logger.util.js';
+import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
 import {
   AcceptAdminOrderDto,
   AcceptOrderRepoInput,
@@ -15,6 +17,7 @@ import {
   CreditDecisionResponseDto,
   IAdminOrdersRepository,
   ListTriageOrdersQueryDto,
+  OrderActorContext,
   OrderDetailsWithSuggestionsDto,
   OrderSource,
   OrderStatus,
@@ -29,6 +32,7 @@ export class OrderIntakeTriageService {
     private readonly repo: IAdminOrdersRepository,
     private readonly emailService: IEmailService,
     private readonly dispatchService: OrderDispatchService,
+    private readonly notificationService: INotificationService = noopNotificationService,
   ) {}
 
   private async generateOrderCode(): Promise<string> {
@@ -91,7 +95,6 @@ export class OrderIntakeTriageService {
       status,
       source: dto.source ?? OrderSource.PHONE_WHATSAPP,
       companyId: dto.companyId,
-      tripType: dto.tripType ?? 'POINT_TO_POINT',
       entityType: dto.entityType ?? 'B2B',
       category: dto.category ?? 'DELIVERY',
       b2cType: dto.b2cType ?? null,
@@ -202,10 +205,11 @@ export class OrderIntakeTriageService {
     return { order: order.toDetailJSON(), suggestedDrivers };
   }
 
-  // accept order with fare and optional immediate driver dispatch
+  // accept order with chart estimate or permitted fare override and optional dispatch
   public async acceptOrder(
     orderId: string,
-    dto: AcceptAdminOrderDto
+    dto: AcceptAdminOrderDto,
+    actor?: OrderActorContext,
   ): Promise<AcceptedOrderResponseDto> {
     const order = await this.repo.findOrderById(orderId);
     if (!order) {
@@ -236,19 +240,66 @@ export class OrderIntakeTriageService {
     if (order.status === OrderStatus.ACCEPTED) {
       throw new BadRequestError('Order is already accepted');
     }
+    if (order.status === OrderStatus.HELD_FOR_CREDIT_APPROVAL) {
+      throw new BadRequestError('Order is held for credit approval and requires an Admin credit decision');
+    }
     if (order.status !== OrderStatus.RECEIVED) {
       throw new BadRequestError('Order cannot be accepted in its current state');
     }
 
+    const canEditPrice = actor ? hasPriceVisibility(actor) : true;
+    const chartEstimate = this.repo.estimateOrderClientCharge
+      ? await this.repo.estimateOrderClientCharge(order.companyId || null, order.distanceKm)
+      : 0;
+    const baselineEstimate = chartEstimate > 0 ? chartEstimate : (order.estimatedAmount ?? 0);
+
+    let effectiveAmount: number;
+    let isOverridden = false;
+
+    if (!canEditPrice) {
+      if (dto.amount !== undefined && dto.amount !== null) {
+        throw new ForbiddenError('You do not have permission to set or override order fares');
+      }
+      if (baselineEstimate <= 0) {
+        throw new BadRequestError(
+          'No active client price chart matched for this order. Escalate to Admin or Accounts to enter a manual fare.',
+        );
+      }
+      effectiveAmount = baselineEstimate;
+    } else {
+      const providedAmount = dto.amount !== undefined && dto.amount !== null ? dto.amount : null;
+      effectiveAmount = providedAmount ?? (baselineEstimate > 0 ? baselineEstimate : 0);
+      if (effectiveAmount <= 0) {
+        throw new BadRequestError(
+          'No active client price chart matched for this order; please provide a fare amount.',
+        );
+      }
+      isOverridden =
+        baselineEstimate > 0 &&
+        providedAmount !== null &&
+        Math.abs(providedAmount - baselineEstimate) > 0.009;
+      if (isOverridden && (!dto.note || dto.note.trim().length < 5)) {
+        throw new BadRequestError(
+          'An override reason of at least 5 characters is required when modifying the estimated fare.',
+        );
+      }
+    }
+
+    const fareAdjustmentNote = isOverridden
+      ? `[${new Date().toISOString()}] Chart estimate ₹${baselineEstimate} overridden to ₹${effectiveAmount}. Reason: ${dto.note!.trim()}`
+      : dto.note?.trim()
+        ? dto.note.trim()
+        : null;
+
     if (order.companyId && this.repo.checkCompanyCredit) {
-      const credit = await this.repo.checkCompanyCredit(order.companyId, order.distanceKm, dto.amount);
+      const credit = await this.repo.checkCompanyCredit(order.companyId, order.distanceKm, effectiveAmount);
       if (credit.exceedsCredit) {
         const heldOrder = await this.repo.acceptOrder(orderId, {
           status: OrderStatus.HELD_FOR_CREDIT_APPROVAL,
-          amount: dto.amount,
+          amount: effectiveAmount,
           deliveryOtp: crypto.randomInt(1000, 10000).toString(),
           fareConfirmedAt: new Date(),
-          fareAdjustmentNote: dto.note ?? null,
+          fareAdjustmentNote,
           isCreditHeld: true,
           creditHeldReason: 'Order exceeds available revolving credit limit',
         });
@@ -263,12 +314,12 @@ export class OrderIntakeTriageService {
 
     const acceptance: AcceptOrderRepoInput = {
       status: dto.driverId ? OrderStatus.ASSIGNED : OrderStatus.ACCEPTED,
-      amount: dto.amount,
+      amount: effectiveAmount,
       deliveryOtp: dto.driverId
         ? crypto.randomInt(100000, 1000000).toString()
         : crypto.randomInt(1000, 10000).toString(),
       fareConfirmedAt: new Date(),
-      fareAdjustmentNote: dto.note ?? null,
+      fareAdjustmentNote,
     };
 
     if (dto.driverId) {
@@ -277,14 +328,23 @@ export class OrderIntakeTriageService {
         { driverId: dto.driverId, opsOverrideConfirm: dto.opsOverrideConfirm },
         acceptance
       );
-      if (order.companyId && dto.amount > 0 && this.repo.reserveCompanyCredit) {
-        await this.repo.reserveCompanyCredit(order.companyId, dto.amount);
+      if (order.companyId && effectiveAmount > 0 && this.repo.reserveCompanyCredit) {
+        await this.repo.reserveCompanyCredit(order.companyId, effectiveAmount);
+      }
+      if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
+        void this.notificationService.sendToCompany({
+          companyId: order.companyId,
+          type: 'ORDER_ACCEPTED',
+          title: 'Order Accepted',
+          body: `Order ${order.code} has been accepted (Confirmed fare: ₹${effectiveAmount.toLocaleString('en-IN')}).`,
+          data: { orderId: order.id, orderCode: order.code, amount: String(effectiveAmount) },
+        });
       }
       return {
         id: order.id,
         code: order.code,
         status: dispatched.orderStatus,
-        amount: dto.amount,
+        amount: effectiveAmount,
         deliveryOtp: acceptance.deliveryOtp,
         fareConfirmedAt: acceptance.fareConfirmedAt.toISOString(),
         fareAdjustmentNote: acceptance.fareAdjustmentNote,
@@ -294,8 +354,17 @@ export class OrderIntakeTriageService {
     }
 
     const updatedOrder = await this.repo.acceptOrder(orderId, acceptance);
-    if (order.companyId && dto.amount > 0 && this.repo.reserveCompanyCredit) {
-      await this.repo.reserveCompanyCredit(order.companyId, dto.amount);
+    if (order.companyId && effectiveAmount > 0 && this.repo.reserveCompanyCredit) {
+      await this.repo.reserveCompanyCredit(order.companyId, effectiveAmount);
+    }
+    if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: order.companyId,
+        type: 'ORDER_ACCEPTED',
+        title: 'Order Accepted',
+        body: `Order ${order.code} has been accepted (Confirmed fare: ₹${effectiveAmount.toLocaleString('en-IN')}).`,
+        data: { orderId: order.id, orderCode: order.code, amount: String(effectiveAmount) },
+      });
     }
     return updatedOrder.toAcceptedJSON();
   }
@@ -318,6 +387,9 @@ export class OrderIntakeTriageService {
     ) {
       throw new BadRequestError('Accepted or dispatched orders cannot be rejected; cancel the order instead');
     }
+    if (order.status === OrderStatus.HELD_FOR_CREDIT_APPROVAL) {
+      throw new BadRequestError('Order is held for credit approval and requires an Admin credit decision');
+    }
     if (order.status !== OrderStatus.RECEIVED) {
       throw new BadRequestError('Order cannot be rejected in its current state');
     }
@@ -327,6 +399,16 @@ export class OrderIntakeTriageService {
       rejectionReason: dto.reason,
       rejectionNotedAt: new Date(),
     });
+
+    if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: order.companyId,
+        type: 'ORDER_REJECTED',
+        title: 'Order Rejected',
+        body: `Order ${order.code} was rejected: ${dto.reason}`,
+        data: { orderId: order.id, orderCode: order.code, reason: dto.reason },
+      });
+    }
 
     let emailDispatched = false;
     if (order.company?.contactEmail) {
@@ -407,19 +489,55 @@ export class OrderIntakeTriageService {
     }
 
     if (dto.action === 'APPROVE') {
-      const hasAmount = order.amount !== null && order.amount > 0;
+      const effectiveAmount = dto.amount ?? order.amount;
+      const hasAmount = effectiveAmount !== null && effectiveAmount !== undefined && effectiveAmount > 0;
       const nextStatus = hasAmount ? OrderStatus.ACCEPTED : OrderStatus.RECEIVED;
+      const deliveryOtp = dto.amount !== undefined
+        ? (order.deliveryOtp ?? crypto.randomInt(1000, 10000).toString())
+        : undefined;
       const updated = await this.repo.decideCreditHoldOrder(orderId, {
         status: nextStatus,
         isCreditHeld: false,
         creditHeldReason: null,
-        reserveAmount: hasAmount ? order.amount! : 0,
+        reserveAmount: hasAmount ? effectiveAmount : 0,
         companyId: order.companyId || null,
+        ...(deliveryOtp ? { deliveryOtp } : {}),
+        ...(dto.amount !== undefined
+          ? {
+              fare: {
+                amount: dto.amount,
+                fareConfirmedAt: new Date(),
+                fareAdjustmentNote: dto.reason,
+              },
+            }
+          : {}),
       });
+
+      let finalStatus = updated.status;
+      if (dto.driverId && hasAmount) {
+        const dispatched = await this.dispatchService.dispatchOrderInternal(
+          orderId,
+          { driverId: dto.driverId, opsOverrideConfirm: dto.opsOverrideConfirm },
+          undefined,
+          adminId,
+        );
+        finalStatus = dispatched.orderStatus;
+      }
+
+      if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
+        void this.notificationService.sendToCompany({
+          companyId: order.companyId,
+          type: 'CREDIT_HOLD_APPROVED',
+          title: 'Credit Hold Approved',
+          body: `Order ${updated.code} has been approved by Operations Admin.`,
+          data: { orderId: updated.id, orderCode: updated.code, reason: dto.reason },
+        });
+      }
+
       return {
         id: updated.id,
         code: updated.code,
-        status: updated.status,
+        status: finalStatus,
         isCreditHeld: updated.isCreditHeld,
         creditHeldReason: updated.creditHeldReason,
         decision: 'APPROVE',
@@ -435,6 +553,15 @@ export class OrderIntakeTriageService {
       rejectionReason: dto.reason,
       rejectionNotedAt: new Date(),
     });
+    if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: order.companyId,
+        type: 'CREDIT_HOLD_REJECTED',
+        title: 'Credit Hold Rejected',
+        body: `Order ${updated.code} was declined: ${dto.reason}`,
+        data: { orderId: updated.id, orderCode: updated.code, reason: dto.reason },
+      });
+    }
     return {
       id: updated.id,
       code: updated.code,

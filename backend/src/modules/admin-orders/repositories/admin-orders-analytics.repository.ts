@@ -60,7 +60,6 @@ export function toOrderDomain(record: OrderDomainRecord): AdminOrderEntity {
     status: fromPrismaOrderStatus(record.status),
     source: record.source as OrderSource,
     companyId: record.companyId || '',
-    tripType: record.tripType,
     pickupAddress: flat.pickupAddress || '',
     pickupLatitude: flat.pickupLatitude ?? 0,
     pickupLongitude: flat.pickupLongitude ?? 0,
@@ -77,6 +76,7 @@ export function toOrderDomain(record: OrderDomainRecord): AdminOrderEntity {
     distanceKm: flat.distanceKm,
     etaMinutes: flat.etaMinutes,
     amount: flat.amount,
+    estimatedAmount: flat.estimatedAmount,
     fareConfirmedAt: flat.fareConfirmedAt,
     fareConfirmedBy: flat.fareConfirmedBy,
     fareAdjustmentNote: flat.fareAdjustmentNote,
@@ -239,7 +239,6 @@ export async function createOrder(
       status: toPrismaOrderStatus(data.status),
       source: data.source,
       companyId: data.companyId,
-      tripType: data.tripType,
       entityType: data.entityType ?? 'B2B',
       category: data.category ?? 'DELIVERY',
       b2cType: data.b2cType ?? null,
@@ -380,6 +379,12 @@ export async function decideCreditHoldOrder(
     rejectionNotedAt?: Date;
     reserveAmount?: number;
     companyId?: string | null;
+    deliveryOtp?: string;
+    fare?: {
+      amount: number;
+      fareConfirmedAt: Date;
+      fareAdjustmentNote: string | null;
+    };
   },
 ): Promise<AdminOrderEntity> {
   const updated = await prisma.$transaction(async (tx) => {
@@ -389,6 +394,17 @@ export async function decideCreditHoldOrder(
         status: toPrismaOrderStatus(input.status),
         isCreditHeld: input.isCreditHeld,
         creditHeldReason: input.creditHeldReason,
+        ...(input.deliveryOtp ? { deliveryOtp: input.deliveryOtp } : {}),
+        ...(input.fare
+          ? {
+              fare: {
+                upsert: {
+                  create: input.fare,
+                  update: input.fare,
+                },
+              },
+            }
+          : {}),
         ...(input.rejectionReason
           ? {
               rejection: {

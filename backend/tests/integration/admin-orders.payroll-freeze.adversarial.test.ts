@@ -65,7 +65,6 @@ describe('Adversarial QA & Security Penetration Suite: Commercial Order Payroll 
       status: OrderStatus.DELIVERED,
       source: OrderSource.B2B_PORTAL,
       companyId,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Sector 62, Noida Hub',
       pickupLatitude: 28.61,
       pickupLongitude: 77.36,

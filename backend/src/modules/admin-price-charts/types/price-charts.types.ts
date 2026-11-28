@@ -89,7 +89,11 @@ export interface ClientRateCardResponse {
 }
 
 export interface EstimateClientFareQuery {
-  distanceKm: number;
+  distanceKm?: number;
+  pickupLat?: number;
+  pickupLng?: number;
+  dropLat?: number;
+  dropLng?: number;
 }
 
 export interface ClientFareBreakdown {
@@ -119,6 +123,7 @@ export interface ClientFareEstimateResponse {
   pricingMode: ClientPricingModeValue;
   currency: 'INR';
   distanceKm: number;
+  etaMinutes?: number;
   matchedBand: ClientRateCardBandResponse;
   breakdown: ClientFareBreakdown;
   estimatedFare: number;

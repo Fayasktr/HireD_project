@@ -3,11 +3,22 @@ import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { Select } from '@/Components/Ui/Select'
+import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
-import { useAcceptOrder, useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
+import {
+  useAcceptOrder,
+  useCreditDecision,
+  useOrderEstimate,
+  useSuggestedDrivers,
+} from '@/Features/Orders/Hooks/UseOrderQueries'
+import { DriverPayoutPreviewCard } from '@/Features/Orders/Components/DriverPayoutPreviewCard'
+import {
+  getDriverAvailabilityBadgeMeta,
+  resolveOrderScheduledAtIso,
+} from '@/Features/Orders/Utils/CandidateDriverUtils'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
-import { CheckCircle2, ShieldCheck, UserCheck } from 'lucide-react'
+import { CheckCircle2, RotateCcw, ShieldCheck, Sparkles, UserCheck } from 'lucide-react'
 import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import type { Order } from '@/Features/Orders/Types'
 
@@ -26,25 +37,84 @@ interface AcceptOrderFormProps {
 
 const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuccess }) => {
   const { canViewPrices } = usePriceVisibility()
-  const initialAmount = (order.amount ?? order.fare) ? String(order.amount ?? order.fare) : ''
-  const [amount, setAmount] = useState<string>(initialAmount)
+  const isCreditHeld = order.status === 'HELD_FOR_CREDIT_APPROVAL'
+  const existingFare = order.amount ?? order.fare ?? null
+
+  const [amountOverride, setAmountOverride] = useState<string | null>(null)
   const [selectedDriverId, setSelectedDriverId] = useState<string>('')
+  const [opsOverrideConfirm, setOpsOverrideConfirm] = useState<boolean>(false)
+  const [overrideReason, setOverrideReason] = useState<string>('')
+  const [creditOverrideReason, setCreditOverrideReason] = useState<string>('')
   const [amountError, setAmountError] = useState<string | null>(null)
+  const [overrideReasonError, setOverrideReasonError] = useState<string | null>(null)
+  const [reasonError, setReasonError] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
   const acceptMutation = useAcceptOrder()
-  const { data: drivers = [], isLoading: isLoadingDrivers } = useSuggestedDrivers()
+  const creditDecisionMutation = useCreditDecision()
+  const isSubmitting = acceptMutation.isPending || creditDecisionMutation.isPending
+
+  const scheduledIso = resolveOrderScheduledAtIso(order)
+  const { data: drivers = [], isLoading: isLoadingDrivers } = useSuggestedDrivers(
+    scheduledIso ? { scheduledAt: scheduledIso } : undefined
+  )
+  const selectedDriver = drivers.find((d) => d.id === selectedDriverId) ?? null
+  const needsOverride = Boolean(selectedDriver?.requiresOverride)
+  const { data: estimate, isLoading: isLoadingEstimate } = useOrderEstimate(
+    order.id,
+    selectedDriverId || undefined,
+    true,
+  )
+
+  const chartEstimatedFare = estimate?.clientEstimate?.estimatedFare ?? null
+  const defaultAmount = existingFare && existingFare > 0
+    ? String(existingFare)
+    : chartEstimatedFare !== null
+      ? String(chartEstimatedFare)
+      : ''
+  const amount = amountOverride !== null ? amountOverride : defaultAmount
+
+  const parsedAmount = amount.trim() ? Number(amount.trim()) : NaN
+  const isFareOverridden = Boolean(
+    !isCreditHeld &&
+    canViewPrices &&
+    chartEstimatedFare !== null &&
+    Number.isFinite(parsedAmount) &&
+    parsedAmount > 0 &&
+    Math.abs(parsedAmount - chartEstimatedFare) > 0.009,
+  )
+
+  const missingChartForAdmin =
+    canViewPrices &&
+    !isLoadingEstimate &&
+    estimate !== undefined &&
+    !estimate.clientEstimate &&
+    !(existingFare && existingFare > 0)
+
+  const missingChartForOps =
+    !canViewPrices &&
+    !isLoadingEstimate &&
+    estimate !== undefined &&
+    !estimate.hasEstimate &&
+    !(existingFare && existingFare > 0)
+
   const driverOptions = useMemo(
     () => [
       { value: '', label: 'Leave Unassigned (Assign Later in Trips)' },
       ...drivers.map((drv) => {
         const vehicle = drv.vehiclePlate || drv.vehicleNumber || drv.vehicleModel
+        const badgeMeta = getDriverAvailabilityBadgeMeta(drv)
         return {
           value: drv.id,
           label: `${drv.fullName}${vehicle ? ` (${vehicle})` : ''}`,
+          badge: badgeMeta.label,
+          badgeVariant: badgeMeta.variant,
+          description: badgeMeta.description,
+          disabled: drv.isSelectable === false,
         }
       }),
     ],
-    [drivers]
+    [drivers],
   )
 
   const validateAmount = (value: string): string | null => {
@@ -64,6 +134,13 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
     e.preventDefault()
     setErrorMessage(null)
 
+    if (missingChartForOps) {
+      const msg = 'No active client price chart matched. Escalate to Admin or Accounts.'
+      setErrorMessage(msg)
+      toast.warning(msg)
+      return
+    }
+
     if (canViewPrices) {
       const validationError = validateAmount(amount)
       if (validationError) {
@@ -73,21 +150,59 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
       }
     }
 
+    if (isFareOverridden && overrideReason.trim().length < 5) {
+      const msg = 'Please provide an override reason of at least 5 characters.'
+      setOverrideReasonError(msg)
+      toast.warning(msg)
+      return
+    }
+    setOverrideReasonError(null)
+
+    if (isCreditHeld) {
+      const trimmedReason = creditOverrideReason.trim()
+      if (trimmedReason.length < 5) {
+        const msg = 'Please provide a credit override reason of at least 5 characters.'
+        setReasonError(msg)
+        toast.warning(msg)
+        return
+      }
+      setReasonError(null)
+    }
+
     setAmountError(null)
-    const numericAmount = canViewPrices
-      ? Number(amount.trim())
-      : (order.amount ?? order.fare ?? 0)
+    if (selectedDriverId && needsOverride && !opsOverrideConfirm) {
+      const msg = 'Please confirm override for driver with unmarked availability.'
+      setErrorMessage(msg)
+      toast.warning(msg)
+      return
+    }
+    const numericAmount = canViewPrices ? Number(amount.trim()) : undefined
 
     try {
-      await acceptMutation.mutateAsync({
-        id: order.id,
-        payload: {
-          amount: numericAmount,
-          fare: numericAmount,
-          driverId: selectedDriverId || undefined,
-        },
-      })
-      toast.success(`Order ${order.orderCode || order.id} accepted and approved`)
+      if (isCreditHeld) {
+        await creditDecisionMutation.mutateAsync({
+          id: order.id,
+          payload: {
+            action: 'APPROVE',
+            reason: creditOverrideReason.trim(),
+            ...(numericAmount !== undefined && numericAmount > 0 ? { amount: numericAmount } : {}),
+            ...(selectedDriverId ? { driverId: selectedDriverId } : {}),
+            ...(selectedDriverId && needsOverride && opsOverrideConfirm ? { opsOverrideConfirm: true } : {}),
+          },
+        })
+        toast.success(`Credit override approved for order ${order.orderCode || order.id}`)
+      } else {
+        await acceptMutation.mutateAsync({
+          id: order.id,
+          payload: {
+            ...(numericAmount !== undefined ? { amount: numericAmount, fare: numericAmount } : {}),
+            ...(isFareOverridden ? { note: overrideReason.trim() } : {}),
+            driverId: selectedDriverId || undefined,
+            ...(selectedDriverId && needsOverride && opsOverrideConfirm ? { opsOverrideConfirm: true } : {}),
+          },
+        })
+        toast.success(`Order ${order.orderCode || order.id} accepted and approved`)
+      }
       onClose()
       onSuccess?.()
     } catch (err) {
@@ -101,7 +216,6 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
-      {/* Trip Request Summary */}
       <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-xs space-y-2">
         <div className="flex justify-between">
           <span className="text-text-muted">Corporate Client:</span>
@@ -118,14 +232,26 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
           <span className="font-medium text-text">{order.vehicleNeeded.replace(/_/g, ' ')}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-text-muted">Schedule:</span>
+          <span className="text-text-muted">Schedule & Distance:</span>
           <span className="font-medium text-text">
             {order.scheduledDate} at {order.scheduledTime}
+            {order.distanceKm > 0 ? ` • ${order.distanceKm} km` : ''}
           </span>
         </div>
       </div>
 
-      {/* Approved Fare Amount */}
+      {missingChartForAdmin && (
+        <Alert variant="warning">
+          No active client price chart matched this order. Please enter a manual fare amount.
+        </Alert>
+      )}
+
+      {missingChartForOps && (
+        <Alert variant="error">
+          No active client price chart matched this order. Escalate to Admin or Accounts to approve with a manual fare.
+        </Alert>
+      )}
+
       <div>
         {!canViewPrices ? (
           <div className="p-3 bg-gray-50 border border-border rounded-xl">
@@ -133,32 +259,95 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
               Agreed Fare Amount
             </span>
             <span className="text-xs text-text-muted font-mono mt-1 block">
-              ₹•••••• (Corporate Price Chart pre-applied — masked for Operations Executive)
+              {isLoadingEstimate
+                ? 'Checking Corporate Price Chart...'
+                : missingChartForOps
+                  ? 'Unavailable — No matching Client Price Chart'
+                  : '₹•••••• (Auto-calculated from Client Price Chart)'}
             </span>
           </div>
         ) : (
-          <Input
-            id="amount"
-            name="amount"
-            label="Approved Fare Amount (₹) *"
-            type="number"
-            min="0.01"
-            step="any"
-            value={amount}
-            onChange={(e) => {
-              setAmount(e.target.value)
-              if (amountError) setAmountError(null)
-            }}
-            leftIcon={<span className="text-gray-500 font-bold text-sm">₹</span>}
-            placeholder="Enter trip amount"
-            error={amountError || undefined}
-            required
-            autoFocus
-          />
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              {estimate?.clientEstimate ? (
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  <Sparkles className="w-3 h-3" />
+                  {estimate.clientEstimate.source === 'COMPANY_CUSTOM'
+                    ? 'Company Chart'
+                    : 'Global Chart'}{' '}
+                  • ₹{estimate.clientEstimate.estimatedFare.toLocaleString('en-IN')}
+                </span>
+              ) : isLoadingEstimate ? (
+                <span className="text-[11px] text-text-muted">Calculating price chart estimate...</span>
+              ) : (
+                <span className="text-[11px] text-text-muted">Manual fare entry</span>
+              )}
+
+              {chartEstimatedFare !== null && isFareOverridden && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAmountOverride(null)
+                    setOverrideReason('')
+                    setOverrideReasonError(null)
+                    setAmountError(null)
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset to ₹{chartEstimatedFare.toLocaleString('en-IN')}
+                </button>
+              )}
+            </div>
+
+            <Input
+              id="amount"
+              name="amount"
+              label="Approved Fare Amount (₹) *"
+              type="number"
+              min="0.01"
+              step="any"
+              value={amount}
+              onChange={(e) => {
+                setAmountOverride(e.target.value)
+                if (amountError) setAmountError(null)
+              }}
+              leftIcon={<span className="text-gray-500 font-bold text-sm">₹</span>}
+              placeholder={isLoadingEstimate ? 'Calculating...' : 'Enter trip amount'}
+              error={amountError || undefined}
+              required
+              autoFocus
+            />
+          </div>
         )}
       </div>
 
-      {/* Driver Allocation Dropdown (Real Drivers from api/v1/admin/drivers) */}
+      {isFareOverridden && (
+        <div>
+          <label
+            htmlFor="fare-override-reason"
+            className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-1"
+          >
+            Fare Override Reason <span className="text-rose-500">*</span>
+          </label>
+          <Textarea
+            id="fare-override-reason"
+            value={overrideReason}
+            onChange={(e) => {
+              setOverrideReason(e.target.value)
+              if (overrideReasonError) setOverrideReasonError(null)
+            }}
+            placeholder="e.g. Approved extra detention charge with client SPOC"
+            rows={2}
+            error={overrideReasonError || undefined}
+            required
+          />
+          <p className="text-[11px] text-text-muted mt-1">
+            Required when changing the chart estimate (minimum 5 characters).
+          </p>
+        </div>
+      )}
+
       <div>
         <label
           htmlFor="accept-order-driver"
@@ -176,9 +365,13 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
           id="accept-order-driver"
           name="driverId"
           value={selectedDriverId}
-          onChange={(val) => setSelectedDriverId(val)}
+          onChange={(val) => {
+            setSelectedDriverId(val)
+            setOpsOverrideConfirm(false)
+            if (errorMessage) setErrorMessage(null)
+          }}
           options={driverOptions}
-          disabled={isLoadingDrivers || acceptMutation.isPending}
+          disabled={isLoadingDrivers || isSubmitting}
           searchable={drivers.length > 5}
           searchPlaceholder="Search driver..."
           placeholder="Leave Unassigned (Assign Later in Trips)"
@@ -191,29 +384,84 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
               ? 'Order will be approved and allocated to this driver.'
               : 'Order will be approved as an unassigned trip in Trips Management.'}
         </p>
+        {selectedDriverId && needsOverride && (
+          <label className="mt-2 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={opsOverrideConfirm}
+              onChange={(e) => {
+                setOpsOverrideConfirm(e.target.checked)
+                if (errorMessage) setErrorMessage(null)
+              }}
+              className="mt-0.5 accent-amber-600"
+            />
+            <span>Confirm override for driver with unmarked availability</span>
+          </label>
+        )}
       </div>
+
+      {canViewPrices && selectedDriverId && (
+        <DriverPayoutPreviewCard
+          estimate={estimate?.driverPayoutEstimate}
+          isLoading={isLoadingEstimate}
+        />
+      )}
+
+      {isCreditHeld && (
+        <div>
+          <label
+            htmlFor="credit-override-reason"
+            className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-1"
+          >
+            Credit Override Reason <span className="text-rose-500">*</span>
+          </label>
+          <Textarea
+            id="credit-override-reason"
+            value={creditOverrideReason}
+            onChange={(e) => {
+              setCreditOverrideReason(e.target.value)
+              if (reasonError) setReasonError(null)
+            }}
+            placeholder="e.g. Approved after director confirmation of incoming NEFT settlement"
+            rows={3}
+            error={reasonError || undefined}
+            required
+          />
+          <p className="text-[11px] text-text-muted mt-1">
+            Minimum 5 characters. Recorded in the credit override audit trail.
+          </p>
+        </div>
+      )}
 
       <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-start gap-2.5">
         <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
         <div className="text-xs text-emerald-950">
-          <span className="font-semibold">Approval Confirmation:</span>
+          <span className="font-semibold">
+            {isCreditHeld ? 'Credit Override Confirmation:' : 'Approval Confirmation:'}
+          </span>
           <p className="text-[11px] text-emerald-800 mt-0.5 leading-snug">
-            Approving this request confirms the booking for transit with the agreed commercial fare. The order will move to Accepted status and can be dispatched to an available driver in Trips Management.
+            {isCreditHeld
+              ? 'This order exceeded the company revolving credit limit. Approving records an Admin credit override and moves the order forward for dispatch.'
+              : 'Approving this request confirms the booking for transit with the agreed commercial fare. The order will move to Accepted status and can be dispatched to an available driver in Trips Management.'}
           </p>
         </div>
       </div>
 
       <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
-        <Button type="button" variant="ghost" onClick={onClose} disabled={acceptMutation.isPending}>
+        <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
           Cancel
         </Button>
         <Button
           type="submit"
           className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer inline-flex items-center gap-1.5"
-          disabled={acceptMutation.isPending}
+          disabled={isSubmitting || missingChartForOps || (!canViewPrices && isLoadingEstimate)}
         >
           <CheckCircle2 className="w-4 h-4" />
-          {acceptMutation.isPending ? 'Approving...' : 'Approve Request'}
+          {isSubmitting
+            ? 'Approving...'
+            : isCreditHeld
+              ? 'Approve Credit Override'
+              : 'Approve Request'}
         </Button>
       </div>
     </form>
@@ -236,7 +484,7 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
       description="Review order specifications, confirm commercial fare, and approve for transit"
       className="max-w-md"
     >
-      <AcceptOrderForm order={order} onClose={onClose} onSuccess={onSuccess} />
+      <AcceptOrderForm key={order.id} order={order} onClose={onClose} onSuccess={onSuccess} />
     </Modal>
   )
 }

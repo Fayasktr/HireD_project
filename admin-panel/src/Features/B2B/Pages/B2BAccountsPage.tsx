@@ -47,6 +47,7 @@ export function B2BAccountsPage() {
   // Modals & Drawer State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isGlobalPriceChartModalOpen, setIsGlobalPriceChartModalOpen] = useState(false)
+  const [priceChartCompany, setPriceChartCompany] = useState<Company | null>(null)
   const [editingCompany, setEditingCompany] = useState<Company | null>(null)
   const [statusModalCompany, setStatusModalCompany] = useState<{
     company: Company
@@ -219,6 +220,7 @@ export function B2BAccountsPage() {
         isLoading={isLoading}
         onSelectCompany={handleSelectCompany}
         onEditCompany={handleEditClick}
+        onConfigurePriceChart={(company) => setPriceChartCompany(company)}
         onToggleStatus={handleStatusClick}
       />
 
@@ -322,6 +324,13 @@ export function B2BAccountsPage() {
         isOpen={isGlobalPriceChartModalOpen}
         onClose={() => setIsGlobalPriceChartModalOpen(false)}
         company={null}
+      />
+
+      {/* Company Client Price Chart Modal */}
+      <ClientPriceChartModal
+        isOpen={Boolean(priceChartCompany)}
+        onClose={() => setPriceChartCompany(null)}
+        company={priceChartCompany}
       />
     </div>
   )

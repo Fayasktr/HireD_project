@@ -20,6 +20,7 @@ import {
 import { toast } from '@/Store/UseToastStore'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { formatCurrency } from '@/Features/Reports/Utils/Formatters'
+import { MAX_CREDIT_LIMIT } from '@/Features/B2B/Schemas/CompanySchemas'
 import type { Company } from '@/Features/B2B/Types'
 
 export interface CreditLimitModalProps {
@@ -66,8 +67,12 @@ export const CreditLimitModal: React.FC<CreditLimitModalProps> = ({
     setErrorMessage(null)
 
     const parsed = parseFloat(newLimit)
-    if (isNaN(parsed) || parsed < 0) {
+    if (!Number.isFinite(parsed) || parsed < 0) {
       setErrorMessage('Please enter a valid credit limit of ₹0 or greater.')
+      return
+    }
+    if (parsed > MAX_CREDIT_LIMIT) {
+      setErrorMessage('Credit limit cannot exceed ₹1,00,00,00,000.')
       return
     }
 
@@ -216,6 +221,7 @@ export const CreditLimitModal: React.FC<CreditLimitModalProps> = ({
                 id="new-credit-limit"
                 type="number"
                 min="0"
+                max={MAX_CREDIT_LIMIT}
                 step="1000"
                 value={newLimit}
                 onChange={(e) => {

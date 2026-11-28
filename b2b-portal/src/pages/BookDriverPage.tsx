@@ -27,6 +27,7 @@ import { useDashboardCountsActions } from '../hooks/useDashboardCounts';
 import { addTripRequestToCache, updateTripRequestInCache } from '../hooks/useTripRequests';
 import { resolveCompanyName } from '../utils/companyName';
 import { calculateDistanceAndEta } from '../utils/distanceUtils';
+import { useTripFareEstimate } from '../hooks/useRateCard';
 import { useLogout } from '../hooks/useLogout';
 
 // Shell Navigation Components
@@ -55,7 +56,6 @@ import {
   validateTripCategoryConfig,
 } from '@/constants/tripCategories';
 import {
-  type TransitMode,
   type LocationCoordinate,
   type TransmissionType,
   type FuelType,
@@ -193,7 +193,6 @@ export const BookDriverPage: React.FC = () => {
   const [categoryConfig, setCategoryConfig] = useState<TripCategoryConfig>(() =>
     createDefaultTripCategoryConfig(normalizeB2BTripCategory(initialUrlCategory))
   );
-  const [transitMode, setTransitMode] = useState<TransitMode>('point-to-point');
   const [pickupLocation, setPickupLocation] = useState('');
   const [pickupCoords, setPickupCoords] = useState<LocationCoordinate | undefined>(undefined);
   const [destinationLocation, setDestinationLocation] = useState('');
@@ -205,6 +204,15 @@ export const BookDriverPage: React.FC = () => {
 
   // 2. Special Notes & Trip Instructions State
   const [tripNotes, setTripNotes] = useState('');
+
+  // share cached route estimate with BookingSummarySidebar
+  const hasRouteForEstimate = Boolean(
+    pickupLocation.trim() && destinationLocation.trim() && pickupCoords && destinationCoords
+  );
+  const { data: fareEstimate } = useTripFareEstimate(
+    hasRouteForEstimate ? pickupCoords : undefined,
+    hasRouteForEstimate ? destinationCoords : undefined
+  );
 
   const selectedVehicle = vehicles.find((v) => v.id === effectiveVehicleId) || null;
   const selectedVehicleName = selectedVehicle
@@ -461,10 +469,17 @@ export const BookDriverPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      const { distanceKm, etaMinutes } = calculateDistanceAndEta(pickupCoords, destinationCoords);
+      const fallbackTransit = calculateDistanceAndEta(pickupCoords, destinationCoords);
+      const distanceKm =
+        typeof fareEstimate?.distanceKm === 'number'
+          ? fareEstimate.distanceKm
+          : fallbackTransit.distanceKm;
+      const etaMinutes =
+        typeof fareEstimate?.etaMinutes === 'number'
+          ? fareEstimate.etaMinutes
+          : fallbackTransit.etaMinutes;
 
       const draftPayload: SaveDraftPayload = {
-        tripType: 'POINT_TO_POINT',
         ...buildCategoryAndContactFields(),
         pickupAddress: pickupLocation.trim(),
         pickupLatitude: pickupCoords?.lat ?? 12.9716,
@@ -474,6 +489,10 @@ export const BookDriverPage: React.FC = () => {
         dropLongitude: destinationCoords?.lng ?? 77.7066,
         distance: distanceKm,
         eta: etaMinutes,
+        ...(typeof fareEstimate?.estimatedFare === 'number' &&
+        Number.isFinite(fareEstimate.estimatedFare)
+          ? { estimatedAmount: fareEstimate.estimatedFare }
+          : {}),
         date: pickupDate.trim(),
         time: pickupTime.trim(),
         vehicleId: effectiveVehicleId,
@@ -621,10 +640,17 @@ export const BookDriverPage: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      const { distanceKm, etaMinutes } = calculateDistanceAndEta(pickupCoords, destinationCoords);
+      const fallbackTransit = calculateDistanceAndEta(pickupCoords, destinationCoords);
+      const distanceKm =
+        typeof fareEstimate?.distanceKm === 'number'
+          ? fareEstimate.distanceKm
+          : fallbackTransit.distanceKm;
+      const etaMinutes =
+        typeof fareEstimate?.etaMinutes === 'number'
+          ? fareEstimate.etaMinutes
+          : fallbackTransit.etaMinutes;
 
       const payload: CreateTripRequestPayload = {
-        tripType: 'POINT_TO_POINT',
         ...buildCategoryAndContactFields(),
         pickupAddress: pickupLocation.trim(),
         pickupLatitude: pickupCoords?.lat ?? 12.9716,
@@ -634,6 +660,10 @@ export const BookDriverPage: React.FC = () => {
         dropLongitude: destinationCoords?.lng ?? 77.7066,
         distance: distanceKm,
         eta: etaMinutes,
+        ...(typeof fareEstimate?.estimatedFare === 'number' &&
+        Number.isFinite(fareEstimate.estimatedFare)
+          ? { estimatedAmount: fareEstimate.estimatedFare }
+          : {}),
         date: pickupDate.trim(),
         time: pickupTime.trim(),
         vehicleId: effectiveVehicleId,
@@ -830,8 +860,6 @@ export const BookDriverPage: React.FC = () => {
                 {/* Block 1: Booking Transit Mode, Route, Schedule & Vehicle Allocation with Drafts popover */}
                 <BookingTransitModeSection
                   category={categoryConfig.category}
-                  transitMode={transitMode}
-                  onSelectTransitMode={setTransitMode}
                   pickupLocation={pickupLocation}
                   onPickupLocationChange={(val) => {
                     setPickupLocation(val);

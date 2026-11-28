@@ -21,6 +21,7 @@ import {
   sendEmailUpdateOtpSchema,
   sendPhoneUpdateOtpSchema,
   updateBankDetailsSchema,
+  upsertDriverAddressSchema,
   verifyEmailUpdateOtpSchema,
   verifyPhoneUpdateOtpSchema,
 } from '../validations/driver-details.validation.js';
@@ -31,6 +32,15 @@ export class DriverDetailsController {
     private readonly vehicleCapabilities: IDriverVehicleCapabilitiesService,
     private readonly accountSecurity: IDriverAccountSecurityService,
   ) {}
+
+  async getAddress(_req: Request, res: Response): Promise<void> {
+    sendSuccess(res, await this.service.getAddress(res.locals.driverId as string), 'Residential address retrieved');
+  }
+
+  async updateAddress(req: Request, res: Response): Promise<void> {
+    const dto = upsertDriverAddressSchema.parse(req.body);
+    sendSuccess(res, await this.service.updateAddress(res.locals.driverId as string, dto), 'Residential address updated');
+  }
 
   async getPersonalInfo(_req: Request, res: Response): Promise<void> {
     sendSuccess(res, await this.service.getPersonalInfo(res.locals.driverId as string), 'Driver personal information retrieved');

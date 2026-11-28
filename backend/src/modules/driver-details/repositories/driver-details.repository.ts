@@ -9,6 +9,13 @@ import {
   normalizeRejectedFields,
 } from '../../../shared/driver-bank/index.js';
 import {
+  DRIVER_ADDRESS_SELECT,
+  DriverAddressResponseDto,
+  NormalizedDriverAddressInput,
+  mapDriverAddressRecord,
+  toDriverAddressPersistence,
+} from '../../../shared/driver-address/index.js';
+import {
   DriverDetailsDocument,
   DriverDetailsRecord,
   UpdateDriverBankDetailsPersistence,
@@ -16,6 +23,8 @@ import {
 
 export interface IDriverDetailsRepository {
   findById(driverId: string): Promise<DriverDetailsRecord | null>;
+  findAddress(driverId: string): Promise<DriverAddressResponseDto | null>;
+  upsertAddress(driverId: string, input: NormalizedDriverAddressInput): Promise<DriverAddressResponseDto>;
   findDocuments(driverId: string): Promise<DriverDetailsDocument[]>;
   findDocument(
     driverId: string,
@@ -61,6 +70,25 @@ export interface IDriverDetailsRepository {
 export class PrismaDriverDetailsRepository implements IDriverDetailsRepository {
   constructor(private readonly prisma: PrismaClient) {}
   private get db(): any { return this.prisma as any; }
+
+  async findAddress(driverId: string): Promise<DriverAddressResponseDto | null> {
+    const record = await this.db.driverAddress.findUnique({
+      where: { driverId },
+      select: DRIVER_ADDRESS_SELECT,
+    });
+    return record ? mapDriverAddressRecord(record) : null;
+  }
+
+  async upsertAddress(driverId: string, input: NormalizedDriverAddressInput): Promise<DriverAddressResponseDto> {
+    const persistence = toDriverAddressPersistence(input);
+    const record = await this.db.driverAddress.upsert({
+      where: { driverId },
+      create: { driverId, ...persistence },
+      update: persistence,
+      select: DRIVER_ADDRESS_SELECT,
+    });
+    return mapDriverAddressRecord(record);
+  }
 
   async findById(driverId: string): Promise<DriverDetailsRecord | null> {
     const record = await this.db.driver.findUnique({

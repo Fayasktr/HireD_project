@@ -15,9 +15,14 @@ export class SupportContactController {
     });
   }
 
+  async getDriverSupportContacts(req: Request, res: Response): Promise<void> {
+    const driverId = String(res.locals.driverId ?? '');
+    const regionId = typeof req.query.regionId === 'string' ? req.query.regionId : undefined;
+    sendSuccess(res, await this.service.getForDriver(driverId, regionId), 'Support contacts retrieved');
+  }
+
   async updateAdminSupportContact(req: Request, res: Response): Promise<void> {
     const contact = req.body as SupportContactInput;
     sendSuccess(res, await this.service.update(contact), 'Support contacts updated');
   }
-
 }

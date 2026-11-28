@@ -14,9 +14,16 @@ import {
 } from '../types/admin-vehicle-replacement.types.js';
 import { DecimalLike } from '../types/admin-telemetry.types.js';
 import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
 
 export class AdminVehicleReplacementService implements IAdminVehicleReplacementService {
-  constructor(private readonly repository: IAdminVehicleReplacementRepository) {}
+  constructor(
+    private readonly repository: IAdminVehicleReplacementRepository,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+  ) {}
 
   /**
    * Defensively converts Prisma Decimal or Decimal-like values to standard JavaScript numbers
@@ -52,7 +59,8 @@ export class AdminVehicleReplacementService implements IAdminVehicleReplacementS
    */
   public async replaceVehicle(
     tripId: string,
-    dto: ReplaceVehicleRequestDto
+    dto: ReplaceVehicleRequestDto,
+    actorAdminId?: string,
   ): Promise<ReplacedVehicleResponseDto> {
     // --------------------------------------------------------------------------
     // Invariant 1: Trip Existence & State Validation
@@ -124,6 +132,19 @@ export class AdminVehicleReplacementService implements IAdminVehicleReplacementS
       newVehicleId: newVehicle.id,
       newVehicleMakeAndModel: newVehicle.makeAndModel,
       auditNote: combinedNotes,
+    });
+
+    await this.activityLogger.recordSafe({
+      tripId: result.trip.id,
+      eventType: 'VEHICLE_REPLACED',
+      actorType: actorAdminId ? 'ADMIN' : 'SYSTEM',
+      actorUserId: actorAdminId ?? null,
+      summary: `Vehicle replaced (${previousVehicleDesc} → ${newVehicle.registrationNumber})`,
+      reason: dto.reason.trim(),
+      metadata: {
+        previousVehicle: previousVehicleDesc,
+        newVehicleRegistration: newVehicle.registrationNumber,
+      },
     });
 
     // --------------------------------------------------------------------------

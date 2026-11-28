@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Inbox,
   Truck,
+  History,
   ShieldAlert,
   Users,
   UserPlus,
@@ -24,10 +25,12 @@ import type { Permission } from '@/Features/Auth/Utils/Permissions'
 import { Modal, Button } from '@/Components/Ui'
 import { TopNavbar } from '@/Components/Layout/TopNavbar'
 import { ChangePasswordModal } from '@/Features/Auth/Components/ChangePasswordModal'
+import { PendingApprovalsQueue } from '@/Features/Approvals/Components/PendingApprovalsQueue'
 import {
   DASHBOARD,
   ORDERS,
   TRIPS,
+  TRIP_LOGS,
   LIVE_MONITOR,
   USER_MANAGEMENT,
   COMPANIES,
@@ -44,6 +47,7 @@ interface NavItem {
   label: string
   icon: LucideIcon
   path?: string
+  action?: 'approvals'
   permission?: Permission
   disabled?: boolean
 }
@@ -55,27 +59,29 @@ interface NavSection {
 
 const baseNavSections: NavSection[] = [
   {
-    title: 'OPERATIONS',
+    title: 'OVERVIEW',
     items: [
       { label: 'Dashboard', icon: LayoutDashboard, path: DASHBOARD },
-      { label: 'Orders Inbox', icon: Inbox, path: ORDERS, permission: 'orders:view' },
       { label: 'Trips Management', icon: Truck, path: TRIPS, permission: 'trips:view' },
-      { label: 'Concern Handling Desk', icon: ShieldAlert, path: LIVE_MONITOR, permission: 'live_monitor:view' },
+      { label: 'Orders Inbox', icon: Inbox, path: ORDERS, permission: 'orders:view' },
+    ],
+  },
+  {
+    title: 'OPERATIONS',
+    items: [
       { label: 'Driver Directory', icon: Users, path: DRIVERS, permission: 'drivers:view' },
       { label: 'Driver Onboarding', icon: UserPlus, path: DRIVER_ONBOARDING, permission: 'drivers:onboard' },
+      { label: 'Concern Handling Desk', icon: ShieldAlert, path: LIVE_MONITOR, permission: 'live_monitor:view' },
+      { label: 'Trip Logs', icon: History, path: TRIP_LOGS, permission: 'trip_logs:view' },
+      { label: 'Approvals', icon: ShieldCheck, action: 'approvals', permission: 'approvals:view' },
     ],
   },
   {
-    title: 'MANAGEMENT',
+    title: 'FINANCE',
     items: [
-      { label: 'Companies', icon: Building2, path: COMPANIES, permission: 'companies:view' },
       { label: 'Payroll Settings', icon: CreditCard, path: PAYROLL, permission: 'payroll:view' },
       { label: 'Invoices & Statements', icon: FileText, path: INVOICES, permission: 'invoices:view' },
-    ],
-  },
-  {
-    title: 'REPORTS',
-    items: [
+      { label: 'Companies', icon: Building2, path: COMPANIES, permission: 'companies:view' },
       { label: 'Reports', icon: BarChart3, path: REPORTS, permission: 'reports:view' },
     ],
   },
@@ -89,6 +95,7 @@ export function AppShell() {
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
   const [isSignOutModalOpen, setIsSignOutModalOpen] = useState(false)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
+  const [isApprovalsOpen, setIsApprovalsOpen] = useState(false)
 
   // Automatically close mobile drawer when navigating to a new route
   const [prevPathname, setPrevPathname] = useState(location.pathname)
@@ -139,7 +146,7 @@ export function AppShell() {
     }
     if (adminItems.length > 0) {
       sections.push({
-        title: 'ADMINISTRATION',
+        title: 'CONFIGURATION',
         items: adminItems,
       })
     }
@@ -194,6 +201,25 @@ export function AppShell() {
             {section.items.map((item) => {
               const Icon = item.icon
               const isActive = isNavActive(item.path)
+
+              if (item.action === 'approvals') {
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => {
+                      onItemClick?.()
+                      setIsApprovalsOpen(true)
+                    }}
+                    className="sidebar-nav-item flex items-center justify-between w-full min-h-[38px] px-3 py-2 rounded-[10px] text-[13px] leading-5 transition-all group select-none text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A] font-medium cursor-pointer"
+                  >
+                    <div className="sidebar-nav-left flex items-center gap-2.5 min-w-0">
+                      <Icon className="w-[17px] h-[17px] shrink-0 text-[#475569] group-hover:text-[#0F172A] transition-colors" />
+                      <span className="truncate">{item.label}</span>
+                    </div>
+                  </button>
+                )
+              }
 
               if (item.disabled || !item.path) {
                 return (
@@ -304,6 +330,11 @@ export function AppShell() {
       </div>
 
       {/* Modals */}
+      <PendingApprovalsQueue
+        isOpen={isApprovalsOpen}
+        onClose={() => setIsApprovalsOpen(false)}
+      />
+
       <ChangePasswordModal
         isOpen={isChangePasswordOpen}
         onClose={() => setIsChangePasswordOpen(false)}

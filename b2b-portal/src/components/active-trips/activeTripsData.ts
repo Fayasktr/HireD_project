@@ -81,6 +81,8 @@ export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem 
     tripCode: codeFormatted,
     tripName: item.notes || `${vehicleName} Transfer`,
     notes: item.notes || undefined,
+    category: item.category || undefined,
+    otpRequired: item.otpRequired ?? undefined,
     tripAmount: rawTripAmount,
     status: isOngoing ? 'IN_TRANSIT' : 'DRIVER_ARRIVING',
     statusLabel: isOngoing ? 'IN TRANSIT' : 'ASSIGNED & EN ROUTE',

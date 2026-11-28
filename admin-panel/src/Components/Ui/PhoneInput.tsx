@@ -68,7 +68,7 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function
       )}
 
       <div className="flex items-start gap-2">
-        <div className={cn(countryCodeWidth, 'shrink-0 relative z-20')}>
+        <div className={cn(countryCodeWidth, 'shrink-0')}>
           <Select
             value={activeCountryCode}
             onChange={handleCountryChange}
@@ -78,7 +78,7 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function
             searchPlaceholder="Search country..."
             size="md"
             triggerClassName="px-2 font-mono text-xs whitespace-nowrap"
-            menuClassName="min-w-[220px] shadow-2xl z-[100]"
+            menuClassName="min-w-[220px] shadow-2xl"
           />
         </div>
 

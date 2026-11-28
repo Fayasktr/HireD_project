@@ -102,6 +102,7 @@ export interface Driver {
   district?: string | null
   zone?: string | null
   preferredZone?: string | null
+  preferredZones?: string[]
   pincode?: string | null
   locality?: string | null
   profileImageUrl?: string | null

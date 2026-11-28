@@ -125,6 +125,7 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
       expect(trip.driver.driverCode).toBe('DRV-7701');
       expect(trip.vehicle.registrationNumber).toBe('KL-07-CD-4512');
       expect(trip.startSelfieVerified).toBe(true);
+      expect(trip.closeSelfieVerified).toBe(false);
       expect(trip.dropOtp).toBe('4892');
 
       // Verify dynamic timing calculations

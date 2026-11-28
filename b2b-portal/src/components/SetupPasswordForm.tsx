@@ -250,7 +250,7 @@ export const SetupPasswordForm: React.FC = () => {
                 navigate('/dashboard');
               }}
             >
-              Open B2B Dashboard
+              Open Partner Dashboard
             </Button>
           </div>
         ) : (

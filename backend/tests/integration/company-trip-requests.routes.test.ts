@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
+import { HaversineRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
+import { estimateTransit } from '@shared/utils/distance.util.js';
 import { createApp } from '../../src/app.js';
 import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
 import { createCompanyTripRequestsModule } from '../../src/modules/company-trip-requests/index.js';
@@ -85,7 +87,11 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       deletedAt: null,
     });
 
-    const tripRequestsModule = createCompanyTripRequestsModule(repository, mockVehicleLookupRepository);
+    const tripRequestsModule = createCompanyTripRequestsModule(
+      repository,
+      mockVehicleLookupRepository,
+      new HaversineRouteDistanceProvider()
+    );
     app = createApp({
       customCompanyTripRequestsModule: tripRequestsModule,
     });
@@ -97,7 +103,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     const res = await request(app)
       .post('/api/v1/company/trip-requests')
       .send({
-        tripType: 'point to point',
         pickupAddress: 'Infopark Phase 2, Kochi',
         pickupLatitude: 12.9716,
         pickupLongitude: 77.5946,
@@ -139,8 +144,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     { status: OrderStatus.RECEIVED, reason: 'Old reason', expected: undefined },
   ])('returns the rejection reason only for rejected request details: $status', async ({ status, reason, expected }) => {
     const order = await repository.create({
-      code: 'ORD-REJECTION-TEST', companyId, status, source: OrderSource.B2B_PORTAL, tripType: 'POINT_TO_POINT',
-    });
+      code: 'ORD-REJECTION-TEST', companyId, status, source: OrderSource.B2B_PORTAL, });
     repository.store.get(order.id)!.rejectionReason = reason;
 
     const res = await request(app)
@@ -160,7 +164,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        tripType: 'point to point',
         pickupLatitude: 200.0,
         pickupLongitude: 77.5946,
         date: 'invalid-date',
@@ -180,7 +183,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        tripType: 'point to point',
         pickupAddress: 'Infopark Phase 2, Kochi',
         pickupLatitude: 12.9716,
         pickupLongitude: 77.5946,
@@ -205,7 +207,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
   it('creates trip request successfully with 201', async () => {
     const schedule = getFutureSchedule();
     const payload = {
-      tripType: 'point to point',
       pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
       pickupLatitude: 12.9716,
       pickupLongitude: 77.5946,
@@ -236,7 +237,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(tripReq.id).toBeDefined();
     expect(tripReq.code).toMatch(/^ORD-/);
     expect(tripReq.status).toBe('RECEIVED');
-    expect(tripReq.tripType).toBe('POINT_TO_POINT');
+    expect('tripType' in tripReq).toBe(false);
     expect(tripReq.pickupAddress).toBe('Infopark Phase 2, Kakkanad, Kochi');
     expect(tripReq.pickupLatitude).toBe(12.9716);
     expect(tripReq.pickupLongitude).toBe(77.5946);
@@ -247,11 +248,15 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(tripReq).not.toHaveProperty('automatic');
     expect(tripReq).not.toHaveProperty('isElectric');
     expect(tripReq.notes).toBe('Executive airport transfer');
-    expect(tripReq.etaMinutes).toBe(48);
-    expect(tripReq.distanceKm).toBe(20.1);
+    const expectedTransit = estimateTransit(
+      { latitude: payload.pickupLatitude, longitude: payload.pickupLongitude },
+      { latitude: payload.dropLatitude, longitude: payload.dropLongitude }
+    );
+    expect(tripReq.etaMinutes).toBe(expectedTransit.etaMinutes);
+    expect(tripReq.distanceKm).toBe(expectedTransit.distanceKm);
     const saved = await repository.findByIdAndCompanyId(tripReq.id, companyId);
-    expect(saved?.etaMinutes).toBe(48);
-    expect(saved?.distanceKm).toBe(20.1);
+    expect(saved?.etaMinutes).toBe(expectedTransit.etaMinutes);
+    expect(saved?.distanceKm).toBe(expectedTransit.distanceKm);
   });
 
   it('lists trip requests for authenticated company with 200', async () => {
@@ -260,7 +265,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        tripType: 'point to point',
         pickupAddress: 'Address A',
         pickupLatitude: 12.9716,
         pickupLongitude: 77.5946,
@@ -312,7 +316,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         companyId: ownerCompanyId,
         status: tripStatus === 'ONGOING' ? OrderStatus.ONGOING : OrderStatus.DRIVER_ASSIGNED,
         source: OrderSource.B2B_PORTAL,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Active trip pickup',
         dropAddress: 'Active trip drop',
         scheduledAt: new Date(`${schedule.date}T10:00:00`),
@@ -387,7 +390,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         companyId,
         status: OrderStatus.RECEIVED,
         source: OrderSource.B2B_PORTAL,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: `Pickup ${index}`,
         dropAddress: `Drop ${index}`,
         scheduledAt: new Date(`${schedule.date}T${String(10 + index).padStart(2, '0')}:00:00`),
@@ -400,7 +402,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       companyId,
       status: OrderStatus.RECEIVED,
       source: OrderSource.B2B_PORTAL,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Other vehicle pickup',
       dropAddress: 'Other vehicle drop',
       scheduledAt: new Date(`${schedule.date}T18:00:00`),
@@ -412,7 +413,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       companyId,
       status: OrderStatus.DRAFT,
       source: OrderSource.B2B_PORTAL,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Draft pickup',
       dropAddress: 'Draft drop',
       scheduledAt: new Date(`${schedule.date}T09:00:00`),
@@ -459,7 +459,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       companyId,
       status: OrderStatus.RECEIVED,
       source: OrderSource.B2B_PORTAL,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Pickup Rec',
       dropAddress: 'Drop Rec',
       scheduledAt: new Date(`${schedule.date}T10:00:00`),
@@ -471,7 +470,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       companyId,
       status: OrderStatus.CANCELLED,
       source: OrderSource.B2B_PORTAL,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Pickup Can',
       dropAddress: 'Drop Can',
       scheduledAt: new Date(`${schedule.date}T11:00:00`),
@@ -483,7 +481,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       companyId,
       status: OrderStatus.DRAFT,
       source: OrderSource.B2B_PORTAL,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Pickup Dft',
       dropAddress: 'Drop Dft',
       scheduledAt: new Date(`${schedule.date}T12:00:00`),
@@ -519,7 +516,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       companyId,
       status,
       source: OrderSource.B2B_PORTAL,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Pickup',
       dropAddress: 'Drop',
       scheduledAt: new Date(`${schedule.date}T10:00:00`),
@@ -544,7 +540,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        tripType: 'point to point',
         pickupAddress: 'Address A',
         pickupLatitude: 12.9716,
         pickupLongitude: 77.5946,
@@ -710,7 +705,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .set('Authorization', 'Bearer ' + token)
       .send({
-        tripType: 'point to point',
         pickupAddress: 'Original Pickup',
         pickupLatitude: 12.9716,
         pickupLongitude: 77.5946,
@@ -762,7 +756,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .set('Authorization', 'Bearer ' + token)
       .send({
-        tripType: 'point to point',
         pickupAddress: 'Pickup Place',
         pickupLatitude: 12.97,
         pickupLongitude: 77.59,
@@ -792,7 +785,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .set('Authorization', 'Bearer ' + token)
       .send({
-        tripType: 'point to point',
         pickupAddress: 'Address To Delete',
         pickupLatitude: 12.9716,
         pickupLongitude: 77.5946,
@@ -828,7 +820,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .set('Authorization', 'Bearer ' + token)
       .send({
-        tripType: 'point to point',
         pickupAddress: 'Pickup Place Assigned',
         pickupLatitude: 12.97,
         pickupLongitude: 77.59,
@@ -888,7 +879,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .set('Authorization', 'Bearer ' + token)
       .send({
-        tripType: 'point to point',
         pickupAddress: 'Pickup Place 2',
         pickupLatitude: 12.97,
         pickupLongitude: 77.59,
@@ -917,7 +907,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .set('Authorization', 'Bearer ' + token)
       .send({
-        tripType: 'point to point',
         pickupAddress: 'Kakkanad Office',
         pickupLatitude: 10.01,
         pickupLongitude: 76.35,
@@ -943,7 +932,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .set('Authorization', 'Bearer ' + token)
       .send({
-        tripType: 'point to point',
         pickupAddress: 'Kakkanad Office',
         pickupLatitude: 10.01,
         pickupLongitude: 76.35,
@@ -967,7 +955,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .post('/api/v1/company/trip-requests')
       .set('Authorization', 'Bearer ' + token)
       .send({
-        tripType: 'point to point',
         pickupAddress: 'Kakkanad Office',
         pickupLatitude: 10.01,
         pickupLongitude: 76.35,
@@ -991,7 +978,6 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       companyId,
       status: OrderStatus.COMPLETED,
       source: OrderSource.B2B_PORTAL,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Pickup Completed',
       dropAddress: 'Drop Completed',
       scheduledAt: new Date(),
@@ -1006,5 +992,203 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(res.body.data.tripRequests.length).toBeGreaterThanOrEqual(1);
     expect(res.body.data.tripRequests[0].status).toBe('COMPLETED');
     expect(res.body.data.pagination.statusCounts.COMPLETED).toBeGreaterThanOrEqual(1);
+  });
+
+  it('creates, updates, lists, and fetches native category fields across all 4 categories', async () => {
+    const schedule = getFutureSchedule(2);
+    const secondaryVehicleId = 'f5db6d7f-13ad-4b15-9f2d-4bd47977e5b2';
+    mockVehicles.set(secondaryVehicleId, {
+      id: secondaryVehicleId,
+      companyId,
+      vehicleNumber: 'KL-32-CD-5678',
+      vehicleModel: 'Maruti Ertiga',
+      vehicleType: 'CAR',
+      transmission: 'MANUAL',
+      fuelType: 'PETROL',
+      isAvailable: true,
+      deletedAt: null,
+    });
+
+    const createRes = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        category: 'OTHER_WORKS',
+        workType: 'Service',
+        otpRequired: false,
+        yardRuleRequired: false,
+        customChecklistConfig: [
+          { label: 'Collect service job card', required: true },
+          { label: 'Take odometer photo', required: false },
+        ],
+        pickupAddress: 'Elamkulam, Ernakulam, Kerala',
+        pickupLatitude: 9.9612,
+        pickupLongitude: 76.2973,
+        dropAddress: 'Pulleppady, Ernakulam, Kerala',
+        dropLatitude: 9.9882,
+        dropLongitude: 76.2869,
+        distance: 4.2,
+        eta: 15,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleId: availableVehicleId,
+        note: 'Call gate security on arrival',
+      });
+
+    expect(createRes.status).toBe(201);
+    const createdId = createRes.body.data.tripRequest.id;
+    expect(createRes.body.data.tripRequest.category).toBe('OTHER_WORKS');
+    expect(createRes.body.data.tripRequest.workType).toBe('Service');
+    expect(createRes.body.data.tripRequest.otpRequired).toBe(false);
+    expect(createRes.body.data.tripRequest.yardRuleRequired).toBe(false);
+    expect(createRes.body.data.tripRequest.customChecklistConfig).toEqual([
+      { label: 'Collect service job card', required: true },
+      { label: 'Take odometer photo', required: false },
+    ]);
+
+    const listRes = await request(app)
+      .get('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`);
+    expect(listRes.status).toBe(200);
+    const listItem = listRes.body.data.tripRequests.find((item: any) => item.id === createdId);
+    expect(listItem).toMatchObject({
+      category: 'OTHER_WORKS',
+      workType: 'Service',
+      otpRequired: false,
+      yardRuleRequired: false,
+    });
+    expect('tripAmount' in listItem).toBe(true);
+    expect('tripAmout' in listItem).toBe(true);
+
+    const updateRes = await request(app)
+      .put(`/api/v1/company/trip-requests/${createdId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        category: 'VEHICLE_CHANGE',
+        secondaryVehicleId,
+      });
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.data.tripRequest.category).toBe('VEHICLE_CHANGE');
+    expect(updateRes.body.data.tripRequest.secondaryVehicleId).toBe(secondaryVehicleId);
+    expect(updateRes.body.data.tripRequest.otpRequired).toBe(true);
+    expect(updateRes.body.data.tripRequest.yardRuleRequired).toBe(true);
+    expect(updateRes.body.data.tripRequest.workType).toBeNull();
+    expect(updateRes.body.data.tripRequest.customChecklistConfig).toBeNull();
+
+    const detailRes = await request(app)
+      .get(`/api/v1/company/trip-requests/${createdId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.data.tripRequest).toMatchObject({
+      category: 'VEHICLE_CHANGE',
+      secondaryVehicleId,
+      workType: null,
+      otpRequired: true,
+      yardRuleRequired: true,
+      customChecklistConfig: null,
+    });
+
+    const draftSchedule = getFutureSchedule(3);
+    const draftRes = await request(app)
+      .post('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        category: 'RETURN',
+        pickupAddress: 'Elamkulam, Ernakulam, Kerala',
+        pickupLatitude: 9.9612,
+        pickupLongitude: 76.2973,
+        dropAddress: 'Pulleppady, Ernakulam, Kerala',
+        dropLatitude: 9.9882,
+        dropLongitude: 76.2869,
+        date: draftSchedule.date,
+        time: draftSchedule.time,
+        vehicleId: availableVehicleId,
+      });
+    expect(draftRes.status).toBe(201);
+    const draftId = draftRes.body.data.tripRequest.id;
+    expect(draftRes.body.data.tripRequest.category).toBe('RETURN');
+
+    const submitDraftRes = await request(app)
+      .post(`/api/v1/company/trip-requests/drafts/${draftId}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({});
+    expect(submitDraftRes.status).toBe(200);
+    expect(submitDraftRes.body.data.tripRequest.category).toBe('RETURN');
+    expect(submitDraftRes.body.data.tripRequest.otpRequired).toBe(true);
+    expect(submitDraftRes.body.data.tripRequest.yardRuleRequired).toBe(true);
+  });
+
+  it('persists and projects estimatedAmount across create, list, detail, and draft endpoints', async () => {
+    const schedule = getFutureSchedule(4);
+    const createRes = await request(app)
+      .post('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        category: 'DELIVERY',
+        pickupAddress: 'Elamkulam, Ernakulam, Kerala',
+        pickupLatitude: 9.9612,
+        pickupLongitude: 76.2973,
+        dropAddress: 'Pulleppady, Ernakulam, Kerala',
+        dropLatitude: 9.9882,
+        dropLongitude: 76.2869,
+        distance: 4.2,
+        eta: 15,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleId: availableVehicleId,
+        estimatedAmount: 575,
+      });
+
+    expect(createRes.status).toBe(201);
+    const createdId = createRes.body.data.tripRequest.id;
+    expect(createRes.body.data.tripRequest.estimatedAmount).toBe(575);
+
+    const listRes = await request(app)
+      .get('/api/v1/company/trip-requests')
+      .set('Authorization', `Bearer ${token}`);
+    expect(listRes.status).toBe(200);
+    const listItem = listRes.body.data.tripRequests.find((item: any) => item.id === createdId);
+    expect(listItem.estimatedAmount).toBe(575);
+
+    const detailRes = await request(app)
+      .get(`/api/v1/company/trip-requests/${createdId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.data.tripRequest.estimatedAmount).toBe(575);
+    expect('tripAmout' in detailRes.body.data.tripRequest).toBe(true);
+
+    const draftSchedule = getFutureSchedule(5);
+    const draftRes = await request(app)
+      .post('/api/v1/company/trip-requests/drafts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        pickupAddress: 'Elamkulam, Ernakulam, Kerala',
+        pickupLatitude: 9.9612,
+        pickupLongitude: 76.2973,
+        dropAddress: 'Pulleppady, Ernakulam, Kerala',
+        dropLatitude: 9.9882,
+        dropLongitude: 76.2869,
+        date: draftSchedule.date,
+        time: draftSchedule.time,
+        vehicleId: availableVehicleId,
+        estimatedAmount: 410,
+      });
+    expect(draftRes.status).toBe(201);
+    const draftId = draftRes.body.data.tripRequest.id;
+    expect(draftRes.body.data.tripRequest.estimatedAmount).toBe(410);
+
+    const updateDraftRes = await request(app)
+      .put(`/api/v1/company/trip-requests/drafts/${draftId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ estimatedAmount: 465 });
+    expect(updateDraftRes.status).toBe(200);
+    expect(updateDraftRes.body.data.tripRequest.estimatedAmount).toBe(465);
+
+    const submitDraftRes = await request(app)
+      .post(`/api/v1/company/trip-requests/drafts/${draftId}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ estimatedAmount: 490 });
+    expect(submitDraftRes.status).toBe(200);
+    expect(submitDraftRes.body.data.tripRequest.estimatedAmount).toBe(490);
   });
 });

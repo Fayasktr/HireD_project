@@ -396,7 +396,8 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     expect(await screen.findByRole('heading', { name: /Assign Driver to Trip TRP-1002/i })).toBeInTheDocument()
 
     // Select driver
-    const driverSelect = screen.getByRole('combobox')
+    const assignModal = screen.getByRole('dialog')
+    const driverSelect = within(assignModal).getByRole('combobox')
     await waitFor(() => {
       expect(within(driverSelect).getByText(/Sunil Kulkarni/i)).toBeInTheDocument()
     })
@@ -431,7 +432,8 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     expect(await screen.findByRole('heading', { name: /Reassign Driver to Trip TRP-1001/i })).toBeInTheDocument()
 
     // Select replacement driver
-    const driverSelect = screen.getByRole('combobox')
+    const reassignModal = screen.getByRole('dialog')
+    const driverSelect = within(reassignModal).getByRole('combobox')
     await waitFor(() => {
       expect(within(driverSelect).getByText(/Sunil Kulkarni/i)).toBeInTheDocument()
     })

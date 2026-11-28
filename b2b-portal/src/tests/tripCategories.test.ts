@@ -173,7 +173,6 @@ describe('tripCategories constants & helpers', () => {
       status: 'HELD_FOR_CREDIT_APPROVAL',
       source: 'B2B_PORTAL',
       companyId: 'cmp-1',
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Yard A',
       pickupLatitude: 10.0,
       pickupLongitude: 76.3,

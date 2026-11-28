@@ -20,7 +20,13 @@ import { AdminStatementsController } from './controllers/admin-statements.contro
 import { createAdminStatementsRouter } from './routes/admin-statements.routes.js';
 import { StatementBillingCalculator } from './services/statement-billing-calculator.js';
 import { HtmlStatementInvoicePresenter } from './services/statement-invoice-presenter.js';
+import { StatementExportPresenter } from './services/statement-export-presenter.js';
 import { IEmailService, emailUtil } from '../../shared/utils/email.util.js';
+import {
+  INotificationService,
+  notificationService as defaultNotificationService,
+  noopNotificationService,
+} from '../notifications/index.js';
 
 export * from './types/admin-statements.types.js';
 export * from './validations/admin-statements.validation.js';
@@ -46,12 +52,19 @@ export interface AdminStatementsModule {
 export function createAdminStatementsModule(
   dbClientOrRepository: PrismaClient | IAdminStatementsRepository = defaultPrisma,
   emailService: IEmailService = emailUtil,
-  authMiddleware?: RequestHandler
+  authMiddleware?: RequestHandler,
+  notificationService?: INotificationService
 ): AdminStatementsModule {
   const repository =
     typeof (dbClientOrRepository as IAdminStatementsRepository).findByCompanyAndMonth === 'function'
       ? (dbClientOrRepository as IAdminStatementsRepository)
       : new PrismaAdminStatementsRepository(dbClientOrRepository as PrismaClient);
+
+  const resolvedNotifier =
+    notificationService ??
+    (repository instanceof PrismaAdminStatementsRepository
+      ? defaultNotificationService
+      : noopNotificationService);
 
   const billingCalculator = new StatementBillingCalculator();
   const invoicePresenter = new HtmlStatementInvoicePresenter();
@@ -59,7 +72,9 @@ export function createAdminStatementsModule(
     repository,
     emailService,
     billingCalculator,
-    invoicePresenter
+    invoicePresenter,
+    new StatementExportPresenter(),
+    resolvedNotifier
   );
   const controller = new AdminStatementsController(service);
   const router = createAdminStatementsRouter(controller, authMiddleware);

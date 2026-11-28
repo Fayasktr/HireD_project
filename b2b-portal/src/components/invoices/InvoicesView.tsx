@@ -4,6 +4,7 @@
  * Provides itemized trip expense sheets, pop-up modal, and branded Tax Invoice download with HireD logo.
  */
 import React, { useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Receipt, Loader2 } from 'lucide-react';
 import type {
   InvoiceStatement,
@@ -18,6 +19,7 @@ import { InvoiceStatementCard } from './InvoiceStatementCard';
 import { InvoicesFinancialMatrix } from './InvoicesFinancialMatrix';
 import { WireInstructionsModal } from './WireInstructionsModal';
 import { StatementTripsModal } from './StatementTripsModal';
+import { TransactionLedgerTab } from './TransactionLedgerTab';
 import { printOrDownloadTaxInvoice } from './invoiceDownloader';
 import { getCompanyStatementById } from '../../services/statementService';
 import { useCompanyStatements } from '../../hooks/useCompanyStatements';
@@ -37,6 +39,9 @@ const DEFAULT_EMPTY_STATS: InvoicesStats = {
 };
 
 export const InvoicesView: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeSubTab = searchParams.get('tab') === 'ledger' ? 'ledger' : 'statements';
+
   const company = useAuthStore((state) => state.company);
   const user = useAuthStore((state) => state.user);
   const companyName = company?.companyName || user?.companyName || 'Corporate Partner';
@@ -132,7 +137,37 @@ export const InvoicesView: React.FC = () => {
         <CreditLimitCard compact />
       </div>
 
-      {/* 2. Toolbar: Search, Month selector, Status Tabs, View Switcher */}
+      {/* Sub-tabs: Statements vs Transaction Ledger */}
+      <div className="flex items-center gap-2 mb-4 border-b border-slate-200 pb-2">
+        <button
+          type="button"
+          onClick={() => setSearchParams({})}
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+            activeSubTab === 'statements'
+              ? 'bg-[#6F2794] text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          Statements
+        </button>
+        <button
+          type="button"
+          onClick={() => setSearchParams({ tab: 'ledger' })}
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+            activeSubTab === 'ledger'
+              ? 'bg-[#6F2794] text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          Transaction Ledger
+        </button>
+      </div>
+
+      {activeSubTab === 'ledger' ? (
+        <TransactionLedgerTab />
+      ) : (
+        <>
+          {/* 2. Toolbar: Search, Month selector, Status Tabs, View Switcher */}
       <InvoicesToolbar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -186,6 +221,8 @@ export const InvoicesView: React.FC = () => {
           onDownloadTaxInvoice={handleDownloadTaxInvoice}
           onViewTrips={handleViewTrips}
         />
+      )}
+        </>
       )}
 
       {/* 4. Wire Instructions Modal */}

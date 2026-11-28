@@ -8,8 +8,13 @@ import {
   Navigation,
   AlertTriangle,
   IndianRupee,
+  CreditCard,
 } from 'lucide-react';
-import { useTripFareEstimate } from '../../hooks/useRateCard';
+import {
+  isValidCoordinatePoint,
+  useTripFareEstimate,
+  useCompanyCreditStatus,
+} from '../../hooks/useRateCard';
 import {
   TRIP_CATEGORY_META,
   sanitizeChecklistItems,
@@ -22,7 +27,7 @@ import type {
 } from './bookingTypes';
 import { VEHICLE_CATEGORIES } from './bookingTypes';
 import type { CompanyVehicle } from '@/components/dashboard/fleetTypes';
-import { calculateDistanceAndEta } from '@/utils/distanceUtils';
+import { calculateDistanceAndEta, formatEtaMinutes } from '@/utils/distanceUtils';
 
 export interface BookingSummarySidebarProps {
   categoryConfig?: TripCategoryConfig;
@@ -76,15 +81,32 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
     ? sanitizeChecklistItems(categoryConfig.customChecklistItems).length
     : 0;
 
-  // Dynamic Distance & ETA based on coordinates
-  const { distanceKm, formattedEta } = React.useMemo(() => {
+  // haversine fallback when no server estimate is available
+  const fallbackTransit = React.useMemo(() => {
     return calculateDistanceAndEta(pickupCoords, destinationCoords);
   }, [pickupCoords, destinationCoords]);
 
-  const hasRoute = Boolean(pickupLocation && destinationLocation && distanceKm > 0);
+  const hasLocations = Boolean(pickupLocation.trim() && destinationLocation.trim());
+  const hasCoords =
+    isValidCoordinatePoint(pickupCoords) && isValidCoordinatePoint(destinationCoords);
   const { data: fareEstimate, isLoading: isEstimatingFare } = useTripFareEstimate(
-    hasRoute ? distanceKm : undefined
+    hasLocations ? pickupCoords : undefined,
+    hasLocations ? destinationCoords : undefined
   );
+  const { data: creditStatus } = useCompanyCreditStatus();
+  const hasConfiguredCreditLimit = Boolean(creditStatus && creditStatus.creditLimit > 0);
+  const isAlreadyCreditExceeded = Boolean(
+    hasConfiguredCreditLimit &&
+      creditStatus &&
+      (creditStatus.isCreditExceeded || creditStatus.availableCredit <= 0)
+  );
+  const wouldExceedOnRoute = Boolean(fareEstimate?.creditCheck?.wouldExceedCredit);
+
+  const displayDistanceKm = fareEstimate?.distanceKm ?? fallbackTransit.distanceKm;
+  const displayFormattedEta =
+    typeof fareEstimate?.etaMinutes === 'number'
+      ? formatEtaMinutes(fareEstimate.etaMinutes)
+      : fallbackTransit.formattedEta;
 
   return (
     <aside className="booking-summary-column" aria-label="Booking Summary">
@@ -115,21 +137,31 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
 
           {/* Connector Line with Distance / ETA */}
           <div className="timeline-connector">
-            {pickupLocation && destinationLocation ? (
-              <span
-                className="timeline-distance-pill"
-                title={`Road distance: ~${distanceKm} km • Estimated travel time: ~${formattedEta}`}
-              >
-                <Navigation size={11} className="text-[#6F2794] shrink-0" />
-                <span>~{distanceKm} km</span>
-                <span className="text-slate-300">•</span>
-                <Clock size={11} className="text-slate-500 shrink-0" />
-                <span>Est. {formattedEta}</span>
-              </span>
-            ) : (
+            {!hasLocations ? (
               <span className="timeline-distance-pill text-slate-400">
                 <Clock size={11} className="text-slate-400 shrink-0" />
                 <span>Route calculation pending</span>
+              </span>
+            ) : !hasCoords ? (
+              <span className="timeline-distance-pill text-slate-400">
+                <Navigation size={11} className="text-slate-400 shrink-0" />
+                <span>Select map pins for route &amp; fare estimate</span>
+              </span>
+            ) : isEstimatingFare ? (
+              <span className="timeline-distance-pill text-slate-500">
+                <Loader2 size={11} className="animate-spin text-[#6F2794] shrink-0" />
+                <span>Calculating route...</span>
+              </span>
+            ) : (
+              <span
+                className="timeline-distance-pill"
+                title={`Road distance: ${displayDistanceKm} km • Estimated travel time: ${displayFormattedEta}`}
+              >
+                <Navigation size={11} className="text-[#6F2794] shrink-0" />
+                <span>{fareEstimate ? `${displayDistanceKm} km` : `~${displayDistanceKm} km`}</span>
+                <span className="text-slate-300">•</span>
+                <Clock size={11} className="text-slate-500 shrink-0" />
+                <span>Est. {displayFormattedEta}</span>
               </span>
             )}
           </div>
@@ -262,40 +294,25 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
             </span>
           </div>
 
-          {hasRoute && (
+          {hasLocations && (
             <div className="summary-detail-row items-start">
               <span className="summary-detail-label flex items-center gap-1">
                 <IndianRupee size={12} className="text-[#6F2794]" />
                 <span>Estimated Fare</span>
               </span>
               <div className="text-right">
-                {isEstimatingFare ? (
+                {!hasCoords ? (
+                  <span className="text-xs text-slate-400 italic">
+                    Select map pins for route &amp; fare estimate
+                  </span>
+                ) : isEstimatingFare ? (
                   <span className="text-xs text-slate-400 inline-flex items-center gap-1">
                     <Loader2 size={11} className="animate-spin" />
                     Calculating...
                   </span>
                 ) : fareEstimate && typeof fareEstimate.estimatedFare === 'number' ? (
-                  <div className="space-y-0.5">
-                    <div className="text-sm font-bold text-[#6F2794]">
-                      ₹{fareEstimate.estimatedFare.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                    </div>
-                    {fareEstimate.breakdown && (
-                      <div className="text-[11px] text-slate-500">
-                        Base ₹{fareEstimate.breakdown.baseFare.toLocaleString('en-IN')}
-                        {fareEstimate.breakdown.billableKm > 0 && fareEstimate.breakdown.ratePerKm > 0
-                          ? ` + ${fareEstimate.breakdown.billableKm} km × ₹${fareEstimate.breakdown.ratePerKm}`
-                          : ''}
-                      </div>
-                    )}
-                    {fareEstimate.breakdown?.tiers && fareEstimate.breakdown.tiers.length > 0 && (
-                      <div className="text-[10px] text-slate-400">
-                        {fareEstimate.breakdown.tiers.length} progressive tier
-                        {fareEstimate.breakdown.tiers.length === 1 ? '' : 's'}
-                      </div>
-                    )}
-                    <div className="text-[10px] text-slate-400">
-                      Map estimate; final bill uses verified odometer km
-                    </div>
+                  <div className="text-sm font-bold text-[#6F2794]">
+                    ₹{Math.round(fareEstimate.estimatedFare).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   </div>
                 ) : (
                   <span className="text-xs text-slate-400 italic">Fare estimate unavailable</span>
@@ -303,19 +320,51 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
               </div>
             </div>
           )}
+          {hasConfiguredCreditLimit && creditStatus && (
+            <div className="summary-detail-row items-start">
+              <span className="summary-detail-label flex items-center gap-1">
+                <CreditCard size={12} className="text-[#6F2794]" />
+                <span>Available Credit</span>
+              </span>
+              <div className="text-right">
+                <div
+                  className={`text-xs font-bold ${
+                    isAlreadyCreditExceeded || wouldExceedOnRoute
+                      ? 'text-amber-700'
+                      : 'text-emerald-700'
+                  }`}
+                >
+                  ₹{Math.max(creditStatus.availableCredit, 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                </div>
+                <div className="text-[10px] text-slate-400">
+                  of ₹{creditStatus.creditLimit.toLocaleString('en-IN', { maximumFractionDigits: 2 })} limit
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Non-blocking Credit Hold Warning */}
-        {fareEstimate?.creditCheck?.wouldExceedCredit && (
+        {(wouldExceedOnRoute || isAlreadyCreditExceeded) && (
           <div
             role="alert"
             className="mb-3 flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900"
           >
             <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
             <span>
-              Estimated fare exceeds your available credit (₹
-              {Math.max(fareEstimate.creditCheck.availableCredit, 0).toLocaleString('en-IN')}).
-              Submitting will place this order on <strong>Credit Hold</strong> for Admin approval.
+              {wouldExceedOnRoute && fareEstimate?.creditCheck ? (
+                <>
+                  This order exceeds your remaining available credit (₹
+                  {Math.max(fareEstimate.creditCheck.availableCredit, 0).toLocaleString('en-IN')}). It will be
+                  held for <strong>Operations Admin approval</strong> upon submission.
+                </>
+              ) : (
+                <>
+                  Your revolving credit limit is currently reached (₹
+                  {Math.max(creditStatus?.availableCredit ?? 0, 0).toLocaleString('en-IN')} available). New
+                  orders will be held for <strong>Operations Admin approval</strong> upon submission.
+                </>
+              )}
             </span>
           </div>
         )}

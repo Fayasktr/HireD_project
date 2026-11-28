@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 export const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/
 export const PHONE_REGEX = /^(\+91[\s-]?)?[6789]\d{9}$/
+export const MAX_CREDIT_LIMIT = 1_000_000_000
 
 export function splitPhoneWithCountryCode(raw?: string): { countryCode: string; localDigits: string } {
   const trimmed = (raw || '').trim()

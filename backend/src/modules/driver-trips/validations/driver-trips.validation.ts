@@ -44,7 +44,7 @@ const customChecklistItemSchema = z.object({
 }).strict();
 
 const startTripSchema = z.object({
-  selfiePath: z.string().trim().min(1).max(512).nullish(),
+  selfiePath: z.string().trim().min(1).max(512),
   startOdometerReading: twoDecimalNonNegativeSchema,
   startOdometerPhotoPath: z.string().trim().min(1).max(512),
   vehiclePhotos: vehicleAnglePhotosSchema.optional(),

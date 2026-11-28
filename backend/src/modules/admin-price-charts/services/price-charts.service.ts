@@ -1,4 +1,14 @@
+import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
+import {
+  HaversineRouteDistanceProvider,
+  IRouteDistanceProvider,
+  resolvePrimaryRouteMetrics,
+} from '@shared/routing/route-distance.provider.js';
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
 import { IApprovalsService } from '../../admin-approvals/types/approvals.types.js';
 import { PrismaPriceChartsRepository } from '../repositories/price-charts.repository.js';
 import {
@@ -6,6 +16,7 @@ import {
   ClientRateCardResponse,
   CreditStatusResponse,
   DriverType,
+  EstimateClientFareQuery,
   PayoutCalculationResult,
   StaffEvidenceDto,
   UpsertClientPriceChartDto,
@@ -25,7 +36,9 @@ export const IST_OFFSET_HOURS = 5.5;
 export class PriceChartsService {
   constructor(
     private readonly repository: PrismaPriceChartsRepository,
-    private readonly approvalsService?: IApprovalsService
+    private readonly approvalsService?: IApprovalsService,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+    private readonly routeDistanceProvider: IRouteDistanceProvider = new HaversineRouteDistanceProvider()
   ) {}
 
   async getClientPriceChart(companyId?: string): Promise<ClientRateCardResponse> {
@@ -39,15 +52,41 @@ export class PriceChartsService {
   // estimate trip fare from active company or global rate card and check credit
   async estimateCompanyTripFare(
     companyId: string,
-    distanceKm: number
+    queryOrDistance: number | EstimateClientFareQuery
   ): Promise<ClientFareEstimateResponse> {
     const chart = await this.repository.findClientPriceChart(companyId);
     if (!chart || chart.bands.length === 0) {
       throw new NotFoundError('No active price chart found');
     }
 
+    const query: EstimateClientFareQuery =
+      typeof queryOrDistance === 'number' ? { distanceKm: queryOrDistance } : queryOrDistance;
+
+    let distanceKm: number;
+    let etaMinutes: number | undefined;
+
+    if (
+      query.pickupLat !== undefined &&
+      query.pickupLng !== undefined &&
+      query.dropLat !== undefined &&
+      query.dropLng !== undefined
+    ) {
+      const route = await resolvePrimaryRouteMetrics(
+        this.routeDistanceProvider,
+        { latitude: query.pickupLat, longitude: query.pickupLng },
+        { latitude: query.dropLat, longitude: query.dropLng }
+      );
+      distanceKm = route.distanceKm;
+      etaMinutes = route.etaMinutes;
+    } else if (query.distanceKm !== undefined) {
+      distanceKm = query.distanceKm;
+    } else {
+      throw new BadRequestError('Either distanceKm or all route coordinates are required');
+    }
+
     const creditStatus = await this.getCompanyCreditStatus(companyId);
-    return calculateClientFareFromChart(chart, distanceKm, creditStatus);
+    const estimate = calculateClientFareFromChart(chart, distanceKm, creditStatus);
+    return etaMinutes !== undefined ? { ...estimate, etaMinutes } : estimate;
   }
 
   async upsertClientPriceChart(
@@ -229,6 +268,10 @@ export class PriceChartsService {
     creditLimit: number,
     user: { sub: string; role: string }
   ) {
+    if (!Number.isFinite(creditLimit) || creditLimit < 0 || creditLimit > MAX_CREDIT_AMOUNT) {
+      throw new BadRequestError('Credit limit must be between ₹0 and ₹1,00,00,00,000');
+    }
+
     const isAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
 
     if (!isAdmin && this.approvalsService) {
@@ -309,6 +352,21 @@ export class PriceChartsService {
       approvalRequestId = approval.id;
     }
 
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'OUTSOURCED_SHARE_UPDATED',
+      actorType: 'ADMIN',
+      actorUserId: user.sub,
+      actorRole: user.role,
+      summary: `Outsourced driver payout set to ₹${dto.outsourcedAmount}${isHeldForReview ? ' (held for review)' : ''}`,
+      reason: dto.notes ?? null,
+      metadata: {
+        outsourcedAmount: dto.outsourcedAmount,
+        isHeldForReview,
+        approvalRequestId,
+      },
+    });
+
     return {
       tripId,
       outsourcedAmount: dto.outsourcedAmount,
@@ -342,6 +400,20 @@ export class PriceChartsService {
       notes: dto.notes,
       editorAdminId: user.sub,
       existingAuditLog: trip.editAuditLog,
+    });
+
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'TRIP_EDITED',
+      actorType: 'ADMIN',
+      actorUserId: user.sub,
+      actorRole: user.role,
+      summary: `Staff recorded manual trip evidence (${odometerDistanceKm} km)`,
+      reason: dto.notes ?? null,
+      metadata: {
+        manualEvidence: true,
+        odometerDistanceKm,
+      },
     });
 
     return {

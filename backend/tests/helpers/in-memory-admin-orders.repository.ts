@@ -9,6 +9,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { calculateClientFare } from '../../src/shared/pricing/client-fare-calculator.js';
 import {
   AdminCompanySummaryDto,
   AdminOrderDetailCompanyDto,
@@ -32,6 +33,7 @@ import {
   OrderAnalyticsCounts,
   OrderAnalyticsRange,
   OrderAttemptTreeDbRecord,
+  OrderEstimateContextRecord,
   OrderRecoveryTreeDbRecord,
   OrderRecoveryTreeDbTripRecord,
   RegenerateOrderOtpRepoInput,
@@ -69,6 +71,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     fullName: string;
     phone: string;
     status: string;
+    driverType?: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
+    salaryPayoutPercent?: number | null;
     zone?: string | null;
     locality?: string | null;
     vehicleType?: string | null;
@@ -83,6 +87,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     }>;
     trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
   }>();
+  private clientPriceCharts = new Map<string, NonNullable<OrderEstimateContextRecord['clientChart']>>();
+  private activeDriverPayoutChart: OrderEstimateContextRecord['driverChart'] = null;
   private detailedTrips = new Map<string, {
     id: string;
     code: string;
@@ -165,6 +171,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     fullName: string;
     phone: string;
     status: string;
+    driverType?: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
+    salaryPayoutPercent?: number | null;
     zone?: string | null;
     locality?: string | null;
     vehicleType?: string | null;
@@ -180,6 +188,58 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
   }): void {
     this.drivers.set(driver.id, driver);
+  }
+
+  public seedClientPriceChart(chart: NonNullable<OrderEstimateContextRecord['clientChart']>): void {
+    this.clientPriceCharts.set(chart.companyId ?? '__GLOBAL__', chart);
+  }
+
+  public seedDriverPayoutChart(chart: NonNullable<OrderEstimateContextRecord['driverChart']>): void {
+    this.activeDriverPayoutChart = chart;
+  }
+
+  public async estimateOrderClientCharge(
+    companyId: string | null,
+    distanceKm: number | null,
+  ): Promise<number> {
+    if (distanceKm == null || distanceKm <= 0) return 0;
+    const chart =
+      (companyId ? this.clientPriceCharts.get(companyId) : undefined) ??
+      this.clientPriceCharts.get('__GLOBAL__');
+    if (!chart) return 0;
+    const calc = calculateClientFare(chart.bands, distanceKm, chart.pricingMode);
+    return calc ? calc.estimatedTotal : 0;
+  }
+
+  public async getOrderFareEstimateContext(
+    orderId: string,
+    driverId?: string,
+  ): Promise<OrderEstimateContextRecord | null> {
+    const order = this.orders.get(orderId);
+    if (!order) return null;
+    const clientChart =
+      (order.companyId ? this.clientPriceCharts.get(order.companyId) : undefined) ??
+      this.clientPriceCharts.get('__GLOBAL__') ??
+      null;
+    const drv = driverId ? this.drivers.get(driverId) : undefined;
+    return {
+      orderId: order.id,
+      companyId: order.companyId || null,
+      distanceKm: order.distanceKm,
+      scheduledAt: order.scheduledAt,
+      storedAmount: order.amount,
+      storedEstimatedAmount: order.estimatedAmount,
+      clientChart,
+      driver: drv
+        ? {
+            id: drv.id,
+            fullName: drv.fullName,
+            driverType: drv.driverType ?? 'COMMISSION',
+            salaryPayoutPercent: drv.salaryPayoutPercent ?? 25,
+          }
+        : null,
+      driverChart: this.activeDriverPayoutChart,
+    };
   }
 
   public seedTrip(trip: AdminTripEntity): void {
@@ -242,6 +302,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     this.trips.clear();
     this.attemptTreeRecords.clear();
     this.recoveryTreeRecords.clear();
+    this.clientPriceCharts.clear();
+    this.activeDriverPayoutChart = null;
   }
 
   public async findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null> {
@@ -256,7 +318,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: data.status,
       source: data.source,
       companyId: data.companyId,
-      tripType: data.tripType,
       pickupAddress: data.pickupAddress,
       pickupLatitude: data.pickupLatitude,
       pickupLongitude: data.pickupLongitude,
@@ -390,7 +451,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         companyId: order.companyId,
         company: companySummary,
         vehicle: 'vehicle' in order ? (order as unknown as TriageOrderEntity).vehicle : null,
-        tripType: order.tripType,
         pickupAddress: order.pickupAddress,
         pickupLatitude: order.pickupLatitude,
         pickupLongitude: order.pickupLongitude,
@@ -495,7 +555,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         status: order.status,
         source: order.source,
         companyId: order.companyId,
-        tripType: order.tripType,
         pickupAddress: order.pickupAddress,
         pickupLatitude: order.pickupLatitude,
         pickupLongitude: order.pickupLongitude,
@@ -537,7 +596,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: order.status,
       source: order.source,
       companyId: order.companyId,
-      tripType: order.tripType,
       pickupAddress: order.pickupAddress,
       pickupLatitude: order.pickupLatitude,
       pickupLongitude: order.pickupLongitude,
@@ -584,7 +642,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: data.status,
       source: existing.source,
       companyId: existing.companyId,
-      tripType: existing.tripType,
       pickupAddress: existing.pickupAddress,
       pickupLatitude: existing.pickupLatitude,
       pickupLongitude: existing.pickupLongitude,
@@ -627,7 +684,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: data.status,
       source: existing.source,
       companyId: existing.companyId,
-      tripType: existing.tripType,
       pickupAddress: existing.pickupAddress,
       pickupLatitude: existing.pickupLatitude,
       pickupLongitude: existing.pickupLongitude,
@@ -670,7 +726,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: existing.status,
       source: existing.source,
       companyId: existing.companyId,
-      tripType: existing.tripType,
       pickupAddress: existing.pickupAddress,
       pickupLatitude: existing.pickupLatitude,
       pickupLongitude: existing.pickupLongitude,
@@ -824,6 +879,15 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     };
   }
 
+  public async listCandidateDrivers(): Promise<DispatchCandidateDriverDto[]> {
+    const result: DispatchCandidateDriverDto[] = [];
+    for (const driver of this.drivers.values()) {
+      const candidate = await this.findDriverForDispatch(driver.id);
+      if (candidate) result.push(candidate);
+    }
+    return result;
+  }
+
   public async atomicDispatchOrder(
     orderId: string,
     input: CreateTripFromOrderRepoInput
@@ -852,7 +916,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: OrderStatus.ASSIGNED,
       source: existing.source,
       companyId: existing.companyId,
-      tripType: existing.tripType,
       pickupAddress: existing.pickupAddress,
       pickupLatitude: existing.pickupLatitude,
       pickupLongitude: existing.pickupLongitude,
@@ -868,10 +931,10 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       notes: existing.notes,
       distanceKm: existing.distanceKm,
       etaMinutes: existing.etaMinutes,
-      amount: existing.amount,
-      fareConfirmedAt: existing.fareConfirmedAt,
+      amount: input.fareUpdate?.amount ?? input.acceptance?.amount ?? existing.amount,
+      fareConfirmedAt: input.fareUpdate?.fareConfirmedAt ?? input.acceptance?.fareConfirmedAt ?? existing.fareConfirmedAt,
       fareConfirmedBy: existing.fareConfirmedBy,
-      fareAdjustmentNote: existing.fareAdjustmentNote,
+      fareAdjustmentNote: input.fareUpdate?.fareAdjustmentNote ?? input.acceptance?.fareAdjustmentNote ?? existing.fareAdjustmentNote,
       deliveryOtp,
       createdAt: existing.createdAt,
       updatedAt: new Date(),
@@ -1190,7 +1253,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: existing.status,
       source: existing.source,
       companyId: existing.companyId,
-      tripType: existing.tripType,
       pickupAddress: existing.pickupAddress,
       pickupLatitude: existing.pickupLatitude,
       pickupLongitude: existing.pickupLongitude,
@@ -1386,7 +1448,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: existing.status,
       source: existing.source,
       companyId: existing.companyId,
-      tripType: existing.tripType,
       pickupAddress: existing.pickupAddress,
       pickupLatitude: existing.pickupLatitude,
       pickupLongitude: existing.pickupLongitude,
@@ -1480,7 +1541,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         status: existingOrder.status,
         source: existingOrder.source,
         companyId: existingOrder.companyId,
-        tripType: existingOrder.tripType,
         pickupAddress: existingOrder.pickupAddress,
         pickupLatitude: existingOrder.pickupLatitude,
         pickupLongitude: existingOrder.pickupLongitude,

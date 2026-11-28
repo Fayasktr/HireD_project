@@ -1,168 +1,310 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/Test/Setup'
 import { routes } from '@/App/Router'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { resetTestDatabase } from '@/Test/Handlers'
+import type { AuthAdmin } from '@/Features/Auth/Types'
 
-function renderApp(initialPath = '/dashboard') {
-  const testQueryClient = new QueryClient({
+function renderDashboard(admin: AuthAdmin) {
+  useAuthStore.getState().setSession({
+    accessToken: 'valid_staff_token',
+    expiresIn: 900,
+    admin,
+  })
+
+  const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
       mutations: { retry: false },
     },
   })
 
-  const memoryRouter = createMemoryRouter(routes, {
-    initialEntries: [initialPath],
-  })
-
-  const renderResult = render(
-    <QueryClientProvider client={testQueryClient}>
-      <RouterProvider router={memoryRouter} />
-    </QueryClientProvider>
-  )
+  const router = createMemoryRouter(routes, { initialEntries: ['/dashboard'] })
 
   return {
-    ...renderResult,
-    queryClient: testQueryClient,
-    router: memoryRouter,
+    ...render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    ),
+    router,
   }
 }
 
-describe('Operations Dashboard & Executive Analytics Suite', () => {
+describe('Phase 2 Role-Based Operations Dashboard', () => {
   beforeEach(() => {
     resetTestDatabase()
     useAuthStore.getState().clearSession()
-
-    // Sign in active admin
-    useAuthStore.getState().setSession({
-      accessToken: 'valid_admin_token',
-      expiresIn: 900,
-      admin: {
-        id: 'adm_ops_001',
-        email: 'operations@hired.com',
-        name: 'Operations Admin',
-        isSuperAdmin: true,
-        role: 'SUPER_ADMIN',
-      },
-    })
   })
 
-  it('1. renders executive dashboard header and all primary stat cards without telemetry telemetry badge', async () => {
-    renderApp('/dashboard')
+  it('renders Super Admin command center with KPIs, alerts, Today Trips (completed hidden by default), and driver availability', async () => {
+    const user = userEvent.setup()
+    renderDashboard({
+      id: 'sa-1',
+      email: 'superadmin@hired.com',
+      name: 'Super Admin',
+      isSuperAdmin: true,
+      role: 'SUPER_ADMIN',
+    })
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
-    // Telemetry badge has been moved exclusively to live tracking desk per user specifications
-    expect(screen.queryByText('Live Telemetry')).not.toBeInTheDocument()
+    expect(await screen.findByText('Operations Command Center')).toBeInTheDocument()
+    expect(screen.getByLabelText('Select region')).toBeInTheDocument()
 
-    // Primary View Stat Cards: no of orders, total revenue, total companies, active drivers
+    // Core KPI cards with real backend values
+    expect(await screen.findByTestId('kpi-card-todays-orders')).toHaveTextContent('14')
+    expect(screen.getByTestId('kpi-card-active-trips')).toHaveTextContent('6')
+    expect(screen.getByTestId('kpi-card-delayed-trips')).toHaveTextContent('2')
+    expect(screen.getByTestId('kpi-card-available-drivers')).toHaveTextContent('18')
+
+    // Attention Required alerts
+    expect(await screen.findByTestId('alert-item-delayed-trips')).toHaveTextContent('Delayed Trips')
+    expect(screen.getByTestId('alert-item-odometer-discrepancies')).toHaveTextContent('3')
+
+    // Today's Trips: completed trip hidden by default, delayed & discrepancy highlighted
+    expect(await screen.findByTestId('trip-row-TRP-2026-101')).toBeInTheDocument()
+    expect(screen.queryByTestId('trip-row-TRP-2026-102')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('trip-row-TRP-2026-101')).getByText('Delayed')).toBeInTheDocument()
+    expect(within(screen.getByTestId('trip-row-TRP-2026-101')).getByText(/Discrepancy/)).toBeInTheDocument()
+    expect(within(screen.getByTestId('trip-row-TRP-2026-101')).getByText('₹2,450')).toBeInTheDocument()
+
+    // Toggle "Include completed" to show closed trip
+    await user.click(screen.getByLabelText(/Include completed/i))
+    expect(await screen.findByTestId('trip-row-TRP-2026-102')).toBeInTheDocument()
+
+    // Driver Availability Overview
+    expect(await screen.findByTestId('avail-count-available')).toHaveTextContent('18')
+    expect(screen.getByTestId('avail-count-unavailable')).toHaveTextContent('4')
+    expect(screen.getByTestId('avail-count-not-marked')).toHaveTextContent('8')
+    expect(screen.getByTestId('avail-count-pending-leave')).toHaveTextContent('3')
+  })
+
+  it('hides financial data and region switcher for single-region Operations Executive without canViewPrices', async () => {
+    server.use(
+      http.get('*/api/v1/staff/dashboard/overview', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            date: '2026-11-27',
+            generatedAt: '2026-11-27T10:00:00.000Z',
+            role: 'OPERATIONS_EXECUTIVE',
+            canViewPrices: false,
+            regionScope: { mode: 'SCOPED', activeRegionId: null, assignedRegionIds: ['reg-ncr'] },
+            summary: {
+              operations: {
+                todaysOrders: 8,
+                activeTrips: 4,
+                delayedTrips: 1,
+                availableDrivers: 10,
+                pendingOrders: 2,
+                heldCreditOrders: 0,
+                completedTripsToday: 3,
+              },
+            },
+          },
+        })
+      ),
+      http.get('*/api/v1/staff/dashboard/trips', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            date: '2026-11-27',
+            includeCompleted: false,
+            page: 1,
+            limit: 20,
+            total: 1,
+            totalPages: 1,
+            items: [
+              {
+                id: 'trip-1',
+                code: 'TRP-OPS-1',
+                entityType: 'B2B',
+                category: 'DELIVERY',
+                b2cType: null,
+                companyName: 'Acme Motors',
+                driverName: 'Ramesh Kumar',
+                driverCode: 'DRV-01',
+                pickupAddress: 'Noida Yard',
+                dropAddress: 'Gurugram Hub',
+                pickupRegionId: 'reg-ncr',
+                pickupRegionName: 'NCR',
+                scheduledAt: '2026-11-27T04:00:00.000Z',
+                etaMinutes: 40,
+                status: 'ONGOING',
+                isDelayed: true,
+                hasOpenConcern: false,
+                isBackdated: false,
+                manualEvidence: false,
+                distanceVerificationStatus: 'AWAITING_READING',
+                discrepancyPercent: null,
+                evidenceReviewStatus: 'COMPLETE',
+                payoutHoldStatus: 'NONE',
+              },
+            ],
+          },
+        })
+      )
+    )
+
+    renderDashboard({
+      id: 'ops-1',
+      email: 'ops@hired.com',
+      name: 'Ops Exec',
+      isSuperAdmin: false,
+      role: 'OPERATIONS_EXECUTIVE',
+      regions: ['NCR'],
+      regionIds: ['reg-ncr'],
+      canViewPrices: false,
+    })
+
+    expect(await screen.findByTestId('kpi-card-todays-orders')).toHaveTextContent('8')
+    expect(screen.queryByLabelText('Select region')).not.toBeInTheDocument()
+    expect(screen.getByTestId('static-region-badge')).toHaveTextContent('NCR')
+
+    expect(await screen.findByTestId('trip-row-TRP-OPS-1')).toBeInTheDocument()
+    expect(screen.queryByText('Amount')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Governance & Financial Oversight/i)).not.toBeInTheDocument()
+  })
+
+  it('renders HR-tailored KPIs and availability without trips table or financial amounts', async () => {
+    server.use(
+      http.get('*/api/v1/staff/dashboard/overview', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            date: '2026-11-27',
+            generatedAt: '2026-11-27T10:00:00.000Z',
+            role: 'HR',
+            canViewPrices: false,
+            regionScope: { mode: 'SCOPED', activeRegionId: null, assignedRegionIds: ['reg-ncr'] },
+            summary: {
+              hr: {
+                driverLeads: 9,
+                pendingDocVerification: 4,
+                underReviewLeads: 5,
+                availableDrivers: 18,
+                pendingLeaveRequests: 3,
+              },
+            },
+          },
+        })
+      )
+    )
+
+    renderDashboard({
+      id: 'hr-1',
+      email: 'hr@hired.com',
+      name: 'HR Specialist',
+      isSuperAdmin: false,
+      role: 'HR',
+      regions: ['NCR'],
+      regionIds: ['reg-ncr'],
+    })
+
+    expect(await screen.findByTestId('kpi-card-hr-leads')).toHaveTextContent('9')
+    expect(screen.getByTestId('kpi-card-hr-docs')).toHaveTextContent('4')
+    expect(screen.getByTestId('kpi-card-hr-leaves')).toHaveTextContent('3')
+    expect(screen.queryByText("Today's Trips")).not.toBeInTheDocument()
+    expect(screen.getByText(/Onboarding & Recruitment Pipeline/i)).toBeInTheDocument()
+  })
+
+  it('renders Accounts-tailored financial KPIs without Driver Availability section', async () => {
+    server.use(
+      http.get('*/api/v1/staff/dashboard/overview', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            date: '2026-11-27',
+            generatedAt: '2026-11-27T10:00:00.000Z',
+            role: 'ACCOUNTS',
+            canViewPrices: true,
+            regionScope: { mode: 'SCOPED', activeRegionId: null, assignedRegionIds: ['reg-ncr'] },
+            summary: {
+              finance: {
+                pendingStatements: 2,
+                payoutsHeldCount: 3,
+                creditWarningCompanies: 2,
+                creditExceededCompanies: 1,
+                unbilledB2cTrips: 4,
+                totalCreditExposure: 125000,
+              },
+              governance: {
+                pendingApprovals: 5,
+                overdueEscalations: 0,
+                pendingBackdatedReviews: 0,
+              },
+            },
+          },
+        })
+      )
+    )
+
+    renderDashboard({
+      id: 'acc-1',
+      email: 'accounts@hired.com',
+      name: 'Accounts Lead',
+      isSuperAdmin: false,
+      role: 'ACCOUNTS',
+      regions: ['NCR'],
+      regionIds: ['reg-ncr'],
+    })
+
+    expect(await screen.findByTestId('kpi-card-acc-statements')).toHaveTextContent('2')
+    expect(screen.getByTestId('kpi-card-acc-payouts-held')).toHaveTextContent('3')
+    expect(screen.getByTestId('kpi-card-acc-credit-exposure')).toHaveTextContent('₹1,25,000')
+    expect(screen.queryByText('Driver Availability Overview')).not.toBeInTheDocument()
+  })
+
+  it('shows error banner with working Retry button when overview fails', async () => {
+    const user = userEvent.setup()
+    let failOnce = true
+    server.use(
+      http.get('*/api/v1/staff/dashboard/overview', () => {
+        if (failOnce) {
+          failOnce = false
+          return HttpResponse.json({ success: false, message: 'Server error' }, { status: 500 })
+        }
+        return HttpResponse.json({
+          success: true,
+          data: {
+            date: '2026-11-27',
+            generatedAt: '2026-11-27T10:00:00.000Z',
+            role: 'SUPER_ADMIN',
+            canViewPrices: true,
+            regionScope: { mode: 'ALL', activeRegionId: null, assignedRegionIds: [] },
+            summary: {
+              operations: {
+                todaysOrders: 5,
+                activeTrips: 2,
+                delayedTrips: 0,
+                availableDrivers: 12,
+                pendingOrders: 1,
+                heldCreditOrders: 0,
+                completedTripsToday: 1,
+              },
+            },
+          },
+        })
+      })
+    )
+
+    renderDashboard({
+      id: 'sa-1',
+      email: 'superadmin@hired.com',
+      name: 'Super Admin',
+      isSuperAdmin: true,
+      role: 'SUPER_ADMIN',
+    })
+
+    expect(await screen.findByText('Unable to load operational metrics')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
     await waitFor(() => {
-      expect(screen.getByTestId('stat-card-total-orders')).toBeInTheDocument()
-      expect(screen.getByTestId('stat-card-total-revenue')).toBeInTheDocument()
-      expect(screen.getByTestId('stat-card-total-companies')).toBeInTheDocument()
-      expect(screen.getByTestId('stat-card-active-drivers')).toBeInTheDocument()
+      expect(screen.getByTestId('kpi-card-todays-orders')).toHaveTextContent('5')
     })
-
-    expect(within(screen.getByTestId('stat-card-total-orders')).getByText('Total Orders')).toBeInTheDocument()
-    expect(within(screen.getByTestId('stat-card-total-revenue')).getByText('Total Revenue')).toBeInTheDocument()
-    expect(within(screen.getByTestId('stat-card-total-companies')).getByText('Total Companies')).toBeInTheDocument()
-    expect(within(screen.getByTestId('stat-card-active-drivers')).getByText('Active Fleet Drivers')).toBeInTheDocument()
-
-    // Compact stat cards match concern handling desk sizing and omit Quick View label
-    expect(screen.getByTestId('stat-card-total-orders')).toHaveClass('p-4')
-    expect(screen.queryByText(/quick view/i)).not.toBeInTheDocument()
-
-    // Secondary metrics
-    expect(screen.getByText('Order Fulfillment')).toBeInTheDocument()
-    expect(screen.getByText('Active Trips')).toBeInTheDocument()
-    expect(screen.getByText('Average Order Size')).toBeInTheDocument()
-  })
-
-  it('2. renders the interactive Orders Graph with SVG canvas and legend indicators', async () => {
-    renderApp('/dashboard')
-
-    expect(await screen.findByTestId('orders-trend-chart')).toBeInTheDocument()
-    expect(screen.getByTestId('orders-chart-svg')).toBeInTheDocument()
-
-    expect(screen.getByText('Orders Volume & Transit Pacing')).toBeInTheDocument()
-    expect(screen.getByText('Completed / Approved')).toBeInTheDocument()
-    expect(screen.getByText('Received (Pending)')).toBeInTheDocument()
-
-    // Metric highlights beneath chart
-    expect(screen.getByText('Peak Dispatch Window')).toBeInTheDocument()
-    expect(screen.getByText('Average Throughput')).toBeInTheDocument()
-    expect(screen.getByText('Window Freight Volume')).toBeInTheDocument()
-  })
-
-  it('3. supports switching between Day, Month, and Custom Range filters', async () => {
-    const user = userEvent.setup()
-    renderApp('/dashboard')
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
-
-    const dayBtn = screen.getByRole('tab', { name: /^Day$/i })
-    const monthBtn = screen.getByRole('tab', { name: /^Month$/i })
-    const customBtn = screen.getByRole('tab', { name: /^Custom Range$/i })
-
-    expect(dayBtn).toBeInTheDocument()
-    expect(monthBtn).toBeInTheDocument()
-    expect(customBtn).toBeInTheDocument()
-
-    // By default, Month is active
-    expect(screen.getByLabelText('Select target month')).toBeInTheDocument()
-
-    // Switch to Day filter
-    await user.click(dayBtn)
-    expect(screen.getByLabelText('Select target day')).toBeInTheDocument()
-    expect(screen.getByText(/^Day:/i)).toBeInTheDocument()
-
-    // Switch to Custom Range filter
-    await user.click(customBtn)
-    expect(screen.getByLabelText('Start date')).toBeInTheDocument()
-    expect(screen.getByLabelText('End date')).toBeInTheDocument()
-    expect(screen.getByText(/^Range:/i)).toBeInTheDocument()
-
-    // Switch back to Month
-    await user.click(monthBtn)
-    expect(screen.getByLabelText('Select target month')).toBeInTheDocument()
-  })
-
-  it('4. updates target day and custom date inputs seamlessly', async () => {
-    const user = userEvent.setup()
-    renderApp('/dashboard')
-
-    const dayBtn = screen.getByRole('tab', { name: /^Day$/i })
-    await user.click(dayBtn)
-
-    const dateInput = screen.getByLabelText('Select target day')
-    fireEvent.change(dateInput, { target: { value: '2026-10-22' } })
-
-    expect(screen.getByText('Day: 2026-10-22')).toBeInTheDocument()
-
-    // Switch to Custom Range and change dates
-    const customBtn = screen.getByRole('tab', { name: /^Custom Range$/i })
-    await user.click(customBtn)
-
-    const startInput = screen.getByLabelText('Start date')
-    const endInput = screen.getByLabelText('End date')
-
-    fireEvent.change(startInput, { target: { value: '2026-10-01' } })
-    fireEvent.change(endInput, { target: { value: '2026-10-31' } })
-
-    expect(screen.getByText('Range: 2026-10-01 → 2026-10-31')).toBeInTheDocument()
-  })
-
-  it('5. displays Recent Operations feed and Corporate Client Accounts cards', async () => {
-    renderApp('/dashboard')
-
-    expect(await screen.findByText('Recent Operations Feed')).toBeInTheDocument()
-    expect(screen.getByText('Corporate Client Accounts')).toBeInTheDocument()
-
-    // Quick links exist
-    expect(screen.getByRole('link', { name: /View All Orders/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /View All Accounts/i })).toBeInTheDocument()
   })
 })

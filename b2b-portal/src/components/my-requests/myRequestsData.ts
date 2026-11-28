@@ -1045,12 +1045,18 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
       }
       : undefined;
 
-  // Resolve financial amounts and incidental expenses
-  const tripAmount = typeof item.tripAmount === 'number'
-    ? item.tripAmount
-    : typeof (item as any).tripAmount === 'string'
-      ? parseFloat((item as any).tripAmount) || 0
-      : undefined;
+  // Resolve financial amounts and incidental expenses (supports tripAmount, backend tripAmout, and estimatedAmount)
+  const parseOptionalAmount = (raw: unknown): number | undefined => {
+    const parsed =
+      typeof raw === 'number'
+        ? raw
+        : typeof raw === 'string' && raw.trim() !== ''
+          ? Number(raw)
+          : undefined;
+    return parsed !== undefined && !Number.isNaN(parsed) ? parsed : undefined;
+  };
+  const tripAmount = parseOptionalAmount(item.tripAmount ?? item.tripAmout);
+  const estimatedAmount = parseOptionalAmount(item.estimatedAmount);
 
   const rawExpenses = Array.isArray(item.expenses) ? item.expenses : [];
   const totalExpenses = rawExpenses.reduce((sum: number, exp: any) => {
@@ -1066,7 +1072,7 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
   return {
     id: item.id,
     refCode: item.code.startsWith('#') ? item.code : `#${item.code}`,
-    tripType: item.tripType || 'POINT_TO_POINT',
+    tripType: categoryMeta.category,
     tripTypeDisplay: categoryInfo.label,
     scheduledDateLabel: formattedScheduled,
     scheduledTripDate: formattedScheduledFull,
@@ -1141,6 +1147,7 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     }),
     rawApiData: item,
     tripAmount,
+    estimatedAmount,
     totalExpenses,
     totalAmount,
     expenses: rawExpenses,

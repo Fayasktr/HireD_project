@@ -52,7 +52,7 @@ describe('Driver Availability Calendar & Staff Leave Request Routes', () => {
         unavailableDates: ['2026-11-26'],
         pendingLeaveDates: ['2026-11-25'],
         rejectedLeaveDates: ['2026-11-27'],
-        tomorrow: { forDate: '2026-11-24', status: 'NOT_MARKED' },
+        tomorrow: { forDate: '2026-11-24', status: 'NOT_MARKED', shouldPrompt: false, promptSentAt: null },
       }),
       markDriverAvailable: vi.fn().mockResolvedValue({
         id: '22222222-2222-4222-8222-222222222222',
@@ -88,7 +88,7 @@ describe('Driver Availability Calendar & Staff Leave Request Routes', () => {
       unavailableDates: ['2026-11-26'],
       pendingLeaveDates: ['2026-11-25'],
       rejectedLeaveDates: ['2026-11-27'],
-      tomorrow: { forDate: '2026-11-24', status: 'NOT_MARKED' },
+      tomorrow: { forDate: '2026-11-24', status: 'NOT_MARKED', shouldPrompt: false, promptSentAt: null },
       tripAssignedDates: ['2026-11-24'],
     });
 
@@ -215,5 +215,45 @@ describe('Driver Availability Calendar & Staff Leave Request Routes', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ action: 'CANCEL' });
     expect(badReview.status).toBe(400);
+
+    // PUT /first-week: HR and ADMIN allowed (200), OPERATIONS_EXECUTIVE and ACCOUNTS denied (403)
+    const firstWeekPayload = {
+      driverId: '11111111-1111-4111-8111-111111111111',
+      entries: [{ forDate: '2026-11-25', available: true }],
+    };
+
+    const hrFirstWeek = await request(app)
+      .put('/api/v1/staff/leave-requests/first-week')
+      .set('Authorization', `Bearer ${hrToken}`)
+      .send(firstWeekPayload);
+    expect(hrFirstWeek.status).toBe(200);
+    expect(leaveService.setFirstWeekAvailability).toHaveBeenCalledWith(
+      { userId: 'hr-1', role: 'HR', regionIds: [reg1] },
+      firstWeekPayload,
+    );
+
+    const adminFirstWeek = await request(app)
+      .put('/api/v1/staff/leave-requests/first-week')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(firstWeekPayload);
+    expect(adminFirstWeek.status).toBe(200);
+
+    expect(
+      (
+        await request(app)
+          .put('/api/v1/staff/leave-requests/first-week')
+          .set('Authorization', `Bearer ${opsToken}`)
+          .send(firstWeekPayload)
+      ).status,
+    ).toBe(403);
+
+    expect(
+      (
+        await request(app)
+          .put('/api/v1/staff/leave-requests/first-week')
+          .set('Authorization', `Bearer ${accountsToken}`)
+          .send(firstWeekPayload)
+      ).status,
+    ).toBe(403);
   });
 });

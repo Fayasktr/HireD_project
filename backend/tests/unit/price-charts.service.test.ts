@@ -1,8 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
 import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
-import { PriceChartsService } from '../../src/modules/admin-price-charts/services/price-charts.service.js';
-import { DriverType } from '../../src/modules/admin-price-charts/types/price-charts.types.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
+import { estimateTransit } from '@shared/utils/distance.util.js';
+import { PriceChartsService } from '@modules/admin-price-charts/services/price-charts.service.js';
+import { DriverType } from '@modules/admin-price-charts/types/price-charts.types.js';
+import {
+  estimateClientFareQuerySchema,
+  updateCreditLimitSchema,
+} from '@modules/admin-price-charts/validations/price-charts.validation.js';
 
 class MockPriceChartsRepository {
   public defaultChart = {
@@ -286,11 +293,11 @@ describe('PriceChartsService Unit Tests', () => {
     // exact boundary 10 belongs to [10, 25); excess km = 12.34 - 10 = 2.34
     const boundary = await service.estimateCompanyTripFare(companyId, 12.34);
     expect(boundary.matchedBand.id).toBe(band2Id);
-    // 2.34 * 15.55 = 36.387 -> 36.39; 125.50 + 36.39 = 161.89
+    // 2.34 * 15.55 = 36.387 -> 36.39; 125.50 + 36.39 = 161.89 -> rounded to 162
     expect(boundary.breakdown.billableKm).toBe(2.34);
     expect(boundary.breakdown.distanceFare).toBe(36.39);
-    expect(boundary.breakdown.estimatedTotal).toBe(161.89);
-    expect(boundary.estimatedFare).toBe(161.89);
+    expect(boundary.breakdown.estimatedTotal).toBe(162);
+    expect(boundary.estimatedFare).toBe(162);
 
     // open-ended upper band at exact boundary 25 -> excess km = 0
     const upper = await service.estimateCompanyTripFare(companyId, 25);
@@ -304,7 +311,7 @@ describe('PriceChartsService Unit Tests', () => {
     // 12.34 * 15.55 = 191.887 -> 191.89; 125.50 + 191.89 = 317.39
     expect(legacy.pricingMode).toBe('TOTAL_KM');
     expect(legacy.breakdown.distanceFare).toBe(191.89);
-    expect(legacy.breakdown.estimatedTotal).toBe(317.39);
+    expect(legacy.breakdown.estimatedTotal).toBe(317);
 
     // PROGRESSIVE cumulative tiers
     repo.clientChartOverride = {
@@ -375,5 +382,129 @@ describe('PriceChartsService Unit Tests', () => {
 
     await expect(service.estimateCompanyTripFare(companyId, 2)).rejects.toBeInstanceOf(BadRequestError);
     await expect(service.estimateCompanyTripFare(companyId, 20)).rejects.toBeInstanceOf(BadRequestError);
+  });
+
+  it('rejects credit limits exceeding DECIMAL(12,2) safe cap at validation and service layers', async () => {
+    const companyId = randomUUID();
+    const admin = { sub: randomUUID(), role: 'SUPER_ADMIN' };
+
+    expect(updateCreditLimitSchema.safeParse({ creditLimit: 0 }).success).toBe(true);
+    expect(updateCreditLimitSchema.safeParse({ creditLimit: MAX_CREDIT_AMOUNT }).success).toBe(true);
+    expect(updateCreditLimitSchema.safeParse({ creditLimit: MAX_CREDIT_AMOUNT + 0.01 }).success).toBe(false);
+    expect(updateCreditLimitSchema.safeParse({ creditLimit: 10_000_000_000 }).success).toBe(false);
+    expect(updateCreditLimitSchema.safeParse({ creditLimit: -1 }).success).toBe(false);
+    expect(updateCreditLimitSchema.safeParse({ creditLimit: Infinity }).success).toBe(false);
+
+    await expect(
+      service.updateCompanyCreditLimit(companyId, 10_000_000_000, admin)
+    ).rejects.toBeInstanceOf(BadRequestError);
+    await expect(
+      service.updateCompanyCreditLimit(companyId, -100, admin)
+    ).rejects.toBeInstanceOf(BadRequestError);
+    expect(repo.creditLimits.size).toBe(0);
+
+    const saved = await service.updateCompanyCreditLimit(companyId, MAX_CREDIT_AMOUNT, admin);
+    expect(saved.isPendingApproval).toBe(false);
+    expect(repo.creditLimits.get(companyId)?.creditLimit).toBe(MAX_CREDIT_AMOUNT);
+  });
+
+  it('estimates fare and etaMinutes from coordinates using primary route and falls back to Haversine on error', async () => {
+    const companyId = randomUUID();
+    const routeProvider: IRouteDistanceProvider = {
+      getAlternativeRoutes: vi.fn().mockResolvedValue([
+        { distanceKm: 18.4, durationMinutes: 37, description: 'Primary' },
+        { distanceKm: 24.0, durationMinutes: 42, description: 'Highway' },
+      ]),
+    };
+
+    const routedService = new PriceChartsService(
+      repo as any,
+      undefined,
+      undefined,
+      routeProvider
+    );
+
+    const res = await routedService.estimateCompanyTripFare(companyId, {
+      distanceKm: 5,
+      pickupLat: 9.9312,
+      pickupLng: 76.2673,
+      dropLat: 10.1518,
+      dropLng: 76.393,
+    });
+
+    expect(routeProvider.getAlternativeRoutes).toHaveBeenCalledWith(
+      { latitude: 9.9312, longitude: 76.2673 },
+      { latitude: 10.1518, longitude: 76.393 }
+    );
+    expect(res.distanceKm).toBe(18.4);
+    expect(res.etaMinutes).toBe(37);
+    // default mock band: baseFare 100 + 18.4 * 25 = 560
+    expect(res.estimatedFare).toBe(560);
+
+    // Distance-only legacy mode omits etaMinutes
+    const legacyRes = await routedService.estimateCompanyTripFare(companyId, { distanceKm: 10 });
+    expect(legacyRes.distanceKm).toBe(10);
+    expect(legacyRes.etaMinutes).toBeUndefined();
+
+    // Failing provider falls back to Haversine estimateTransit
+    const failingProvider: IRouteDistanceProvider = {
+      getAlternativeRoutes: vi.fn().mockRejectedValue(new Error('timeout')),
+    };
+    const fallbackService = new PriceChartsService(
+      repo as any,
+      undefined,
+      undefined,
+      failingProvider
+    );
+    const expectedHaversine = estimateTransit(
+      { latitude: 9.9312, longitude: 76.2673 },
+      { latitude: 10.1518, longitude: 76.393 }
+    );
+    const fallbackRes = await fallbackService.estimateCompanyTripFare(companyId, {
+      pickupLat: 9.9312,
+      pickupLng: 76.2673,
+      dropLat: 10.1518,
+      dropLng: 76.393,
+    });
+    expect(fallbackRes.distanceKm).toBe(expectedHaversine.distanceKm);
+    expect(fallbackRes.etaMinutes).toBe(expectedHaversine.etaMinutes);
+  });
+
+  it('validates coordinate and distanceKm combinations in estimateClientFareQuerySchema', () => {
+    expect(
+      estimateClientFareQuerySchema.safeParse({
+        pickupLat: '9.9312',
+        pickupLng: '76.2673',
+        dropLat: '10.1518',
+        dropLng: '76.393',
+      }).success
+    ).toBe(true);
+
+    expect(
+      estimateClientFareQuerySchema.safeParse({
+        pickupLat: '9.9312',
+        pickupLng: '76.2673',
+      }).success
+    ).toBe(false);
+
+    expect(
+      estimateClientFareQuerySchema.safeParse({
+        pickupLat: '',
+        pickupLng: '76.2673',
+        dropLat: '10.1518',
+        dropLng: '76.393',
+      }).success
+    ).toBe(false);
+
+    expect(
+      estimateClientFareQuerySchema.safeParse({
+        pickupLat: '95',
+        pickupLng: '76.2673',
+        dropLat: '10.1518',
+        dropLng: '76.393',
+      }).success
+    ).toBe(false);
+
+    expect(estimateClientFareQuerySchema.safeParse({}).success).toBe(false);
   });
 });

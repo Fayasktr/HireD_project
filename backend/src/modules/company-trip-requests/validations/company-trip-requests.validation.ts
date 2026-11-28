@@ -2,6 +2,15 @@ import { z } from 'zod';
 import { phoneSchema } from '../../../shared/validation/phone.js';
 import { OrderStatus } from '../types/company-trip-requests.types.js';
 
+export const b2bTripCategorySchema = z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS']);
+
+export const customChecklistItemSchema = z
+  .object({
+    label: z.string().trim().min(1, 'Checklist item label is required').max(255),
+    required: z.boolean(),
+  })
+  .strict();
+
 export const tripRequestIdParamSchema = z.object({
   id: z.string().uuid('Trip request ID must be a valid UUID'),
 });
@@ -24,7 +33,7 @@ export const createCompanyTripRequestSchema = z
   .object({
     eta: z.number().int().min(0).max(2147483647).optional(),
     distance: z.number().finite().min(0).max(99999999.99).optional(),
-    tripType: z.string().optional().default('POINT_TO_POINT'),
+    estimatedAmount: z.number().finite().nonnegative().max(99999999.99).optional(),
     pickupAddress: z.string().min(1, 'Pickup address is required').max(500),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90'),
     pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180'),
@@ -36,8 +45,6 @@ export const createCompanyTripRequestSchema = z
     note: z.string().max(2000).optional(),
     notes: z.string().max(2000).optional(),
     vehicleId: z.string().uuid('Select a valid company vehicle.').optional(),
-    secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional(),
-    category: z.enum(['DELIVERY', 'VEHICLE_CHANGE']).optional(),
     // Legacy fields remain accepted only for existing integrations. New B2B
     // clients must send vehicleId, from which these values are derived.
     vehicleType: z.string().min(1).max(100).optional(),
@@ -46,44 +53,59 @@ export const createCompanyTripRequestSchema = z
     draft: z.boolean().optional(),
     contactName: z.string().max(150).optional(),
     contactPhone: phoneSchema.optional(),
+    category: b2bTripCategorySchema.optional().default('DELIVERY'),
+    secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
+    workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
+    otpRequired: z.boolean().optional(),
+    yardRuleRequired: z.boolean().optional(),
+    customChecklistConfig: z.array(customChecklistItemSchema).max(50).optional().nullable(),
   })
   .superRefine((data, ctx) => {
+    if (data.category === 'VEHICLE_CHANGE') {
+      if (!data.secondaryVehicleId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Secondary vehicle is required for vehicle change requests',
+          path: ['secondaryVehicleId'],
+        });
+      } else if (data.vehicleId && data.secondaryVehicleId === data.vehicleId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Secondary vehicle must differ from primary vehicle',
+          path: ['secondaryVehicleId'],
+        });
+      }
+    }
+
+    if (data.category === 'OTHER_WORKS' && (!data.workType || data.workType.trim().length === 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Work type is required for other works requests',
+        path: ['workType'],
+      });
+    }
+
+    if (data.category !== 'OTHER_WORKS') {
+      if (data.otpRequired === false) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Closure OTP is required for this trip category',
+          path: ['otpRequired'],
+        });
+      }
+      if (data.customChecklistConfig && data.customChecklistConfig.length > 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Custom checklist is only supported for other works requests',
+          path: ['customChecklistConfig'],
+        });
+      }
+    }
     if (!data.vehicleId && (!data.vehicleType || data.automatic === undefined || data.isElectric === undefined)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'Select a company vehicle.',
         path: ['vehicleId'],
-      });
-    }
-
-    const category = data.category ?? 'DELIVERY';
-    if (category === 'VEHICLE_CHANGE') {
-      if (!data.vehicleId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Vehicle Change requires a primary vehicleId.',
-          path: ['vehicleId'],
-        });
-      }
-      if (!data.secondaryVehicleId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Vehicle Change requires a secondaryVehicleId.',
-          path: ['secondaryVehicleId'],
-        });
-      }
-      if (data.vehicleId && data.secondaryVehicleId && data.vehicleId === data.secondaryVehicleId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Primary and secondary vehicles must be different.',
-          path: ['secondaryVehicleId'],
-        });
-      }
-    } else if (data.secondaryVehicleId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'secondaryVehicleId is only allowed when category is VEHICLE_CHANGE.',
-        path: ['secondaryVehicleId'],
       });
     }
 
@@ -142,7 +164,6 @@ export const createCompanyTripRequestSchema = z
 // schema for saving trip request draft
 export const saveCompanyTripRequestDraftSchema = z
   .object({
-    tripType: z.string().max(100).optional(),
     pickupAddress: z.string().max(500).optional().nullable(),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90').optional().nullable(),
     pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180').optional().nullable(),
@@ -155,35 +176,19 @@ export const saveCompanyTripRequestDraftSchema = z
     notes: z.string().max(2000).optional().nullable(),
     vehicleType: z.string().max(100).optional().nullable(),
     vehicleId: z.string().uuid('Select a valid company vehicle.').optional().nullable(),
-    secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
-    category: z.enum(['DELIVERY', 'VEHICLE_CHANGE']).optional().nullable(),
     automatic: z.boolean().optional().nullable(),
     isElectric: z.boolean().optional().nullable(),
     contactName: z.string().max(150).optional().nullable(),
     contactPhone: phoneSchema.optional().nullable(),
+    category: b2bTripCategorySchema.optional().nullable(),
+    secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
+    workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
+    otpRequired: z.boolean().optional().nullable(),
+    yardRuleRequired: z.boolean().optional().nullable(),
+    customChecklistConfig: z.array(customChecklistItemSchema).max(50).optional().nullable(),
+    estimatedAmount: z.number().finite().nonnegative().max(99999999.99).optional().nullable(),
   })
   .superRefine((data, ctx) => {
-    const category = data.category ?? 'DELIVERY';
-    if (category !== 'VEHICLE_CHANGE' && data.secondaryVehicleId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'secondaryVehicleId is only allowed when category is VEHICLE_CHANGE.',
-        path: ['secondaryVehicleId'],
-      });
-    }
-    if (
-      category === 'VEHICLE_CHANGE' &&
-      data.vehicleId &&
-      data.secondaryVehicleId &&
-      data.vehicleId === data.secondaryVehicleId
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Primary and secondary vehicles must be different.',
-        path: ['secondaryVehicleId'],
-      });
-    }
-
     // validate note if provided
     if (data.note !== undefined && data.note !== null && !isValidNote(data.note)) {
       ctx.addIssue({
@@ -218,7 +223,6 @@ export const listCompanyOrdersQuerySchema = listCompanyTripRequestsSchema;
 // schema for updating submitted trip request
 export const updateCompanyTripRequestSchema = z
   .object({
-    tripType: z.string().max(100).optional(),
     pickupAddress: z.string().min(1, 'Pickup address is required').max(500).optional(),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90').optional(),
     pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180').optional(),
@@ -230,35 +234,44 @@ export const updateCompanyTripRequestSchema = z
     note: z.string().max(2000).optional(),
     notes: z.string().max(2000).optional(),
     vehicleId: z.string().uuid('Select a valid company vehicle.').optional(),
-    secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional(),
-    category: z.enum(['DELIVERY', 'VEHICLE_CHANGE']).optional(),
     vehicleType: z.string().max(100).optional(),
     automatic: z.boolean().optional(),
     isElectric: z.boolean().optional(),
     contactName: z.string().max(150).optional(),
     contactPhone: phoneSchema.optional(),
+    category: b2bTripCategorySchema.optional().nullable(),
+    secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
+    workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
+    otpRequired: z.boolean().optional().nullable(),
+    yardRuleRequired: z.boolean().optional().nullable(),
+    customChecklistConfig: z.array(customChecklistItemSchema).max(50).optional().nullable(),
+    estimatedAmount: z.number().finite().nonnegative().max(99999999.99).optional().nullable(),
   })
   .superRefine((data, ctx) => {
-    if (data.category !== undefined && data.category !== 'VEHICLE_CHANGE' && data.secondaryVehicleId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'secondaryVehicleId is only allowed when category is VEHICLE_CHANGE.',
-        path: ['secondaryVehicleId'],
-      });
-    }
-    if (
-      data.category === 'VEHICLE_CHANGE' &&
-      data.vehicleId &&
-      data.secondaryVehicleId &&
-      data.vehicleId === data.secondaryVehicleId
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Primary and secondary vehicles must be different.',
-        path: ['secondaryVehicleId'],
-      });
+    if (data.category !== undefined && data.category !== null && data.category !== 'OTHER_WORKS') {
+      if (data.otpRequired === false) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Closure OTP is required for this trip category',
+          path: ['otpRequired'],
+        });
+      }
+      if (data.customChecklistConfig && data.customChecklistConfig.length > 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Custom checklist is only supported for other works requests',
+          path: ['customChecklistConfig'],
+        });
+      }
     }
 
+    if (data.vehicleId && data.secondaryVehicleId && data.secondaryVehicleId === data.vehicleId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Secondary vehicle must differ from primary vehicle',
+        path: ['secondaryVehicleId'],
+      });
+    }
     if (data.date) {
       const now = new Date();
       const todayY = now.getFullYear();

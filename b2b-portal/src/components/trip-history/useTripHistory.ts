@@ -87,8 +87,8 @@ export function mapTripRequestToHistoryTrip(req: TripRequestData): HistoryTrip {
   return {
     id: req.id,
     refCode: req.assignment?.tripCode || `#TRP-${req.id.slice(0, 6).toUpperCase()}`,
-    category: (req.tripType as TripCategory) || 'AD_HOC',
-    categoryDisplay: req.tripType ? req.tripType.replace(/_/g, ' ') : 'Corporate Journey',
+    category: (req.category as TripCategory) || 'AD_HOC',
+    categoryDisplay: req.category ? req.category.replace(/_/g, ' ') : 'Corporate Journey',
     status: req.tripStatus === 'COMPLETED' ? 'COMPLETED' : 'IN_PROGRESS',
     date: req.scheduledAt || req.createdAt,
     dateLabel,

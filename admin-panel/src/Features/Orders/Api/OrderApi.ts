@@ -1,7 +1,6 @@
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { ORDER_ENDPOINTS } from '@/Features/Orders/Api/Endpoints'
-import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
 import type {
   Order,
   OrderVehicle,
@@ -12,8 +11,11 @@ import type {
   CreateManualOrderInput,
   UpdateManualOrderInput,
   AcceptOrderInput,
+  OrderEstimateResponse,
   AdjustFareInput,
   RejectOrderInput,
+  CreditDecisionInput,
+  CreditDecisionResult,
   DispatchOrderInput,
   ReassignDriverInput,
   AcceptedOrderResult,
@@ -63,6 +65,7 @@ interface RawOrderDto {
   scheduledAt?: string
   fare?: number | null
   amount?: number | null
+  estimatedAmount?: number | null
   deliveryOtp?: string | null
   rejectionReason?: string | null
   fareAdjustmentReason?: string | null
@@ -87,6 +90,7 @@ interface RawOrderDto {
 
 interface RawDriverDto {
   id?: string | number
+  driverCode?: string
   fullName?: string
   name?: string
   phone?: string
@@ -94,9 +98,15 @@ interface RawDriverDto {
   vehicleType?: string | null
   vehiclePlate?: string | null
   vehicleNumber?: string | null
-  rating?: number
+  rating?: number | null
   distanceKm?: number
   isActive?: boolean
+  driverType?: string | null
+  availabilityStatus?: DriverSuggestion['availabilityStatus']
+  availabilityLabel?: string
+  isSelectable?: boolean
+  requiresOverride?: boolean
+  conflictTrip?: DriverSuggestion['conflictTrip']
 }
 
 export function resetLocalOrders(): void {
@@ -166,6 +176,7 @@ function mapRawOrder(raw: RawOrderDto): Order {
     scheduledAt: raw.scheduledAt,
     fare: raw.amount ?? raw.fare ?? null,
     amount: raw.amount ?? raw.fare ?? null,
+    estimatedAmount: raw.estimatedAmount ?? null,
     deliveryOtp: raw.deliveryOtp || null,
     rejectionReason: raw.rejectionReason || null,
     fareAdjustmentReason: raw.fareAdjustmentNote || raw.fareAdjustmentReason || null,
@@ -331,7 +342,6 @@ export const orderApi = {
         contactName: payload.contactName || 'Corporate SPOC',
         contactPhone: payload.contactPhone || '9876543210',
         notes: payload.notes || undefined,
-        tripType: 'POINT_TO_POINT',
       }
 
       let res
@@ -361,7 +371,6 @@ export const orderApi = {
             contactName: payload.contactName || 'Corporate SPOC',
             contactPhone: payload.contactPhone || '9876543210',
             notes: payload.notes || undefined,
-            tripType: 'POINT_TO_POINT',
             amount: fareAmount,
           }
           res = await httpClient.post(ORDER_ENDPOINTS.ORDERS, strictPayload)
@@ -393,14 +402,27 @@ export const orderApi = {
     return orderApi.updateManualOrder(id, payload)
   },
 
+  getOrderEstimate: async (id: string, driverId?: string): Promise<OrderEstimateResponse> => {
+    try {
+      const res = await httpClient.get(ORDER_ENDPOINTS.ESTIMATE(id), {
+        params: driverId ? { driverId } : undefined,
+      })
+      const data = res.data?.data || res.data
+      return data as OrderEstimateResponse
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
   acceptOrder: async (id: string, payload: AcceptOrderInput): Promise<AcceptedOrderResult> => {
     try {
-      const amount = payload.amount !== undefined ? payload.amount : (payload.fare ?? 0)
+      const explicitAmount = payload.amount !== undefined ? payload.amount : payload.fare
       const driverId = payload.driverId || undefined
       const res = await httpClient.post(ORDER_ENDPOINTS.ACCEPT(id), {
-        amount,
+        ...(explicitAmount !== undefined && explicitAmount > 0 ? { amount: explicitAmount } : {}),
         note: payload.note || undefined,
         ...(driverId ? { driverId } : {}),
+        ...(payload.opsOverrideConfirm ? { opsOverrideConfirm: true } : {}),
       })
       const data = res.data?.data || res.data
 
@@ -408,7 +430,7 @@ export const orderApi = {
         id: String(data.id || id),
         code: String(data.code || ''),
         status: data.status || (driverId ? 'ASSIGNED' : 'ACCEPTED'),
-        amount: Number(data.amount || amount),
+        amount: Number(data.amount ?? explicitAmount ?? 0),
         deliveryOtp: data.deliveryOtp ? String(data.deliveryOtp) : '',
         fareConfirmedAt: String(data.fareConfirmedAt || new Date().toISOString()),
         fareAdjustmentNote: data.fareAdjustmentNote || null,
@@ -460,11 +482,39 @@ export const orderApi = {
     }
   },
 
+  decideCreditHold: async (id: string, payload: CreditDecisionInput): Promise<CreditDecisionResult> => {
+    try {
+      const res = await httpClient.post(ORDER_ENDPOINTS.CREDIT_DECISION(id), {
+        action: payload.action,
+        reason: payload.reason,
+        ...(payload.amount !== undefined && payload.amount > 0 ? { amount: payload.amount } : {}),
+        ...(payload.driverId ? { driverId: payload.driverId } : {}),
+        ...(payload.opsOverrideConfirm ? { opsOverrideConfirm: true } : {}),
+      })
+      const data = res.data?.data || res.data
+      return {
+        id: String(data.id || id),
+        code: String(data.code || ''),
+        status: data.status || (payload.action === 'APPROVE' ? 'ACCEPTED' : 'REJECTED'),
+        isCreditHeld: Boolean(data.isCreditHeld),
+        creditHeldReason: data.creditHeldReason ?? null,
+        decision: data.decision || payload.action,
+        reason: String(data.reason || payload.reason),
+        decidedByAdminId: String(data.decidedByAdminId || ''),
+      }
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
   dispatchOrder: async (id: string, payload: DispatchOrderInput): Promise<DispatchOrderResult> => {
     try {
       const res = await httpClient.post(ORDER_ENDPOINTS.DISPATCH(id), {
         driverId: payload.driverId,
         scheduledAt: payload.scheduledAt,
+        ...(payload.amount !== undefined && payload.amount > 0 ? { amount: payload.amount } : {}),
+        ...(payload.note ? { note: payload.note } : {}),
+        ...(payload.opsOverrideConfirm ? { opsOverrideConfirm: true } : {}),
       })
       const data = res.data?.data || res.data
       const trip = data?.trip || {}
@@ -497,6 +547,7 @@ export const orderApi = {
       const res = await httpClient.post(ORDER_ENDPOINTS.REASSIGN(tripId), {
         newDriverId: payload.newDriverId,
         reason: payload.reason,
+        ...(payload.opsOverrideConfirm ? { opsOverrideConfirm: true } : {}),
       })
       const data = res.data?.data || res.data
       const newDriver = data?.newDriver || {}
@@ -521,13 +572,25 @@ export const orderApi = {
     }
   },
 
-  getSuggestedDrivers: async (): Promise<DriverSuggestion[]> => {
+  getSuggestedDrivers: async (params?: {
+    scheduledAt?: string
+    excludeTripId?: string
+    regionId?: string
+  }): Promise<DriverSuggestion[]> => {
     try {
-      const res = await httpClient.get(DRIVER_ENDPOINTS.ROSTER, { params: { status: 'ACTIVE', limit: 10 } })
+      const queryParams: Record<string, string> = {}
+      if (params?.scheduledAt) queryParams.scheduledAt = params.scheduledAt
+      if (params?.excludeTripId) queryParams.excludeTripId = params.excludeTripId
+      if (params?.regionId) queryParams.regionId = params.regionId
+
+      const res = await httpClient.get(ORDER_ENDPOINTS.CANDIDATE_DRIVERS, {
+        params: queryParams,
+      })
       const data = res.data?.data || res.data
       const rawDrivers = data?.drivers || data?.items || (Array.isArray(data) ? data : [])
       return rawDrivers.map((drv: RawDriverDto) => ({
         id: String(drv.id),
+        driverCode: drv.driverCode,
         fullName: String(drv.fullName || drv.name || '—'),
         phone: String(drv.phone || ''),
         vehicleModel: drv.vehicleModel || drv.vehicleType || null,
@@ -536,6 +599,12 @@ export const orderApi = {
         rating: typeof drv.rating === 'number' ? drv.rating : undefined,
         distanceKm: typeof drv.distanceKm === 'number' ? drv.distanceKm : 0,
         isActive: drv.isActive ?? true,
+        driverType: drv.driverType ?? null,
+        availabilityStatus: drv.availabilityStatus ?? 'AVAILABLE',
+        availabilityLabel: drv.availabilityLabel ?? 'Available',
+        isSelectable: drv.isSelectable ?? true,
+        requiresOverride: drv.requiresOverride ?? false,
+        conflictTrip: drv.conflictTrip ?? null,
       }))
     } catch {
       return []

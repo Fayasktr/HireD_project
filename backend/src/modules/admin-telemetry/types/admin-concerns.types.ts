@@ -111,8 +111,8 @@ export interface IAdminConcernsRepository {
 
 export interface IAdminConcernsService {
   getConcerns(query: AdminConcernsQueryDto): Promise<AdminConcernsListResultDto>;
-  approveConcern(id: string, dto: ApproveConcernDto): Promise<AdminConcernItemDto>;
-  rejectConcern(id: string, dto: RejectConcernDto): Promise<AdminConcernItemDto>;
+  approveConcern(id: string, dto: ApproveConcernDto, actorAdminId?: string): Promise<AdminConcernItemDto>;
+  rejectConcern(id: string, dto: RejectConcernDto, actorAdminId?: string): Promise<AdminConcernItemDto>;
 }
 
 export interface IAdminConcernsController {

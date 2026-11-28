@@ -16,9 +16,16 @@ import {
   AdminConcernItemDto,
 } from '../types/admin-concerns.types.js';
 import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
 
 export class AdminConcernsService implements IAdminConcernsService {
-  constructor(private readonly repository: IAdminConcernsRepository) {}
+  constructor(
+    private readonly repository: IAdminConcernsRepository,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+  ) {}
 
   public async getConcerns(query: AdminConcernsQueryDto): Promise<AdminConcernsListResultDto> {
     const page = Math.max(1, Number(query.page) || 1);
@@ -44,7 +51,11 @@ export class AdminConcernsService implements IAdminConcernsService {
     };
   }
 
-  public async approveConcern(id: string, dto: ApproveConcernDto): Promise<AdminConcernItemDto> {
+  public async approveConcern(
+    id: string,
+    dto: ApproveConcernDto,
+    actorAdminId?: string,
+  ): Promise<AdminConcernItemDto> {
     const existing = await this.repository.findConcernById(id);
     if (!existing) {
       throw new NotFoundError('Driver concern', id);
@@ -56,10 +67,24 @@ export class AdminConcernsService implements IAdminConcernsService {
       );
     }
 
-    return this.repository.approveConcern(id, dto.remark);
+    const updated = await this.repository.approveConcern(id, dto.remark);
+    await this.activityLogger.recordSafe({
+      tripId: updated.tripId,
+      eventType: 'CONCERN_APPROVED',
+      actorType: actorAdminId ? 'ADMIN' : 'SYSTEM',
+      actorUserId: actorAdminId ?? null,
+      summary: `Concern approved (${updated.reason})`,
+      reason: dto.remark ?? null,
+      metadata: { concernId: updated.id, concernType: updated.type },
+    });
+    return updated;
   }
 
-  public async rejectConcern(id: string, dto: RejectConcernDto): Promise<AdminConcernItemDto> {
+  public async rejectConcern(
+    id: string,
+    dto: RejectConcernDto,
+    actorAdminId?: string,
+  ): Promise<AdminConcernItemDto> {
     const existing = await this.repository.findConcernById(id);
     if (!existing) {
       throw new NotFoundError('Driver concern', id);
@@ -71,7 +96,17 @@ export class AdminConcernsService implements IAdminConcernsService {
       );
     }
 
-    return this.repository.rejectConcern(id, dto.reason);
+    const updated = await this.repository.rejectConcern(id, dto.reason);
+    await this.activityLogger.recordSafe({
+      tripId: updated.tripId,
+      eventType: 'CONCERN_REJECTED',
+      actorType: actorAdminId ? 'ADMIN' : 'SYSTEM',
+      actorUserId: actorAdminId ?? null,
+      summary: `Concern rejected (${updated.reason})`,
+      reason: dto.reason,
+      metadata: { concernId: updated.id, concernType: updated.type },
+    });
+    return updated;
   }
 }
 

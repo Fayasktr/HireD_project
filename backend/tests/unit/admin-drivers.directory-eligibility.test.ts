@@ -30,6 +30,28 @@ describe('admin driver directory eligibility', () => {
     expect(db.driver.findMany.mock.calls[0][0].where.AND).toBeUndefined();
   });
 
+  it('returns all saved zone names on onboarding cards, with the primary zone first', async () => {
+    const { db, repository } = setup();
+    db.driver.findMany.mockResolvedValue([
+      {
+        zone: 'Kochi',
+        region: { name: 'Kochi' },
+        assignedRegions: [{ region: { name: 'Alappuzha' } }, { region: { name: 'Kochi' } }],
+      },
+      { zone: 'Thrissur', region: null, assignedRegions: [] },
+    ]);
+
+    const result = await new AdminDriversService(repository).getOnboardingDirectory(query);
+
+    expect(db.driver.findMany.mock.calls[0][0].include.assignedRegions.select).toEqual({
+      region: { select: { name: true } },
+    });
+    expect(result.drivers).toMatchObject([
+      { zone: 'Kochi', preferredZones: ['Kochi', 'Alappuzha'] },
+      { zone: 'Thrissur', preferredZones: [] },
+    ]);
+  });
+
   it('returns only the drivers array in the service response', async () => {
     const { repository } = setup();
     const response = await new AdminDriversService(repository).getDriversDirectory(query);

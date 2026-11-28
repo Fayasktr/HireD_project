@@ -95,6 +95,7 @@ export interface AdminDriverListItemDto {
   verificationStage?: DriverVerificationStage;
   zone: string | null;
   regionId?: string | null;
+  preferredZones?: string[];
   pincode: string | null;
   locality: string | null;
   vehicleType: string | null;
@@ -154,6 +155,7 @@ export interface DriverOnboardingBankDocumentDto
 
 export interface DriverOnboardingInspectionRecord {
   driver: AdminDriverEntity;
+  preferredZones?: string[];
   documents: AdminDriverDocumentEntity[];
   bankAccount?: DriverOnboardingBankAccountDto | null;
   bankDocument?: (Omit<DriverOnboardingBankDocumentDto, 'viewUrl'> & {

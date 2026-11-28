@@ -20,18 +20,54 @@ export function useCompanyRateCard(enabled = true) {
   });
 }
 
-export function useTripFareEstimate(distanceKm?: number) {
+export interface CoordinatePoint {
+  lat?: number | null;
+  lng?: number | null;
+}
+
+function roundCoord4(value: number): number {
+  const rounded = Math.round(value * 10000) / 10000;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+export function isValidCoordinatePoint(
+  point?: CoordinatePoint | null
+): point is { lat: number; lng: number } {
+  return Boolean(
+    point &&
+      typeof point.lat === 'number' &&
+      typeof point.lng === 'number' &&
+      Number.isFinite(point.lat) &&
+      Number.isFinite(point.lng) &&
+      point.lat >= -90 &&
+      point.lat <= 90 &&
+      point.lng >= -180 &&
+      point.lng <= 180
+  );
+}
+
+export function useTripFareEstimate(
+  pickupCoords?: CoordinatePoint | null,
+  destinationCoords?: CoordinatePoint | null
+) {
   const accessToken = useAuthStore((state) => state.accessToken);
-  // Round to 1 decimal place to prevent query cache churn on tiny map jitter
-  const roundedKm =
-    typeof distanceKm === 'number' && Number.isFinite(distanceKm) && distanceKm > 0
-      ? Math.round(distanceKm * 10) / 10
-      : 0;
+  const hasCoords =
+    isValidCoordinatePoint(pickupCoords) && isValidCoordinatePoint(destinationCoords);
+
+  // round to 4 decimals (~11m) to match route cache precision
+  const coordParams = hasCoords
+    ? {
+        pickupLat: roundCoord4(pickupCoords.lat),
+        pickupLng: roundCoord4(pickupCoords.lng),
+        dropLat: roundCoord4(destinationCoords.lat),
+        dropLng: roundCoord4(destinationCoords.lng),
+      }
+    : { pickupLat: 0, pickupLng: 0, dropLat: 0, dropLng: 0 };
 
   return useQuery<FareEstimateResponse | null>({
-    queryKey: QUERY_KEYS.rateCard.estimate(roundedKm, accessToken),
-    queryFn: ({ signal }) => rateCardService.estimateTripFare(roundedKm, signal),
-    enabled: Boolean(accessToken && roundedKm > 0),
+    queryKey: QUERY_KEYS.rateCard.estimate(coordParams, accessToken),
+    queryFn: ({ signal }) => rateCardService.estimateTripFare(coordParams, signal),
+    enabled: Boolean(accessToken && hasCoords),
     staleTime: 2 * 60 * 1000,
     retry: false,
     refetchOnWindowFocus: false,

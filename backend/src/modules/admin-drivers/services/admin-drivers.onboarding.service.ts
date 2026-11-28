@@ -166,6 +166,8 @@ export async function fetchOnboardingDocuments(
     email: driver.email,
     status: driver.status,
     zone: driver.zone,
+    regionId: driver.regionId,
+    preferredZones: found.preferredZones ?? [],
     pincode: driver.pincode,
     locality: driver.locality,
     profileImageUrl: driver.profileImageUrl,

@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Square,
   Clock,
+  Calendar,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Alert } from '@/Components/Ui/Alert'
@@ -26,6 +27,7 @@ import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { getDriverRegionNames } from '../Utils/DriverRegionUtils'
 import { RejectDocumentDraftModal } from './RejectDocumentDraftModal'
 import { DocumentViewerModal } from './DocumentViewerModal'
+import { FirstWeekAvailabilityModal } from './FirstWeekAvailabilityModal'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
 import type {
@@ -135,6 +137,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
     documentItem?: DriverDocumentItem | null
     isBank?: boolean
   } | null>(null)
+  const [showFirstWeekModal, setShowFirstWeekModal] = useState(false)
 
   const batchReviewMutation = useSubmitBatchReview()
 
@@ -153,6 +156,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
     setDraftDecisions({})
     setDraftBankDecision(null)
     setActionError(null)
+    setShowFirstWeekModal(false)
   }
 
   if (!isOpen || !driver) return null
@@ -328,7 +332,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
 
       if (res.activated) {
         toast.success(`Driver ${activeDriver.fullName || activeDriver.driverCode} is now active in fleet.`)
-        onClose()
+        setShowFirstWeekModal(true)
       }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Failed to submit batch review.')
@@ -963,10 +967,21 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
 
           <div className="flex items-center gap-2">
             {isAlreadyActive && !hasStagedDecisions && (
-              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Driver Active
-              </span>
+              <>
+                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Driver Active
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setShowFirstWeekModal(true)}
+                  className="rounded-xl text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  Set First-Week Schedule
+                </Button>
+              </>
             )}
 
             <Button
@@ -1002,6 +1017,17 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
         onClose={() => {
           setIsDocModalOpen(false)
           setViewingDoc(null)
+        }}
+      />
+
+      {/* First-Week Schedule Modal (FR-401) */}
+      <FirstWeekAvailabilityModal
+        isOpen={showFirstWeekModal}
+        driverId={driver.id}
+        driverName={activeDriver.fullName || activeDriver.driverCode}
+        onClose={() => {
+          setShowFirstWeekModal(false)
+          onClose()
         }}
       />
     </>

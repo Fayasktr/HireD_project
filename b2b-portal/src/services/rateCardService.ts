@@ -61,6 +61,10 @@ export interface FareEstimateCreditCheck {
   wouldExceedCredit: boolean;
 }
 
+export type FareEstimateParams =
+  | { distanceKm: number }
+  | { pickupLat: number; pickupLng: number; dropLat: number; dropLng: number };
+
 export interface FareEstimateResponse {
   chartId: string;
   chartName: string;
@@ -70,6 +74,7 @@ export interface FareEstimateResponse {
   pricingMode: ClientPricingMode;
   currency: string;
   distanceKm: number;
+  etaMinutes?: number;
   matchedBand: RateCardBand;
   breakdown: FareEstimateBreakdown;
   estimatedFare: number;
@@ -108,12 +113,12 @@ export const rateCardService = {
 
   // Returns null on 404/400 so booking submission is never blocked by estimate lookup
   async estimateTripFare(
-    distanceKm: number,
+    params: FareEstimateParams | number,
     signal?: AbortSignal
   ): Promise<FareEstimateResponse | null> {
     try {
       const res = await apiClient.get<ApiEnvelope<FareEstimateResponse> | FareEstimateResponse>(
-        API_ENDPOINTS.RATE_CARD.ESTIMATE(distanceKm),
+        API_ENDPOINTS.RATE_CARD.ESTIMATE(params),
         { signal }
       );
       const data = unwrapData(res);

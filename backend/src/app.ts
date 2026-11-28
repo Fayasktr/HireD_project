@@ -42,6 +42,8 @@ import { createApprovalsModule } from './modules/admin-approvals/index.js';
 import { createPriceChartsModule } from './modules/admin-price-charts/index.js';
 import { createTripOdometerModule } from './modules/trip-odometer/index.js';
 import { createB2CTripsModule } from './modules/b2c-trips/index.js';
+import { createTripLogsModule } from './modules/trip-logs/index.js';
+import { createAdminDashboardModule, AdminDashboardModule } from './modules/admin-dashboard/index.js';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -61,6 +63,7 @@ export interface AppCustomModules {
   customRegionsModule?: RegionsModule;
   customNotificationModule?: NotificationModule;
   customLeaveRequestsModule?: LeaveRequestsModule;
+  customAdminDashboardModule?: AdminDashboardModule;
 }
 
 export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModules): express.Application {
@@ -120,10 +123,19 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     '/api/v1/staff/companies',
     customModules.customAdminCompanyModule?.router ?? createAdminCompanyManagementModule().router
   );
+  const tripLogsModule = createTripLogsModule(prismaService.client);
+  app.use('/api/v1/staff/trip-logs', tripLogsModule.router);
+
   const adminOrdersModule =
-    customModules.customAdminOrdersModule ?? createAdminOrdersModule();
+    customModules.customAdminOrdersModule ??
+    createAdminOrdersModule(undefined, undefined, undefined, undefined, tripLogsModule.activityLogger);
   app.use('/api/v1/staff/orders', adminOrdersModule.router);
   app.use('/api/v1/staff/dashboard', adminOrdersModule.dashboardRouter);
+
+  const adminDashboardModule =
+    customModules.customAdminDashboardModule ?? createAdminDashboardModule(prismaService.client);
+  app.use('/api/v1/staff/dashboard', adminDashboardModule.router);
+  app.use('/api/v1/admin/dashboard', adminDashboardModule.router);
 
   const adminDriversModule =
     customModules.customAdminDriversModule ?? createAdminDriversModule();
@@ -164,12 +176,15 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/staff/leave-requests', leaveRequestsModule.staffRouter);
   app.use('/api/v1/driver', createDriverOnlineStatusModule().router);
   app.use('/api/v1', supportContactsModule.publicRouter);
-  const tripOdometerModule = createTripOdometerModule(prismaService.client);
+  app.use('/api/v1/driver/support-contacts', supportContactsModule.driverRouter);
+  const tripOdometerModule = createTripOdometerModule(prismaService.client, tripLogsModule.activityLogger);
   app.use('/api/v1/driver/trips', tripOdometerModule.driverRouter);
   app.use('/api/v1/staff/odometer', tripOdometerModule.staffRouter);
   app.use('/api/v1/admin/odometer', tripOdometerModule.staffRouter);
 
-  const driverTripsModule = createDriverTripsModule();
+  const driverTripsModule = createDriverTripsModule(undefined, {
+    activityLogger: tripLogsModule.activityLogger,
+  });
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/drivers/me/trips', driverTripsModule.historyRouter);
   app.use('/api/v1/driver', driverTripsModule.driverRouter);
@@ -178,13 +193,16 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
 
   // Staff Operations & Telemetry (Mount tripsRouter first so /pending-reviews and /backdated precede :id)
   app.use('/api/v1/staff/trips', adminOrdersModule.tripsRouter);
+  app.use('/api/v1/staff/trips', tripLogsModule.tripsRouter);
   app.use(
     '/api/v1/staff/trips',
-    customModules.customAdminTelemetryModule?.router ?? createAdminTelemetryModule().router
+    customModules.customAdminTelemetryModule?.router ??
+      createAdminTelemetryModule(undefined, undefined, undefined, undefined, tripLogsModule.activityLogger).router
   );
   app.use(
     '/api/v1/staff/trips',
-    customModules.customAdminRecoveryModule?.router ?? createAdminRecoveryModule().router
+    customModules.customAdminRecoveryModule?.router ??
+      createAdminRecoveryModule(undefined, undefined, tripLogsModule.activityLogger).router
   );
 
   app.use(
@@ -212,14 +230,18 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/staff/approvals', approvalsModule.router);
   app.use('/api/v1/admin/approvals', approvalsModule.router);
 
-  const priceChartsModule = createPriceChartsModule(prismaService.client, approvalsModule.service);
+  const priceChartsModule = createPriceChartsModule(
+    prismaService.client,
+    approvalsModule.service,
+    tripLogsModule.activityLogger
+  );
   app.use('/api/v1/staff/price-charts', priceChartsModule.staffRouter);
   app.use('/api/v1/admin/price-charts', priceChartsModule.staffRouter);
   app.use('/api/v1/staff/trips', priceChartsModule.tripsRouter);
   app.use('/api/v1/company/price-chart', priceChartsModule.companyRouter);
   app.use('/api/v1/company/rate-card', priceChartsModule.companyRouter);
 
-  const b2cTripsModule = createB2CTripsModule(prismaService.client);
+  const b2cTripsModule = createB2CTripsModule(prismaService.client, tripLogsModule.activityLogger);
   app.use('/api/v1/staff/b2c', b2cTripsModule.staffRouter);
   app.use('/api/v1/admin/b2c', b2cTripsModule.staffRouter);
   app.use('/api/v1/track', b2cTripsModule.trackingRouter);

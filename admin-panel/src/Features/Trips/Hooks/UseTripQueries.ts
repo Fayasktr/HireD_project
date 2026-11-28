@@ -3,7 +3,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { tripsApi } from '../Api/TripsApi'
 import { useActiveRegions } from '@/Hooks/UseActiveRegions'
 import { useRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
-import type { TripStatus, CreateTripInput } from '../Types'
+import type {
+  TripStatus,
+  CreateTripInput,
+  TripCategory,
+  EditPreStartTripInput,
+  CreateBackdatedTripInput,
+} from '../Types'
 
 export const TRIP_QUERY_KEYS = {
   all: ['trips'] as const,
@@ -16,9 +22,19 @@ export const TRIP_QUERY_KEYS = {
     regionId?: string
     region?: string
     regions?: string
+    entityType?: 'ALL' | 'B2B' | 'B2C'
+    category?: TripCategory | 'ALL'
+    b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | 'ALL'
+    date?: string
+    fromDate?: string
+    toDate?: string
+    includeCompleted?: boolean
+    isBackdated?: boolean
   }) => [...TRIP_QUERY_KEYS.lists(), params] as const,
   summary: () => [...TRIP_QUERY_KEYS.all, 'summary'] as const,
   detail: (id: string) => [...TRIP_QUERY_KEYS.all, 'detail', id] as const,
+  pendingReviews: (params?: { page?: number; limit?: number }) =>
+    [...TRIP_QUERY_KEYS.all, 'pending-reviews', params] as const,
 }
 
 export function useTripsList(params?: {
@@ -29,8 +45,16 @@ export function useTripsList(params?: {
   regionId?: string
   region?: string
   regions?: string
+  entityType?: 'ALL' | 'B2B' | 'B2C'
+  category?: TripCategory | 'ALL'
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | 'ALL'
+  date?: string
+  fromDate?: string
+  toDate?: string
+  includeCompleted?: boolean
+  isBackdated?: boolean
 }) {
-  const { activeRegions, availableRegions } = useActiveRegions()
+  const { activeRegions, availableRegions, regionQueryParam } = useActiveRegions()
   const { data: regionsData } = useRegionsQuery({ isActive: true, limit: 100 })
 
   const effectiveRegionId = useMemo(() => {
@@ -47,23 +71,15 @@ export function useTripsList(params?: {
   }, [params?.regionId, activeRegions, availableRegions, regionsData?.items])
 
   const effectiveParams = useMemo(() => {
-    const p: {
-      search?: string
-      status?: TripStatus
-      page?: number
-      limit?: number
-      regionId?: string
-    } = {
-      search: params?.search,
-      status: params?.status,
-      page: params?.page,
-      limit: params?.limit,
+    const p = {
+      ...params,
+      regions: params?.regions || (regionQueryParam ? regionQueryParam : undefined),
     }
     if (effectiveRegionId) {
       p.regionId = effectiveRegionId
     }
     return p
-  }, [params?.search, params?.status, params?.page, params?.limit, effectiveRegionId])
+  }, [params, regionQueryParam, effectiveRegionId])
 
   return useQuery({
     queryKey: TRIP_QUERY_KEYS.list(effectiveParams),
@@ -92,6 +108,56 @@ export function useCreateTrip() {
     mutationFn: (input: CreateTripInput) => tripsApi.createTrip(input),
     onSuccess: () => {
       // Automatically invalidate trips cache and refresh list & metrics
+      queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
+    },
+  })
+}
+
+export function useEditPreStartTrip() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: EditPreStartTripInput }) =>
+      tripsApi.editPreStartTrip(id, payload),
+    onSuccess: (updatedTrip) => {
+      queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
+      queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
+    },
+  })
+}
+
+export function useCreateBackdatedTrip() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: CreateBackdatedTripInput) => tripsApi.createBackdatedTrip(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
+    },
+  })
+}
+
+export function usePendingBackdatedReviews(params?: { page?: number; limit?: number }) {
+  return useQuery({
+    queryKey: TRIP_QUERY_KEYS.pendingReviews(params),
+    queryFn: () => tripsApi.getPendingBackdatedReviews(params),
+  })
+}
+
+export function useApproveBackdatedTrip() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => tripsApi.approveBackdatedTrip(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
+    },
+  })
+}
+
+export function useRejectBackdatedTrip() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      tripsApi.rejectBackdatedTrip(id, reason),
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
     },
   })

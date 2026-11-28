@@ -514,4 +514,51 @@ describe('LeaveRequestService', () => {
     const repeatSweep = await service.runEscalationSweep(new Date('2026-11-24T06:00:00.000Z'));
     expect(repeatSweep).toEqual({ checkedCount: 0, escalatedCount: 0 });
   });
+
+  it('gates tomorrow shouldPrompt on 6 PM IST promptTime, promptSentAt, and existing first-week schedule', async () => {
+    const repo = new InMemoryLeaveRequestRepository();
+    const notifications = createMockNotifications();
+    repo.drivers.set('drv-1', { id: 'drv-1', driverCode: 'DRV-1', fullName: 'Ravi', status: 'ACTIVE', regionId: 'reg-1' });
+    repo.drivers.set('drv-2', { id: 'drv-2', driverCode: 'DRV-2', fullName: 'Suresh', status: 'ACTIVE', regionId: 'reg-1' });
+
+    // 14:00 IST (before 18:00 promptTime) with no tomorrow row -> shouldPrompt is false
+    const beforeSixPm = new Date('2026-11-23T08:30:00.000Z');
+    const serviceBefore = new LeaveRequestService(repo, notifications, { now: () => beforeSixPm });
+    const calBefore = await serviceBefore.getDriverCalendar('drv-1');
+    expect(calBefore.tomorrow).toEqual({
+      forDate: '2026-11-24',
+      status: 'NOT_MARKED',
+      shouldPrompt: false,
+      promptSentAt: null,
+    });
+
+    // 18:05 IST (at/after 18:00 promptTime) with no tomorrow row -> shouldPrompt is true
+    const afterSixPm = new Date('2026-11-23T12:35:00.000Z');
+    const serviceAfter = new LeaveRequestService(repo, notifications, { now: () => afterSixPm });
+    const calAfter = await serviceAfter.getDriverCalendar('drv-1');
+    expect(calAfter.tomorrow).toEqual({
+      forDate: '2026-11-24',
+      status: 'NOT_MARKED',
+      shouldPrompt: true,
+      promptSentAt: null,
+    });
+
+    // When promptSentAt is already set on a NOT_MARKED row, shouldPrompt is true even before 18:00
+    await repo.seedEveningPromptsForDate('2026-11-24');
+    const seededRow = await repo.findByDriverAndDate('drv-1', '2026-11-24');
+    expect(seededRow).not.toBeNull();
+    await repo.markPromptsSent([seededRow!.id], beforeSixPm);
+    const calSeeded = await serviceBefore.getDriverCalendar('drv-1');
+    expect(calSeeded.tomorrow.shouldPrompt).toBe(true);
+    expect(calSeeded.tomorrow.promptSentAt).toBe(beforeSixPm.toISOString());
+
+    // When first-week availability is already set (YES or UNAVAILABLE), shouldPrompt is false even after 18:00
+    await serviceAfter.setFirstWeekAvailability(
+      { userId: 'hr-1', role: 'HR', regionIds: ['reg-1'] },
+      { driverId: 'drv-2', entries: [{ forDate: '2026-11-24', available: true }] },
+    );
+    const calFirstWeek = await serviceAfter.getDriverCalendar('drv-2');
+    expect(calFirstWeek.tomorrow.status).toBe('YES');
+    expect(calFirstWeek.tomorrow.shouldPrompt).toBe(false);
+  });
 });

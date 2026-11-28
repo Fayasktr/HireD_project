@@ -13,18 +13,15 @@ import { apiClient } from './api/apiClient';
 import { calculateDistanceAndEta } from '@/utils/distanceUtils';
 
 /**
- * Flip to `true` once Backend PR #2 deploys native Section 4.8 columns on POST/PUT trip-requests.
- * While `false`, structured category metadata is safely encoded inside `note`/`notes`
- * so live bookings and drafts succeed against the current backend validation schema.
+ * Native Section 4.8 category fields enabled on POST/PUT trip-requests & drafts.
  */
-export const USE_NATIVE_CATEGORY_FIELDS = false;
+export const USE_NATIVE_CATEGORY_FIELDS = true;
 
 /**
  * Payload interface for submitting a corporate trip request.
  * Matches the B2B trip-request API contract.
  */
 export interface CreateTripRequestPayload {
-  tripType: 'POINT_TO_POINT';
   category?: B2BTripCategory;
   secondaryVehicleId?: string;
   secondaryVehicleLabel?: string;
@@ -42,6 +39,7 @@ export interface CreateTripRequestPayload {
   eta?: number;
   distanceKm?: number;
   etaMinutes?: number;
+  estimatedAmount?: number;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm or HH:mm:ss
   vehicleId: string;
@@ -61,10 +59,11 @@ export interface TripRequestData {
   id: string;
   code: string;
   status: 'RECEIVED' | 'HELD_FOR_CREDIT_APPROVAL' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | string;
+  isCreditHeld?: boolean;
+  creditHeldReason?: string | null;
   source: string;
   companyId: string;
   companyName?: string | null;
-  tripType: string;
   category?: B2BTripCategory | string;
   secondaryVehicleId?: string | null;
   secondaryVehicle?: {
@@ -97,7 +96,9 @@ export interface TripRequestData {
   distanceKm?: number | null;
   etaMinutes?: number | null;
   tripStatus?: string;
-  tripAmount?: number;
+  tripAmount?: number | string | null;
+  tripAmout?: number | string | null;
+  estimatedAmount?: number | string | null;
   driver?: {
     fullName?: string;
     phone?: string;
@@ -193,7 +194,6 @@ export interface StatusCounts {
  * PUT /api/v1/company/trip-requests/:id
  */
 export interface UpdateTripRequestPayload {
-  tripType?: string;
   category?: B2BTripCategory;
   secondaryVehicleId?: string;
   secondaryVehicleLabel?: string;
@@ -211,6 +211,7 @@ export interface UpdateTripRequestPayload {
   etaMinutes?: number;
   distance?: number;
   eta?: number | string;
+  estimatedAmount?: number;
   date?: string; // YYYY-MM-DD (must be today or future)
   time?: string; // HH:mm or HH:mm:ss
   vehicleId?: string; // UUID of valid company vehicle
@@ -465,7 +466,6 @@ export async function createTripRequestApi(
 
   // Sanitize and normalize payload according to API contract
   const requestBody: Record<string, unknown> = {
-    tripType: payload.tripType || 'POINT_TO_POINT',
     pickupAddress: payload.pickupAddress.trim(),
     pickupLatitude: Number(payload.pickupLatitude),
     pickupLongitude: Number(payload.pickupLongitude),
@@ -489,6 +489,12 @@ export async function createTripRequestApi(
   }
   if (payload.isElectric !== undefined) {
     requestBody.isElectric = Boolean(payload.isElectric);
+  }
+  if (
+    payload.estimatedAmount !== undefined &&
+    Number.isFinite(Number(payload.estimatedAmount))
+  ) {
+    requestBody.estimatedAmount = Number(payload.estimatedAmount);
   }
 
   try {
@@ -732,9 +738,6 @@ export async function updateTripRequestApi(
   // Sanitize and normalize payload according to API contract (all fields optional)
   const requestBody: Record<string, unknown> = {};
 
-  if (payload.tripType !== undefined) {
-    requestBody.tripType = payload.tripType;
-  }
   if (payload.pickupAddress !== undefined) {
     requestBody.pickupAddress = payload.pickupAddress.trim();
   }
@@ -782,6 +785,12 @@ export async function updateTripRequestApi(
   }
   if (payload.isElectric !== undefined) {
     requestBody.isElectric = Boolean(payload.isElectric);
+  }
+  if (
+    payload.estimatedAmount !== undefined &&
+    Number.isFinite(Number(payload.estimatedAmount))
+  ) {
+    requestBody.estimatedAmount = Number(payload.estimatedAmount);
   }
 
   try {
@@ -919,7 +928,6 @@ export const cancelTripRequestApi = deleteTripRequestApi;
 const LOCAL_DRAFTS_KEY = 'hired_b2b_drafts';
 
 export interface SaveDraftPayload {
-  tripType?: string;
   category?: B2BTripCategory;
   secondaryVehicleId?: string;
   secondaryVehicleLabel?: string;
@@ -937,6 +945,7 @@ export interface SaveDraftPayload {
   etaMinutes?: number;
   distance?: number;
   eta?: number | string;
+  estimatedAmount?: number;
   date?: string;
   time?: string;
   vehicleId?: string;
@@ -1021,7 +1030,6 @@ export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripReq
       status: 'DRAFT',
       source: 'B2B_PORTAL',
       companyId: '',
-      tripType: payload.tripType || 'POINT_TO_POINT',
       pickupAddress: payload.pickupAddress || '',
       pickupLatitude: payload.pickupLatitude ?? 0,
       pickupLongitude: payload.pickupLongitude ?? 0,
@@ -1238,13 +1246,15 @@ export async function submitDraftTripRequestApi(
 
   const sanitizedBody: Record<string, unknown> = payload ? { ...payload } : {};
   if (payload) {
-    delete sanitizedBody.category;
-    delete sanitizedBody.secondaryVehicleId;
     delete sanitizedBody.secondaryVehicleLabel;
-    delete sanitizedBody.workType;
-    delete sanitizedBody.otpRequired;
-    delete sanitizedBody.yardRuleRequired;
-    delete sanitizedBody.customChecklistConfig;
+    if (!USE_NATIVE_CATEGORY_FIELDS) {
+      delete sanitizedBody.category;
+      delete sanitizedBody.secondaryVehicleId;
+      delete sanitizedBody.workType;
+      delete sanitizedBody.otpRequired;
+      delete sanitizedBody.yardRuleRequired;
+      delete sanitizedBody.customChecklistConfig;
+    }
     Object.assign(sanitizedBody, resolveCategoryAndContactFields(payload, 'note'));
   }
 
@@ -1287,13 +1297,15 @@ export async function createDraftTripRequestApi(
   const draftCode = `DFT-${Math.floor(1000 + Math.random() * 9000)}`;
 
   const draftBody: Record<string, unknown> = { ...payload };
-  delete draftBody.category;
-  delete draftBody.secondaryVehicleId;
   delete draftBody.secondaryVehicleLabel;
-  delete draftBody.workType;
-  delete draftBody.otpRequired;
-  delete draftBody.yardRuleRequired;
-  delete draftBody.customChecklistConfig;
+  if (!USE_NATIVE_CATEGORY_FIELDS) {
+    delete draftBody.category;
+    delete draftBody.secondaryVehicleId;
+    delete draftBody.workType;
+    delete draftBody.otpRequired;
+    delete draftBody.yardRuleRequired;
+    delete draftBody.customChecklistConfig;
+  }
   Object.assign(draftBody, resolveCategoryAndContactFields(payload, 'notes'));
 
   const encodedDraftNotes =
@@ -1308,7 +1320,6 @@ export async function createDraftTripRequestApi(
     status: 'DRAFT',
     source: 'B2B_PORTAL',
     companyId: '',
-    tripType: payload.tripType || 'POINT_TO_POINT',
     category: payload.category,
     secondaryVehicleId: payload.secondaryVehicleId ?? null,
     workType: payload.workType ?? null,
@@ -1380,13 +1391,15 @@ export async function updateDraftTripRequestApi(
   const token = tokenStorage.getAccessToken();
 
   const draftBody: Record<string, unknown> = { ...payload };
-  delete draftBody.category;
-  delete draftBody.secondaryVehicleId;
   delete draftBody.secondaryVehicleLabel;
-  delete draftBody.workType;
-  delete draftBody.otpRequired;
-  delete draftBody.yardRuleRequired;
-  delete draftBody.customChecklistConfig;
+  if (!USE_NATIVE_CATEGORY_FIELDS) {
+    delete draftBody.category;
+    delete draftBody.secondaryVehicleId;
+    delete draftBody.workType;
+    delete draftBody.otpRequired;
+    delete draftBody.yardRuleRequired;
+    delete draftBody.customChecklistConfig;
+  }
   Object.assign(draftBody, resolveCategoryAndContactFields(payload, 'notes'));
 
   const localPayload: SaveDraftPayload = {
@@ -1467,6 +1480,8 @@ export interface ActiveTripApiItem {
   id: string;
   code?: string;
   status?: string;
+  category?: B2BTripCategory | string;
+  otpRequired?: boolean | null;
   tripStatus?: 'ASSIGNED' | 'ONGOING' | string;
   tripAmount?: number | null;
   amount?: number | null;
@@ -1534,5 +1549,54 @@ export async function getActiveTripsApi(
     signal,
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
+}
+
+export type OtpChannel = 'RECEIVER_OTP' | 'YARD_RECEIVER_OTP' | 'B2C_LINK_OTP' | 'NONE';
+
+export function getClosureOtpLabel(category?: string, otpChannel?: OtpChannel): string {
+  if (otpChannel === 'YARD_RECEIVER_OTP' || category === 'RETURN') {
+    return 'Yard Receiver OTP';
+  }
+  return 'Delivery OTP';
+}
+
+export interface OrderDeliveryOtpData {
+  orderId: string;
+  orderCode: string;
+  category: B2BTripCategory | string;
+  otpRequired: boolean;
+  otpChannel: OtpChannel;
+  deliveryOtp: string | null;
+  instructions: string;
+}
+
+export interface GetOrderDeliveryOtpResponse {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data: OrderDeliveryOtpData;
+}
+
+/**
+ * Fetch (or generate on demand) the closure OTP for an eligible trip request.
+ * GET /api/v1/company/trip-requests/:id/otp
+ */
+export async function getOrderDeliveryOtpApi(
+  id: string,
+  token?: string | null
+): Promise<OrderDeliveryOtpData> {
+  const activeToken = token || tokenStorage.getAccessToken();
+  if (!activeToken) {
+    throw new TripRequestApiError('Authentication required to fetch closure OTP.', 401, 'AUTH_REQUIRED');
+  }
+
+  const res = await apiClient.get<GetOrderDeliveryOtpResponse>(
+    API_ENDPOINTS.TRIP_REQUESTS.OTP(id.trim()),
+    {
+      requiresAuth: true,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    }
+  );
+  return res.data;
 }
 

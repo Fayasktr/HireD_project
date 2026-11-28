@@ -10,6 +10,7 @@ import type {
   AcceptOrderInput,
   AdjustFareInput,
   RejectOrderInput,
+  CreditDecisionInput,
   DispatchOrderInput,
   ReassignDriverInput,
   OrderAnalyticsTimeframe,
@@ -22,7 +23,10 @@ export const ORDER_QUERY_KEYS = {
   list: (params?: OrderListParams) => [...ORDER_QUERY_KEYS.lists(), params] as const,
   details: () => [...ORDER_QUERY_KEYS.all, 'detail'] as const,
   detail: (id: string) => [...ORDER_QUERY_KEYS.details(), id] as const,
-  drivers: () => [...ORDER_QUERY_KEYS.all, 'drivers'] as const,
+  estimate: (id: string, driverId?: string) =>
+    [...ORDER_QUERY_KEYS.all, 'estimate', id, driverId || 'none'] as const,
+  drivers: (params?: { scheduledAt?: string; excludeTripId?: string; regionId?: string }) =>
+    [...ORDER_QUERY_KEYS.all, 'drivers', params || {}] as const,
   analytics: (params?: OrderAnalyticsTimeframe | OrderAnalyticsQueryParams) => {
     const resolved = typeof params === 'string' ? { timeframe: params } : params
     return [...ORDER_QUERY_KEYS.all, 'analytics', resolved?.timeframe || 'WEEK', resolved] as const
@@ -109,10 +113,23 @@ export function useOrderDetail(id: string) {
   })
 }
 
-export function useSuggestedDrivers() {
+export function useOrderEstimate(id: string, driverId?: string, enabled = true) {
   return useQuery({
-    queryKey: ORDER_QUERY_KEYS.drivers(),
-    queryFn: () => orderApi.getSuggestedDrivers(),
+    queryKey: ORDER_QUERY_KEYS.estimate(id, driverId),
+    queryFn: () => orderApi.getOrderEstimate(id, driverId),
+    enabled: Boolean(id) && enabled,
+    retry: false,
+  })
+}
+
+export function useSuggestedDrivers(params?: {
+  scheduledAt?: string
+  excludeTripId?: string
+  regionId?: string
+}) {
+  return useQuery({
+    queryKey: ORDER_QUERY_KEYS.drivers(params),
+    queryFn: () => orderApi.getSuggestedDrivers(params),
   })
 }
 
@@ -183,6 +200,19 @@ export function useRejectOrder() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: RejectOrderInput }) =>
       orderApi.rejectOrder(id, payload),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.detail(variables.id) })
+      queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.lists() })
+      queryClient.invalidateQueries({ queryKey: ['trips'] })
+    },
+  })
+}
+
+export function useCreditDecision() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: CreditDecisionInput }) =>
+      orderApi.decideCreditHold(id, payload),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.detail(variables.id) })
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.lists() })

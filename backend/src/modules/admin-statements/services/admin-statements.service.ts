@@ -8,6 +8,7 @@ import {
 } from '@shared/errors/app.error.js';
 import { emailUtil, IEmailService } from '@shared/utils/email.util.js';
 import { logger } from '@shared/utils/logger.util.js';
+import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
 import {
   ExportFormat,
   ExportStatementResultDto,
@@ -52,7 +53,8 @@ export class AdminStatementsService implements IAdminStatementsService {
     private readonly emailService: IEmailService = emailUtil,
     billingCalculator: StatementBillingCalculator = new StatementBillingCalculator(),
     invoicePresenter: IStatementInvoicePresenter = new HtmlStatementInvoicePresenter(),
-    exportPresenter: IStatementExportPresenter = new StatementExportPresenter()
+    exportPresenter: IStatementExportPresenter = new StatementExportPresenter(),
+    private readonly notificationService: INotificationService = noopNotificationService
   ) {
     this.billingCalculator = billingCalculator;
     this.invoicePresenter = invoicePresenter;
@@ -254,6 +256,20 @@ export class AdminStatementsService implements IAdminStatementsService {
           'Resilient Brevo email dispatch failed during statement publication'
         );
       }
+    }
+
+    if (updated.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: updated.companyId,
+        type: 'STATEMENT_PUBLISHED',
+        title: 'Monthly Statement Published',
+        body: `Statement ${updated.statementNumber} for ${updated.month} is ready for review.`,
+        data: {
+          statementId: updated.id,
+          statementNumber: updated.statementNumber,
+          month: updated.month,
+        },
+      });
     }
 
     return { ...this.mapToDetailDto(updated), emailDispatched, emailRecipient: recipientEmail };

@@ -60,7 +60,6 @@ describe('AdminOrdersService Unit Tests (ADM-012)', () => {
     contactName: 'Suresh Babu',
     contactPhone: '+919447123456',
     notes: 'Urgent cargo clearance',
-    tripType: 'POINT_TO_POINT',
     amount: 3500.0,
   });
 

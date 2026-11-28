@@ -56,6 +56,9 @@ import {
   sanitizeChecklistItems,
   validateRequiredContactName,
   validateRequiredContactPhone,
+  validateAdditionalPhones,
+  validateOptionalContactEmail,
+  normalizeInternationalPhone,
   validateTripCategoryConfig,
 } from '@/constants/tripCategories';
 import {
@@ -242,6 +245,8 @@ export const BookDriverPage: React.FC = () => {
   const [pickupTime, setPickupTime] = useState('');
   const [contactName, setContactName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
+  const [additionalPhones, setAdditionalPhones] = useState<string[]>([]);
+  const [contactEmail, setContactEmail] = useState('');
 
   // 2. Special Notes & Trip Instructions State
   const [tripNotes, setTripNotes] = useState('');
@@ -282,6 +287,8 @@ export const BookDriverPage: React.FC = () => {
     customChecklist?: string;
     contactName?: string;
     contactPhone?: string;
+    additionalPhones?: string;
+    contactEmail?: string;
   }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedStatus, setSubmittedStatus] = useState<string>('RECEIVED');
@@ -442,6 +449,8 @@ export const BookDriverPage: React.FC = () => {
     setTripNotes(cleanNotes);
     setContactName(record.contactName || '');
     setContactPhone(record.contactPhone || '');
+    setAdditionalPhones(record.additionalPhones || []);
+    setContactEmail(record.contactEmail || '');
     setErrors({});
   };
 
@@ -506,6 +515,14 @@ export const BookDriverPage: React.FC = () => {
       : {}),
     ...(contactName.trim() ? { contactName: contactName.trim() } : {}),
     ...(contactPhone.trim() ? { contactPhone: contactPhone.trim() } : {}),
+    ...(additionalPhones.some((p) => p.trim())
+      ? {
+          additionalPhones: additionalPhones
+            .map((p) => normalizeInternationalPhone(p))
+            .filter(Boolean),
+        }
+      : {}),
+    ...(contactEmail.trim() ? { contactEmail: contactEmail.trim() } : {}),
   });
 
   /**
@@ -663,6 +680,14 @@ export const BookDriverPage: React.FC = () => {
     const phoneErr = validateRequiredContactPhone(contactPhone);
     if (phoneErr) {
       newErrors.contactPhone = phoneErr;
+    }
+    const altPhonesErr = validateAdditionalPhones(additionalPhones, contactPhone);
+    if (altPhonesErr) {
+      newErrors.additionalPhones = altPhonesErr;
+    }
+    const emailErr = validateOptionalContactEmail(contactEmail);
+    if (emailErr) {
+      newErrors.contactEmail = emailErr;
     }
 
     setErrors(newErrors);
@@ -835,6 +860,8 @@ export const BookDriverPage: React.FC = () => {
             if (item.field === 'vehicleId') mappedErrors.vehicleId = item.message;
             if (item.field === 'contactName') mappedErrors.contactName = item.message;
             if (item.field === 'contactPhone') mappedErrors.contactPhone = item.message;
+            if (item.field === 'additionalPhones') mappedErrors.additionalPhones = item.message;
+            if (item.field === 'contactEmail') mappedErrors.contactEmail = item.message;
           });
           setErrors((prev) => ({ ...prev, ...mappedErrors }));
         }
@@ -1100,6 +1127,28 @@ export const BookDriverPage: React.FC = () => {
                     }
                   }}
                   contactPhoneError={errors.contactPhone}
+                  additionalPhones={additionalPhones}
+                  onAdditionalPhonesChange={(phones) => {
+                    setAdditionalPhones(phones);
+                    if (errors.additionalPhones) {
+                      setErrors((prev) => ({
+                        ...prev,
+                        additionalPhones: validateAdditionalPhones(phones, contactPhone),
+                      }));
+                    }
+                  }}
+                  additionalPhonesError={errors.additionalPhones}
+                  contactEmail={contactEmail}
+                  onContactEmailChange={(val) => {
+                    setContactEmail(val);
+                    if (errors.contactEmail) {
+                      setErrors((prev) => ({
+                        ...prev,
+                        contactEmail: validateOptionalContactEmail(val),
+                      }));
+                    }
+                  }}
+                  contactEmailError={errors.contactEmail}
                 />
 
                 {/* Block 3: Special Notes & Trip Instructions */}

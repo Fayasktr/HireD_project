@@ -76,6 +76,8 @@ export interface CompanyTripRequestProps {
   isElectric: boolean;
   contactName: string | null;
   contactPhone: string | null;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
   notes: string | null;
   distanceKm: number | null;
   etaMinutes: number | null;
@@ -159,6 +161,8 @@ export class CompanyTripRequestEntity {
   public get isElectric(): boolean { return this.props.isElectric; }
   public get contactName(): string | null { return this.props.contactName; }
   public get contactPhone(): string | null { return this.props.contactPhone; }
+  public get additionalPhones(): string[] { return this.props.additionalPhones ?? []; }
+  public get contactEmail(): string | null { return this.props.contactEmail ?? null; }
   public get notes(): string | null { return this.props.notes; }
   public get distanceKm(): number | null { return this.props.distanceKm; }
   public get etaMinutes(): number | null { return this.props.etaMinutes; }
@@ -207,6 +211,8 @@ export class CompanyTripRequestEntity {
       fuelType: this.props.fuelType,
       contactName: this.props.contactName,
       contactPhone: this.props.contactPhone,
+      additionalPhones: this.additionalPhones,
+      contactEmail: this.contactEmail,
       notes: this.props.notes,
       distanceKm: this.props.distanceKm,
       etaMinutes: this.props.etaMinutes,
@@ -245,6 +251,8 @@ export interface CreateCompanyTripRequestDto {
   isElectric: boolean;
   contactName?: string;
   contactPhone?: string;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
   category?: B2BTripCategory;
   secondaryVehicleId?: string | null;
   workType?: string | null;
@@ -273,6 +281,8 @@ export interface SaveCompanyTripRequestDraftDto {
   isElectric?: boolean;
   contactName?: string;
   contactPhone?: string;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
   category?: B2BTripCategory | null;
   secondaryVehicleId?: string | null;
   workType?: string | null;
@@ -309,6 +319,8 @@ export interface CreateOrderRepoInput {
   isElectric?: boolean;
   contactName?: string | null;
   contactPhone?: string | null;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
   notes?: string | null;
   distanceKm?: number | null;
   etaMinutes?: number | null;
@@ -346,6 +358,8 @@ export interface UpdateCompanyTripRequestDto {
   isElectric?: boolean;
   contactName?: string;
   contactPhone?: string;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
   category?: B2BTripCategory | null;
   secondaryVehicleId?: string | null;
   workType?: string | null;

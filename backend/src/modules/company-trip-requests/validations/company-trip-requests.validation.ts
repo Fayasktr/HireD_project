@@ -15,6 +15,17 @@ export const tripRequestIdParamSchema = z.object({
   id: z.string().uuid('Trip request ID must be a valid UUID'),
 });
 
+export const contactEmailSchema = z
+  .union([
+    z.string().trim().email('Enter a valid contact email address').max(255),
+    z.literal(''),
+  ])
+  .transform((val) => (val === '' ? null : val));
+
+export const additionalPhonesSchema = z
+  .array(phoneSchema)
+  .max(3, 'Maximum 3 additional phone numbers allowed');
+
 // validate note format
 function isValidNote(val: string | undefined): boolean {
   if (val === undefined || val === null) {
@@ -53,6 +64,8 @@ export const createCompanyTripRequestSchema = z
     draft: z.boolean().optional(),
     contactName: z.string().trim().max(150).optional(),
     contactPhone: phoneSchema.optional(),
+    additionalPhones: additionalPhonesSchema.optional(),
+    contactEmail: contactEmailSchema.optional().nullable(),
     category: b2bTripCategorySchema.optional().default('DELIVERY'),
     secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
     workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
@@ -161,6 +174,21 @@ export const createCompanyTripRequestSchema = z
       }
     }
 
+    if (data.additionalPhones && data.additionalPhones.length > 0) {
+      const seen = new Set<string>(data.contactPhone ? [data.contactPhone] : []);
+      for (const extra of data.additionalPhones) {
+        if (seen.has(extra)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Additional phone numbers must be unique and different from the primary phone',
+            path: ['additionalPhones'],
+          });
+          break;
+        }
+        seen.add(extra);
+      }
+    }
+
     // validate note field if provided
     if (data.note !== undefined && !isValidNote(data.note)) {
       ctx.addIssue({
@@ -199,6 +227,8 @@ export const saveCompanyTripRequestDraftSchema = z
     isElectric: z.boolean().optional().nullable(),
     contactName: z.string().max(150).optional().nullable(),
     contactPhone: phoneSchema.optional().nullable(),
+    additionalPhones: additionalPhonesSchema.optional().nullable(),
+    contactEmail: contactEmailSchema.optional().nullable(),
     category: b2bTripCategorySchema.optional().nullable(),
     secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
     workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
@@ -259,6 +289,8 @@ export const updateCompanyTripRequestSchema = z
     isElectric: z.boolean().optional(),
     contactName: z.string().trim().max(150).optional(),
     contactPhone: phoneSchema.optional(),
+    additionalPhones: additionalPhonesSchema.optional(),
+    contactEmail: contactEmailSchema.optional().nullable(),
     category: b2bTripCategorySchema.optional().nullable(),
     secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
     workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),

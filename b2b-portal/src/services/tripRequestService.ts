@@ -51,6 +51,8 @@ export interface CreateTripRequestPayload {
   note?: string;
   contactName?: string;
   contactPhone?: string;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
 }
 
 /**
@@ -95,6 +97,8 @@ export interface TripRequestData {
   isElectric?: boolean;
   contactName?: string | null;
   contactPhone?: string | null;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
   notes?: string | null;
   distanceKm?: number | null;
   etaMinutes?: number | null;
@@ -367,6 +371,8 @@ interface CategoryPayloadInput {
   notes?: string;
   contactName?: string;
   contactPhone?: string;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
 }
 
 /**
@@ -420,6 +426,17 @@ function resolveCategoryAndContactFields(
   }
   if (input.contactPhone && input.contactPhone.trim().length > 0) {
     result.contactPhone = normalizeInternationalPhone(input.contactPhone);
+  }
+  if (input.additionalPhones && input.additionalPhones.length > 0) {
+    const cleaned = input.additionalPhones
+      .map((p) => normalizeInternationalPhone(p))
+      .filter((p) => p.length > 0);
+    if (cleaned.length > 0) {
+      result.additionalPhones = cleaned;
+    }
+  }
+  if (input.contactEmail !== undefined && input.contactEmail !== null && input.contactEmail.trim().length > 0) {
+    result.contactEmail = input.contactEmail.trim();
   }
 
   return result;
@@ -970,6 +987,8 @@ export interface SaveDraftPayload {
   note?: string;
   contactName?: string;
   contactPhone?: string;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
 }
 
 /**

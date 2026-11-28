@@ -436,8 +436,47 @@ export function validateRequiredContactPhone(rawPhone: string): string | undefin
     return 'Receiver contact phone number is required.';
   }
   const normalized = normalizeInternationalPhone(rawPhone);
-  if (!/^\+[1-9]\d{6,14}$/.test(normalized) || !isValidPhoneNumber(normalized)) {
+  if (!/^\+[1-9]\d{6,14}$/.test(normalized)) {
     return 'Enter a valid international phone number (e.g., +91 9845011223).';
+  }
+  if (normalized.startsWith('+91') && !/^\+91[6-9]\d{9}$/.test(normalized)) {
+    return 'Indian phone numbers (+91) must be 10 digits starting with 6, 7, 8, or 9.';
+  }
+  if (!isValidPhoneNumber(normalized)) {
+    return 'Enter a valid international phone number (e.g., +91 9845011223).';
+  }
+  return undefined;
+}
+
+export function validateOptionalContactEmail(rawEmail: string): string | undefined {
+  const trimmed = (rawEmail || '').trim();
+  if (!trimmed) return undefined;
+  if (trimmed.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+    return 'Enter a valid email address.';
+  }
+  return undefined;
+}
+
+export function validateAdditionalPhones(
+  additionalPhones: string[],
+  primaryPhone: string
+): string | undefined {
+  const nonEmpty = additionalPhones
+    .map((p) => normalizeInternationalPhone(p))
+    .filter((p) => p.length > 0);
+  if (nonEmpty.length === 0) return undefined;
+
+  const seen = new Set<string>();
+  const normalizedPrimary = normalizeInternationalPhone(primaryPhone || '');
+  if (normalizedPrimary) seen.add(normalizedPrimary);
+
+  for (const phone of nonEmpty) {
+    const err = validateRequiredContactPhone(phone);
+    if (err) return err;
+    if (seen.has(phone)) {
+      return 'Alternate phone numbers must be unique and different from the primary phone.';
+    }
+    seen.add(phone);
   }
   return undefined;
 }

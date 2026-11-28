@@ -380,4 +380,44 @@ describe('Company Trip Request Draft Validation Tests', () => {
     expect(createCompanyTripRequestSchema.safeParse({ ...base, contactName: 'Arjun', contactPhone: '' }).success).toBe(false);
     expect(createCompanyTripRequestSchema.safeParse({ ...base, draft: true }).success).toBe(true);
   });
+
+  it('validates additionalPhones and optional contactEmail (FR-1107)', () => {
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: '2099-12-05',
+      time: '10:30',
+      vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+      contactName: 'Arjun Menon',
+      contactPhone: '+919845011223',
+    };
+
+    const valid = createCompanyTripRequestSchema.parse({
+      ...base,
+      additionalPhones: ['+919876543210', '+971501234567'],
+      contactEmail: 'arjun@company.com',
+    });
+    expect(valid.additionalPhones).toEqual(['+919876543210', '+971501234567']);
+    expect(valid.contactEmail).toBe('arjun@company.com');
+
+    // Empty email normalizes to null
+    expect(createCompanyTripRequestSchema.parse({ ...base, contactEmail: '' }).contactEmail).toBeNull();
+    // Invalid email rejected
+    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactEmail: 'not-an-email' }).success).toBe(false);
+    // Duplicate of primary phone rejected
+    expect(createCompanyTripRequestSchema.safeParse({ ...base, additionalPhones: ['+919845011223'] }).success).toBe(false);
+    // Invalid Indian number in additionalPhones rejected
+    expect(createCompanyTripRequestSchema.safeParse({ ...base, additionalPhones: ['+911234567890'] }).success).toBe(false);
+    // More than 3 additionalPhones rejected
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        additionalPhones: ['+919876543210', '+919876543211', '+919876543212', '+919876543213'],
+      }).success
+    ).toBe(false);
+  });
 });

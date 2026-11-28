@@ -897,9 +897,11 @@ model OrderVehicleRequirement {
 }
 
 model OrderContact {
-  orderId      String  @id @map("order_id") @db.Uuid
-  contactName  String? @map("contact_name") @db.VarChar(150)
-  contactPhone String? @map("contact_phone") @db.VarChar(30)
+  orderId          String   @id @map("order_id") @db.Uuid
+  contactName      String?  @map("contact_name") @db.VarChar(150)
+  contactPhone     String?  @map("contact_phone") @db.VarChar(30)
+  additionalPhones String[] @default([]) @map("additional_phones")
+  contactEmail     String?  @map("contact_email") @db.VarChar(255)
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 

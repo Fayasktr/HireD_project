@@ -481,4 +481,59 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     expect(submittedBodies[0].contactName).toBe('Tariq Al Mansoor');
     expect(submittedBodies[0].contactPhone).toBe('+971501234567');
   });
+
+  it('enforces Indian phone rules and supports additionalPhones and optional contactEmail (FR-1107)', async () => {
+    const { submittedBodies } = setupFetchMock();
+    renderBookDriverPage();
+
+    fireEvent.change(await screen.findByLabelText(/PARTNER YARD PICKUP/i), {
+      target: { value: 'Kakkanad Yard Gate 1' },
+    });
+    fireEvent.change(screen.getByLabelText(/DELIVERY DESTINATION/i), {
+      target: { value: 'Edappally Showroom' },
+    });
+    fireEvent.change(screen.getByLabelText(/REPORTING DATE/i), {
+      target: { value: getFutureDateStr() },
+    });
+    fireEvent.change(screen.getByLabelText(/REPORTING TIME/i), {
+      target: { value: '14:30' },
+    });
+    const primarySelect = document.getElementById('vehicle-selection-input') as HTMLSelectElement;
+    fireEvent.change(primarySelect, {
+      target: { value: TWO_VEHICLES[0].id },
+    });
+
+    fireEvent.change(screen.getByLabelText(/CONTACT PERSON NAME/i), {
+      target: { value: 'Arjun Menon' },
+    });
+    // Invalid Indian number starting with 5
+    fireEvent.change(screen.getByLabelText(/CONTACT PHONE NUMBER/i), {
+      target: { value: '5123456789' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+    expect(
+      await screen.findByText(/Indian phone numbers \(\+91\) must be 10 digits starting with 6, 7, 8, or 9/i)
+    ).toBeInTheDocument();
+    expect(submittedBodies).toHaveLength(0);
+
+    // Fix primary phone, add alternate phone & email
+    fireEvent.change(screen.getByLabelText(/CONTACT PHONE NUMBER/i), {
+      target: { value: '9845011223' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Add alternate phone/i }));
+    fireEvent.change(screen.getByPlaceholderText(/Alternate #1/i), {
+      target: { value: '9876543210' },
+    });
+    fireEvent.change(screen.getByLabelText(/CONTACT EMAIL/i), {
+      target: { value: 'arjun@company.com' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+    await waitFor(() => {
+      expect(submittedBodies).toHaveLength(1);
+    });
+    expect(submittedBodies[0].contactPhone).toBe('+919845011223');
+    expect(submittedBodies[0].additionalPhones).toEqual(['+919876543210']);
+    expect(submittedBodies[0].contactEmail).toBe('arjun@company.com');
+  });
 });

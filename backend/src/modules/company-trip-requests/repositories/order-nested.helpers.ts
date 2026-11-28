@@ -137,6 +137,8 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     isElectric: vr?.isElectric ?? false,
     contactName: contact?.contactName ?? null,
     contactPhone: contact?.contactPhone ?? null,
+    additionalPhones: contact?.additionalPhones ?? [],
+    contactEmail: contact?.contactEmail ?? null,
     notes: record.notes,
     distanceKm: num(route?.distanceKm),
     etaMinutes: route?.etaMinutes ?? null,
@@ -217,6 +219,8 @@ export function buildOrderCreateData(data: CreateOrderRepoInput): Prisma.OrderUn
       create: {
         contactName: data.contactName ?? null,
         contactPhone: data.contactPhone ?? null,
+        additionalPhones: data.additionalPhones ?? [],
+        contactEmail: data.contactEmail ?? null,
       },
     },
     ...(data.estimatedAmount !== undefined &&
@@ -402,13 +406,25 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
     };
   }
 
-  if (data.contactName !== undefined || data.contactPhone !== undefined) {
+  if (
+    data.contactName !== undefined ||
+    data.contactPhone !== undefined ||
+    data.additionalPhones !== undefined ||
+    data.contactEmail !== undefined
+  ) {
     coreData.contact = {
       upsert: {
-        create: { contactName: data.contactName ?? null, contactPhone: data.contactPhone ?? null },
+        create: {
+          contactName: data.contactName ?? null,
+          contactPhone: data.contactPhone ?? null,
+          additionalPhones: data.additionalPhones ?? [],
+          contactEmail: data.contactEmail ?? null,
+        },
         update: {
           ...(data.contactName !== undefined && { contactName: data.contactName }),
           ...(data.contactPhone !== undefined && { contactPhone: data.contactPhone }),
+          ...(data.additionalPhones !== undefined && { additionalPhones: data.additionalPhones }),
+          ...(data.contactEmail !== undefined && { contactEmail: data.contactEmail }),
         },
       },
     };

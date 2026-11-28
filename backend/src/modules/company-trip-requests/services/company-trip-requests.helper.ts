@@ -115,6 +115,8 @@ export function buildCreateTripRequestInput(
     isElectric: vehicle ? vehicle.fuelType === 'electric' : dto.isElectric,
     contactName: dto.contactName ?? null,
     contactPhone: dto.contactPhone ?? null,
+    additionalPhones: dto.additionalPhones ?? [],
+    contactEmail: dto.contactEmail ?? null,
     notes: dto.notes ?? dto.note ?? null,
     distanceKm,
     etaMinutes,
@@ -154,6 +156,8 @@ export function buildCreateDraftInput(
     isElectric: vehicle ? vehicle.fuelType === 'electric' : dto.isElectric ?? false,
     contactName: dto.contactName ?? null,
     contactPhone: dto.contactPhone ?? null,
+    additionalPhones: dto.additionalPhones ?? [],
+    contactEmail: dto.contactEmail ?? null,
     notes: dto.notes ?? dto.note ?? null,
     ...(dto.estimatedAmount !== undefined && { estimatedAmount: dto.estimatedAmount }),
   };
@@ -183,6 +187,8 @@ export function buildSubmitDraftUpdateInput(
     isElectric: vehicle ? vehicle.fuelType === 'electric' : validData.isElectric,
     contactName: validData.contactName ?? null,
     contactPhone: validData.contactPhone ?? null,
+    additionalPhones: validData.additionalPhones ?? [],
+    contactEmail: validData.contactEmail ?? null,
     notes: validData.notes ?? validData.note ?? null,
     distanceKm,
     etaMinutes,
@@ -318,6 +324,8 @@ export function buildTripRequestUpdateInput(
         }),
     ...(dto.contactName !== undefined && { contactName: dto.contactName }),
     ...(dto.contactPhone !== undefined && { contactPhone: dto.contactPhone }),
+    ...(dto.additionalPhones !== undefined && { additionalPhones: dto.additionalPhones }),
+    ...(dto.contactEmail !== undefined && { contactEmail: dto.contactEmail }),
     ...(notes !== undefined && { notes }),
     ...(dto.category !== undefined && dto.category !== null && { category: dto.category }),
     ...(dto.secondaryVehicleId !== undefined && { secondaryVehicleId: dto.secondaryVehicleId }),
@@ -393,6 +401,11 @@ export function validateDraftSubmissionPayload(
     isElectric: payload?.isElectric ?? existing.isElectric,
     contactName: payload?.contactName ?? existing.contactName ?? undefined,
     contactPhone: payload?.contactPhone ?? existing.contactPhone ?? undefined,
+    additionalPhones: payload?.additionalPhones ?? existing.additionalPhones ?? undefined,
+    contactEmail:
+      payload?.contactEmail !== undefined
+        ? payload.contactEmail
+        : (existing.contactEmail ?? undefined),
     estimatedAmount:
       payload?.estimatedAmount !== undefined
         ? (payload.estimatedAmount ?? undefined)

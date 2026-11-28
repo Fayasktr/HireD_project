@@ -67,6 +67,9 @@ export interface Trip {
   entityType?: 'B2B' | 'B2C'
   b2cType?: B2CTripType | null
   b2cDetail?: B2CTripDetail | null
+  pickupRegionId?: string | null
+  isAmountEditable?: boolean
+  amountEditLockReason?: string | null
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS'
   otpRequired?: boolean
   customChecklistConfig?: Array<{ id: string; label: string; required: boolean }>

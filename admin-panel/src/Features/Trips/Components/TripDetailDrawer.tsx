@@ -16,12 +16,15 @@ import { Button } from '@/Components/Ui/Button'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { formatPhoneNumber } from '@/Components/Ui'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { useUpdateTripOutsourcedShare } from '../Hooks/UseTripQueries'
 import { toast } from '@/Store/UseToastStore'
 import { TripB2CDetailsCard } from './TripB2CDetailsCard'
 import { EditPreStartTripModal } from './EditPreStartTripModal'
+import { EditTripAmountModal } from './EditTripAmountModal'
 import { TripOdometerVerificationCard } from './TripOdometerVerificationCard'
 import { TripActivityTimeline } from '@/Features/TripLogs/Components/TripActivityTimeline'
+import { canEditPreStartRole, canEditTripAmountRole } from '../Utils/TripEditPermissions'
 import type { Trip } from '../Types'
 
 interface TripDetailDrawerProps {
@@ -40,12 +43,14 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
   onAssignDriver,
 }) => {
   const currentAdmin = useAuthStore((s) => s.admin)
+  const { canViewPrices } = usePriceVisibility()
   const updateOutsourcedMutation = useUpdateTripOutsourcedShare()
 
   const [activeTab, setActiveTab] = useState<'details' | 'logs'>(initialTab)
   const [prevDrawerKey, setPrevDrawerKey] = useState(`${isOpen}-${initialTab}-${trip?.id ?? ''}`)
   const [isEditingOutsourced, setIsEditingOutsourced] = useState(false)
   const [isEditPreStartOpen, setIsEditPreStartOpen] = useState(false)
+  const [isEditAmountOpen, setIsEditAmountOpen] = useState(false)
   const [editAmount, setEditAmount] = useState<number | ''>('')
   const [editReason, setEditReason] = useState('')
   const [editError, setEditError] = useState<string | null>(null)
@@ -72,12 +77,8 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
     currentAdmin?.role === 'OPS_EXECUTIVE' ||
     currentAdmin?.role === 'LEAD_HEAD'
 
-  const canEditPreStart =
-    Boolean(currentAdmin?.isSuperAdmin) ||
-    currentAdmin?.role === 'SUPER_ADMIN' ||
-    currentAdmin?.role === 'ADMIN' ||
-    currentAdmin?.role === 'OPERATIONS_EXECUTIVE' ||
-    currentAdmin?.role === 'OPS_EXECUTIVE'
+  const canEditPreStart = canEditPreStartRole(currentAdmin)
+  const canEditTripAmount = canEditTripAmountRole(currentAdmin) && canViewPrices
   const handleStartEditOutsourced = () => {
     setEditAmount(currentOutsourcedAmount)
     setEditReason('')
@@ -350,16 +351,36 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
 
           {/* Financials & Split */}
           <div className="p-4 bg-surface border border-border rounded-2xl space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
                 <IndianRupee className="w-4 h-4 text-primary" />
                 Commercial Value & Split
               </h3>
-              {isOutsourced && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                  Outsourced Payout Model (FR-511)
-                </span>
-              )}
+              <div className="flex items-center gap-2">
+                {isOutsourced && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                    Outsourced Payout Model (FR-511)
+                  </span>
+                )}
+                {canEditTripAmount && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsEditAmountOpen(true)}
+                    disabled={trip.isAmountEditable === false}
+                    title={
+                      trip.isAmountEditable === false
+                        ? trip.amountEditLockReason || 'Locked after billing'
+                        : 'Edit client trip amount (FR-1102)'
+                    }
+                    className="text-xs flex items-center gap-1 cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3 text-primary" />
+                    <span>Edit Amount</span>
+                  </Button>
+                )}
+              </div>
             </div>
 
             {/* Outsourced Trip Share Review Badge & Details */}
@@ -582,6 +603,15 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
           trip={trip}
           isOpen={isEditPreStartOpen}
           onClose={() => setIsEditPreStartOpen(false)}
+        />
+      )}
+
+      {/* Edit Trip Amount Modal (FR-1102) */}
+      {isEditAmountOpen && (
+        <EditTripAmountModal
+          trip={trip}
+          isOpen={isEditAmountOpen}
+          onClose={() => setIsEditAmountOpen(false)}
         />
       )}
     </>

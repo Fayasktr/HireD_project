@@ -8,6 +8,7 @@ import type {
   CreateTripInput,
   TripCategory,
   EditPreStartTripInput,
+  EditTripAmountInput,
   CreateBackdatedTripInput,
 } from '../Types'
 
@@ -142,7 +143,26 @@ export function useEditPreStartTrip() {
       tripsApi.editPreStartTrip(id, payload),
     onSuccess: (updatedTrip) => {
       queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
-      queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
+      queryClient.invalidateQueries({ queryKey: ['trip-logs'] })
+      queryClient.invalidateQueries({ queryKey: ['telemetry'] })
+      if (updatedTrip.id && updatedTrip.clientName) {
+        queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
+      }
+    },
+  })
+}
+
+export function useEditTripAmount() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: EditTripAmountInput }) =>
+      tripsApi.editTripAmount(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
+      queryClient.invalidateQueries({ queryKey: ['trip-logs'] })
+      queryClient.invalidateQueries({ queryKey: ['telemetry'] })
+      queryClient.invalidateQueries({ queryKey: ['b2b'] })
+      queryClient.invalidateQueries({ queryKey: ['companies'] })
     },
   })
 }

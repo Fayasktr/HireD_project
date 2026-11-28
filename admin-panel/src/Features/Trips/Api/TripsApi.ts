@@ -9,6 +9,8 @@ import type {
   VehicleRequirementType,
   TripCategory,
   EditPreStartTripInput,
+  EditTripAmountInput,
+  EditTripAmountResponse,
   CreateBackdatedTripInput,
   BackdatedReviewItem,
   PendingBackdatedReviewsResponse,
@@ -24,11 +26,12 @@ export function normalizeTrip(raw: unknown): Trip {
     return raw as Trip
   }
 
-  const company = (r.company || {}) as Record<string, unknown>
+  const company = (r.company && typeof r.company === 'object' ? r.company : {}) as Record<string, unknown>
   const driver = (r.driver || {}) as Record<string, unknown>
   const vehicle = (r.vehicle || {}) as Record<string, unknown>
   const route = (r.route || {}) as Record<string, unknown>
   const timing = (r.timing || {}) as Record<string, unknown>
+  const contact = (r.contact || {}) as Record<string, unknown>
   const b2cDetail = (r.b2cDetail || null) as Record<string, unknown> | null
   const pickupCoords = (route.pickupCoordinates || {}) as Record<string, unknown>
   const destCoords = (route.destinationCoordinates || {}) as Record<string, unknown>
@@ -55,18 +58,21 @@ export function normalizeTrip(raw: unknown): Trip {
 
   const resolvedClientName = String(
     company.name ||
+    (typeof r.company === 'string' ? r.company : '') ||
     r.clientName ||
     (b2cDetail?.customerName ? `${b2cDetail.customerName} (Retail)` : '') ||
     ''
   )
   const resolvedContactName = String(
     company.contactPerson ||
+    contact.contactName ||
     r.contactPersonName ||
     b2cDetail?.customerName ||
     ''
   )
   const resolvedContactPhone = String(
     company.contactPhone ||
+    contact.contactPhone ||
     r.contactPersonPhone ||
     b2cDetail?.customerPhone ||
     ''
@@ -86,7 +92,7 @@ export function normalizeTrip(raw: unknown): Trip {
     dropAddress: String(route.dropAddress || r.dropAddress || ''),
     dropLatitude: Number(destCoords.latitude ?? r.dropLatitude ?? 0),
     dropLongitude: Number(destCoords.longitude ?? r.dropLongitude ?? 0),
-    scheduledDatetime: String(timing.scheduledAt || r.scheduledDatetime || new Date().toISOString()),
+    scheduledDatetime: String(timing.scheduledAt || r.scheduledAt || r.scheduledDatetime || new Date().toISOString()),
     vehicleType: (vehicle.vehicleNeeded || r.vehicleType || 'Car') as VehicleRequirementType,
     vehicleName: (vehicle.model as string) || (r.vehicleName as string) || null,
     vehicleNumber: (vehicle.registrationNumber as string) || (r.vehicleNumber as string) || null,
@@ -117,6 +123,9 @@ export function normalizeTrip(raw: unknown): Trip {
     entityType,
     b2cType,
     b2cDetail: b2cDetail as Trip['b2cDetail'],
+    pickupRegionId: (r.pickupRegionId as string | null) ?? null,
+    isAmountEditable: r.isAmountEditable !== undefined ? Boolean(r.isAmountEditable) : true,
+    amountEditLockReason: (r.amountEditLockReason as string | null) ?? null,
     category: (r.category as TripCategory) || (entityType === 'B2C' ? undefined : 'DELIVERY'),
     otpRequired: r.otpRequired !== undefined ? Boolean(r.otpRequired) : true,
     customChecklistConfig: Array.isArray(r.customChecklistConfig)
@@ -409,6 +418,15 @@ export const tripsApi = {
       const res = await httpClient.patch(TRIP_ENDPOINTS.EDIT_PRESTART(id), payload)
       const data = res.data?.data || res.data
       return normalizeTrip(data?.trip || data)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async editTripAmount(id: string, payload: EditTripAmountInput): Promise<EditTripAmountResponse> {
+    try {
+      const res = await httpClient.patch(TRIP_ENDPOINTS.EDIT_AMOUNT(id), payload)
+      return (res.data?.data || res.data) as EditTripAmountResponse
     } catch (err) {
       throw toApiError(err)
     }

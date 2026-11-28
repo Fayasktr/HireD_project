@@ -15,9 +15,32 @@ export interface EditPreStartTripInput {
   dropLatitude?: number
   dropLongitude?: number
   driverId?: string
+  pickupRegionId?: string | null
+  contactName?: string
+  contactPhone?: string
+  customerEmail?: string | null
+  extraContactPhone?: string | null
   scheduledAt?: string
   notes?: string | null
+  reason?: string
   opsOverrideConfirm?: boolean
+}
+
+export interface EditTripAmountInput {
+  tripAmount: number
+  reason: string
+}
+
+export interface EditTripAmountResponse {
+  id: string
+  code: string
+  previousAmount: number
+  tripAmount: number
+  companyShareAmount: number
+  walletCreditAmount: number
+  reason: string
+  editedByAdminId: string
+  editedAt: string
 }
 
 export interface CreateBackdatedTripInput {

@@ -12,6 +12,7 @@ import { B2CPackagesModal } from '../Components/B2CPackagesModal'
 import { CreateBackdatedTripModal } from '../Components/CreateBackdatedTripModal'
 import { PendingBackdatedReviewsModal } from '../Components/PendingBackdatedReviewsModal'
 import { TripDetailDrawer } from '../Components/TripDetailDrawer'
+import { EditPreStartTripModal } from '../Components/EditPreStartTripModal'
 import { AssignDriverModal } from '../Components/AssignDriverModal'
 import { ResolveOdometerModal } from '../Components/ResolveOdometerModal'
 import { useTripsList, useTripsSummary, usePendingBackdatedReviews } from '../Hooks/UseTripQueries'
@@ -43,6 +44,7 @@ export const TripsPage: React.FC = () => {
   const [isCreateBackdatedOpen, setIsCreateBackdatedOpen] = useState(false)
   const [isPendingReviewsOpen, setIsPendingReviewsOpen] = useState(false)
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null)
+  const [editingTrip, setEditingTrip] = useState<Trip | null>(null)
   const [assigningTrip, setAssigningTrip] = useState<Trip | null>(null)
   const [resolvingDiscrepancy, setResolvingDiscrepancy] = useState<DiscrepancyListItem | null>(null)
 
@@ -83,7 +85,11 @@ export const TripsPage: React.FC = () => {
     isDiscrepancyHeld: true,
   })
 
-  const trips = tripsData?.data || []
+  const trips = useMemo(() => tripsData?.data || [], [tripsData?.data])
+  const activeSelectedTrip = useMemo(
+    () => (selectedTrip ? trips.find((t) => t.id === selectedTrip.id) ?? selectedTrip : null),
+    [selectedTrip, trips],
+  )
   const heldItems = useMemo(() => discrepanciesData?.items || [], [discrepanciesData?.items])
   const heldCount = heldItems.length
 
@@ -391,6 +397,7 @@ export const TripsPage: React.FC = () => {
           isLoading={isLoadingTrips}
           onSelectTrip={(trip) => setSelectedTrip(trip)}
           onAssignDriver={(trip) => setAssigningTrip(trip)}
+          onEditTrip={(trip) => setEditingTrip(trip)}
         />
       )}
 
@@ -440,14 +447,24 @@ export const TripsPage: React.FC = () => {
 
       {/* Trip Detail Drawer */}
       <TripDetailDrawer
-        trip={selectedTrip}
-        isOpen={Boolean(selectedTrip)}
+        trip={activeSelectedTrip}
+        isOpen={Boolean(activeSelectedTrip)}
         onClose={() => setSelectedTrip(null)}
         onAssignDriver={(trip) => {
           setSelectedTrip(null)
           setAssigningTrip(trip)
         }}
       />
+
+      {/* Quick Pre-Start Edit Modal from Trips Table */}
+      {editingTrip && (
+        <EditPreStartTripModal
+          trip={editingTrip}
+          isOpen={Boolean(editingTrip)}
+          onClose={() => setEditingTrip(null)}
+          onSuccess={() => refetch()}
+        />
+      )}
 
       {/* Assign Driver Modal */}
       {Boolean(assigningTrip) && (

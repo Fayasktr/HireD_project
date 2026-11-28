@@ -190,6 +190,9 @@ describe('Workstream 6 & 7: Trip Categories, Phase 2 Filters, Pre-Start Edits & 
       await user.clear(pickupInput)
       await user.type(pickupInput, 'Updated Pickup Hub, Sector 5')
 
+      const reasonInput = screen.getByLabelText(/Edit Reason/i)
+      await user.type(reasonInput, 'Client shifted pickup terminal to Sector 5')
+
       const saveBtn = screen.getByRole('button', { name: /Save & Broadcast Changes/i })
       await user.click(saveBtn)
 

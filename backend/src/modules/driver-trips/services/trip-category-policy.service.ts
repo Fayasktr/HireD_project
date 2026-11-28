@@ -97,6 +97,36 @@ export class TripCategoryPolicyService {
     }
   }
 
+  // validate close evidence and return vehicle photo keys to verify in S3
+  validateCloseEvidence(trip: CategoryPolicyTripContext, dto: CloseTripDto): string[] {
+    const evidenceKeys: string[] = [dto.endOdometerPhotoPath];
+
+    if (trip.entityType === 'B2C') {
+      if (!dto.vehiclePhotos) {
+        throw new BadRequestError('4 vehicle angle photos are required to close a B2C trip');
+      }
+      evidenceKeys.push(...collectVehiclePhotoKeys(dto.vehiclePhotos));
+      return evidenceKeys;
+    }
+
+    switch (trip.category) {
+      case 'DELIVERY':
+      case 'RETURN':
+      case 'VEHICLE_CHANGE':
+        if (!dto.vehiclePhotos) {
+          throw new BadRequestError(`4 vehicle angle photos are required to close a ${trip.category} trip`);
+        }
+        evidenceKeys.push(...collectVehiclePhotoKeys(dto.vehiclePhotos));
+        return evidenceKeys;
+
+      case 'OTHER_WORKS':
+        if (dto.vehiclePhotos) {
+          evidenceKeys.push(...collectVehiclePhotoKeys(dto.vehiclePhotos));
+        }
+        return evidenceKeys;
+    }
+  }
+
   // resolve and verify category-specific closure OTP
   validateCloseOtp(trip: CategoryPolicyTripContext, dto: CloseTripDto): OtpValidationResult {
     if (trip.entityType === 'B2C') {

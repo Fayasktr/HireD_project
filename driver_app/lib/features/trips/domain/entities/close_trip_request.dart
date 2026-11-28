@@ -1,10 +1,12 @@
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
+import 'package:driver_app/features/trips/domain/entities/vehicle_photo_set.dart';
 
-/// Body for `POST .../trips/:tripId/close` (no close selfie in Phase 1+).
+/// Body for `POST .../trips/:tripId/close`.
 class CloseTripRequest {
   const CloseTripRequest({
     required this.endOdometerReading,
     required this.endOdometerPhotoPath,
+    this.vehiclePhotos,
     this.otp,
     this.gpsDistanceKm,
     this.gpsSignalPoor = false,
@@ -15,6 +17,7 @@ class CloseTripRequest {
 
   final double endOdometerReading;
   final String endOdometerPhotoPath;
+  final VehiclePhotoSet? vehiclePhotos;
 
   /// 6-digit OTP when required by category / `otpRequired`.
   final String? otp;
@@ -28,6 +31,7 @@ class CloseTripRequest {
     return {
       'endOdometerReading': endOdometerReading,
       'endOdometerPhotoPath': endOdometerPhotoPath,
+      if (vehiclePhotos != null) 'vehiclePhotos': vehiclePhotos!.toJson(),
       if (otp != null) 'otp': otp,
       if (gpsDistanceKm != null) 'gpsDistanceKm': gpsDistanceKm,
       if (gpsSignalPoor) 'gpsSignalPoor': true,

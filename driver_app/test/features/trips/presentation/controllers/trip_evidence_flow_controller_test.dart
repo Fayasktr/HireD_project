@@ -17,15 +17,16 @@ void main() {
     );
   }
 
-  test('delivery plan starts at preTripPhotos', () {
+  test('delivery plan starts at startSelfie', () {
     final c = deliveryController();
-    expect(c.step, TripEvidenceFlowStep.preTripPhotos);
+    expect(c.step, TripEvidenceFlowStep.startSelfie);
+    expect(c.plan.contains(TripEvidenceFlowStep.closeSelfie), isTrue);
+    expect(c.plan.contains(TripEvidenceFlowStep.closeVehiclePhotos), isTrue);
     expect(c.plan.contains(TripEvidenceFlowStep.otp), isTrue);
   });
 
   test('rejects gallery capture source', () {
     final c = deliveryController();
-    // Simulate a forbidden source name at the domain boundary.
     expect(EvidenceCaptureSource.isAllowedName('gallery'), isFalse);
     final err = c.setEvidencePhoto(
       slot: 'front',
@@ -36,8 +37,20 @@ void main() {
     expect(c.frontPath, '/x.jpg');
   });
 
+  test('start selfie object key gates advance into pre-trip', () {
+    final c = deliveryController();
+    expect(c.canAdvanceFromStartSelfie, isFalse);
+    expect(c.advance(), isFalse);
+    c.startSelfieObjectKey =
+        'trip-start-selfies/dummy/t1/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee0';
+    expect(c.advance(), isTrue);
+    expect(c.step, TripEvidenceFlowStep.preTripPhotos);
+  });
+
   test('cannot advance pre-trip until all four angles set', () {
     final c = deliveryController();
+    c.startSelfieObjectKey = 'trip-start-selfies/x';
+    c.advance();
     expect(c.canAdvanceFromPreTrip, isFalse);
     for (final slot in ['front', 'back', 'left', 'right']) {
       c.setEvidencePhoto(
@@ -53,6 +66,8 @@ void main() {
 
   test('start odometer gate then execution', () {
     final c = deliveryController();
+    c.startSelfieObjectKey = 'trip-start-selfies/x';
+    c.advance();
     for (final slot in ['front', 'back', 'left', 'right']) {
       c.setEvidencePhoto(
         slot: slot,
@@ -70,6 +85,25 @@ void main() {
     );
     expect(c.advance(), isTrue);
     expect(c.step, TripEvidenceFlowStep.execution);
+  });
+
+  test('close selfie then vehicle photos before end odometer', () {
+    final c = deliveryController();
+    c.goTo(TripEvidenceFlowStep.closeSelfie);
+    expect(c.advance(), isFalse);
+    c.closeSelfieVerified = true;
+    expect(c.advance(), isTrue);
+    expect(c.step, TripEvidenceFlowStep.closeVehiclePhotos);
+    expect(c.canAdvanceFromCloseVehiclePhotos, isFalse);
+    for (final slot in ['front', 'back', 'left', 'right']) {
+      c.setEvidencePhoto(
+        slot: slot,
+        path: '/end-$slot.jpg',
+        source: EvidenceCaptureSource.camera,
+      );
+    }
+    expect(c.advance(), isTrue);
+    expect(c.step, TripEvidenceFlowStep.endOdometer);
   });
 
   test('end odometer advances to OTP; discrepancy is post-close', () {
@@ -99,6 +133,7 @@ void main() {
       ),
     );
     expect(c.plan.contains(TripEvidenceFlowStep.otp), isFalse);
+    expect(c.plan.contains(TripEvidenceFlowStep.closeVehiclePhotos), isFalse);
     c.checklistCompletions['a'] = true;
     expect(c.canAdvanceFromPreTrip, isTrue);
     c.goTo(TripEvidenceFlowStep.endOdometer);

@@ -34,6 +34,7 @@ void main() {
     await ds.startTrip(
       tripId: leg1.id,
       request: const StartTripRequest(
+        selfiePath: 'trip-start-selfies/dummy/leg1/key',
         startOdometerReading: 100,
         startOdometerPhotoPath: 'start.jpg',
         vehiclePhotos: _photos,
@@ -45,6 +46,7 @@ void main() {
       request: const CloseTripRequest(
         endOdometerReading: 120,
         endOdometerPhotoPath: 'end.jpg',
+        vehiclePhotos: _photos,
         otp: '123456',
         confirmZeroExpenses: true,
         gpsDistanceKm: null,
@@ -69,6 +71,7 @@ void main() {
     await ds.startTrip(
       tripId: leg1.id,
       request: const StartTripRequest(
+        selfiePath: 'trip-start-selfies/dummy/leg1/key',
         startOdometerReading: 100,
         startOdometerPhotoPath: 'start1.jpg',
         vehiclePhotos: _photos,
@@ -79,6 +82,7 @@ void main() {
       request: const CloseTripRequest(
         endOdometerReading: 120,
         endOdometerPhotoPath: 'end1.jpg',
+        vehiclePhotos: _photos,
         otp: '123456',
         confirmZeroExpenses: true,
         gpsSignalPoor: true,
@@ -88,6 +92,7 @@ void main() {
     await ds.startTrip(
       tripId: leg2.id,
       request: const StartTripRequest(
+        selfiePath: 'trip-start-selfies/dummy/leg2/key',
         startOdometerReading: 200,
         startOdometerPhotoPath: 'start2.jpg',
         vehiclePhotos: _photos,
@@ -98,6 +103,7 @@ void main() {
       request: const CloseTripRequest(
         endOdometerReading: 210,
         endOdometerPhotoPath: 'end2.jpg',
+        vehiclePhotos: _photos,
         otp: '123456',
         confirmZeroExpenses: true,
         gpsDistanceKm: 10,

@@ -134,6 +134,7 @@ export interface CloseOngoingTripInput {
   selfiePath?: string | null;
   endOdometerReading: number;
   endOdometerPhotoPath: string;
+  closeVehiclePhotos?: VehicleAnglePhotosDto | null;
   odometerDistanceKm: number;
   gpsDistanceKm: number | null;
   discrepancyPercent: number | null;

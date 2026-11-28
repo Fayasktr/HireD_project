@@ -22,6 +22,12 @@ abstract class TripRepository {
     required StartTripRequest request,
   });
 
+  /// Upload start selfie immediately; returns S3 object key.
+  Future<Either<Failure, String>> uploadStartSelfie({
+    required String tripId,
+    required String localPath,
+  });
+
   Future<Either<Failure, TripEvidenceUploadUrl>> requestEvidenceUploadUrl({
     required String tripId,
     required TripEvidenceType evidenceType,

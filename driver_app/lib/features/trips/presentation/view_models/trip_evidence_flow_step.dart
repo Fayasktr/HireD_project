@@ -4,9 +4,12 @@ import 'package:driver_app/features/trips/domain/services/trip_otp_resolution.da
 
 /// Ordered UX steps for Phase 2 start → execution → close.
 enum TripEvidenceFlowStep {
+  startSelfie,
   preTripPhotos,
   startOdometer,
   execution,
+  closeSelfie,
+  closeVehiclePhotos,
   endOdometer,
   discrepancyExplanation,
   otp,
@@ -22,6 +25,7 @@ class TripEvidenceFlowPlan {
   factory TripEvidenceFlowPlan.forTrip(Trip trip) {
     final reqs = TripEvidenceRequirements.forTrip(trip);
     final steps = <TripEvidenceFlowStep>[
+      if (reqs.requiresStartSelfie) TripEvidenceFlowStep.startSelfie,
       if (reqs.requiresVehiclePhotos ||
           reqs.requiresSecondaryVehiclePhotos ||
           reqs.requiresCustomChecklist ||
@@ -29,6 +33,9 @@ class TripEvidenceFlowPlan {
         TripEvidenceFlowStep.preTripPhotos,
       TripEvidenceFlowStep.startOdometer,
       TripEvidenceFlowStep.execution,
+      if (reqs.requiresCloseSelfie) TripEvidenceFlowStep.closeSelfie,
+      if (reqs.requiresCloseVehiclePhotos)
+        TripEvidenceFlowStep.closeVehiclePhotos,
       TripEvidenceFlowStep.endOdometer,
       // Discrepancy explanation is a post-close Step 2 modal when the close
       // API returns `explanationRequired: true` — not a pre-close wizard step.

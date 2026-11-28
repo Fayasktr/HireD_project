@@ -177,6 +177,15 @@ class TripsStrings {
   static const String stepPhotos = 'Photos';
   static const String stepOdometer = 'Odometer';
   static const String continueLabel = 'Continue';
+  static const String startSelfieTitle = 'Start selfie';
+  static const String startSelfieSubtitle =
+      'Take a clear selfie first. We upload it before vehicle and odometer photos.';
+  static const String closeSelfieTitle = 'Closing selfie';
+  static const String closeSelfieSubtitle =
+      'Take a clear selfie first. We verify it before vehicle and odometer photos.';
+  static const String closeVehiclePhotosTitle = 'End vehicle photos';
+  static const String closeVehiclePhotosSubtitle =
+      'Capture four angles of the vehicle before the end odometer reading.';
   static const String preTripPhotosTitle = 'Pre-trip evidence';
   static const String preTripPhotosSubtitle =
       'Take camera photos only — gallery picks are not accepted.';

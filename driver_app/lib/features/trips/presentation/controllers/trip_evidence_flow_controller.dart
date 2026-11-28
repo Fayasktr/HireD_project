@@ -33,6 +33,10 @@ class TripEvidenceFlowController extends ChangeNotifier {
   String? handoverNotes;
   final Map<String, bool> checklistCompletions = {};
 
+  /// Uploaded start selfie S3 object key (`trip-start-selfies/...`).
+  String? startSelfieObjectKey;
+  bool closeSelfieVerified = false;
+
   double? startOdometerReading;
   String? startOdometerPhotoPath;
   double? endOdometerReading;
@@ -148,6 +152,17 @@ class TripEvidenceFlowController extends ChangeNotifier {
     ];
   }
 
+  bool get canAdvanceFromStartSelfie =>
+      startSelfieObjectKey != null && startSelfieObjectKey!.trim().isNotEmpty;
+
+  bool get canAdvanceFromCloseSelfie => closeSelfieVerified;
+
+  bool get canAdvanceFromCloseVehiclePhotos {
+    if (!_reqs.requiresCloseVehiclePhotos) return true;
+    final photos = vehiclePhotos;
+    return photos != null && photos.isComplete;
+  }
+
   bool get canAdvanceFromPreTrip {
     if (_reqs.requiresVehiclePhotos) {
       final photos = vehiclePhotos;
@@ -205,37 +220,22 @@ class TripEvidenceFlowController extends ChangeNotifier {
 
   /// Advances when the current step's local gates pass.
   bool advance() {
-    switch (_step) {
-      case TripEvidenceFlowStep.preTripPhotos:
-        if (!canAdvanceFromPreTrip) return false;
-        goTo(TripEvidenceFlowStep.startOdometer);
-        return true;
-      case TripEvidenceFlowStep.startOdometer:
-        if (!canAdvanceFromStartOdometer) return false;
-        goTo(TripEvidenceFlowStep.execution);
-        return true;
-      case TripEvidenceFlowStep.execution:
-        goTo(TripEvidenceFlowStep.endOdometer);
-        return true;
-      case TripEvidenceFlowStep.endOdometer:
-        // Discrepancy explanation is Step 2 *after* close (server-driven).
-        if (!canAdvanceFromEndOdometer) return false;
-        if (_reqs.requiresOtpOnClose) {
-          goTo(TripEvidenceFlowStep.otp);
-        } else {
-          goTo(TripEvidenceFlowStep.completed);
-        }
-        return true;
-      case TripEvidenceFlowStep.discrepancyExplanation:
-        // Kept for post-close modal validation helpers only.
-        if (!canAdvanceFromDiscrepancy) return false;
-        goTo(TripEvidenceFlowStep.completed);
-        return true;
-      case TripEvidenceFlowStep.otp:
-        goTo(TripEvidenceFlowStep.completed);
-        return true;
-      case TripEvidenceFlowStep.completed:
-        return false;
-    }
+    final allowed = switch (_step) {
+      TripEvidenceFlowStep.startSelfie => canAdvanceFromStartSelfie,
+      TripEvidenceFlowStep.preTripPhotos => canAdvanceFromPreTrip,
+      TripEvidenceFlowStep.startOdometer => canAdvanceFromStartOdometer,
+      TripEvidenceFlowStep.execution => true,
+      TripEvidenceFlowStep.closeSelfie => canAdvanceFromCloseSelfie,
+      TripEvidenceFlowStep.closeVehiclePhotos => canAdvanceFromCloseVehiclePhotos,
+      TripEvidenceFlowStep.endOdometer => canAdvanceFromEndOdometer,
+      TripEvidenceFlowStep.discrepancyExplanation => canAdvanceFromDiscrepancy,
+      TripEvidenceFlowStep.otp => true,
+      TripEvidenceFlowStep.completed => false,
+    };
+    if (!allowed) return false;
+    final next = _plan.nextAfter(_step);
+    if (next == null) return false;
+    goTo(next);
+    return true;
   }
 }

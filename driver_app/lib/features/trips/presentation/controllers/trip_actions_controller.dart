@@ -17,6 +17,7 @@ import 'package:driver_app/features/trips/domain/usecases/raise_concern_usecase.
 import 'package:driver_app/features/trips/domain/usecases/report_emergency_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/submit_discrepancy_explanation_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/upload_start_selfie_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/verify_close_selfie_usecase.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -40,6 +41,7 @@ class TripExpenseDraft {
 class TripActionsController {
   TripActionsController({
     required this.startTripUseCase,
+    required this.uploadStartSelfieUseCase,
     required this.addExpenseUseCase,
     required this.raiseConcernUseCase,
     required this.reportEmergencyUseCase,
@@ -49,6 +51,7 @@ class TripActionsController {
   });
 
   final StartTripUseCase startTripUseCase;
+  final UploadStartSelfieUseCase uploadStartSelfieUseCase;
   final AddTripExpenseUseCase addExpenseUseCase;
   final RaiseConcernUseCase raiseConcernUseCase;
   final ReportEmergencyUseCase reportEmergencyUseCase;
@@ -105,6 +108,13 @@ class TripActionsController {
     required StartTripRequest request,
   }) {
     return startTripUseCase(trip: trip, request: request);
+  }
+
+  Future<Either<Failure, String>> uploadStartSelfie({
+    required Trip trip,
+    required String localPath,
+  }) {
+    return uploadStartSelfieUseCase(trip: trip, localPath: localPath);
   }
 
   Future<Either<Failure, Unit>> persistExpenses({
@@ -168,6 +178,7 @@ class TripActionsController {
       request: CloseTripRequest(
         endOdometerReading: request.endOdometerReading,
         endOdometerPhotoPath: request.endOdometerPhotoPath,
+        vehiclePhotos: request.vehiclePhotos,
         otp: request.otp,
         gpsDistanceKm: request.gpsDistanceKm,
         gpsSignalPoor: request.gpsSignalPoor,

@@ -4,17 +4,19 @@ import 'package:driver_app/features/trips/domain/services/trip_otp_resolution.da
 
 /// Ordered start steps for category-driven UX (no Flutter UI).
 enum TripStartStep {
-  startOdometer,
+  startSelfie,
   vehiclePhotos,
   secondaryVehiclePhotos,
   handoverChecklist,
   customChecklist,
-  optionalSelfie,
+  startOdometer,
   confirmLocation,
 }
 
 /// Ordered close steps for category-driven UX (no Flutter UI).
 enum TripCloseStep {
+  closeSelfie,
+  vehiclePhotos,
   endOdometer,
   otp,
   discrepancyExplanation,
@@ -29,19 +31,22 @@ class TripStartCloseFlow {
   static List<TripStartStep> startStepsFor(Trip trip) {
     final reqs = TripEvidenceRequirements.forTrip(trip);
     return [
-      TripStartStep.startOdometer,
+      if (reqs.requiresStartSelfie) TripStartStep.startSelfie,
       if (reqs.requiresVehiclePhotos) TripStartStep.vehiclePhotos,
       if (reqs.requiresSecondaryVehiclePhotos)
         TripStartStep.secondaryVehiclePhotos,
       if (reqs.requiresHandoverChecklist) TripStartStep.handoverChecklist,
       if (reqs.requiresCustomChecklist) TripStartStep.customChecklist,
-      TripStartStep.optionalSelfie,
+      TripStartStep.startOdometer,
       TripStartStep.confirmLocation,
     ];
   }
 
   static List<TripCloseStep> closeStepsFor(Trip trip) {
+    final reqs = TripEvidenceRequirements.forTrip(trip);
     return [
+      if (reqs.requiresCloseSelfie) TripCloseStep.closeSelfie,
+      if (reqs.requiresCloseVehiclePhotos) TripCloseStep.vehiclePhotos,
       TripCloseStep.endOdometer,
       if (TripOtpResolution.isRequired(trip)) TripCloseStep.otp,
       // discrepancyExplanation is post-close (server `explanationRequired`).

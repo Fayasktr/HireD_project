@@ -58,6 +58,27 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
   }
 
   @override
+  Future<String> uploadStartSelfie({
+    required String tripId,
+    required String localPath,
+  }) async {
+    final contentType = _contentTypeForPath(localPath);
+    final upload = await _requestUploadUrl(
+      path: TripManagementEndpointManager.tripStartSelfieUploadUrlApiEndpoint(
+        tripId,
+      ),
+      contentType: contentType,
+      fallbackMessage: 'Failed to create selfie upload URL',
+    );
+    await _uploadFileToS3(
+      uploadUrl: upload.uploadUrl,
+      file: File(localPath),
+      contentType: contentType,
+    );
+    return upload.objectKey;
+  }
+
+  @override
   Future<Trip> startTrip({
     required String tripId,
     required StartTripRequest request,
@@ -68,23 +89,16 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       localPath: request.startOdometerPhotoPath,
     );
 
-    String? selfieKey;
+    // Prefer an already-uploaded S3 key; otherwise upload a local file path.
     final selfie = request.selfiePath?.trim();
-    if (selfie != null && selfie.isNotEmpty) {
-      final contentType = _contentTypeForPath(selfie);
-      final upload = await _requestUploadUrl(
-        path: TripManagementEndpointManager.tripStartSelfieUploadUrlApiEndpoint(
-          tripId,
-        ),
-        contentType: contentType,
-        fallbackMessage: 'Failed to create selfie upload URL',
-      );
-      await _uploadFileToS3(
-        uploadUrl: upload.uploadUrl,
-        file: File(selfie),
-        contentType: contentType,
-      );
-      selfieKey = upload.objectKey;
+    if (selfie == null || selfie.isEmpty) {
+      throw const ServerException('Start selfie is required');
+    }
+    final String selfieKey;
+    if (selfie.startsWith('trip-start-selfies/')) {
+      selfieKey = selfie;
+    } else {
+      selfieKey = await uploadStartSelfie(tripId: tripId, localPath: selfie);
     }
 
     final vehicleKeys = request.vehiclePhotos == null
@@ -269,9 +283,20 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       evidenceType: TripEvidenceType.endOdometer,
       localPath: request.endOdometerPhotoPath,
     );
+    final vehicleKeys = request.vehiclePhotos == null
+        ? null
+        : await _uploadVehiclePhotoSet(
+            tripId: tripId,
+            photos: request.vehiclePhotos!,
+            front: TripEvidenceType.vehicleFront,
+            back: TripEvidenceType.vehicleBack,
+            left: TripEvidenceType.vehicleLeft,
+            right: TripEvidenceType.vehicleRight,
+          );
     final body = CloseTripRequest(
       endOdometerReading: request.endOdometerReading,
       endOdometerPhotoPath: endOdoKey,
+      vehiclePhotos: vehicleKeys,
       otp: request.otp,
       gpsDistanceKm: request.gpsDistanceKm,
       gpsSignalPoor: request.gpsSignalPoor,
@@ -536,7 +561,9 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
         throw ConflictException(message);
       }
       if (response.statusCode == 400 || response.statusCode == 422) {
-        if (mapBadRequestToWrongOtp) {
+        // Only treat OTP-shaped 400s as wrong OTP; other close validation
+        // errors (odometer, selfie, evidence) must surface as ServerException.
+        if (mapBadRequestToWrongOtp && _isOtpValidationMessage(message)) {
           throw WrongOtpException(message);
         }
         throw ServerException(message);
@@ -592,6 +619,11 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
     if (lower.endsWith('.png')) return 'image/png';
     if (lower.endsWith('.webp')) return 'image/webp';
     return 'image/jpeg';
+  }
+
+  bool _isOtpValidationMessage(String message) {
+    final lower = message.toLowerCase();
+    return lower.contains('otp') || lower.contains('incorrect code');
   }
 
   double? _asDouble(Object? value) {

@@ -9,6 +9,7 @@ import 'package:driver_app/features/trips/presentation/content/trips_strings.dar
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_evidence_flow_controller.dart';
 import 'package:driver_app/features/trips/presentation/evidence/trip_evidence_camera_capture.dart';
+import 'package:driver_app/features/trips/presentation/selfie/trip_selfie_capture.dart';
 import 'package:driver_app/features/trips/presentation/view_models/trip_evidence_flow_step.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_loader.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
@@ -17,7 +18,7 @@ import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Pre-trip photos → start odometer → start API.
+/// Start selfie → pre-trip photos → start odometer → start API.
 class TripStartEvidenceScreen extends StatefulWidget {
   const TripStartEvidenceScreen({
     super.key,
@@ -57,6 +58,37 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
     super.dispose();
   }
 
+  Future<void> _captureAndUploadStartSelfie() async {
+    final selfie = await captureTripSelfie(
+      context,
+      purpose: TripSelfiePurpose.start,
+    );
+    if (selfie == null || !mounted) return;
+
+    showTripProcessingDialog(
+      context,
+      title: TripsStrings.closeSelfieUploading,
+      subtitle: TripsStrings.startingTripSubtitle,
+    );
+    final uploaded = await _actions.uploadStartSelfie(
+      trip: widget.trip,
+      localPath: selfie.path,
+    );
+    if (mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+    if (!mounted) return;
+
+    uploaded.fold(
+      (failure) => AppSnackBar.error(context, failure.message),
+      (objectKey) {
+        _flow.startSelfieObjectKey = objectKey;
+        _flow.advance();
+        AppSnackBar.success(context, TripsStrings.selfieUploaded);
+      },
+    );
+  }
+
   Future<void> _captureSlot(String slot) async {
     final file = await captureTripEvidencePhoto(context);
     if (file == null || !mounted) return;
@@ -81,6 +113,11 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
       AppSnackBar.error(context, 'Capture the start odometer photo');
       return;
     }
+    final selfieKey = _flow.startSelfieObjectKey?.trim();
+    if (selfieKey == null || selfieKey.isEmpty) {
+      AppSnackBar.error(context, 'Upload a start selfie first');
+      return;
+    }
 
     showTripProcessingDialog(
       context,
@@ -90,6 +127,7 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
 
     final gps = await TripsInjector.deviceLocation().currentPosition();
     final request = StartTripRequest(
+      selfiePath: selfieKey,
       startOdometerReading: reading,
       startOdometerPhotoPath: _flow.startOdometerPhotoPath!,
       vehiclePhotos: _flow.vehiclePhotos,
@@ -111,43 +149,97 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
     );
   }
 
+  String get _title {
+    return switch (_flow.step) {
+      TripEvidenceFlowStep.startSelfie => TripsStrings.startSelfieTitle,
+      TripEvidenceFlowStep.preTripPhotos => TripsStrings.preTripPhotosTitle,
+      _ => TripsStrings.startOdometerTitle,
+    };
+  }
+
+  String get _bottomLabel {
+    return switch (_flow.step) {
+      TripEvidenceFlowStep.startSelfie => TripsStrings.selfieConsentProceed,
+      TripEvidenceFlowStep.preTripPhotos => TripsStrings.continueLabel,
+      _ => TripsStrings.startTrip,
+    };
+  }
+
+  Future<void> _onBottomPressed() async {
+    switch (_flow.step) {
+      case TripEvidenceFlowStep.startSelfie:
+        await _captureAndUploadStartSelfie();
+        return;
+      case TripEvidenceFlowStep.preTripPhotos:
+        if (!_flow.canAdvanceFromPreTrip) {
+          AppSnackBar.error(context, TripsStrings.completePreTripEvidence);
+          return;
+        }
+        _flow.advance();
+        return;
+      case TripEvidenceFlowStep.startOdometer:
+        await _submitStart();
+        return;
+      default:
+        return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final step = _flow.step;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(
-          step == TripEvidenceFlowStep.preTripPhotos
-              ? TripsStrings.preTripPhotosTitle
-              : TripsStrings.startOdometerTitle,
-          style: AppTextStyles.titleMedium(),
-        ),
+        title: Text(_title, style: AppTextStyles.titleMedium()),
       ),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.space16),
         children: [
+          if (step == TripEvidenceFlowStep.startSelfie) ..._selfieBody(),
           if (step == TripEvidenceFlowStep.preTripPhotos) ..._preTripBody(),
           if (step == TripEvidenceFlowStep.startOdometer) ..._odometerBody(),
         ],
       ),
       bottomNavigationBar: PrimaryBottomBar(
-        label: step == TripEvidenceFlowStep.preTripPhotos
-            ? TripsStrings.continueLabel
-            : TripsStrings.startTrip,
-        onPressed: () async {
-          if (step == TripEvidenceFlowStep.preTripPhotos) {
-            if (!_flow.canAdvanceFromPreTrip) {
-              AppSnackBar.error(context, TripsStrings.completePreTripEvidence);
-              return;
-            }
-            _flow.advance();
-            return;
-          }
-          await _submitStart();
-        },
+        label: _bottomLabel,
+        onPressed: _onBottomPressed,
       ),
     );
+  }
+
+  List<Widget> _selfieBody() {
+    final uploaded = _flow.canAdvanceFromStartSelfie;
+    return [
+      Text(
+        TripsStrings.startSelfieSubtitle,
+        style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
+      ),
+      const SizedBox(height: AppDimensions.space16),
+      TripSurfaceCard(
+        onTap: _captureAndUploadStartSelfie,
+        child: Padding(
+          padding: const EdgeInsets.all(AppDimensions.space16),
+          child: Row(
+            children: [
+              Icon(
+                uploaded ? Icons.check_circle : Icons.camera_front_outlined,
+                color: uploaded ? AppColors.success : AppColors.info,
+              ),
+              const SizedBox(width: AppDimensions.space12),
+              Expanded(
+                child: Text(
+                  uploaded
+                      ? TripsStrings.selfieUploaded
+                      : TripsStrings.selfieConsentProceed,
+                  style: AppTextStyles.bodyMedium(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
   }
 
   List<Widget> _preTripBody() {

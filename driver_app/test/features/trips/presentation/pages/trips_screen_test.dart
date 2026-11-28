@@ -17,6 +17,7 @@ import 'package:driver_app/features/trips/domain/usecases/report_emergency_useca
 import 'package:driver_app/features/trips/domain/usecases/close_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/submit_discrepancy_explanation_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/upload_start_selfie_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/verify_close_selfie_usecase.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
@@ -74,6 +75,7 @@ class _GatedTripRepository extends FakeTripRepository {
 
 TripActionsController _actions(FakeTripRepository repo) => TripActionsController(
       startTripUseCase: StartTripUseCase(repo),
+      uploadStartSelfieUseCase: UploadStartSelfieUseCase(repo),
       addExpenseUseCase: AddTripExpenseUseCase(repo),
       raiseConcernUseCase: RaiseConcernUseCase(repo),
       reportEmergencyUseCase: ReportEmergencyUseCase(repo),

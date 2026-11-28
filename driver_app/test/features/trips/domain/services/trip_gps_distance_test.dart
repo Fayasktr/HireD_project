@@ -3,6 +3,8 @@ import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/services/trip_gps_distance.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../fakes.dart';
+
 void main() {
   group('TripGpsDistance.startToEndKm', () {
     test('returns null when start or end is missing', () {
@@ -72,6 +74,16 @@ void main() {
 
       expect(json.containsKey('gpsDistanceKm'), isFalse);
       expect(json['gpsSignalPoor'], isTrue);
+    });
+
+    test('includes close vehiclePhotos object keys when provided', () {
+      final json = CloseTripRequest(
+        endOdometerReading: 1010,
+        endOdometerPhotoPath: 'trip-evidence/d/t/end',
+        vehiclePhotos: sampleVehiclePhotos,
+      ).toJson();
+
+      expect(json['vehiclePhotos'], sampleVehiclePhotos.toJson());
     });
   });
 }

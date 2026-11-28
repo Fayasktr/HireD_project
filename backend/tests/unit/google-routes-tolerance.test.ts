@@ -282,6 +282,12 @@ describe('DriverTripsService.closeTrip with routeDistanceProvider', () => {
       otp: '482193',
       endOdometerReading: 1020,
       endOdometerPhotoPath,
+      vehiclePhotos: {
+        front: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1`,
+        back: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee2`,
+        left: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee3`,
+        right: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee4`,
+      },
     });
 
     expect(routeProvider.getAlternativeRoutes).toHaveBeenCalledWith(

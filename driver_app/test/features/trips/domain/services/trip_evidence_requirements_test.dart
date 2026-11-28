@@ -18,15 +18,19 @@ void main() {
         ),
       );
 
+      expect(reqs.requiresStartSelfie, isTrue);
+      expect(reqs.requiresCloseSelfie, isTrue);
       expect(reqs.requiresStartOdometer, isTrue);
       expect(reqs.requiresVehiclePhotos, isTrue);
+      expect(reqs.requiresCloseVehiclePhotos, isTrue);
       expect(reqs.requiresSecondaryVehiclePhotos, isFalse);
       expect(reqs.requiresHandoverChecklist, isFalse);
       expect(reqs.requiresCustomChecklist, isFalse);
       expect(reqs.requiresOtpOnClose, isTrue);
       expect(reqs.startEvidenceTypes, contains(TripEvidenceType.startOdometer));
       expect(reqs.startEvidenceTypes, contains(TripEvidenceType.vehicleFront));
-      expect(reqs.closeEvidenceTypes, [TripEvidenceType.endOdometer]);
+      expect(reqs.closeEvidenceTypes, contains(TripEvidenceType.vehicleFront));
+      expect(reqs.closeEvidenceTypes, contains(TripEvidenceType.endOdometer));
     });
 
     test('B2B RETURN same vehicle photos + OTP', () {
@@ -84,11 +88,16 @@ void main() {
       );
 
       expect(reqs.requiresVehiclePhotos, isFalse);
+      expect(reqs.requiresCloseVehiclePhotos, isFalse);
       expect(reqs.requiresSecondaryVehiclePhotos, isFalse);
       expect(reqs.requiresCustomChecklist, isTrue);
       expect(reqs.requiresOtpOnClose, isFalse);
       expect(
         reqs.startEvidenceTypes,
+        isNot(contains(TripEvidenceType.vehicleFront)),
+      );
+      expect(
+        reqs.closeEvidenceTypes,
         isNot(contains(TripEvidenceType.vehicleFront)),
       );
     });

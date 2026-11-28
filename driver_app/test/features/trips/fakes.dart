@@ -104,6 +104,7 @@ StartTripRequest sampleStartRequest({
 CloseTripRequest sampleCloseRequest({
   double endOdometerReading = 1010,
   String endOdometerPhotoPath = 'end-odo.jpg',
+  VehiclePhotoSet? vehiclePhotos,
   String? otp = '123456',
   double? gpsDistanceKm = 10,
   bool gpsSignalPoor = false,
@@ -114,6 +115,7 @@ CloseTripRequest sampleCloseRequest({
   return CloseTripRequest(
     endOdometerReading: endOdometerReading,
     endOdometerPhotoPath: endOdometerPhotoPath,
+    vehiclePhotos: vehiclePhotos,
     otp: otp,
     gpsDistanceKm: gpsDistanceKm,
     gpsSignalPoor: gpsSignalPoor,
@@ -132,6 +134,7 @@ class FakeTripRepository implements TripRepository {
     this.raiseConcernResult = const Right(unit),
     this.reportEmergencyResult = const Right(unit),
     this.verifyCloseSelfieResult = const Right(unit),
+    this.uploadStartSelfieResult,
     this.closeResult,
     this.evidenceUploadResult,
     this.discrepancyExplanationResult,
@@ -143,6 +146,7 @@ class FakeTripRepository implements TripRepository {
   Either<Failure, Unit> raiseConcernResult;
   Either<Failure, Unit> reportEmergencyResult;
   Either<Failure, Unit> verifyCloseSelfieResult;
+  Either<Failure, String>? uploadStartSelfieResult;
   Either<Failure, CloseTripResult>? closeResult;
   Either<Failure, TripEvidenceUploadUrl>? evidenceUploadResult;
   Either<Failure, DiscrepancyExplanationResult>? discrepancyExplanationResult;
@@ -151,6 +155,7 @@ class FakeTripRepository implements TripRepository {
   int closeCallCount = 0;
   int verifyCallCount = 0;
   int verifyCloseSelfieCallCount = 0;
+  int uploadStartSelfieCallCount = 0;
   int addExpenseCallCount = 0;
   int raiseConcernCallCount = 0;
   int reportEmergencyCallCount = 0;
@@ -160,6 +165,7 @@ class FakeTripRepository implements TripRepository {
   StartTripRequest? lastStartRequest;
   CloseTripRequest? lastCloseRequest;
   String? lastSelfiePath;
+  String? lastUploadStartSelfiePath;
   TripLocation? lastStartLocation;
   DateTime? lastStartTimestamp;
   String? lastOtp;
@@ -170,6 +176,17 @@ class FakeTripRepository implements TripRepository {
   @override
   Future<Either<Failure, List<Trip>>> getDriverTrips() async {
     return tripsResult ?? Right([sampleTrip()]);
+  }
+
+  @override
+  Future<Either<Failure, String>> uploadStartSelfie({
+    required String tripId,
+    required String localPath,
+  }) async {
+    uploadStartSelfieCallCount++;
+    lastUploadStartSelfiePath = localPath;
+    return uploadStartSelfieResult ??
+        Right('trip-start-selfies/dummy/$tripId/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee0');
   }
 
   @override
@@ -309,6 +326,14 @@ class FakeTripRemoteDataSource implements TripRemoteDataSource {
       throw Exception('network');
     }
     return trips;
+  }
+
+  @override
+  Future<String> uploadStartSelfie({
+    required String tripId,
+    required String localPath,
+  }) async {
+    throw UnimplementedError();
   }
 
   @override

@@ -9,6 +9,7 @@ import 'package:driver_app/features/trips/domain/usecases/raise_concern_usecase.
 import 'package:driver_app/features/trips/domain/usecases/report_emergency_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/submit_discrepancy_explanation_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/upload_start_selfie_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/verify_close_selfie_usecase.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +35,7 @@ void main() {
     );
     actions = TripActionsController(
       startTripUseCase: StartTripUseCase(repo),
+      uploadStartSelfieUseCase: UploadStartSelfieUseCase(repo),
       addExpenseUseCase: AddTripExpenseUseCase(repo),
       raiseConcernUseCase: RaiseConcernUseCase(repo),
       reportEmergencyUseCase: ReportEmergencyUseCase(repo),

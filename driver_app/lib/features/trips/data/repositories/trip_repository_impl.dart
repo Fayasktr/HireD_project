@@ -66,6 +66,16 @@ class TripRepositoryImpl implements TripRepository {
   }
 
   @override
+  Future<Either<Failure, String>> uploadStartSelfie({
+    required String tripId,
+    required String localPath,
+  }) {
+    return _guard(
+      () => _remote.uploadStartSelfie(tripId: tripId, localPath: localPath),
+    );
+  }
+
+  @override
   Future<Either<Failure, TripEvidenceUploadUrl>> requestEvidenceUploadUrl({
     required String tripId,
     required TripEvidenceType evidenceType,

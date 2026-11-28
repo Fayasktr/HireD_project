@@ -6,23 +6,29 @@ import 'package:driver_app/features/trips/domain/entities/trip_evidence_type.dar
 /// Pure matrix of start/close evidence steps for a classified trip.
 class TripEvidenceRequirements {
   const TripEvidenceRequirements({
+    required this.requiresStartSelfie,
+    required this.requiresCloseSelfie,
     required this.requiresStartOdometer,
     required this.requiresVehiclePhotos,
     required this.requiresSecondaryVehiclePhotos,
     required this.requiresHandoverChecklist,
     required this.requiresCustomChecklist,
     required this.requiresCloseOdometer,
+    required this.requiresCloseVehiclePhotos,
     required this.requiresOtpOnClose,
     required this.startEvidenceTypes,
     required this.closeEvidenceTypes,
   });
 
+  final bool requiresStartSelfie;
+  final bool requiresCloseSelfie;
   final bool requiresStartOdometer;
   final bool requiresVehiclePhotos;
   final bool requiresSecondaryVehiclePhotos;
   final bool requiresHandoverChecklist;
   final bool requiresCustomChecklist;
   final bool requiresCloseOdometer;
+  final bool requiresCloseVehiclePhotos;
   final bool requiresOtpOnClose;
   final List<TripEvidenceType> startEvidenceTypes;
   final List<TripEvidenceType> closeEvidenceTypes;
@@ -67,16 +73,29 @@ class TripEvidenceRequirements {
       ],
     ];
 
+    final closeTypes = <TripEvidenceType>[
+      if (needsVehiclePhotos) ...const [
+        TripEvidenceType.vehicleFront,
+        TripEvidenceType.vehicleBack,
+        TripEvidenceType.vehicleLeft,
+        TripEvidenceType.vehicleRight,
+      ],
+      TripEvidenceType.endOdometer,
+    ];
+
     return TripEvidenceRequirements(
+      requiresStartSelfie: true,
+      requiresCloseSelfie: true,
       requiresStartOdometer: true,
       requiresVehiclePhotos: needsVehiclePhotos,
       requiresSecondaryVehiclePhotos: needsSecondary,
       requiresHandoverChecklist: isLegacyFlatVc,
       requiresCustomChecklist: isOtherWorks,
       requiresCloseOdometer: true,
+      requiresCloseVehiclePhotos: needsVehiclePhotos,
       requiresOtpOnClose: otpOnClose,
       startEvidenceTypes: List.unmodifiable(startTypes),
-      closeEvidenceTypes: const [TripEvidenceType.endOdometer],
+      closeEvidenceTypes: List.unmodifiable(closeTypes),
     );
   }
 }

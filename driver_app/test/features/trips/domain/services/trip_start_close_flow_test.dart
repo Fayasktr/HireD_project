@@ -6,21 +6,23 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../fakes.dart';
 
 void main() {
-  test('DELIVERY start steps include vehicle photos, not checklist', () {
+  test('DELIVERY start steps include selfie + vehicle photos, not checklist', () {
     final steps = TripStartCloseFlow.startStepsFor(
       sampleTrip(category: TripCategory.delivery),
     );
 
+    expect(steps, contains(TripStartStep.startSelfie));
     expect(steps, contains(TripStartStep.vehiclePhotos));
     expect(steps, isNot(contains(TripStartStep.customChecklist)));
     expect(steps, isNot(contains(TripStartStep.secondaryVehiclePhotos)));
   });
 
-  test('OTHER_WORKS start steps include custom checklist only', () {
+  test('OTHER_WORKS start steps include selfie + custom checklist only', () {
     final steps = TripStartCloseFlow.startStepsFor(
       sampleTrip(category: TripCategory.otherWorks, otpRequired: false),
     );
 
+    expect(steps, contains(TripStartStep.startSelfie));
     expect(steps, contains(TripStartStep.customChecklist));
     expect(steps, isNot(contains(TripStartStep.vehiclePhotos)));
   });
@@ -30,16 +32,20 @@ void main() {
       sampleTrip(category: TripCategory.otherWorks, otpRequired: false),
     );
 
+    expect(steps, contains(TripCloseStep.closeSelfie));
+    expect(steps, isNot(contains(TripCloseStep.vehiclePhotos)));
     expect(steps, isNot(contains(TripCloseStep.otp)));
     expect(TripStartCloseFlow.otpFieldLabel(
       sampleTrip(category: TripCategory.otherWorks, otpRequired: false),
     ), isNull);
   });
 
-  test('close steps include OTP label for RETURN', () {
+  test('close steps include selfie, vehicle photos, OTP for RETURN', () {
     final trip = sampleTrip(category: TripCategory.returnTrip);
     final steps = TripStartCloseFlow.closeStepsFor(trip);
 
+    expect(steps, contains(TripCloseStep.closeSelfie));
+    expect(steps, contains(TripCloseStep.vehiclePhotos));
     expect(steps, contains(TripCloseStep.otp));
     expect(
       TripStartCloseFlow.otpFieldLabel(trip),

@@ -58,6 +58,7 @@ const closeTripSchema = z.object({
   otp: z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits').nullish(),
   endOdometerReading: twoDecimalNonNegativeSchema,
   endOdometerPhotoPath: z.string().trim().min(1).max(512),
+  vehiclePhotos: vehicleAnglePhotosSchema.optional(),
   gpsDistanceKm: twoDecimalNonNegativeSchema.nullish(),
   gpsSignalPoor: z.boolean().optional(),
   driverExplanation: z.string().trim().min(10).max(1000).nullish(),

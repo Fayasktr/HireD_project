@@ -217,6 +217,18 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
   }
 
   @override
+  Future<String> uploadStartSelfie({
+    required String tripId,
+    required String localPath,
+  }) async {
+    _ensureNetwork();
+    final key =
+        'trip-start-selfies/dummy-driver/$tripId/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee0';
+    _selfiesByTripId[tripId] = key;
+    return key;
+  }
+
+  @override
   Future<Trip> startTrip({
     required String tripId,
     required StartTripRequest request,
@@ -228,9 +240,10 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
     }
     final parent = _trips[located.parentIndex];
     final selfie = request.selfiePath?.trim();
-    if (selfie != null && selfie.isNotEmpty) {
-      _selfiesByTripId[tripId] = selfie;
+    if (selfie == null || selfie.isEmpty) {
+      throw Exception('Start selfie is required');
     }
+    _selfiesByTripId[tripId] = selfie;
 
     // Nested Vehicle Change leg start → mutate leg, keep returning parent.
     if (located.legIndex != null) {

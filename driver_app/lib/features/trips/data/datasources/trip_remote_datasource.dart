@@ -19,6 +19,12 @@ abstract class TripRemoteDataSource {
     required StartTripRequest request,
   });
 
+  /// Upload start selfie to S3; returns `trip-start-selfies/...` object key.
+  Future<String> uploadStartSelfie({
+    required String tripId,
+    required String localPath,
+  });
+
   Future<TripEvidenceUploadUrl> requestEvidenceUploadUrl({
     required String tripId,
     required TripEvidenceType evidenceType,

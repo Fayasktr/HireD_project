@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Prisma, PrismaClient, TripPayoutStatus, TripStatus } from '@prisma/client';
 import { NotFoundError } from '@shared/errors/app.error.js';
+import { releaseReservedCredit, reserveCompanyCredit } from '@shared/credit/revolving-credit.helper.js';
 import {
   AdminTripEntity,
   CreateDirectTripDto,
@@ -61,6 +62,66 @@ export async function findDriverForDispatch(
     leaveRequests: driver.leaveRequests,
     activeTrips: driver.trips,
   };
+}
+
+export async function listCandidateDrivers(
+  prisma: PrismaClient,
+  filter?: { regionId?: string; regionIds?: string[] },
+): Promise<DispatchCandidateDriverDto[]> {
+  const regionFilter = filter?.regionId
+    ? {
+        OR: [
+          { regionId: filter.regionId },
+          { assignedRegions: { some: { regionId: filter.regionId } } },
+        ],
+      }
+    : filter?.regionIds
+      ? {
+          OR: [
+            { regionId: { in: filter.regionIds } },
+            { assignedRegions: { some: { regionId: { in: filter.regionIds } } } },
+          ],
+        }
+      : {};
+
+  const drivers = await prisma.driver.findMany({
+    where: {
+      status: 'ACTIVE',
+      ...regionFilter,
+    },
+    select: {
+      ...driverUserSelect,
+      driverType: true,
+      leaveRequests: {
+        select: {
+          id: true,
+          forDate: true,
+          responseStatus: true,
+          requestStatus: true,
+        },
+      },
+      trips: {
+        where: { status: { in: ['ASSIGNED', 'ONGOING'] } },
+        select: { id: true, code: true, status: true, scheduledAt: true },
+      },
+    },
+    orderBy: { user: { fullName: 'asc' } },
+  });
+
+  return drivers.map((driver) => {
+    const flat = flattenDriverIdentity(driver)!;
+    return {
+      id: flat.id,
+      driverCode: flat.driverCode,
+      fullName: flat.fullName,
+      phone: flat.phone,
+      vehicleNumber: null,
+      status: flat.status ?? '',
+      driverType: driver.driverType ?? null,
+      leaveRequests: driver.leaveRequests,
+      activeTrips: driver.trips,
+    };
+  });
 }
 
 export async function atomicDispatchOrder(
@@ -155,6 +216,16 @@ export async function atomicDispatchOrder(
       };
       orderUpdateData.deliveryOtp = input.deliveryOtp;
       orderUpdateData.fare = { upsert: { create: fareData, update: fareData } };
+    } else if (input.fareUpdate) {
+      const fareData = {
+        amount: input.fareUpdate.amount,
+        fareConfirmedAt: input.fareUpdate.fareConfirmedAt,
+        fareAdjustmentNote: input.fareUpdate.fareAdjustmentNote,
+      };
+      orderUpdateData.fare = { upsert: { create: fareData, update: fareData } };
+      if (order.deliveryOtp !== input.deliveryOtp) {
+        orderUpdateData.deliveryOtp = input.deliveryOtp;
+      }
     } else if (order.deliveryOtp !== input.deliveryOtp) {
       orderUpdateData.deliveryOtp = input.deliveryOtp;
     }
@@ -183,6 +254,14 @@ export async function atomicDispatchOrder(
       data: orderUpdateData,
       include: orderDomainInclude,
     });
+
+    if (input.fareUpdate?.companyId && input.fareUpdate.creditDelta !== 0) {
+      if (input.fareUpdate.creditDelta > 0) {
+        await reserveCompanyCredit(tx, input.fareUpdate.companyId, input.fareUpdate.creditDelta);
+      } else {
+        await releaseReservedCredit(tx, input.fareUpdate.companyId, Math.abs(input.fareUpdate.creditDelta));
+      }
+    }
 
     return {
       order: toOrderDomain(finalOrder),

@@ -1232,6 +1232,99 @@ export const handlers = [
     })
   }),
 
+  http.get('/api/v1/staff/orders/:id/estimate', ({ params, request }) => {
+    const order = inMemoryOrders.find((o) => o.id === params.id || o.orderCode === params.id)
+    if (!order) {
+      return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
+    }
+    const url = new URL(request.url)
+    const driverId = url.searchParams.get('driverId')
+    const chart = inMemoryCompanyClientPriceCharts[order.companyId] || inMemoryGlobalClientPriceChart
+    const distanceKm = order.distanceKm || 0
+    const band = distanceKm > 0
+      ? chart.bands.find((b) => distanceKm >= b.minDistanceKm && (b.maxDistanceKm === null || distanceKm < b.maxDistanceKm))
+      : undefined
+    const billableKm = band ? Math.max(distanceKm - band.minDistanceKm, 0) : 0
+    const distanceFare = band ? Math.round(billableKm * band.ratePerKm * 100) / 100 : 0
+    const estimatedFare = band ? Math.round((band.baseFare + distanceFare) * 100) / 100 : 0
+
+    let driverPayoutEstimate = null
+    if (driverId) {
+      const drv =
+        ORDER_REFERENCE_DRIVERS.find((d) => d.id === driverId) ||
+        inMemoryRosterDrivers.find((d) => d.id === driverId)
+      const scheduledIso = order.scheduledAt || `${order.scheduledDate}T${order.scheduledTime || '09:00'}:00.000Z`
+      const istHour = new Date(new Date(scheduledIso).getTime() + 330 * 60 * 1000).getUTCHours()
+      const isAfterEightPm = istHour >= 20 || istHour < 6
+      const baseRate = distanceKm < 10 ? (isAfterEightPm ? 300 : 200) : (isAfterEightPm ? 350 : 250)
+      driverPayoutEstimate = {
+        driverId,
+        driverName: drv?.fullName || 'Selected Driver',
+        driverType: 'COMMISSION' as const,
+        chartId: 'drv-chart-001',
+        chartName: 'Standard Driver Chart',
+        distanceKm,
+        scheduledAt: scheduledIso,
+        isAfterEightPm,
+        timeBandLabel: isAfterEightPm ? ('AFTER_8_PM' as const) : ('STANDARD' as const),
+        baseRate,
+        applicablePercent: 100,
+        estimatedPayout: baseRate,
+        requiresManualShare: false,
+      }
+    }
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        orderId: order.id,
+        hasEstimate: estimatedFare > 0,
+        priceMasked: false,
+        clientEstimate: band
+          ? {
+              chartId: chart.id,
+              chartName: chart.name,
+              source: chart.companyId ? 'COMPANY_CUSTOM' : 'GLOBAL_DEFAULT',
+              pricingMode: 'EXCESS_KM',
+              distanceKm,
+              baseFare: band.baseFare,
+              ratePerKm: band.ratePerKm,
+              billableKm,
+              distanceFare,
+              estimatedFare,
+            }
+          : null,
+        driverPayoutEstimate,
+      },
+    })
+  }),
+
+  // --- CANDIDATE DRIVERS FOR ORDER DISPATCH ---
+  http.get('/api/v1/staff/orders/candidate-drivers', () => {
+    const activeDrivers = inMemoryRosterDrivers
+      .filter((d) => d.status === 'ACTIVE')
+      .map((d) => ({
+        id: d.id,
+        driverCode: d.driverCode,
+        fullName: d.fullName,
+        phone: d.phone,
+        vehicleModel: d.vehicleType || null,
+        vehiclePlate: d.vehicleNumber || null,
+        vehicleNumber: d.vehicleNumber || null,
+        rating: null,
+        driverType: d.driverType || null,
+        availabilityStatus: 'AVAILABLE',
+        availabilityLabel: 'Available',
+        isSelectable: true,
+        requiresOverride: false,
+        conflictTrip: null,
+      }))
+    return HttpResponse.json({
+      status: 'success',
+      data: { drivers: activeDrivers },
+    })
+  }),
+
   http.get('/api/v1/staff/orders/:id', ({ params }) => {
     const order = inMemoryOrders.find((o) => o.id === params.id || o.orderCode === params.id)
     if (!order) {
@@ -1478,7 +1571,11 @@ export const handlers = [
   }),
 
   http.post('/api/v1/staff/orders/:id/dispatch', async ({ params, request }) => {
-    const body = (await request.json().catch(() => ({}))) as { driverId?: string }
+    const body = (await request.json().catch(() => ({}))) as {
+      driverId?: string
+      amount?: number
+      note?: string
+    }
     const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
     if (orderIndex === -1) {
       return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
@@ -1546,6 +1643,9 @@ export const handlers = [
     inMemoryOrders[orderIndex] = {
       ...inMemoryOrders[orderIndex],
       status: 'ASSIGNED',
+      amount: body.amount ?? inMemoryOrders[orderIndex].amount,
+      fare: body.amount ?? inMemoryOrders[orderIndex].fare,
+      fareAdjustmentNote: body.note ?? inMemoryOrders[orderIndex].fareAdjustmentNote,
       driverId: driver.id,
       driverName: driver.fullName,
       driverPhone: driver.phone,

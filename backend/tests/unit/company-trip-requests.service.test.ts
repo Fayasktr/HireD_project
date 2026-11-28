@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import { CompanyTripRequestsService } from '../../src/modules/company-trip-requests/services/company-trip-requests.service.js';
 import { OrderCodeService } from '../../src/modules/company-trip-requests/services/order-code.service.js';
 import { TripRequestScheduleService } from '../../src/modules/company-trip-requests/services/trip-request-schedule.service.js';
@@ -63,7 +64,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     { eta: undefined, distance: 20.1 },
     { eta: undefined, distance: undefined },
     { eta: 0, distance: 0 },
-  ])('persists supplied estimates with fallback for omitted values: %j', async (estimates) => {
+  ])('always overrides client estimates with server route distance and eta: %j', async (estimates) => {
     const payload = {
       ...getFutureSchedule(),
       ...estimates,
@@ -77,14 +78,14 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       automatic: true,
       isElectric: false,
     };
-    const fallback = estimateTransit(
+    const expected = estimateTransit(
       { latitude: payload.pickupLatitude, longitude: payload.pickupLongitude },
       { latitude: payload.dropLatitude, longitude: payload.dropLongitude }
     );
     const created = await service.createTripRequest(companyId, payload);
     const saved = await service.getTripRequestById(companyId, created.id);
-    expect(saved.etaMinutes).toBe(estimates.eta ?? fallback.etaMinutes);
-    expect(saved.distanceKm).toBe(estimates.distance ?? fallback.distanceKm);
+    expect(saved.etaMinutes).toBe(expected.etaMinutes);
+    expect(saved.distanceKm).toBe(expected.distanceKm);
   });
 
   it('creates a trip request with status RECEIVED and source B2B_PORTAL', async () => {
@@ -1323,6 +1324,133 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         estimatedAmount: 100,
       });
       expect(updatedAuthoritative.estimatedAmount).toBe(790);
+    });
+  });
+
+  describe('FR-1007 Server-Side Route Distance Verification', () => {
+    it('overrides tampered client distance on createTripRequest and passes server distanceKm to credit guard', async () => {
+      const routeProvider: IRouteDistanceProvider = {
+        getAlternativeRoutes: vi.fn().mockResolvedValue([
+          { distanceKm: 28.4, durationMinutes: 52, description: 'NH 544' },
+          { distanceKm: 33.1, durationMinutes: 58, description: 'Bypass' },
+        ]),
+      };
+      const checkOrderCreditHold = vi.fn().mockResolvedValue({
+        exceedsCredit: true,
+        estimatedCharge: 920,
+        availableCredit: 500,
+      });
+      const creditGuard: CompanyCreditGuardPort = {
+        checkOrderCreditHold,
+        notifyCreditHold: vi.fn().mockResolvedValue(undefined),
+      };
+
+      const verifiedService = new CompanyTripRequestsService(
+        repository,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(repository),
+        new OrderCodeService(repository),
+        undefined,
+        creditGuard,
+        routeProvider
+      );
+
+      const schedule = getFutureSchedule(4);
+      const created = await verifiedService.createTripRequest(companyId, {
+        pickupAddress: 'Yard A',
+        pickupLatitude: 9.9312,
+        pickupLongitude: 76.2673,
+        dropAddress: 'Port B',
+        dropLatitude: 10.1518,
+        dropLongitude: 76.393,
+        distance: 1,
+        eta: 2,
+        estimatedAmount: 50,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'car',
+        automatic: true,
+        isElectric: false,
+      });
+
+      expect(routeProvider.getAlternativeRoutes).toHaveBeenCalledWith(
+        { latitude: 9.9312, longitude: 76.2673 },
+        { latitude: 10.1518, longitude: 76.393 }
+      );
+      expect(checkOrderCreditHold).toHaveBeenCalledWith(companyId, 28.4);
+      expect(created.distanceKm).toBe(28.4);
+      expect(created.etaMinutes).toBe(52);
+      expect(created.estimatedAmount).toBe(920);
+      expect(created.status).toBe(OrderStatus.HELD_FOR_CREDIT_APPROVAL);
+    });
+
+    it('uses server routeDistanceProvider on submitDraft and only re-queries on updateTripRequest when coords change', async () => {
+      const getAlternativeRoutes = vi
+        .fn()
+        .mockResolvedValueOnce([{ distanceKm: 19.6, durationMinutes: 38 }])
+        .mockResolvedValueOnce([{ distanceKm: 41.2, durationMinutes: 74 }]);
+      const routeProvider: IRouteDistanceProvider = { getAlternativeRoutes };
+
+      const checkOrderCreditHold = vi.fn().mockResolvedValue({
+        exceedsCredit: false,
+        estimatedCharge: 550,
+        availableCredit: 2000,
+      });
+      const creditGuard: CompanyCreditGuardPort = {
+        checkOrderCreditHold,
+        notifyCreditHold: vi.fn().mockResolvedValue(undefined),
+      };
+
+      const verifiedService = new CompanyTripRequestsService(
+        repository,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(repository),
+        new OrderCodeService(repository),
+        undefined,
+        creditGuard,
+        routeProvider
+      );
+
+      const schedule = getFutureSchedule(4);
+      const draft = await verifiedService.createDraft(companyId, {
+        pickupAddress: 'Yard A',
+        pickupLatitude: 9.9312,
+        pickupLongitude: 76.2673,
+      });
+      expect(getAlternativeRoutes).not.toHaveBeenCalled();
+
+      const submitted = await verifiedService.submitDraft(companyId, draft.id, {
+        dropAddress: 'Port B',
+        dropLatitude: 10.1518,
+        dropLongitude: 76.393,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'car',
+        automatic: false,
+        isElectric: false,
+      });
+
+      expect(getAlternativeRoutes).toHaveBeenCalledTimes(1);
+      expect(checkOrderCreditHold).toHaveBeenLastCalledWith(companyId, 19.6);
+      expect(submitted.distanceKm).toBe(19.6);
+      expect(submitted.etaMinutes).toBe(38);
+
+      // Non-coordinate update should not re-query route provider
+      await verifiedService.updateTripRequest(companyId, submitted.id, {
+        notes: 'Updated contact notes only',
+      });
+      expect(getAlternativeRoutes).toHaveBeenCalledTimes(1);
+      expect(checkOrderCreditHold).toHaveBeenLastCalledWith(companyId, 19.6);
+
+      // Coordinate update re-queries route provider and updates credit check distance
+      const updated = await verifiedService.updateTripRequest(companyId, submitted.id, {
+        dropLatitude: 10.35,
+        dropLongitude: 76.55,
+      });
+      expect(getAlternativeRoutes).toHaveBeenCalledTimes(2);
+      expect(checkOrderCreditHold).toHaveBeenLastCalledWith(companyId, 41.2);
+      expect(updated.distanceKm).toBe(41.2);
+      expect(updated.etaMinutes).toBe(74);
     });
   });
 });

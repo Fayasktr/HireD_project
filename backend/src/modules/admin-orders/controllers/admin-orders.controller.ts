@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import { sendSuccess } from '@shared/utils/response.util.js';
-import { IAdminOrdersController, IAdminOrdersService } from '../types/admin-orders.types.js';
+import { IAdminOrdersController, IAdminOrdersService, OrderActorContext } from '../types/admin-orders.types.js';
 
 export class AdminOrdersController implements IAdminOrdersController {
   constructor(private readonly service: IAdminOrdersService) {}
@@ -14,6 +14,16 @@ export class AdminOrdersController implements IAdminOrdersController {
       (res.locals as any)?.user?.sub ||
       'ADMIN-SYSTEM'
     );
+  }
+
+  private getActor(req: Request, res: Response): OrderActorContext | undefined {
+    const raw = (req as any).admin ?? (req as any).user ?? (res.locals as any)?.user;
+    if (!raw || (!raw.role && !raw.id && !raw.sub)) return undefined;
+    return {
+      id: raw.id ?? raw.sub,
+      role: raw.role,
+      canViewPrices: raw.canViewPrices,
+    };
   }
 
   public async getOrderAnalytics(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -71,9 +81,45 @@ export class AdminOrdersController implements IAdminOrdersController {
     }
   }
 
+  public async getOrderEstimate(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const driverId = typeof req.query.driverId === 'string' ? req.query.driverId : undefined;
+      const result = await this.service.getOrderEstimate(req.params.id, this.getActor(req, res), driverId);
+      res.status(200).json({ status: 'success', data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public async listCandidateDrivers(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const rawQuery = (req.query ?? {}) as any;
+      const actor = (req as any).admin ?? (req as any).user;
+      let regionIds: string[] | undefined;
+      if (rawQuery.regionId || Array.isArray(actor?.regionIds)) {
+        const scope = resolveRegionScope(actor, rawQuery.regionId);
+        if (scope.empty) {
+          res.status(200).json({ status: 'success', data: { drivers: [] } });
+          return;
+        }
+        regionIds = scope.regionIds;
+      }
+
+      const drivers = await this.service.listCandidateDrivers({
+        scheduledAt: rawQuery.scheduledAt,
+        excludeTripId: rawQuery.excludeTripId,
+        regionId: rawQuery.regionId,
+        ...(regionIds ? { regionIds } : {}),
+      });
+      res.status(200).json({ status: 'success', data: { drivers } });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   public async acceptOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.acceptOrder(req.params.id, req.body);
+      const result = await this.service.acceptOrder(req.params.id, req.body, this.getActor(req, res));
       res.status(200).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
@@ -105,6 +151,7 @@ export class AdminOrdersController implements IAdminOrdersController {
         req.params.id,
         req.body,
         actorAdminId === 'ADMIN-SYSTEM' ? undefined : actorAdminId,
+        this.getActor(req, res),
       );
       res.status(201).json({ status: 'success', data: result });
     } catch (error) {

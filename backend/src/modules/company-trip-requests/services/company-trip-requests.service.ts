@@ -12,6 +12,10 @@ import {
   VehicleNotFoundError,
   VehicleUnavailableTodayError,
 } from '@shared/errors/app.error.js';
+import {
+  HaversineRouteDistanceProvider,
+  IRouteDistanceProvider,
+} from '@shared/routing/route-distance.provider.js';
 import { logger } from '@shared/utils/logger.util.js';
 import { generateSixDigitOtp, resolveExistingB2bOtp } from '@shared/utils/otp.util.js';
 import { formatLocalDate } from '@shared/utils/schedule-date.util.js';
@@ -43,8 +47,9 @@ import {
   buildSubmitDraftUpdateInput,
   buildTripRequestUpdateInput,
   normalizeCategoryFields,
+  resolveAuthoritativeTransit,
+  resolveUpdatedAuthoritativeTransit,
   resolveUpdatedSchedule,
-  resolveUpdatedTransitMetrics,
   validateDraftSubmissionPayload,
 } from './company-trip-requests.helper.js';
 import { IOrderCodeGenerator } from './order-code.service.js';
@@ -83,7 +88,8 @@ export class CompanyTripRequestsService {
     private readonly scheduleService: ITripRequestSchedule,
     private readonly orderCodeService: IOrderCodeGenerator,
     private readonly mutationPolicy: TripRequestMutationPolicy = tripRequestMutationPolicy,
-    creditGuard?: CompanyCreditGuardPort
+    creditGuard?: CompanyCreditGuardPort,
+    private readonly routeDistanceProvider: IRouteDistanceProvider = new HaversineRouteDistanceProvider()
   ) {
     this.creditGuard =
       creditGuard ??
@@ -222,6 +228,19 @@ export class CompanyTripRequestsService {
     }
 
     const input = buildCreateTripRequestInput(companyId, dto, vehicle, scheduledAt);
+    const transit = await resolveAuthoritativeTransit(
+      this.routeDistanceProvider,
+      {
+        pickupLatitude: dto.pickupLatitude,
+        pickupLongitude: dto.pickupLongitude,
+        dropLatitude: dto.dropLatitude,
+        dropLongitude: dto.dropLongitude,
+      },
+      { companyId, clientDistanceKm: dto.distance }
+    );
+    input.distanceKm = transit.distanceKm;
+    input.etaMinutes = transit.etaMinutes;
+
     const creditHoldMeta = await this.evaluateCreditHold(
       companyId,
       input.distanceKm,
@@ -388,6 +407,19 @@ export class CompanyTripRequestsService {
     }
 
     const updateInput = buildSubmitDraftUpdateInput(validData, vehicle, scheduledAt);
+    const transit = await resolveAuthoritativeTransit(
+      this.routeDistanceProvider,
+      {
+        pickupLatitude: validData.pickupLatitude,
+        pickupLongitude: validData.pickupLongitude,
+        dropLatitude: validData.dropLatitude,
+        dropLongitude: validData.dropLongitude,
+      },
+      { companyId, clientDistanceKm: validData.distance }
+    );
+    updateInput.distanceKm = transit.distanceKm;
+    updateInput.etaMinutes = transit.etaMinutes;
+
     const creditHoldMeta = await this.evaluateCreditHold(
       companyId,
       updateInput.distanceKm,
@@ -573,7 +605,7 @@ export class CompanyTripRequestsService {
       }
     }
 
-    const transit = resolveUpdatedTransitMetrics(existing, dto);
+    const transit = await resolveUpdatedAuthoritativeTransit(this.routeDistanceProvider, existing, dto);
     const updateInput = {
       ...buildTripRequestUpdateInput(dto, vehicle, scheduledAt, existing.scheduledAt),
       ...normalizeCategoryFields({

@@ -21,6 +21,8 @@ export interface DispatchAdminOrderDto {
   driverId: string;
   scheduledAt?: string | Date;
   opsOverrideConfirm?: boolean;
+  amount?: number | null;
+  note?: string | null;
 }
 
 export interface DispatchedTripDetailsDto {
@@ -50,9 +52,46 @@ export interface DispatchCandidateDriverDto {
   phone: string;
   vehicleNumber: string | null;
   status: string;
+  driverType?: string | null;
   unavailableDates?: Array<{ unavailableDate: Date | string }>;
   leaveRequests?: DispatchDriverLeaveRecordDto[];
-  activeTrips: Array<{ id: string; status: string; scheduledAt: Date }>;
+  activeTrips: Array<{ id: string; code?: string; status: string; scheduledAt: Date }>;
+}
+
+export type CandidateDriverAvailabilityStatus =
+  | 'AVAILABLE'
+  | 'PENDING_LEAVE'
+  | 'UNMARKED'
+  | 'BUSY';
+
+export interface CandidateDriverConflictTripDto {
+  id: string;
+  code: string;
+  scheduledAt: string;
+}
+
+export interface CandidateDriverItemDto {
+  id: string;
+  driverCode: string;
+  fullName: string;
+  phone: string;
+  vehicleModel: string | null;
+  vehiclePlate: string | null;
+  vehicleNumber: string | null;
+  rating: number | null;
+  driverType: string | null;
+  availabilityStatus: CandidateDriverAvailabilityStatus;
+  availabilityLabel: string;
+  isSelectable: boolean;
+  requiresOverride: boolean;
+  conflictTrip: CandidateDriverConflictTripDto | null;
+}
+
+export interface ListCandidateDriversQueryDto {
+  scheduledAt?: Date;
+  excludeTripId?: string;
+  regionId?: string;
+  regionIds?: string[];
 }
 
 export interface CreateTripFromOrderRepoInput {
@@ -65,6 +104,13 @@ export interface CreateTripFromOrderRepoInput {
   routeShortLabel?: string | null;
   updateOrderScheduledAt?: boolean;
   acceptance?: Pick<AcceptOrderRepoInput, 'amount' | 'fareConfirmedAt' | 'fareAdjustmentNote'>;
+  fareUpdate?: {
+    amount: number;
+    fareConfirmedAt: Date;
+    fareAdjustmentNote: string;
+    creditDelta: number;
+    companyId: string | null;
+  };
 }
 
 export interface DispatchedOrderResult {

@@ -20,48 +20,54 @@ export function useCompanyRateCard(enabled = true) {
   });
 }
 
-function roundCoord(value: number): number {
-  return Math.round(value * 10000) / 10000;
+export interface CoordinatePoint {
+  lat?: number | null;
+  lng?: number | null;
+}
+
+function roundCoord4(value: number): number {
+  const rounded = Math.round(value * 10000) / 10000;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+export function isValidCoordinatePoint(
+  point?: CoordinatePoint | null
+): point is { lat: number; lng: number } {
+  return Boolean(
+    point &&
+      typeof point.lat === 'number' &&
+      typeof point.lng === 'number' &&
+      Number.isFinite(point.lat) &&
+      Number.isFinite(point.lng) &&
+      point.lat >= -90 &&
+      point.lat <= 90 &&
+      point.lng >= -180 &&
+      point.lng <= 180
+  );
 }
 
 export function useTripFareEstimate(
-  pickupCoords?: { lat?: number | null; lng?: number | null } | null,
-  destinationCoords?: { lat?: number | null; lng?: number | null } | null
+  pickupCoords?: CoordinatePoint | null,
+  destinationCoords?: CoordinatePoint | null
 ) {
   const accessToken = useAuthStore((state) => state.accessToken);
-  const hasValidCoords =
-    typeof pickupCoords?.lat === 'number' &&
-    Number.isFinite(pickupCoords.lat) &&
-    typeof pickupCoords?.lng === 'number' &&
-    Number.isFinite(pickupCoords.lng) &&
-    typeof destinationCoords?.lat === 'number' &&
-    Number.isFinite(destinationCoords.lat) &&
-    typeof destinationCoords?.lng === 'number' &&
-    Number.isFinite(destinationCoords.lng);
+  const hasCoords =
+    isValidCoordinatePoint(pickupCoords) && isValidCoordinatePoint(destinationCoords);
 
-  // Round to 4 decimal places (~11m) to prevent query cache churn on tiny map jitter
-  const roundedRoute = hasValidCoords
+  // round to 4 decimals (~11m) to match route cache precision
+  const coordParams = hasCoords
     ? {
-        pickupLat: roundCoord(pickupCoords!.lat!),
-        pickupLng: roundCoord(pickupCoords!.lng!),
-        dropLat: roundCoord(destinationCoords!.lat!),
-        dropLng: roundCoord(destinationCoords!.lng!),
+        pickupLat: roundCoord4(pickupCoords.lat),
+        pickupLng: roundCoord4(pickupCoords.lng),
+        dropLat: roundCoord4(destinationCoords.lat),
+        dropLng: roundCoord4(destinationCoords.lng),
       }
-    : null;
-
-  const isDistinctRoute = Boolean(
-    roundedRoute &&
-      (roundedRoute.pickupLat !== roundedRoute.dropLat ||
-        roundedRoute.pickupLng !== roundedRoute.dropLng)
-  );
+    : { pickupLat: 0, pickupLng: 0, dropLat: 0, dropLng: 0 };
 
   return useQuery<FareEstimateResponse | null>({
-    queryKey: QUERY_KEYS.rateCard.estimate(
-      roundedRoute ?? { pickupLat: 0, pickupLng: 0, dropLat: 0, dropLng: 0 },
-      accessToken
-    ),
-    queryFn: ({ signal }) => rateCardService.estimateTripFare(roundedRoute!, signal),
-    enabled: Boolean(accessToken && isDistinctRoute),
+    queryKey: QUERY_KEYS.rateCard.estimate(coordParams, accessToken),
+    queryFn: ({ signal }) => rateCardService.estimateTripFare(coordParams, signal),
+    enabled: Boolean(accessToken && hasCoords),
     staleTime: 2 * 60 * 1000,
     retry: false,
     refetchOnWindowFocus: false,

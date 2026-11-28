@@ -6,6 +6,7 @@ import { PriceChartsController } from '@modules/admin-price-charts/controllers/p
 import { createCompanyPriceChartsRouter } from '@modules/admin-price-charts/routes/price-charts.routes.js';
 import { PriceChartsService } from '@modules/admin-price-charts/services/price-charts.service.js';
 import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 
 describe('Company Rate Card & Fare Estimation Routes', () => {
   const companyId = randomUUID();
@@ -16,8 +17,8 @@ describe('Company Rate Card & Fare Estimation Routes', () => {
     findCompanyCreditLimit: ReturnType<typeof vi.fn>;
   };
 
-  function buildApp(injectedCompanyId?: string | null) {
-    const service = new PriceChartsService(repo as any);
+  function buildApp(injectedCompanyId?: string | null, routeDistanceProvider?: IRouteDistanceProvider) {
+    const service = new PriceChartsService(repo as any, undefined, undefined, routeDistanceProvider);
     const controller = new PriceChartsController(service);
 
     const mockAuth = (req: Request, _res: Response, next: NextFunction) => {
@@ -188,5 +189,39 @@ describe('Company Rate Card & Fare Estimation Routes', () => {
     });
     const noBandRes = await request(app).get('/api/v1/company/rate-card/estimate?distanceKm=25');
     expect(noBandRes.status).toBe(400);
+  });
+
+  it('GET /api/v1/company/rate-card/estimate computes distanceKm and etaMinutes from coordinates', async () => {
+    const routeProvider: IRouteDistanceProvider = {
+      getAlternativeRoutes: vi.fn().mockResolvedValue([
+        { distanceKm: 25.5, durationMinutes: 46, description: 'Primary NH 66' },
+        { distanceKm: 31.0, durationMinutes: 55, description: 'Bypass' },
+      ]),
+    };
+    const app = buildApp(companyId, routeProvider);
+
+    const res = await request(app).get(
+      '/api/v1/company/rate-card/estimate?pickupLat=9.9312&pickupLng=76.2673&dropLat=10.1518&dropLng=76.3930'
+    );
+
+    expect(res.status).toBe(200);
+    expect(routeProvider.getAlternativeRoutes).toHaveBeenCalledWith(
+      { latitude: 9.9312, longitude: 76.2673 },
+      { latitude: 10.1518, longitude: 76.393 }
+    );
+    expect(res.body.data.distanceKm).toBe(25.5);
+    expect(res.body.data.etaMinutes).toBe(46);
+    expect(res.body.data.estimatedFare).toBe(397);
+    expect(res.body.data.creditCheck.wouldExceedCredit).toBe(false);
+
+    const partial = await request(app).get(
+      '/api/v1/company/rate-card/estimate?pickupLat=9.9312&pickupLng=76.2673'
+    );
+    expect(partial.status).toBe(400);
+
+    const emptyCoord = await request(app).get(
+      '/api/v1/company/rate-card/estimate?pickupLat=&pickupLng=76.2673&dropLat=10.1518&dropLng=76.3930'
+    );
+    expect(emptyCoord.status).toBe(400);
   });
 });

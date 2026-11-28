@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
+import { HaversineRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
+import { estimateTransit } from '@shared/utils/distance.util.js';
 import { createApp } from '../../src/app.js';
 import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
 import { createCompanyTripRequestsModule } from '../../src/modules/company-trip-requests/index.js';
@@ -85,7 +87,11 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       deletedAt: null,
     });
 
-    const tripRequestsModule = createCompanyTripRequestsModule(repository, mockVehicleLookupRepository);
+    const tripRequestsModule = createCompanyTripRequestsModule(
+      repository,
+      mockVehicleLookupRepository,
+      new HaversineRouteDistanceProvider()
+    );
     app = createApp({
       customCompanyTripRequestsModule: tripRequestsModule,
     });
@@ -242,11 +248,15 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(tripReq).not.toHaveProperty('automatic');
     expect(tripReq).not.toHaveProperty('isElectric');
     expect(tripReq.notes).toBe('Executive airport transfer');
-    expect(tripReq.etaMinutes).toBe(48);
-    expect(tripReq.distanceKm).toBe(20.1);
+    const expectedTransit = estimateTransit(
+      { latitude: payload.pickupLatitude, longitude: payload.pickupLongitude },
+      { latitude: payload.dropLatitude, longitude: payload.dropLongitude }
+    );
+    expect(tripReq.etaMinutes).toBe(expectedTransit.etaMinutes);
+    expect(tripReq.distanceKm).toBe(expectedTransit.distanceKm);
     const saved = await repository.findByIdAndCompanyId(tripReq.id, companyId);
-    expect(saved?.etaMinutes).toBe(48);
-    expect(saved?.distanceKm).toBe(20.1);
+    expect(saved?.etaMinutes).toBe(expectedTransit.etaMinutes);
+    expect(saved?.distanceKm).toBe(expectedTransit.distanceKm);
   });
 
   it('lists trip requests for authenticated company with 200', async () => {

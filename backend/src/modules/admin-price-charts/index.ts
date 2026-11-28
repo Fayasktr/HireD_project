@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
+import { getSharedRouteDistanceProvider } from '@shared/routing/cached-route-distance.provider.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import { IApprovalsService } from '../admin-approvals/types/approvals.types.js';
 import { PriceChartsController } from './controllers/price-charts.controller.js';
 import { PrismaPriceChartsRepository } from './repositories/price-charts.repository.js';
@@ -20,7 +22,8 @@ export { PrismaPriceChartsRepository } from './repositories/price-charts.reposit
 export function createPriceChartsModule(
   prisma: PrismaClient,
   approvalsService?: IApprovalsService,
-  activityLogger?: ITripActivityLogger
+  activityLogger?: ITripActivityLogger,
+  routeDistanceProvider?: IRouteDistanceProvider
 ): {
   repository: PrismaPriceChartsRepository;
   service: PriceChartsService;
@@ -30,7 +33,12 @@ export function createPriceChartsModule(
   tripsRouter: Router;
 } {
   const repository = new PrismaPriceChartsRepository(prisma);
-  const service = new PriceChartsService(repository, approvalsService, activityLogger);
+  const service = new PriceChartsService(
+    repository,
+    approvalsService,
+    activityLogger,
+    routeDistanceProvider ?? getSharedRouteDistanceProvider()
+  );
   const controller = new PriceChartsController(service);
   const staffRouter = createStaffPriceChartsRouter(controller);
   const companyRouter = createCompanyPriceChartsRouter(controller);

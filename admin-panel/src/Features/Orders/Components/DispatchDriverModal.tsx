@@ -1,11 +1,21 @@
 import React, { useState } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
+import { Input } from '@/Components/Ui/Input'
+import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
-import { useDispatchOrder, useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
+import {
+  useDispatchOrder,
+  useOrderEstimate,
+  useSuggestedDrivers,
+} from '@/Features/Orders/Hooks/UseOrderQueries'
+import { DriverPayoutPreviewCard } from '@/Features/Orders/Components/DriverPayoutPreviewCard'
+import { CandidateDriverBadge } from '@/Features/Orders/Components/CandidateDriverBadge'
+import { resolveOrderScheduledAtIso } from '@/Features/Orders/Utils/CandidateDriverUtils'
+import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
-import { Truck, CheckCircle2 } from 'lucide-react'
+import { Truck, CheckCircle2, RotateCcw } from 'lucide-react'
 import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
 
 interface DispatchDriverModalProps {
@@ -29,10 +39,45 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { canViewPrices } = usePriceVisibility()
   const [driverId, setDriverId] = useState<string>(preselectedDriver?.id || '')
+  const [opsOverrideConfirm, setOpsOverrideConfirm] = useState<boolean>(false)
+  const [amountOverride, setAmountOverride] = useState<string | null>(null)
+  const [overrideReason, setOverrideReason] = useState<string>('')
+  const [amountError, setAmountError] = useState<string | null>(null)
+  const [reasonError, setReasonError] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const scheduledIso = resolveOrderScheduledAtIso(order)
   const dispatchMutation = useDispatchOrder()
-  const { data: drivers = [] } = useSuggestedDrivers()
+  const { data: drivers = [] } = useSuggestedDrivers(
+    scheduledIso ? { scheduledAt: scheduledIso } : undefined
+  )
+  const selectedDriver = drivers.find((d) => d.id === driverId) ?? null
+  const needsOverride = Boolean(selectedDriver?.requiresOverride)
+  const { data: estimate, isLoading: isLoadingEstimate } = useOrderEstimate(
+    order.id,
+    driverId || undefined,
+    true,
+  )
+
+  const existingFare = order.amount ?? order.fare ?? null
+  const chartFare = estimate?.clientEstimate?.estimatedFare ?? null
+  const baselineFare = existingFare && existingFare > 0 ? existingFare : chartFare
+  const amount = amountOverride !== null
+    ? amountOverride
+    : baselineFare !== null
+      ? String(baselineFare)
+      : ''
+
+  const parsedAmount = amount.trim() ? Number(amount.trim()) : NaN
+  const isFareChanged = Boolean(
+    canViewPrices &&
+    baselineFare !== null &&
+    Number.isFinite(parsedAmount) &&
+    parsedAmount > 0 &&
+    Math.abs(parsedAmount - baselineFare) > 0.009,
+  )
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -42,19 +87,42 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
       return
     }
 
+    if (needsOverride && !opsOverrideConfirm) {
+      const msg = 'Please confirm override for driver with unmarked availability.'
+      setErrorMessage(msg)
+      toast.warning(msg)
+      return
+    }
+
+    if (canViewPrices && amountOverride !== null) {
+      if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+        const msg = 'Fare amount must be greater than 0.'
+        setAmountError(msg)
+        toast.warning(msg)
+        return
+      }
+      setAmountError(null)
+    }
+
+    if (isFareChanged && overrideReason.trim().length < 5) {
+      const msg = 'Please provide a fare override reason of at least 5 characters.'
+      setReasonError(msg)
+      toast.warning(msg)
+      return
+    }
+    setReasonError(null)
     setErrorMessage(null)
+
     try {
-      const scheduledIso =
-        order.scheduledAt ||
-        (order.scheduledDate
-          ? new Date(`${order.scheduledDate}T${order.scheduledTime || '09:00'}:00.000Z`).toISOString()
-          : new Date().toISOString())
+      const dispatchScheduledIso = scheduledIso || new Date().toISOString()
 
       await dispatchMutation.mutateAsync({
         id: order.id,
         payload: {
           driverId,
-          scheduledAt: scheduledIso,
+          scheduledAt: dispatchScheduledIso,
+          ...(isFareChanged ? { amount: parsedAmount, note: overrideReason.trim() } : {}),
+          ...(needsOverride && opsOverrideConfirm ? { opsOverrideConfirm: true } : {}),
         },
       })
       toast.success(`Driver dispatched to order ${order.orderCode || order.id}`)
@@ -68,7 +136,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
       {errorMessage && (
         <Alert variant="error">
           {errorMessage}
@@ -86,7 +154,6 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
         </div>
       </div>
 
-      {/* Driver Selection List */}
       <div>
         <label className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-2">
           Select Driver <span className="text-rose-500">*</span>
@@ -95,41 +162,52 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
         <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
           {drivers.map((drv) => {
             const isSelected = driverId === drv.id
+            const isDisabled = drv.isSelectable === false
             return (
               <div
                 key={drv.id}
-                onClick={() => setDriverId(drv.id)}
-                className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
-                  isSelected
-                    ? 'border-indigo-600 bg-indigo-50/60 ring-2 ring-indigo-500/20'
-                    : 'border-border bg-surface hover:border-gray-300'
+                aria-disabled={isDisabled}
+                onClick={() => {
+                  if (isDisabled) return
+                  setDriverId(drv.id)
+                  setOpsOverrideConfirm(false)
+                  if (errorMessage) setErrorMessage(null)
+                }}
+                className={`p-3 rounded-xl border transition-all flex items-center justify-between ${
+                  isDisabled
+                    ? 'border-border bg-gray-50 opacity-60 cursor-not-allowed'
+                    : isSelected
+                      ? 'border-indigo-600 bg-indigo-50/60 ring-2 ring-indigo-500/20 cursor-pointer'
+                      : 'border-border bg-surface hover:border-gray-300 cursor-pointer'
                 }`}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center font-bold text-xs ${
+                    className={`w-9 h-9 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
                       isSelected ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'
                     }`}
                   >
                     <Truck className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-bold text-text">{drv.fullName}</span>
+                      <CandidateDriverBadge driver={drv} />
                       {drv.rating != null ? (
                         <span className="text-[10px] px-1.5 py-0.2 bg-amber-100 text-amber-800 rounded font-bold">
                           ★ {drv.rating.toFixed(1)}
                         </span>
                       ) : null}
                     </div>
-                    <p className="text-xs text-text-muted mt-0.5">
+                    <p className="text-xs text-text-muted mt-0.5 truncate">
                       {drv.vehiclePlate || drv.vehicleNumber || '—'} • {drv.phone}
+                      {drv.conflictTrip ? ` • Conflict: ${drv.conflictTrip.code}` : ''}
                     </p>
                   </div>
                 </div>
 
-                {isSelected && (
-                  <div className="text-right">
+                {isSelected && !isDisabled && (
+                  <div className="text-right shrink-0 ml-2">
                     <CheckCircle2 className="w-5 h-5 text-indigo-600" />
                   </div>
                 )}
@@ -137,9 +215,94 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
             )
           })}
         </div>
+
+        {needsOverride && (
+          <label className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={opsOverrideConfirm}
+              onChange={(e) => {
+                setOpsOverrideConfirm(e.target.checked)
+                if (errorMessage) setErrorMessage(null)
+              }}
+              className="mt-0.5 accent-amber-600"
+            />
+            <span>Confirm override for driver with unmarked availability</span>
+          </label>
+        )}
       </div>
 
-      {/* Client Scheduled Departure Time (Locked - Decided by Client) */}
+      {canViewPrices && (
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            {baselineFare !== null && isFareChanged && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAmountOverride(null)
+                    setOverrideReason('')
+                    setReasonError(null)
+                    setAmountError(null)
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset to ₹{baselineFare.toLocaleString('en-IN')}
+                </button>
+              </div>
+            )}
+
+            <Input
+              id="dispatch-fare-amount"
+              name="amount"
+              label="Client Fare Amount (₹)"
+              type="number"
+              min="0.01"
+              step="any"
+              value={amount}
+              onChange={(e) => {
+                setAmountOverride(e.target.value)
+                if (amountError) setAmountError(null)
+              }}
+              leftIcon={<span className="text-gray-500 font-bold text-sm">₹</span>}
+              placeholder="Client fare"
+              error={amountError || undefined}
+            />
+          </div>
+
+          {isFareChanged && (
+            <div>
+              <label
+                htmlFor="dispatch-fare-override-reason"
+                className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-1"
+              >
+                Fare Override Reason <span className="text-rose-500">*</span>
+              </label>
+              <Textarea
+                id="dispatch-fare-override-reason"
+                value={overrideReason}
+                onChange={(e) => {
+                  setOverrideReason(e.target.value)
+                  if (reasonError) setReasonError(null)
+                }}
+                placeholder="e.g. Updated after confirming route detour"
+                rows={2}
+                error={reasonError || undefined}
+                required
+              />
+            </div>
+          )}
+
+          {driverId && (
+            <DriverPayoutPreviewCard
+              estimate={estimate?.driverPayoutEstimate}
+              isLoading={isLoadingEstimate}
+            />
+          )}
+        </div>
+      )}
+
       <div className="p-3 bg-gray-50 rounded-xl border border-border">
         <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted block">
           Client Scheduled Departure Time

@@ -17,16 +17,35 @@ export type VehicleCategory =
   | 'SEDAN'
   | (string & {})
 
+export type CandidateDriverAvailabilityStatus =
+  | 'AVAILABLE'
+  | 'PENDING_LEAVE'
+  | 'UNMARKED'
+  | 'BUSY'
+
+export interface CandidateDriverConflictTrip {
+  id: string
+  code: string
+  scheduledAt: string
+}
+
 export interface DriverSuggestion {
   id: string
+  driverCode?: string
   fullName: string
   phone: string
   vehicleModel?: string | null
   vehiclePlate?: string | null
   vehicleNumber?: string | null
-  rating?: number
+  rating?: number | null
   distanceKm?: number
   isActive?: boolean
+  driverType?: string | null
+  availabilityStatus?: CandidateDriverAvailabilityStatus
+  availabilityLabel?: string
+  isSelectable?: boolean
+  requiresOverride?: boolean
+  conflictTrip?: CandidateDriverConflictTrip | null
 }
 
 export interface OrderVehicle {
@@ -68,6 +87,7 @@ export interface Order {
   scheduledAt?: string
   fare?: number | null
   amount?: number | null
+  estimatedAmount?: number | null
   deliveryOtp?: string | null
   rejectionReason?: string | null
   fareAdjustmentReason?: string | null
@@ -199,11 +219,49 @@ export interface UpdateManualOrderInput {
   notes?: string
 }
 
+export interface ClientFareEstimateSummary {
+  chartId: string
+  chartName: string
+  source: 'COMPANY_CUSTOM' | 'GLOBAL_DEFAULT'
+  pricingMode: 'EXCESS_KM' | 'PROGRESSIVE' | 'TOTAL_KM'
+  distanceKm: number
+  baseFare: number
+  ratePerKm: number
+  billableKm: number
+  distanceFare: number
+  estimatedFare: number
+}
+
+export interface DriverPayoutEstimateSummary {
+  driverId: string
+  driverName: string
+  driverType: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED'
+  chartId: string | null
+  chartName: string | null
+  distanceKm: number
+  scheduledAt: string
+  isAfterEightPm: boolean
+  timeBandLabel: 'STANDARD' | 'AFTER_8_PM'
+  baseRate: number | null
+  applicablePercent: number | null
+  estimatedPayout: number | null
+  requiresManualShare: boolean
+}
+
+export interface OrderEstimateResponse {
+  orderId: string
+  hasEstimate: boolean
+  priceMasked: boolean
+  clientEstimate: ClientFareEstimateSummary | null
+  driverPayoutEstimate: DriverPayoutEstimateSummary | null
+}
+
 export interface AcceptOrderInput {
-  amount: number
+  amount?: number
   fare?: number
   note?: string
   driverId?: string | null
+  opsOverrideConfirm?: boolean
 }
 
 export interface AdjustFareInput {
@@ -220,6 +278,7 @@ export interface CreditDecisionInput {
   reason: string
   amount?: number
   driverId?: string | null
+  opsOverrideConfirm?: boolean
 }
 
 export interface CreditDecisionResult {
@@ -236,11 +295,15 @@ export interface CreditDecisionResult {
 export interface DispatchOrderInput {
   driverId: string
   scheduledAt: string
+  amount?: number
+  note?: string
+  opsOverrideConfirm?: boolean
 }
 
 export interface ReassignDriverInput {
   newDriverId: string
   reason: string
+  opsOverrideConfirm?: boolean
 }
 
 export interface AcceptedOrderResult {

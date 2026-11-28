@@ -10,7 +10,11 @@ import {
   IndianRupee,
   CreditCard,
 } from 'lucide-react';
-import { useTripFareEstimate, useCompanyCreditStatus } from '../../hooks/useRateCard';
+import {
+  isValidCoordinatePoint,
+  useTripFareEstimate,
+  useCompanyCreditStatus,
+} from '../../hooks/useRateCard';
 import {
   TRIP_CATEGORY_META,
   sanitizeChecklistItems,
@@ -77,8 +81,14 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
     ? sanitizeChecklistItems(categoryConfig.customChecklistItems).length
     : 0;
 
-  // Fetch server-side road distance, ETA & fare estimate; fall back to Haversine while loading/offline
-  const hasLocations = Boolean(pickupLocation && destinationLocation);
+  // haversine fallback when no server estimate is available
+  const fallbackTransit = React.useMemo(() => {
+    return calculateDistanceAndEta(pickupCoords, destinationCoords);
+  }, [pickupCoords, destinationCoords]);
+
+  const hasLocations = Boolean(pickupLocation.trim() && destinationLocation.trim());
+  const hasCoords =
+    isValidCoordinatePoint(pickupCoords) && isValidCoordinatePoint(destinationCoords);
   const { data: fareEstimate, isLoading: isEstimatingFare } = useTripFareEstimate(
     hasLocations ? pickupCoords : undefined,
     hasLocations ? destinationCoords : undefined
@@ -92,19 +102,9 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
   );
   const wouldExceedOnRoute = Boolean(fareEstimate?.creditCheck?.wouldExceedCredit);
 
-  const fallbackTransit = React.useMemo(() => {
-    return calculateDistanceAndEta(pickupCoords, destinationCoords);
-  }, [pickupCoords, destinationCoords]);
-
-  const distanceKm =
-    typeof fareEstimate?.distanceKm === 'number' && fareEstimate.distanceKm > 0
-      ? fareEstimate.distanceKm
-      : fallbackTransit.distanceKm;
-
-  const hasRoute = Boolean(pickupLocation && destinationLocation && distanceKm > 0);
-
-  const formattedEta =
-    typeof fareEstimate?.etaMinutes === 'number' && fareEstimate.etaMinutes > 0
+  const displayDistanceKm = fareEstimate?.distanceKm ?? fallbackTransit.distanceKm;
+  const displayFormattedEta =
+    typeof fareEstimate?.etaMinutes === 'number'
       ? formatEtaMinutes(fareEstimate.etaMinutes)
       : fallbackTransit.formattedEta;
 
@@ -137,21 +137,31 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
 
           {/* Connector Line with Distance / ETA */}
           <div className="timeline-connector">
-            {pickupLocation && destinationLocation ? (
-              <span
-                className="timeline-distance-pill"
-                title={`Road distance: ~${distanceKm} km • Estimated travel time: ~${formattedEta}`}
-              >
-                <Navigation size={11} className="text-[#6F2794] shrink-0" />
-                <span>~{distanceKm} km</span>
-                <span className="text-slate-300">•</span>
-                <Clock size={11} className="text-slate-500 shrink-0" />
-                <span>Est. {formattedEta}</span>
-              </span>
-            ) : (
+            {!hasLocations ? (
               <span className="timeline-distance-pill text-slate-400">
                 <Clock size={11} className="text-slate-400 shrink-0" />
                 <span>Route calculation pending</span>
+              </span>
+            ) : !hasCoords ? (
+              <span className="timeline-distance-pill text-slate-400">
+                <Navigation size={11} className="text-slate-400 shrink-0" />
+                <span>Select map pins for route &amp; fare estimate</span>
+              </span>
+            ) : isEstimatingFare ? (
+              <span className="timeline-distance-pill text-slate-500">
+                <Loader2 size={11} className="animate-spin text-[#6F2794] shrink-0" />
+                <span>Calculating route...</span>
+              </span>
+            ) : (
+              <span
+                className="timeline-distance-pill"
+                title={`Road distance: ${displayDistanceKm} km • Estimated travel time: ${displayFormattedEta}`}
+              >
+                <Navigation size={11} className="text-[#6F2794] shrink-0" />
+                <span>{fareEstimate ? `${displayDistanceKm} km` : `~${displayDistanceKm} km`}</span>
+                <span className="text-slate-300">•</span>
+                <Clock size={11} className="text-slate-500 shrink-0" />
+                <span>Est. {displayFormattedEta}</span>
               </span>
             )}
           </div>
@@ -284,14 +294,18 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
             </span>
           </div>
 
-          {hasRoute && (
+          {hasLocations && (
             <div className="summary-detail-row items-start">
               <span className="summary-detail-label flex items-center gap-1">
                 <IndianRupee size={12} className="text-[#6F2794]" />
                 <span>Estimated Fare</span>
               </span>
               <div className="text-right">
-                {isEstimatingFare ? (
+                {!hasCoords ? (
+                  <span className="text-xs text-slate-400 italic">
+                    Select map pins for route &amp; fare estimate
+                  </span>
+                ) : isEstimatingFare ? (
                   <span className="text-xs text-slate-400 inline-flex items-center gap-1">
                     <Loader2 size={11} className="animate-spin" />
                     Calculating...

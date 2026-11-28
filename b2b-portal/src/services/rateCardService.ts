@@ -61,12 +61,9 @@ export interface FareEstimateCreditCheck {
   wouldExceedCredit: boolean;
 }
 
-export interface RouteCoordinatesQuery {
-  pickupLat: number;
-  pickupLng: number;
-  dropLat: number;
-  dropLng: number;
-}
+export type FareEstimateParams =
+  | { distanceKm: number }
+  | { pickupLat: number; pickupLng: number; dropLat: number; dropLng: number };
 
 export interface FareEstimateResponse {
   chartId: string;
@@ -116,7 +113,7 @@ export const rateCardService = {
 
   // Returns null on 404/400 so booking submission is never blocked by estimate lookup
   async estimateTripFare(
-    params: number | RouteCoordinatesQuery,
+    params: FareEstimateParams | number,
     signal?: AbortSignal
   ): Promise<FareEstimateResponse | null> {
     try {

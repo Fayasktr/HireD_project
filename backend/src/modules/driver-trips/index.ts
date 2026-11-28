@@ -2,7 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { env } from '@config/env.config.js';
 import { prisma as defaultPrisma } from '@shared/database/prisma.js';
-import { GoogleRoutesProvider } from '@shared/routing/google-routes.provider.js';
+import { getSharedRouteDistanceProvider } from '@shared/routing/cached-route-distance.provider.js';
 import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import { asyncHandler } from '@shared/utils/async.handler.util.js';
@@ -29,10 +29,10 @@ export function createDriverTripsModule(
   const repository = new PrismaDriverTripsRepository(db);
   const storage = deps.storage ?? new S3DriverDocumentStorage();
   const notifier = deps.notificationService ?? defaultNotificationService;
-  const mapsApiKey = env.MAP_API ?? env.GOOGLE_MAPS_API_KEY;
+  const mapsApiKey = (env.MAP_API ?? env.GOOGLE_MAPS_API_KEY)?.trim();
   const routeDistanceProvider =
     deps.routeDistanceProvider ??
-    (mapsApiKey ? new GoogleRoutesProvider({ apiKey: mapsApiKey }) : undefined);
+    (mapsApiKey ? getSharedRouteDistanceProvider() : undefined);
   const service = new DriverTripsService(
     repository,
     storage,

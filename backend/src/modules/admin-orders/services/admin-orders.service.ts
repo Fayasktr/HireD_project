@@ -17,6 +17,7 @@ import {
   AdminOrderResponseDto,
   BackdatedReviewItemDto,
   BackdatedTripRecord,
+  CandidateDriverItemDto,
   CreateAdminOrderDto,
   CreateBackdatedTripDto,
   CreateDirectTripDto,
@@ -30,11 +31,14 @@ import {
   FreezeOrderPayrollResponseDto,
   IAdminOrdersRepository,
   IAdminOrdersService,
+  ListCandidateDriversQueryDto,
   ListTriageOrdersQueryDto,
+  OrderActorContext,
   OrderAnalyticsQueryDto,
   OrderAnalyticsResponseDto,
   OrderAttemptTreeResponseDto,
   OrderDetailsWithSuggestionsDto,
+  OrderEstimateResponseDto,
   OrderRecoveryTreeResponseDto,
   OverrideOtpLockoutDto,
   OverrideOtpLockoutResponseDto,
@@ -53,6 +57,7 @@ import {
 import { OrderAnalyticsService } from './order-analytics.service.js';
 import { OrderAttemptTreeService } from './order-attempt-tree.service.js';
 import { OrderDispatchService } from './order-dispatch.service.js';
+import { OrderFareEstimateService } from './order-fare-estimate.service.js';
 import { OrderIntakeTriageService } from './order-intake-triage.service.js';
 import { OrderOtpService } from './order-otp.service.js';
 import { OrderPayrollService } from './order-payroll.service.js';
@@ -64,6 +69,7 @@ import { TripPreStartEditService } from './trip-prestart-edit.service.js';
 export class AdminOrdersService implements IAdminOrdersService {
   private readonly analytics: OrderAnalyticsService;
   private readonly dispatch: OrderDispatchService;
+  private readonly fareEstimate: OrderFareEstimateService;
   private readonly intakeTriage: OrderIntakeTriageService;
   private readonly attemptTree: OrderAttemptTreeService;
   private readonly recoveryTree: OrderRecoveryTreeService;
@@ -86,6 +92,7 @@ export class AdminOrdersService implements IAdminOrdersService {
 
     this.analytics = new OrderAnalyticsService(repo);
     this.dispatch = new OrderDispatchService(repo, resolvedNotifier, activityLogger);
+    this.fareEstimate = new OrderFareEstimateService(repo);
     this.intakeTriage = new OrderIntakeTriageService(repo, emailService, this.dispatch, resolvedNotifier);
     this.attemptTree = new OrderAttemptTreeService(repo);
     this.recoveryTree = new OrderRecoveryTreeService(repo);
@@ -111,8 +118,24 @@ export class AdminOrdersService implements IAdminOrdersService {
     return this.intakeTriage.getOrderDetailsWithSuggestions(orderId);
   }
 
-  public acceptOrder(orderId: string, dto: AcceptAdminOrderDto): Promise<AcceptedOrderResponseDto> {
-    return this.intakeTriage.acceptOrder(orderId, dto);
+  public getOrderEstimate(
+    orderId: string,
+    actor?: OrderActorContext,
+    driverId?: string,
+  ): Promise<OrderEstimateResponseDto> {
+    return this.fareEstimate.getOrderEstimate(orderId, actor, driverId);
+  }
+
+  public listCandidateDrivers(query: ListCandidateDriversQueryDto): Promise<CandidateDriverItemDto[]> {
+    return this.dispatch.listCandidateDrivers(query);
+  }
+
+  public acceptOrder(
+    orderId: string,
+    dto: AcceptAdminOrderDto,
+    actor?: OrderActorContext,
+  ): Promise<AcceptedOrderResponseDto> {
+    return this.intakeTriage.acceptOrder(orderId, dto, actor);
   }
 
   public rejectOrder(orderId: string, dto: RejectAdminOrderDto): Promise<RejectedOrderResponseDto> {
@@ -127,8 +150,9 @@ export class AdminOrdersService implements IAdminOrdersService {
     orderId: string,
     dto: DispatchAdminOrderDto,
     actorAdminId?: string,
+    actor?: OrderActorContext,
   ): Promise<DispatchOrderResponseDto> {
-    return this.dispatch.dispatchOrder(orderId, dto, actorAdminId);
+    return this.dispatch.dispatchOrder(orderId, dto, actorAdminId, actor);
   }
 
   public createDirectTrip(dto: CreateDirectTripDto): Promise<DirectTripResponseDto> {

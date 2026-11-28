@@ -60,6 +60,7 @@ export interface TriageOrderItemDto {
   distanceKm: number | null;
   etaMinutes: number | null;
   amount: number | null;
+  estimatedAmount?: number | null;
   fareConfirmedAt: string | null;
   deliveryOtp: string | null;
   slaBadge: TriageSlaBadge | null;

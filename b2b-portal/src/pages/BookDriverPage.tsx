@@ -205,7 +205,7 @@ export const BookDriverPage: React.FC = () => {
   // 2. Special Notes & Trip Instructions State
   const [tripNotes, setTripNotes] = useState('');
 
-  // Share cached fare estimate with BookingSummarySidebar for payload inclusion
+  // share cached route estimate with BookingSummarySidebar
   const hasRouteForEstimate = Boolean(
     pickupLocation.trim() && destinationLocation.trim() && pickupCoords && destinationCoords
   );
@@ -471,11 +471,11 @@ export const BookDriverPage: React.FC = () => {
     try {
       const fallbackTransit = calculateDistanceAndEta(pickupCoords, destinationCoords);
       const distanceKm =
-        typeof fareEstimate?.distanceKm === 'number' && fareEstimate.distanceKm > 0
+        typeof fareEstimate?.distanceKm === 'number'
           ? fareEstimate.distanceKm
           : fallbackTransit.distanceKm;
       const etaMinutes =
-        typeof fareEstimate?.etaMinutes === 'number' && fareEstimate.etaMinutes > 0
+        typeof fareEstimate?.etaMinutes === 'number'
           ? fareEstimate.etaMinutes
           : fallbackTransit.etaMinutes;
 
@@ -642,11 +642,11 @@ export const BookDriverPage: React.FC = () => {
     try {
       const fallbackTransit = calculateDistanceAndEta(pickupCoords, destinationCoords);
       const distanceKm =
-        typeof fareEstimate?.distanceKm === 'number' && fareEstimate.distanceKm > 0
+        typeof fareEstimate?.distanceKm === 'number'
           ? fareEstimate.distanceKm
           : fallbackTransit.distanceKm;
       const etaMinutes =
-        typeof fareEstimate?.etaMinutes === 'number' && fareEstimate.etaMinutes > 0
+        typeof fareEstimate?.etaMinutes === 'number'
           ? fareEstimate.etaMinutes
           : fallbackTransit.etaMinutes;
 

@@ -1,5 +1,10 @@
 import { BadRequestError } from '@shared/errors/app.error.js';
+import {
+  IRouteDistanceProvider,
+  resolvePrimaryRouteMetrics,
+} from '@shared/routing/route-distance.provider.js';
 import { estimateTransit } from '@shared/utils/distance.util.js';
+import { logger } from '@shared/utils/logger.util.js';
 import {
   B2BTripCategory,
   CompanyTripRequestEntity,
@@ -209,6 +214,73 @@ export function resolveUpdatedTransitMetrics(
   return estimateTransit(
     { latitude: pLat, longitude: pLng },
     { latitude: dLat, longitude: dLng }
+  );
+}
+
+// resolve authoritative server route metrics and log client distance discrepancies
+export async function resolveAuthoritativeTransit(
+  provider: IRouteDistanceProvider,
+  coords: {
+    pickupLatitude: number;
+    pickupLongitude: number;
+    dropLatitude: number;
+    dropLongitude: number;
+  },
+  context?: { companyId: string; clientDistanceKm?: number | null },
+): Promise<{ distanceKm: number; etaMinutes: number }> {
+  const route = await resolvePrimaryRouteMetrics(
+    provider,
+    { latitude: coords.pickupLatitude, longitude: coords.pickupLongitude },
+    { latitude: coords.dropLatitude, longitude: coords.dropLongitude },
+  );
+
+  if (
+    context?.clientDistanceKm !== undefined &&
+    context.clientDistanceKm !== null &&
+    Math.abs(route.distanceKm - context.clientDistanceKm) > 0.5
+  ) {
+    logger.warn(
+      {
+        companyId: context.companyId,
+        clientDistanceKm: context.clientDistanceKm,
+        serverDistanceKm: route.distanceKm,
+      },
+      'Client trip distance differs from server route distance',
+    );
+  }
+
+  return route;
+}
+
+// resolve updated transit metrics via route provider when coordinates change
+export async function resolveUpdatedAuthoritativeTransit(
+  provider: IRouteDistanceProvider,
+  existing: Pick<CompanyTripRequestEntity, 'pickupLatitude' | 'pickupLongitude' | 'dropLatitude' | 'dropLongitude' | 'distanceKm' | 'etaMinutes'>,
+  dto: UpdateCompanyTripRequestDto,
+): Promise<{ distanceKm: number | null; etaMinutes: number | null }> {
+  const coordsChanged =
+    dto.pickupLatitude !== undefined ||
+    dto.pickupLongitude !== undefined ||
+    dto.dropLatitude !== undefined ||
+    dto.dropLongitude !== undefined;
+
+  if (!coordsChanged) {
+    return { distanceKm: existing.distanceKm, etaMinutes: existing.etaMinutes };
+  }
+
+  const pLat = dto.pickupLatitude ?? existing.pickupLatitude;
+  const pLng = dto.pickupLongitude ?? existing.pickupLongitude;
+  const dLat = dto.dropLatitude ?? existing.dropLatitude;
+  const dLng = dto.dropLongitude ?? existing.dropLongitude;
+
+  if (pLat === null || pLng === null || dLat === null || dLng === null) {
+    return { distanceKm: existing.distanceKm, etaMinutes: existing.etaMinutes };
+  }
+
+  return resolvePrimaryRouteMetrics(
+    provider,
+    { latitude: pLat, longitude: pLng },
+    { latitude: dLat, longitude: dLng },
   );
 }
 

@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
 import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
+import { estimateTransit } from '@shared/utils/distance.util.js';
 import { PriceChartsService } from '@modules/admin-price-charts/services/price-charts.service.js';
 import { DriverType } from '@modules/admin-price-charts/types/price-charts.types.js';
-import { updateCreditLimitSchema } from '@modules/admin-price-charts/validations/price-charts.validation.js';
+import {
+  estimateClientFareQuerySchema,
+  updateCreditLimitSchema,
+} from '@modules/admin-price-charts/validations/price-charts.validation.js';
 
 class MockPriceChartsRepository {
   public defaultChart = {
@@ -401,5 +406,105 @@ describe('PriceChartsService Unit Tests', () => {
     const saved = await service.updateCompanyCreditLimit(companyId, MAX_CREDIT_AMOUNT, admin);
     expect(saved.isPendingApproval).toBe(false);
     expect(repo.creditLimits.get(companyId)?.creditLimit).toBe(MAX_CREDIT_AMOUNT);
+  });
+
+  it('estimates fare and etaMinutes from coordinates using primary route and falls back to Haversine on error', async () => {
+    const companyId = randomUUID();
+    const routeProvider: IRouteDistanceProvider = {
+      getAlternativeRoutes: vi.fn().mockResolvedValue([
+        { distanceKm: 18.4, durationMinutes: 37, description: 'Primary' },
+        { distanceKm: 24.0, durationMinutes: 42, description: 'Highway' },
+      ]),
+    };
+
+    const routedService = new PriceChartsService(
+      repo as any,
+      undefined,
+      undefined,
+      routeProvider
+    );
+
+    const res = await routedService.estimateCompanyTripFare(companyId, {
+      distanceKm: 5,
+      pickupLat: 9.9312,
+      pickupLng: 76.2673,
+      dropLat: 10.1518,
+      dropLng: 76.393,
+    });
+
+    expect(routeProvider.getAlternativeRoutes).toHaveBeenCalledWith(
+      { latitude: 9.9312, longitude: 76.2673 },
+      { latitude: 10.1518, longitude: 76.393 }
+    );
+    expect(res.distanceKm).toBe(18.4);
+    expect(res.etaMinutes).toBe(37);
+    // default mock band: baseFare 100 + 18.4 * 25 = 560
+    expect(res.estimatedFare).toBe(560);
+
+    // Distance-only legacy mode omits etaMinutes
+    const legacyRes = await routedService.estimateCompanyTripFare(companyId, { distanceKm: 10 });
+    expect(legacyRes.distanceKm).toBe(10);
+    expect(legacyRes.etaMinutes).toBeUndefined();
+
+    // Failing provider falls back to Haversine estimateTransit
+    const failingProvider: IRouteDistanceProvider = {
+      getAlternativeRoutes: vi.fn().mockRejectedValue(new Error('timeout')),
+    };
+    const fallbackService = new PriceChartsService(
+      repo as any,
+      undefined,
+      undefined,
+      failingProvider
+    );
+    const expectedHaversine = estimateTransit(
+      { latitude: 9.9312, longitude: 76.2673 },
+      { latitude: 10.1518, longitude: 76.393 }
+    );
+    const fallbackRes = await fallbackService.estimateCompanyTripFare(companyId, {
+      pickupLat: 9.9312,
+      pickupLng: 76.2673,
+      dropLat: 10.1518,
+      dropLng: 76.393,
+    });
+    expect(fallbackRes.distanceKm).toBe(expectedHaversine.distanceKm);
+    expect(fallbackRes.etaMinutes).toBe(expectedHaversine.etaMinutes);
+  });
+
+  it('validates coordinate and distanceKm combinations in estimateClientFareQuerySchema', () => {
+    expect(
+      estimateClientFareQuerySchema.safeParse({
+        pickupLat: '9.9312',
+        pickupLng: '76.2673',
+        dropLat: '10.1518',
+        dropLng: '76.393',
+      }).success
+    ).toBe(true);
+
+    expect(
+      estimateClientFareQuerySchema.safeParse({
+        pickupLat: '9.9312',
+        pickupLng: '76.2673',
+      }).success
+    ).toBe(false);
+
+    expect(
+      estimateClientFareQuerySchema.safeParse({
+        pickupLat: '',
+        pickupLng: '76.2673',
+        dropLat: '10.1518',
+        dropLng: '76.393',
+      }).success
+    ).toBe(false);
+
+    expect(
+      estimateClientFareQuerySchema.safeParse({
+        pickupLat: '95',
+        pickupLng: '76.2673',
+        dropLat: '10.1518',
+        dropLng: '76.393',
+      }).success
+    ).toBe(false);
+
+    expect(estimateClientFareQuerySchema.safeParse({}).success).toBe(false);
   });
 });

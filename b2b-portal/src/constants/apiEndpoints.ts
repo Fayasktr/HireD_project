@@ -54,30 +54,19 @@ export const API_ENDPOINTS = {
     ESTIMATE: (
       params:
         | number
-        | {
-            pickupLat?: number;
-            pickupLng?: number;
-            dropLat?: number;
-            dropLng?: number;
-            distanceKm?: number;
-          }
+        | { distanceKm: number }
+        | { pickupLat: number; pickupLng: number; dropLat: number; dropLng: number }
     ) => {
-      if (typeof params === 'number') {
-        return `${API_BASE_URL}/api/v1/company/rate-card/estimate?distanceKm=${encodeURIComponent(params)}`;
-      }
       const search = new URLSearchParams();
-      if (
-        typeof params.pickupLat === 'number' &&
-        typeof params.pickupLng === 'number' &&
-        typeof params.dropLat === 'number' &&
-        typeof params.dropLng === 'number'
-      ) {
+      if (typeof params === 'number') {
+        search.set('distanceKm', String(params));
+      } else if ('distanceKm' in params) {
+        search.set('distanceKm', String(params.distanceKm));
+      } else {
         search.set('pickupLat', String(params.pickupLat));
         search.set('pickupLng', String(params.pickupLng));
         search.set('dropLat', String(params.dropLat));
         search.set('dropLng', String(params.dropLng));
-      } else if (typeof params.distanceKm === 'number') {
-        search.set('distanceKm', String(params.distanceKm));
       }
       return `${API_BASE_URL}/api/v1/company/rate-card/estimate?${search.toString()}`;
     },

@@ -1,4 +1,9 @@
 import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
+import {
+  HaversineRouteDistanceProvider,
+  IRouteDistanceProvider,
+  resolvePrimaryRouteMetrics,
+} from '@shared/routing/route-distance.provider.js';
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
 import {
   ITripActivityLogger,
@@ -11,6 +16,7 @@ import {
   ClientRateCardResponse,
   CreditStatusResponse,
   DriverType,
+  EstimateClientFareQuery,
   PayoutCalculationResult,
   StaffEvidenceDto,
   UpsertClientPriceChartDto,
@@ -31,7 +37,8 @@ export class PriceChartsService {
   constructor(
     private readonly repository: PrismaPriceChartsRepository,
     private readonly approvalsService?: IApprovalsService,
-    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+    private readonly routeDistanceProvider: IRouteDistanceProvider = new HaversineRouteDistanceProvider()
   ) {}
 
   async getClientPriceChart(companyId?: string): Promise<ClientRateCardResponse> {
@@ -45,15 +52,41 @@ export class PriceChartsService {
   // estimate trip fare from active company or global rate card and check credit
   async estimateCompanyTripFare(
     companyId: string,
-    distanceKm: number
+    queryOrDistance: number | EstimateClientFareQuery
   ): Promise<ClientFareEstimateResponse> {
     const chart = await this.repository.findClientPriceChart(companyId);
     if (!chart || chart.bands.length === 0) {
       throw new NotFoundError('No active price chart found');
     }
 
+    const query: EstimateClientFareQuery =
+      typeof queryOrDistance === 'number' ? { distanceKm: queryOrDistance } : queryOrDistance;
+
+    let distanceKm: number;
+    let etaMinutes: number | undefined;
+
+    if (
+      query.pickupLat !== undefined &&
+      query.pickupLng !== undefined &&
+      query.dropLat !== undefined &&
+      query.dropLng !== undefined
+    ) {
+      const route = await resolvePrimaryRouteMetrics(
+        this.routeDistanceProvider,
+        { latitude: query.pickupLat, longitude: query.pickupLng },
+        { latitude: query.dropLat, longitude: query.dropLng }
+      );
+      distanceKm = route.distanceKm;
+      etaMinutes = route.etaMinutes;
+    } else if (query.distanceKm !== undefined) {
+      distanceKm = query.distanceKm;
+    } else {
+      throw new BadRequestError('Either distanceKm or all route coordinates are required');
+    }
+
     const creditStatus = await this.getCompanyCreditStatus(companyId);
-    return calculateClientFareFromChart(chart, distanceKm, creditStatus);
+    const estimate = calculateClientFareFromChart(chart, distanceKm, creditStatus);
+    return etaMinutes !== undefined ? { ...estimate, etaMinutes } : estimate;
   }
 
   async upsertClientPriceChart(

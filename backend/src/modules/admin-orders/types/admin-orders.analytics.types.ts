@@ -80,6 +80,7 @@ export interface CreateAdminOrderRepoInput {
   distanceKm: number | null;
   etaMinutes: number | null;
   amount: number | null;
+  estimatedAmount?: number | null;
   fareConfirmedAt: Date | null;
   deliveryOtp: string | null;
   isCreditHeld?: boolean;
@@ -174,6 +175,7 @@ export interface AdminOrderResponseDto {
   distanceKm: number | null;
   etaMinutes: number | null;
   amount: number | null;
+  estimatedAmount?: number | null;
   fareConfirmedAt: string | null;
   fareConfirmedBy: string | null;
   fareAdjustmentNote: string | null;
@@ -211,6 +213,7 @@ export interface AdminOrderProps {
   distanceKm: number | null;
   etaMinutes: number | null;
   amount: number | null;
+  estimatedAmount?: number | null;
   fareConfirmedAt: Date | null;
   fareConfirmedBy: string | null;
   fareAdjustmentNote: string | null;
@@ -253,6 +256,7 @@ export class AdminOrderEntity {
   public get distanceKm(): number | null { return this.props.distanceKm; }
   public get etaMinutes(): number | null { return this.props.etaMinutes; }
   public get amount(): number | null { return this.props.amount; }
+  public get estimatedAmount(): number | null { return this.props.estimatedAmount ?? null; }
   public get fareConfirmedAt(): Date | null { return this.props.fareConfirmedAt; }
   public get fareConfirmedBy(): string | null { return this.props.fareConfirmedBy; }
   public get fareAdjustmentNote(): string | null { return this.props.fareAdjustmentNote; }
@@ -279,6 +283,7 @@ export class AdminOrderEntity {
       scheduledAt: p.scheduledAt.toISOString(), vehicleNeeded: p.vehicleNeeded, automatic: p.automatic,
       isElectric: p.isElectric, contactName: p.contactName, contactPhone: p.contactPhone, notes: p.notes,
       distanceKm: p.distanceKm, etaMinutes: p.etaMinutes, amount: p.amount,
+      ...(p.estimatedAmount !== undefined ? { estimatedAmount: p.estimatedAmount } : {}),
       fareConfirmedAt: p.fareConfirmedAt ? p.fareConfirmedAt.toISOString() : null,
       fareConfirmedBy: p.fareConfirmedBy, fareAdjustmentNote: p.fareAdjustmentNote, deliveryOtp: p.deliveryOtp,
       ...(p.isCreditHeld !== undefined ? { isCreditHeld: p.isCreditHeld } : {}),
@@ -326,10 +331,90 @@ export class AdminOrderEntity {
 }
 
 export interface AcceptAdminOrderDto {
-  amount: number;
+  amount?: number | null;
   note?: string | null;
   driverId?: string | null;
   opsOverrideConfirm?: boolean;
+}
+
+export interface OrderActorContext {
+  id?: string;
+  role?: string;
+  canViewPrices?: boolean;
+}
+
+export interface OrderClientFareEstimateDto {
+  chartId: string;
+  chartName: string;
+  source: 'COMPANY_CUSTOM' | 'GLOBAL_DEFAULT';
+  pricingMode: 'EXCESS_KM' | 'PROGRESSIVE' | 'TOTAL_KM';
+  distanceKm: number;
+  baseFare: number;
+  ratePerKm: number;
+  billableKm: number;
+  distanceFare: number;
+  estimatedFare: number;
+}
+
+export interface OrderDriverPayoutEstimateDto {
+  driverId: string;
+  driverName: string;
+  driverType: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
+  chartId: string | null;
+  chartName: string | null;
+  distanceKm: number;
+  scheduledAt: string;
+  isAfterEightPm: boolean;
+  timeBandLabel: 'STANDARD' | 'AFTER_8_PM';
+  baseRate: number | null;
+  applicablePercent: number | null;
+  estimatedPayout: number | null;
+  requiresManualShare: boolean;
+}
+
+export interface OrderEstimateResponseDto {
+  orderId: string;
+  hasEstimate: boolean;
+  priceMasked: boolean;
+  clientEstimate: OrderClientFareEstimateDto | null;
+  driverPayoutEstimate: OrderDriverPayoutEstimateDto | null;
+}
+
+export interface OrderEstimateContextRecord {
+  orderId: string;
+  companyId: string | null;
+  distanceKm: number | null;
+  scheduledAt: Date | null;
+  storedAmount: number | null;
+  storedEstimatedAmount: number | null;
+  clientChart: {
+    id: string;
+    name: string;
+    companyId: string | null;
+    pricingMode: 'EXCESS_KM' | 'PROGRESSIVE' | 'TOTAL_KM';
+    bands: Array<{
+      minDistanceKm: number | string;
+      maxDistanceKm: number | string | null;
+      baseFare: number | string;
+      ratePerKm: number | string;
+    }>;
+  } | null;
+  driver: {
+    id: string;
+    fullName: string;
+    driverType: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
+    salaryPayoutPercent: number | string | null;
+  } | null;
+  driverChart: {
+    id: string;
+    name: string;
+    bands: Array<{
+      minDistanceKm: number | string;
+      maxDistanceKm: number | string | null;
+      standardRate: number | string;
+      afterEightRate: number | string;
+    }>;
+  } | null;
 }
 
 export interface AcceptOrderRepoInput {

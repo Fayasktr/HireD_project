@@ -124,7 +124,7 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
-  it('renders live fare estimate, progressive tiers, odometer note, and Credit Hold warning in BookingSummarySidebar', async () => {
+  it('renders live fare estimate, road distance/ETA, and Credit Hold warning in BookingSummarySidebar', async () => {
     const estimateSpy = vi.spyOn(rateCardService, 'estimateTripFare').mockResolvedValue({
       chartId: 'chart-2',
       chartName: 'Progressive Tariff',
@@ -164,9 +164,9 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
         reportingDate="2026-11-28"
         reportingTime="10:00"
         pickupLocation="Kochi Yard"
-        pickupCoords={{ lat: 9.9312, lng: 76.2673 }}
+        pickupCoords={{ lat: 9.93124, lng: 76.26734 }}
         destinationLocation="Thrissur Hub"
-        destinationCoords={{ lat: 10.5276, lng: 76.2144 }}
+        destinationCoords={{ lat: 10.52764, lng: 76.21444 }}
         onSubmit={vi.fn()}
       />
     );
@@ -183,7 +183,7 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
       },
       expect.any(AbortSignal)
     );
-    expect(screen.getByText('~78.4 km')).toBeInTheDocument();
+    expect(screen.getByText('78.4 km')).toBeInTheDocument();
     expect(screen.getByText('Est. 1 hr 35 mins')).toBeInTheDocument();
     expect(screen.queryByText(/progressive tier/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/final bill uses verified odometer km/i)).not.toBeInTheDocument();
@@ -207,8 +207,14 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
     expect(legacyUrl).toContain('distanceKm=14.8');
   });
 
-  it('keeps booking non-blocking when /estimate returns null (404/400)', async () => {
-    vi.spyOn(rateCardService, 'estimateTripFare').mockResolvedValue(null);
+  it('shows calculating state while loading and falls back to Haversine when /estimate returns null', async () => {
+    let resolveEstimate!: (value: null) => void;
+    vi.spyOn(rateCardService, 'estimateTripFare').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveEstimate = resolve;
+        })
+    );
 
     renderWithProviders(
       <BookingSummarySidebar
@@ -222,10 +228,98 @@ describe('Rate Card, Live Fare Estimator & Revolving Credit', () => {
       />
     );
 
+    expect(screen.getByText('Calculating route...')).toBeInTheDocument();
+
+    resolveEstimate(null);
+
     await waitFor(() => {
       expect(screen.getByText('Fare estimate unavailable')).toBeInTheDocument();
     });
+    expect(screen.getByText(/^~\d+(\.\d+)? km$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Submit Driver Request/i })).not.toBeDisabled();
+  });
+
+  it('waits for map pins before calling /estimate when only text addresses are entered', () => {
+    const estimateSpy = vi.spyOn(rateCardService, 'estimateTripFare').mockResolvedValue(null);
+
+    renderWithProviders(
+      <BookingSummarySidebar
+        reportingDate="2026-11-28"
+        reportingTime="10:00"
+        pickupLocation="Kochi Yard"
+        destinationLocation="Thrissur Hub"
+        onSubmit={vi.fn()}
+      />
+    );
+
+    expect(estimateSpy).not.toHaveBeenCalled();
+    expect(screen.getAllByText(/Select map pins for route & fare estimate/i)).toHaveLength(2);
+  });
+
+  it('calls coordinate /estimate endpoint for identical coordinates and formats query params', async () => {
+    vi.spyOn(tokenStorage, 'getAccessToken').mockReturnValue('test-company-token');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            chartId: 'chart-1',
+            chartName: 'Standard',
+            companyId: null,
+            isDefault: true,
+            source: 'GLOBAL_DEFAULT',
+            pricingMode: 'EXCESS_KM',
+            currency: 'INR',
+            distanceKm: 0,
+            etaMinutes: 0,
+            matchedBand: { id: 'b1', minDistanceKm: 0, maxDistanceKm: 10, baseFare: 300, ratePerKm: 0 },
+            breakdown: {
+              baseFare: 300,
+              ratePerKm: 0,
+              distanceKm: 0,
+              billableKm: 0,
+              distanceFare: 0,
+              estimatedTotal: 300,
+            },
+            estimatedFare: 300,
+            creditCheck: {
+              creditLimit: 50000,
+              usedCredit: 0,
+              reservedCredit: 0,
+              availableCredit: 50000,
+              wouldExceedCredit: false,
+            },
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    );
+
+    renderWithProviders(
+      <BookingSummarySidebar
+        reportingDate="2026-11-28"
+        reportingTime="10:00"
+        pickupLocation="Kochi Yard"
+        pickupCoords={{ lat: 9.9312, lng: 76.2673 }}
+        destinationLocation="Kochi Yard Gate 2"
+        destinationCoords={{ lat: 9.9312, lng: 76.2673 }}
+        onSubmit={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('₹300')).toBeInTheDocument();
+    });
+    expect(screen.getByText('0 km')).toBeInTheDocument();
+    expect(screen.getByText('Est. 0 mins')).toBeInTheDocument();
+
+    const estimateCall = fetchSpy.mock.calls.find(([url]) =>
+      String(url).includes('/api/v1/company/rate-card/estimate')
+    );
+    expect(estimateCall).toBeDefined();
+    expect(String(estimateCall?.[0])).toContain(
+      '/api/v1/company/rate-card/estimate?pickupLat=9.9312&pickupLng=76.2673&dropLat=9.9312&dropLng=76.2673'
+    );
   });
 
   it('displays proactive available credit in BookingSummarySidebar before route coordinates are selected', async () => {

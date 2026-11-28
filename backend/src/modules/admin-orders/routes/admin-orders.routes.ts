@@ -4,9 +4,11 @@ import { IAdminOrdersController } from '../types/admin-orders.types.js';
 import {
   acceptAdminOrderSchema,
   adjustAdminOrderFareSchema,
+  candidateDriversQuerySchema,
   createAdminOrderSchema,
   creditDecisionSchema,
   dispatchAdminOrderSchema,
+  estimateOrderQuerySchema,
   freezeOrderPayrollSchema,
   listTriageOrdersQuerySchema,
   orderAnalyticsQuerySchema,
@@ -41,6 +43,8 @@ export function createAdminOrdersRouter(
   router.get('/:id/attempts', opsAuth, idParams, (req, res, next) => controller.getOrderAttemptTree(req, res, next));
   router.get('/:id/recovery-tree', opsAuth, idParams, (req, res, next) => controller.getRecoveryTree(req, res, next));
   router.get('/triage', opsAuth, validateQuery(listTriageOrdersQuerySchema), (req, res, next) => controller.getTriageOrders(req, res, next));
+  router.get('/candidate-drivers', opsAuth, validateQuery(candidateDriversQuerySchema), (req, res, next) => controller.listCandidateDrivers(req, res, next));
+  router.get('/:id/estimate', opsAuth, idParams, validateQuery(estimateOrderQuerySchema), (req, res, next) => controller.getOrderEstimate(req, res, next));
   router.get('/:id', opsAuth, idParams, (req, res, next) => controller.getOrderDetails(req, res, next));
 
   router.post('/', opsAuth, honeypotTrap, validateBody(createAdminOrderSchema), (req, res, next) => controller.createOrder(req, res, next));

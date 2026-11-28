@@ -76,6 +76,7 @@ export function toOrderDomain(record: OrderDomainRecord): AdminOrderEntity {
     distanceKm: flat.distanceKm,
     etaMinutes: flat.etaMinutes,
     amount: flat.amount,
+    estimatedAmount: flat.estimatedAmount,
     fareConfirmedAt: flat.fareConfirmedAt,
     fareConfirmedBy: flat.fareConfirmedBy,
     fareAdjustmentNote: flat.fareAdjustmentNote,

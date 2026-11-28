@@ -1,4 +1,5 @@
 import { env } from '@config/env.config.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
 import { NotFoundError, BadRequestError, ForbiddenError, ConflictError } from '@shared/errors/app.error.js';
 import { estimateTransit } from '@shared/utils/distance.util.js';
 import { logger } from '@shared/utils/logger.util.js';
@@ -12,12 +13,17 @@ import {
 import {
   AcceptOrderRepoInput,
   AvailabilityWarningDto,
+  CandidateDriverAvailabilityStatus,
+  CandidateDriverItemDto,
   CreateDirectTripDto,
+  CreateTripFromOrderRepoInput,
   DirectTripResponseDto,
   DispatchAdminOrderDto,
   DispatchCandidateDriverDto,
   DispatchOrderResponseDto,
   IAdminOrdersRepository,
+  ListCandidateDriversQueryDto,
+  OrderActorContext,
   OrderStatus,
   ReassignTripDto,
   ReassignedTripResponseDto,
@@ -25,12 +31,130 @@ import {
 
 const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
 
+const AVAILABILITY_SORT_ORDER: Record<CandidateDriverAvailabilityStatus, number> = {
+  AVAILABLE: 0,
+  PENDING_LEAVE: 1,
+  UNMARKED: 2,
+  BUSY: 3,
+};
+
 export class OrderDispatchService {
   constructor(
     private readonly repo: IAdminOrdersRepository,
     private readonly notificationService: INotificationService,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
+
+  // list all active drivers sorted available first, excluding drivers on approved leave
+  public async listCandidateDrivers(
+    query: ListCandidateDriversQueryDto,
+  ): Promise<CandidateDriverItemDto[]> {
+    if (!this.repo.listCandidateDrivers) {
+      return [];
+    }
+
+    const scheduledAt = query.scheduledAt ?? new Date();
+    const scheduledMs = scheduledAt.getTime();
+    const scheduledDateStr = toLocalIsoDate(scheduledAt, env.AVAILABILITY_TIMEZONE);
+    const utcDateStr = scheduledAt.toISOString().slice(0, 10);
+
+    const drivers = await this.repo.listCandidateDrivers({
+      regionId: query.regionId,
+      regionIds: query.regionIds,
+    });
+
+    const candidates: CandidateDriverItemDto[] = [];
+
+    for (const driver of drivers) {
+      if (driver.status !== 'ACTIVE') continue;
+
+      const leaveRecord = (driver.leaveRequests ?? []).find((item) => {
+        const dStr =
+          item.forDate instanceof Date
+            ? item.forDate.toISOString().slice(0, 10)
+            : String(item.forDate).slice(0, 10);
+        return dStr === scheduledDateStr;
+      });
+
+      if (leaveRecord?.responseStatus === 'NO' && leaveRecord.requestStatus === 'APPROVED') {
+        continue;
+      }
+
+      if (!leaveRecord) {
+        const isLegacyUnavailable = (driver.unavailableDates ?? []).some((item) => {
+          const dStr =
+            item.unavailableDate instanceof Date
+              ? item.unavailableDate.toISOString().slice(0, 10)
+              : String(item.unavailableDate).slice(0, 10);
+          return dStr === scheduledDateStr || dStr === utcDateStr;
+        });
+        if (isLegacyUnavailable) continue;
+      }
+
+      const conflictingTrip = driver.activeTrips.find((trip) => {
+        if (query.excludeTripId && trip.id === query.excludeTripId) return false;
+        const tripMs =
+          trip.scheduledAt instanceof Date
+            ? trip.scheduledAt.getTime()
+            : new Date(trip.scheduledAt).getTime();
+        return Math.abs(tripMs - scheduledMs) <= THREE_HOURS_MS;
+      });
+
+      let availabilityStatus: CandidateDriverAvailabilityStatus = 'AVAILABLE';
+      let availabilityLabel = 'Available';
+      let isSelectable = true;
+      let requiresOverride = false;
+      let conflictTrip: CandidateDriverItemDto['conflictTrip'] = null;
+
+      if (conflictingTrip) {
+        availabilityStatus = 'BUSY';
+        availabilityLabel = 'Busy';
+        isSelectable = false;
+        conflictTrip = {
+          id: conflictingTrip.id,
+          code: conflictingTrip.code ?? conflictingTrip.id.slice(0, 8),
+          scheduledAt:
+            conflictingTrip.scheduledAt instanceof Date
+              ? conflictingTrip.scheduledAt.toISOString()
+              : new Date(conflictingTrip.scheduledAt).toISOString(),
+        };
+      } else if (leaveRecord?.responseStatus === 'NO' && leaveRecord.requestStatus === 'PENDING') {
+        availabilityStatus = 'PENDING_LEAVE';
+        availabilityLabel = 'Pending Leave';
+      } else if (leaveRecord?.responseStatus === 'NOT_MARKED') {
+        availabilityStatus = 'UNMARKED';
+        availabilityLabel = 'Unmarked';
+        requiresOverride = true;
+      }
+
+      candidates.push({
+        id: driver.id,
+        driverCode: driver.driverCode,
+        fullName: driver.fullName,
+        phone: driver.phone,
+        vehicleModel: null,
+        vehiclePlate: driver.vehicleNumber,
+        vehicleNumber: driver.vehicleNumber,
+        rating: null,
+        driverType: driver.driverType ?? null,
+        availabilityStatus,
+        availabilityLabel,
+        isSelectable,
+        requiresOverride,
+        conflictTrip,
+      });
+    }
+
+    candidates.sort((a, b) => {
+      const rankDiff =
+        AVAILABILITY_SORT_ORDER[a.availabilityStatus] -
+        AVAILABILITY_SORT_ORDER[b.availabilityStatus];
+      if (rankDiff !== 0) return rankDiff;
+      return a.fullName.localeCompare(b.fullName);
+    });
+
+    return candidates;
+  }
 
   // verify driver is active, available on scheduled date, and conflict-free
   public async validateCandidateDriver(
@@ -112,8 +236,9 @@ export class OrderDispatchService {
     orderId: string,
     dto: DispatchAdminOrderDto,
     actorAdminId?: string,
+    actor?: OrderActorContext,
   ): Promise<DispatchOrderResponseDto> {
-    return this.dispatchOrderInternal(orderId, dto, undefined, actorAdminId);
+    return this.dispatchOrderInternal(orderId, dto, undefined, actorAdminId, actor);
   }
 
   // dispatch accepted order (or accept+dispatch atomically)
@@ -122,6 +247,7 @@ export class OrderDispatchService {
     dto: DispatchAdminOrderDto,
     acceptance?: AcceptOrderRepoInput,
     actorAdminId?: string,
+    actor?: OrderActorContext,
   ): Promise<DispatchOrderResponseDto> {
     const order = await this.repo.findOrderDetailsById(orderId);
     if (!order) {
@@ -136,6 +262,37 @@ export class OrderDispatchService {
     }
     if (order.trip && order.trip.status !== 'CANCELLED') {
       throw new BadRequestError('Order already has an active assigned trip');
+    }
+
+    let fareUpdate: CreateTripFromOrderRepoInput['fareUpdate'];
+    if (!acceptance && dto.amount !== undefined && dto.amount !== null) {
+      const canEditPrice = actor ? hasPriceVisibility(actor) : true;
+      if (!canEditPrice) {
+        throw new ForbiddenError('You do not have permission to edit order fares');
+      }
+      const currentAmount = Number(order.amount ?? 0);
+      if (Math.abs(dto.amount - currentAmount) > 0.009) {
+        if (!dto.note || dto.note.trim().length < 5) {
+          throw new BadRequestError(
+            'An override reason of at least 5 characters is required when modifying the order fare.',
+          );
+        }
+        const confirmedAt = new Date();
+        const entry = `[${confirmedAt.toISOString()}] Fare updated on dispatch from ₹${currentAmount} to ₹${dto.amount}. Reason: ${dto.note.trim()}`;
+        let combined = order.fareAdjustmentNote?.trim()
+          ? `${order.fareAdjustmentNote}\n${entry}`
+          : entry;
+        if (combined.length > 1000) {
+          combined = combined.slice(-1000);
+        }
+        fareUpdate = {
+          amount: dto.amount,
+          fareConfirmedAt: confirmedAt,
+          fareAdjustmentNote: combined,
+          creditDelta: Number((dto.amount - currentAmount).toFixed(2)),
+          companyId: order.companyId || null,
+        };
+      }
     }
 
     const effectiveScheduledAt = dto.scheduledAt
@@ -165,6 +322,7 @@ export class OrderDispatchService {
           fareAdjustmentNote: acceptance.fareAdjustmentNote,
         },
       }),
+      ...(fareUpdate && { fareUpdate }),
     });
 
     void this.notificationService.sendToDriver({

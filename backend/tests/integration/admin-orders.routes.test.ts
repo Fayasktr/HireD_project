@@ -1019,7 +1019,7 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
     expect(data.fareAdjustmentNote).toBe('Special corporate agreed rate');
   });
 
-  it('POST /api/v1/staff/orders/:id/accept - returns 400 validation error when amount is missing', async () => {
+  it('POST /api/v1/staff/orders/:id/accept - returns 400 when amount is missing and no active price chart matches', async () => {
     const res = await request(app)
       .post(`/api/v1/staff/orders/${receivedOrderId}/accept`)
       .send({
@@ -1028,8 +1028,69 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
       .expect(400);
 
     expect(res.body.success).toBe(false);
-    expect(res.body.error.code).toBe('VALIDATION_ERROR');
-    expect(res.body.error.details).toBeDefined();
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('No active client price chart matched');
+  });
+
+  it('GET /api/v1/staff/orders/:id/estimate - returns client estimate and driver payout preview with 8 PM IST rule', async () => {
+    repo.seedClientPriceChart({
+      id: 'chart-global',
+      name: 'Global Standard',
+      companyId: null,
+      pricingMode: 'EXCESS_KM',
+      bands: [
+        { minDistanceKm: 0, maxDistanceKm: 10, baseFare: 250, ratePerKm: 25 },
+        { minDistanceKm: 10, maxDistanceKm: null, baseFare: 250, ratePerKm: 20 },
+      ],
+    });
+    const driverId = 'f1111111-1111-4111-8111-111111111111';
+    repo.seedDriver({
+      id: driverId,
+      driverCode: 'DRV-900',
+      fullName: 'Ramu',
+      phone: '+919999900001',
+      status: 'ACTIVE',
+      driverType: 'COMMISSION',
+    });
+    repo.seedDriverPayoutChart({
+      id: 'dchart-1',
+      name: 'Driver Per-Km',
+      bands: [
+        { minDistanceKm: 0, maxDistanceKm: 10, standardRate: 200, afterEightRate: 300 },
+        { minDistanceKm: 10, maxDistanceKm: null, standardRate: 350, afterEightRate: 450 },
+      ],
+    });
+
+    const res = await request(app)
+      .get(`/api/v1/staff/orders/${receivedOrderId}/estimate`)
+      .query({ driverId })
+      .expect(200);
+
+    expect(res.body.status).toBe('success');
+    expect(res.body.data.hasEstimate).toBe(true);
+    expect(res.body.data.clientEstimate.estimatedFare).toBe(350);
+    expect(res.body.data.driverPayoutEstimate.driverName).toBe('Ramu');
+    expect(res.body.data.driverPayoutEstimate.timeBandLabel).toBe('STANDARD');
+    expect(res.body.data.driverPayoutEstimate.estimatedPayout).toBe(350);
+  });
+
+  it('POST /api/v1/staff/orders/:id/accept - auto-applies active client chart when amount is omitted', async () => {
+    repo.seedClientPriceChart({
+      id: 'chart-global',
+      name: 'Global Standard',
+      companyId: null,
+      pricingMode: 'EXCESS_KM',
+      bands: [{ minDistanceKm: 0, maxDistanceKm: null, baseFare: 250, ratePerKm: 20 }],
+    });
+
+    const res = await request(app)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/accept`)
+      .send({})
+      .expect(200);
+
+    expect(res.body.status).toBe('success');
+    expect(res.body.data.status).toBe('ACCEPTED');
+    expect(res.body.data.amount).toBe(550);
   });
 
   it('POST /api/v1/staff/orders/:id/accept - returns 400 validation error when amount is below 100', async () => {
@@ -2141,6 +2202,25 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('NOT_FOUND');
     expect(res.body.error.message).toContain('Order not found');
+  });
+
+  it('GET /api/v1/staff/orders/candidate-drivers - returns sorted drivers without leave drivers and rejects unknown params', async () => {
+    const res = await request(app)
+      .get('/api/v1/staff/orders/candidate-drivers?scheduledAt=2026-10-25T10:00:00.000Z')
+      .expect(200);
+
+    expect(res.body.status).toBe('success');
+    expect(Array.isArray(res.body.data.drivers)).toBe(true);
+    const drivers = res.body.data.drivers as Array<{ id: string; availabilityStatus: string }>;
+    expect(drivers.some((d) => d.id === unavailableDriverId)).toBe(false);
+    expect(drivers[0].id).toBe(activeDriverId);
+    expect(drivers[0].availabilityStatus).toBe('AVAILABLE');
+    const busy = drivers.find((d) => d.id === conflictingDriverId);
+    expect(busy?.availabilityStatus).toBe('BUSY');
+
+    await request(app)
+      .get('/api/v1/staff/orders/candidate-drivers?unknownParam=1')
+      .expect(400);
   });
 });
 

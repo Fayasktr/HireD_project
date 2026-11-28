@@ -44,11 +44,11 @@ export const QUERY_KEYS = {
   rateCard: {
     chart: (token?: string | null) => ['companyRateCard', 'chart', token] as const,
     estimate: (
-      routeKey:
+      params:
         | number
         | { pickupLat: number; pickupLng: number; dropLat: number; dropLng: number },
       token?: string | null
-    ) => ['companyRateCard', 'estimate', routeKey, token] as const,
+    ) => ['companyRateCard', 'estimate', params, token] as const,
     creditStatusRoot: ['companyRateCard', 'creditStatus'] as const,
     creditStatus: (token?: string | null) => ['companyRateCard', 'creditStatus', token] as const,
   },

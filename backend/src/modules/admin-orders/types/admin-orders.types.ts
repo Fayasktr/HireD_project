@@ -18,6 +18,9 @@ import {
   OrderAnalyticsQueryDto,
   OrderAnalyticsRange,
   OrderAnalyticsResponseDto,
+  OrderActorContext,
+  OrderEstimateContextRecord,
+  OrderEstimateResponseDto,
   OrderStatus,
   RejectAdminOrderDto,
   RejectedOrderResponseDto,
@@ -37,6 +40,7 @@ import {
   AdminTripEntity,
   BackdatedReviewItemDto,
   BackdatedTripRecord,
+  CandidateDriverItemDto,
   CreateBackdatedTripDto,
   CreateDirectTripDto,
   CreateTripFromOrderRepoInput,
@@ -46,6 +50,7 @@ import {
   DispatchedOrderResult,
   DispatchOrderResponseDto,
   EditPreStartTripDto,
+  ListCandidateDriversQueryDto,
   PendingBackdatedReviewsResponseDto,
   PreStartTripRecord,
   ReassignedTripDriverDto,
@@ -106,6 +111,7 @@ export interface IAdminOrdersRepository {
     pickupLongitude?: number | null;
   }): Promise<SuggestedDriverDto[]>;
   findDriverForDispatch(driverId: string): Promise<DispatchCandidateDriverDto | null>;
+  listCandidateDrivers?(filter?: { regionId?: string; regionIds?: string[] }): Promise<DispatchCandidateDriverDto[]>;
   atomicDispatchOrder(orderId: string, input: CreateTripFromOrderRepoInput): Promise<DispatchedOrderResult>;
   findTripById(tripId: string): Promise<AdminTripEntity | null>;
   reassignTripDriver(
@@ -140,6 +146,8 @@ export interface IAdminOrdersRepository {
     estimatedCharge: number;
     availableCredit: number;
   }>;
+  estimateOrderClientCharge?(companyId: string | null, distanceKm: number | null): Promise<number>;
+  getOrderFareEstimateContext?(orderId: string, driverId?: string): Promise<OrderEstimateContextRecord | null>;
   reserveCompanyCredit?(companyId: string, amount: number): Promise<void>;
   notifyCreditHold?(companyId: string, orderCode: string, estimatedCharge: number, availableCredit: number): Promise<void>;
   decideCreditHoldOrder?(orderId: string, input: {
@@ -164,10 +172,12 @@ export interface IAdminOrdersService {
   createOrder(dto: CreateAdminOrderDto): Promise<AdminOrderResponseDto>;
   getTriageOrders(query: ListTriageOrdersQueryDto, now?: Date): Promise<TriageOrdersResponseDto>;
   getOrderDetailsWithSuggestions(orderId: string): Promise<OrderDetailsWithSuggestionsDto>;
-  acceptOrder(orderId: string, dto: AcceptAdminOrderDto): Promise<AcceptedOrderResponseDto>;
+  getOrderEstimate(orderId: string, actor?: OrderActorContext, driverId?: string): Promise<OrderEstimateResponseDto>;
+  listCandidateDrivers(query: ListCandidateDriversQueryDto): Promise<CandidateDriverItemDto[]>;
+  acceptOrder(orderId: string, dto: AcceptAdminOrderDto, actor?: OrderActorContext): Promise<AcceptedOrderResponseDto>;
   rejectOrder(orderId: string, dto: RejectAdminOrderDto): Promise<RejectedOrderResponseDto>;
   adjustFare(orderId: string, dto: AdjustAdminOrderFareDto): Promise<AdjustedFareResponseDto>;
-  dispatchOrder(orderId: string, dto: DispatchAdminOrderDto, actorAdminId?: string): Promise<DispatchOrderResponseDto>;
+  dispatchOrder(orderId: string, dto: DispatchAdminOrderDto, actorAdminId?: string, actor?: OrderActorContext): Promise<DispatchOrderResponseDto>;
   reassignTrip(tripId: string, dto: ReassignTripDto, actorAdminId?: string): Promise<ReassignedTripResponseDto>;
   getOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeResponseDto>;
   getOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeResponseDto>;
@@ -189,6 +199,8 @@ export interface IAdminOrdersController {
   createOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   getTriageOrders(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrderDetails(req: Request, res: Response, next: NextFunction): Promise<void>;
+  getOrderEstimate(req: Request, res: Response, next: NextFunction): Promise<void>;
+  listCandidateDrivers(req: Request, res: Response, next: NextFunction): Promise<void>;
   acceptOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   rejectOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   adjustFare(req: Request, res: Response, next: NextFunction): Promise<void>;

@@ -17,6 +17,7 @@ class OnboardingPrefixedField extends StatelessWidget {
     this.inputFormatters,
     this.onChanged,
     this.readOnly = false,
+    this.enabled = true,
     this.enableInteractiveSelection = true,
     this.obscureText = false,
     this.onTap,
@@ -32,6 +33,7 @@ class OnboardingPrefixedField extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onChanged;
   final bool readOnly;
+  final bool enabled;
 
   /// When false, blocks copy/paste/select for sensitive fields.
   final bool enableInteractiveSelection;
@@ -51,6 +53,7 @@ class OnboardingPrefixedField extends StatelessWidget {
       inputFormatters: inputFormatters,
       onChanged: onChanged,
       readOnly: readOnly,
+      enabled: enabled,
       obscureText: obscureText,
       enableInteractiveSelection: enableInteractiveSelection,
       onTap: onTap,

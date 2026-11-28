@@ -15,6 +15,11 @@ class GoToProfilePicture extends StartupDestination {
   const GoToProfilePicture();
 }
 
+/// Residential address step — after profile photo, before vehicle.
+class GoToAddressDetails extends StartupDestination {
+  const GoToAddressDetails();
+}
+
 class GoToVehicleDetails extends StartupDestination {
   const GoToVehicleDetails();
 }

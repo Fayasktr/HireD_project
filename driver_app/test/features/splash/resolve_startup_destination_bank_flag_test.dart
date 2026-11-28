@@ -85,6 +85,12 @@ class _FakeLocal implements OnboardingLocalDataSource {
   Future<bool> isProfilePictureUploaded() async => profilePictureUploaded;
 
   @override
+  Future<bool> isAddressSubmitted() async => true;
+
+  @override
+  Future<void> setAddressSubmitted({required bool value}) async {}
+
+  @override
   Future<void> setProfilePictureUploaded({required bool value}) async =>
       profilePictureUploaded = value;
 

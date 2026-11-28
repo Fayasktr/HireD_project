@@ -3,6 +3,7 @@ import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/data/datasources/office_zones_datasource.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
 import 'package:driver_app/features/onboardings/domain/entities/fuel_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/gear_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
@@ -40,12 +41,26 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
   Future<bool> isProfilePictureUploaded() async => true;
 
   @override
+  Future<bool> isAddressSubmitted() async => true;
+
+  @override
+  Future<void> setAddressSubmitted({required bool value}) async {}
+
+  @override
   Future<void> setProfilePictureUploaded({required bool value}) async {}
 
   @override
   Future<String?> readDriverName() async => null;
 
+    @override
+  Future<Either<Failure, Unit>> saveResidentialAddress(
+    DriverResidentialAddress address,
+  ) async => const Right(unit);
+
   @override
+  Future<Either<Failure, DriverResidentialAddress>> getResidentialAddress() async =>
+      Left(const ServerFailure('not implemented'));
+@override
   Future<Either<Failure, Unit>> saveVehicleDetails(
     DriverVehicleCapabilities capabilities,
   ) async {

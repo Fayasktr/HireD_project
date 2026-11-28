@@ -13,10 +13,10 @@ enum DocumentType {
   /// Sides that must each have an image before the document is complete.
   final List<DocumentSide> sides;
 
-  /// 1-based position in the full onboarding flow (after OTP / vehicle /
-  /// location, steps 1–3). Driving licence is step 4; consent is step 8;
-  /// bank details is step 9 (last).
-  int get step => index + 4;
+  /// 1-based position in the full onboarding flow (after OTP / profile /
+  /// address / vehicle, steps 1–4). Driving licence is step 5; consent is
+  /// step 9; bank details is step 10 (last).
+  int get step => index + 5;
 
   /// Document that follows this one, or `null` for the last document.
   DocumentType? get next =>

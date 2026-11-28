@@ -42,6 +42,9 @@ class ApiConstants {
   /// `PUT /driver-onboarding/profile/location`
   static const String onboardingLocation = '$driverOnboarding/profile/location';
 
+  /// Residential KYC address during onboarding (`GET` / `PUT`).
+  static const String onboardingAddress = '$driverOnboarding/profile/address';
+
   /// `GET /regions` — public active operating regions (no auth).
   static const String regions = '/regions';
 
@@ -101,6 +104,9 @@ class ApiConstants {
 
   /// `GET /driver/me/bank` — payout account + passbook for the profile screen.
   static const String driverBank = '$driverMe/bank';
+
+  /// Residential address for ACTIVE drivers (`GET` / `PUT`).
+  static const String driverAddress = '$driverMe/address';
 
   /// `GET /driver/me/documents`
   static const String driverDocuments = '$driverMe/documents';

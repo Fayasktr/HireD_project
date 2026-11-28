@@ -3,7 +3,7 @@ import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_steps.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/profile_picture_controller.dart';
-import 'package:driver_app/features/onboardings/presentation/pages/vehicle_details_screen.dart';
+import 'package:driver_app/features/onboardings/presentation/pages/address_details_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/image_source_sheet.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_app_bar.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_progress.dart';
@@ -12,7 +12,7 @@ import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Mandatory selfie step — shown right after OTP, before vehicle details.
+/// Mandatory selfie step — shown right after OTP, before address details.
 class ProfilePictureScreen extends StatefulWidget {
   const ProfilePictureScreen({
     super.key,
@@ -95,10 +95,7 @@ class _ProfilePictureScreenState extends State<ProfilePictureScreen> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => const VehicleDetailsScreen(
-          currentStep: OnboardingSteps.vehicleAndLocation,
-          skipProfilePictureGate: true,
-        ),
+        builder: (_) => const AddressDetailsScreen(),
       ),
     );
   }

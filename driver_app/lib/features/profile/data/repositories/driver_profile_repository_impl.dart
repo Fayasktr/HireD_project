@@ -4,6 +4,7 @@ import 'package:driver_app/core/storage/token_manager.dart';
 import 'package:driver_app/features/onboardings/data/datasources/document_image_compressor.dart';
 import 'package:driver_app/features/onboardings/data/utils/document_content_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
@@ -37,6 +38,53 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
       return Left(UnauthorizedFailure(e.message));
     } on NotFoundException catch (e) {
       return Left(NotFoundFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, DriverResidentialAddress>> getAddress() async {
+    try {
+      final accessToken = await _requireAccessToken();
+      final model = await remote.getAddress(accessToken: accessToken);
+      return Right(model.entity);
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, DriverResidentialAddress>> updateAddress(
+    DriverResidentialAddress address,
+  ) async {
+    try {
+      final accessToken = await _requireAccessToken();
+      final model = await remote.updateAddress(
+        accessToken: accessToken,
+        address: address,
+      );
+      return Right(model.entity);
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
     } on NetworkException catch (e) {

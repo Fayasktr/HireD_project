@@ -58,7 +58,7 @@ export const DriverCallModal: React.FC<DriverCallModalProps> = ({
         <div className="flex items-center gap-2">
           <a
             href={`tel:${driverData.phone}`}
-            className="flex-1 py-2.5 px-3 bg-[#6F2794] hover:bg-[#5B1F7A] text-white font-semibold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5"
+            className="flex-1 py-2.5 px-3 bg-[#6F2794] hover:bg-[#5B1F7A] text-white no-underline font-semibold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5"
           >
             <Phone size={14} />
             <span>Call Now</span>

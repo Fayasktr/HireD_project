@@ -110,6 +110,7 @@ export interface TripRequestData {
   tripAmount?: number | string | null;
   tripAmout?: number | string | null;
   estimatedAmount?: number | string | null;
+  driverName?: string | null;
   driver?: {
     fullName?: string;
     phone?: string;

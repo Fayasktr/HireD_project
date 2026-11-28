@@ -26,12 +26,6 @@ const LiveTrackingModal = React.lazy(() =>
   import('../components/dashboard/LiveTrackingModal').then((m) => ({ default: m.LiveTrackingModal }))
 );
 import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
-import type { TransportationRequestItem } from '../components/my-requests/myRequestsTypes';
-import {
-  mapTransportRequestToItem,
-  mapActiveJourneyToItem,
-  mapScheduledDepartureToItem,
-} from '../utils/dashboardTripMappers';
 import { toast } from '../store/useToastStore';
 import { FleetManagementSection } from '../components/dashboard/FleetManagementSection';
 import type { CompanyVehicle } from '../types/vehicle';
@@ -80,7 +74,6 @@ export const CompanyDashboardPage: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [activeTrackingTripId, setActiveTrackingTripId] = useState<string | null>(null);
   const [callDriverData, setCallDriverData] = useState<{ name: string; phone: string } | null>(null);
-  const [activeDrawerRequest, setActiveDrawerRequest] = useState<TransportationRequestItem | null>(null);
   const [activeDrawerRequestId, setActiveDrawerRequestId] = useState<string | null>(null);
   const [helpNoticeModal, setHelpNoticeModal] = useState<boolean>(false);
 
@@ -209,7 +202,6 @@ export const CompanyDashboardPage: React.FC = () => {
                   onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
                   onViewDetails={(dep) => {
                     setActiveDrawerRequestId(dep.id || dep.orderCode);
-                    setActiveDrawerRequest(mapScheduledDepartureToItem(dep));
                   }}
                 />
 
@@ -222,8 +214,7 @@ export const CompanyDashboardPage: React.FC = () => {
                   onOpenLiveTracking={(tripId) => setActiveTrackingTripId(tripId)}
                   onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
                   onViewDetails={(journey) => {
-                    setActiveDrawerRequestId(journey.id);
-                    setActiveDrawerRequest(mapActiveJourneyToItem(journey));
+                    setActiveDrawerRequestId(journey.orderId || journey.id);
                   }}
                 />
 
@@ -237,7 +228,6 @@ export const CompanyDashboardPage: React.FC = () => {
                   onCallDriver={(name, phone) => setCallDriverData({ name, phone })}
                   onViewDetails={(req) => {
                     setActiveDrawerRequestId(req.id || req.code.replace(/^#/, ''));
-                    setActiveDrawerRequest(mapTransportRequestToItem(req));
                   }}
                   onViewAllRequests={() => {
                     navigate(ROUTES.MY_REQUESTS);
@@ -272,19 +262,15 @@ export const CompanyDashboardPage: React.FC = () => {
       {/* Shared Trip Details Drawer with Lifecycle Timeline (Reusing My Requests Drawer) */}
       <RequestDetailsDrawer
         requestId={activeDrawerRequestId}
-        request={activeDrawerRequest}
         onClose={() => {
           setActiveDrawerRequestId(null);
-          setActiveDrawerRequest(null);
         }}
         onEditRequest={() => {
           setActiveDrawerRequestId(null);
-          setActiveDrawerRequest(null);
           navigate(ROUTES.MY_REQUESTS);
         }}
         onCancelRequest={() => {
           setActiveDrawerRequestId(null);
-          setActiveDrawerRequest(null);
           navigate(ROUTES.MY_REQUESTS);
         }}
         onCallOps={() => toast.info('Connecting to HireD Operations Desk: +91 80 4000 8899', 'Operations Desk')}

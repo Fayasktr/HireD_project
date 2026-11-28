@@ -1030,12 +1030,13 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
         ? `ETA: ${formattedEta}`
         : undefined;
 
-  // Check driver assignment from item.driver or item.assignment.driver
+  // Check driver assignment from item.driver, item.assignment.driver, or item.driverName
   const driverData = item.driver || item.assignment?.driver;
+  const resolvedDriverName = driverData?.fullName || (driverData as any)?.name || item.driverName || undefined;
   const assignedDriver: DriverInfo | undefined =
-    driverData && (driverData.fullName || (driverData as any).name || driverData.phone)
+    driverData && (resolvedDriverName || driverData.phone)
       ? {
-        name: driverData.fullName || (driverData as any).name || 'Assigned Driver',
+        name: resolvedDriverName || 'Assigned Driver',
         phone: driverData.phone || '',
         vehicleText: (item.vehicleNumber || driverData.vehicleNumber)
           ? `${item.vehicleNumber || driverData.vehicleNumber} • ${driverData.vehicleType || vehicleName}`
@@ -1043,7 +1044,14 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
         avatarUrl: driverData.avatarUrl,
         languages: 'English / Hindi',
       }
-      : undefined;
+      : resolvedDriverName
+        ? {
+          name: resolvedDriverName,
+          phone: '',
+          vehicleText: item.vehicleNumber ? `${item.vehicleNumber} • ${vehicleName}` : vehicleName,
+          languages: 'English / Hindi',
+        }
+        : undefined;
 
   // Resolve financial amounts and incidental expenses (supports tripAmount, backend tripAmout, and estimatedAmount)
   const parseOptionalAmount = (raw: unknown): number | undefined => {
@@ -1141,7 +1149,7 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
       createdAt: item.createdAt,
       scheduledAt: item.scheduledAt,
       notes: cleanNotes || null,
-      driverName: driverData?.fullName || item.assignment?.driver?.fullName || undefined,
+      driverName: resolvedDriverName,
       vehicleText: item.assignment?.driver?.vehicleNumber || item.vehicleNumber || item.vehicleMakeAndModel || undefined,
       assignmentStatus: item.assignment?.status,
     }),

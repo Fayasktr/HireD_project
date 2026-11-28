@@ -43,6 +43,7 @@ export type BackendTripStatus =
 
 export interface ActiveJourneyItem {
   id: string;
+  orderId?: string;
   tripCode: string;
   statusText: string;
   vehicleModel: string;

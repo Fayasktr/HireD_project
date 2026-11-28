@@ -25,14 +25,8 @@ export function extractShortPlaceName(address: string | null | undefined): strin
   if (!address) return undefined;
   const parts = address
     .split(',')
-    .map((p) => p.replace(/\b\d{6}\b/g, '').trim())
-    .filter(
-      (p) =>
-        p.length > 0 &&
-        !PLUS_CODE_REGEX.test(p) &&
-        !PINCODE_ONLY_REGEX.test(p) &&
-        p.toLowerCase() !== 'india',
-    );
+    .map((p) => p.replace(/\b\d{5,6}\b/g, '').trim())
+    .filter((p) => p.length > 0 && !PLUS_CODE_REGEX.test(p) && !PINCODE_ONLY_REGEX.test(p));
   return parts[0] || undefined;
 }
 

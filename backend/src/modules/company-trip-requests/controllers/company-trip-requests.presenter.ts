@@ -34,6 +34,8 @@ export function presentTripRequestListItem(item: CompanyTripRequestEntity) {
     tripAmount: item.tripAmount,
     tripAmout: item.tripAmount,
     estimatedAmount: item.estimatedAmount,
+    expenses: item.expenses,
+    driverName: item.assignment?.driver.fullName ?? null,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
   };
@@ -61,6 +63,7 @@ export function presentTripRequestDetailItem(item: CompanyTripRequestEntity) {
     tripAmount: item.tripAmount,
     tripAmout: item.tripAmount,
     estimatedAmount: item.estimatedAmount,
+    expenses: item.expenses,
     pickupAddress: item.pickupAddress,
     pickupLatitude: item.pickupLatitude,
     pickupLongitude: item.pickupLongitude,

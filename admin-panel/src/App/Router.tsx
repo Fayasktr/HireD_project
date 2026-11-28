@@ -50,6 +50,9 @@ const OrdersPage = lazy(() =>
 const TripsPage = lazy(() =>
   import('@/Features/Trips/Pages/TripsPage').then((m) => ({ default: m.TripsPage }))
 )
+const TripDetailPage = lazy(() =>
+  import('@/Features/Trips/Pages/TripDetailPage').then((m) => ({ default: m.TripDetailPage }))
+)
 const TripLogsPage = lazy(() =>
   import('@/Features/TripLogs/Pages/TripLogsPage').then((m) => ({ default: m.TripLogsPage }))
 )
@@ -168,6 +171,14 @@ export const routes: RouteObject[] = [
                 element: (
                   <Suspense fallback={<PageLoader />}>
                     <TripsPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: `${TRIPS}/:id`,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <TripDetailPage />
                   </Suspense>
                 ),
               },

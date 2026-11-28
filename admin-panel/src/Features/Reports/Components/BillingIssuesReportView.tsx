@@ -44,7 +44,6 @@ export function BillingIssuesReportView({
     { id: 'ALL', label: 'All Issues' },
     { id: 'FARE_OVERRIDE', label: 'Fare Overrides' },
     { id: 'EXPENSE_OVER_THRESHOLD', label: 'Expenses > Threshold' },
-    { id: 'SPLIT_MISMATCH', label: 'Split Mismatches' },
     { id: 'ADMIN_CLOSED_PAYOUT', label: 'Admin Closed Payouts' },
   ]
 
@@ -54,8 +53,6 @@ export function BillingIssuesReportView({
         return 'bg-amber-500/10 text-amber-700 border-amber-500/20'
       case 'EXPENSE_OVER_THRESHOLD':
         return 'bg-rose-500/10 text-rose-700 border-rose-500/20'
-      case 'SPLIT_MISMATCH':
-        return 'bg-purple-500/10 text-purple-700 border-purple-500/20'
       default:
         return 'bg-slate-500/10 text-slate-700 border-slate-500/20'
     }
@@ -64,7 +61,7 @@ export function BillingIssuesReportView({
   return (
     <div className="space-y-6">
       {/* Financial Discrepancy KPI Summary Cards */}
-      <div className="grid grid-cols-2 min-[527px]:grid-cols-5 gap-2 sm:gap-2.5">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-4 gap-2 sm:gap-2.5">
         <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
           <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Total Discrepancies</span>
           <span className="text-lg sm:text-xl font-bold text-rose-600 tracking-tight">
@@ -96,14 +93,6 @@ export function BillingIssuesReportView({
             {summary.expensesOverThresholdCount}
           </span>
           <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Single toll/parking breach</p>
-        </div>
-
-        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
-          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Split Mismatches</span>
-          <span className="text-lg sm:text-xl font-bold text-purple-600 tracking-tight">
-            {summary.splitMismatchesCount}
-          </span>
-          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Contract vs recorded ratio</p>
         </div>
       </div>
 

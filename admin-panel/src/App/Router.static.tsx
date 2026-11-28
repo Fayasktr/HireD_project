@@ -30,6 +30,7 @@ import { AppShell } from '@/Components/Layout/AppShell'
 import { DashboardPage } from '@/Components/Layout/DashboardPage'
 import { OrdersPage } from '@/Components/Layout/OrdersPage'
 import { TripsPage } from '@/Features/Trips/Pages/TripsPage'
+import { TripDetailPage } from '@/Features/Trips/Pages/TripDetailPage'
 import { LiveMonitorPage } from '@/Features/Telemetry/Pages/LiveMonitorPage'
 import { AdminManagementPage } from '@/Features/AdminManagement/Pages/AdminManagementPage'
 import { SuperAdminProfilePage } from '@/Features/Profile/Pages/SuperAdminProfilePage'
@@ -93,6 +94,10 @@ export const routes: RouteObject[] = [
               {
                 path: TRIPS,
                 element: <TripsPage />,
+              },
+              {
+                path: `${TRIPS}/:id`,
+                element: <TripDetailPage />,
               },
             ],
           },

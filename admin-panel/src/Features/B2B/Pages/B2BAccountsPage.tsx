@@ -65,7 +65,6 @@ export function B2BAccountsPage() {
     activeCompanies: companiesList.filter((c) => c.status === 'ACTIVE').length,
     pendingCompanies: companiesList.filter((c) => c.status === 'PENDING').length,
     suspendedCompanies: companiesList.filter((c) => c.status === 'SUSPENDED').length,
-    avgDriverSplit: 30,
   }
 
   const startRecord = total === 0 ? 0 : (page - 1) * limit + 1

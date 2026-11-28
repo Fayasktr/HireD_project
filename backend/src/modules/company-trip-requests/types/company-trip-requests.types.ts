@@ -13,6 +13,18 @@ export interface SecondaryVehicleSummary {
   registrationNumber: string;
 }
 
+export interface TripExpenseSummary {
+  id: string;
+  type: string;
+  amount: number;
+  description: string | null;
+  status: string;
+  approvedAmount: number | null;
+  rejectionReason: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
 // trip type enum
 export enum TripType {
   POINT_TO_POINT = 'POINT_TO_POINT',
@@ -98,6 +110,7 @@ export interface CompanyTripRequestProps {
   customChecklistConfig?: CustomChecklistItem[] | null;
   tripAmount?: number | null;
   estimatedAmount?: number | null;
+  expenses?: TripExpenseSummary[];
   createdAt: Date;
   updatedAt: Date;
 
@@ -130,6 +143,7 @@ export class CompanyTripRequestEntity {
   public get customChecklistConfig(): CustomChecklistItem[] | null { return this.props.customChecklistConfig ?? null; }
   public get tripAmount(): number | null { return this.props.tripAmount ?? null; }
   public get estimatedAmount(): number | null { return this.props.estimatedAmount ?? null; }
+  public get expenses(): TripExpenseSummary[] { return this.props.expenses ?? []; }
 
   // return copy with updated estimated amount
   public withEstimatedAmount(estimatedAmount: number | null): CompanyTripRequestEntity {
@@ -191,6 +205,7 @@ export class CompanyTripRequestEntity {
       customChecklistConfig: this.customChecklistConfig,
       tripAmount: this.props.tripAmount ?? null,
       estimatedAmount: this.props.estimatedAmount ?? null,
+      expenses: this.expenses,
       status: this.props.status,
       source: this.props.source,
       companyId: this.props.companyId,

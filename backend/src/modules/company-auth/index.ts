@@ -19,7 +19,7 @@ import { CompanyAuthService } from './services/company-auth.service.js';
 import { CompanyPasskeyService } from './services/company-passkey.service.js';
 import { CompanyPasswordResetService } from './services/company-password-reset.service.js';
 import { CompanyAuthController } from './controllers/company-auth.controller.js';
-import { createCompanyAuthRouter } from './routes/company-auth.routes.js';
+import { createCompanyAuthRouter, createCompanyProfileRouter } from './routes/company-auth.routes.js';
 import { CompanyTokenService, companyTokenService } from './services/company-token.service.js';
 import type {
   CompanyAuthModule,
@@ -53,6 +53,7 @@ export function createCompanyAuthModule(
   const passkeyService = new CompanyPasskeyService(repository, tokenService);
   const controller = new CompanyAuthController(authService, passkeyService);
   const router = createCompanyAuthRouter(controller, tokenService);
+  const profileRouter = createCompanyProfileRouter(controller, tokenService);
 
   return {
     repository,
@@ -60,6 +61,7 @@ export function createCompanyAuthModule(
     passkeyService,
     controller,
     router,
+    profileRouter,
   };
 }
 
@@ -71,5 +73,5 @@ export { CompanyAuthService } from './services/company-auth.service.js';
 export { CompanyPasswordResetService } from './services/company-password-reset.service.js';
 export { CompanyPasskeyService } from './services/company-passkey.service.js';
 export { CompanyAuthController } from './controllers/company-auth.controller.js';
-export { createCompanyAuthRouter } from './routes/company-auth.routes.js';
+export { createCompanyAuthRouter, createCompanyProfileRouter } from './routes/company-auth.routes.js';
 export { CompanyTokenService, companyTokenService };

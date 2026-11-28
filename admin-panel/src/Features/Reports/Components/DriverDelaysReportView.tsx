@@ -161,10 +161,12 @@ export function DriverDelaysReportView({
                   const schedTime = new Date(item.scheduledAt).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit',
+                    hour12: true,
                   })
                   const actualTime = new Date(item.startedAt).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit',
+                    hour12: true,
                   })
 
                   return (

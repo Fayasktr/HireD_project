@@ -70,10 +70,16 @@ export class TripCategoryPolicyService {
       case 'OTHER_WORKS': {
         const requiredItems = (trip.customChecklistConfig ?? []).filter((item) => item.required);
         if (requiredItems.length > 0) {
-          const submittedMap = new Map(
-            (dto.customChecklistItems ?? []).map((item) => [item.id, item.completed]),
-          );
-          const missing = requiredItems.filter((item) => submittedMap.get(item.id) !== true);
+          const submittedById = new Map<string, boolean>();
+          const submittedByLabel = new Map<string, boolean>();
+          for (const item of dto.customChecklistItems ?? []) {
+            if (item.id) submittedById.set(item.id, item.completed);
+            submittedByLabel.set(item.label, item.completed);
+          }
+          const missing = requiredItems.filter((item) => {
+            const completed = item.id ? submittedById.get(item.id) : submittedByLabel.get(item.label);
+            return completed !== true;
+          });
           if (missing.length > 0) {
             throw new BadRequestError('All required custom checklist items must be completed before starting');
           }

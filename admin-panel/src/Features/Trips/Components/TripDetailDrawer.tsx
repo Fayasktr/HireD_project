@@ -349,12 +349,12 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
             )}
           </div>
 
-          {/* Financials & Split */}
+          {/* Financials & Payout */}
           <div className="p-4 bg-surface border border-border rounded-2xl space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
                 <IndianRupee className="w-4 h-4 text-primary" />
-                Commercial Value & Split
+                Fare &amp; Driver Payout
               </h3>
               <div className="flex items-center gap-2">
                 {isOutsourced && (
@@ -526,7 +526,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-center text-xs">
                 <div className="p-3 bg-gray-50 rounded-xl border border-border">
                   <span className="text-[10px] font-semibold text-text-muted uppercase">Agreed Fare</span>
                   <p className="text-lg font-bold text-text mt-0.5">
@@ -539,15 +539,11 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
                   <p className="text-lg font-bold text-emerald-700 mt-0.5">
                     <MaskedAmount amount={trip.driverShareAmount} />
                   </p>
-                  <span className="text-[10px] text-emerald-600 font-mono">({trip.driverSplitPercent}%)</span>
-                </div>
-
-                <div className="p-3 bg-purple-50 rounded-xl border border-purple-200">
-                  <span className="text-[10px] font-semibold text-primary uppercase">Platform Share</span>
-                  <p className="text-lg font-bold text-primary mt-0.5">
-                    <MaskedAmount amount={trip.companyShareAmount} />
-                  </p>
-                  <span className="text-[10px] text-purple-600 font-mono">({100 - trip.driverSplitPercent}%)</span>
+                  {trip.driverType && (
+                    <span className="text-[10px] text-emerald-700 font-semibold uppercase">
+                      {trip.driverType.replace(/_/g, ' ')}
+                    </span>
+                  )}
                 </div>
               </div>
             )}
@@ -566,7 +562,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
           </Button>
 
           <div className="flex items-center gap-2">
-            {(trip.status === 'ASSIGNED' || trip.status === 'UNASSIGNED') && canEditPreStart && (
+            {(trip.status === 'ASSIGNED' || trip.status === 'UNASSIGNED' || trip.status === 'STARTED') && canEditPreStart && (
               <Button
                 type="button"
                 variant="outline"
@@ -575,14 +571,8 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
                 className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" />
-                <span>Edit Pre-Start</span>
+                <span>{trip.status === 'STARTED' ? 'Edit Active Trip' : 'Edit Pre-Start'}</span>
               </Button>
-            )}
-
-            {trip.status === 'STARTED' && (
-              <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
-                In Transit — Pre-Start Edits Locked
-              </span>
             )}
 
             {!trip.driverId && trip.status === 'UNASSIGNED' && (

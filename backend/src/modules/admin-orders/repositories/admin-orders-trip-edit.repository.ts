@@ -14,6 +14,7 @@ function mapPreStartTripRecord(
     code: string;
     status: string;
     entityType: 'B2B' | 'B2C';
+    otpRequired: boolean;
     driverId: string;
     scheduledAt: Date;
     notes: string | null;
@@ -44,6 +45,7 @@ function mapPreStartTripRecord(
     code: row.code,
     status: row.status,
     entityType: row.entityType,
+    otpRequired: row.otpRequired,
     driverId: row.driverId,
     scheduledAt: row.scheduledAt,
     notes: row.notes,
@@ -123,6 +125,8 @@ export async function applyPreStartTripEdit(
     if (dto.driverId !== undefined) tripData.driver = { connect: { id: dto.driverId } };
     if (dto.scheduledAt !== undefined) tripData.scheduledAt = dto.scheduledAt;
     if (dto.notes !== undefined) tripData.notes = dto.notes;
+    if (dto.company !== undefined) tripData.company = dto.company;
+    if (dto.otpRequired !== undefined) tripData.otpRequired = dto.otpRequired;
     if (dto.pickupRegionId !== undefined) {
       tripData.pickupRegion =
         dto.pickupRegionId === null ? { disconnect: true } : { connect: { id: dto.pickupRegionId } };

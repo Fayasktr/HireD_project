@@ -1226,4 +1226,66 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(submitDraftRes.status).toBe(200);
     expect(submitDraftRes.body.data.tripRequest.estimatedAmount).toBe(490);
   });
+
+  it('returns expenses in GET /api/v1/company/trip-requests?page=1&limit=10&status=COMPLETED', async () => {
+    const created = await repository.create({
+      code: 'ORD-COMPLETED-EXP-001',
+      companyId,
+      status: OrderStatus.COMPLETED,
+      source: OrderSource.B2B_PORTAL,
+      pickupAddress: 'Pickup Completed',
+      dropAddress: 'Drop Completed',
+      scheduledAt: new Date(),
+    });
+    const stored = repository.store.get(created.id)!;
+    stored.assignment = {
+      tripId: 'trip-int-1',
+      tripCode: 'TRP-INT-1',
+      status: 'COMPLETED',
+      driver: {
+        id: 'drv-int-1',
+        fullName: 'Arun Kumar',
+        phone: '+919876543210',
+        vehicleTypes: [],
+        fuelTypes: [],
+        gearTypes: [],
+      },
+    };
+    stored.expenses = [
+      {
+        id: 'exp-int-1',
+        type: 'TOLL',
+        amount: 150,
+        description: 'NH48 toll',
+        status: 'APPROVED',
+        approvedAmount: 150,
+        rejectionReason: null,
+        reviewedAt: '2026-11-28T12:00:00.000Z',
+        createdAt: '2026-11-28T10:00:00.000Z',
+      },
+    ];
+
+    const res = await request(app)
+      .get('/api/v1/company/trip-requests?page=1&limit=10&status=COMPLETED')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    const matched = res.body.data.tripRequests.find((item: { id: string }) => item.id === created.id);
+    expect(matched).toBeDefined();
+    expect(matched.driverName).toBe('Arun Kumar');
+    expect(matched.expenses).toEqual([
+      {
+        id: 'exp-int-1',
+        type: 'TOLL',
+        amount: 150,
+        description: 'NH48 toll',
+        status: 'APPROVED',
+        approvedAmount: 150,
+        rejectionReason: null,
+        reviewedAt: '2026-11-28T12:00:00.000Z',
+        createdAt: '2026-11-28T10:00:00.000Z',
+      },
+    ]);
+  });
 });

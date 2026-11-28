@@ -63,7 +63,6 @@ export const ERROR_CODE_TRANSLATIONS: Record<string, string> = {
   GSTIN_ALREADY_EXISTS: 'A corporate account with this GSTIN is already registered.',
   INVALID_GSTIN: 'Please enter a valid 15-character Indian GSTIN (e.g. 29ABCDE1234F1Z5).',
   COMPANY_NOT_FOUND: 'The requested corporate partner account could not be found.',
-  INVALID_SPLIT_PERCENTAGE: 'Commercial split percentage must be between 0% and 100%.',
 
   // Drivers & Fleet
   DRIVER_NOT_FOUND: 'The requested driver profile could not be found.',

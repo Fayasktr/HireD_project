@@ -38,7 +38,7 @@ const handoverChecklistSchema = z.object({
 }).strict();
 
 const customChecklistItemSchema = z.object({
-  id: z.string().trim().min(1).max(100),
+  id: z.string().trim().max(100),
   label: z.string().trim().min(1).max(255),
   completed: z.boolean(),
 }).strict();

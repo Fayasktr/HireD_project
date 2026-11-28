@@ -135,7 +135,7 @@ export function ExpenseAuditDesk({
                     <td className="p-4">
                       <div className="font-mono font-semibold text-foreground">{expense.id}</div>
                       <div className="text-xs text-foreground-muted">
-                        {new Date(expense.submittedAt).toLocaleString()}
+                        {new Date(expense.submittedAt).toLocaleString('en-IN', { hour12: true })}
                       </div>
                     </td>
                     <td className="p-4">

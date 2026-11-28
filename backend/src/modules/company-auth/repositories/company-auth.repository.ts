@@ -8,13 +8,20 @@
  */
 
 import {
+  Prisma,
   PrismaClient,
   Company as PrismaCompany,
   CompanyPasskey as PrismaPasskey,
   CompanyPasswordResetToken as PrismaCompanyPasswordResetToken,
   CompanyLoginMethod,
 } from '@prisma/client';
-import { BadRequestError, AccountSuspendedError } from '../../../shared/errors/app.error.js';
+import {
+  BadRequestError,
+  AccountSuspendedError,
+  ConflictError,
+  EmailAlreadyExistsError,
+  NotFoundError,
+} from '../../../shared/errors/app.error.js';
 import {
   AtomicPasswordResetInput,
   CompanyEntity,
@@ -28,6 +35,7 @@ import {
   ICompanyPasskeyRepository,
   ICompanyPasswordResetRepository,
   ICompanyRefreshTokenRepository,
+  UpdateCompanyProfileInput,
 } from '../types/company-auth.types.js';
 
 /** Company row + linked user credentials (email/phone/password live on users). */
@@ -149,6 +157,71 @@ export class PrismaCompanyAuthRepository
       include: companyWithUserInclude,
     });
     return record ? this.toCompanyDomain(record) : null;
+  }
+
+  public async updateContactProfile(
+    companyId: string,
+    input: UpdateCompanyProfileInput
+  ): Promise<CompanyEntity> {
+    const normalizedEmail = input.contactEmail.toLowerCase().trim();
+    const trimmedPerson = input.contactPerson.trim();
+    const trimmedPhone = input.contactPhone.trim();
+
+    try {
+      const updated = await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.company.findUnique({
+          where: { id: companyId },
+          select: { userId: true },
+        });
+        if (!existing) {
+          throw new NotFoundError('Company', companyId);
+        }
+
+        const emailOwner = await tx.user.findFirst({
+          where: { email: normalizedEmail, NOT: { id: existing.userId } },
+          select: { id: true },
+        });
+        if (emailOwner) {
+          throw new EmailAlreadyExistsError('A company with this email address already exists.');
+        }
+
+        const phoneOwner = await tx.user.findFirst({
+          where: { phone: trimmedPhone, NOT: { id: existing.userId } },
+          select: { id: true },
+        });
+        if (phoneOwner) {
+          throw new ConflictError('A company with this phone number already exists.');
+        }
+
+        return tx.company.update({
+          where: { id: companyId },
+          data: {
+            contactPerson: trimmedPerson,
+            user: {
+              update: {
+                fullName: trimmedPerson,
+                email: normalizedEmail,
+                phone: trimmedPhone,
+              },
+            },
+          },
+          include: companyWithUserInclude,
+        });
+      });
+
+      return this.toCompanyDomain(updated);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        const target = String(error.meta?.target);
+        if (target.includes('email')) {
+          throw new EmailAlreadyExistsError('A company with this email address already exists.');
+        }
+        if (target.includes('phone')) {
+          throw new ConflictError('A company with this phone number already exists.');
+        }
+      }
+      throw error;
+    }
   }
 
   public async changePassword(companyId: string, oldHash: string, newHash: string): Promise<boolean> {

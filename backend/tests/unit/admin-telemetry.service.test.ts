@@ -7,11 +7,12 @@
  * ==============================================================================
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AdminTelemetryService } from '../../src/modules/admin-telemetry/services/admin-telemetry.service.js';
 import { InMemoryAdminTelemetryRepository } from '../helpers/in-memory-admin-telemetry.repository.js';
 import { LiveTripRecord } from '../../src/modules/admin-telemetry/types/admin-telemetry.types.js';
 import { NotFoundError } from '../../src/shared/errors/app.error.js';
+import type { PrivateObjectStorage } from '../../src/shared/storage/private-object-storage.js';
 
 describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
   let repository: InMemoryAdminTelemetryRepository;
@@ -298,6 +299,100 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
       await expect(
         service.getLiveTripById('a0000000-0000-0000-0000-000000000404')
       ).rejects.toThrow(NotFoundError);
+    });
+
+    it('resolves presigned proof URLs (selfies, odometer, vehicle angles, receipts) and includes closure, payoutSnapshot, and review', async () => {
+      const storage: PrivateObjectStorage = {
+        createUploadUrl: vi.fn(),
+        getObjectMetadata: vi.fn(),
+        createDownloadUrl: vi.fn(async (key: string) => ({
+          viewUrl: `https://signed.example.com/${key}`,
+          expiresAt: '2026-11-29T02:00:00.000Z',
+        })),
+      };
+      const serviceWithStorage = new AdminTelemetryService(repository, storage);
+      const record = createMockRecord({
+        id: 'a0000000-0000-0000-0000-000000000199',
+        startSelfiePath: 'trip-start-selfies/drv/1/start.jpg',
+        closeSelfiePath: 'trip-end-selfies/drv/1/close.jpg',
+        startOdometerReading: mockPrismaDecimal(12400),
+        startOdometerPhotoPath: 'trip-evidence/drv/1/odo-start.jpg',
+        endOdometerReading: mockPrismaDecimal(12455),
+        endOdometerPhotoPath: 'trip-evidence/drv/1/odo-end.jpg',
+        vehiclePhotos: {
+          front: 'trip-evidence/drv/1/front.jpg',
+          back: 'trip-evidence/drv/1/back.jpg',
+          left: 'trip-evidence/drv/1/left.jpg',
+          right: 'trip-evidence/drv/1/right.jpg',
+        },
+        closeVehiclePhotos: {
+          front: 'trip-evidence/drv/1/close-front.jpg',
+          back: 'trip-evidence/drv/1/close-back.jpg',
+          left: 'trip-evidence/drv/1/close-left.jpg',
+          right: 'trip-evidence/drv/1/close-right.jpg',
+        },
+        backdatedEvidencePhotos: ['https://cdn.example.com/manual-sheet.jpg'],
+        handoverChecklist: { keyHandoverConfirmed: true, notes: 'Keys verified' },
+        closure: {
+          outcome: 'COMPLETED',
+          closedBy: 'DRIVER',
+          closureNote: 'Delivered at gate 2',
+          closureNotedAt: new Date('2026-11-29T01:00:00.000Z'),
+        },
+        payoutSnapshot: {
+          driverType: 'SALARIED',
+          distanceKm: mockPrismaDecimal(55),
+          baseRate: mockPrismaDecimal(450),
+          applicablePercent: mockPrismaDecimal(25),
+          isAfterEightPm: false,
+          calculatedAmount: mockPrismaDecimal(112.5),
+          outsourcedAmount: null,
+          isHeldForReview: false,
+          holdReason: null,
+          releasedAt: null,
+        },
+        review: {
+          rating: 5,
+          comment: 'Punctual delivery',
+          createdAt: new Date('2026-11-29T01:05:00.000Z'),
+        },
+        expenses: [
+          {
+            id: 'exp-1',
+            type: 'TOLL',
+            amount: mockPrismaDecimal(120),
+            description: 'NH66 Toll',
+            status: 'APPROVED',
+            approvedAmount: mockPrismaDecimal(120),
+            rejectionReason: null,
+            receiptPath: 'trip-expenses/drv/1/toll.jpg',
+            createdAt: new Date('2026-11-29T00:30:00.000Z'),
+            reviewedAt: new Date('2026-11-29T01:00:00.000Z'),
+          },
+        ],
+      });
+      repository.addTrip(record);
+
+      const trip = await serviceWithStorage.getLiveTripById('a0000000-0000-0000-0000-000000000199', 'ADMIN');
+
+      expect(trip.evidence?.startSelfie?.viewUrl).toBe('https://signed.example.com/trip-start-selfies/drv/1/start.jpg');
+      expect(trip.evidence?.closeSelfie?.viewUrl).toBe('https://signed.example.com/trip-end-selfies/drv/1/close.jpg');
+      expect(trip.evidence?.startOdometerPhoto?.viewUrl).toBe('https://signed.example.com/trip-evidence/drv/1/odo-start.jpg');
+      expect(trip.evidence?.endOdometerPhoto?.viewUrl).toBe('https://signed.example.com/trip-evidence/drv/1/odo-end.jpg');
+      expect((trip.evidence?.startVehiclePhotos as any)?.front?.viewUrl).toBe('https://signed.example.com/trip-evidence/drv/1/front.jpg');
+      expect((trip.evidence?.closeVehiclePhotos as any)?.right?.viewUrl).toBe('https://signed.example.com/trip-evidence/drv/1/close-right.jpg');
+      expect(trip.evidence?.backdatedEvidencePhotos[0]?.viewUrl).toBe('https://cdn.example.com/manual-sheet.jpg');
+      expect(trip.closure?.outcome).toBe('COMPLETED');
+      expect(trip.payoutSnapshot?.calculatedAmount).toBe(112.5);
+      expect(trip.review?.rating).toBe(5);
+      expect(trip.expenses?.[0]?.receiptViewUrl).toBe('https://signed.example.com/trip-expenses/drv/1/toll.jpg');
+
+      // OPERATIONS_EXECUTIVE sees evidence & closure but financial payoutSnapshot/expenses are masked
+      const opsTrip = await serviceWithStorage.getLiveTripById('a0000000-0000-0000-0000-000000000199', 'OPERATIONS_EXECUTIVE');
+      expect(opsTrip.evidence?.startSelfie?.viewUrl).toBe('https://signed.example.com/trip-start-selfies/drv/1/start.jpg');
+      expect(opsTrip.commercial).toBeNull();
+      expect(opsTrip.payoutSnapshot).toBeNull();
+      expect(opsTrip.expenses).toEqual([]);
     });
   });
 });

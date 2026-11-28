@@ -106,7 +106,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     })
   })
 
-  it('opens Trip details drawer and inspects route coordinates, driver assignment, and commercials (OTP hidden from Admin)', async () => {
+  it('redirects to dedicated TripDetailPage and inspects route, driver assignment, and commercials (OTP hidden from Admin)', async () => {
     const user = userEvent.setup()
     renderApp('/trips')
 
@@ -117,19 +117,16 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     const detailsBtn = within(card).getByRole('button', { name: /View details for trip/i })
     await user.click(detailsBtn)
 
-    // Drawer opens: OTP must NOT be visible to Admin (PRD 5.3 D-09 & Security Boundary)
-    expect(await screen.findByText('Route & Geographic Coordinates')).toBeInTheDocument()
+    // Dedicated TripDetailPage opens: OTP must NOT be visible to Admin
+    expect(await screen.findByText('Route & Schedule')).toBeInTheDocument()
     expect(screen.queryByText('Customer Delivery OTP')).not.toBeInTheDocument()
     expect(screen.queryByText('492817')).not.toBeInTheDocument()
     expect(screen.getAllByText('Willingdon Island Wharf 4, Kochi Port, Kochi').length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Sunil Kulkarni/i).length).toBeGreaterThan(0)
 
-    // Close drawer
-    const closeBtn = screen.getByTitle('Close Drawer')
-    await user.click(closeBtn)
-    await waitFor(() => {
-      expect(screen.queryByText('Route & Geographic Coordinates')).not.toBeInTheDocument()
-    })
+    // Navigate back to /trips
+    await user.click(screen.getByRole('button', { name: /Back to Trips/i }))
+    expect(await screen.findByText('TRP-1001')).toBeInTheDocument()
   })
 
   it('verifies all input fields in create trip modal start completely empty with no prefilled values', async () => {
@@ -158,10 +155,10 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     expect(screen.getByLabelText(/Vehicle Name/i)).toHaveValue('')
     expect(screen.getByLabelText(/Vehicle Number/i)).toHaveValue('')
 
-    // 4. Schedule, fare and driver split inputs empty
+    // 4. Schedule and fare inputs empty (no legacy driver/platform split)
     expect(screen.getByLabelText(/Scheduled Pickup Time/i)).toHaveValue('')
     expect(screen.getByLabelText(/Agreed Fare/i)).toHaveValue(null)
-    expect(screen.getByLabelText(/Driver Payout Split %/i)).toHaveValue(null)
+    expect(screen.queryByLabelText(/Driver Payout Split %/i)).not.toBeInTheDocument()
   })
 
   it('keeps a default nearby location (not ocean) in map picker while keeping the input field empty', async () => {
@@ -319,15 +316,12 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
       expect(screen.queryByRole('heading', { name: /Select Destination/i })).not.toBeInTheDocument()
     })
 
-    // 5. Schedule, Fare & Driver Split
+    // 5. Schedule & Fare
     const scheduleInput = screen.getByLabelText(/Scheduled Pickup Time/i)
     fireEvent.change(scheduleInput, { target: { value: '2026-11-01T10:00' } })
 
     const fareInput = screen.getByLabelText(/Agreed Fare \(₹ INR\)/i)
     await user.type(fareInput, '3200')
-
-    const splitInput = screen.getByLabelText(/Driver Payout Split %/i)
-    await user.type(splitInput, '70')
 
     // Submit Trip
     const submitBtn = screen.getByRole('button', { name: /Create Trip & Dispatch/i })

@@ -22,6 +22,9 @@ export interface EditPreStartTripInput {
   extraContactPhone?: string | null
   scheduledAt?: string
   notes?: string | null
+  company?: string
+  otpRequired?: boolean
+  driverMessage?: string | null
   reason?: string
   opsOverrideConfirm?: boolean
 }
@@ -62,7 +65,6 @@ export interface CreateBackdatedTripInput {
   justification: string
   evidencePhotos?: string[]
   tripAmount?: number
-  driverSplitPercent?: number
   category?: TripCategory
 }
 

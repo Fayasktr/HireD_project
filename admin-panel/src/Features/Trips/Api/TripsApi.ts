@@ -98,14 +98,19 @@ export function normalizeTrip(raw: unknown): Trip {
     vehicleNumber: (vehicle.registrationNumber as string) || (r.vehicleNumber as string) || null,
     transmission: (vehicle.transmission || r.transmission || 'MANUAL') as Trip['transmission'],
     tripAmount: Number(r.tripAmount ?? commercial.tripAmount ?? r.fare ?? 0),
-    driverSplitPercent: Number(r.driverSplitPercent ?? commercial.driverSplitPercent ?? 70),
+    driverSplitPercent:
+      r.driverSplitPercent != null
+        ? Number(r.driverSplitPercent)
+        : commercial.driverSplitPercent != null
+          ? Number(commercial.driverSplitPercent)
+          : undefined,
     driverShareAmount: Number(r.driverShareAmount ?? commercial.walletCreditAmount ?? 0),
-    companyShareAmount: Number(
-      r.companyShareAmount ??
-        (commercial.tripAmount != null && commercial.walletCreditAmount != null
+    companyShareAmount:
+      r.companyShareAmount != null
+        ? Number(r.companyShareAmount)
+        : commercial.tripAmount != null && commercial.walletCreditAmount != null
           ? Number(commercial.tripAmount) - Number(commercial.walletCreditAmount)
-          : 0)
-    ),
+          : undefined,
     status,
     otpCode: String(r.dropOtp || r.otpCode || ''),
     driverId: (driver.id as string) || (r.driverId as string) || null,
@@ -135,6 +140,7 @@ export function normalizeTrip(raw: unknown): Trip {
     manualEvidence: Boolean(r.manualEvidence),
     reviewStatus: (r.reviewStatus as Trip['reviewStatus']) || (r.isBackdated ? 'PENDING_REVIEW' : undefined),
     justification: (r.justification as string | null) || null,
+    notes: (r.notes as string | null) ?? null,
     startOdometerReading:
       r.startOdometerReading != null
         ? Number(r.startOdometerReading)
@@ -147,6 +153,20 @@ export function normalizeTrip(raw: unknown): Trip {
         : odometer.endOdometerReading != null
           ? Number(odometer.endOdometerReading)
           : null,
+    completedAt: (timing.completedAt as string) || (r.completedAt as string) || null,
+    endedAt: (r.endedAt as string) || null,
+    payoutStatus: (commercial.payoutStatus as string) || null,
+    payoutHoldStatus: (commercial.payoutHoldStatus as string) || null,
+    appliedDriverType: (commercial.appliedDriverType as string) || null,
+    startSelfieVerified: typeof r.startSelfieVerified === 'boolean' ? r.startSelfieVerified : undefined,
+    closeSelfieVerified: typeof r.closeSelfieVerified === 'boolean' ? r.closeSelfieVerified : undefined,
+    evidence: (r.evidence as Trip['evidence']) ?? null,
+    closure: (r.closure as Trip['closure']) ?? null,
+    expenses: Array.isArray(r.expenses) ? (r.expenses as Trip['expenses']) : [],
+    payoutSnapshot: (r.payoutSnapshot as Trip['payoutSnapshot']) ?? null,
+    review: (r.review as Trip['review']) ?? null,
+    concern: (r.concern as Trip['concern']) ?? null,
+    categoryView: (r.categoryView as Trip['categoryView']) ?? null,
     createdAt: (r.createdAt as string) || new Date().toISOString(),
     updatedAt: (r.updatedAt as string) || new Date().toISOString(),
   }

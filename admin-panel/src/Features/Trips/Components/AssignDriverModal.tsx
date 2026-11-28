@@ -192,7 +192,7 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
               {trip.dropAddress.split(',')[0]}
             </p>
             <p className="text-text font-medium">
-              Agreed Fare: <MaskedAmount amount={trip.tripAmount} /> (Driver Share: <MaskedAmount amount={trip.driverShareAmount} />)
+              Agreed Fare: <MaskedAmount amount={trip.tripAmount} /> (Driver Payout: <MaskedAmount amount={trip.outsourcedAmount ?? trip.driverShareAmount} />)
             </p>
           </div>
         </div>

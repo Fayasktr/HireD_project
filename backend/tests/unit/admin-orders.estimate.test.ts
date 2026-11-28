@@ -242,4 +242,53 @@ describe('OrderFareEstimateService & RBAC Accept Flow', () => {
     expect(accepted.amount).toBe(400);
     expect(accepted.fareAdjustmentNote).toContain('Chart estimate ₹290 overridden to ₹400');
   });
+
+  it('rounds fractional client estimate to whole rupees so acceptOrder matches getOrderEstimate without override reason', async () => {
+    const fractionalOrderId = 'd3333333-3333-4333-8333-333333333333';
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: fractionalOrderId,
+        code: 'ORD-FRAC-001',
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.B2B_PORTAL,
+        companyId,
+        tripType: 'POINT_TO_POINT',
+        pickupAddress: 'Pickup A',
+        pickupLatitude: 12.97,
+        pickupLongitude: 77.59,
+        dropAddress: 'Drop B',
+        dropLatitude: 12.84,
+        dropLongitude: 77.66,
+        scheduledAt: new Date('2026-11-27T14:15:00.000Z'),
+        vehicleNeeded: 'SEDAN',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Priya',
+        contactPhone: '+919876543210',
+        notes: null,
+        distanceKm: 12.14,
+        etaMinutes: 30,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }),
+    );
+
+    const admin = { id: 'adm-1', role: 'ADMIN', canViewPrices: true };
+    const estimateRes = await service.getOrderEstimate(fractionalOrderId, admin);
+    // 250 + (12.14 - 10) * 20 = 292.8 -> 293
+    expect(estimateRes.clientEstimate?.estimatedFare).toBe(293);
+
+    const accepted = await service.acceptOrder(
+      fractionalOrderId,
+      { amount: estimateRes.clientEstimate!.estimatedFare },
+      admin,
+    );
+    expect(accepted.status).toBe(OrderStatus.ACCEPTED);
+    expect(accepted.amount).toBe(293);
+  });
 });

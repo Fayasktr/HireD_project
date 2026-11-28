@@ -1915,9 +1915,7 @@ export const handlers = [
       startOdometerReading: body.startOdometerReading,
       endOdometerReading: body.endOdometerReading,
       tripAmount: body.tripAmount || 0,
-      driverSplitPercent: body.driverSplitPercent || 70,
-      driverShareAmount: Number((((body.tripAmount || 0) * (body.driverSplitPercent || 70)) / 100).toFixed(2)),
-      companyShareAmount: Number(((body.tripAmount || 0) - (((body.tripAmount || 0) * (body.driverSplitPercent || 70)) / 100)).toFixed(2)),
+      driverShareAmount: 0,
       otpCode: '123456',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -1944,7 +1942,7 @@ export const handlers = [
   http.post('/api/v1/staff/trips', async ({ request }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as Partial<Trip> & {
-      driverSplitPercent: number
+      driverSplitPercent?: number
       tripAmount: number
       clientName: string
       contactPersonName: string
@@ -1987,9 +1985,9 @@ export const handlers = [
       transmission: body.transmission || null,
       driverVehicleNumber: body.vehicleNumber || null,
       tripAmount: body.tripAmount,
-      driverSplitPercent: body.driverSplitPercent,
-      driverShareAmount: Number(((body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)),
-      companyShareAmount: Number((body.tripAmount - (body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)),
+      driverSplitPercent: body.driverSplitPercent ?? 0,
+      driverShareAmount: body.driverSplitPercent != null ? Number(((body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)) : 0,
+      companyShareAmount: body.driverSplitPercent != null ? Number((body.tripAmount - (body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)) : body.tripAmount,
       status: body.driverId ? 'ASSIGNED' : 'UNASSIGNED',
       otpCode: '123456',
       driverId: body.driverId || null,
@@ -2076,16 +2074,24 @@ export const handlers = [
       return HttpResponse.json({ status: 'error', message: 'Trip not found' }, { status: 404 })
     }
     const existingTrip = inMemoryTrips[tripIndex]
-    if (existingTrip.status !== 'ASSIGNED' && existingTrip.status !== 'UNASSIGNED') {
+    const isEditableStatus =
+      existingTrip.status === 'ASSIGNED' ||
+      existingTrip.status === 'UNASSIGNED' ||
+      existingTrip.status === 'STARTED'
+    if (!isEditableStatus) {
       return HttpResponse.json(
-        { status: 'error', message: 'Trip has already started. Pre-start modifications are permanently locked (FR-1102).' },
+        { status: 'error', message: 'Completed or cancelled trips cannot be edited.' },
         { status: 400 }
       )
     }
+    const isActiveTrip = existingTrip.status === 'STARTED'
     const body = (await request.json()) as EditPreStartTripInput
     const changes: Record<string, { from: unknown; to: unknown }> = {}
     if (body.pickupAddress && body.pickupAddress !== existingTrip.pickupAddress) {
       changes.pickupAddress = { from: existingTrip.pickupAddress, to: body.pickupAddress }
+    }
+    if (body.dropAddress && body.dropAddress !== existingTrip.dropAddress) {
+      changes.dropAddress = { from: existingTrip.dropAddress, to: body.dropAddress }
     }
     if (body.contactName && body.contactName !== existingTrip.contactPersonName) {
       changes.contactName = { from: existingTrip.contactPersonName, to: body.contactName }
@@ -2096,9 +2102,17 @@ export const handlers = [
     if (body.pickupRegionId !== undefined && body.pickupRegionId !== existingTrip.pickupRegionId) {
       changes.pickupRegionId = { from: existingTrip.pickupRegionId ?? null, to: body.pickupRegionId }
     }
+    if (body.company && body.company !== existingTrip.clientName) {
+      changes.company = { from: existingTrip.clientName, to: body.company }
+    }
+    if (body.driverMessage?.trim()) {
+      changes.driverMessage = { from: null, to: body.driverMessage.trim() }
+    }
 
     const updatedTrip: Trip = {
       ...existingTrip,
+      clientName: body.company || existingTrip.clientName,
+      otpRequired: body.otpRequired ?? existingTrip.otpRequired,
       vehicleType: (body.vehicleNeeded as VehicleRequirementType) || existingTrip.vehicleType,
       pickupAddress: body.pickupAddress || existingTrip.pickupAddress,
       pickupLatitude: body.pickupLatitude ?? existingTrip.pickupLatitude,
@@ -2143,9 +2157,15 @@ export const handlers = [
       },
       fromDriver: null,
       toDriver: null,
-      summary: `Trip details edited (${changedFields.join(', ') || 'details'})`,
-      reason: body.reason ?? body.notes ?? null,
-      metadata: { changes },
+      summary: isActiveTrip
+        ? `Active trip details edited (${changedFields.join(', ') || 'details'})`
+        : `Trip details edited (${changedFields.join(', ') || 'details'})`,
+      reason: body.reason ?? body.notes ?? body.driverMessage ?? null,
+      metadata: {
+        changes,
+        activeEdit: isActiveTrip,
+        ...(body.driverMessage ? { driverMessage: body.driverMessage } : {}),
+      },
       isSynthesized: false,
       createdAt: new Date().toISOString(),
     })

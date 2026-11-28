@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
 import { NotFoundError } from '@shared/errors/app.error.js';
 import { calculateChartPayout, isAfterEightPm } from '@shared/payout/driver-chart-payout.calculator.js';
@@ -96,6 +97,10 @@ export class OrderFareEstimateService {
       return null;
     }
 
+    const estimatedFare = new Prisma.Decimal(calc.estimatedTotal)
+      .toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
+      .toNumber();
+
     return {
       chartId: ctx.clientChart.id,
       chartName: ctx.clientChart.name,
@@ -106,7 +111,7 @@ export class OrderFareEstimateService {
       ratePerKm: calc.ratePerKm,
       billableKm: calc.billableKm,
       distanceFare: calc.distanceFare,
-      estimatedFare: calc.estimatedTotal,
+      estimatedFare,
     };
   }
 

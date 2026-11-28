@@ -71,6 +71,10 @@ describe('Phase 2 Role-Based Operations Dashboard', () => {
     expect(within(screen.getByTestId('trip-row-TRP-2026-101')).getByText('Delayed')).toBeInTheDocument()
     expect(within(screen.getByTestId('trip-row-TRP-2026-101')).getByText(/Discrepancy/)).toBeInTheDocument()
     expect(within(screen.getByTestId('trip-row-TRP-2026-101')).getByText('₹2,450')).toBeInTheDocument()
+    const tripLink = within(screen.getByTestId('trip-row-TRP-2026-101')).getByRole('link', {
+      name: 'TRP-2026-101',
+    })
+    expect(tripLink).toHaveAttribute('href', '/trips/trip-active-1')
 
     // Toggle "Include completed" to show closed trip
     await user.click(screen.getByLabelText(/Include completed/i))

@@ -49,6 +49,9 @@ export const tripAssignmentInclude = {
     include: {
       execution: true,
       closure: true,
+      expenses: {
+        orderBy: { createdAt: 'asc' },
+      },
       driver: {
         select: {
           id: true,
@@ -73,6 +76,9 @@ export const orderTrackingInclude = {
     include: {
       execution: true,
       closure: true,
+      expenses: {
+        orderBy: { createdAt: 'asc' },
+      },
       driver: {
         select: {
           id: true,
@@ -144,6 +150,19 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     etaMinutes: route?.etaMinutes ?? null,
     tripAmount: num(record.fare?.amount),
     estimatedAmount: num(record.fare?.estimatedAmount),
+    expenses: Array.isArray(trip?.expenses)
+      ? trip.expenses.map((exp) => ({
+          id: exp.id,
+          type: exp.type,
+          amount: num(exp.amount) ?? 0,
+          description: exp.description ?? null,
+          status: exp.status,
+          approvedAmount: num(exp.approvedAmount),
+          rejectionReason: exp.rejectionReason ?? null,
+          reviewedAt: exp.reviewedAt ? exp.reviewedAt.toISOString() : null,
+          createdAt: exp.createdAt.toISOString(),
+        }))
+      : [],
     assignment: trip
       ? {
           tripId: trip.id,

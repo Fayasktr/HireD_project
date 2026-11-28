@@ -18,3 +18,16 @@ export function formatDelayTime(delayMinutes?: number | null): string {
   return `${mins}m`
 }
 
+// format 24h "HH:mm" or "HH:mm:ss" string to 12-hour time
+export function formatTime12h(timeStr?: string | null): string {
+  if (!timeStr) return ''
+  const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/)
+  if (!match) return timeStr
+  const hours24 = Number(match[1])
+  const minutes = match[2]
+  if (hours24 < 0 || hours24 > 23) return timeStr
+  const period = hours24 >= 12 ? 'PM' : 'AM'
+  const hours12 = hours24 % 12 || 12
+  return `${String(hours12).padStart(2, '0')}:${minutes} ${period}`
+}
+

@@ -134,7 +134,9 @@ describe('Trip Pre-Start Edit & Activity Logging (FR-1101, FR-1107)', () => {
         actorRole: 'LEAD_HEAD',
         reason: 'Customer shifted pickup zone and contact number',
         tx: fakeTx,
-        metadata: {
+        metadata: expect.objectContaining({
+          tripStatus: 'ASSIGNED',
+          activeEdit: false,
           changes: expect.objectContaining({
             driverId: { from: 'drv-1', to: 'drv-2' },
             pickupRegionId: { from: REGION_KOCHI, to: REGION_TVM },
@@ -142,7 +144,7 @@ describe('Trip Pre-Start Edit & Activity Logging (FR-1101, FR-1107)', () => {
             contactPhone: { from: '+919000000001', to: '+919000000002' },
             customerEmail: { from: null, to: 'meera@example.com' },
           }),
-        },
+        }),
       }),
     );
     expect(activityLogger.record).toHaveBeenNthCalledWith(
@@ -182,6 +184,78 @@ describe('Trip Pre-Start Edit & Activity Logging (FR-1101, FR-1107)', () => {
       ),
     ).rejects.toThrow(ForbiddenError);
     expect(repo.applyPreStartTripEdit).not.toHaveBeenCalled();
+  });
+
+  it('logs active trip edits and sends driverMessage notification to Driver App', async () => {
+    const fakeTx = { txId: 'tx-active' } as any;
+    const existing = {
+      id: 'trip-active',
+      code: 'TRP-ACT',
+      status: 'DRIVER_REACHED_PICKUP',
+      driverId: 'drv-1',
+      scheduledAt: new Date('2026-11-10T09:00:00Z'),
+      notes: null,
+      company: 'BlueWave',
+      companyId: 'comp-1',
+      pickupRegionId: REGION_KOCHI,
+      editAuditLog: [],
+      route: {
+        vehicleNeeded: 'Sedan',
+        pickupAddress: 'Old Pickup',
+        pickupLatitude: 9.9,
+        pickupLongitude: 76.2,
+        dropAddress: 'Old Drop',
+        destinationLatitude: 10.0,
+        destinationLongitude: 76.3,
+      },
+      contact: { contactName: 'Meera', contactPhone: '+919000000001' },
+      b2cDetail: null,
+    };
+
+    const repo = {
+      findPreStartTripById: vi.fn().mockResolvedValue(existing),
+      findReviewerAdminUserIds: vi.fn().mockResolvedValue([]),
+      applyPreStartTripEdit: vi.fn(async (_id, _dto, _log, onBeforeCommit) => {
+        if (onBeforeCommit) await onBeforeCommit(fakeTx, existing);
+        return existing;
+      }),
+    } as any;
+    const activityLogger = {
+      record: vi.fn().mockResolvedValue(undefined),
+      recordSafe: vi.fn().mockResolvedValue(undefined),
+    };
+    const notifier = makeNotifier();
+
+    const service = new TripPreStartEditService(repo, {} as any, notifier as any, activityLogger);
+    await service.editPreStartTrip(
+      'trip-active',
+      {
+        driverMessage: 'Please call new SPOC at gate 2',
+        reason: 'Driver audit note sent during active pickup',
+      },
+      'admin-1',
+      { id: 'admin-1', role: 'ADMIN', regionIds: [REGION_KOCHI] },
+    );
+
+    expect(activityLogger.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tripId: 'trip-active',
+        eventType: 'TRIP_EDITED',
+        reason: 'Driver audit note sent during active pickup',
+        metadata: expect.objectContaining({
+          activeEdit: true,
+          tripStatus: 'DRIVER_REACHED_PICKUP',
+          driverMessage: 'Please call new SPOC at gate 2',
+        }),
+      }),
+    );
+    expect(notifier.sendToDriver).toHaveBeenCalledWith(
+      expect.objectContaining({
+        driverId: 'drv-1',
+        type: 'TRIP_ACTIVE_EDITED',
+        body: expect.stringContaining('Please call new SPOC at gate 2'),
+      }),
+    );
   });
 });
 

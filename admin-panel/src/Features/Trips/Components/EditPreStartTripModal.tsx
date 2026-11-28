@@ -48,6 +48,9 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
   const [customerEmail, setCustomerEmail] = useState(trip.b2cDetail?.customerEmail || '')
   const [extraContactPhone, setExtraContactPhone] = useState(trip.b2cDetail?.extraContactPhone || '')
   const [notes, setNotes] = useState('')
+  const [company, setCompany] = useState(trip.clientName || '')
+  const [otpRequired, setOtpRequired] = useState<boolean>(trip.otpRequired ?? true)
+  const [driverMessage, setDriverMessage] = useState('')
   const [reason, setReason] = useState('')
   const [opsOverrideConfirm, setOpsOverrideConfirm] = useState(false)
   const [activeMapPicker, setActiveMapPicker] = useState<'pickup' | 'destination' | null>(null)
@@ -61,15 +64,16 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
 
   if (!isOpen) return null
 
-  // pre-start edits allowed only while UNASSIGNED or ASSIGNED (FR-1101)
-  const isEditable = trip.status === 'ASSIGNED' || trip.status === 'UNASSIGNED'
+  // pre-start and active trips are editable by authorized staff
+  const isActiveTrip = trip.status === 'STARTED'
+  const isEditable = trip.status === 'ASSIGNED' || trip.status === 'UNASSIGNED' || isActiveTrip
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
 
     if (!isEditable) {
-      setErrorMessage('Trip has already started. Pre-start modifications are permanently locked (FR-1102).')
+      setErrorMessage('Completed or cancelled trips cannot be edited.')
       return
     }
     if (!pickupAddress.trim() || pickupAddress.trim().length < 5) {
@@ -112,12 +116,19 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
             : {}),
           scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : undefined,
           notes: notes.trim() || undefined,
+          company: company.trim() || undefined,
+          otpRequired,
+          driverMessage: driverMessage.trim() || undefined,
           reason: reason.trim(),
           opsOverrideConfirm,
         },
       })
 
-      toast.success('Trip pre-start details updated and logged')
+      toast.success(
+        isActiveTrip
+          ? 'Active trip updated, logged, and driver notified'
+          : 'Trip pre-start details updated and logged',
+      )
       onSuccess?.(updated)
       onClose()
     } catch (err) {
@@ -132,17 +143,30 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        title={`Edit Trip Details (Pre-Start) — ${trip.tripCode}`}
-        description="Modify schedule, vehicle, route, region, contacts, or assigned driver before transit commences (FR-1101)"
+        title={
+          isActiveTrip
+            ? `Edit Active Trip Details — ${trip.tripCode}`
+            : `Edit Trip Details (Pre-Start) — ${trip.tripCode}`
+        }
+        description="Modify schedule, vehicle, route, region, contacts, driver, or send a driver audit message. All changes are logged and broadcast."
         className="max-w-2xl"
       >
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
+          {isActiveTrip && (
+            <div className="p-3 bg-purple-50 border border-purple-200 rounded-xl flex items-center gap-2 text-xs text-purple-900">
+              <AlertCircle className="w-4 h-4 text-primary shrink-0" />
+              <span>
+                This trip is currently active. Edits will be recorded in the Activity Log and sent as a push notification to the Driver App.
+              </span>
+            </div>
+          )}
+
           {!isEditable && (
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-2 text-xs text-amber-800">
               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>This trip is already in transit. Pre-start modifications are locked per PRD FR-1102.</span>
+              <span>Completed or cancelled trips cannot be edited.</span>
             </div>
           )}
 
@@ -356,6 +380,51 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
               placeholder="Additional driver instructions..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              disabled={!isEditable}
+            />
+          </div>
+
+          {/* Client Label & Driver Audit Message */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="edit-trip-company" className="text-xs font-semibold text-text block mb-1">
+                Client / Company Label
+              </label>
+              <Input
+                id="edit-trip-company"
+                type="text"
+                placeholder="Client or partner name"
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+                disabled={!isEditable}
+              />
+            </div>
+
+            <div className="flex items-center gap-2 pt-5">
+              <input
+                id="edit-otp-required"
+                type="checkbox"
+                checked={otpRequired}
+                onChange={(e) => setOtpRequired(e.target.checked)}
+                className="rounded border-gray-300 text-primary focus:ring-primary h-4 w-4"
+                disabled={!isEditable}
+              />
+              <label htmlFor="edit-otp-required" className="text-xs font-semibold text-text cursor-pointer select-none">
+                Require OTP to Close Trip
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="edit-driver-message" className="text-xs font-semibold text-text block mb-1">
+              Driver Audit / Message (Sent to Driver App)
+            </label>
+            <Textarea
+              id="edit-driver-message"
+              rows={2}
+              placeholder="Optional audit note or direct message sent as a notification to the driver app..."
+              value={driverMessage}
+              onChange={(e) => setDriverMessage(e.target.value)}
               disabled={!isEditable}
             />
           </div>

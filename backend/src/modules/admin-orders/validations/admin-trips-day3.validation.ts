@@ -21,6 +21,9 @@ export const editPreStartTripSchema = z
       .refine((d) => !Number.isNaN(d.getTime()), { message: 'Invalid scheduledAt ISO datetime' })
       .optional(),
     notes: z.string().trim().max(2000).nullable().optional(),
+    company: z.string().trim().min(2).max(200).optional(),
+    otpRequired: z.boolean().optional(),
+    driverMessage: z.string().trim().max(1000).nullable().optional(),
     reason: z.string().trim().min(5, 'reason must be at least 5 characters').max(1000).optional(),
     opsOverrideConfirm: z.boolean().optional(),
   })
@@ -41,7 +44,10 @@ export const editPreStartTripSchema = z
       data.customerEmail !== undefined ||
       data.extraContactPhone !== undefined ||
       data.scheduledAt !== undefined ||
-      data.notes !== undefined,
+      data.notes !== undefined ||
+      data.company !== undefined ||
+      data.otpRequired !== undefined ||
+      data.driverMessage !== undefined,
     { message: 'At least one editable trip field must be provided' },
   );
 
@@ -100,13 +106,6 @@ export const createBackdatedTripSchema = z
         code: z.ZodIssueCode.custom,
         path: ['endOdometerReading'],
         message: 'endOdometerReading must be greater than startOdometerReading',
-      });
-    }
-    if (data.scheduledAt.getTime() >= Date.now()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['scheduledAt'],
-        message: 'scheduledAt must be in the past for an offline trip',
       });
     }
   });

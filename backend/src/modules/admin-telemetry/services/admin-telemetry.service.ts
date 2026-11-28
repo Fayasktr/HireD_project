@@ -17,14 +17,25 @@ import {
   DecimalLike,
 } from '../types/admin-telemetry.types.js';
 import { NotFoundError } from '@shared/errors/app.error.js';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import {
   buildTripCategoryView,
   mapCommercialForViewer,
   resolveTripEditLock,
 } from './trip-category-view.mapper.js';
+import {
+  buildTripClosureDto,
+  buildTripEvidenceDto,
+  buildTripExpensesDto,
+  buildTripPayoutSnapshotDto,
+  buildTripReviewDto,
+} from './trip-evidence.mapper.js';
 
 export class AdminTelemetryService implements IAdminTelemetryService {
-  constructor(private readonly repository: IAdminTelemetryRepository) {}
+  constructor(
+    private readonly repository: IAdminTelemetryRepository,
+    private readonly storage?: PrivateObjectStorage,
+  ) {}
 
   /**
    * Delay heuristics for live ops summary (kept in the service layer, not the repository).
@@ -133,6 +144,7 @@ export class AdminTelemetryService implements IAdminTelemetryService {
         driverCode: record.driver.driverCode,
         fullName: record.driver.fullName,
         phone: record.driver.phone,
+        ...(record.driver.driverType !== undefined ? { driverType: record.driver.driverType } : {}),
         vehicleTypes: record.driver.vehicleTypes,
         fuelTypes: record.driver.fuelTypes,
         gearTypes: record.driver.gearTypes,
@@ -252,6 +264,35 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       throw new NotFoundError('Trip', tripId);
     }
 
-    return this.mapRecordToDto(record, viewerRole);
+    const baseDto = this.mapRecordToDto(record, viewerRole);
+    const [evidence, expenses] = await Promise.all([
+      buildTripEvidenceDto(record, this.storage),
+      buildTripExpensesDto(record, viewerRole, this.storage),
+    ]);
+
+    return {
+      ...baseDto,
+      ...(record.odometerVerification
+        ? {
+            odometerVerification: {
+              ...baseDto.odometerVerification!,
+              startOdometerReading: this.toDecimalNumber(record.odometerVerification.startOdometerReading),
+              endOdometerReading: this.toDecimalNumber(record.odometerVerification.endOdometerReading),
+              startOdometerPhotoKey: record.odometerVerification.startOdometerPhotoKey ?? null,
+              endOdometerPhotoKey: record.odometerVerification.endOdometerPhotoKey ?? null,
+              driverExplanation: record.odometerVerification.driverExplanation ?? null,
+              resolvedAt: record.odometerVerification.resolvedAt
+                ? new Date(record.odometerVerification.resolvedAt).toISOString()
+                : null,
+              resolutionNote: record.odometerVerification.resolutionNote ?? null,
+            },
+          }
+        : {}),
+      evidence,
+      closure: buildTripClosureDto(record),
+      expenses,
+      payoutSnapshot: buildTripPayoutSnapshotDto(record, viewerRole),
+      review: buildTripReviewDto(record),
+    };
   }
 }

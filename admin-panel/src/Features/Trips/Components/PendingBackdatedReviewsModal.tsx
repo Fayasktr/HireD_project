@@ -171,7 +171,7 @@ export const PendingBackdatedReviewsModal: React.FC<PendingBackdatedReviewsModal
                       <div>
                         <span className="text-text-muted block text-[10px] uppercase font-semibold">Scheduled Past Time</span>
                         <span className="font-semibold text-text mt-0.5 block">
-                          {new Date(item.scheduledAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                          {new Date(item.scheduledAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true })}
                         </span>
                       </div>
                     </div>

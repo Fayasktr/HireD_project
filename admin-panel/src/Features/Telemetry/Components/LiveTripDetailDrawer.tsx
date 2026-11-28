@@ -192,7 +192,7 @@ export function LiveTripDetailDrawer({
               <div className="text-[10px] text-red-600 flex items-center justify-between pt-1 border-t border-red-500/20">
                 <span className="flex items-center gap-1">
                   <Clock className="w-3 h-3" />
-                  Reported: {concern.raisedAt ? new Date(concern.raisedAt).toLocaleString() : 'N/A'}
+                  Reported: {concern.raisedAt ? new Date(concern.raisedAt).toLocaleString('en-IN', { hour12: true }) : 'N/A'}
                 </span>
                 <a
                   href={`tel:${driver.phone || ''}`}
@@ -311,7 +311,7 @@ export function LiveTripDetailDrawer({
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-bold text-primary">Last Reported GPS Telemetry</p>
                     <span className="text-[10px] text-text-muted font-mono">
-                      {telemetry.lastReportedAt ? new Date(telemetry.lastReportedAt).toLocaleTimeString() : 'N/A'}
+                      {telemetry.lastReportedAt ? new Date(telemetry.lastReportedAt).toLocaleTimeString('en-IN', { hour12: true }) : 'N/A'}
                     </span>
                   </div>
                   <p className="text-xs text-text-muted mt-0.5">
@@ -390,19 +390,19 @@ export function LiveTripDetailDrawer({
             <div className="flex justify-between text-text-muted">
               <span>Scheduled Pickup:</span>
               <span className="font-mono text-text">
-                {telemetry.scheduledAt ? new Date(telemetry.scheduledAt).toLocaleString() : 'N/A'}
+                {telemetry.scheduledAt ? new Date(telemetry.scheduledAt).toLocaleString('en-IN', { hour12: true }) : 'N/A'}
               </span>
             </div>
             <div className="flex justify-between text-text-muted">
               <span>Actual Departure:</span>
               <span className="font-mono text-text">
-                {telemetry.startedAt ? new Date(telemetry.startedAt).toLocaleString() : 'N/A'}
+                {telemetry.startedAt ? new Date(telemetry.startedAt).toLocaleString('en-IN', { hour12: true }) : 'N/A'}
               </span>
             </div>
             <div className="flex justify-between text-text-muted">
               <span>Expected Delivery:</span>
               <span className="font-mono text-text">
-                {telemetry.expectedCompletionAt ? new Date(telemetry.expectedCompletionAt).toLocaleString() : 'N/A'}
+                {telemetry.expectedCompletionAt ? new Date(telemetry.expectedCompletionAt).toLocaleString('en-IN', { hour12: true }) : 'N/A'}
               </span>
             </div>
             {trip.notes && (

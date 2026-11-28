@@ -193,7 +193,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                   <MaskedAmount amount={trip.tripAmount} showLockIcon />
                 </div>
                 <span className="text-text-muted text-xs block mt-0.5">
-                  Driver Share: <strong className="text-emerald-700"><MaskedAmount amount={trip.driverShareAmount} /></strong> ({trip.driverSplitPercent}%)
+                  Driver Payout: <strong className="text-emerald-700"><MaskedAmount amount={trip.outsourcedAmount ?? trip.driverShareAmount} /></strong>
                 </span>
               </div>
             </div>
@@ -222,14 +222,14 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                 </Button>
               )}
 
-              {(isUnassigned || trip.status === 'ASSIGNED') && canEditPreStart && onEditTrip && (
+              {(isUnassigned || trip.status === 'ASSIGNED' || trip.status === 'STARTED') && canEditPreStart && onEditTrip && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => onEditTrip(trip)}
                   aria-label={`Edit trip ${trip.tripCode}`}
-                  title="Edit Trip Pre-Start Details"
+                  title={trip.status === 'STARTED' ? 'Edit Active Trip Details' : 'Edit Trip Pre-Start Details'}
                   className="text-xs font-semibold border-border text-text hover:bg-purple-50 hover:text-primary cursor-pointer shadow-xs"
                 >
                   <Pencil className="w-3.5 h-3.5 mr-1" />

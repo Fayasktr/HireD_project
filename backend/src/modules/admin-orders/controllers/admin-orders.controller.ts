@@ -245,7 +245,13 @@ export class AdminOrdersController implements IAdminOrdersController {
             regionIds: rawActor.regionIds,
           })
         : await this.service.editPreStartTrip(req.params.id, req.body, editorAdminId);
-      sendSuccess(res, result, 'Trip updated successfully before start', 200, 'success');
+      sendSuccess(
+        res,
+        result,
+        result.status === 'ASSIGNED' ? 'Trip updated successfully before start' : 'Active trip updated successfully',
+        200,
+        'success',
+      );
     } catch (error) {
       next(error);
     }

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -134,6 +134,7 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
   onFilterChange,
   onRetry,
 }) => {
+  const navigate = useNavigate()
   const items = data?.items ?? []
 
   return (
@@ -306,11 +307,13 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
                     <tr
                       key={trip.id}
                       data-testid={`trip-row-${trip.code}`}
-                      className={`transition-colors ${rowHighlight}`}
+                      onClick={() => navigate(`${TRIPS}/${trip.id}`)}
+                      className={`transition-colors cursor-pointer ${rowHighlight}`}
                     >
                       <td className="py-3 px-4 whitespace-nowrap">
                         <Link
-                          to={TRIPS}
+                          to={`${TRIPS}/${trip.id}`}
+                          onClick={(e) => e.stopPropagation()}
                           className="font-bold text-primary hover:underline block"
                         >
                           {trip.code}

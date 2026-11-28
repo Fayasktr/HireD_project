@@ -10,6 +10,8 @@ import {
   ITripActivityLogger,
   noopTripActivityLogger,
 } from '@shared/ports/trip-activity-logger.port.js';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
+import { logger } from '@shared/utils/logger.util.js';
 import {
   DiscrepancyQueryDto,
   EndOdometerDto,
@@ -62,7 +64,24 @@ export class TripOdometerService implements ITripOdometerService {
   constructor(
     private readonly repository: ITripOdometerRepository,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+    private readonly storage?: PrivateObjectStorage,
   ) {}
+
+  private async resolvePhotoUrl(key: string | null): Promise<string | null> {
+    if (!key || !key.trim()) return null;
+    if (/^https?:\/\//i.test(key)) return key;
+    if (!this.storage) return null;
+    try {
+      const res = await this.storage.createDownloadUrl(key);
+      return res?.viewUrl ?? null;
+    } catch (err) {
+      logger.warn(
+        { key, err: err instanceof Error ? err.message : String(err) },
+        'Failed to resolve presigned viewUrl for odometer photo',
+      );
+      return null;
+    }
+  }
 
   private mapEntityToResponse(entity: TripOdometerVerification): OdometerVerificationResponse {
     return {
@@ -200,7 +219,16 @@ export class TripOdometerService implements ITripOdometerService {
     if (!existing) {
       throw new NotFoundError('TripOdometerVerification', tripId);
     }
-    return this.mapEntityToResponse(existing);
+    const base = this.mapEntityToResponse(existing);
+    const [startOdometerPhotoUrl, endOdometerPhotoUrl] = await Promise.all([
+      this.resolvePhotoUrl(base.startOdometerPhotoKey),
+      this.resolvePhotoUrl(base.endOdometerPhotoKey),
+    ]);
+    return {
+      ...base,
+      startOdometerPhotoUrl,
+      endOdometerPhotoUrl,
+    };
   }
 
   async listDiscrepancies(query: DiscrepancyQueryDto): Promise<{

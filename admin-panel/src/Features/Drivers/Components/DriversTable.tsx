@@ -142,14 +142,14 @@ export const DriversTable: React.FC<DriversTableProps> = ({
               </div>
             </div>
 
-            {/* Column 2 (Center): Operating Area */}
+            {/* Column 2 (Center): Operating Regions */}
             <div className="md:text-center">
               <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
-                {driverRegions.length > 1 ? 'Operating Regions' : 'Operating Area'}
+                Operating Regions
               </span>
               <div className="flex items-center md:justify-center gap-1.5 text-text font-semibold text-sm mt-1 flex-wrap">
                 <MapPin className="w-4 h-4 text-primary shrink-0" />
-                {driverRegions.length > 1 ? (
+                {driverRegions.length > 0 ? (
                   <div className="flex flex-wrap items-center md:justify-center gap-1">
                     {driverRegions.map((regionName) => (
                       <span

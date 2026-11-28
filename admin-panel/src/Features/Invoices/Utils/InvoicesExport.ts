@@ -37,8 +37,7 @@ export function exportInvoicesToCsv(statements: Statement[], filenamePrefix = 'i
     'Status',
     'Trips Count',
     'Gross Freight (₹)',
-    'Driver Share (₹)',
-    'Fleet Share (₹)',
+    'Driver Payout (₹)',
     'Expenses (₹)',
     'Settlement UTR',
     'Created Date',
@@ -52,7 +51,6 @@ export function exportInvoicesToCsv(statements: Statement[], filenamePrefix = 'i
     s.tripsCount || 0,
     Number(s.totalTripAmount || 0).toFixed(2),
     Number(s.totalDriverShare || 0).toFixed(2),
-    Number(s.totalCompanyShare || 0).toFixed(2),
     Number(s.submittedExpenses ?? s.totalExpenses ?? 0).toFixed(2),
     `"${s.utrNumber || ''}"`,
     `"${s.createdAt ? new Date(s.createdAt).toISOString().slice(0, 10) : ''}"`,
@@ -91,8 +89,7 @@ export function exportInvoicesToExcel(statements: Statement[], filenamePrefix = 
       <Cell ss:StyleID="Header"><Data ss:Type="String">Status</Data></Cell>
       <Cell ss:StyleID="Header"><Data ss:Type="String">Trips</Data></Cell>
       <Cell ss:StyleID="Header"><Data ss:Type="String">Gross Freight (INR)</Data></Cell>
-      <Cell ss:StyleID="Header"><Data ss:Type="String">Driver Share (INR)</Data></Cell>
-      <Cell ss:StyleID="Header"><Data ss:Type="String">Fleet Share (INR)</Data></Cell>
+      <Cell ss:StyleID="Header"><Data ss:Type="String">Driver Payout (INR)</Data></Cell>
       <Cell ss:StyleID="Header"><Data ss:Type="String">Settlement UTR</Data></Cell>
     </Row>
   `
@@ -107,7 +104,6 @@ export function exportInvoicesToExcel(statements: Statement[], filenamePrefix = 
         <Cell ss:StyleID="Number"><Data ss:Type="Number">${s.tripsCount || 0}</Data></Cell>
         <Cell ss:StyleID="Currency"><Data ss:Type="Number">${Number(s.totalTripAmount || 0).toFixed(2)}</Data></Cell>
         <Cell ss:StyleID="Currency"><Data ss:Type="Number">${Number(s.totalDriverShare || 0).toFixed(2)}</Data></Cell>
-        <Cell ss:StyleID="Currency"><Data ss:Type="Number">${Number(s.totalCompanyShare || 0).toFixed(2)}</Data></Cell>
         <Cell ss:StyleID="Text"><Data ss:Type="String">${escapeXml(s.utrNumber || 'PENDING')}</Data></Cell>
       </Row>
     `
@@ -179,8 +175,7 @@ export function exportSingleStatementCsv(statement: Statement, lineItems: Statem
     `"Status","${statement.status}"`,
     `"Total Trips","${statement.tripsCount || lineItems.length || 0}"`,
     `"Gross Freight (INR)","${Number(statement.totalTripAmount || 0).toFixed(2)}"`,
-    `"Driver Share (INR)","${Number(statement.totalDriverShare || 0).toFixed(2)}"`,
-    `"Company Share (INR)","${Number(statement.totalCompanyShare || 0).toFixed(2)}"`,
+    `"Driver Payout (INR)","${Number(statement.totalDriverShare || 0).toFixed(2)}"`,
     `"Settlement UTR","${statement.utrNumber || 'PENDING'}"`,
     '',
     [
@@ -190,10 +185,7 @@ export function exportSingleStatementCsv(statement: Statement, lineItems: Statem
       '"Driver Code"',
       '"Completed At"',
       '"Trip Fare (INR)"',
-      '"Driver Split (%)"',
-      '"Driver Share (INR)"',
-      '"Company Split (%)"',
-      '"Company Share (INR)"',
+      '"Driver Payout (INR)"',
       '"Expense Amount (INR)"',
     ].join(','),
   ]
@@ -207,10 +199,7 @@ export function exportSingleStatementCsv(statement: Statement, lineItems: Statem
         `"${item.driverCode || ''}"`,
         `"${item.completedAt ? new Date(item.completedAt).toISOString() : ''}"`,
         Number(item.tripFare ?? item.tripAmount ?? 0).toFixed(2),
-        Number(item.driverSplitPercent || 0).toFixed(0),
         Number(item.driverShare || 0).toFixed(2),
-        Number(item.companySplitPercent || 0).toFixed(0),
-        Number(item.companyShare || 0).toFixed(2),
         Number(item.expenseAmount || 0).toFixed(2),
       ].join(',')
     )
@@ -248,10 +237,8 @@ export function exportSingleStatementExcel(statement: Statement, lineItems: Stat
     <Row>
       <Cell ss:StyleID="BoldLabel"><Data ss:Type="String">Gross Freight:</Data></Cell>
       <Cell ss:StyleID="Currency"><Data ss:Type="Number">${Number(statement.totalTripAmount || 0).toFixed(2)}</Data></Cell>
-      <Cell ss:StyleID="BoldLabel"><Data ss:Type="String">Driver Share:</Data></Cell>
+      <Cell ss:StyleID="BoldLabel"><Data ss:Type="String">Driver Payout:</Data></Cell>
       <Cell ss:StyleID="Currency"><Data ss:Type="Number">${Number(statement.totalDriverShare || 0).toFixed(2)}</Data></Cell>
-      <Cell ss:StyleID="BoldLabel"><Data ss:Type="String">Fleet Share:</Data></Cell>
-      <Cell ss:StyleID="Currency"><Data ss:Type="Number">${Number(statement.totalCompanyShare || 0).toFixed(2)}</Data></Cell>
     </Row>
     <Row><Cell><Data ss:Type="String"></Data></Cell></Row>
     <Row ss:Height="20">
@@ -260,8 +247,7 @@ export function exportSingleStatementExcel(statement: Statement, lineItems: Stat
       <Cell ss:StyleID="Header"><Data ss:Type="String">Driver Code</Data></Cell>
       <Cell ss:StyleID="Header"><Data ss:Type="String">Date</Data></Cell>
       <Cell ss:StyleID="Header"><Data ss:Type="String">Trip Fare (INR)</Data></Cell>
-      <Cell ss:StyleID="Header"><Data ss:Type="String">Driver Share (INR)</Data></Cell>
-      <Cell ss:StyleID="Header"><Data ss:Type="String">Fleet Share (INR)</Data></Cell>
+      <Cell ss:StyleID="Header"><Data ss:Type="String">Driver Payout (INR)</Data></Cell>
       <Cell ss:StyleID="Header"><Data ss:Type="String">Expenses (INR)</Data></Cell>
     </Row>
   `
@@ -276,7 +262,6 @@ export function exportSingleStatementExcel(statement: Statement, lineItems: Stat
         <Cell ss:StyleID="Text"><Data ss:Type="String">${escapeXml(dateStr)}</Data></Cell>
         <Cell ss:StyleID="Currency"><Data ss:Type="Number">${Number(item.tripFare ?? item.tripAmount ?? 0).toFixed(2)}</Data></Cell>
         <Cell ss:StyleID="Currency"><Data ss:Type="Number">${Number(item.driverShare || 0).toFixed(2)}</Data></Cell>
-        <Cell ss:StyleID="Currency"><Data ss:Type="Number">${Number(item.companyShare || 0).toFixed(2)}</Data></Cell>
         <Cell ss:StyleID="Currency"><Data ss:Type="Number">${Number(item.expenseAmount || 0).toFixed(2)}</Data></Cell>
       </Row>
     `
@@ -346,7 +331,6 @@ export function printOrDownloadInvoicePdf(statement: Statement, lineItems: State
   const totalBillAmount = Number(statement.totalTripAmount || 0) + expensesAmount
   const total = totalBillAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })
   const driverShare = Number(statement.totalDriverShare || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })
-  const fleetShare = Number(statement.totalCompanyShare || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })
   const expenses = expensesAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })
   const safeNumber = statement.statementNumber || 'STATEMENT'
 
@@ -417,7 +401,7 @@ export function printOrDownloadInvoicePdf(statement: Statement, lineItems: State
             </div>
           </div>
 
-          <div class="kpi-row">
+          <div class="kpi-row" style="grid-template-columns: repeat(3, 1fr);">
             <div class="kpi-box">
               <span>Gross Freight</span>
               <strong style="color: #6F2794;">₹${total}</strong>
@@ -425,10 +409,6 @@ export function printOrDownloadInvoicePdf(statement: Statement, lineItems: State
             <div class="kpi-box">
               <span>Driver Payout</span>
               <strong style="color: #059669;">₹${driverShare}</strong>
-            </div>
-            <div class="kpi-box">
-              <span>Fleet Share</span>
-              <strong style="color: #2563eb;">₹${fleetShare}</strong>
             </div>
             <div class="kpi-box">
               <span>Total Expenses</span>
@@ -444,8 +424,7 @@ export function printOrDownloadInvoicePdf(statement: Statement, lineItems: State
                 <th>Driver</th>
                 <th>Date</th>
                 <th style="text-align: right;">Fare (₹)</th>
-                <th style="text-align: right;">Driver Share (₹)</th>
-                <th style="text-align: right;">Fleet Share (₹)</th>
+                <th style="text-align: right;">Driver Payout (₹)</th>
               </tr>
             </thead>
             <tbody>
@@ -458,7 +437,6 @@ export function printOrDownloadInvoicePdf(statement: Statement, lineItems: State
                   <td>${item.completedAt ? new Date(item.completedAt).toISOString().slice(0, 10) : ''}</td>
                   <td style="text-align: right; font-weight: 600;">₹${Number(item.tripFare ?? item.tripAmount ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                   <td style="text-align: right; color: #059669;">₹${Number(item.driverShare || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                  <td style="text-align: right; color: #2563eb;">₹${Number(item.companyShare || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                 </tr>
               `
                 )

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Plus, Search, Package, ShieldAlert, History, Filter, RotateCcw } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
@@ -17,7 +18,6 @@ import { AssignDriverModal } from '../Components/AssignDriverModal'
 import { ResolveOdometerModal } from '../Components/ResolveOdometerModal'
 import { useTripsList, useTripsSummary, usePendingBackdatedReviews } from '../Hooks/UseTripQueries'
 import { useDiscrepanciesList } from '../Hooks/UseOdometerQueries'
-import { tripsApi } from '../Api/TripsApi'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useDebounce } from '@/Hooks/UseDebounce'
 import type { Trip, TripStatus, TripCategory, DiscrepancyListItem } from '../Types'
@@ -25,6 +25,7 @@ import type { Trip, TripStatus, TripCategory, DiscrepancyListItem } from '../Typ
 type TripsTabId = TripStatus | 'VARIANCE_HOLDS'
 
 export const TripsPage: React.FC = () => {
+  const navigate = useNavigate()
   const currentAdmin = useAuthStore((s) => s.admin)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search.trim(), 300)
@@ -53,6 +54,8 @@ export const TripsPage: React.FC = () => {
     currentAdmin?.role === 'SUPER_ADMIN' ||
     currentAdmin?.role === 'ADMIN' ||
     currentAdmin?.role === 'LEAD_HEAD'
+  const canLogOfflineTrip =
+    canReviewBackdated || currentAdmin?.role === 'OPERATIONS_EXECUTIVE'
 
   const { data: summaryData, isLoading: isLoadingSummary } = useTripsSummary()
   const { data: pendingReviewsData } = usePendingBackdatedReviews({ page: 1, limit: 10 })
@@ -106,20 +109,8 @@ export const TripsPage: React.FC = () => {
     )
   }, [heldItems, debouncedSearch])
 
-  const handleOpenTripFromHold = async (tripId: string) => {
-    const existing = trips.find((t) => t.id === tripId)
-    if (existing) {
-      setSelectedTrip(existing)
-      return
-    }
-    try {
-      const fetched = await tripsApi.getTripById(tripId)
-      if (fetched) {
-        setSelectedTrip(fetched)
-      }
-    } catch {
-      // ignore
-    }
+  const handleOpenTripFromHold = (tripId: string) => {
+    navigate(`/trips/${tripId}`)
   }
 
   const tabs: { id: TripsTabId; label: string; badge?: number }[] = [
@@ -151,32 +142,32 @@ export const TripsPage: React.FC = () => {
       {/* Action Header */}
       <div className="flex items-center justify-end flex-wrap gap-2.5">
         {canReviewBackdated && (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsPendingReviewsOpen(true)}
-              className="border-amber-300 text-amber-800 hover:bg-amber-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
-            >
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-              <span>Offline Reviews</span>
-              {pendingReviewsCount > 0 && (
-                <span className="bg-amber-600 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full ml-0.5">
-                  {pendingReviewsCount}
-                </span>
-              )}
-            </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsPendingReviewsOpen(true)}
+            className="border-amber-300 text-amber-800 hover:bg-amber-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
+          >
+            <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+            <span>Offline Reviews</span>
+            {pendingReviewsCount > 0 && (
+              <span className="bg-amber-600 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full ml-0.5">
+                {pendingReviewsCount}
+              </span>
+            )}
+          </Button>
+        )}
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsCreateBackdatedOpen(true)}
-              className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
-            >
-              <History className="w-3.5 h-3.5" />
-              <span>Log Offline Trip</span>
-            </Button>
-          </>
+        {canLogOfflineTrip && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsCreateBackdatedOpen(true)}
+            className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>Log Offline Trip</span>
+          </Button>
         )}
 
         <Button
@@ -395,7 +386,7 @@ export const TripsPage: React.FC = () => {
         <TripsTable
           trips={trips}
           isLoading={isLoadingTrips}
-          onSelectTrip={(trip) => setSelectedTrip(trip)}
+          onSelectTrip={(trip) => navigate(`/trips/${trip.id}`)}
           onAssignDriver={(trip) => setAssigningTrip(trip)}
           onEditTrip={(trip) => setEditingTrip(trip)}
         />

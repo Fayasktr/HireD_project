@@ -48,7 +48,7 @@ export function createAdminTripsRouter(
 
   router.post(
     '/offline',
-    adminOnlyAuth,
+    opsAuth,
     validateBody(createBackdatedTripSchema),
     (req, res, next) => controller.createBackdatedTrip(req, res, next),
   );

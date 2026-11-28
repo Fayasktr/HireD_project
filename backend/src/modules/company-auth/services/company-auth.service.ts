@@ -8,6 +8,7 @@
 
 import {
   AccountSuspendedError,
+  EmailAlreadyExistsError,
   InvalidCredentialsError,
   NotFoundError,
   UnauthorizedError,
@@ -23,6 +24,7 @@ import {
   CompanyLoginMethod,
   CompanyLoginResult,
   CompanyProfileDto,
+  CompanyPublicDto,
   CompanySetupPasswordInput,
   ForgotPasswordInput,
   ICompanyAuthRepository,
@@ -30,6 +32,7 @@ import {
   ICompanyPasswordResetService,
   ICompanyTokenService,
   ResetPasswordInput,
+  UpdateCompanyProfileInput,
   VerifyResetTokenResult,
 } from '../types/company-auth.types.js';
 import { companyTokenService } from './company-token.service.js';
@@ -279,6 +282,34 @@ export class CompanyAuthService implements ICompanyAuthService {
       totalPasskeys: passkeys.length,
       lastLogin: lastLogin ? lastLogin.toISOString() : null,
     };
+  }
+
+  public async updateProfile(
+    companyId: string,
+    input: UpdateCompanyProfileInput
+  ): Promise<CompanyPublicDto> {
+    const company = await this.repository.findCompanyById(companyId);
+    if (!company) {
+      throw new NotFoundError('Company', companyId);
+    }
+    if (company.isSuspended) {
+      throw new AccountSuspendedError('Account suspended. Please contact operations.');
+    }
+
+    const normalizedEmail = input.contactEmail.toLowerCase().trim();
+    if (normalizedEmail !== company.contactEmail.toLowerCase()) {
+      const existingByEmail = await this.repository.findCompanyByEmail(normalizedEmail);
+      if (existingByEmail && existingByEmail.id !== companyId) {
+        throw new EmailAlreadyExistsError('A company with this email address already exists.');
+      }
+    }
+
+    const updated = await this.repository.updateContactProfile(companyId, {
+      contactPerson: input.contactPerson.trim(),
+      contactPhone: input.contactPhone.trim(),
+      contactEmail: normalizedEmail,
+    });
+    return updated.toJSON();
   }
 
   public requestPasswordReset(

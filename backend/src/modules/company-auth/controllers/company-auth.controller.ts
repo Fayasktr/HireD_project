@@ -136,6 +136,15 @@ export class CompanyAuthController implements ICompanyAuthController {
     }
   }
 
+  public async updateProfile(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const company = await this.authService.updateProfile(res.locals.companyId, req.body);
+      sendSuccess(res, { company }, 'Company profile updated successfully.', 200);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   public async getPasskeyRegisterOptions(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const options = await this.passkeyService.generateRegistrationOptions(this.getCompanyId(req, res));

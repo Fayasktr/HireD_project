@@ -26,7 +26,7 @@ export const ApproveLeaveModal: React.FC<ApproveLeaveModalProps> = ({
     onClose()
   }
 
-  const formattedDate = new Date(concern.route.scheduledAt).toLocaleString()
+  const formattedDate = new Date(concern.route.scheduledAt).toLocaleString('en-IN', { hour12: true })
 
   return (
     <Modal

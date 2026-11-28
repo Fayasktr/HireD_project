@@ -35,6 +35,8 @@ import { AdminConcernsService } from './services/admin-concerns.service.js';
 import { AdminConcernsController } from './controllers/admin-concerns.controller.js';
 import { createAdminTelemetryRouter } from './routes/admin-telemetry.routes.js';
 import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port.js';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
+import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage.js';
 
 export * from './types/admin-telemetry.types.js';
 export * from './types/admin-vehicle-replacement.types.js';
@@ -77,7 +79,8 @@ export function createAdminTelemetryModule(
   authMiddleware?: RequestHandler,
   customVehicleReplacementRepo?: IAdminVehicleReplacementRepository,
   customConcernsRepo?: IAdminConcernsRepository,
-  activityLogger?: ITripActivityLogger
+  activityLogger?: ITripActivityLogger,
+  storage?: PrivateObjectStorage,
 ): AdminTelemetryModule {
   const isTelemetryRepo =
     typeof (dbClientOrRepository as IAdminTelemetryRepository).findLiveTrips === 'function';
@@ -151,7 +154,16 @@ export function createAdminTelemetryModule(
     );
   }
 
-  const service = new AdminTelemetryService(repository);
+  let resolvedStorage = storage;
+  if (!resolvedStorage && !isTelemetryRepo) {
+    try {
+      resolvedStorage = new S3DriverDocumentStorage();
+    } catch {
+      resolvedStorage = undefined;
+    }
+  }
+
+  const service = new AdminTelemetryService(repository, resolvedStorage);
   const controller = new AdminTelemetryController(service);
 
   const vehicleReplacementService = new AdminVehicleReplacementService(

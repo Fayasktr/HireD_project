@@ -291,6 +291,7 @@ export interface PreStartTripRecord {
   code: string;
   status: string;
   entityType?: 'B2B' | 'B2C';
+  otpRequired?: boolean;
   driverId: string;
   scheduledAt: Date;
   notes: string | null;
@@ -335,6 +336,9 @@ export interface EditPreStartTripDto {
   extraContactPhone?: string | null;
   scheduledAt?: Date;
   notes?: string | null;
+  company?: string;
+  otpRequired?: boolean;
+  driverMessage?: string | null;
   reason?: string;
   opsOverrideConfirm?: boolean;
 }

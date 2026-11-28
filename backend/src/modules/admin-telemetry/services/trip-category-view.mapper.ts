@@ -1,6 +1,14 @@
 import { LiveTripCategoryViewDto, LiveTripCommercialDto, LiveTripRecord } from '../types/admin-telemetry.types.js';
 
-export const TRIP_EDIT_LOCK_MESSAGE = 'Trip in Progress — Edits Locked';
+export const TRIP_EDIT_LOCK_MESSAGE = 'Completed or cancelled trips cannot be edited';
+
+const EDITABLE_TRIP_STATUSES = new Set([
+  'ASSIGNED',
+  'DRIVER_REACHED_PICKUP',
+  'ONGOING',
+  'DRIVER_REACHED_DESTINATION',
+  'ISSUE_IN_BETWEEN_TRIP',
+]);
 
 // build category-specific detail view for staff trip drawer
 export function buildTripCategoryView(record: LiveTripRecord): LiveTripCategoryViewDto {
@@ -60,9 +68,9 @@ export function buildTripCategoryView(record: LiveTripRecord): LiveTripCategoryV
   return view;
 }
 
-// resolve editability state for pre-start lock badge
+// resolve editability state for pre-start and active trips
 export function resolveTripEditLock(status: string): { isEditable: boolean; editLockReason: string | null } {
-  if (status === 'ASSIGNED') {
+  if (EDITABLE_TRIP_STATUSES.has(status)) {
     return { isEditable: true, editLockReason: null };
   }
   return { isEditable: false, editLockReason: TRIP_EDIT_LOCK_MESSAGE };
@@ -91,5 +99,8 @@ export function mapCommercialForViewer(
     walletCreditAmount: toNum(record.commercial.walletCreditAmount),
     payoutStatus: record.commercial.payoutStatus ?? null,
     payoutHoldStatus: record.commercial.payoutHoldStatus ?? 'NONE',
+    ...(record.commercial.appliedDriverType !== undefined
+      ? { appliedDriverType: record.commercial.appliedDriverType }
+      : {}),
   };
 }

@@ -11,7 +11,13 @@ import { Request, Response, NextFunction } from 'express';
 /**
  * Supported active trip filter statuses
  */
-export type LiveTripFilterStatus = 'ONGOING' | 'ASSIGNED' | 'ALL_ACTIVE';
+export type LiveTripFilterStatus =
+  | 'ONGOING'
+  | 'ASSIGNED'
+  | 'ALL_ACTIVE'
+  | 'CLOSED'
+  | 'UNASSIGNED'
+  | 'CANCELLED';
 
 /**
  * Raw coordinates structure

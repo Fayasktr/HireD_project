@@ -35,11 +35,17 @@ export function normalizeTrip(raw: unknown): Trip {
 
   const statusMap: Record<string, Trip['status']> = {
     ONGOING: 'STARTED',
+    DRIVER_REACHED_DESTINATION: 'STARTED',
+    ISSUE_IN_BETWEEN_TRIP: 'STARTED',
     ASSIGNED: 'ASSIGNED',
+    DRIVER_REACHED_PICKUP: 'ASSIGNED',
     CLOSED: 'COMPLETED',
     CANCELLED: 'CANCELLED',
     UNASSIGNED: 'UNASSIGNED',
   }
+
+  const commercial = (r.commercial || {}) as Record<string, unknown>
+  const odometer = (r.odometerVerification || {}) as Record<string, unknown>
 
   const rawStatus = String(r.status || 'UNASSIGNED')
   const status: Trip['status'] = statusMap[rawStatus] || (driver.id ? 'ASSIGNED' : 'UNASSIGNED')
@@ -85,10 +91,15 @@ export function normalizeTrip(raw: unknown): Trip {
     vehicleName: (vehicle.model as string) || (r.vehicleName as string) || null,
     vehicleNumber: (vehicle.registrationNumber as string) || (r.vehicleNumber as string) || null,
     transmission: (vehicle.transmission || r.transmission || 'MANUAL') as Trip['transmission'],
-    tripAmount: Number(r.tripAmount ?? r.fare ?? 0),
-    driverSplitPercent: Number(r.driverSplitPercent ?? 70),
-    driverShareAmount: Number(r.driverShareAmount ?? 0),
-    companyShareAmount: Number(r.companyShareAmount ?? 0),
+    tripAmount: Number(r.tripAmount ?? commercial.tripAmount ?? r.fare ?? 0),
+    driverSplitPercent: Number(r.driverSplitPercent ?? commercial.driverSplitPercent ?? 70),
+    driverShareAmount: Number(r.driverShareAmount ?? commercial.walletCreditAmount ?? 0),
+    companyShareAmount: Number(
+      r.companyShareAmount ??
+        (commercial.tripAmount != null && commercial.walletCreditAmount != null
+          ? Number(commercial.tripAmount) - Number(commercial.walletCreditAmount)
+          : 0)
+    ),
     status,
     otpCode: String(r.dropOtp || r.otpCode || ''),
     driverId: (driver.id as string) || (r.driverId as string) || null,
@@ -115,12 +126,24 @@ export function normalizeTrip(raw: unknown): Trip {
     manualEvidence: Boolean(r.manualEvidence),
     reviewStatus: (r.reviewStatus as Trip['reviewStatus']) || (r.isBackdated ? 'PENDING_REVIEW' : undefined),
     justification: (r.justification as string | null) || null,
-    startOdometerReading: r.startOdometerReading != null ? Number(r.startOdometerReading) : null,
-    endOdometerReading: r.endOdometerReading != null ? Number(r.endOdometerReading) : null,
+    startOdometerReading:
+      r.startOdometerReading != null
+        ? Number(r.startOdometerReading)
+        : odometer.startOdometerReading != null
+          ? Number(odometer.startOdometerReading)
+          : null,
+    endOdometerReading:
+      r.endOdometerReading != null
+        ? Number(r.endOdometerReading)
+        : odometer.endOdometerReading != null
+          ? Number(odometer.endOdometerReading)
+          : null,
     createdAt: (r.createdAt as string) || new Date().toISOString(),
     updatedAt: (r.updatedAt as string) || new Date().toISOString(),
   }
 }
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 const inFlightTripRequests = new Map<string, Promise<{ data: Trip[]; total: number; page: number; limit: number }>>()
 let inFlightSummaryPromise: Promise<TripsSummary> | null = null
@@ -154,6 +177,17 @@ export const tripsApi = {
         const queryParams: Record<string, unknown> = {
           limit: params?.limit ?? 25,
           ...params,
+        }
+        // Omit legacy region strings so strict backend Zod query schemas never reject them
+        delete queryParams.regions
+        delete queryParams.region
+        if (typeof queryParams.regionId === 'string') {
+          const trimmed = queryParams.regionId.trim()
+          if (UUID_REGEX.test(trimmed)) {
+            queryParams.regionId = trimmed
+          } else {
+            delete queryParams.regionId
+          }
         }
         if (params?.entityType === 'ALL') delete queryParams.entityType
         if (params?.category === 'ALL') delete queryParams.category

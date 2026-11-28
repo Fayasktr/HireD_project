@@ -481,6 +481,27 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
       const url = new URL(capturedUrl!)
       expect(url.searchParams.get('status')).toBe('ALL')
       expect(url.searchParams.get('limit')).toBe('25')
+      expect(url.searchParams.has('regions')).toBe(false)
+      expect(url.searchParams.has('region')).toBe(false)
     })
+  })
+
+  it('displays an error banner with retry button when /api/v1/staff/trips fails', async () => {
+    const { server } = await import('@/Test/Setup')
+    const { http, HttpResponse } = await import('msw')
+
+    server.use(
+      http.get('/api/v1/staff/trips', () =>
+        HttpResponse.json(
+          { status: 'error', message: 'Invalid query parameters' },
+          { status: 400 }
+        )
+      )
+    )
+
+    renderApp('/trips')
+
+    expect(await screen.findByText(/Failed to load trips/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument()
   })
 })

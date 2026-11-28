@@ -341,4 +341,52 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
   });
+
+  describe('GET /api/v1/staff/trips - Trips Management List', () => {
+    it('supports ALL, STARTED, COMPLETED, ASSIGNED, and UNASSIGNED status filters', async () => {
+      const ongoingTrip = createSampleRecord({ id: 'a1111111-1111-1111-1111-111111111111', status: 'ONGOING' });
+      const assignedTrip = createSampleRecord({ id: 'a2222222-2222-2222-2222-222222222222', status: 'ASSIGNED', startedAt: null });
+      const closedTrip = createSampleRecord({ id: 'a3333333-3333-3333-3333-333333333333', status: 'CLOSED' });
+      repository.seedTrips([ongoingTrip, assignedTrip, closedTrip]);
+
+      const adminToken = generateAdminToken();
+
+      const allWithCompleted = await request(app)
+        .get('/api/v1/staff/trips?status=ALL&includeCompleted=true&limit=25')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(allWithCompleted.status).toBe(200);
+      expect(allWithCompleted.body.data.trips).toHaveLength(3);
+
+      const startedRes = await request(app)
+        .get('/api/v1/staff/trips?status=STARTED')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(startedRes.status).toBe(200);
+      expect(startedRes.body.data.trips).toHaveLength(1);
+      expect(startedRes.body.data.trips[0].status).toBe('ONGOING');
+
+      const completedRes = await request(app)
+        .get('/api/v1/staff/trips?status=COMPLETED&includeCompleted=true')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(completedRes.status).toBe(200);
+      expect(completedRes.body.data.trips).toHaveLength(1);
+      expect(completedRes.body.data.trips[0].status).toBe('CLOSED');
+
+      const unassignedRes = await request(app)
+        .get('/api/v1/staff/trips?status=UNASSIGNED')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(unassignedRes.status).toBe(200);
+      expect(unassignedRes.body.data.trips).toHaveLength(0);
+    });
+
+    it('rejects unrecognized regions query param with 400 VALIDATION_ERROR', async () => {
+      const adminToken = generateAdminToken();
+      const res = await request(app)
+        .get('/api/v1/staff/trips?status=ALL&regions=Kochi,Angamaly')
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+  });
 });

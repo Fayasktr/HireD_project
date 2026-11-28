@@ -104,14 +104,33 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     const where: Prisma.TripWhereInput = {};
 
     // Status filter
-    if (query.status === 'ASSIGNED') {
-      where.status = query.includeCompleted ? { in: ['ASSIGNED', 'CLOSED'] } : 'ASSIGNED';
-    } else if (query.status === 'ALL_ACTIVE') {
+    if (query.status === 'CLOSED') {
+      where.status = 'CLOSED';
+    } else if (query.status === 'CANCELLED') {
+      where.status = 'CANCELLED';
+    } else if (query.status === 'UNASSIGNED') {
+      where.id = { in: [] };
+    } else if (query.status === 'ASSIGNED') {
+      const assignedStatuses = ['ASSIGNED', 'DRIVER_REACHED_PICKUP'] as const;
       where.status = query.includeCompleted
-        ? { in: ['ONGOING', 'ASSIGNED', 'CLOSED'] }
-        : { in: ['ONGOING', 'ASSIGNED'] };
+        ? { in: [...assignedStatuses, 'CLOSED'] }
+        : { in: [...assignedStatuses] };
+    } else if (query.status === 'ALL_ACTIVE') {
+      const activeStatuses = [
+        'ONGOING',
+        'DRIVER_REACHED_PICKUP',
+        'DRIVER_REACHED_DESTINATION',
+        'ISSUE_IN_BETWEEN_TRIP',
+        'ASSIGNED',
+      ] as const;
+      where.status = query.includeCompleted
+        ? { in: [...activeStatuses, 'CLOSED'] }
+        : { in: [...activeStatuses] };
     } else {
-      where.status = query.includeCompleted ? { in: ['ONGOING', 'CLOSED'] } : 'ONGOING';
+      const ongoingStatuses = ['ONGOING', 'DRIVER_REACHED_DESTINATION', 'ISSUE_IN_BETWEEN_TRIP'] as const;
+      where.status = query.includeCompleted
+        ? { in: [...ongoingStatuses, 'CLOSED'] }
+        : { in: [...ongoingStatuses] };
     }
 
     // Phase 2 classification & workflow filters

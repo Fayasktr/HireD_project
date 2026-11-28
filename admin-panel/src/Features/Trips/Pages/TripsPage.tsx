@@ -57,7 +57,13 @@ export const TripsPage: React.FC = () => {
   const pendingReviewsCount = pendingReviewsData?.pagination?.total ?? pendingReviewsData?.items?.length ?? 0
 
   // Standard trips list (when not viewing variance holds)
-  const { data: tripsData, isLoading: isLoadingTrips, refetch } = useTripsList({
+  const {
+    data: tripsData,
+    isLoading: isLoadingTrips,
+    isError: isTripsError,
+    error: tripsError,
+    refetch,
+  } = useTripsList({
     search: debouncedSearch || undefined,
     status: statusTab === 'VARIANCE_HOLDS' ? undefined : (statusTab as TripStatus),
     entityType,
@@ -361,6 +367,24 @@ export const TripsPage: React.FC = () => {
           onSelectTrip={handleOpenTripFromHold}
           onResolve={(item) => setResolvingDiscrepancy(item)}
         />
+      ) : isTripsError ? (
+        <div className="p-6 bg-rose-50 border border-rose-200 rounded-2xl flex items-center justify-between gap-4">
+          <div className="text-xs text-rose-800">
+            <p className="font-semibold">Failed to load trips</p>
+            <p className="mt-0.5 text-rose-700">
+              {tripsError instanceof Error ? tripsError.message : 'Unable to fetch trips from server.'}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            className="border-rose-300 text-rose-800 hover:bg-rose-100 text-xs"
+          >
+            Retry
+          </Button>
+        </div>
       ) : (
         <TripsTable
           trips={trips}

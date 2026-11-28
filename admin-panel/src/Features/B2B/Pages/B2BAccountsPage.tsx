@@ -1,21 +1,23 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Search,
   Plus,
   IndianRupee,
 } from 'lucide-react'
+import { COMPANIES } from '@/Lib/Constants'
 import { B2BMetricsCards } from '@/Features/B2B/Components/B2BMetricsCards'
 import { B2BTable } from '@/Features/B2B/Components/B2BTable'
 import { CreateCompanyModal } from '@/Features/B2B/Components/CreateCompanyModal'
 import { EditCompanyModal } from '@/Features/B2B/Components/EditCompanyModal'
 import { SuspendCompanyModal } from '@/Features/B2B/Components/SuspendCompanyModal'
-import { CompanyDetailDrawer } from '@/Features/B2B/Components/CompanyDetailDrawer'
 import { ClientPriceChartModal } from '@/Features/B2B/Components/ClientPriceChartModal'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
 export function B2BAccountsPage() {
+  const navigate = useNavigate()
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<CompanyStatus | 'ALL'>('ALL')
@@ -53,7 +55,6 @@ export function B2BAccountsPage() {
     company: Company
     targetStatus: CompanyStatus
   } | null>(null)
-  const [selectedDrawerCompany, setSelectedDrawerCompany] = useState<Company | null>(null)
 
   const companiesList = data?.items || []
   const total = data?.pagination?.total ?? companiesList.length
@@ -79,7 +80,7 @@ export function B2BAccountsPage() {
   }
 
   const handleSelectCompany = (company: Company) => {
-    setSelectedDrawerCompany(company)
+    navigate(`${COMPANIES}/${company.id}`)
   }
 
   return (
@@ -282,9 +283,6 @@ export function B2BAccountsPage() {
         onClose={() => setEditingCompany(null)}
         onSuccess={() => {
           refetch()
-          if (selectedDrawerCompany && editingCompany && selectedDrawerCompany.id === editingCompany.id) {
-            setSelectedDrawerCompany(null)
-          }
         }}
       />
 
@@ -297,27 +295,9 @@ export function B2BAccountsPage() {
           onClose={() => setStatusModalCompany(null)}
           onSuccess={() => {
             refetch()
-            if (selectedDrawerCompany && selectedDrawerCompany.id === statusModalCompany.company.id) {
-              setSelectedDrawerCompany(null)
-            }
           }}
         />
       )}
-
-      {/* company detail drawer */}
-      <CompanyDetailDrawer
-        company={selectedDrawerCompany}
-        isOpen={Boolean(selectedDrawerCompany)}
-        onClose={() => setSelectedDrawerCompany(null)}
-        onEdit={(company) => {
-          setSelectedDrawerCompany(null)
-          setEditingCompany(company)
-        }}
-        onToggleStatus={(company, targetStatus) => {
-          setSelectedDrawerCompany(null)
-          setStatusModalCompany({ company, targetStatus })
-        }}
-      />
 
       {/* Global Client Price Chart Modal */}
       <ClientPriceChartModal

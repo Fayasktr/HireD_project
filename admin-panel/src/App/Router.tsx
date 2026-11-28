@@ -9,6 +9,7 @@ import {
   TRIP_LOGS,
   LIVE_MONITOR,
   COMPANIES,
+  COMPANY_DETAIL,
   B2B_ACCOUNTS,
   DRIVERS,
   DRIVER_ONBOARDING,
@@ -65,6 +66,9 @@ const DriverOnboardingPage = lazy(() =>
 // Management & Analytics Pages (Lazy-Loaded)
 const B2BAccountsPage = lazy(() =>
   import('@/Features/B2B/Pages/B2BAccountsPage').then((m) => ({ default: m.B2BAccountsPage }))
+)
+const CompanyDetailPage = lazy(() =>
+  import('@/Features/B2B/Pages/CompanyDetailPage').then((m) => ({ default: m.CompanyDetailPage }))
 )
 const InvoicesPage = lazy(() =>
   import('@/Features/Invoices/Pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage }))
@@ -237,6 +241,14 @@ export const routes: RouteObject[] = [
                 element: (
                   <Suspense fallback={<PageLoader />}>
                     <B2BAccountsPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: COMPANY_DETAIL,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <CompanyDetailPage />
                   </Suspense>
                 ),
               },

@@ -181,6 +181,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
               <input
                 id="pickup-location-input"
                 type="text"
+                readOnly
                 value={pickupLocation}
                 onChange={(e) => onPickupLocationChange(e.target.value)}
                 placeholder={categoryMeta.pickupPlaceholder}
@@ -211,6 +212,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
               <input
                 id="destination-location-input"
                 type="text"
+                readOnly
                 value={destinationLocation}
                 onChange={(e) => onDestinationLocationChange(e.target.value)}
                 placeholder={categoryMeta.dropPlaceholder}

@@ -139,8 +139,6 @@ Future<void> _pump(
 AppButton _cta(WidgetTester tester) =>
     tester.widget<AppButton>(find.byType(AppButton).last);
 
-Finder get _ctaFinder => find.byType(AppButton).last;
-
 Future<void> _chooseGallery(WidgetTester tester) async {
   await tester.tap(find.text(OnboardingStrings.profilePictureTapToAdd));
   await tester.pumpAndSettle();

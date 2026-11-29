@@ -111,8 +111,6 @@ Future<void> _pump(
 AppButton _cta(WidgetTester tester) =>
     tester.widget<AppButton>(find.byType(AppButton).last);
 
-Finder get _ctaFinder => find.byType(AppButton).last;
-
 Future<void> _tapVisible(WidgetTester tester, String label) async {
   final finder = find.text(label);
   await tester.ensureVisible(finder);

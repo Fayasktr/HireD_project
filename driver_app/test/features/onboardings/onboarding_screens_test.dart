@@ -32,8 +32,6 @@ Future<void> _pumpScreen(WidgetTester tester, Widget screen) async {
 AppButton _ctaButton(WidgetTester tester) =>
     tester.widget<AppButton>(find.byType(AppButton));
 
-Finder get _ctaFinder => find.byType(AppButton);
-
 void main() {
   late DocumentOnboardingController controller;
 

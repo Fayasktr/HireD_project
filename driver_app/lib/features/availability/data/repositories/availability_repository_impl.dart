@@ -1,6 +1,7 @@
 import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/core/storage/token_manager.dart';
+import 'package:driver_app/features/availability/data/cache/availability_duty_cache.dart';
 import 'package:driver_app/features/availability/data/datasources/availability_remote_datasource.dart';
 import 'package:driver_app/features/availability/data/dto/availability_dto.dart';
 import 'package:driver_app/features/availability/domain/entities/driver_availability.dart';
@@ -28,10 +29,13 @@ class AvailabilityRepositoryImpl implements AvailabilityRepository {
         );
       }
       final dto = await _remote.fetchAvailability(accessToken: token);
+      await AvailabilityDutyCache.saveDto(dto);
       return Right(dto.toSnapshot());
     } on UnauthorizedException catch (e) {
       return Left(UnauthorizedFailure(e.message));
     } on NetworkException catch (e) {
+      final cached = AvailabilityDutyCache.readSnapshot();
+      if (cached != null) return Right(cached);
       return Left(NetworkFailure(e.message));
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));

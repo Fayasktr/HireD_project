@@ -54,6 +54,11 @@ class EarningsStrings {
       'When a trip closes, your earnings show up here.';
   static const String emptyBodySalaried =
       'Trip credits appear when trips close. Your monthly salary is shown above for reference.';
+  static const String offlineBannerMessage =
+      'Showing saved wallet. Connect to load transactions.';
+  static const String offlineEmptyTitle = 'Transactions unavailable offline';
+  static const String offlineEmptyBody =
+      'Your wallet totals above are from the last sync. Pull to refresh when you are back online.';
   static const String unavailable = 'Not yet';
   static const String errorTitle = 'Could not load wallet';
   static const String errorBody = 'Check your connection and try again.';

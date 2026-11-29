@@ -20,6 +20,7 @@ Flutter-only P0 work lives in `driver_app/`. This file lists backend or API expe
 | Optional: signed upload URL TTL ≥ retry window | Queue may retry minutes later; short-lived URLs force a fresh upload-url call (app already re-requests). |
 | Optional: dedicated “complete evidence object key” without full start/close | Would let the queue finish uploads without re-running the whole start/close mutation. |
 | Support / contact endpoints if defaults should be server-driven | App caches defaults + `updateContact` locally; no live support API wired yet. |
+| N/A — history / wallet ledger offline | Driver app intentionally does **not** cache trip history or wallet transaction rows; only today's duty trips, availability calendar, and wallet **card** summary. |
 
 ## Explicitly out of scope here
 

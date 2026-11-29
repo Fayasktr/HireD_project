@@ -1,58 +1,57 @@
 import 'package:driver_app/core/cache/duty_cache_keys.dart';
 import 'package:driver_app/core/cache/duty_cache_store.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_driver_type.dart';
-import 'package:driver_app/features/earnings/domain/entities/wallet_entry_type.dart';
-import 'package:driver_app/features/earnings/domain/entities/wallet_ledger_direction.dart';
+import 'package:driver_app/features/earnings/domain/entities/wallet_salary_info.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_snapshot.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_summary.dart';
-import 'package:driver_app/features/earnings/domain/entities/wallet_transaction.dart';
 import 'package:flutter/foundation.dart';
 
-/// Persists the last successful default wallet snapshot for offline open.
+/// Persists wallet **card** summary only (no transaction rows) for offline open.
 abstract final class WalletDutyCache {
-  static Future<void> save(WalletSnapshot snapshot) async {
+  static Future<void> saveSummary(WalletSummary summary) async {
     try {
       await DutyCacheStore.instance.writeJson(
         DutyCacheKeys.walletSnapshotJson,
         {
           'summary': {
-            'totalEarnedRupees': snapshot.summary.totalEarnedRupees,
-            'monthEarningsRupees': snapshot.summary.monthEarningsRupees,
+            'totalEarnedRupees': summary.totalEarnedRupees,
+            'monthEarningsRupees': summary.monthEarningsRupees,
             'lastCreditedAtUtc':
-                snapshot.summary.lastCreditedAtUtc?.toIso8601String(),
-            'driverType': snapshot.summary.driverType?.name,
-            'monthSalaryRupees': snapshot.summary.monthSalaryRupees,
+                summary.lastCreditedAtUtc?.toIso8601String(),
+            'driverType': summary.driverType?.name,
+            'monthSalaryRupees': summary.monthSalaryRupees,
             'monthSalaryPercentEarningsRupees':
-                snapshot.summary.monthSalaryPercentEarningsRupees,
+                summary.monthSalaryPercentEarningsRupees,
             'monthTotalCompensationRupees':
-                snapshot.summary.monthTotalCompensationRupees,
-            'lifetimeTripEarningsRupees':
-                snapshot.summary.lifetimeTripEarningsRupees,
+                summary.monthTotalCompensationRupees,
+            'lifetimeTripEarningsRupees': summary.lifetimeTripEarningsRupees,
+            if (summary.salary != null)
+              'salary': {
+                'monthlySalaryRupees': summary.salary!.monthlySalaryRupees,
+                'salaryPayoutPercent': summary.salary!.salaryPayoutPercent,
+                'isInformationalOnly': summary.salary!.isInformationalOnly,
+                'payrollMonth': summary.salary!.payrollMonth,
+                'status': summary.salary!.status.name,
+              },
           },
-          'transactions': snapshot.transactions
-              .map(
-                (t) => {
-                  'id': t.id,
-                  'tripCode': t.tripCode,
-                  'routeLabel': t.routeLabel,
-                  'title': t.title,
-                  'creditedAtUtc': t.creditedAtUtc.toIso8601String(),
-                  'amountRupees': t.amountRupees,
-                  'balanceAfterRupees': t.balanceAfterRupees,
-                  'entryType': t.entryType.name,
-                  'direction': t.direction.name,
-                  'affectsWalletBalance': t.affectsWalletBalance,
-                },
-              )
-              .toList(growable: false),
         },
       );
     } catch (e, st) {
-      debugPrint('WalletDutyCache.save failed: $e\n$st');
+      debugPrint('WalletDutyCache.saveSummary failed: $e\n$st');
     }
   }
 
+  /// Legacy alias — summary only.
+  static Future<void> save(WalletSnapshot snapshot) =>
+      saveSummary(snapshot.summary);
+
   static WalletSnapshot? read() {
+    final summary = readSummary();
+    if (summary == null) return null;
+    return WalletSnapshot(summary: summary, transactions: const []);
+  }
+
+  static WalletSummary? readSummary() {
     try {
       final map = DutyCacheStore.instance.readJsonMap(
         DutyCacheKeys.walletSnapshotJson,
@@ -63,13 +62,32 @@ abstract final class WalletDutyCache {
       final summaryMap = Map<String, dynamic>.from(summaryRaw);
       final last = summaryMap['lastCreditedAtUtc'] as String?;
       final typeName = summaryMap['driverType'] as String?;
-      final summary = WalletSummary(
+      final salaryRaw = summaryMap['salary'];
+      WalletSalaryInfo? salary;
+      if (salaryRaw is Map) {
+        final s = Map<String, dynamic>.from(salaryRaw);
+        salary = WalletSalaryInfo(
+          monthlySalaryRupees: _asInt(s['monthlySalaryRupees']) ?? 0,
+          salaryPayoutPercent: _asDouble(s['salaryPayoutPercent']) ?? 0,
+          isInformationalOnly: s['isInformationalOnly'] as bool? ?? true,
+          payrollMonth: s['payrollMonth'] as String?,
+          status: WalletSalaryStatus.values
+                  .where((e) => e.name == s['status'])
+                  .firstOrNull ??
+              WalletSalaryStatus.notApplicable,
+        );
+      }
+
+      return WalletSummary(
         totalEarnedRupees: _asInt(summaryMap['totalEarnedRupees']) ?? 0,
         monthEarningsRupees: _asInt(summaryMap['monthEarningsRupees']) ?? 0,
-        lastCreditedAtUtc: last == null ? null : DateTime.tryParse(last)?.toUtc(),
+        lastCreditedAtUtc:
+            last == null ? null : DateTime.tryParse(last)?.toUtc(),
         driverType: typeName == null
             ? null
-            : WalletDriverType.values.where((e) => e.name == typeName).firstOrNull,
+            : WalletDriverType.values
+                .where((e) => e.name == typeName)
+                .firstOrNull,
         monthSalaryRupees: _asInt(summaryMap['monthSalaryRupees']) ?? 0,
         monthSalaryPercentEarningsRupees:
             _asInt(summaryMap['monthSalaryPercentEarningsRupees']) ?? 0,
@@ -77,43 +95,8 @@ abstract final class WalletDutyCache {
             _asInt(summaryMap['monthTotalCompensationRupees']),
         lifetimeTripEarningsRupees:
             _asInt(summaryMap['lifetimeTripEarningsRupees']),
+        salary: salary,
       );
-
-      final txRaw = map['transactions'];
-      final txs = <WalletTransaction>[];
-      if (txRaw is List) {
-        for (final row in txRaw.whereType<Map>()) {
-          final m = Map<String, dynamic>.from(row);
-          final credited = DateTime.tryParse(
-            m['creditedAtUtc'] as String? ?? '',
-          )?.toUtc();
-          if (credited == null) continue;
-          final entryName = m['entryType'] as String? ?? 'tripEarning';
-          final dirName = m['direction'] as String? ?? 'credit';
-          txs.add(
-            WalletTransaction(
-              id: m['id'] as String?,
-              tripCode: m['tripCode'] as String? ?? '',
-              routeLabel: m['routeLabel'] as String? ?? '',
-              title: m['title'] as String?,
-              creditedAtUtc: credited,
-              amountRupees: _asInt(m['amountRupees']) ?? 0,
-              balanceAfterRupees: _asInt(m['balanceAfterRupees']) ?? 0,
-              entryType: WalletEntryType.values
-                      .where((e) => e.name == entryName)
-                      .firstOrNull ??
-                  WalletEntryType.tripEarning,
-              direction: WalletLedgerDirection.values
-                      .where((e) => e.name == dirName)
-                      .firstOrNull ??
-                  WalletLedgerDirection.credit,
-              affectsWalletBalance: m['affectsWalletBalance'] as bool? ?? true,
-            ),
-          );
-        }
-      }
-
-      return WalletSnapshot(summary: summary, transactions: txs);
     } catch (_) {
       return null;
     }
@@ -122,6 +105,12 @@ abstract final class WalletDutyCache {
   static int? _asInt(Object? value) {
     if (value is int) return value;
     if (value is num) return value.round();
+    return null;
+  }
+
+  static double? _asDouble(Object? value) {
+    if (value is double) return value;
+    if (value is num) return value.toDouble();
     return null;
   }
 }

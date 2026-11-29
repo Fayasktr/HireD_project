@@ -62,10 +62,13 @@ class WalletScreen extends StatelessWidget {
         summary: _preview(),
         interactionsEnabled: controller.periodSelectionEnabled,
         isTransactionsLoading: controller.isTransactionsLoading,
+        showingCachedOffline: controller.showingCachedOffline,
         transactionsErrorMessage: controller.transactionsErrorMessage,
-        onRetryTransactions: controller.retryTransactions,
+        onRetryTransactions: controller.retry,
         onRefresh: _refresh,
-        onViewMore: () => _openAllTransactions(context),
+        onViewMore: controller.showingCachedOffline
+            ? null
+            : () => _openAllTransactions(context),
       ),
     };
   }

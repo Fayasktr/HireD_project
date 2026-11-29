@@ -1,3 +1,4 @@
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from '@/Store/UseToastStore'
 import {
@@ -10,6 +11,7 @@ import { DriverPayoutChartEditor } from '../Components/DriverPayoutChartEditor'
 import { PayrollTabs, type PayrollTabType } from '../Components/PayrollTabs'
 
 export function PayrollPage() {
+  const { role } = usePermission()
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
   const currentTab: PayrollTabType =
@@ -70,6 +72,7 @@ export function PayrollPage() {
             }
           }}
           isReviewing={reviewExpenseMutation.isPending}
+          canReview={role !== 'LEAD_HEAD'}
         />
       ) : currentTab === 'driver-rate-chart' ? (
         <DriverPayoutChartEditor />

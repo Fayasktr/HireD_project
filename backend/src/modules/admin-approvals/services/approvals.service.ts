@@ -1,4 +1,5 @@
 import type { IAdminStatementsService } from '@modules/admin-statements/types/admin-statements.types.js';
+import { canReviewApproval } from '../approval-review.policy.js';
 import { env } from '@config/env.config.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
 import { logger } from '@shared/utils/logger.util.js';
@@ -12,6 +13,7 @@ import {
   ApprovalListResponse,
   ApprovalRequestRecord,
   ApprovalResponse,
+  ApprovalReviewer,
   ApprovalStatus,
   CreateApprovalRequestDto,
   DecideApprovalRequestDto,
@@ -49,12 +51,13 @@ export class ApprovalsService implements IApprovalsService {
     this.clock = options.clock ?? (() => new Date());
   }
 
-  private present(record: ApprovalRequestRecord): ApprovalResponse {
+  private present(record: ApprovalRequestRecord, reviewer?: ApprovalReviewer): ApprovalResponse {
     const now = this.clock();
-    const slaDueAt = calculateOperatingDueAt(record.createdAt, this.slaMs, this.operatingHours);
+    const startedAt = record.confirmedAt ?? record.createdAt;
+    const slaDueAt = calculateOperatingDueAt(startedAt, this.slaMs, this.operatingHours);
     const slaBreached =
       record.status === ApprovalStatus.PENDING &&
-      calculateOperatingElapsedMs(record.createdAt, now, this.operatingHours) >= this.slaMs;
+      calculateOperatingElapsedMs(record.confirmedAt ?? record.createdAt, now, this.operatingHours) >= this.slaMs;
 
     return {
       id: record.id,
@@ -76,6 +79,10 @@ export class ApprovalsService implements IApprovalsService {
       payloadJson: record.payloadJson,
       rejectionReason: record.rejectionReason,
       reviewedAt: record.reviewedAt ? record.reviewedAt.toISOString() : null,
+      reviewStage: record.outsourcedReviewStage ?? null,
+      confirmedById: record.confirmedById ?? null,
+      confirmedAt: record.confirmedAt?.toISOString() ?? null,
+      ...(reviewer ? { allowedActions: canReviewApproval(record, reviewer) ? ['APPROVE', 'REJECT'] : [] } : {}),
       slaDueAt: slaDueAt.toISOString(),
       slaBreached,
       slaEscalatedAt: record.slaEscalatedAt ? record.slaEscalatedAt.toISOString() : null,
@@ -84,11 +91,13 @@ export class ApprovalsService implements IApprovalsService {
     };
   }
 
-  async createApprovalRequest(requestedById: string, dto: CreateApprovalRequestDto): Promise<ApprovalResponse> {
+  async createApprovalRequest(requestedById: string, dto: CreateApprovalRequestDto, reviewer?: ApprovalReviewer): Promise<ApprovalResponse> {
+    await this.assertRegionalTarget(dto, reviewer?.regionIds);
     const created = await this.repository.create({
       requestType: dto.requestType,
       targetType: dto.targetType,
-      targetId: dto.targetId,
+      targetId: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(dto.targetId)
+        ? dto.targetId.toLowerCase() : dto.targetId,
       requestedById,
       payloadJson: dto.payloadJson as any,
     });
@@ -98,23 +107,37 @@ export class ApprovalsService implements IApprovalsService {
   async listApprovals(query: ListApprovalsQuery): Promise<ApprovalListResponse> {
     const { items, total } = await this.repository.findAndCount(query);
     return {
-      items: items.map((item) => this.present(item)),
+      items: items.map((item) => this.present(item, query.reviewer)),
       page: query.page,
       limit: query.limit,
       total,
     };
   }
 
-  async getApprovalById(id: string, statementRegionIds?: string[]): Promise<ApprovalResponse> {
+  async getApprovalById(id: string, statementRegionIds?: string[], reviewer?: ApprovalReviewer): Promise<ApprovalResponse> {
     const record = await this.repository.findById(id);
     if (!record) {
       throw new NotFoundError('Approval request not found');
     }
     if (record.targetType === 'STATEMENT' && statementRegionIds &&
-        (!statementRegionIds.length || !(await this.repository.statementHasRegionAccess?.(record.targetId, statementRegionIds)))) {
+        (!statementRegionIds.length || !(await this.repository.statementHasRegionAccess?.(record.targetId, statementRegionIds, reviewer?.role === 'LEAD_HEAD')))) {
       throw new ForbiddenError('You do not have access to this statement approval.');
     }
-    return this.present(record);
+    await this.assertRegionalTarget(record, reviewer?.regionIds);
+    if (reviewer && record.requestType === 'OUTSOURCED_PAYOUT' &&
+        !['SUPER_ADMIN', 'ADMIN', 'LEAD_HEAD'].includes(reviewer.role ?? '') &&
+        record.requestedById !== reviewer.id) {
+      throw new ForbiddenError('You do not have access to this payout proposal.');
+    }
+    return this.present(record, reviewer);
+  }
+
+  private async assertRegionalTarget(record: Pick<ApprovalRequestRecord, 'targetType' | 'targetId'>, regionIds?: string[]) {
+    if (!regionIds) return;
+    if (regionIds.length && (record.targetId === 'GLOBAL' || record.targetType === 'B2C_PACKAGE')) return;
+    if (!regionIds.length || !(await this.repository.targetHasRegionAccess?.(record.targetType, record.targetId, regionIds))) {
+      throw new ForbiddenError('You do not have access to this approval’s region.');
+    }
   }
 
   async decideApproval(
@@ -122,7 +145,8 @@ export class ApprovalsService implements IApprovalsService {
     reviewerAdminId: string,
     dto: DecideApprovalRequestDto,
     reviewerRole?: string,
-    statementRegionIds?: string[]
+    statementRegionIds?: string[],
+    reviewerRegionIds?: string[]
   ): Promise<ApprovalResponse> {
     const record = await this.repository.findById(id);
     if (!record) {
@@ -140,17 +164,10 @@ export class ApprovalsService implements IApprovalsService {
       );
     }
 
-    if (
-      record.targetType === 'B2C_PACKAGE' &&
-      reviewerRole &&
-      reviewerRole !== 'SUPER_ADMIN' &&
-      reviewerRole !== 'ADMIN'
-    ) {
-      throw new ForbiddenError('B2C package changes require Admin or Super Admin approval.');
-    }
-
-    if (reviewerRole === 'ACCOUNTS' && record.targetType !== 'STATEMENT') {
-      throw new ForbiddenError('Accounts users can only verify statement approvals.');
+    const reviewer = { id: reviewerAdminId, role: reviewerRole, regionIds: reviewerRegionIds };
+    await this.assertRegionalTarget(record, reviewerRegionIds);
+    if (reviewerRole && !canReviewApproval(record, reviewer)) {
+      throw new ForbiddenError('You do not have permission to decide this approval stage.');
     }
 
     if (record.targetType === 'STATEMENT') {
@@ -164,7 +181,7 @@ export class ApprovalsService implements IApprovalsService {
         statementRegionIds,
         record.id
       );
-      return this.getApprovalById(id, statementRegionIds);
+      return this.getApprovalById(id, statementRegionIds, reviewer);
     }
 
     const nextStatus = dto.decision === 'APPROVE' ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
@@ -173,10 +190,12 @@ export class ApprovalsService implements IApprovalsService {
       id,
       reviewerAdminId,
       nextStatus,
-      dto.rejectionReason
+      dto.rejectionReason,
+      reviewer,
+      record.outsourcedReviewStage
     );
 
-    return this.present(updated);
+    return this.present(updated, reviewerRole ? reviewer : undefined);
   }
 
   async runEscalationSweep(now: Date = this.clock()): Promise<ApprovalEscalationSweepResult> {
@@ -188,10 +207,10 @@ export class ApprovalsService implements IApprovalsService {
     let escalatedCount = 0;
 
     for (const record of pending) {
-      const elapsedMs = calculateOperatingElapsedMs(record.createdAt, now, this.operatingHours);
+      const elapsedMs = calculateOperatingElapsedMs(record.confirmedAt ?? record.createdAt, now, this.operatingHours);
       if (elapsedMs < this.slaMs) continue;
 
-      const claimed = await this.repository.markEscalatedAtomic(record.id, now);
+      const claimed = await this.repository.markEscalatedAtomic(record.id, now, ...(record.outsourcedReviewStage ? [record.outsourcedReviewStage] as const : []));
       if (!claimed) continue;
 
       escalatedCount += 1;

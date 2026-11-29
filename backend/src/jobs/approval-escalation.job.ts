@@ -1,3 +1,4 @@
+import { escalateDriverReviews } from './driver-review-escalation.js';
 import { PrismaClient } from '@prisma/client';
 import { logger } from '@shared/utils/logger.util.js';
 import { createApprovalsModule, IApprovalsService } from '@modules/admin-approvals/index.js';
@@ -15,10 +16,15 @@ export function startApprovalEscalationJob(
     if (running || !approvalsService.runEscalationSweep) return;
     running = true;
     try {
-      const result = await approvalsService.runEscalationSweep();
-      if (result.escalatedCount > 0) {
-        logger.info(result, 'Approval SLA escalation sweep completed');
+      const [approvals, driverReviews] = await Promise.allSettled([
+        approvalsService.runEscalationSweep(),
+        service ? Promise.resolve() : escalateDriverReviews(db),
+      ]);
+      if (approvals.status === 'rejected') throw approvals.reason;
+      if (approvals.value.escalatedCount > 0) {
+        logger.info(approvals.value, 'Approval SLA escalation sweep completed');
       }
+      if (driverReviews.status === 'rejected') throw driverReviews.reason;
     } catch (error) {
       logger.error({ error }, 'Approval SLA escalation job failed');
     } finally {

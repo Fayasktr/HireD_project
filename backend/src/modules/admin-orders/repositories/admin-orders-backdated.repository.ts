@@ -1,3 +1,4 @@
+import { creditEligibleOutsourcedShare } from '@shared/payout/outsourced-share.repository.js';
 import crypto from 'crypto';
 import { Prisma, PrismaClient, TripPayoutHoldStatus, TripPayoutStatus, TripStatus } from '@prisma/client';
 import {
@@ -135,8 +136,10 @@ export async function findPendingBackdatedReviews(
   prisma: PrismaClient,
   page: number,
   limit: number,
+  regionIds?: string[],
 ): Promise<{ items: BackdatedReviewItemDto[]; total: number }> {
   const where: Prisma.TripWhereInput = {
+    ...(regionIds ? { pickupRegionId: { in: regionIds } } : {}),
     isBackdated: true,
     backdatedApprovedById: null,
     backdatedRejectedById: null,
@@ -202,12 +205,19 @@ export async function approveBackdatedTripAtomic(
         id: true,
         code: true,
         isBackdated: true,
+        driver: { select: { driverType: true } },
         creatorAdminId: true,
         backdatedApprovedById: true,
         backdatedRejectedById: true,
         backdatedRejectionReason: true,
       },
     });
+
+    const { driver, ...reviewedTrip } = updated;
+    if (driver?.driverType === 'OUTSOURCED') {
+      await creditEligibleOutsourcedShare(tx, tripId, new Date());
+      return reviewedTrip;
+    }
 
     await tx.tripCommercial.updateMany({
       where: { tripId, payoutHoldStatus: TripPayoutHoldStatus.PENDING_REVIEW },
@@ -217,7 +227,7 @@ export async function approveBackdatedTripAtomic(
       },
     });
 
-    return updated;
+    return reviewedTrip;
   });
 }
 

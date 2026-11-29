@@ -3,7 +3,7 @@ import { assertCompanyFinance, hasCompanyFinanceRole } from '@shared/middleware/
 import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
 import { NextFunction, Request, Response } from 'express';
 import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { AppError, BadRequestError } from '@shared/errors/app.error.js';
+import { AppError, BadRequestError, ForbiddenError } from '@shared/errors/app.error.js';
 import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import { sendError, sendSuccess } from '../../../shared/utils/response.util.js';
 import { IApprovalsService } from '../types/approvals.types.js';
@@ -35,6 +35,11 @@ export class ApprovalsController {
     return resolveRegionScope(user).regionIds;
   }
 
+  private reviewer(res: Response) {
+    const user = res.locals.user;
+    return { id: user.sub, role: user.role, regionIds: resolveRegionScope(user).regionIds };
+  }
+
   private financeScope(res: Response) {
     const user = res.locals.user;
     const { regionIds } = resolveRegionScope(user);
@@ -61,7 +66,7 @@ export class ApprovalsController {
     this.execute(
       res,
       next,
-      () => this.service.listApprovals({ ...req.query as any, statementRegionIds: this.statementRegionIds(req), companyFinanceScope: this.financeScope(res) }),
+      () => this.service.listApprovals({ ...req.query as any, statementRegionIds: this.statementRegionIds(req), companyFinanceScope: this.financeScope(res), reviewer: this.reviewer(res) }),
       'Approval requests retrieved successfully.'
     );
 
@@ -70,7 +75,7 @@ export class ApprovalsController {
       res,
       next,
       async () => {
-        const record = await this.service.getApprovalById(req.params.id, this.statementRegionIds(req));
+        const record = await this.service.getApprovalById(req.params.id, this.statementRegionIds(req), this.reviewer(res));
         await this.assertApprovalScope(res, record.requestType, record.targetType, record.targetId, 'read');
         return record;
       },
@@ -83,11 +88,30 @@ export class ApprovalsController {
       res,
       next,
       async () => {
-        if (req.body.targetType === 'STATEMENT') {
-          throw new BadRequestError('Submit statements for approval from the Statements desk.');
+        const { requestType, targetType } = req.body;
+        if (res.locals.user.role === 'LEAD_HEAD') {
+          throw new ForbiddenError('Lead/Head accounts review requests from the Approvals Desk.');
+        }
+        if (['STATEMENT', 'TRIP', 'B2C_PACKAGE'].includes(targetType) ||
+            ['OUTSOURCED_PAYOUT', 'BACKDATED_TRIP'].includes(requestType)) {
+          throw new BadRequestError('Submit this approval through its workflow.');
+        }
+        if ((['COMPANY_CREDIT_LIMIT', 'CLIENT_PRICE_CHART'].includes(requestType) && targetType !== 'COMPANY') ||
+            (requestType === 'DRIVER_SALARY_CHANGE' && !['DRIVER_PAYOUT_CHART', 'DRIVER'].includes(targetType))) {
+          throw new BadRequestError('Invalid approval target for this request type.');
+        }
+        if (requestType === 'DRIVER_SALARY_CHANGE' && targetType === 'DRIVER') {
+          if (!['HR', 'ACCOUNTS', 'ADMIN', 'SUPER_ADMIN'].includes(res.locals.user.role)) {
+            throw new ForbiddenError('You do not have permission to propose a salaried percentage.');
+          }
+          const salaryChange = z.object({
+            salaryPayoutPercent: z.number().min(0).max(100).refine(value => /^\d+(\.\d{1,2})?$/.test(String(value))),
+          }).strict()
+            .safeParse(req.body.payloadJson);
+          if (!salaryChange.success) throw new BadRequestError('Specify a salary payout percentage from 0 to 100.');
         }
         await this.assertApprovalScope(res, req.body.requestType, req.body.targetType, req.body.targetId, 'proposal');
-        return this.service.createApprovalRequest(adminId, req.body);
+        return this.service.createApprovalRequest(adminId, req.body, this.reviewer(res));
       },
       'Approval request submitted successfully.',
       201
@@ -102,9 +126,9 @@ export class ApprovalsController {
       next,
       async () => {
         const scope = this.statementRegionIds(req);
-        const record = await this.service.getApprovalById(req.params.id, scope);
+        const record = await this.service.getApprovalById(req.params.id, scope, this.reviewer(res));
         await this.assertApprovalScope(res, record.requestType, record.targetType, record.targetId, 'decision');
-        return this.service.decideApproval(req.params.id, adminId, req.body, adminRole, scope);
+        return this.service.decideApproval(req.params.id, adminId, req.body, adminRole, scope, this.reviewer(res).regionIds);
       },
       'Approval decision recorded successfully.'
     );

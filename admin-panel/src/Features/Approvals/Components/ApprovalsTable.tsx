@@ -189,12 +189,14 @@ export function ApprovalsTable({
                   <td className="py-3.5 px-4 whitespace-nowrap">
                     <div className="flex flex-col gap-1 items-start">
                       <ApprovalBadge status={item.status} />
-                      {isPending && isMaker && (
+                      {isPending && (isMaker || item.rawRecord?.reviewStage) && (
                         <span
                           data-testid="awaiting-reviewer-badge"
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
                         >
-                          Awaiting 2nd Reviewer
+                          {item.rawRecord?.reviewStage === 'ADMIN_CONFIRMATION' ? 'Awaiting Admin confirmation'
+                            : item.rawRecord?.reviewStage === 'LEAD_HEAD_SIGN_OFF' ? 'Awaiting Lead/Head sign-off'
+                              : 'Awaiting 2nd Reviewer'}
                         </span>
                       )}
                     </div>
@@ -222,7 +224,7 @@ export function ApprovalsTable({
                             <span>Review</span>
                             <ArrowRight className="w-3.5 h-3.5" />
                           </button>
-                        ) : (canDecide || (canDecideStatement && item.entityType === 'STATEMENT')) ? (
+                        ) : (item.rawRecord?.allowedActions?.includes('APPROVE') ?? (canDecide || (canDecideStatement && item.entityType === 'STATEMENT'))) ? (
                           <button
                             type="button"
                             onClick={() => onReview(item)}

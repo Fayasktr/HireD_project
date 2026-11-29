@@ -41,7 +41,7 @@ export class PriceChartsController {
 
   upsertClientPriceChart = (req: Request, res: Response, next: NextFunction) => {
     const user = (req as any).user;
-    const companyId = (req.body.companyId || req.params.id) as string | null;
+    const companyId = (req.params.id || req.body.companyId || null) as string | null;
     return this.execute(
       res,
       next,

@@ -314,6 +314,7 @@ export class CompaniesService implements ICompaniesService {
       isSuspended: query.isSuspended,
       status: query.status,
       regionId: query.regionId,
+      ...(query.regionIds ? { regionIds: query.regionIds } : {}),
     });
     return {
       items: items.map((company) => company.toJSON()),

@@ -61,7 +61,6 @@ describe('staff route authentication & RBAC matrix', () => {
     ['patch', '/api/v1/staff/drivers/not-an-id/status', hrToken],
     ['patch', '/api/v1/staff/orders/not-an-id/fare', accountsToken],
     ['post', '/api/v1/staff/drivers/payouts/settle', accountsToken],
-    ['post', '/api/v1/staff/orders', leadHeadToken],
     ['patch', '/api/v1/staff/orders/not-an-id/fare', adminToken],
   ] as const)('%s %s reaches validation (400) for permitted role', async (method, path, token) => {
     expect((await request(app)[method](path).set('Authorization', `Bearer ${token}`).send({})).status).toBe(400);
@@ -80,6 +79,7 @@ describe('staff route authentication & RBAC matrix', () => {
     ['post', '/api/v1/staff/drivers/payouts/settle', hrToken],
     ['post', '/api/v1/staff/orders', hrToken],
     ['post', '/api/v1/staff/orders', accountsToken],
+    ['post', '/api/v1/staff/orders', leadHeadToken],
     ['post', '/api/v1/staff/drivers', opsToken],
     ['post', '/api/v1/staff/drivers', accountsToken],
     ['get', '/api/v1/staff/driver-onboarding', opsToken],

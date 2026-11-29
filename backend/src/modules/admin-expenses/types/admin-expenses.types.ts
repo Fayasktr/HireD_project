@@ -70,6 +70,7 @@ export interface AdminExpenseEntity {
 }
 
 export interface ListExpensesQueryDto {
+  regionIds?: string[];
   status?: TripExpenseStatus;
   tripId?: string;
   driverId?: string;
@@ -112,15 +113,15 @@ export interface UpdateExpenseReviewInput {
 }
 
 export interface IAdminExpensesRepository {
-  findById(id: string): Promise<AdminExpenseEntity | null>;
+  findById(id: string, regionIds?: string[]): Promise<AdminExpenseEntity | null>;
   findMany(query: ListExpensesQueryDto): Promise<{ expenses: AdminExpenseEntity[]; total: number }>;
   updateReview(id: string, input: UpdateExpenseReviewInput): Promise<AdminExpenseEntity>;
-  countByStatus(): Promise<{ totalSubmitted: number; totalApproved: number; totalRejected: number }>;
+  countByStatus(regionIds?: string[]): Promise<{ totalSubmitted: number; totalApproved: number; totalRejected: number }>;
 }
 
 export interface IAdminExpensesService {
   listExpenses(query: ListExpensesQueryDto): Promise<ListExpensesResult>;
-  getExpenseById(id: string): Promise<AdminExpenseEntity>;
+  getExpenseById(id: string, regionIds?: string[]): Promise<AdminExpenseEntity>;
   reviewExpense(id: string, reviewerAdminId: string, dto: ReviewExpenseDto): Promise<AdminExpenseEntity>;
 }
 

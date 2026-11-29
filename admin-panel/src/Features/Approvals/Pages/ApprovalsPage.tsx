@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useState, useMemo, useEffect } from 'react'
 import { ShieldCheck, RefreshCw, Search, Clock, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react'
 import { ApprovalsTable } from '../Components/ApprovalsTable'
@@ -20,7 +21,16 @@ const PAGE_LIMIT = 20
 
 export function ApprovalsPage() {
   const [selectedItem, setSelectedItem] = useState<ApprovalItem | null>(null)
-  const [inspectApprovalId, setInspectApprovalId] = useState<string | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const inspectApprovalId = searchParams.get('approval')
+  const setInspectApprovalId = (id: string | null) => {
+    setSearchParams(previous => {
+      const next = new URLSearchParams(previous)
+      if (id) next.set('approval', id)
+      else next.delete('approval')
+      return next
+    }, { replace: true })
+  }
   const [statusTab, setStatusTab] = useState<StatusFilterTab>('PENDING')
   const [requestTypeFilter, setRequestTypeFilter] = useState<ApprovalRequestType | 'ALL'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
@@ -33,7 +43,7 @@ export function ApprovalsPage() {
   }, [])
 
   const currentAdmin = useAuthStore((state) => state.admin)
-  const { activeRegions } = useActiveRegions()
+  const { activeRegions, isAllSelected } = useActiveRegions()
   const { can, isSuperAdmin, hasRole } = usePermission()
 
   const queryParams = useMemo(() => {
@@ -58,7 +68,7 @@ export function ApprovalsPage() {
   const visibleItems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
     return items.filter((item) => {
-      if (!isSuperAdmin && item.region && activeRegions.length > 0 && !activeRegions.includes(item.region)) {
+      if (!isAllSelected && item.region && item.region !== 'Global' && activeRegions.length > 0 && !activeRegions.includes(item.region)) {
         return false
       }
       if (!(isSuperAdmin || can('approvals:act') || can('approvals:view'))) {
@@ -72,7 +82,7 @@ export function ApprovalsPage() {
         (item.description?.toLowerCase().includes(query) ?? false)
       )
     })
-  }, [items, isSuperAdmin, activeRegions, can, searchQuery])
+  }, [items, isAllSelected, isSuperAdmin, activeRegions, can, searchQuery])
 
   const metrics = useMemo(() => {
     let pending = 0

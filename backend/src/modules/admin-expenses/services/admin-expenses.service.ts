@@ -48,7 +48,7 @@ export class AdminExpensesService implements IAdminExpensesService {
     });
 
     const totalPages = Math.ceil(total / limit) || (total === 0 ? 0 : 1);
-    const summary = await this.repository.countByStatus();
+    const summary = await this.repository.countByStatus(query.regionIds);
 
     return {
       expenses,
@@ -65,8 +65,8 @@ export class AdminExpensesService implements IAdminExpensesService {
   /**
    * ADM-023: Fetch single expense detail by ID (Invariant 1)
    */
-  public async getExpenseById(id: string): Promise<AdminExpenseEntity> {
-    const expense = await this.repository.findById(id);
+  public async getExpenseById(id: string, regionIds?: string[]): Promise<AdminExpenseEntity> {
+    const expense = await this.repository.findById(id, regionIds);
     if (!expense) {
       throw new NotFoundError('Trip expense', id);
     }

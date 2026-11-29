@@ -21,6 +21,7 @@ interface RawAdminData {
   isSuperAdmin?: boolean
   regionIds?: string[]
   regions?: Array<string | { id?: string; name?: string }>
+  leadHeadApprovals?: string[]
   canViewPrices?: boolean
 }
 
@@ -54,6 +55,7 @@ function mapRawAdmin(raw: RawAdminData | undefined): AuthAdmin | undefined {
           .map((r) => (typeof r === 'string' ? r : r?.name))
           .filter((name): name is string => Boolean(name))
       : undefined,
+    leadHeadApprovals: raw.leadHeadApprovals,
     canViewPrices: typeof raw.canViewPrices === 'boolean' ? raw.canViewPrices : undefined,
   }
 }

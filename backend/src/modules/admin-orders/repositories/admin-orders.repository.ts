@@ -237,8 +237,9 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
   public findPendingBackdatedReviews(
     page: number,
     limit: number,
+    regionIds?: string[],
   ): Promise<{ items: BackdatedReviewItemDto[]; total: number }> {
-    return findPendingBackdatedReviews(this.prisma, page, limit);
+    return findPendingBackdatedReviews(this.prisma, page, limit, regionIds);
   }
 
   public findReviewerAdminUserIds(excludeAdminId: string): Promise<string[]> {

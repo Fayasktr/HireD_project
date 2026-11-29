@@ -184,6 +184,7 @@ export interface AdminAuthResult {
     isSuperAdmin: boolean;
     regionIds: string[];
     canViewPrices: boolean;
+    leadHeadApprovals?: string[];
   };
 }
 

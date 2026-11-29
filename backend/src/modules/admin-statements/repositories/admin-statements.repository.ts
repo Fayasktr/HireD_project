@@ -86,12 +86,13 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
     return this.mapToStatementEntity(record);
   }
 
-  public async companyHasRegionAccess(companyId: string, regionIds: string[]): Promise<boolean> {
+  public async companyHasRegionAccess(companyId: string, regionIds: string[], requireAll = false): Promise<boolean> {
     if (regionIds.length === 0) return false;
     const match = await this.prisma.companyRegion.findFirst({
       where: {
         companyId,
         regionId: { in: regionIds },
+        ...(requireAll ? { company: { regions: { every: { regionId: { in: regionIds } } } } } : {}),
       },
       select: { companyId: true },
     });
@@ -433,9 +434,8 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
     if (query.regionIds) {
       where.company = {
         regions: {
-          some: {
-            regionId: { in: query.regionIds },
-          },
+          some: { regionId: { in: query.regionIds } },
+          ...(query.requireAllCompanyRegions ? { every: { regionId: { in: query.regionIds } } } : {}),
         },
       };
     }

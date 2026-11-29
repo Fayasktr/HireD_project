@@ -292,7 +292,7 @@ export class AdminOrdersController implements IAdminOrdersController {
     try {
       const page = Number(req.query.page ?? 1);
       const limit = Number(req.query.limit ?? 20);
-      const result = await this.service.listPendingBackdatedReviews(page, limit);
+      const result = await this.service.listPendingBackdatedReviews(page, limit, res.locals.user?.role === 'LEAD_HEAD' ? resolveRegionScope(res.locals.user).regionIds : undefined);
       sendSuccess(res, result, 'Pending offline trip reviews retrieved successfully', 200, 'success');
     } catch (error) {
       next(error);

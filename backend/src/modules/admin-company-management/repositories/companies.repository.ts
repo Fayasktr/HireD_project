@@ -189,7 +189,9 @@ export class PrismaCompaniesRepository
       if (options.isActive !== undefined) {
         where.isActive = options.isActive;
       }
-      if (options.regionId) {
+      if (options.regionIds) {
+        where.regions = { some: { regionId: { in: options.regionIds } } };
+      } else if (options.regionId) {
         where.regions = { some: { regionId: options.regionId } };
       }
       if (options.search && options.search.trim().length > 0) {

@@ -93,11 +93,12 @@ export class TripBackdatedService {
   public async listPendingReviews(
     page = 1,
     limit = 20,
+    regionIds?: string[],
   ): Promise<PendingBackdatedReviewsResponseDto> {
     if (!this.repo.findPendingBackdatedReviews) {
       throw new Error('Pending backdated reviews repository method is not configured');
     }
-    const { items, total } = await this.repo.findPendingBackdatedReviews(page, limit);
+    const { items, total } = await this.repo.findPendingBackdatedReviews(page, limit, regionIds);
     return {
       items,
       pagination: {

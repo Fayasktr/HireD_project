@@ -89,9 +89,11 @@ export function useDecideApprovalMutation() {
         queryClient.invalidateQueries({ queryKey: statementKeys.all })
       }
       toast.success(
-        variables.payload.decision === 'APPROVE'
-          ? 'Approval decision recorded successfully.'
-          : 'Request rejected successfully.'
+        variables.payload.decision === 'REJECT'
+          ? 'Request rejected successfully.'
+          : approval.status === 'PENDING' && approval.reviewStage === 'LEAD_HEAD_SIGN_OFF'
+            ? 'Admin confirmation recorded. Awaiting Lead/Head sign-off.'
+            : 'Approval decision recorded successfully.'
       )
     },
     onError: (err: unknown) => {

@@ -55,9 +55,9 @@ export const TripsPage: React.FC = () => {
     Boolean(currentAdmin?.isSuperAdmin) ||
     currentAdmin?.role === 'SUPER_ADMIN' ||
     currentAdmin?.role === 'ADMIN' ||
-    currentAdmin?.role === 'LEAD_HEAD'
+    Boolean(currentAdmin?.role === 'LEAD_HEAD' && currentAdmin.leadHeadApprovals?.includes('BACKDATED_TRIP'))
   const canLogOfflineTrip =
-    canReviewBackdated || currentAdmin?.role === 'OPERATIONS_EXECUTIVE'
+    (canReviewBackdated && currentAdmin?.role !== 'LEAD_HEAD') || currentAdmin?.role === 'OPERATIONS_EXECUTIVE'
 
   const { data: summaryData, isLoading: isLoadingSummary } = useTripsSummary()
   const { data: pendingReviewsData } = usePendingBackdatedReviews({ page: 1, limit: 10 })

@@ -239,7 +239,7 @@ describe('Phase 2 Workstream 1 & 7: Approval Side-Effects & Price Chart Versioni
     });
   });
 
-  it('applies OUTSOURCED_PAYOUT approval, releases snapshot, updates commercial, and credits ledger', async () => {
+  it('advances Admin confirmation of above-limit outsourced share without releasing payout', async () => {
     const tripId = randomUUID();
     const record = {
       id: randomUUID(),
@@ -249,6 +249,8 @@ describe('Phase 2 Workstream 1 & 7: Approval Side-Effects & Price Chart Versioni
       requestedById: 'ops-1',
       reviewedById: null,
       status: ApprovalStatus.PENDING,
+      outsourcedReviewStage: 'ADMIN_CONFIRMATION',
+      outsourcedThreshold: new Prisma.Decimal(1000),
       payloadJson: { outsourcedAmount: 1500 },
       rejectionReason: null,
       reviewedAt: null,
@@ -256,29 +258,28 @@ describe('Phase 2 Workstream 1 & 7: Approval Side-Effects & Price Chart Versioni
       updatedAt: new Date(),
     };
     const { prisma, tx } = createMockPrismaTx(record);
+    tx.$queryRaw = vi.fn();
+    tx.approvalRequest.findUniqueOrThrow.mockResolvedValue({
+      ...record,
+      outsourcedReviewStage: 'LEAD_HEAD_SIGN_OFF',
+      confirmedById: 'reviewer-admin-1',
+      confirmedAt: new Date(),
+    });
     const service = new ApprovalsService(new PrismaApprovalsRepository(prisma));
 
-    await service.decideApproval(record.id, 'reviewer-admin-1', { decision: 'APPROVE' });
+    const result = await service.decideApproval(record.id, 'reviewer-admin-1', { decision: 'APPROVE' }, 'SUPER_ADMIN');
 
-    expect(tx.tripPayoutSnapshot.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { tripId },
-        update: expect.objectContaining({
-          isHeldForReview: false,
-          releasedById: 'reviewer-admin-1',
-        }),
+    expect(result).toMatchObject({ status: 'PENDING', reviewStage: 'LEAD_HEAD_SIGN_OFF' });
+    expect(tx.approvalRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: record.id, status: 'PENDING', outsourcedReviewStage: 'ADMIN_CONFIRMATION' },
+      data: expect.objectContaining({
+        outsourcedReviewStage: 'LEAD_HEAD_SIGN_OFF',
+        confirmedById: 'reviewer-admin-1',
+        slaEscalatedAt: null,
       }),
-    );
-    expect(tx.tripCommercial.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { tripId },
-        update: expect.objectContaining({
-          payoutStatus: 'CREDITED',
-          payoutHoldStatus: 'APPROVED',
-        }),
-      }),
-    );
-    expect(tx.financialTransaction.createMany).toHaveBeenCalledTimes(1);
+    });
+    expect(tx.tripPayoutSnapshot.upsert).not.toHaveBeenCalled();
+    expect(tx.financialTransaction.createMany).not.toHaveBeenCalled();
   });
 
   it('versions charts non-destructively in PrismaPriceChartsRepository without deleting old bands', async () => {

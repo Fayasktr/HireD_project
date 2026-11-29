@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import { hasUnapprovedOutsourcedShare } from '@shared/payout/outsourced-share.repository.js';
 import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
 import { convertReservedToUsedCredit, estimateClientCharge } from '@shared/credit/revolving-credit.helper.js';
 import { BadRequestError, ConflictError } from '@shared/errors/app.error.js';
@@ -384,6 +385,13 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         throw new ConflictError('Trip payout has already been processed');
       }
 
+      const driverType = (trip.driver?.driverType ?? 'COMMISSION') as DriverType;
+      const outsourcedCommercial = driverType === 'OUTSOURCED'
+        ? await tx.tripCommercial.findUnique({ where: { tripId: trip.id }, select: { walletCreditAmount: true } })
+        : null;
+      const sharePending = driverType === 'OUTSOURCED' && (
+        !outsourcedCommercial?.walletCreditAmount?.greaterThan(0) || await hasUnapprovedOutsourcedShare(tx, trip.id)
+      );
       const company = trip.order?.company;
       // lock client billable amount from verified odometer distance
       let chartTripAmount: Prisma.Decimal | null = null;
@@ -391,19 +399,18 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         const charge = await estimateClientCharge(tx, trip.order.companyId, input.odometerDistanceKm);
         if (charge > 0) chartTripAmount = new Prisma.Decimal(charge);
       }
-      const driverType = (trip.driver?.driverType ?? 'COMMISSION') as DriverType;
       const legacyResult = this.payoutSnapshotService.calculateAndSnapshot({
         driverType,
         rateConfig: (trip.driver?.payoutRateConfig ?? null) as DriverPayoutRateConfig | null,
         tripAmount: trip.commercial?.tripAmount ?? chartTripAmount ?? trip.order?.fare?.amount ?? null,
         driverSplitPercent: trip.commercial?.driverSplitPercent ?? company?.driverSplitPercent ?? null,
         companySplitPercent: trip.commercial?.companySplitPercent ?? company?.companySplitPercent ?? null,
-        existingWalletCreditAmount: trip.commercial?.walletCreditAmount ?? null,
+        existingWalletCreditAmount: outsourcedCommercial?.walletCreditAmount ?? trip.commercial?.walletCreditAmount ?? null,
         odometerDistanceKm: input.odometerDistanceKm,
         calculatedAt: input.completedAt,
       });
 
-      const isHeld = input.payoutHoldStatus === 'PENDING_REVIEW';
+      const isHeld = sharePending || input.payoutHoldStatus === 'PENDING_REVIEW';
       const snapshotResult = await applyChartPayout(tx, {
         tripId: trip.id,
         driverType,
@@ -420,10 +427,10 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         companySplitPercent: snapshotResult.companySplitPercent,
         companyShareAmount: snapshotResult.companyShareAmount,
         walletCreditAmount: snapshotResult.walletCreditAmount,
-        payoutHoldStatus: input.payoutHoldStatus,
+        payoutHoldStatus: sharePending ? ('PENDING_REVIEW' as const) : input.payoutHoldStatus,
         appliedDriverType: snapshotResult.appliedDriverType,
         payoutSnapshot: snapshotResult.payoutSnapshot as unknown as Prisma.InputJsonValue,
-        payoutStatus: isHeld ? ('DECIDED_BY_ADMIN' as const) : hasPositiveCredit ? ('CREDITED' as const) : ('NONE' as const),
+        payoutStatus: isHeld ? (sharePending && input.payoutHoldStatus !== 'PENDING_REVIEW' ? ('HELD_FOR_REVIEW' as const) : ('DECIDED_BY_ADMIN' as const)) : hasPositiveCredit ? ('CREDITED' as const) : ('NONE' as const),
         payoutCreditedAt: !isHeld && hasPositiveCredit ? input.completedAt : null,
       };
       const executionUpdate = buildCloseExecutionUpdateData(input);

@@ -1,3 +1,4 @@
+import { requireLeadHeadReviewGrant, scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware.js';
 import { RequestHandler, Router } from 'express';
 import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
 import { IAdminOrdersController } from '../types/admin-orders.types.js';
@@ -20,17 +21,16 @@ import {
   validateQuery,
 } from '../middlewares/admin-orders.middleware.js';
 
-const PRESTART_EDIT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'LEAD_HEAD'] as const;
-
 export function createAdminTripsRouter(
   controller: IAdminOrdersController,
   authMiddleware?: RequestHandler,
 ): Router {
   const router = Router();
-  const opsAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS });
-  const preStartEditAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: PRESTART_EDIT_ROLES });
-  const financeAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE });
-  const adminOnlyAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.ADMIN_LEVEL });
+  const opsAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE });
+  const financeAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE_WRITE });
+  const reviewAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'LEAD_HEAD'] });
+  const reviewGrant = requireLeadHeadReviewGrant('BACKDATED_TRIP');
+  const scopeTrip = scopeLeadHeadTarget('trip');
 
   router.post(
     '/',
@@ -41,7 +41,8 @@ export function createAdminTripsRouter(
 
   router.get(
     '/pending-reviews',
-    adminOnlyAuth,
+    reviewAuth,
+    reviewGrant,
     validateQuery(pendingReviewsQuerySchema),
     (req, res, next) => controller.listPendingBackdatedReviews(req, res, next),
   );
@@ -55,7 +56,7 @@ export function createAdminTripsRouter(
 
   router.patch(
     '/:id',
-    preStartEditAuth,
+    opsAuth,
     validateParams(tripIdParamSchema),
     validateBody(editPreStartTripSchema),
     (req, res, next) => controller.editPreStartTrip(req, res, next),
@@ -79,23 +80,29 @@ export function createAdminTripsRouter(
 
   router.post(
     '/:id/offline-approval',
-    adminOnlyAuth,
+    reviewAuth,
+    reviewGrant,
     validateParams(tripIdParamSchema),
+    scopeTrip,
     (req, res, next) => controller.approveBackdatedTrip(req, res, next),
   );
 
   // legacy alias for offline trip approval
   router.post(
     '/:id/backdated-approval',
-    adminOnlyAuth,
+    reviewAuth,
+    reviewGrant,
     validateParams(tripIdParamSchema),
+    scopeTrip,
     (req, res, next) => controller.approveBackdatedTrip(req, res, next),
   );
 
   router.post(
     '/:id/offline-rejection',
-    adminOnlyAuth,
+    reviewAuth,
+    reviewGrant,
     validateParams(tripIdParamSchema),
+    scopeTrip,
     validateBody(rejectBackdatedTripSchema),
     (req, res, next) => controller.rejectBackdatedTrip(req, res, next),
   );

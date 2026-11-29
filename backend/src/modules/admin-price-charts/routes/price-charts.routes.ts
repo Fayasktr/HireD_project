@@ -31,7 +31,7 @@ export function createStaffPriceChartsRouter(
   const writeAuth =
     auth ??
     authenticateStaff({
-      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTS', 'HR', 'LEAD_HEAD'] as const,
+      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTS', 'HR'] as const,
     });
 
   // Client Price Charts
@@ -39,7 +39,7 @@ export function createStaffPriceChartsRouter(
     validateQuery(z.object({ companyId: z.string().uuid().optional() }).strict()),
     requireCompanyFinance('charts', req => req.query.companyId as string | undefined),
     controller.getClientPriceChart);
-  router.post('/client', writeAuth, validateBody(upsertClientPriceChartSchema), controller.upsertClientPriceChart);
+  router.post('/client', writeAuth, validateBody(upsertClientPriceChartSchema), requireCompanyFinance('proposal', req => req.body.companyId), controller.upsertClientPriceChart);
   router.put('/client/:id', writeAuth, validateParams(companyIdParamSchema), requireCompanyFinance('proposal', req => req.params.id), validateBody(upsertClientPriceChartSchema), controller.upsertClientPriceChart);
 
   // Driver Payout Charts
@@ -82,7 +82,7 @@ export function createStaffTripCommercialsRouter(
   const outsourcedAuth =
     auth ??
     authenticateStaff({
-      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'LEAD_HEAD'] as const,
+      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE'] as const,
     });
   const staffEvidenceAuth =
     auth ??

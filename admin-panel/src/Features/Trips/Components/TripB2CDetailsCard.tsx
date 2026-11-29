@@ -35,8 +35,7 @@ export const TripB2CDetailsCard: React.FC<TripB2CDetailsCardProps> = ({ trip }) 
     Boolean(currentAdmin?.isSuperAdmin) ||
     currentAdmin?.role === 'SUPER_ADMIN' ||
     currentAdmin?.role === 'ADMIN' ||
-    currentAdmin?.role === 'ACCOUNTS' ||
-    currentAdmin?.role === 'LEAD_HEAD'
+    currentAdmin?.role === 'ACCOUNTS'
 
   const [isOtpModalOpen, setIsOtpModalOpen] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)

@@ -93,7 +93,8 @@ export function CompanyDetailPage() {
 
   const { role, isSuperAdmin, can } = usePermission()
   const canRecordCreditAdjustment =
-    isSuperAdmin || role === 'ADMIN' || role === 'ACCOUNTS' || role === 'LEAD_HEAD'
+    isSuperAdmin || role === 'ADMIN' || role === 'ACCOUNTS'
+  const canEditCompany = role !== 'LEAD_HEAD'
   const canViewApprovals = can('approvals:view')
 
   const { data: pendingApprovalsData } = useApprovals(
@@ -238,7 +239,7 @@ export function CompanyDetailPage() {
           </div>
         </div>
 
-        {activeCompany && (
+        {activeCompany && canEditCompany && (
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Button
               size="sm"
@@ -435,7 +436,7 @@ export function CompanyDetailPage() {
                 canRecordAdjustment={canRecordCreditAdjustment}
                 onOpenHistory={() => setIsCreditHistoryModalOpen(true)}
                 onOpenAdjustment={() => setIsCreditAdjustmentModalOpen(true)}
-                onOpenLimit={() => setIsCreditLimitModalOpen(true)}
+                onOpenLimit={canEditCompany ? () => setIsCreditLimitModalOpen(true) : undefined}
               />
 
               <CompanyRateChartSection
@@ -443,7 +444,7 @@ export function CompanyDetailPage() {
                 priceChart={priceChart}
                 isLoading={isLoadingPriceChart}
                 pendingApproval={pendingPriceChartApproval}
-                onConfigure={() => setIsPriceChartModalOpen(true)}
+                onConfigure={canEditCompany ? () => setIsPriceChartModalOpen(true) : undefined}
               />
 
               {/* Order Lifecycle Distribution */}

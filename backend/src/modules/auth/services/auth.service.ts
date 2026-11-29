@@ -171,6 +171,7 @@ export class AuthService implements IAuthService {
         isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
         regionIds: user.regionIds,
         canViewPrices: user.canViewPrices,
+        ...(user.role === UserRole.LEAD_HEAD ? { leadHeadApprovals: env.LEAD_HEAD_APPROVALS } : {}),
       },
     };
   }
@@ -296,6 +297,7 @@ export class AuthService implements IAuthService {
         isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
         regionIds: user.regionIds,
         canViewPrices: user.canViewPrices,
+        ...(user.role === UserRole.LEAD_HEAD ? { leadHeadApprovals: env.LEAD_HEAD_APPROVALS } : {}),
       },
     };
   }

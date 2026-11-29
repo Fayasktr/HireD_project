@@ -1,3 +1,4 @@
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import { canViewCompanyFinance } from '@shared/middleware/company-finance-access.middleware.js';
 import type { CompanyPublicDto } from '../types/companies.types.js';
 /**
@@ -9,7 +10,7 @@ import type { CompanyPublicDto } from '../types/companies.types.js';
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { ICompaniesService } from '../types/companies.types.js';
+import { ICompaniesService, ListCompaniesQueryDto } from '../types/companies.types.js';
 import { sendSuccess, sendError } from '../../../shared/utils/response.util.js';
 import { AppError } from '../../../shared/errors/app.error.js';
 
@@ -195,7 +196,10 @@ export class CompaniesController implements ICompaniesController {
    */
   public async listCompanies(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
-      const result = await this.companiesService.listCompanies(req.query as any);
+      const query = req.query as unknown as ListCompaniesQueryDto;
+      const actor = res.locals.user;
+      const regionIds = actor?.role === 'LEAD_HEAD' ? resolveRegionScope(actor, query.regionId).regionIds : undefined;
+      const result = await this.companiesService.listCompanies({ ...query, regionIds });
 
       sendSuccess(
         res,

@@ -468,6 +468,8 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
       $transaction: async (cb: any) => cb({
         trip: { findFirst, updateMany, update },
         financialTransaction: { createMany },
+        tripCommercial: { findUnique: vi.fn().mockResolvedValue(null) },
+        approvalRequest: { findFirst: vi.fn().mockResolvedValue({ status: 'PENDING' }) },
         tripPayoutSnapshot: { upsert: upsertSnapshot },
       }),
     } as any);

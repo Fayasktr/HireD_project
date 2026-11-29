@@ -72,15 +72,14 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
 
   const isOutsourced = trip.driverType === 'OUTSOURCED' || trip.outsourcedAmount != null
   const currentOutsourcedAmount = trip.outsourcedAmount ?? trip.driverShareAmount ?? 0
-  const isHeldForReview = Boolean(trip.isHeldForReview || currentOutsourcedAmount > 1000)
+  const isHeldForReview = Boolean(trip.isHeldForReview)
 
   const canEditOutsourced =
     Boolean(currentAdmin?.isSuperAdmin) ||
     currentAdmin?.role === 'SUPER_ADMIN' ||
     currentAdmin?.role === 'ADMIN' ||
     currentAdmin?.role === 'OPERATIONS_EXECUTIVE' ||
-    currentAdmin?.role === 'OPS_EXECUTIVE' ||
-    currentAdmin?.role === 'LEAD_HEAD'
+    currentAdmin?.role === 'OPS_EXECUTIVE'
 
   const canEditPreStart = canEditPreStartRole(currentAdmin)
   const canEditTripAmount = canEditTripAmountRole(currentAdmin) && canViewPrices

@@ -234,7 +234,7 @@ describe('Staff Driver Profile & Contract Configuration Routes', () => {
       })
       .expect(400);
 
-    // 200 for LEAD_HEAD within assigned region
+    // 403 for direct LEAD_HEAD contract edits even within an assigned region
     const leadToken = signStaffToken({
       role: 'LEAD_HEAD',
       regionIds: [regionKochi],
@@ -243,7 +243,7 @@ describe('Staff Driver Profile & Contract Configuration Routes', () => {
       .patch(`/api/v1/staff/drivers/${driver.id}/profile`)
       .set('Authorization', `Bearer ${leadToken}`)
       .send({ driverType: 'OUTSOURCED' })
-      .expect(200);
+      .expect(403);
   });
 
   it('rejects invalid payloads with 400 and unknown drivers with 404', async () => {

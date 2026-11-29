@@ -24,6 +24,7 @@ export interface ResolveOdometerDiscrepancyDto {
 }
 
 export interface DiscrepancyQueryDto {
+  regionIds?: string[];
   page?: number;
   limit?: number;
   isDiscrepancyHeld?: boolean;

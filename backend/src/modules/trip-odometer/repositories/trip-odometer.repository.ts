@@ -1,3 +1,4 @@
+import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository.js';
 import { Prisma, PrismaClient, TripOdometerVerification, TripPayoutStatus } from '@prisma/client';
 import { estimateClientCharge } from '@shared/credit/revolving-credit.helper.js';
 import { calculateChartPayout } from '@shared/payout/driver-chart-payout.calculator.js';
@@ -177,6 +178,7 @@ export class TripOdometerRepository implements ITripOdometerRepository {
     const skip = (page - 1) * limit;
 
     const where: Prisma.TripOdometerVerificationWhereInput = {
+      ...(query.regionIds ? { trip: { pickupRegionId: { in: query.regionIds } } } : {}),
       ...(query.isDiscrepancyHeld !== undefined
         ? { isDiscrepancyHeld: query.isDiscrepancyHeld }
         : { isDiscrepancyHeld: true }),
@@ -222,6 +224,10 @@ export class TripOdometerRepository implements ITripOdometerRepository {
     }
   ): Promise<TripOdometerVerification> {
     return this.prisma.$transaction(async (tx) => {
+      await lockOutsourcedTrip(tx, tripId);
+      const driver = await tx.trip.findUnique({
+        where: { id: tripId }, select: { driver: { select: { driverType: true } } },
+      });
       const updated = await tx.tripOdometerVerification.update({
         where: { tripId },
         data: {
@@ -338,23 +344,22 @@ export class TripOdometerRepository implements ITripOdometerRepository {
               where: { tripId },
               data: {
                 distanceKm: new Prisma.Decimal(params.adjustedDistanceKm),
-                isHeldForReview: false,
-                holdReason: null,
-                releasedById: params.resolvedById,
-                releasedAt: params.resolvedAt,
               },
             });
           }
         }
       }
 
+      if (driver?.driver.driverType === 'OUTSOURCED') {
+        await creditEligibleOutsourcedShare(tx, tripId, params.resolvedAt);
+      }
       return updated;
     });
   }
 
   async updateTripCommercialPayoutStatus(tripId: string, status: TripPayoutStatus): Promise<void> {
     await this.prisma.tripCommercial.updateMany({
-      where: { tripId },
+      where: { tripId, trip: { driver: { driverType: { not: 'OUTSOURCED' } } } },
       data: {
         payoutStatus: status,
       },

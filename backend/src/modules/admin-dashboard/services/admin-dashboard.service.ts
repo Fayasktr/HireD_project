@@ -291,6 +291,23 @@ export class AdminDashboardService {
       });
     }
 
+    for (const alert of [
+      { count: counts.overdueConcerns ?? 0, label: 'driver concerns', route: '/concerns' },
+      { count: counts.overdueDiscrepancies ?? 0, label: 'odometer reviews', route: '/trips' },
+    ]) {
+      if (!sections.governance || !alert.count) continue;
+      items.push({
+        id: `overdue-${alert.route.slice(1)}`,
+        type: 'OVERDUE_DRIVER_REVIEW',
+        severity: 'critical',
+        category: 'governance',
+        title: `Overdue ${alert.label}`,
+        description: `${alert.count} exceeded the 3-hour operating SLA`,
+        count: alert.count,
+        route: alert.route,
+      });
+    }
+
     if ((sections.hr || actor.role !== 'ACCOUNTS') && sections.governance && counts.overdueEscalations > 0) {
       items.push({
         id: 'overdue-escalations',

@@ -29,7 +29,7 @@ export function createAdminRecoveryRouter(
   authMiddleware?: any
 ): Router {
   const router = Router();
-  const adminAuth = authMiddleware || authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS });
+  const adminAuth = authMiddleware || authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE });
 
   /**
    * ADM-026 (US-062): Mark Ongoing Trip as Interrupted

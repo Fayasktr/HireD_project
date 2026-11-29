@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Plus,
@@ -70,6 +70,7 @@ const STATUS_DISPLAY_LABELS: Record<string, string> = {
 
 export const MyRequestsPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const user = useAuthStore((state) => state.user);
   const company = useAuthStore((state) => state.company);
   const accessToken = useAuthStore((state) => state.accessToken);
@@ -132,6 +133,14 @@ export const MyRequestsPage: React.FC = () => {
     handleApplyFilters,
     handleResetAllFilters,
   } = useMyRequestsPageState();
+
+  const deepLinkOrderId = searchParams.get('orderId');
+  useEffect(() => {
+    if (deepLinkOrderId) {
+      setSelectedRequestSnapshot(null);
+      setSelectedRequestId(deepLinkOrderId);
+    }
+  }, [deepLinkOrderId, setSelectedRequestId, setSelectedRequestSnapshot]);
 
   const handleSidebarTabSelect = (tab: string) => {
     if (tab === 'dashboard') {
@@ -454,6 +463,11 @@ export const MyRequestsPage: React.FC = () => {
         onClose={() => {
           setSelectedRequestId(null);
           setSelectedRequestSnapshot(null);
+          if (searchParams.has('orderId')) {
+            const nextParams = new URLSearchParams(searchParams);
+            nextParams.delete('orderId');
+            setSearchParams(nextParams, { replace: true });
+          }
         }}
         onEditRequest={handleEditRequest}
         onCancelRequest={handleCancelRequest}

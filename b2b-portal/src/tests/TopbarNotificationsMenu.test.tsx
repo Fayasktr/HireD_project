@@ -51,6 +51,12 @@ describe('TopbarNotificationsMenu (Live Partner Notifications)', () => {
           title: 'Trip Schedule Updated',
           body: 'Operations updated pickup time for #ORD-101.',
           type: 'TRIP_UPDATED',
+          data: {
+            orderId: 'ord-101',
+            tripId: 'trp-101',
+            tripCode: 'TRP-101',
+            changedFields: 'pickup time',
+          },
           isMarkAsRead: true,
           isRead: true,
           createdAt: new Date().toISOString(),

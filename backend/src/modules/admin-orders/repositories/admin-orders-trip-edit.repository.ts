@@ -51,6 +51,7 @@ function mapPreStartTripRecord(
     notes: row.notes,
     company: row.company,
     companyId: row.order?.companyId ?? null,
+    orderId: row.order?.id ?? null,
     pickupRegionId: row.pickupRegionId ?? null,
     editAuditLog: auditLog,
     route: row.route

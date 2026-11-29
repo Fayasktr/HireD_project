@@ -295,7 +295,12 @@ export class TripPreStartEditService {
           title: 'Trip Details Updated',
           body: `${isActiveTrip ? 'Active trip' : 'Pre-start'} update on trip ${after.code} (${summary}).`,
           type: notificationType,
-          data: { tripId: after.id, tripCode: after.code, changedFields: summary },
+          data: {
+            tripId: after.id,
+            tripCode: after.code,
+            orderId: after.orderId ?? null,
+            changedFields: summary,
+          },
         }),
       );
     }

@@ -63,6 +63,21 @@ export const adminListNotificationsQuerySchema = z
   })
   .strict();
 
+export const companyDeviceTokenSchema = z
+  .object({
+    fcmToken: z.string().trim().min(10, 'fcmToken is required').max(512),
+    platform: z.string().trim().min(1).max(32).optional(),
+  })
+  .strict();
+
+export const deactivateCompanyDeviceSchema = z
+  .object({
+    fcmToken: z.string().trim().min(10, 'fcmToken is required').max(512),
+  })
+  .strict();
+
 export type NotificationIdParam = z.infer<typeof notificationIdParamSchema>;
 export type ListNotificationsQueryInput = z.infer<typeof listNotificationsQuerySchema>;
 export type AdminListNotificationsQueryInput = z.infer<typeof adminListNotificationsQuerySchema>;
+export type CompanyDeviceTokenInput = z.infer<typeof companyDeviceTokenSchema>;
+export type DeactivateCompanyDeviceInput = z.infer<typeof deactivateCompanyDeviceSchema>;

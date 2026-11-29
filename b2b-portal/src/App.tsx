@@ -5,6 +5,7 @@ import { AppRoutes } from './routes';
 import { ErrorBoundary } from './components/error';
 import { ToastContainer } from './components/ui/ToastContainer';
 import { useSessionRestore } from './hooks/useSessionRestore';
+import { useFcmNotifications } from './hooks/useFcmNotifications';
 import {
   registerQueryClient,
   setSessionExpirationNavigateHandler,
@@ -28,6 +29,7 @@ const AppInitializer: React.FC<{ queryClient: QueryClient }> = ({ queryClient })
   }, [queryClient, navigate]);
 
   useSessionRestore();
+  useFcmNotifications();
 
   return (
     <>

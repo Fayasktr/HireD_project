@@ -1028,6 +1028,7 @@ model Company {
   vehicles      CompanyVehicle[]
   statements    Statement[]
   notifications Notification[]
+  devices       CompanyDevice[]
   regions       CompanyRegion[]
   creditLimit   CompanyCreditLimit?
   creditLedger  CompanyCreditLedger[]
@@ -1040,6 +1041,25 @@ model Company {
   @@index([isSuspended])
   @@index([mustChangePassword])
   @@map("companies")
+}
+
+model CompanyDevice {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  fcmToken  String   @map("fcm_token") @db.VarChar(512)
+  platform  String   @default("WEB") @db.VarChar(32)
+  isActive  Boolean  @default(true) @map("is_active")
+  lastSeen  DateTime @default(now()) @map("last_seen") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([fcmToken])
+  @@index([companyId])
+  @@index([isActive])
+  @@index([lastSeen])
+  @@map("company_devices")
 }
 
 model CompanyVehicle {

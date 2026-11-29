@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
+import { notificationService } from '@modules/notifications/index.js';
 import { ApprovalsController } from './controllers/approvals.controller.js';
 import { PrismaApprovalsRepository } from './repositories/approvals.repository.js';
 import { createApprovalsRouter } from './routes/approvals.routes.js';
@@ -18,7 +19,7 @@ export function createApprovalsModule(prisma: PrismaClient): {
   router: Router;
 } {
   const repository = new PrismaApprovalsRepository(prisma);
-  const service = new ApprovalsService(repository);
+  const service = new ApprovalsService(repository, { notifier: notificationService });
   const controller = new ApprovalsController(service);
   const router = createApprovalsRouter(controller);
 

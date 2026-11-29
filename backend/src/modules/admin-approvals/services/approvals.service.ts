@@ -1,20 +1,59 @@
-import { BadRequestError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { env } from '@config/env.config.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
+import { logger } from '@shared/utils/logger.util.js';
 import {
+  calculateOperatingDueAt,
+  calculateOperatingElapsedMs,
+  OperatingHoursConfig,
+} from '@shared/utils/operating-hours.util.js';
+import {
+  ApprovalEscalationSweepResult,
   ApprovalListResponse,
   ApprovalRequestRecord,
   ApprovalResponse,
   ApprovalStatus,
   CreateApprovalRequestDto,
   DecideApprovalRequestDto,
+  IApprovalEscalationNotifier,
   IApprovalsRepository,
   IApprovalsService,
   ListApprovalsQuery,
 } from '../types/approvals.types.js';
 
+export interface ApprovalsServiceOptions {
+  notifier?: IApprovalEscalationNotifier;
+  operatingHours?: OperatingHoursConfig;
+  slaMinutes?: number;
+  clock?: () => Date;
+}
+
 export class ApprovalsService implements IApprovalsService {
-  constructor(private readonly repository: IApprovalsRepository) {}
+  private readonly notifier?: IApprovalEscalationNotifier;
+  private readonly operatingHours: OperatingHoursConfig;
+  private readonly slaMs: number;
+  private readonly clock: () => Date;
+
+  constructor(
+    private readonly repository: IApprovalsRepository,
+    options: ApprovalsServiceOptions = {},
+  ) {
+    this.notifier = options.notifier;
+    this.operatingHours = options.operatingHours ?? {
+      startTime: env.OPERATING_HOURS_START,
+      endTime: env.OPERATING_HOURS_END,
+      timeZone: env.AVAILABILITY_TIMEZONE,
+    };
+    this.slaMs = (options.slaMinutes ?? env.LEAVE_ESCALATION_SLA_MINUTES) * 60 * 1000;
+    this.clock = options.clock ?? (() => new Date());
+  }
 
   private present(record: ApprovalRequestRecord): ApprovalResponse {
+    const now = this.clock();
+    const slaDueAt = calculateOperatingDueAt(record.createdAt, this.slaMs, this.operatingHours);
+    const slaBreached =
+      record.status === ApprovalStatus.PENDING &&
+      calculateOperatingElapsedMs(record.createdAt, now, this.operatingHours) >= this.slaMs;
+
     return {
       id: record.id,
       requestType: record.requestType,
@@ -35,6 +74,9 @@ export class ApprovalsService implements IApprovalsService {
       payloadJson: record.payloadJson,
       rejectionReason: record.rejectionReason,
       reviewedAt: record.reviewedAt ? record.reviewedAt.toISOString() : null,
+      slaDueAt: slaDueAt.toISOString(),
+      slaBreached,
+      slaEscalatedAt: record.slaEscalatedAt ? record.slaEscalatedAt.toISOString() : null,
       createdAt: record.createdAt.toISOString(),
       updatedAt: record.updatedAt.toISOString(),
     };
@@ -132,5 +174,65 @@ export class ApprovalsService implements IApprovalsService {
       nextStatus,
       rejectionReason
     );
+  }
+
+  async runEscalationSweep(now: Date = this.clock()): Promise<ApprovalEscalationSweepResult> {
+    if (!this.repository.findPendingUnescalated || !this.repository.markEscalatedAtomic) {
+      return { checkedCount: 0, escalatedCount: 0 };
+    }
+
+    const pending = await this.repository.findPendingUnescalated();
+    let escalatedCount = 0;
+
+    for (const record of pending) {
+      const elapsedMs = calculateOperatingElapsedMs(record.createdAt, now, this.operatingHours);
+      if (elapsedMs < this.slaMs) continue;
+
+      const claimed = await this.repository.markEscalatedAtomic(record.id, now);
+      if (!claimed) continue;
+
+      escalatedCount += 1;
+      await this.notifyEscalation(record);
+    }
+
+    return { checkedCount: pending.length, escalatedCount };
+  }
+
+  private async notifyEscalation(record: ApprovalRequestRecord): Promise<void> {
+    if (!this.notifier || !this.repository.findEscalationRecipients) return;
+
+    try {
+      const recipients = await this.repository.findEscalationRecipients(
+        record.regionId ?? null,
+        record.requestedById,
+      );
+      if (recipients.length === 0) return;
+
+      const targetLabel =
+        record.targetCode && record.targetName
+          ? `${record.targetCode} (${record.targetName})`
+          : record.targetName ?? record.targetCode ?? record.targetType.replace(/_/g, ' ');
+      const requestLabel = record.requestType.replace(/_/g, ' ');
+      const makerLabel = record.requestedByName ?? 'Staff';
+
+      await Promise.allSettled(
+        recipients.map((userId) =>
+          this.notifier!.sendToAdmin({
+            userId,
+            type: 'APPROVAL_SLA_ESCALATION',
+            title: 'Approval SLA Breached',
+            body: `${requestLabel} for ${targetLabel} (by ${makerLabel}) has exceeded the 3-hour operating SLA.`,
+            data: {
+              approvalId: record.id,
+              requestType: record.requestType,
+              targetType: record.targetType,
+              route: '/approvals',
+            },
+          }),
+        ),
+      );
+    } catch (err) {
+      logger.error({ err, approvalId: record.id }, 'Failed to send approval SLA escalation notification');
+    }
   }
 }

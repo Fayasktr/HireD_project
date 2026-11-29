@@ -277,6 +277,20 @@ export class AdminDashboardService {
       });
     }
 
+    if (sections.governance && (counts.overdueApprovalEscalations ?? 0) > 0) {
+      const overdueCount = counts.overdueApprovalEscalations ?? 0;
+      items.push({
+        id: 'overdue-approval-escalations',
+        type: 'OVERDUE_APPROVAL_ESCALATIONS',
+        severity: 'critical',
+        category: 'governance',
+        title: 'Overdue Approval SLA Escalations',
+        description: `${overdueCount} approval request${overdueCount === 1 ? '' : 's'} exceeded the 3-hour operating SLA`,
+        count: overdueCount,
+        route: '/approvals',
+      });
+    }
+
     if ((sections.hr || actor.role !== 'ACCOUNTS') && sections.governance && counts.overdueEscalations > 0) {
       items.push({
         id: 'overdue-escalations',

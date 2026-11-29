@@ -257,9 +257,12 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
     const driverBase = driverRegionWhere(regionIds);
     const overdueCutoff = new Date(now.getTime() - THREE_HOURS_MS);
 
-    const [pendingApprovals, overdueLeaveCount, pendingBackdatedReviews] = await Promise.all([
+    const [pendingApprovals, overdueApprovalCount, overdueLeaveCount, pendingBackdatedReviews] = await Promise.all([
       this.prisma.approvalRequest.count({
         where: { status: ApprovalStatus.PENDING },
+      }),
+      this.prisma.approvalRequest.count({
+        where: { status: ApprovalStatus.PENDING, slaEscalatedAt: { not: null } },
       }),
       this.prisma.leaveRequest.count({
         where: {
@@ -281,7 +284,7 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
 
     return {
       pendingApprovals,
-      overdueEscalations: overdueLeaveCount,
+      overdueEscalations: overdueLeaveCount + overdueApprovalCount,
       pendingBackdatedReviews,
     };
   }
@@ -306,6 +309,7 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
       openDriverConcerns,
       pendingLeaveRequests,
       overdueEscalations,
+      overdueApprovalEscalations,
       pendingApprovals,
       pendingBackdatedReviews,
       heldCreditOrders,
@@ -356,6 +360,11 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
               driver: { status: DriverStatus.ACTIVE, ...driverBase },
               OR: [{ escalatedAt: { not: null } }, { createdAt: { lt: overdueCutoff } }],
             },
+          })
+        : Promise.resolve(0),
+      sections.governance
+        ? this.prisma.approvalRequest.count({
+            where: { status: ApprovalStatus.PENDING, slaEscalatedAt: { not: null } },
           })
         : Promise.resolve(0),
       sections.governance
@@ -415,6 +424,7 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
       openDriverConcerns,
       pendingLeaveRequests,
       overdueEscalations,
+      overdueApprovalEscalations,
       pendingApprovals,
       pendingBackdatedReviews,
       creditWarningCompanies,

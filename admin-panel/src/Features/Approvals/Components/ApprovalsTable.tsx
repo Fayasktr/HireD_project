@@ -23,17 +23,25 @@ export interface ApprovalsTableProps {
   onReview: (item: ApprovalItem) => void
 }
 
-function renderSlaBadge(slaDeadline?: string) {
-  if (!slaDeadline) return <span className="text-xs text-text-muted">—</span>
-  const deadline = new Date(slaDeadline).getTime()
+function renderSlaBadge(item: ApprovalItem) {
+  if (!item.slaDeadline) return <span className="text-xs text-text-muted">—</span>
+  const deadline = new Date(item.slaDeadline).getTime()
   const diff = deadline - Date.now()
+  const isBreached = item.slaBreached === true || diff <= 0
 
-  if (diff <= 0) {
+  if (isBreached) {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-        <Clock className="w-3 h-3 text-rose-600 shrink-0" />
-        <span>SLA Breached</span>
-      </span>
+      <div className="flex flex-col gap-1 items-start">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+          <Clock className="w-3 h-3 text-rose-600 shrink-0" />
+          <span>SLA Breached</span>
+        </span>
+        {item.slaEscalatedAt && (
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+            Escalated to Lead/Head
+          </span>
+        )}
+      </div>
     )
   }
 
@@ -175,7 +183,7 @@ export function ApprovalsTable({
                   </td>
 
                   <td className="py-3.5 px-4 whitespace-nowrap">
-                    {isPending ? renderSlaBadge(item.slaDeadline) : <span className="text-text-muted">—</span>}
+                    {isPending ? renderSlaBadge(item) : <span className="text-text-muted">—</span>}
                   </td>
 
                   <td className="py-3.5 px-4 whitespace-nowrap">

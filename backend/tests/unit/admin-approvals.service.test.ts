@@ -52,6 +52,7 @@ class InMemoryApprovalsRepository implements IApprovalsRepository {
       payloadJson: input.payloadJson,
       rejectionReason: null,
       reviewedAt: null,
+      slaEscalatedAt: null,
       createdAt: now,
       updatedAt: now,
     };

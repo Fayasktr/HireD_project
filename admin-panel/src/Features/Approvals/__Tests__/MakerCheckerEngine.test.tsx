@@ -951,5 +951,75 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
       expect(screen.queryByText(rawMakerUuid)).not.toBeInTheDocument()
       expect(screen.queryByText(rawTargetUuid)).not.toBeInTheDocument()
     })
+
+    it('allows ACCOUNTS to sign off pending STATEMENT approvals from Audit Info and shows Escalated SLA badge', async () => {
+      useAuthStore.setState({
+        admin: {
+          id: 'accounts-checker-2',
+          name: 'Bharth Nair',
+          email: 'bharth@hired.in',
+          role: 'ACCOUNTS',
+          isSuperAdmin: false,
+          regions: ['Kochi'],
+        },
+        status: 'authenticated',
+      })
+
+      const escalatedStatement: ApprovalRecord = {
+        id: 'appr-stmt-escalated-1',
+        requestType: 'GENERAL',
+        targetType: 'STATEMENT',
+        targetId: 'stmt-uuid-1',
+        requestedById: 'accounts-maker-1',
+        requestedByName: 'Meera Krishnan',
+        requestedByRole: 'ACCOUNTS',
+        reviewedById: null,
+        targetName: 'Apex Motors',
+        targetCode: 'STMT-2026-11',
+        regionName: 'Kochi',
+        status: 'PENDING',
+        payloadJson: { month: '2026-11', tripsCount: 12 },
+        rejectionReason: null,
+        reviewedAt: null,
+        slaDueAt: new Date(Date.now() - 60_000).toISOString(),
+        slaBreached: true,
+        slaEscalatedAt: new Date(Date.now() - 30_000).toISOString(),
+        createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
+        updatedAt: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
+      }
+
+      server.use(
+        http.get(APPROVALS_ENDPOINTS.BASE, () =>
+          HttpResponse.json({
+            status: 'success',
+            data: { items: [escalatedStatement], page: 1, limit: 20, total: 1 },
+            message: 'Success',
+          })
+        ),
+        http.get(APPROVALS_ENDPOINTS.DETAIL(escalatedStatement.id), () =>
+          HttpResponse.json({
+            status: 'success',
+            data: escalatedStatement,
+            message: 'Success',
+          })
+        )
+      )
+
+      const queryClient = createTestQueryClient()
+      render(
+        <QueryClientProvider client={queryClient}>
+          <ApprovalsPage />
+        </QueryClientProvider>
+      )
+
+      expect(await screen.findByText('STMT-2026-11 · Apex Motors')).toBeInTheDocument()
+      expect(screen.getAllByText('SLA Breached').length).toBeGreaterThanOrEqual(2)
+      expect(screen.getByText('Escalated to Lead/Head')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: /Audit Info/i }))
+
+      expect(await screen.findByText('Approval Request Audit Details')).toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: /Review & Sign Off/i })).toBeInTheDocument()
+    })
   })
 })

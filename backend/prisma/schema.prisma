@@ -1447,6 +1447,7 @@ model ApprovalRequest {
   payloadJson     Json                @map("payload_json")
   rejectionReason String?             @map("rejection_reason") @db.VarChar(1000)
   reviewedAt      DateTime?           @map("reviewed_at") @db.Timestamptz(6)
+  slaEscalatedAt  DateTime?           @map("sla_escalated_at") @db.Timestamptz(6)
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1454,6 +1455,7 @@ model ApprovalRequest {
   reviewedBy  Admin? @relation("ApprovalReviewer", fields: [reviewedById], references: [userId], onDelete: Restrict)
 
   @@index([status, requestType])
+  @@index([status, slaEscalatedAt])
   @@index([targetType, targetId])
   @@index([requestedById])
   @@index([reviewedById])

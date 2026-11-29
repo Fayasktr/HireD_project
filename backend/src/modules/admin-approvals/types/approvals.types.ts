@@ -11,6 +11,7 @@ export interface ApprovalEnrichment {
   reviewedByRole?: string | null;
   targetName?: string | null;
   targetCode?: string | null;
+  regionId?: string | null;
   regionName?: string | null;
 }
 
@@ -56,8 +57,26 @@ export interface ApprovalResponse {
   payloadJson: unknown;
   rejectionReason: string | null;
   reviewedAt: string | null;
+  slaDueAt: string;
+  slaBreached: boolean;
+  slaEscalatedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ApprovalEscalationSweepResult {
+  checkedCount: number;
+  escalatedCount: number;
+}
+
+export interface IApprovalEscalationNotifier {
+  sendToAdmin(payload: {
+    userId: string;
+    type: string;
+    title: string;
+    body: string;
+    data?: Record<string, string>;
+  }): Promise<unknown>;
 }
 
 export interface ApprovalListResponse {
@@ -90,6 +109,9 @@ export interface IApprovalsRepository {
     status: ApprovalStatus,
     rejectionReason?: string
   ): Promise<void>;
+  findPendingUnescalated?(): Promise<ApprovalRequestRecord[]>;
+  markEscalatedAtomic?(id: string, escalatedAt: Date): Promise<boolean>;
+  findEscalationRecipients?(regionId: string | null, excludeAdminId?: string): Promise<string[]>;
 }
 
 export interface IApprovalsService {
@@ -109,4 +131,5 @@ export interface IApprovalsService {
     decision: 'APPROVE' | 'REJECT',
     rejectionReason?: string
   ): Promise<void>;
+  runEscalationSweep?(now?: Date): Promise<ApprovalEscalationSweepResult>;
 }

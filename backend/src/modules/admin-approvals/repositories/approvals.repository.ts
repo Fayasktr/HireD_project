@@ -440,4 +440,55 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       },
     });
   }
+
+  async findPendingUnescalated(): Promise<ApprovalRequestRecord[]> {
+    const items = await this.prisma.approvalRequest.findMany({
+      where: {
+        status: ApprovalStatus.PENDING,
+        slaEscalatedAt: null,
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    return enrichApprovalRecords(this.prisma, items);
+  }
+
+  async markEscalatedAtomic(id: string, escalatedAt: Date): Promise<boolean> {
+    const res = await this.prisma.approvalRequest.updateMany({
+      where: {
+        id,
+        status: ApprovalStatus.PENDING,
+        slaEscalatedAt: null,
+      },
+      data: { slaEscalatedAt: escalatedAt },
+    });
+    return res.count === 1;
+  }
+
+  // notify regional LEAD_HEAD first, falling back to active SUPER_ADMINs
+  async findEscalationRecipients(regionId: string | null, excludeAdminId?: string): Promise<string[]> {
+    const leadHeads = await this.prisma.admin.findMany({
+      where: {
+        role: 'LEAD_HEAD',
+        user: { status: 'ACTIVE' },
+        ...(excludeAdminId ? { userId: { not: excludeAdminId } } : {}),
+        ...(regionId ? { regions: { some: { regionId } } } : {}),
+      },
+      select: { userId: true },
+    });
+
+    if (leadHeads.length > 0) {
+      return leadHeads.map((a) => a.userId);
+    }
+
+    const superAdmins = await this.prisma.admin.findMany({
+      where: {
+        role: 'SUPER_ADMIN',
+        user: { status: 'ACTIVE' },
+        ...(excludeAdminId ? { userId: { not: excludeAdminId } } : {}),
+      },
+      select: { userId: true },
+    });
+
+    return superAdmins.map((a) => a.userId);
+  }
 }

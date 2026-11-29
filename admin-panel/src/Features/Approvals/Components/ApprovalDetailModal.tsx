@@ -202,6 +202,14 @@ export function ApprovalDetailModal({
                   <span className="font-semibold text-text">{item.region}</span>
                 </div>
               )}
+              {record.slaEscalatedAt && (
+                <div className="flex items-center justify-between">
+                  <span className="text-text-muted">SLA Escalated:</span>
+                  <span className="font-semibold text-amber-800">
+                    {new Date(record.slaEscalatedAt).toLocaleString('en-IN', { hour12: true })}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span className="text-text-muted">Request Type:</span>
                 <span className="px-2 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider">

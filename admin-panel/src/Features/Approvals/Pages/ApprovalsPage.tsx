@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { ShieldCheck, RefreshCw, Search, Clock, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react'
 import { ApprovalsTable } from '../Components/ApprovalsTable'
 import { TwoPersonSignOffModal } from '../Components/TwoPersonSignOffModal'
@@ -25,7 +25,12 @@ export function ApprovalsPage() {
   const [requestTypeFilter, setRequestTypeFilter] = useState<ApprovalRequestType | 'ALL'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
   const [page, setPage] = useState(1)
-  const [now] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
 
   const currentAdmin = useAuthStore((state) => state.admin)
   const { activeRegions } = useActiveRegions()
@@ -78,7 +83,10 @@ export function ApprovalsPage() {
     for (const item of visibleItems) {
       if (item.status === 'PENDING_CHECKER' || item.status === 'PENDING_MAKER') {
         pending += 1
-        if (item.slaDeadline && new Date(item.slaDeadline).getTime() <= now) {
+        const isBreached =
+          item.slaBreached === true ||
+          Boolean(item.slaDeadline && new Date(item.slaDeadline).getTime() <= now)
+        if (isBreached) {
           slaBreached += 1
         }
       } else if (item.status === 'APPROVED') {
@@ -301,7 +309,7 @@ export function ApprovalsPage() {
         onClose={() => setInspectApprovalId(null)}
         approvalId={inspectApprovalId}
         onOpenReview={(item) => setSelectedItem(item)}
-        canReview={canDecide}
+        canReview={canDecide || (isAccounts && selectedInspectItem?.entityType === 'STATEMENT')}
         isMaker={isInspectMaker}
       />
     </div>

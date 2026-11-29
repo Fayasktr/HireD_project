@@ -229,6 +229,7 @@ export interface IAdminDashboardRepository {
     openDriverConcerns: number;
     pendingLeaveRequests: number;
     overdueEscalations: number;
+    overdueApprovalEscalations?: number;
     pendingApprovals: number;
     pendingBackdatedReviews: number;
     creditWarningCompanies: number;

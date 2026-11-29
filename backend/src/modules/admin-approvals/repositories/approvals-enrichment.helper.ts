@@ -69,7 +69,7 @@ export async function enrichApprovalRecords(
             userId: true,
             role: true,
             user: { select: { fullName: true, email: true } },
-            regions: { select: { region: { select: { name: true } } }, take: 1 },
+            regions: { select: { region: { select: { id: true, name: true } } }, take: 1 },
           },
         })
       : [],
@@ -79,7 +79,7 @@ export async function enrichApprovalRecords(
           select: {
             id: true,
             companyName: true,
-            regions: { select: { region: { select: { name: true } } }, take: 1 },
+            regions: { select: { region: { select: { id: true, name: true } } }, take: 1 },
           },
         })
       : [],
@@ -90,7 +90,7 @@ export async function enrichApprovalRecords(
             id: true,
             driverCode: true,
             user: { select: { fullName: true, email: true } },
-            region: { select: { name: true } },
+            region: { select: { id: true, name: true } },
           },
         })
       : [],
@@ -101,7 +101,7 @@ export async function enrichApprovalRecords(
             id: true,
             code: true,
             company: true,
-            pickupRegion: { select: { name: true } },
+            pickupRegion: { select: { id: true, name: true } },
           },
         })
       : [],
@@ -114,7 +114,7 @@ export async function enrichApprovalRecords(
             company: {
               select: {
                 companyName: true,
-                regions: { select: { region: { select: { name: true } } }, take: 1 },
+                regions: { select: { region: { select: { id: true, name: true } } }, take: 1 },
               },
             },
           },
@@ -149,6 +149,7 @@ export async function enrichApprovalRecords(
 
     let targetName: string | null = null;
     let targetCode: string | null = null;
+    let targetRegionId: string | null = null;
     let targetRegion: string | null = null;
 
     if (record.targetId === 'GLOBAL') {
@@ -157,21 +158,25 @@ export async function enrichApprovalRecords(
     } else if (record.targetType === 'COMPANY') {
       const company = companyMap.get(record.targetId);
       targetName = company?.companyName ?? nonEmptyString(payload.companyName);
+      targetRegionId = company?.regions[0]?.region?.id ?? null;
       targetRegion = company?.regions[0]?.region?.name ?? null;
     } else if (record.targetType === 'DRIVER') {
       const driver = driverMap.get(record.targetId);
       targetName = driver ? nonEmptyString(driver.user.fullName) ?? driver.user.email : nonEmptyString(payload.driverName);
       targetCode = driver?.driverCode ?? null;
+      targetRegionId = driver?.region?.id ?? null;
       targetRegion = driver?.region?.name ?? null;
     } else if (record.targetType === 'TRIP') {
       const trip = tripMap.get(record.targetId);
       targetName = trip?.company ?? nonEmptyString(payload.companyName);
       targetCode = trip?.code ?? nonEmptyString(payload.tripCode);
+      targetRegionId = trip?.pickupRegion?.id ?? null;
       targetRegion = trip?.pickupRegion?.name ?? null;
     } else if (record.targetType === 'STATEMENT') {
       const statement = statementMap.get(record.targetId);
       targetName = statement?.company?.companyName ?? nonEmptyString(payload.companyName);
       targetCode = statement?.statementNumber ?? nonEmptyString(payload.statementNumber);
+      targetRegionId = statement?.company?.regions[0]?.region?.id ?? null;
       targetRegion = statement?.company?.regions[0]?.region?.name ?? null;
     } else if (record.targetType === 'B2C_PACKAGE') {
       const pkg = packageMap.get(record.targetId);
@@ -183,7 +188,9 @@ export async function enrichApprovalRecords(
 
     const makerName = maker ? nonEmptyString(maker.user.fullName) ?? maker.user.email : null;
     const checkerName = checker ? nonEmptyString(checker.user.fullName) ?? checker.user.email : null;
+    const makerRegionId = maker?.regions[0]?.region?.id ?? null;
     const makerRegion = maker?.regions[0]?.region?.name ?? null;
+    const regionId = targetRegionId ?? makerRegionId;
     const regionName = nonEmptyString(payload.region) ?? targetRegion ?? makerRegion;
 
     return {
@@ -196,6 +203,7 @@ export async function enrichApprovalRecords(
       reviewedByRole: checker?.role ?? null,
       targetName,
       targetCode,
+      regionId,
       regionName,
     };
   });

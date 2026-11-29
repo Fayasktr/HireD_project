@@ -34,6 +34,9 @@ export interface ApprovalRecord {
   payloadJson: unknown
   rejectionReason: string | null
   reviewedAt: string | null
+  slaDueAt?: string
+  slaBreached?: boolean
+  slaEscalatedAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -106,6 +109,8 @@ export interface ApprovalItem {
   createdAt: string
   /** ISO timestamp for 3-hour operational SLA (PRD FR-406) */
   slaDeadline?: string
+  slaBreached?: boolean
+  slaEscalatedAt?: string
   /** Formatted financial amount or summary (if applicable) */
   financialAmount?: number
   rawRecord?: ApprovalRecord
@@ -322,7 +327,7 @@ export function mapApprovalRecordToItem(record: ApprovalRecord): ApprovalItem {
   }
 
   const createdDate = new Date(record.createdAt)
-  const slaDeadline = new Date(createdDate.getTime() + 3 * 60 * 60 * 1000).toISOString()
+  const slaDeadline = record.slaDueAt || new Date(createdDate.getTime() + 3 * 60 * 60 * 1000).toISOString()
 
   const makerName =
     record.requestedByName ||
@@ -374,6 +379,8 @@ export function mapApprovalRecordToItem(record: ApprovalRecord): ApprovalItem {
     checkerSignedAt: record.reviewedAt ?? undefined,
     createdAt: record.createdAt,
     slaDeadline,
+    slaBreached: record.slaBreached,
+    slaEscalatedAt: record.slaEscalatedAt ?? undefined,
     financialAmount: extractFinancialAmount(record),
     rawRecord: record,
   }

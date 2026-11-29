@@ -394,9 +394,12 @@ export class LeaveRequestService implements ILeaveRequestService {
     const approved = leave.requestStatus === LeaveRequestStatus.APPROVED;
     const type = approved ? 'LEAVE_APPROVED' : 'LEAVE_REJECTED';
     const title = approved ? 'Leave Request Approved' : 'Leave Request Rejected';
+    const reason = leave.reviewReason?.trim();
     const body = approved
       ? `Your leave for ${leave.forDate} has been approved.`
-      : `Your leave request for ${leave.forDate} was rejected. You remain available for dispatch.`;
+      : reason
+        ? `Your leave request for ${leave.forDate} was rejected. You remain available for dispatch. Reason: ${reason}`
+        : `Your leave request for ${leave.forDate} was rejected. You remain available for dispatch.`;
 
     try {
       await this.notificationService.sendToDriver({
@@ -409,6 +412,7 @@ export class LeaveRequestService implements ILeaveRequestService {
           leaveRequestId: leave.id,
           forDate: leave.forDate,
           requestStatus: leave.requestStatus,
+          ...(reason ? { reviewReason: reason } : {}),
         },
       });
     } catch (err) {

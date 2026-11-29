@@ -484,6 +484,58 @@ describe('LeaveRequestService', () => {
     ).rejects.toThrow(BadRequestError);
   });
 
+  it('includes rejection reason in driver notification when provided and omits it when absent', async () => {
+    const repo = new InMemoryLeaveRequestRepository();
+    const notifications = createMockNotifications();
+    const now = new Date('2026-11-23T10:00:00.000Z');
+    const service = new LeaveRequestService(repo, notifications, { now: () => now });
+
+    repo.drivers.set('drv-1', { id: 'drv-1', driverCode: 'DRV-1', fullName: 'Kiran', status: 'ACTIVE', regionId: 'reg-1' });
+    repo.drivers.set('drv-2', { id: 'drv-2', driverCode: 'DRV-2', fullName: 'Arun', status: 'ACTIVE', regionId: 'reg-1' });
+
+    const leaveWithReason = await service.submitLeaveRequest('drv-1', { forDate: '2026-11-24' });
+    const leaveWithoutReason = await service.submitLeaveRequest('drv-2', { forDate: '2026-11-24' });
+
+    await service.reviewLeaveRequest(
+      { userId: 'hr-1', role: 'HR', regionIds: ['reg-1'] },
+      leaveWithReason.id,
+      { action: 'REJECT', reviewReason: 'High demand tomorrow' },
+    );
+
+    expect(notifications.sendToDriver).toHaveBeenCalledWith({
+      driverId: 'drv-1',
+      title: 'Leave Request Rejected',
+      body: 'Your leave request for 2026-11-24 was rejected. You remain available for dispatch. Reason: High demand tomorrow',
+      type: 'LEAVE_REJECTED',
+      data: {
+        type: 'LEAVE_REJECTED',
+        leaveRequestId: leaveWithReason.id,
+        forDate: '2026-11-24',
+        requestStatus: 'REJECTED',
+        reviewReason: 'High demand tomorrow',
+      },
+    });
+
+    await service.reviewLeaveRequest(
+      { userId: 'hr-1', role: 'HR', regionIds: ['reg-1'] },
+      leaveWithoutReason.id,
+      { action: 'REJECT' },
+    );
+
+    expect(notifications.sendToDriver).toHaveBeenCalledWith({
+      driverId: 'drv-2',
+      title: 'Leave Request Rejected',
+      body: 'Your leave request for 2026-11-24 was rejected. You remain available for dispatch.',
+      type: 'LEAVE_REJECTED',
+      data: {
+        type: 'LEAVE_REJECTED',
+        leaveRequestId: leaveWithoutReason.id,
+        forDate: '2026-11-24',
+        requestStatus: 'REJECTED',
+      },
+    });
+  });
+
   it('escalates pending leaves only after 3 operating hours and notifies regional LEAD_HEAD once', async () => {
     const repo = new InMemoryLeaveRequestRepository();
     const notifications = createMockNotifications();

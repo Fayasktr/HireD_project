@@ -309,6 +309,21 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
   }
 
   @override
+  Future<String> uploadLocalEvidenceFile({
+    required String tripId,
+    required TripEvidenceType evidenceType,
+    required String localPath,
+  }) async {
+    _ensureNetwork();
+    final index = _indexOf(tripId);
+    if (index < 0) throw Exception('Trip not found');
+    if (localPath.trim().isEmpty) {
+      throw Exception('Evidence photo path is required');
+    }
+    return 'trips/$tripId/evidence/${evidenceType.apiValue.toLowerCase()}.jpg';
+  }
+
+  @override
   Future<void> addExpense({
     required String tripId,
     required ExpenseType type,

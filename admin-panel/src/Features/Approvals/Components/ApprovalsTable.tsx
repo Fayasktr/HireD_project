@@ -134,12 +134,12 @@ export function ApprovalsTable({
                 <tr key={item.id} className="hover:bg-surface-muted/30 transition-colors">
                   <td className="py-3.5 px-4 max-w-md">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[11px] font-mono font-bold text-primary">
+                      <span className="text-[11px] font-bold text-primary">
                         {item.entityReference}
                       </span>
-                      {item.rawRecord?.targetType && (
+                      {item.targetTypeLabel && item.entityReference !== item.targetTypeLabel && (
                         <span className="text-[10px] text-text-muted">
-                          ({item.rawRecord.targetType})
+                          ({item.targetTypeLabel})
                         </span>
                       )}
                     </div>

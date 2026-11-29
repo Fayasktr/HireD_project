@@ -7,6 +7,7 @@ import {
 } from '@shared/credit/revolving-credit.helper.js';
 import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
+import { enrichApprovalRecords } from './approvals-enrichment.helper.js';
 import {
   ApprovalRequestRecord,
   ApprovalRequestType,
@@ -33,9 +34,12 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findById(id: string): Promise<ApprovalRequestRecord | null> {
-    return this.prisma.approvalRequest.findUnique({
+    const record = await this.prisma.approvalRequest.findUnique({
       where: { id },
     });
+    if (!record) return null;
+    const [enriched] = await enrichApprovalRecords(this.prisma, [record]);
+    return enriched;
   }
 
   async findAndCount(query: ListApprovalsQuery): Promise<{ items: ApprovalRequestRecord[]; total: number }> {
@@ -55,7 +59,8 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       this.prisma.approvalRequest.count({ where }),
     ]);
 
-    return { items, total };
+    const enrichedItems = await enrichApprovalRecords(this.prisma, items);
+    return { items: enrichedItems, total };
   }
 
   async create(input: {
@@ -65,7 +70,7 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
     requestedById: string;
     payloadJson: Prisma.InputJsonValue;
   }): Promise<ApprovalRequestRecord> {
-    return this.prisma.approvalRequest.create({
+    const created = await this.prisma.approvalRequest.create({
       data: {
         requestType: input.requestType,
         targetType: input.targetType,
@@ -75,6 +80,8 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
         status: ApprovalStatus.PENDING,
       },
     });
+    const [enriched] = await enrichApprovalRecords(this.prisma, [created]);
+    return enriched;
   }
 
   private async applyApprovedSideEffect(
@@ -406,6 +413,9 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       }
 
       return tx.approvalRequest.findUniqueOrThrow({ where: { id } });
+    }).then(async (updated) => {
+      const [enriched] = await enrichApprovalRecords(this.prisma, [updated]);
+      return enriched;
     });
   }
 

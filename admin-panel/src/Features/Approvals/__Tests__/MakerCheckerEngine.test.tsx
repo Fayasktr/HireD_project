@@ -677,8 +677,8 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
         expect(screen.getByText('Submitted Payload Details')).toBeInTheDocument()
       })
 
-      expect(screen.getByText(/COMPANY_CREDIT_LIMIT/i)).toBeInTheDocument()
-      expect(screen.getByText(sampleApprovalRecord.targetId)).toBeInTheDocument()
+      expect(screen.getByText(/COMPANY CREDIT LIMIT/i)).toBeInTheDocument()
+      expect(screen.queryByText(sampleApprovalRecord.targetId)).not.toBeInTheDocument()
       expect(screen.getByText('Credit Limit')).toBeInTheDocument()
       expect(screen.getByText('₹1,50,000')).toBeInTheDocument()
       expect(screen.getAllByText('Temporary credit increase for peak season').length).toBeGreaterThan(0)
@@ -874,6 +874,82 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
       await waitFor(() => {
         expect(capturedStatus).toBe('APPROVED')
       })
+    })
+
+    it('renders human-readable maker, target, and region names without raw UUIDs', async () => {
+      useAuthStore.setState({
+        admin: {
+          id: 'super-admin-1',
+          name: 'Super Admin',
+          email: 'super@hired.com',
+          role: 'SUPER_ADMIN',
+          isSuperAdmin: true,
+        },
+        status: 'authenticated',
+      })
+
+      const rawMakerUuid = 'e763eeb6-1111-4222-8333-444444444444'
+      const rawTargetUuid = 'c1ad5382-5555-4666-8777-888888888888'
+      const enrichedRecord: ApprovalRecord = {
+        id: 'appr-enriched-1',
+        requestType: 'COMPANY_CREDIT_LIMIT',
+        targetType: 'COMPANY',
+        targetId: rawTargetUuid,
+        requestedById: rawMakerUuid,
+        requestedByName: 'Bharth Nair',
+        requestedByEmail: 'bharth@hired.in',
+        requestedByRole: 'ACCOUNTS',
+        reviewedById: null,
+        reviewedByName: null,
+        reviewedByEmail: null,
+        reviewedByRole: null,
+        targetName: 'Apex Motors Pvt Ltd',
+        targetCode: null,
+        regionName: 'Kochi',
+        status: 'PENDING',
+        payloadJson: { creditLimit: 90000 },
+        rejectionReason: null,
+        reviewedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }
+
+      server.use(
+        http.get(APPROVALS_ENDPOINTS.BASE, () =>
+          HttpResponse.json({
+            status: 'success',
+            data: { items: [enrichedRecord], page: 1, limit: 20, total: 1 },
+            message: 'Success',
+          })
+        ),
+        http.get(APPROVALS_ENDPOINTS.DETAIL(enrichedRecord.id), () =>
+          HttpResponse.json({
+            status: 'success',
+            data: enrichedRecord,
+            message: 'Success',
+          })
+        )
+      )
+
+      const queryClient = createTestQueryClient()
+      render(
+        <QueryClientProvider client={queryClient}>
+          <ApprovalsPage />
+        </QueryClientProvider>
+      )
+
+      expect(await screen.findByText('Apex Motors Pvt Ltd')).toBeInTheDocument()
+      expect(screen.getByText('By Bharth Nair')).toBeInTheDocument()
+      expect(screen.getByText('Kochi')).toBeInTheDocument()
+      expect(screen.queryByText(/e763eeb6/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/c1ad5382/i)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: /Audit Info/i }))
+
+      expect(await screen.findByText('Approval Request Audit Details')).toBeInTheDocument()
+      expect(await screen.findByText('Bharth Nair')).toBeInTheDocument()
+      expect(screen.queryByText(rawMakerUuid)).not.toBeInTheDocument()
+      expect(screen.queryByText(rawTargetUuid)).not.toBeInTheDocument()
     })
   })
 })

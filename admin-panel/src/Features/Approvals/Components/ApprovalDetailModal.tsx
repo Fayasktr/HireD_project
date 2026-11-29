@@ -2,7 +2,7 @@ import { ShieldCheck, Clock, User, Calendar, FileText, CheckCircle2, XCircle, Al
 import { Modal, Button, Alert } from '@/Components/Ui'
 import { ApprovalBadge } from './ApprovalBadge'
 import { useApprovalDetail } from '../Hooks/UseApprovalsQueries'
-import { mapApprovalRecordToItem, type ApprovalItem } from '../Types'
+import { formatRoleLabel, mapApprovalRecordToItem, type ApprovalItem } from '../Types'
 
 export interface ApprovalDetailModalProps {
   isOpen: boolean
@@ -112,7 +112,7 @@ export function ApprovalDetailModal({
             <div className="p-3.5 bg-surface-muted/60 border border-border rounded-xl space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-[10px] font-mono font-bold text-primary block">
+                  <span className="text-[11px] font-bold text-primary block">
                     {item.entityReference}
                   </span>
                   <h3 className="text-sm font-bold text-text mt-0.5">{item.title}</h3>
@@ -143,7 +143,10 @@ export function ApprovalDetailModal({
                   <span>Initiated By (Maker)</span>
                 </div>
                 <p className="font-semibold text-text">{item.makerName}</p>
-                <p className="text-[10px] text-text-muted font-mono">{record.requestedById}</p>
+                <p className="text-[10px] text-text-muted">
+                  {formatRoleLabel(item.makerRole)}
+                  {item.makerEmail && item.makerEmail !== item.makerName ? ` · ${item.makerEmail}` : ''}
+                </p>
               </div>
 
               <div className="p-2.5 bg-surface border border-border rounded-xl space-y-1">
@@ -152,10 +155,13 @@ export function ApprovalDetailModal({
                   <span>Audited By (Checker)</span>
                 </div>
                 <p className="font-semibold text-text">
-                  {record.reviewedById ? item.checkerName || record.reviewedById : 'Pending Audit'}
+                  {record.reviewedById ? item.checkerName || 'Reviewer' : 'Pending Audit'}
                 </p>
                 {record.reviewedById && (
-                  <p className="text-[10px] text-text-muted font-mono">{record.reviewedById}</p>
+                  <p className="text-[10px] text-text-muted">
+                    {formatRoleLabel(item.checkerRole)}
+                    {item.checkerEmail && item.checkerEmail !== item.checkerName ? ` · ${item.checkerEmail}` : ''}
+                  </p>
                 )}
               </div>
 
@@ -184,16 +190,22 @@ export function ApprovalDetailModal({
             <div className="p-3 bg-surface border border-border rounded-xl text-xs space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-text-muted">Target Entity:</span>
-                <span className="font-semibold text-text">{record.targetType}</span>
+                <span className="font-semibold text-text">{item.targetTypeLabel}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-text-muted">Target Identifier:</span>
-                <span className="font-mono text-text">{record.targetId}</span>
+                <span className="text-text-muted">Target:</span>
+                <span className="font-semibold text-text">{item.entityReference}</span>
               </div>
+              {item.region && (
+                <div className="flex items-center justify-between">
+                  <span className="text-text-muted">Region:</span>
+                  <span className="font-semibold text-text">{item.region}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span className="text-text-muted">Request Type:</span>
-                <span className="px-2 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-bold">
-                  {record.requestType}
+                <span className="px-2 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider">
+                  {record.requestType.replace(/_/g, ' ')}
                 </span>
               </div>
             </div>

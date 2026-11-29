@@ -2,7 +2,19 @@ import { ApprovalRequest, ApprovalRequestType, ApprovalStatus, Prisma } from '@p
 
 export { ApprovalRequestType, ApprovalStatus };
 
-export type ApprovalRequestRecord = ApprovalRequest;
+export interface ApprovalEnrichment {
+  requestedByName?: string | null;
+  requestedByEmail?: string | null;
+  requestedByRole?: string | null;
+  reviewedByName?: string | null;
+  reviewedByEmail?: string | null;
+  reviewedByRole?: string | null;
+  targetName?: string | null;
+  targetCode?: string | null;
+  regionName?: string | null;
+}
+
+export type ApprovalRequestRecord = ApprovalRequest & ApprovalEnrichment;
 
 export interface CreateApprovalRequestDto {
   requestType: ApprovalRequestType;
@@ -30,7 +42,16 @@ export interface ApprovalResponse {
   targetType: string;
   targetId: string;
   requestedById: string;
+  requestedByName: string | null;
+  requestedByEmail: string | null;
+  requestedByRole: string | null;
   reviewedById: string | null;
+  reviewedByName: string | null;
+  reviewedByEmail: string | null;
+  reviewedByRole: string | null;
+  targetName: string | null;
+  targetCode: string | null;
+  regionName: string | null;
   status: ApprovalStatus;
   payloadJson: unknown;
   rejectionReason: string | null;

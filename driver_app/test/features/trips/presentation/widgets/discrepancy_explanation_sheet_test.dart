@@ -27,7 +27,11 @@ void main() {
 
     expect(find.text(TripsStrings.discrepancyTitle), findsOneWidget);
     expect(find.text(TripsStrings.discrepancySubtitle), findsOneWidget);
-    expect(find.text('Odometer 45.0 km · GPS 35.1 km · Diff 25.7%'), findsOneWidget);
+    expect(
+      find.text('Odometer: 45.0 km · Tracked route: 35.1 km'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Diff'), findsNothing);
     expect(find.text(TripsStrings.submitExplanation), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
   });

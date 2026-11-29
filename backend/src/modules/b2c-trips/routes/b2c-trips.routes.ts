@@ -10,17 +10,17 @@ export function createStaffB2CRouter(
 ): Router {
   const router = Router();
   const adminOnlyAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.ADMIN_LEVEL });
-  const opsAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS });
   const financeAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE });
+  const b2cReadAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.TRIP_LOGS_READ });
 
   // B2C packages
-  router.post('/packages', adminOnlyAuth, asyncHandler(controller.createPackage.bind(controller)));
-  router.put('/packages/:id', adminOnlyAuth, asyncHandler(controller.updatePackage.bind(controller)));
-  router.get('/packages', opsAuth, asyncHandler(controller.listPackages.bind(controller)));
+  router.post('/packages', financeAuth, asyncHandler(controller.createPackage.bind(controller)));
+  router.put('/packages/:id', financeAuth, asyncHandler(controller.updatePackage.bind(controller)));
+  router.get('/packages', b2cReadAuth, asyncHandler(controller.listPackages.bind(controller)));
 
   // B2C trips
   router.post('/trips', adminOnlyAuth, asyncHandler(controller.createB2CTrip.bind(controller)));
-  router.get('/trips', opsAuth, asyncHandler(controller.listB2CTrips.bind(controller)));
+  router.get('/trips', b2cReadAuth, asyncHandler(controller.listB2CTrips.bind(controller)));
   router.get('/trips/:tripId/otp-link', adminOnlyAuth, asyncHandler(controller.getOtpLink.bind(controller)));
   router.post('/trips/:tripId/invoice', financeAuth, asyncHandler(controller.generateInvoice.bind(controller)));
 

@@ -19,4 +19,5 @@ export const USER_MANAGEMENT = '/user-management'
 export const PAYROLL = '/payroll'
 export const PAYROLL_MONTHLY_DRIVER = '/payroll/monthly/:driverId'
 export const PROFILE = '/profile'
+export const APPROVALS = '/approvals'
 export const LANDING_ROUTE = DASHBOARD

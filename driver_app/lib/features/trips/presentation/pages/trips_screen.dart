@@ -100,7 +100,11 @@ class _TripsScreenState extends State<TripsScreen> {
     setState(() {});
   }
 
-  void _onListChanged() => _rebuild();
+  void _onListChanged() {
+    // List area rebuilds via ListenableBuilder.
+    if (!mounted) return;
+    setState(() {});
+  }
 
   void _onOnlineStatusChanged() {
     if (!mounted) return;
@@ -164,7 +168,7 @@ class _TripsScreenState extends State<TripsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: BlocBuilder<AuthUserBloc, AuthUserState>(
           buildWhen: (previous, next) =>
@@ -178,12 +182,15 @@ class _TripsScreenState extends State<TripsScreen> {
 
             return Column(
               children: [
-                TripsHomeHeader(
-                  driverProfileUrl: driver?.profileImageUrl,
-                  driverName: state.displayName,
-                  isOnline: _onlineStatus.isOnline,
-                  onlineToggleEnabled: _onlineStatus.canToggle,
-                  onOnlineChanged: _onOnlineChanged,
+                ListenableBuilder(
+                  listenable: _onlineStatus,
+                  builder: (context, _) => TripsHomeHeader(
+                    driverProfileUrl: driver?.profileImageUrl,
+                    driverName: state.displayName,
+                    isOnline: _onlineStatus.isOnline,
+                    onlineToggleEnabled: _onlineStatus.canToggle,
+                    onOnlineChanged: _onOnlineChanged,
+                  ),
                 ),
                 if (state is AuthUserFailure && driver == null)
                   Expanded(
@@ -204,11 +211,15 @@ class _TripsScreenState extends State<TripsScreen> {
                     ),
                   )
                 else
-                  // Keep greeting + Online toggle sharp; dim trip list when offline.
                   Expanded(
-                    child: TripsOfflineDimmedContent(
-                      isOffline: !_onlineStatus.isOnline,
-                      child: _buildListArea(),
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([_list, _onlineStatus]),
+                      builder: (context, _) {
+                        return TripsOfflineDimmedContent(
+                          isOffline: !_onlineStatus.isOnline,
+                          child: _buildListArea(),
+                        );
+                      },
                     ),
                   ),
               ],
@@ -298,7 +309,6 @@ class _TripsScreenState extends State<TripsScreen> {
       canCloseTrip: _actions.canCloseTrip(trip),
       hasCloseSelfie: _actions.hasCloseSelfie(trip),
       onTap: () => _flows.openDetails(context, trip),
-      onRaiseConcern: () => _flows.raiseConcern(context, trip),
       onAddExpense: () => _flows.addExpense(context, trip),
       onCloseTrip: () => _flows.closeTrip(context, trip),
     );

@@ -32,6 +32,7 @@ function buildTrip(overrides: Partial<TripRecord> = {}): TripRecord {
     b2cType: null,
     otpRequired: true,
     customChecklistConfig: null,
+    workType: null,
     scheduledAt: new Date('2026-11-22T05:00:00.000Z'),
     pickupLatitude: '12.971600',
     pickupLongitude: '77.594600',

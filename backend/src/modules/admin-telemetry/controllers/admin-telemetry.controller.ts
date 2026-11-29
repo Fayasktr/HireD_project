@@ -8,6 +8,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { ForbiddenError } from '@shared/errors/app.error.js';
 import {
   IAdminTelemetryController,
   IAdminTelemetryService,
@@ -76,8 +77,17 @@ export class AdminTelemetryController implements IAdminTelemetryController {
   public async getLiveTripById(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const tripId = req.params.id;
-      const viewerRole = (req as any).admin?.role ?? (req as any).user?.role;
-      const result = await this.service.getLiveTripById(tripId, viewerRole);
+      const actor = (req as any).admin ?? (req as any).user;
+      const viewerRole = actor?.role;
+      let regionIds: string[] | undefined;
+      if (actor && Array.isArray(actor.regionIds)) {
+        const scope = resolveRegionScope({ role: viewerRole, regionIds: actor.regionIds });
+        if (scope.empty) {
+          throw new ForbiddenError('You do not have access to any regions.');
+        }
+        regionIds = scope.regionIds;
+      }
+      const result = await this.service.getLiveTripById(tripId, viewerRole, regionIds);
 
       sendSuccess(
         res,

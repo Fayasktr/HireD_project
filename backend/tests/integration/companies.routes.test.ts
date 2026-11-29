@@ -14,7 +14,10 @@ import { InMemoryCompaniesRepository } from '../helpers/in-memory-company.reposi
 
 describe('Companies API Routes Integration Tests', () => {
   const companiesRepo = new InMemoryCompaniesRepository();
-  const allowTestAdmin: RequestHandler = (_req, _res, next) => next();
+  const allowTestAdmin: RequestHandler = (req, res, next) => {
+    res.locals.user = { role: req.get('x-test-staff-role') ?? 'SUPER_ADMIN', regionIds: [] };
+    next();
+  };
   const companyManagementModule = createAdminCompanyManagementModule(
     companiesRepo,
     undefined,
@@ -591,6 +594,23 @@ describe('Companies API Routes Integration Tests', () => {
         .post(`/api/v1/staff/companies/${id}/credit/adjustments`)
         .send({ type: 'REFUND', amount: 10, reason: 'ghost company' })
         .expect(404);
+    });
+
+    it('denies direct credit access and omits financial fields from the company response', async () => {
+      const created = await request(app).post('/api/v1/staff/companies').send({
+        ...creditPayload,
+        companyName: 'Scoped Finance Partner',
+        contactEmail: 'scoped.finance@example.com',
+        contactPhone: '+919447999004',
+        creditLimit: 5000,
+      }).expect(201);
+      const url = `/api/v1/staff/companies/${created.body.data.company.id}`;
+      await request(app).get(`${url}/credit`).set('x-test-staff-role', 'HR').expect(403);
+      await request(app).get(`${url}/credit`).set('x-test-staff-role', 'ACCOUNTS').expect(403);
+      const response = await request(app).get(url).set('x-test-staff-role', 'OPERATIONS_EXECUTIVE').expect(200);
+      expect(response.body.data.company.companyName).toBe('Scoped Finance Partner');
+      expect(response.body.data.company).not.toHaveProperty('credit');
+      expect(response.body.data.company).not.toHaveProperty('priceChart');
     });
 
     it('requires staff authentication on credit routes', async () => {

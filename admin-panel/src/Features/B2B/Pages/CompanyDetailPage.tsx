@@ -38,6 +38,7 @@ import { EditCompanyModal } from '@/Features/B2B/Components/EditCompanyModal'
 import { SuspendCompanyModal } from '@/Features/B2B/Components/SuspendCompanyModal'
 import { CompanyCreditSection } from '@/Features/B2B/Components/CompanyCreditSection'
 import { CompanyRateChartSection } from '@/Features/B2B/Components/CompanyRateChartSection'
+import { useApprovals } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { formatCurrency, formatIndianNumber } from '@/Features/Reports/Utils/Formatters'
 import type { Company, CompanyStatus } from '@/Features/B2B/Types'
@@ -90,9 +91,24 @@ export function CompanyDetailPage() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [targetStatusModal, setTargetStatusModal] = useState<CompanyStatus | null>(null)
 
-  const { role, isSuperAdmin } = usePermission()
+  const { role, isSuperAdmin, can } = usePermission()
   const canRecordCreditAdjustment =
     isSuperAdmin || role === 'ADMIN' || role === 'ACCOUNTS' || role === 'LEAD_HEAD'
+  const canViewApprovals = can('approvals:view')
+
+  const { data: pendingApprovalsData } = useApprovals(
+    { status: 'PENDING', limit: 100 },
+    { enabled: canViewApprovals && Boolean(companyId) }
+  )
+  const pendingApprovals = pendingApprovalsData?.items || []
+  const pendingCreditLimitApproval =
+    pendingApprovals.find(
+      (a) => a.requestType === 'COMPANY_CREDIT_LIMIT' && a.targetId === companyId
+    ) ?? null
+  const pendingPriceChartApproval =
+    pendingApprovals.find(
+      (a) => a.requestType === 'CLIENT_PRICE_CHART' && a.targetId === companyId
+    ) ?? null
 
   const handleCopyId = () => {
     if (!companyId) return
@@ -415,6 +431,7 @@ export function CompanyDetailPage() {
                 creditStatus={creditStatus}
                 isLoading={isLoadingCredit}
                 regions={companyData?.regions}
+                pendingApproval={pendingCreditLimitApproval}
                 canRecordAdjustment={canRecordCreditAdjustment}
                 onOpenHistory={() => setIsCreditHistoryModalOpen(true)}
                 onOpenAdjustment={() => setIsCreditAdjustmentModalOpen(true)}
@@ -425,6 +442,7 @@ export function CompanyDetailPage() {
                 companyName={companyName}
                 priceChart={priceChart}
                 isLoading={isLoadingPriceChart}
+                pendingApproval={pendingPriceChartApproval}
                 onConfigure={() => setIsPriceChartModalOpen(true)}
               />
 
@@ -648,6 +666,7 @@ export function CompanyDetailPage() {
             isOpen={isCreditLimitModalOpen}
             onClose={() => setIsCreditLimitModalOpen(false)}
             company={activeCompany}
+            pendingApproval={pendingCreditLimitApproval}
           />
           <CreditAdjustmentModal
             isOpen={isCreditAdjustmentModalOpen}

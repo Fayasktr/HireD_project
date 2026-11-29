@@ -558,7 +558,7 @@ export interface IAdminTelemetryRepository {
  */
 export interface IAdminTelemetryService {
   getLiveTrips(query: LiveTripsQueryDto): Promise<LiveTripsResponseData>;
-  getLiveTripById(tripId: string, viewerRole?: string): Promise<LiveTripDto>;
+  getLiveTripById(tripId: string, viewerRole?: string, regionIds?: string[]): Promise<LiveTripDto>;
 }
 
 /**

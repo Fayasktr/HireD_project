@@ -78,8 +78,8 @@ void main() {
         expect(find.text('₹4,105'), findsOneWidget);
         expect(find.text('₹48,750'), findsOneWidget);
         expect(find.text('Trip #HD-1024'), findsOneWidget);
-        expect(find.byType(PopupMenuButton<WalletPeriod>), findsOneWidget);
-        expect(find.text(EarningsStrings.thisMonth), findsOneWidget);
+        expect(find.byType(PopupMenuButton<WalletPeriod>), findsNothing);
+        expect(find.text(EarningsStrings.viewMore), findsOneWidget);
         expect(find.text(EarningsStrings.thisMonthEarnings), findsOneWidget);
         expect(
           find.text(EarningsStrings.shareNoticeCommission),
@@ -111,7 +111,7 @@ void main() {
         expect(find.text(EarningsStrings.salaryStatusAccrued), findsOneWidget);
 
         await reveal(tester, find.text('November salary'));
-        expect(find.text(EarningsStrings.payrollBadge), findsOneWidget);
+        expect(find.text(EarningsStrings.payrollBadge), findsNothing);
         expect(find.text(EarningsStrings.notInWalletBalance), findsOneWidget);
 
         await reveal(tester, find.text('Trip #HD-VC-3368'));
@@ -120,7 +120,7 @@ void main() {
     );
 
     testWidgets(
-      'should show payout debit and held trip badges in the ledger',
+      'should show payout debit and held trip badge in the ledger',
       (tester) async {
         repository.earningsResult = Right(salariedSummary);
         repository.monthTransactionsResult = Right([
@@ -136,13 +136,13 @@ void main() {
 
         await reveal(tester, find.text('Driver payout settlement'));
         expect(find.text('-₹500'), findsOneWidget);
-        expect(find.text(EarningsStrings.payoutBadge), findsOneWidget);
+        expect(find.text(EarningsStrings.payoutBadge), findsNothing);
 
         await reveal(tester, find.text('Trip #HD-VC-3370'));
         expect(find.text(EarningsStrings.onHoldBadge), findsOneWidget);
 
         await reveal(tester, find.text('November salary'));
-        expect(find.text(EarningsStrings.payrollBadge), findsOneWidget);
+        expect(find.text(EarningsStrings.payrollBadge), findsNothing);
       },
     );
 
@@ -184,13 +184,17 @@ void main() {
       },
     );
 
-    testWidgets('should offer all period options in the dropdown', (
+    testWidgets('should offer period filters on All transactions', (
       tester,
     ) async {
       await pump(tester);
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
       await tester.pump();
 
+      await tester.tap(find.text(EarningsStrings.viewMore));
+      await tester.pumpAndSettle();
+
+      expect(find.text(EarningsStrings.allTransactionsTitle), findsOneWidget);
       await tester.tap(find.byType(PopupMenuButton<WalletPeriod>));
       await tester.pumpAndSettle();
 
@@ -207,6 +211,9 @@ void main() {
       await pump(tester);
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
       await tester.pump();
+
+      await tester.tap(find.text(EarningsStrings.viewMore));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byType(PopupMenuButton<WalletPeriod>));
       await tester.pumpAndSettle();

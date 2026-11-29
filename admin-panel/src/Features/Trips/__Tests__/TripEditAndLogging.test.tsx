@@ -73,9 +73,11 @@ describe('Trip Editing & Activity Log Recording (FR-1101, FR-1102, FR-1107)', ()
     const user = userEvent.setup()
     const queryClient = createTestQueryClient()
     render(
-      <QueryClientProvider client={queryClient}>
-        <TripDetailDrawer trip={SAMPLE_TRIP} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <TripDetailDrawer trip={SAMPLE_TRIP} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
 
     await user.click(await screen.findByRole('button', { name: /Edit Pre-Start/i }))
@@ -174,9 +176,11 @@ describe('Trip Editing & Activity Log Recording (FR-1101, FR-1102, FR-1107)', ()
     })
 
     const { rerender } = render(
-      <QueryClientProvider client={queryClient}>
-        <TripDetailDrawer trip={SAMPLE_TRIP} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <TripDetailDrawer trip={SAMPLE_TRIP} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
 
     await user.click(await screen.findByRole('button', { name: /Edit Amount/i }))
@@ -211,9 +215,11 @@ describe('Trip Editing & Activity Log Recording (FR-1101, FR-1102, FR-1107)', ()
       },
     })
     rerender(
-      <QueryClientProvider client={queryClient}>
-        <TripDetailDrawer trip={SAMPLE_TRIP} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <TripDetailDrawer trip={SAMPLE_TRIP} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
     expect(screen.queryByRole('button', { name: /Edit Amount/i })).not.toBeInTheDocument()
   })
@@ -227,9 +233,11 @@ describe('Trip Editing & Activity Log Recording (FR-1101, FR-1102, FR-1107)', ()
     }
 
     render(
-      <QueryClientProvider client={queryClient}>
-        <TripDetailDrawer trip={lockedTrip} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <TripDetailDrawer trip={lockedTrip} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
 
     const editAmountBtn = screen.getByRole('button', { name: /Edit Amount/i })
@@ -242,9 +250,11 @@ describe('Trip Editing & Activity Log Recording (FR-1101, FR-1102, FR-1107)', ()
     const activeTrip: Trip = { ...SAMPLE_TRIP, id: 'trip-102', tripCode: 'TRP-1002', status: 'STARTED' }
 
     render(
-      <QueryClientProvider client={queryClient}>
-        <TripDetailDrawer trip={activeTrip} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <TripDetailDrawer trip={activeTrip} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
 
     await user.click(await screen.findByRole('button', { name: /Edit Active Trip/i }))

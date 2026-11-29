@@ -342,9 +342,33 @@ describe('Admin Dashboard Module (Phase 2 Role-Based Operations)', () => {
 
     expect(overviewRes.status).toBe(200);
     expect(overviewRes.body.data.summary.finance).toBeDefined();
+    expect(overviewRes.body.data.summary.operations).toBeUndefined();
     expect(overviewRes.body.data.summary.hr).toBeUndefined();
     expect(tripsRes.status).toBe(200);
     expect(tripsRes.body.data.items[0].tripAmount).toBe(2450);
     expect(availRes.status).toBe(403);
+  });
+
+  it('excludes operations and HR alerts (delayed trips, driver concerns, leave) for ACCOUNTS', async () => {
+    const accountsToken = signStaffToken({
+      sub: 'acc-1',
+      role: 'ACCOUNTS',
+      regionIds: [REGION_NCR],
+    });
+
+    const res = await request(app)
+      .get('/api/v1/staff/dashboard/alerts')
+      .set('Authorization', `Bearer ${accountsToken}`);
+
+    expect(res.status).toBe(200);
+    const alertTypes = (res.body.data.items as Array<{ type: string }>).map((item) => item.type);
+    expect(alertTypes).not.toContain('DELAYED_TRIPS');
+    expect(alertTypes).not.toContain('MISSING_GPS_OR_EVIDENCE');
+    expect(alertTypes).not.toContain('OPEN_DRIVER_CONCERNS');
+    expect(alertTypes).not.toContain('PENDING_LEAVE_REQUESTS');
+    expect(alertTypes).not.toContain('PENDING_DRIVER_ONBOARDING');
+    expect(alertTypes).toContain('AWAITING_DISTANCE_VERIFICATION');
+    expect(alertTypes).toContain('CREDIT_LIMIT_WARNINGS');
+    expect(alertTypes).toContain('PENDING_APPROVALS');
   });
 });

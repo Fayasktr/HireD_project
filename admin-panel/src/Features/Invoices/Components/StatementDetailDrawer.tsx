@@ -1,5 +1,10 @@
-import { X, Building2, ShieldCheck, ShieldAlert, Send, FileEdit, Truck, Mail, Phone, CreditCard, CheckCircle2, XCircle, Landmark, FileDown, FileText, FileSpreadsheet, Download } from 'lucide-react'
+import { useState } from 'react'
+import { StatementAdjustmentModal } from './StatementAdjustmentModal'
+import { Link } from 'react-router-dom'
+import { X, Building2, ShieldCheck, ShieldAlert, Send, FileEdit, Truck, Mail, Phone, CreditCard, CheckCircle2, XCircle, Landmark, FileDown, FileText, FileSpreadsheet, Download, ExternalLink } from 'lucide-react'
 import { Button } from '@/Components/Ui'
+import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { TRIPS } from '@/Lib/Constants'
 import type { Statement } from '../Types'
 import { statementApi } from '../Api/StatementApi'
 import {
@@ -13,6 +18,7 @@ interface StatementDetailDrawerProps {
   isOpen: boolean
   onClose: () => void
   statement: Statement | null
+  isLoadingDetails?: boolean
   onSignOff: (statement: Statement) => void
   onVerify: (statement: Statement) => void
   onPublish: (statement: Statement) => void
@@ -23,12 +29,21 @@ export function StatementDetailDrawer({
   isOpen,
   onClose,
   statement,
+  isLoadingDetails = false,
   onSignOff,
   onVerify,
   onPublish,
   onSettle,
 }: StatementDetailDrawerProps) {
+  const [adjusting, setAdjusting] = useState(false)
+  const currentAdmin = useAuthStore((state) => state.admin)
   if (!isOpen || !statement) return null
+
+  const isSameMaker = Boolean(
+    currentAdmin &&
+      ((statement.firstApproverAdminId && currentAdmin.id === statement.firstApproverAdminId) ||
+        (statement.creatorAdminId && currentAdmin.id === statement.creatorAdminId))
+  )
 
   const getStatusBadge = (status: Statement['status']) => {
     switch (status) {
@@ -180,7 +195,7 @@ export function StatementDetailDrawer({
 
             {/* Financial Overview Cards */}
             {(() => {
-              const expensesAmount = Number(statement.submittedExpenses ?? statement.totalExpenses ?? 0)
+              const expensesAmount = Number(statement.invoiceTotal != null ? statement.invoiceTotal - statement.totalTripAmount : statement.totalExpenses ?? 0)
               const totalBillAmount = Number(statement.totalTripAmount || 0) + expensesAmount
               return (
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
@@ -208,6 +223,16 @@ export function StatementDetailDrawer({
                       ₹{expensesAmount.toLocaleString('en-IN')}
                     </span>
                   </div>
+                  {(statement.status === 'PUBLISHED' || statement.status === 'PAID') && (
+                    <div className="p-3 bg-page/70 border border-border rounded-xl">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
+                        Outstanding Balance
+                      </span>
+                      <span className="text-sm sm:text-base font-bold text-text mt-0.5 block">
+                        ₹{(statement.outstandingBalance ?? Math.max(0, totalBillAmount - Number(statement.amountPaid ?? 0))).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  )}
                   <div className="p-3 bg-page/70 border border-border rounded-xl col-span-2 sm:col-span-1">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
                       Closed Trips
@@ -219,6 +244,13 @@ export function StatementDetailDrawer({
                 </div>
               )
             })()}
+
+            {(Boolean(statement.creditNoteTotal) || Boolean(statement.refundTotal)) && (
+              <div className="flex gap-4 text-sm text-text-muted">
+                <span>Credit notes ₹{Number(statement.creditNoteTotal ?? 0).toLocaleString('en-IN')}</span>
+                <span>Bank refunds ₹{Number(statement.refundTotal ?? 0).toLocaleString('en-IN')}</span>
+              </div>
+            )}
 
             {/* Partner Details */}
             <div className="p-4 bg-page/50 border border-border rounded-xl">
@@ -429,12 +461,22 @@ export function StatementDetailDrawer({
                       <th className="py-2.5 px-3">Amount</th>
                       <th className="py-2.5 px-3">Driver Payout</th>
                       <th className="py-2.5 px-3">Approved Exp.</th>
+                      <th className="py-2.5 px-3 text-right">Verify</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border text-[11px]">
-                    {!statement.lineItems || statement.lineItems.length === 0 ? (
+                    {isLoadingDetails && (!statement.lineItems || statement.lineItems.length === 0) ? (
                       <tr>
-                        <td colSpan={5} className="py-6 text-center text-text-muted">
+                        <td colSpan={6} className="py-6 px-3">
+                          <div className="space-y-2" role="status" aria-busy="true" aria-label="Loading trip line items">
+                            <div className="h-4 bg-page rounded animate-pulse w-full" />
+                            <div className="h-4 bg-page rounded animate-pulse w-5/6" />
+                          </div>
+                        </td>
+                      </tr>
+                    ) : !statement.lineItems || statement.lineItems.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-6 text-center text-text-muted">
                           {statement.tripsCount} trips consolidated in this batch.
                         </td>
                       </tr>
@@ -442,7 +484,14 @@ export function StatementDetailDrawer({
                       statement.lineItems.map((item) => (
                         <tr key={item.id} className="hover:bg-page/40">
                           <td className="py-2.5 px-3 font-mono font-bold text-primary">
-                            {item.tripCode}
+                            <Link
+                              to={`${TRIPS}/${item.tripId}`}
+                              onClick={onClose}
+                              title="Inspect trip details"
+                              className="inline-flex items-center gap-1 hover:underline"
+                            >
+                              <span>{item.tripCode}</span>
+                            </Link>
                           </td>
                           <td className="py-2.5 px-3">
                             <span className="font-semibold block">{item.driverName}</span>
@@ -462,6 +511,17 @@ export function StatementDetailDrawer({
                               </span>
                             )}
                           </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <Link
+                              to={`${TRIPS}/${item.tripId}`}
+                              onClick={onClose}
+                              aria-label={`Inspect trip ${item.tripCode}`}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-border text-[11px] font-semibold text-primary hover:bg-purple-50 transition-colors"
+                            >
+                              <span>Inspect</span>
+                              <ExternalLink className="w-3 h-3 shrink-0" />
+                            </Link>
+                          </td>
                         </tr>
                       ))
                     )}
@@ -477,7 +537,11 @@ export function StatementDetailDrawer({
               Close
             </Button>
             <div className="flex items-center gap-2">
-              {(statement.status === 'PUBLISHED' || statement.status === 'VERIFIED') && onSettle && (
+              {(statement.status === 'PUBLISHED' || statement.status === 'PAID') && (
+                <Button variant="outline" onClick={() => setAdjusting(true)}>Record adjustment</Button>
+              )}
+              {adjusting && <StatementAdjustmentModal statement={statement} onClose={() => setAdjusting(false)} />}
+              {statement.status === 'PUBLISHED' && onSettle && (
                 <Button
                   onClick={() => onSettle(statement)}
                   className="bg-[#059669] hover:bg-[#047857] text-white cursor-pointer flex items-center gap-1.5"
@@ -496,13 +560,20 @@ export function StatementDetailDrawer({
                 </Button>
               )}
               {statement.status === 'PENDING_VERIFICATION' && (
-                <Button
-                  onClick={() => onVerify(statement)}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer flex items-center gap-1.5"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  Audit & Verify (2nd Admin)
-                </Button>
+                <>
+                  {isSameMaker && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                      Waiting for 2nd verification
+                    </span>
+                  )}
+                  <Button
+                    onClick={() => onVerify(statement)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer flex items-center gap-1.5"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    Audit & Verify (2nd Admin)
+                  </Button>
+                </>
               )}
               {statement.status === 'VERIFIED' && (
                 <Button

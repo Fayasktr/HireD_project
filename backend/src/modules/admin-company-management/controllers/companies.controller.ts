@@ -1,3 +1,5 @@
+import { canViewCompanyFinance } from '@shared/middleware/company-finance-access.middleware.js';
+import type { CompanyPublicDto } from '../types/companies.types.js';
 /**
  * ==============================================================================
  * Companies Controller: HTTP Presentation Layer (C in MVCS)
@@ -22,6 +24,13 @@ export interface ICompaniesController {
   getCredit(req: Request, res: Response, next?: NextFunction): Promise<void>;
   adjustCredit(req: Request, res: Response, next?: NextFunction): Promise<void>;
   listCreditHistory(req: Request, res: Response, next?: NextFunction): Promise<void>;
+}
+
+function visibleCompany<T extends CompanyPublicDto>(company: T, res: Response) {
+  if (canViewCompanyFinance(res.locals.user, company.regionIds ?? [])) return company;
+  const financialFields = ['credit', 'priceChart', 'driverSplitPercent', 'companySplitPercent',
+    'payoutSplit', 'totalTripAmount', 'averageTripAmount'];
+  return Object.fromEntries(Object.entries(company).filter(([key]) => !financialFields.includes(key)));
 }
 
 export class CompaniesController implements ICompaniesController {
@@ -65,7 +74,7 @@ export class CompaniesController implements ICompaniesController {
 
       sendSuccess(
         res,
-        { company: company.toJSON() },
+        { company: visibleCompany(company.toJSON(), res) },
         'Company retrieved successfully.',
         200
       );
@@ -85,7 +94,7 @@ export class CompaniesController implements ICompaniesController {
   public async getCompanyDetails(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const company = await this.companiesService.getCompanyDetails(req.params.id);
-      sendSuccess(res, { company }, 'Company details retrieved successfully.', 200);
+      sendSuccess(res, { company: visibleCompany(company, res) }, 'Company details retrieved successfully.', 200);
     } catch (error) {
       if (error instanceof AppError) {
         sendError(res, error.errorCode, error.message, error.statusCode, error.details);
@@ -107,7 +116,7 @@ export class CompaniesController implements ICompaniesController {
 
       sendSuccess(
         res,
-        { company },
+        { company: visibleCompany(company, res) },
         'Company status updated successfully.',
         200
       );
@@ -135,7 +144,7 @@ export class CompaniesController implements ICompaniesController {
 
       sendSuccess(
         res,
-        { company },
+        { company: visibleCompany(company, res) },
         'Company details updated successfully.',
         200
       );
@@ -163,7 +172,7 @@ export class CompaniesController implements ICompaniesController {
 
       sendSuccess(
         res,
-        { company },
+        { company: visibleCompany(company, res) },
         'Company splits updated successfully.',
         200
       );
@@ -190,7 +199,7 @@ export class CompaniesController implements ICompaniesController {
 
       sendSuccess(
         res,
-        result,
+        { ...result, items: result.items.map(company => visibleCompany(company, res)) },
         'Companies retrieved successfully.',
         200
       );

@@ -90,7 +90,9 @@ class TripEvidenceRequirements {
       requiresVehiclePhotos: needsVehiclePhotos,
       requiresSecondaryVehiclePhotos: needsSecondary,
       requiresHandoverChecklist: isLegacyFlatVc,
-      requiresCustomChecklist: isOtherWorks,
+      // Checklist is optional for OTHER_WORKS — only show when config exists.
+      requiresCustomChecklist:
+          isOtherWorks && (trip.customChecklistConfig?.isNotEmpty ?? false),
       requiresCloseOdometer: true,
       requiresCloseVehiclePhotos: needsVehiclePhotos,
       requiresOtpOnClose: otpOnClose,

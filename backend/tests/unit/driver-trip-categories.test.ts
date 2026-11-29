@@ -44,6 +44,7 @@ const baseTrip: TripRecord = {
   b2cType: null,
   otpRequired: true,
   customChecklistConfig: null,
+  workType: null,
   scheduledAt: new Date('2026-10-12T05:00:00.000Z'),
   pickupLatitude: '9.977200',
   pickupLongitude: '76.275600',

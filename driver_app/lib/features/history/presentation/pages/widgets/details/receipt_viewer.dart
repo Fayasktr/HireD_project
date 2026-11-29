@@ -11,7 +11,7 @@ class ReceiptViewer {
   static Future<void> show(BuildContext context, String url) {
     return showDialog<void>(
       context: context,
-      barrierColor: const Color(0xE60F172A),
+      barrierColor: AppColors.overlayScrim,
       builder: (context) => _ReceiptViewerDialog(url: url),
     );
   }
@@ -97,7 +97,7 @@ class _ReceiptViewerDialogState extends State<_ReceiptViewerDialog> {
             right: AppDimensions.space16,
             child: IconButton(
               onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.close, color: Colors.white, size: 24),
+              icon: const Icon(Icons.close, color: AppColors.onPrimary, size: 24),
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
             ),
           ),

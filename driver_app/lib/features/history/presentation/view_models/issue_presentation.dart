@@ -33,12 +33,12 @@ class IssuePresentation {
   final Color responseFill;
   final bool isEmergency;
 
-  static const Color _concernTile = Color(0x24F59E0B); // 0.14
-  static const Color _emergencyTile = Color(0x1AEF4444); // 0.10
-  static const Color _otpTile = Color(0x1A2563EB); // 0.10
-  static const Color _acceptedFill = Color(0x1F10B981); // 0.12
-  static const Color _declinedFill = Color(0x1AEF4444);
-  static const Color _neutralFill = Color(0xFFF1F5F9);
+  static const Color _concernTile = AppColors.warningBannerFill;
+  static const Color _emergencyTile = AppColors.errorFillTint;
+  static const Color _otpTile = AppColors.infoFillTint;
+  static const Color _acceptedFill = AppColors.successLight;
+  static const Color _declinedFill = AppColors.errorFillTint;
+  static const Color _neutralFill = AppColors.surfaceAlt;
 
   static IssuePresentation from({
     required IssueType type,

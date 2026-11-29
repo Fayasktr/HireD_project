@@ -128,7 +128,7 @@ describe('Workstream 3: Client Per-Km Price Charts & Revolving Credit Limits (FR
     expect(screen.getByRole('button', { name: /Save Changes/i })).toBeInTheDocument()
   })
 
-  it('renders Revolving Credit Status Card in Company Detail Drawer and allows updating limit', async () => {
+  it('renders Client Per-Km Rate Chart Card in Company Detail Drawer and opens override modal', async () => {
     const user = userEvent.setup()
     renderApp('/companies')
 
@@ -245,6 +245,56 @@ describe('Workstream 3: Client Per-Km Price Charts & Revolving Credit Limits (FR
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: /Revolving Credit Limit/i })).not.toBeInTheDocument()
     })
+  })
+
+  it('displays Waiting for Confirmation banner when a credit limit approval is pending', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'valid_accounts_token',
+      expiresIn: 900,
+      admin: {
+        id: 'acc_001',
+        email: 'accounts@hired.com',
+        name: 'Finance Accounts',
+        role: 'ACCOUNTS',
+        isSuperAdmin: false,
+        canViewPrices: true,
+      },
+    })
+
+    server.use(
+      http.get('/api/v1/staff/approvals', () =>
+        HttpResponse.json({
+          status: 'success',
+          data: {
+            items: [
+              {
+                id: 'apr_credit_01',
+                requestType: 'COMPANY_CREDIT_LIMIT',
+                targetType: 'COMPANY',
+                targetId: 'cmp_001',
+                requestedById: 'acc_001',
+                reviewedById: null,
+                status: 'PENDING',
+                payloadJson: { creditLimit: 750000 },
+                rejectionReason: null,
+                reviewedAt: null,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+            ],
+            page: 1,
+            limit: 100,
+            total: 1,
+          },
+        })
+      )
+    )
+
+    renderApp('/companies/cmp_001')
+
+    expect(await screen.findByText(/Waiting for Confirmation/i)).toBeInTheDocument()
+    expect(screen.getByText(/Proposed credit limit:/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /View in Approvals/i })).toHaveAttribute('href', '/approvals')
   })
 
   it('renders HELD_FOR_CREDIT_APPROVAL badge and actions correctly', () => {

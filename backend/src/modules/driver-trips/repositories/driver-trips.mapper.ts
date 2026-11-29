@@ -25,8 +25,9 @@ export const ACTIVE_TRIP_INCLUDE = {
   closure: true,
   commercial: true,
   order: {
-    select: { pickupRegionId: true },
+    select: { workType: true, pickupRegionId: true },
   },
+
   concerns: {
     orderBy: { createdAt: 'desc' as const },
     take: 1,
@@ -162,6 +163,7 @@ export function toTripRecord(trip: any): TripRecord {
     b2cType: (trip.b2cType ?? null) as B2cTripType | null,
     otpRequired: trip.otpRequired ?? true,
     customChecklistConfig: (trip.customChecklistConfig ?? null) as CustomChecklistConfigItem[] | null,
+    workType: trip.order?.workType ?? null,
     scheduledAt: trip.scheduledAt,
     pickupLatitude: route.pickupLatitude ?? 0,
     pickupLongitude: route.pickupLongitude ?? 0,

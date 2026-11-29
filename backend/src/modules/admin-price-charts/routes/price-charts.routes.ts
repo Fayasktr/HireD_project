@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { requireCompanyFinance } from '@shared/middleware/company-finance-access.middleware.js';
 import { RequestHandler, Router } from 'express';
 import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
@@ -33,18 +35,21 @@ export function createStaffPriceChartsRouter(
     });
 
   // Client Price Charts
-  router.get('/client', readAuth, controller.getClientPriceChart);
+  router.get('/client', readAuth,
+    validateQuery(z.object({ companyId: z.string().uuid().optional() }).strict()),
+    requireCompanyFinance('charts', req => req.query.companyId as string | undefined),
+    controller.getClientPriceChart);
   router.post('/client', writeAuth, validateBody(upsertClientPriceChartSchema), controller.upsertClientPriceChart);
-  router.put('/client/:id', writeAuth, validateParams(companyIdParamSchema), validateBody(upsertClientPriceChartSchema), controller.upsertClientPriceChart);
+  router.put('/client/:id', writeAuth, validateParams(companyIdParamSchema), requireCompanyFinance('proposal', req => req.params.id), validateBody(upsertClientPriceChartSchema), controller.upsertClientPriceChart);
 
   // Driver Payout Charts
-  router.get('/driver', readAuth, controller.getDriverPayoutChart);
+  router.get('/driver', readAuth, requireCompanyFinance('charts', () => undefined), controller.getDriverPayoutChart);
   router.post('/driver', writeAuth, validateBody(upsertDriverPayoutChartSchema), controller.upsertDriverPayoutChart);
   router.put('/driver', writeAuth, validateBody(upsertDriverPayoutChartSchema), controller.upsertDriverPayoutChart);
 
   // Company Credit Limits
-  router.get('/credit/:id', readAuth, validateParams(companyIdParamSchema), controller.getCompanyCreditStatus);
-  router.put('/credit/:id', writeAuth, validateParams(companyIdParamSchema), validateBody(updateCreditLimitSchema), controller.updateCompanyCreditLimit);
+  router.get('/credit/:id', readAuth, validateParams(companyIdParamSchema), requireCompanyFinance('finance', req => req.params.id), controller.getCompanyCreditStatus);
+  router.put('/credit/:id', writeAuth, validateParams(companyIdParamSchema), requireCompanyFinance('proposal', req => req.params.id), validateBody(updateCreditLimitSchema), controller.updateCompanyCreditLimit);
 
   return router;
 }

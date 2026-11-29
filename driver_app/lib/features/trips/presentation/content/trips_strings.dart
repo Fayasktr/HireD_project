@@ -1,5 +1,3 @@
-import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
-import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
@@ -74,23 +72,6 @@ class TripsStrings {
   static const String addExpense = 'Add expense';
   static const String closeTrip = 'Close trip';
   static const String verifyOtp = 'Verify OTP';
-  static const String raiseConcern = 'Raise a concern';
-  static const String reportEmergency = 'Report an emergency';
-  static const String concernUnderReview = 'Concern under review';
-  static const String concernApproved = 'Concern approved';
-  static const String concernRejected = 'Concern rejected';
-  static const String concernTypePreTrip = 'Pre-trip';
-  static const String concernTypeEmergency = 'Emergency';
-  static const String concernDetailsTitle = 'Concern details';
-  static const String concernTypeLabelTitle = 'Type';
-  static const String concernReasonLabelTitle = 'Reason';
-  static const String concernDescriptionLabelTitle = 'Description';
-  static const String concernRemarkLabelTitle = 'Review note';
-  static const String concernLocationLabelTitle = 'Location';
-  static const String concernApprovedAssignedHint =
-      'This concern was approved. You cannot start this trip.';
-  static const String concernApprovedOngoingHint =
-      'This concern was approved. Trip expenses are paused.';
   static const String tripStarted = 'Trip started';
   static const String mapsLaunchFailed = 'Could not open Google Maps.';
   static const String dialFailed = 'Could not open the phone dialer.';
@@ -146,15 +127,25 @@ class TripsStrings {
       };
 
   static String tripTypeSummary(Trip trip) {
+    final work = trip.workType?.trim();
     final parts = <String>[
       entityTypeLabel(trip.entityType),
       categoryLabel(trip.category),
       if (trip.b2cType != null) b2cTypeLabel(trip.b2cType!),
+      if (trip.category == TripCategory.otherWorks &&
+          work != null &&
+          work.isNotEmpty)
+        work,
     ];
     return parts.join(' · ');
   }
+
+  static const String workTypeLabel = 'Work type';
+  static const String otpRequiredBadge = 'OTP required';
+  static const String otpNotRequiredBadge = 'No close OTP';
   static const String notesOverline = 'NOTES';
   static const String callContact = 'Call contact';
+  static const String helpSupport = 'Help and support';
   static const String back = 'Back';
   static const String tripInProgress = 'Trip in progress';
   static const String vehicleChangeInProgress = 'Vehicle exchange in progress';
@@ -256,15 +247,7 @@ class TripsStrings {
   static const String payoutHeldSubtitle =
       'One or more legs need admin review before wallet credit.';
   static const String endOdometerUnchangedError =
-      'End odometer matches start, but this trip has a planned distance. Check the reading.';
-  static const String endOdometerBelowStartError =
-      'End odometer cannot be less than the start reading.';
-  static String endOdometerFarFromPlanError({
-    required double odometerKm,
-    required double plannedKm,
-  }) =>
-      'Odometer distance (${odometerKm.toStringAsFixed(1)} km) is far from the planned '
-      '${plannedKm.toStringAsFixed(1)} km. Check the reading before closing.';
+      'The starting and ending values are same.';
   static const String viewTripReport = 'View trip report';
   static const String backToTrips = 'Back to trips';
   static const String tripReportTitle = 'Trip Report';
@@ -272,27 +255,6 @@ class TripsStrings {
   static const String logExpensesFirst =
       'Log your expenses first to close the trip.';
   static const String expensesLoggedPrefix = 'Expenses logged:';
-  static const String cannotMakeTrip = 'Cannot make this trip?';
-  static const String emergencyPrefix = 'Emergency?';
-  static const String concernSubmitted = 'Concern submitted for review';
-  static const String emergencyReported = 'Emergency reported to admin';
-
-  static const List<(String, ConcernReason)> concernOptions = [
-    ('Schedule Conflict', ConcernReason.scheduleConflict),
-    ('Family Emergency', ConcernReason.familyEmergency),
-    ('Vehicle Issue', ConcernReason.vehicleIssue),
-    ('Unable To Reach Pickup Location', ConcernReason.unableToReachPickup),
-    ('Other', ConcernReason.other),
-  ];
-
-  static const List<(String, EmergencyCategory)> emergencyOptions = [
-    ('Accident', EmergencyCategory.accident),
-    ('Flat Tire', EmergencyCategory.flatTire),
-    ('Vehicle Breakdown', EmergencyCategory.vehicleBreakdown),
-    ('Medical Emergency', EmergencyCategory.medicalEmergency),
-    ('Police Issue', EmergencyCategory.policeIssue),
-    ('Other', EmergencyCategory.other),
-  ];
 
   static String greetingForHour(int hour) {
     if (hour < 12) return 'Good morning,';
@@ -325,40 +287,4 @@ class TripsStrings {
     }
   }
 
-  static String concernTypeLabel(String apiType) {
-    switch (apiType.toUpperCase()) {
-      case 'EMERGENCY':
-        return concernTypeEmergency;
-      case 'PRE_TRIP':
-      default:
-        return concernTypePreTrip;
-    }
-  }
-
-  static String concernReasonLabel(String apiReason) {
-    switch (apiReason.toUpperCase()) {
-      case 'SCHEDULE_CONFLICT':
-        return 'Schedule Conflict';
-      case 'FAMILY_EMERGENCY':
-        return 'Family Emergency';
-      case 'VEHICLE_ISSUE':
-        return 'Vehicle Issue';
-      case 'UNABLE_TO_REACH_PICKUP':
-        return 'Unable To Reach Pickup';
-      case 'ACCIDENT':
-        return 'Accident';
-      case 'FLAT_TIRE':
-        return 'Flat Tire';
-      case 'VEHICLE_BREAKDOWN':
-        return 'Vehicle Breakdown';
-      case 'MEDICAL_EMERGENCY':
-        return 'Medical Emergency';
-      case 'POLICE_ISSUE':
-        return 'Police Issue';
-      case 'OTHER':
-        return 'Other';
-      default:
-        return apiReason.replaceAll('_', ' ');
-    }
-  }
 }

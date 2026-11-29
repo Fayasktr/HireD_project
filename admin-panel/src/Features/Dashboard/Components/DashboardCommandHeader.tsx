@@ -57,6 +57,12 @@ export const DashboardCommandHeader: React.FC<DashboardCommandHeaderProps> = ({
 }) => {
   const roleKey = admin?.isSuperAdmin ? 'SUPER_ADMIN' : normalizeRole(admin?.role)
   const roleMeta = ROLE_PROFILES_METADATA[roleKey] || ROLE_PROFILES_METADATA.ADMIN
+  const headerTitle =
+    roleKey === 'ACCOUNTS'
+      ? 'Finance & Billing Command Center'
+      : roleKey === 'HR'
+        ? 'Recruitment & Fleet HR Command Center'
+        : 'Operations Command Center'
   const updatedTime = formatIstTime(lastUpdatedAt)
   const singleRegionLabel = regions.length === 1 ? regions[0].name : admin?.regions?.[0] || 'Assigned Region'
 
@@ -65,7 +71,7 @@ export const DashboardCommandHeader: React.FC<DashboardCommandHeaderProps> = ({
       <div className="space-y-1 min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg sm:text-xl font-bold text-text tracking-tight">
-            Operations Command Center
+            {headerTitle}
           </h2>
           <span
             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${roleMeta.badgeColor}`}

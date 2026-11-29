@@ -1,22 +1,28 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
+import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 
-/// Shows the confirmation modal dialog before logging out, matching Image 4.
+/// Confirm dialog before logging out.
 Future<bool> showLogoutConfirmationDialog(BuildContext context) async {
   final confirmed = await showDialog<bool>(
     context: context,
     barrierDismissible: true,
+    barrierColor: AppColors.overlayScrim,
     builder: (dialogContext) {
       return Dialog(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
         ),
-        backgroundColor: AppColors.surfaceCard,
-        elevation: 12,
+        backgroundColor: AppColors.surface,
+        elevation: 0,
         insetPadding: const EdgeInsets.symmetric(horizontal: 32),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.space24,
+            vertical: AppDimensions.space24,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -24,69 +30,39 @@ Future<bool> showLogoutConfirmationDialog(BuildContext context) async {
                 width: 64,
                 height: 64,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFFFEAEA),
+                  color: AppColors.errorLight,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.logout_rounded,
-                  color: Color(0xFFE53935),
+                  color: AppColors.errorText,
                   size: 28,
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppDimensions.space16),
               Text(
                 'Log out?',
-                style: AppTextStyles.titleMedium(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w800,
-                ).copyWith(fontSize: 20),
+                style: AppTextStyles.titleMedium(),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppDimensions.space8),
               Text(
                 'You will need to log in again to see your trips.',
-                style: AppTextStyles.bodyMedium(
-                  color: AppColors.textSecondary,
-                ).copyWith(fontSize: 14),
+                style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFE53935),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: Text(
-                    'Log out',
-                    style: AppTextStyles.bodyLarge(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+              const SizedBox(height: AppDimensions.space24),
+              AppButton(
+                label: 'Log out',
+                variant: AppButtonVariant.destructiveConfirm,
+                onPressed: () => Navigator.of(dialogContext).pop(true),
               ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                height: 40,
-                child: TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(
-                    'Cancel',
-                    style: AppTextStyles.bodyMedium(
-                      color: const Color(0xFF4B5563),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+              const SizedBox(height: AppDimensions.space8),
+              AppButton(
+                label: 'Cancel',
+                variant: AppButtonVariant.text,
+                expand: true,
+                onPressed: () => Navigator.of(dialogContext).pop(false),
               ),
             ],
           ),

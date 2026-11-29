@@ -5,7 +5,15 @@ import { DiscrepancyQueryDto } from '../types/trip-odometer.types.js';
 
 export interface ITripOdometerRepository {
   findVerificationByTripId(tripId: string): Promise<TripOdometerVerification | null>;
-  findTripById(tripId: string): Promise<{ id: string; driverId: string; status: string; gpsSignalPoor?: boolean } | null>;
+  findTripById(tripId: string): Promise<{
+    id: string;
+    code?: string;
+    driverId: string;
+    status: string;
+    pickupRegionId?: string | null;
+    gpsSignalPoor?: boolean;
+  } | null>;
+  findRelevantAdminAndAccountsUserIds?(regionId: string | null): Promise<string[]>;
   upsertStartOdometer(
     tripId: string,
     readingKm: number,
@@ -58,23 +66,46 @@ export class TripOdometerRepository implements ITripOdometerRepository {
 
   async findTripById(
     tripId: string
-  ): Promise<{ id: string; driverId: string; status: string; gpsSignalPoor?: boolean } | null> {
+  ): Promise<{
+    id: string;
+    code?: string;
+    driverId: string;
+    status: string;
+    pickupRegionId?: string | null;
+    gpsSignalPoor?: boolean;
+  } | null> {
     const trip = await this.prisma.trip.findUnique({
       where: { id: tripId },
       select: {
         id: true,
+        code: true,
         driverId: true,
         status: true,
+        pickupRegionId: true,
         execution: { select: { gpsSignalPoor: true } },
       },
     });
     if (!trip) return null;
     return {
       id: trip.id,
+      code: trip.code,
       driverId: trip.driverId,
       status: trip.status,
+      pickupRegionId: trip.pickupRegionId ?? null,
       gpsSignalPoor: trip.execution?.gpsSignalPoor ?? false,
     };
+  }
+
+  async findRelevantAdminAndAccountsUserIds(regionId: string | null): Promise<string[]> {
+    const admins = await this.prisma.admin.findMany({
+      where: {
+        role: { in: ['ADMIN', 'ACCOUNTS'] },
+        user: { status: 'ACTIVE' },
+        ...(regionId ? { regions: { some: { regionId } } } : {}),
+      },
+      select: { userId: true },
+    });
+    return admins.map((a) => a.userId);
   }
 
   async upsertStartOdometer(

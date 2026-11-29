@@ -1,9 +1,72 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PrismaClient } from '@prisma/client';
-import { PrismaAdminStatementsRepository } from '../../src/modules/admin-statements/repositories/admin-statements.repository.js';
-import { ConflictError } from '../../src/shared/errors/app.error.js';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { PrismaAdminStatementsRepository } from '@modules/admin-statements/repositories/admin-statements.repository.js';
+import { ConflictError } from '@shared/errors/app.error.js';
 
 describe('Statement approval concurrency', () => {
+  it('records the maker, then posts the company charge and resolves the approval in the statement transaction', async () => {
+    const reviewedAt = new Date('2026-10-31T12:00:00Z');
+    const record = {
+      id: 'statement',
+      statementNumber: 'STMT-202610',
+      companyId: 'company',
+      company: { id: 'company', companyName: 'Partner' },
+      month: '2026-10',
+      status: 'PENDING_VERIFICATION',
+      totalTripAmount: new Prisma.Decimal('1500'),
+      totalExpenses: new Prisma.Decimal('25'),
+      tripsCount: 1,
+      firstApproverAdminId: 'maker',
+      notes: null,
+      lineItems: [],
+    };
+    const createMany = vi.fn().mockResolvedValue({ count: 1 });
+    const approvalRequest = {
+      create: vi.fn(),
+      updateMany: vi.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 }),
+    };
+    const tx = {
+      approvalRequest,
+      statement: {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: vi.fn()
+          .mockResolvedValueOnce(record)
+          .mockResolvedValue({ ...record, status: 'PUBLISHED', publishedAt: reviewedAt, secondVerifiedAt: reviewedAt, verifierAdminId: 'checker' }),
+      },
+      financialTransaction: {
+        createMany,
+        findUnique: vi.fn(async () => createMany.mock.calls[0][0].data[0]),
+      },
+    };
+    const db = {
+      $transaction: (callback: (transaction: typeof tx) => unknown) => callback(tx),
+    } as unknown as PrismaClient;
+    const repository = new PrismaAdminStatementsRepository(db);
+
+    await repository.updateStatus(record.id, { status: 'PENDING_VERIFICATION', expectedStatus: 'DRAFT' });
+    expect(approvalRequest.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        targetType: 'STATEMENT', targetId: record.id, requestedById: 'maker',
+        payloadJson: expect.objectContaining({ totalAmount: 1525 }),
+      }),
+    });
+    expect(createMany).not.toHaveBeenCalled();
+
+    await repository.updateStatus(record.id, { status: 'PUBLISHED', expectedStatus: 'PENDING_VERIFICATION', approvalRequestId: 'current' });
+    expect(createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ amount: '1500.00', idempotencyKey: 'invoice:statement', category: 'COMPANY_INVOICE_CHARGE' })],
+      skipDuplicates: true,
+    });
+    expect(approvalRequest.updateMany).toHaveBeenCalledWith({
+      where: { targetType: 'STATEMENT', targetId: record.id, status: 'PENDING', id: 'current' },
+      data: { status: 'APPROVED', reviewedById: 'checker', reviewedAt, rejectionReason: null },
+    });
+    await expect(repository.updateStatus(record.id, {
+      status: 'PUBLISHED', expectedStatus: 'PENDING_VERIFICATION', approvalRequestId: 'stale',
+    })).rejects.toThrow(ConflictError);
+    expect(createMany).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects stale review decisions without reading or publishing a replacement state', async () => {
     const updateMany = vi.fn().mockResolvedValue({ count: 0 });
     const findUniqueOrThrow = vi.fn();

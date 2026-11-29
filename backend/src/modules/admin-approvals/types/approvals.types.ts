@@ -2,7 +2,20 @@ import { ApprovalRequest, ApprovalRequestType, ApprovalStatus, Prisma } from '@p
 
 export { ApprovalRequestType, ApprovalStatus };
 
-export type ApprovalRequestRecord = ApprovalRequest;
+export interface ApprovalEnrichment {
+  requestedByName?: string | null;
+  requestedByEmail?: string | null;
+  requestedByRole?: string | null;
+  reviewedByName?: string | null;
+  reviewedByEmail?: string | null;
+  reviewedByRole?: string | null;
+  targetName?: string | null;
+  targetCode?: string | null;
+  regionId?: string | null;
+  regionName?: string | null;
+}
+
+export type ApprovalRequestRecord = ApprovalRequest & ApprovalEnrichment;
 
 export interface CreateApprovalRequestDto {
   requestType: ApprovalRequestType;
@@ -22,6 +35,8 @@ export interface ListApprovalsQuery {
   status?: ApprovalStatus;
   requestType?: ApprovalRequestType;
   targetType?: string;
+  statementRegionIds?: string[];
+  companyFinanceScope?: { regionIds?: string[]; credit: boolean; charts: boolean };
 }
 
 export interface ApprovalResponse {
@@ -30,13 +45,40 @@ export interface ApprovalResponse {
   targetType: string;
   targetId: string;
   requestedById: string;
+  requestedByName: string | null;
+  requestedByEmail: string | null;
+  requestedByRole: string | null;
   reviewedById: string | null;
+  reviewedByName: string | null;
+  reviewedByEmail: string | null;
+  reviewedByRole: string | null;
+  targetName: string | null;
+  targetCode: string | null;
+  regionName: string | null;
   status: ApprovalStatus;
   payloadJson: unknown;
   rejectionReason: string | null;
   reviewedAt: string | null;
+  slaDueAt: string;
+  slaBreached: boolean;
+  slaEscalatedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ApprovalEscalationSweepResult {
+  checkedCount: number;
+  escalatedCount: number;
+}
+
+export interface IApprovalEscalationNotifier {
+  sendToAdmin(payload: {
+    userId: string;
+    type: string;
+    title: string;
+    body: string;
+    data?: Record<string, string>;
+  }): Promise<unknown>;
 }
 
 export interface ApprovalListResponse {
@@ -47,6 +89,7 @@ export interface ApprovalListResponse {
 }
 
 export interface IApprovalsRepository {
+  statementHasRegionAccess?(statementId: string, regionIds: string[]): Promise<boolean>;
   findById(id: string): Promise<ApprovalRequestRecord | null>;
   findAndCount(query: ListApprovalsQuery): Promise<{ items: ApprovalRequestRecord[]; total: number }>;
   create(input: {
@@ -62,15 +105,21 @@ export interface IApprovalsRepository {
     status: ApprovalStatus,
     rejectionReason?: string
   ): Promise<ApprovalRequestRecord>;
+  findPendingUnescalated?(): Promise<ApprovalRequestRecord[]>;
+  markEscalatedAtomic?(id: string, escalatedAt: Date): Promise<boolean>;
+  findEscalationRecipients?(regionId: string | null, excludeAdminId?: string): Promise<string[]>;
 }
 
 export interface IApprovalsService {
   createApprovalRequest(requestedById: string, dto: CreateApprovalRequestDto): Promise<ApprovalResponse>;
   listApprovals(query: ListApprovalsQuery): Promise<ApprovalListResponse>;
-  getApprovalById(id: string): Promise<ApprovalResponse>;
+  getApprovalById(id: string, statementRegionIds?: string[]): Promise<ApprovalResponse>;
   decideApproval(
     id: string,
     reviewerAdminId: string,
-    dto: DecideApprovalRequestDto
+    dto: DecideApprovalRequestDto,
+    reviewerRole?: string,
+    statementRegionIds?: string[]
   ): Promise<ApprovalResponse>;
+  runEscalationSweep?(now?: Date): Promise<ApprovalEscalationSweepResult>;
 }

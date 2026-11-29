@@ -1,6 +1,8 @@
 import React from 'react'
-import { ArrowRight, History } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, ExternalLink, History } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { TRIPS } from '@/Lib/Constants'
 import { formatIstDateTime, getEventLabel } from '../Utils/Formatters'
 import type { TripActivityCategory, TripActivityLogItem } from '../Types'
 
@@ -72,9 +74,15 @@ export const TripLogsTable: React.FC<TripLogsTableProps> = ({
                   {formatIstDateTime(log.createdAt)}
                 </td>
                 <td className="py-3 px-4 whitespace-nowrap">
-                  <span className="font-mono font-bold text-primary bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
-                    {log.tripCode}
-                  </span>
+                  <Link
+                    to={`${TRIPS}/${log.tripId}`}
+                    onClick={(e) => e.stopPropagation()}
+                    title="View trip details"
+                    className="inline-flex items-center gap-1 font-mono font-bold text-primary bg-purple-50 px-2 py-0.5 rounded border border-purple-200 hover:bg-purple-100 hover:underline transition-colors"
+                  >
+                    <span>{log.tripCode}</span>
+                    <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                  </Link>
                   <p className="text-[11px] text-text-muted mt-1 truncate max-w-[160px]">
                     {log.company}
                   </p>

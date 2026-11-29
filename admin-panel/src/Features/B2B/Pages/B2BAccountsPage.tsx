@@ -14,10 +14,13 @@ import { SuspendCompanyModal } from '@/Features/B2B/Components/SuspendCompanyMod
 import { ClientPriceChartModal } from '@/Features/B2B/Components/ClientPriceChartModal'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
 export function B2BAccountsPage() {
   const navigate = useNavigate()
+  const { can } = usePermission()
+  const canManageCompanies = can('companies:manage')
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<CompanyStatus | 'ALL'>('ALL')
@@ -96,15 +99,17 @@ export function B2BAccountsPage() {
           <span>Global Client Price Chart</span>
         </button>
 
-        <button
-          type="button"
-          aria-label="Onboard Partner"
-          onClick={() => setIsCreateModalOpen(true)}
-          className="bg-primary hover:bg-primary-hover active:bg-primary-dark active:scale-[0.98] text-white px-5 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-sm hover:shadow-md transition-all cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Company</span>
-        </button>
+        {canManageCompanies && (
+          <button
+            type="button"
+            aria-label="Onboard Partner"
+            onClick={() => setIsCreateModalOpen(true)}
+            className="bg-primary hover:bg-primary-hover active:bg-primary-dark active:scale-[0.98] text-white px-5 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-sm hover:shadow-md transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Company</span>
+          </button>
+        )}
       </div>
 
       {/* 4 Metric Cards */}
@@ -218,6 +223,7 @@ export function B2BAccountsPage() {
       <B2BTable
         companies={companiesList}
         isLoading={isLoading}
+        canManageCompanies={canManageCompanies}
         onSelectCompany={handleSelectCompany}
         onEditCompany={handleEditClick}
         onConfigurePriceChart={(company) => setPriceChartCompany(company)}

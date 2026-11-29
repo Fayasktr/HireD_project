@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   User,
   KeyRound,
@@ -10,9 +10,9 @@ import {
 } from 'lucide-react'
 import type { AuthAdmin } from '@/Features/Auth/Types'
 import { ROLE_PROFILES_METADATA, normalizeRole } from '@/Features/Auth/Utils/Permissions'
-import { PendingApprovalsQueue } from '@/Features/Approvals/Components/PendingApprovalsQueue'
 import { NotificationDropdown } from '@/Features/Notifications/Components/NotificationDropdown'
 import { usePendingApprovalsCount } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
+import { APPROVALS } from '@/Lib/Constants'
 
 interface TopNavbarProps {
   admin?: AuthAdmin | null
@@ -32,8 +32,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   onToggleMobileSidebar,
 }) => {
   const location = useLocation()
+  const navigate = useNavigate()
   const [isAccountOpen, setIsAccountOpen] = useState(false)
-  const [isApprovalsOpen, setIsApprovalsOpen] = useState(false)
   const { count: pendingCount } = usePendingApprovalsCount()
 
   const accountRef = useRef<HTMLDivElement>(null)
@@ -93,6 +93,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     if (p.startsWith('/profile')) {
       return 'Super Admin Profile'
     }
+    if (p.startsWith('/approvals')) {
+      return 'Approvals Queue'
+    }
     if (p.startsWith('/reports')) {
       return 'Operational Reports & Analytics'
     }
@@ -129,7 +132,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         {/* Pending Maker-Checker Approvals */}
         <button
           type="button"
-          onClick={() => setIsApprovalsOpen(true)}
+          onClick={() => navigate(APPROVALS)}
           aria-label="Pending Approvals"
           title="Pending Maker-Checker Approvals"
           className="p-2 rounded-xl border border-border text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors relative cursor-pointer"
@@ -227,11 +230,6 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         </div>
       </div>
 
-      {/* Pending Approvals Slide-Over Queue */}
-      <PendingApprovalsQueue
-        isOpen={isApprovalsOpen}
-        onClose={() => setIsApprovalsOpen(false)}
-      />
     </header>
   )
 }

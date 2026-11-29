@@ -71,6 +71,9 @@ export interface InvoiceStatement {
   generatedDateLabel: string;     // e.g. "Generated: Oct 1, 2026, 09:30 IST"
   tierBadge?: string;             // e.g. "B2B Corporate Tier 1"
   dualAdminAudit: DualAdminAudit;
+  outstandingFormatted?: string;
+  creditNoteTotal?: number;
+  refundTotal?: number;
   netTotal: number;
   netTotalFormatted: string;      // e.g. "₹74,340.00"
   breakdown: StatementBreakdown;

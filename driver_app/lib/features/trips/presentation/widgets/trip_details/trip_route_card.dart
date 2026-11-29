@@ -82,12 +82,12 @@ class _Stat extends StatelessWidget {
         vertical: AppDimensions.space12,
       ),
       decoration: BoxDecoration(
-        color: AppColors.brandLight,
+        color: AppColors.surfaceAlt,
         borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.primary),
+          Icon(icon, size: AppDimensions.iconSm, color: AppColors.textSecondary),
           const SizedBox(width: AppDimensions.space10),
           Expanded(
             child: Column(
@@ -95,8 +95,8 @@ class _Stat extends StatelessWidget {
               children: [
                 Text(
                   value,
-                  style: AppTextStyles.titleSmall(
-                    color: AppColors.primaryDark,
+                  style: AppTextStyles.dataMono(
+                    color: AppColors.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

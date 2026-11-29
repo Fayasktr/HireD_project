@@ -14,6 +14,7 @@ import {
   DRIVERS,
   DRIVER_ONBOARDING,
   INVOICES,
+  APPROVALS,
   REPORTS,
   SET_PASSWORD,
   FORGOT_PASSWORD,
@@ -86,6 +87,9 @@ const DriverMonthlyPayoutPage = lazy(() =>
 )
 const ReportsPage = lazy(() =>
   import('@/Features/Reports/Pages/ReportsPage').then((m) => ({ default: m.ReportsPage }))
+)
+const ApprovalsPage = lazy(() =>
+  import('@/Features/Approvals/Pages/ApprovalsPage').then((m) => ({ default: m.ApprovalsPage }))
 )
 
 // Administration & Security Pages (Lazy-Loaded)
@@ -174,6 +178,11 @@ export const routes: RouteObject[] = [
                   </Suspense>
                 ),
               },
+            ],
+          },
+          {
+            element: <RequirePermission permissions={['trips:view', 'trip_logs:view', 'invoices:view']} />,
+            children: [
               {
                 path: `${TRIPS}/:id`,
                 element: (
@@ -302,6 +311,19 @@ export const routes: RouteObject[] = [
                 element: (
                   <Suspense fallback={<PageLoader />}>
                     <InvoicesPage />
+                  </Suspense>
+                ),
+              },
+            ],
+          },
+          {
+            element: <RequirePermission permission="approvals:view" />,
+            children: [
+              {
+                path: APPROVALS,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <ApprovalsPage />
                   </Suspense>
                 ),
               },

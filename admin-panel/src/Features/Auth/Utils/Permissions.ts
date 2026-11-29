@@ -173,8 +173,6 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'reports:view',
   ],
   ACCOUNTS: [
-    'orders:view',
-    'trips:view',
     'trips:edit_amount',
     'trip_logs:view',
     'companies:view',
@@ -185,7 +183,6 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'payroll:manage',
     'reports:view',
     'approvals:view',
-    'approvals:act',
   ],
   LEAD_HEAD: [
     'orders:view',

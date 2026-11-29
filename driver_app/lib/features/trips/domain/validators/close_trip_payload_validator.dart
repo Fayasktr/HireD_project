@@ -2,6 +2,7 @@ import 'package:driver_app/features/trips/domain/entities/close_trip_request.dar
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/services/trip_otp_resolution.dart';
 import 'package:driver_app/features/trips/domain/validators/trip_otp_validator.dart';
+import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 
 /// Client-side close payload rules before calling the repository.
 ///
@@ -21,9 +22,9 @@ class CloseTripPayloadValidator {
     CloseTripRequest request, {
     double? startOdometerReading,
   }) {
-    final start = startOdometerReading ?? trip.startOdometerReading ?? 0;
-    if (request.endOdometerReading < start) {
-      return 'End odometer must be greater than or equal to start odometer';
+    final start = startOdometerReading ?? trip.startOdometerReading;
+    if (start != null && request.endOdometerReading == start) {
+      return TripsStrings.endOdometerUnchangedError;
     }
     if (!_odometerReadingOk(request.endOdometerReading)) {
       return 'End odometer must be >= 0 with at most 2 decimal places';

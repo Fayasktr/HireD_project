@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { B2CPackagesModal } from '../Components/B2CPackagesModal'
 import { CreateB2CTripModal } from '../Components/CreateB2CTripModal'
 import { TripDetailDrawer } from '../Components/TripDetailDrawer'
@@ -222,14 +223,16 @@ describe('Workstream 5: B2C Trips, Packages, OTP Link & Invoicing Suite', () => 
     it('displays B2C card in drawer with customer stars and feedback (FR-833, FR-834)', async () => {
       const queryClient = createTestQueryClient()
       render(
-        <QueryClientProvider client={queryClient}>
-          <TripDetailDrawer
-            trip={mockB2CTrip}
-            isOpen={true}
-            onClose={() => {}}
-            onAssignDriver={() => {}}
-          />
-        </QueryClientProvider>
+        <MemoryRouter>
+          <QueryClientProvider client={queryClient}>
+            <TripDetailDrawer
+              trip={mockB2CTrip}
+              isOpen={true}
+              onClose={() => {}}
+              onAssignDriver={() => {}}
+            />
+          </QueryClientProvider>
+        </MemoryRouter>
       )
 
       expect(screen.getByText('B2C Retail Trip')).toBeInTheDocument()
@@ -242,14 +245,16 @@ describe('Workstream 5: B2C Trips, Packages, OTP Link & Invoicing Suite', () => 
       const user = userEvent.setup()
       const queryClient = createTestQueryClient()
       render(
-        <QueryClientProvider client={queryClient}>
-          <TripDetailDrawer
-            trip={mockB2CTrip}
-            isOpen={true}
-            onClose={() => {}}
-            onAssignDriver={() => {}}
-          />
-        </QueryClientProvider>
+        <MemoryRouter>
+          <QueryClientProvider client={queryClient}>
+            <TripDetailDrawer
+              trip={mockB2CTrip}
+              isOpen={true}
+              onClose={() => {}}
+              onAssignDriver={() => {}}
+            />
+          </QueryClientProvider>
+        </MemoryRouter>
       )
 
       const otpBtn = screen.getByRole('button', { name: /Customer OTP & Tracking/i })
@@ -264,14 +269,16 @@ describe('Workstream 5: B2C Trips, Packages, OTP Link & Invoicing Suite', () => 
       const user = userEvent.setup()
       const queryClient = createTestQueryClient()
       render(
-        <QueryClientProvider client={queryClient}>
-          <TripDetailDrawer
-            trip={mockB2CTrip}
-            isOpen={true}
-            onClose={() => {}}
-            onAssignDriver={() => {}}
-          />
-        </QueryClientProvider>
+        <MemoryRouter>
+          <QueryClientProvider client={queryClient}>
+            <TripDetailDrawer
+              trip={mockB2CTrip}
+              isOpen={true}
+              onClose={() => {}}
+              onAssignDriver={() => {}}
+            />
+          </QueryClientProvider>
+        </MemoryRouter>
       )
 
       const generateInvoiceBtn = screen.getByRole('button', { name: /Generate B2C Invoice/i })

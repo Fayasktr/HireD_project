@@ -1,3 +1,4 @@
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
@@ -79,7 +80,7 @@ void main() {
       );
     });
 
-    test('OTHER_WORKS requires custom checklist, no vehicle photos', () {
+    test('OTHER_WORKS skips vehicle photos and OTP when otpRequired false', () {
       final reqs = TripEvidenceRequirements.forTrip(
         sampleTrip(
           category: TripCategory.otherWorks,
@@ -90,7 +91,7 @@ void main() {
       expect(reqs.requiresVehiclePhotos, isFalse);
       expect(reqs.requiresCloseVehiclePhotos, isFalse);
       expect(reqs.requiresSecondaryVehiclePhotos, isFalse);
-      expect(reqs.requiresCustomChecklist, isTrue);
+      expect(reqs.requiresCustomChecklist, isFalse);
       expect(reqs.requiresOtpOnClose, isFalse);
       expect(
         reqs.startEvidenceTypes,
@@ -100,6 +101,24 @@ void main() {
         reqs.closeEvidenceTypes,
         isNot(contains(TripEvidenceType.vehicleFront)),
       );
+    });
+
+    test('OTHER_WORKS shows checklist only when config is present', () {
+      final reqs = TripEvidenceRequirements.forTrip(
+        sampleTrip(
+          category: TripCategory.otherWorks,
+          otpRequired: false,
+          customChecklistConfig: const [
+            CustomChecklistConfigItem(
+              id: 'gloves',
+              label: 'Wear gloves',
+              required: true,
+            ),
+          ],
+        ),
+      );
+
+      expect(reqs.requiresCustomChecklist, isTrue);
     });
 
     test('OTHER_WORKS with otpRequired still requires OTP', () {
@@ -134,7 +153,7 @@ void main() {
       );
 
       expect(reqs.requiresVehiclePhotos, isTrue);
-      expect(reqs.requiresCustomChecklist, isTrue);
+      expect(reqs.requiresCustomChecklist, isFalse);
       expect(reqs.requiresOtpOnClose, isTrue);
     });
   });

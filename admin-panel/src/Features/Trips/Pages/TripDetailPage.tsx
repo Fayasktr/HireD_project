@@ -18,6 +18,7 @@ import {
 import { Button } from '@/Components/Ui/Button'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { formatPhoneNumber } from '@/Components/Ui'
 import { AssignDriverModal } from '../Components/AssignDriverModal'
 import { EditPreStartTripModal } from '../Components/EditPreStartTripModal'
@@ -69,6 +70,9 @@ export const TripDetailPage: React.FC = () => {
 
   const canEditTrip = canEditPreStartRole(currentAdmin)
   const canEditAmount = canEditTripAmountRole(currentAdmin)
+  const { can } = usePermission()
+  const backRoute = can('trips:view') ? '/trips' : '/invoices'
+  const backLabel = can('trips:view') ? 'Back to Trips' : 'Back to Invoices'
 
   if (isLoading) {
     return (
@@ -86,9 +90,9 @@ export const TripDetailPage: React.FC = () => {
   if (isError || !trip) {
     return (
       <div className="p-6 bg-surface border border-border rounded-2xl space-y-4">
-        <Button type="button" variant="outline" size="sm" onClick={() => navigate('/trips')}>
+        <Button type="button" variant="outline" size="sm" onClick={() => navigate(backRoute)}>
           <ArrowLeft className="w-4 h-4 mr-1.5" />
-          Back to Trips
+          {backLabel}
         </Button>
         <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-sm text-rose-800 flex items-center justify-between gap-4">
           <span>{error instanceof Error ? error.message : 'Trip not found or failed to load.'}</span>
@@ -119,11 +123,11 @@ export const TripDetailPage: React.FC = () => {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => navigate('/trips')}
+              onClick={() => navigate(backRoute)}
               className="text-xs"
             >
               <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
-              Back to Trips
+              {backLabel}
             </Button>
 
             <div className="flex flex-wrap items-center gap-2 pt-1">

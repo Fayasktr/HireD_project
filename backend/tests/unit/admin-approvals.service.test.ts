@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApprovalsService } from '../../src/modules/admin-approvals/services/approvals.service.js';
 import {
   ApprovalRequestRecord,
@@ -52,6 +52,7 @@ class InMemoryApprovalsRepository implements IApprovalsRepository {
       payloadJson: input.payloadJson,
       rejectionReason: null,
       reviewedAt: null,
+      slaEscalatedAt: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -90,6 +91,26 @@ describe('ApprovalsService Unit Tests', () => {
   beforeEach(() => {
     repository = new InMemoryApprovalsRepository();
     service = new ApprovalsService(repository);
+  });
+
+  it('routes statement decisions through statement verification with the reviewer region scope', async () => {
+    const decision = vi.spyOn(repository, 'decide');
+    const verifyStatement = vi.fn().mockRejectedValue(new ForbiddenError('Outside region scope'));
+    const serviceWithStatements = new ApprovalsService(repository, { verifyStatement });
+    const approval = await serviceWithStatements.createApprovalRequest(requesterId, {
+      requestType: ApprovalRequestType.GENERAL,
+      targetType: 'STATEMENT',
+      targetId: 'statement-id',
+      payloadJson: {},
+    });
+
+    await expect(serviceWithStatements.decideApproval(
+      approval.id, independentReviewerId, { decision: 'APPROVE' }, 'ACCOUNTS', ['reviewer-region']
+    )).rejects.toThrow(ForbiddenError);
+    expect(verifyStatement).toHaveBeenCalledWith(
+      'statement-id', independentReviewerId, { action: 'APPROVE', notes: undefined }, ['reviewer-region'], approval.id
+    );
+    expect(decision).not.toHaveBeenCalled();
   });
 
   it('submits a new approval request in PENDING status', async () => {

@@ -39,7 +39,7 @@ class ConsentDocumentsCard extends StatelessWidget {
             ),
             for (final type in DocumentType.values) ...[
               if (type.index > 0)
-                const Divider(height: 1, color: AppColors.borderDefault),
+                const Divider(height: 1, color: AppColors.divider),
               _DocumentRow(type: type, controller: controller),
             ],
           ],

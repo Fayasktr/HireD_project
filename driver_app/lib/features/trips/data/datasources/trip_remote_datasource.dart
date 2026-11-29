@@ -1,14 +1,11 @@
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
-import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
-import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_upload_url.dart';
-import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 
 /// Remote API for trip management.
 abstract class TripRemoteDataSource {
@@ -37,18 +34,6 @@ abstract class TripRemoteDataSource {
     required double amount,
     String? description,
     String? receiptPath,
-  });
-
-  Future<void> raiseConcern({
-    required String tripId,
-    required ConcernReason reason,
-    String? description,
-  });
-
-  Future<void> reportEmergency({
-    required String tripId,
-    required EmergencyCategory category,
-    TripLocation? location,
   });
 
   /// Upload close selfie to S3 and verify it before OTP close.

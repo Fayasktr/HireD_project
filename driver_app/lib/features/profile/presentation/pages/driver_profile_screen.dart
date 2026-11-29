@@ -8,10 +8,12 @@ import 'package:driver_app/features/home/domain/entities/onboarding_driver_statu
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
 import 'package:driver_app/features/online_status/di/online_status_injector.dart';
 import 'package:driver_app/features/online_status/presentation/controllers/online_status_controller.dart';
+import 'package:driver_app/features/onboardings/presentation/widgets/image_source_sheet.dart';
 import 'package:driver_app/features/profile/di/profile_injector.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_type.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
+import 'package:driver_app/features/profile/presentation/controllers/profile_picture_update_controller.dart';
 import 'package:driver_app/features/profile/presentation/pages/bank_details_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/personal_info_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
@@ -51,6 +53,7 @@ class DriverProfileScreen extends ConsumerStatefulWidget {
 class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
   late final OnlineStatusController _onlineStatus;
   late final bool _ownsOnlineStatus;
+  late final ProfilePictureUpdateController _photoController;
   String? _operatingRegionTrailing;
   DriverType? _driverType;
   int _regionLoadSerial = 0;
@@ -62,6 +65,7 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
     final injected = widget.onlineStatusController;
     _ownsOnlineStatus = injected == null;
     _onlineStatus = injected ?? OnlineStatusInjector.controller();
+    _photoController = ProfileInjector.createProfilePictureUpdateController();
     _onlineStatus.load();
     _loadOperatingRegionTrailing();
     _loadDriverType();
@@ -69,10 +73,54 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
 
   @override
   void dispose() {
+    _photoController.dispose();
     if (_ownsOnlineStatus) {
       _onlineStatus.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _refreshProfile() async {
+    if (!mounted) return;
+    context.read<AuthUserBloc>().add(const AuthUserRefreshRequested());
+    await _onlineStatus.load();
+    await Future.wait<void>([
+      _loadOperatingRegionTrailing(),
+      _loadDriverType(),
+    ]);
+    ref.invalidate(onboardingStatusProvider);
+  }
+
+  Future<void> _editProfilePhoto() async {
+    final source = await ImageSourceSheet.show(context);
+    if (source == null || !mounted) return;
+
+    final result = await _photoController.pickAndUpload(source);
+    if (!mounted) return;
+
+    if (result.isSuccess) {
+      final driver = context.read<AuthUserBloc>().state.driverOrNull;
+      if (driver != null && result.url != null) {
+        context.read<AuthUserBloc>().add(
+              AuthUserDriverUpdated(
+                driver.copyWith(profileImageUrl: result.url),
+              ),
+            );
+      } else {
+        context.read<AuthUserBloc>().add(const AuthUserRefreshRequested());
+      }
+      AppSnackBar.success(context, ProfileStrings.profilePhotoUpdated);
+      return;
+    }
+
+    if (result.failure != null) {
+      AppSnackBar.error(
+        context,
+        result.failure!.message.isNotEmpty
+            ? result.failure!.message
+            : ProfileStrings.profilePhotoUpdateFailed,
+      );
+    }
   }
 
   Future<void> _loadOperatingRegionTrailing() async {
@@ -177,43 +225,53 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                 ? null
                 : _documentsTrailing(ref);
 
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.screenPaddingH,
-                AppDimensions.space24,
-                AppDimensions.screenPaddingH,
-                AppDimensions.screenPaddingBottom,
-              ),
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        ProfileStrings.brandTitle,
-                        style: AppTextStyles.titleLarge(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w800,
+            return RefreshIndicator(
+              color: AppColors.primary,
+              backgroundColor: AppColors.surfaceCard,
+              onRefresh: _refreshProfile,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.screenPaddingH,
+                  AppDimensions.space24,
+                  AppDimensions.screenPaddingH,
+                  AppDimensions.screenPaddingBottom,
+                ),
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          ProfileStrings.brandTitle,
+                          style: AppTextStyles.titleLarge(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                    ),
-                    ListenableBuilder(
-                      listenable: _onlineStatus,
-                      builder: (context, _) => DriverOnlineStatusChip(
-                        isOnline: _onlineStatus.isOnline,
+                      ListenableBuilder(
+                        listenable: _onlineStatus,
+                        builder: (context, _) => DriverOnlineStatusChip(
+                          isOnline: _onlineStatus.isOnline,
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: AppDimensions.space16),
+                  ListenableBuilder(
+                    listenable: _photoController,
+                    builder: (context, _) => ProfileHeaderCard(
+                      driverName: displayName,
+                      driverId: displayId,
+                      accountStatus: accountStatus,
+                      driverType: _driverType,
+                      profileImageUrl: driver?.profileImageUrl,
+                      isUploadingPhoto: _photoController.isBusy,
+                      onEditPhoto: driver != null ? _editProfilePhoto : null,
                     ),
-                  ],
-                ),
-                const SizedBox(height: AppDimensions.space16),
-                ProfileHeaderCard(
-                  driverName: displayName,
-                  driverId: displayId,
-                  accountStatus: accountStatus,
-                  driverType: _driverType,
-                  profileImageUrl: driver?.profileImageUrl,
-                ),
-                const SizedBox(height: AppDimensions.space20),
-                ProfileMenuSection(
+                  ),
+                  const SizedBox(height: AppDimensions.space20),
+                  ProfileMenuSection(
                   title: ProfileStrings.accountSection,
                   items: [
                     ProfileMenuItem(
@@ -322,17 +380,18 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                   ],
                 ),
                 const SizedBox(height: AppDimensions.space20),
-                ProfileMenuSection(
-                  items: [
-                    ProfileMenuItem(
-                      icon: Icons.logout_rounded,
-                      label: ProfileStrings.logOut,
-                      destructive: true,
-                      onTap: () => _logOut(context, ref),
-                    ),
-                  ],
-                ),
-              ],
+                  ProfileMenuSection(
+                    items: [
+                      ProfileMenuItem(
+                        icon: Icons.logout_rounded,
+                        label: ProfileStrings.logOut,
+                        destructive: true,
+                        onTap: () => _logOut(context, ref),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             );
           },
         ),

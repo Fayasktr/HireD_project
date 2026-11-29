@@ -189,7 +189,7 @@ class _FilledCircle extends StatelessWidget {
         color: color,
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, size: 14, color: Colors.white),
+      child: Icon(icon, size: 14, color: AppColors.onPrimary),
     );
   }
 }

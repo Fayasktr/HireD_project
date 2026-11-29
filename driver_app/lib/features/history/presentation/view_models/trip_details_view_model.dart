@@ -191,7 +191,7 @@ class RouteTimeViewData {
       case ClosedBy.driver:
         chip = const CloseChipViewData(
           label: HistoryStrings.closedWithOtp,
-          fill: Color(0x1F10B981),
+          fill: AppColors.successLight,
           textColor: AppColors.successDark,
           icon: Icons.check,
         );
@@ -263,8 +263,8 @@ class ClosureNoteViewData {
   final Color borderColor;
   final IconData icon;
 
-  static const Color _neutralFill = Color(0xFFF1F5F9);
-  static const Color _errorFill = Color(0x1AEF4444);
+  static const Color _neutralFill = AppColors.surfaceAlt;
+  static const Color _errorFill = AppColors.errorFillTint;
 
   factory ClosureNoteViewData.fromDetails(HistoryTripDetails details) {
     final noteAt = details.closureNote?.at ?? details.endedAt;
@@ -280,7 +280,7 @@ class ClosureNoteViewData {
               : apiText,
           caption: HistoryDateFormat.updatedCaption(noteAt),
           fill: AppColors.infoFillTint,
-          borderColor: const Color(0x4D2563EB),
+          borderColor: AppColors.infoBorder,
           icon: Icons.verified_user,
         );
       case TripOutcome.released:
@@ -292,7 +292,7 @@ class ClosureNoteViewData {
               : apiText,
           caption: HistoryDateFormat.updatedCaption(noteAt),
           fill: _neutralFill,
-          borderColor: const Color(0x4D94A3B8),
+          borderColor: AppColors.borderStrong,
           icon: Icons.info_outline,
         );
       case TripOutcome.missed:
@@ -304,7 +304,7 @@ class ClosureNoteViewData {
               : apiText,
           caption: HistoryDateFormat.updatedCaption(noteAt),
           fill: _errorFill,
-          borderColor: const Color(0x4DEF4444),
+          borderColor: AppColors.errorBorder,
           icon: Icons.warning_amber_rounded,
         );
       case TripOutcome.cancelled:
@@ -318,7 +318,7 @@ class ClosureNoteViewData {
               : apiText,
           caption: HistoryDateFormat.updatedCaption(noteAt),
           fill: _neutralFill,
-          borderColor: const Color(0x4D94A3B8),
+          borderColor: AppColors.borderStrong,
           icon: Icons.info_outline,
         );
     }
@@ -442,7 +442,7 @@ class PayoutCardViewData {
       badgeFill: Colors.transparent,
       badgeTextColor: AppColors.textSecondary,
       showBorder: false,
-      fill: const Color(0xFFF1F5F9),
+      fill: AppColors.surfaceAlt,
       body: HistoryStrings.payoutNoneBody,
       noneReason: reason,
     );
@@ -457,7 +457,7 @@ class PayoutCardViewData {
         return PayoutCardViewData(
           kind: PayoutCardKind.credited,
           badgeLabel: HistoryStrings.payoutBadgeCredited,
-          badgeFill: const Color(0x1F10B981),
+          badgeFill: AppColors.successLight,
           badgeTextColor: AppColors.successDark,
           showBorder: true,
           fill: AppColors.surfaceCard,

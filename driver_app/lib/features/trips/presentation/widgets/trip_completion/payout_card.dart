@@ -25,49 +25,49 @@ class PayoutHero extends StatelessWidget {
   Widget build(BuildContext context) {
     if (payoutHeld) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            TripsStrings.payoutHeldTitle,
+            TripsStrings.yourPayout,
             style: AppTextStyles.bodyMedium(
-              color: AppColors.primaryFixed,
+              color: AppColors.textSecondary,
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: AppDimensions.space12),
-          const TripPill(
-            label: TripsStrings.payoutHeldBadge,
-            tone: TripPillTone.warning,
-            icon: Icons.hourglass_top_rounded,
+          const SizedBox(height: AppDimensions.space4),
+          Text(
+            '₹${amount.toStringAsFixed(0)}',
+            style: AppTextStyles.dataMono(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w700,
+            ).copyWith(fontSize: 32),
           ),
           const SizedBox(height: AppDimensions.space12),
           Text(
             TripsStrings.payoutHeldSubtitle,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.caption(
-              color: AppColors.primaryFixed,
-              fontWeight: FontWeight.w500,
-            ),
+            style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
           ),
         ],
       );
     }
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           TripsStrings.yourPayout,
           style: AppTextStyles.bodyMedium(
-            color: AppColors.primaryFixed,
+            color: AppColors.textSecondary,
             fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: AppDimensions.space4),
         TripCountUpText(
           value: amount,
-          style: AppTextStyles.displayLarge(
-            color: AppColors.onPrimary,
-            fontWeight: FontWeight.w800,
-          ).copyWith(fontSize: 48),
+          style: AppTextStyles.dataMono(
+            color: AppColors.successDark,
+            fontWeight: FontWeight.w700,
+          ).copyWith(fontSize: 36),
         ),
         const SizedBox(height: AppDimensions.space12),
         const TripPill(
@@ -80,7 +80,7 @@ class PayoutHero extends StatelessWidget {
           Text(
             '${TripsStrings.newBalanceLabel} ₹${newBalance!.toStringAsFixed(0)}',
             style: AppTextStyles.caption(
-              color: AppColors.primaryFixed,
+              color: AppColors.textMuted,
               fontWeight: FontWeight.w600,
             ),
           ),

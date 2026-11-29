@@ -5,6 +5,7 @@ import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/details/issue_timeline.dart';
 import 'package:driver_app/features/history/presentation/view_models/issue_card_data.dart';
+import 'package:driver_app/shared/widgets/app_status_badge.dart';
 import 'package:flutter/material.dart';
 
 /// Issue card — takes only [IssueCardData] (no domain imports).
@@ -45,22 +46,9 @@ class IssueCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Container(
-                height: 24,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.space10,
-                ),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: data.statusFill,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  data.statusLabel,
-                  style: AppTextStyles.statusBadge(
-                    color: data.statusTextColor,
-                  ).copyWith(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
+              AppStatusBadge(
+                label: data.statusLabel,
+                tone: _toneFor(data.statusTextColor),
               ),
             ],
           ),
@@ -120,6 +108,30 @@ class IssueCard extends StatelessWidget {
       ),
     );
   }
+}
+
+AppStatusTone _toneFor(Color textColor) {
+  if (textColor == AppColors.successText ||
+      textColor == AppColors.successDark ||
+      textColor == AppColors.success) {
+    return AppStatusTone.success;
+  }
+  if (textColor == AppColors.warningText ||
+      textColor == AppColors.warningDark ||
+      textColor == AppColors.warning) {
+    return AppStatusTone.warning;
+  }
+  if (textColor == AppColors.errorText ||
+      textColor == AppColors.errorDark ||
+      textColor == AppColors.error) {
+    return AppStatusTone.error;
+  }
+  if (textColor == AppColors.infoText ||
+      textColor == AppColors.infoDark ||
+      textColor == AppColors.info) {
+    return AppStatusTone.info;
+  }
+  return AppStatusTone.neutral;
 }
 
 class _MessageBlock extends StatelessWidget {

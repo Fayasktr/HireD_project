@@ -21,6 +21,7 @@ Map<String, dynamic> backendDriverTripBase({
   String? b2cType,
   bool otpRequired = true,
   List<Map<String, dynamic>>? customChecklistConfig,
+  String? workType,
   String scheduledAt = '2026-11-24T04:30:00.000Z',
   String scheduledLabel = 'Today · 10:00 AM',
   bool isToday = true,
@@ -62,6 +63,7 @@ Map<String, dynamic> backendDriverTripBase({
     'b2cType': b2cType,
     'otpRequired': otpRequired,
     'customChecklistConfig': customChecklistConfig,
+    'workType': workType,
     'scheduledAt': scheduledAt,
     'scheduledLabel': scheduledLabel,
     'isToday': isToday,
@@ -176,6 +178,7 @@ Map<String, dynamic> otherWorksOngoingPayload() => backendDriverTripBase(
       category: 'OTHER_WORKS',
       status: 'ongoing',
       otpRequired: false,
+      workType: 'Yard cleanup duty',
       startedAt: '2026-11-24T05:00:00.000Z',
       customChecklistConfig: [
         {'id': 'gloves', 'label': 'Wear safety gloves', 'required': true},

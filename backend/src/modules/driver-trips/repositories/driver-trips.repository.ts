@@ -31,6 +31,8 @@ export interface TripRecord {
   b2cType: B2cTripType | null;
   otpRequired: boolean;
   customChecklistConfig: CustomChecklistConfigItem[] | null;
+  /** From linked order when category is OTHER_WORKS; otherwise null. */
+  workType: string | null;
   scheduledAt: Date;
   pickupLatitude: DecimalLike;
   pickupLongitude: DecimalLike;

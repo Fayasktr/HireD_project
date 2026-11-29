@@ -16,7 +16,7 @@ import {
   LiveTripsResponseData,
   DecimalLike,
 } from '../types/admin-telemetry.types.js';
-import { NotFoundError } from '@shared/errors/app.error.js';
+import { ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import {
   buildTripCategoryView,
@@ -258,10 +258,13 @@ export class AdminTelemetryService implements IAdminTelemetryService {
   /**
    * Retrieves a single live ongoing trip by ID
    */
-  public async getLiveTripById(tripId: string, viewerRole?: string): Promise<LiveTripDto> {
+  public async getLiveTripById(tripId: string, viewerRole?: string, regionIds?: string[]): Promise<LiveTripDto> {
     const record = await this.repository.findLiveTripById(tripId);
     if (!record) {
       throw new NotFoundError('Trip', tripId);
+    }
+    if (regionIds && (!record.pickupRegionId || !regionIds.includes(record.pickupRegionId))) {
+      throw new ForbiddenError('You do not have access to this trip\'s region.');
     }
 
     const baseDto = this.mapRecordToDto(record, viewerRole);

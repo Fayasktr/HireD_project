@@ -392,12 +392,12 @@ describe('Integration Tests: POST /api/v1/staff/statements/:id/settle-bank-payme
         utrNumber: 'HDFC202610230001',
         paymentDate: '2026-10-23T10:00:00.000Z',
         bankName: 'HDFC Bank',
-        amountPaid: 1400.0, // Should be 1500.00
+        amountPaid: 1500.01,
       });
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
-    expect(res.body.error.message).toContain('Amount paid (₹1400.00) must exactly equal the total statement amount (₹1500.00)');
+    expect(res.body.error.message).toContain('Payment must be positive and at most the outstanding balance (₹1500.00)');
   });
 
   it('E2E-4: rejects re-settling an already paid statement with 400', async () => {

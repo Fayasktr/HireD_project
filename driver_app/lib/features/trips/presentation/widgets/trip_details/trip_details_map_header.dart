@@ -59,7 +59,7 @@ class TripDetailsMapHeader extends StatelessWidget {
           child: Center(
             child: TripCircleButton(
               icon: Icons.help_outline_rounded,
-              tooltip: TripsStrings.callContact,
+              tooltip: TripsStrings.helpSupport,
               size: 40,
               onPressed: onHelp,
             ),
@@ -97,7 +97,7 @@ class TripDetailsMapHeader extends StatelessWidget {
                           bottomInset: _sheetOverlap,
                         ),
                       ),
-              // Soft scrim so the floating buttons stay legible on any tiles.
+              // Soft top scrim so floating buttons stay legible on map tiles.
               Positioned(
                 top: 0,
                 left: 0,
@@ -105,19 +105,8 @@ class TripDetailsMapHeader extends StatelessWidget {
                 height: minExtent + 16,
                 child: IgnorePointer(
                   child: Opacity(
-                    opacity: mapOpacity,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            AppColors.textPrimary.withValues(alpha: 0.25),
-                            AppColors.textPrimary.withValues(alpha: 0),
-                          ],
-                        ),
-                      ),
-                    ),
+                    opacity: mapOpacity * 0.35,
+                    child: const ColoredBox(color: AppColors.brandDeep),
                   ),
                 ),
               ),
@@ -150,7 +139,7 @@ class TripDetailsMapHeader extends StatelessWidget {
                   child: Container(
                     height: _sheetOverlap,
                     decoration: const BoxDecoration(
-                      color: AppColors.scaffoldBackground,
+                      color: AppColors.bg,
                       borderRadius: BorderRadius.vertical(
                         top: Radius.circular(AppDimensions.sheetTopRadius),
                       ),

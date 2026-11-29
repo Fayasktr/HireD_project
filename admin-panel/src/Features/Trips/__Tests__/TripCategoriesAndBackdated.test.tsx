@@ -174,9 +174,11 @@ describe('Workstream 6 & 7: Trip Categories, Phase 2 Filters, Pre-Start Edits & 
       const user = userEvent.setup()
       const queryClient = createTestQueryClient()
       render(
-        <QueryClientProvider client={queryClient}>
-          <TripDetailDrawer trip={MOCK_ASSIGNED_TRIP} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
-        </QueryClientProvider>
+        <MemoryRouter>
+          <QueryClientProvider client={queryClient}>
+            <TripDetailDrawer trip={MOCK_ASSIGNED_TRIP} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
+          </QueryClientProvider>
+        </MemoryRouter>
       )
 
       const editBtn = await screen.findByRole('button', { name: /Edit Pre-Start/i })
@@ -209,18 +211,22 @@ describe('Workstream 6 & 7: Trip Categories, Phase 2 Filters, Pre-Start Edits & 
     it('allows editing active STARTED trips and hides edit for CLOSED trips', async () => {
       const queryClient = createTestQueryClient()
       const { rerender } = render(
-        <QueryClientProvider client={queryClient}>
-          <TripDetailDrawer trip={MOCK_STARTED_TRIP} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
-        </QueryClientProvider>
+        <MemoryRouter>
+          <QueryClientProvider client={queryClient}>
+            <TripDetailDrawer trip={MOCK_STARTED_TRIP} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
+          </QueryClientProvider>
+        </MemoryRouter>
       )
 
       expect(await screen.findByRole('button', { name: /Edit Active Trip/i })).toBeInTheDocument()
 
       const closedTrip = { ...MOCK_STARTED_TRIP, status: 'CLOSED' as const }
       rerender(
-        <QueryClientProvider client={queryClient}>
-          <TripDetailDrawer trip={closedTrip} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
-        </QueryClientProvider>
+        <MemoryRouter>
+          <QueryClientProvider client={queryClient}>
+            <TripDetailDrawer trip={closedTrip} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
+          </QueryClientProvider>
+        </MemoryRouter>
       )
       expect(screen.queryByRole('button', { name: /Edit Active Trip/i })).not.toBeInTheDocument()
     })

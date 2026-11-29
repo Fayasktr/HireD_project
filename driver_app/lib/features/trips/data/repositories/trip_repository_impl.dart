@@ -4,15 +4,12 @@ import 'package:driver_app/features/trips/data/datasources/trip_remote_datasourc
 import 'package:driver_app/features/trips/data/exceptions/trip_remote_exceptions.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
-import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
-import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_upload_url.dart';
-import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/repositories/trip_repository.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -105,38 +102,6 @@ class TripRepositoryImpl implements TripRepository {
         amount: amount,
         description: description,
         receiptPath: receiptPath,
-      );
-      return unit;
-    });
-  }
-
-  @override
-  Future<Either<Failure, Unit>> raiseConcern({
-    required String tripId,
-    required ConcernReason reason,
-    String? description,
-  }) {
-    return _guard(() async {
-      await _remote.raiseConcern(
-        tripId: tripId,
-        reason: reason,
-        description: description,
-      );
-      return unit;
-    });
-  }
-
-  @override
-  Future<Either<Failure, Unit>> reportEmergency({
-    required String tripId,
-    required EmergencyCategory category,
-    TripLocation? location,
-  }) {
-    return _guard(() async {
-      await _remote.reportEmergency(
-        tripId: tripId,
-        category: category,
-        location: location,
       );
       return unit;
     });

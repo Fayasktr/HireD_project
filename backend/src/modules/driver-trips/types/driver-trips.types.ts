@@ -82,6 +82,8 @@ export interface DriverTrip {
   b2cType: B2cTripType | null;
   otpRequired: boolean;
   customChecklistConfig: CustomChecklistConfigItem[] | null;
+  /** OTHER_WORKS label from the source order; null for other categories. */
+  workType: string | null;
   scheduledAt: string;
   scheduledLabel: string;
   isToday: boolean;

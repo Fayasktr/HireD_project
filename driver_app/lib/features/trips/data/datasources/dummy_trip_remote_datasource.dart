@@ -4,16 +4,13 @@ import 'package:driver_app/features/trips/data/exceptions/trip_remote_exceptions
 import 'package:driver_app/features/trips/data/models/trip_model.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
-import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
-import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_upload_url.dart';
-import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_leg.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
@@ -61,6 +58,8 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
         isToday: true,
         pickupAddress: 'Marine Drive, Ernakulam',
         dropAddress: 'Infopark, Kakkanad',
+        pickupShortName: 'Marine Drive',
+        dropShortName: 'Infopark',
         company: 'Sharma Travels',
         vehicleNeeded: 'Sedan (AC)',
         distanceKm: 14,
@@ -335,38 +334,6 @@ class DummyTripRemoteDataSource implements TripRemoteDataSource {
       return;
     }
     if (parent.status != TripStatus.ongoing) {
-      throw Exception('Trip is not Ongoing');
-    }
-  }
-
-  @override
-  Future<void> raiseConcern({
-    required String tripId,
-    required ConcernReason reason,
-    String? description,
-  }) async {
-    _ensureNetwork();
-    final index = _indexOf(tripId);
-    if (index < 0) throw Exception('Trip not found');
-    final current = _trips[index];
-    if (current.status != TripStatus.assigned) {
-      throw Exception('Trip is not Assigned');
-    }
-    _trips[index] = current.copyWith(
-      latestConcern: TripLatestConcern.pendingReview(),
-    );
-  }
-
-  @override
-  Future<void> reportEmergency({
-    required String tripId,
-    required EmergencyCategory category,
-    TripLocation? location,
-  }) async {
-    _ensureNetwork();
-    final index = _indexOf(tripId);
-    if (index < 0) throw Exception('Trip not found');
-    if (_trips[index].status != TripStatus.ongoing) {
       throw Exception('Trip is not Ongoing');
     }
   }

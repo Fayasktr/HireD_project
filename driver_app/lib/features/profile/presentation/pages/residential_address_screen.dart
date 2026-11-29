@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/address_fields_section.dart';
@@ -10,6 +11,7 @@ import 'package:driver_app/features/profile/presentation/controllers/address_det
 import 'package:driver_app/features/profile/presentation/controllers/profile_load_phase.dart';
 import 'package:driver_app/features/profile/presentation/widgets/personal_info_detail_row.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_state_views.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:flutter/material.dart';
 
@@ -60,7 +62,7 @@ class _ResidentialAddressScreenState extends State<ResidentialAddressScreen> {
     if (widget.controller.phase == ProfileLoadPhase.loading) {
       _formSeeded = false;
     }
-    setState(() {});
+    // Scaffold rebuilds via ListenableBuilder; seed local fields only.
   }
 
   void _seedFrom(DriverResidentialAddress address) {
@@ -141,27 +143,34 @@ class _ResidentialAddressScreenState extends State<ResidentialAddressScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
-    return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
-      appBar: AppBar(
-        title: Text(
-          ProfileStrings.addressTitle,
-          style: AppTextStyles.titleMedium(color: AppColors.onSurface),
-        ),
-        backgroundColor: AppColors.scaffoldBackground,
-        actions: [
-          if (controller.phase == ProfileLoadPhase.loaded &&
-              !controller.isEditing)
-            TextButton(
-              onPressed: controller.startEditing,
-              child: Text(ProfileStrings.editCta),
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        return Scaffold(
+          backgroundColor: AppColors.background,
+          appBar: AppBar(
+            title: Text(
+              ProfileStrings.addressTitle,
+              style: AppTextStyles.titleMedium(color: AppColors.onSurface),
             ),
-        ],
-      ),
-      body: ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) {
-          return switch (controller.phase) {
+            backgroundColor: AppColors.background,
+            scrolledUnderElevation: 0,
+            actions: [
+              if (controller.phase == ProfileLoadPhase.loaded &&
+                  !controller.isEditing)
+                Padding(
+                  padding: const EdgeInsets.only(right: AppDimensions.space8),
+                  child: AppButton(
+                    label: ProfileStrings.editCta,
+                    variant: AppButtonVariant.text,
+                    expand: false,
+                    compact: true,
+                    onPressed: controller.startEditing,
+                  ),
+                ),
+            ],
+          ),
+          body: switch (controller.phase) {
             ProfileLoadPhase.initial ||
             ProfileLoadPhase.loading =>
               const ProfileLoadingView(),
@@ -195,9 +204,9 @@ class _ResidentialAddressScreenState extends State<ResidentialAddressScreen> {
                     onSave: _onSave,
                   )
                 : _ReadOnlyBody(address: controller.address!),
-          };
-        },
-      ),
+          },
+        );
+      },
     );
   }
 }
@@ -210,24 +219,39 @@ class _ReadOnlyBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(AppDimensions.space16),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.screenPaddingH,
+        AppDimensions.space16,
+        AppDimensions.screenPaddingH,
+        AppDimensions.screenPaddingBottom,
+      ),
       children: [
         Text(
           OnboardingStrings.permanentAddressSection,
-          style: AppTextStyles.titleSmall(color: AppColors.onSurface),
+          style: AppTextStyles.titleSmall(
+            color: AppColors.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        const SizedBox(height: AppDimensions.space8),
+        const SizedBox(height: AppDimensions.space12),
         _AddressBlock(fields: address.permanent),
-        const SizedBox(height: AppDimensions.space20),
+        const SizedBox(height: AppDimensions.space24),
         Text(
           OnboardingStrings.currentAddressSection,
-          style: AppTextStyles.titleSmall(color: AppColors.onSurface),
+          style: AppTextStyles.titleSmall(
+            color: AppColors.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        const SizedBox(height: AppDimensions.space8),
+        const SizedBox(height: AppDimensions.space12),
         if (address.sameAsPermanent)
-          Text(
-            OnboardingStrings.sameAsPermanentLabel,
-            style: AppTextStyles.bodyMedium(color: AppColors.onSurfaceVariant),
+          AppSurfaceCard(
+            color: AppColors.surfaceContainerLow,
+            elevated: false,
+            child: Text(
+              OnboardingStrings.sameAsPermanentLabel,
+              style: AppTextStyles.bodyMedium(color: AppColors.onSurfaceVariant),
+            ),
           )
         else
           _AddressBlock(fields: address.current),
@@ -243,34 +267,37 @@ class _AddressBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        PersonalInfoDetailRow(
-          icon: Icons.home_outlined,
-          label: OnboardingStrings.houseNameLabel,
-          value: fields.houseName,
-        ),
-        PersonalInfoDetailRow(
-          icon: Icons.signpost_outlined,
-          label: OnboardingStrings.addressLineLabel,
-          value: fields.addressLine,
-        ),
-        PersonalInfoDetailRow(
-          icon: Icons.location_city_outlined,
-          label: OnboardingStrings.addressDistrictLabel,
-          value: fields.district,
-        ),
-        PersonalInfoDetailRow(
-          icon: Icons.map_outlined,
-          label: OnboardingStrings.addressStateLabel,
-          value: fields.state,
-        ),
-        PersonalInfoDetailRow(
-          icon: Icons.pin_outlined,
-          label: OnboardingStrings.addressPinLabel,
-          value: fields.pinCode,
-        ),
-      ],
+    return AppSurfaceCard(
+      child: Column(
+        children: [
+          PersonalInfoDetailRow(
+            icon: Icons.home_outlined,
+            label: OnboardingStrings.houseNameLabel,
+            value: fields.houseName,
+          ),
+          PersonalInfoDetailRow(
+            icon: Icons.signpost_outlined,
+            label: OnboardingStrings.addressLineLabel,
+            value: fields.addressLine,
+          ),
+          PersonalInfoDetailRow(
+            icon: Icons.location_city_outlined,
+            label: OnboardingStrings.addressDistrictLabel,
+            value: fields.district,
+          ),
+          PersonalInfoDetailRow(
+            icon: Icons.map_outlined,
+            label: OnboardingStrings.addressStateLabel,
+            value: fields.state,
+          ),
+          PersonalInfoDetailRow(
+            icon: Icons.pin_outlined,
+            label: OnboardingStrings.addressPinLabel,
+            value: fields.pinCode,
+            showDivider: false,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -298,23 +325,30 @@ class _EditBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
     return Column(
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(AppDimensions.space16),
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.screenPaddingH,
+              AppDimensions.space16,
+              AppDimensions.screenPaddingH,
+              AppDimensions.screenPaddingBottom,
+            ),
             children: [
               AddressFieldsSection(
                 title: OnboardingStrings.permanentAddressSection,
                 controllers: permanent,
                 onChanged: onChanged,
               ),
-              const SizedBox(height: AppDimensions.space12),
+              const SizedBox(height: AppDimensions.space20),
               SameAddressCheckboxCard(
                 value: sameAsPermanent,
                 onChanged: onSameAsPermanentChanged,
               ),
-              const SizedBox(height: AppDimensions.space12),
+              const SizedBox(height: AppDimensions.space20),
               AddressFieldsSection(
                 title: OnboardingStrings.currentAddressSection,
                 controllers: current,
@@ -324,31 +358,41 @@ class _EditBody extends StatelessWidget {
             ],
           ),
         ),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppDimensions.space16,
-              0,
-              AppDimensions.space16,
-              AppDimensions.space12,
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(
+            AppDimensions.screenPaddingH,
+            AppDimensions.bottomBarPaddingV,
+            AppDimensions.screenPaddingH,
+            AppDimensions.bottomBarPaddingV + bottomInset,
+          ),
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(
+              top: BorderSide(color: AppColors.borderDefault),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: isSaving ? null : onCancel,
-                    child: Text(ProfileStrings.cancelCta),
-                  ),
+            boxShadow: AppDimensions.elevation1,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: ProfileStrings.cancelCta,
+                  variant: AppButtonVariant.secondary,
+                  enabled: !isSaving,
+                  onPressed: onCancel,
                 ),
-                const SizedBox(width: AppDimensions.space12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: isSaving ? null : onSave,
-                    child: Text(ProfileStrings.saveCta),
-                  ),
+              ),
+              const SizedBox(width: AppDimensions.space12),
+              Expanded(
+                child: AppButton(
+                  label: ProfileStrings.saveCta,
+                  enabled: !isSaving,
+                  isLoading: isSaving,
+                  onPressed: onSave,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ],

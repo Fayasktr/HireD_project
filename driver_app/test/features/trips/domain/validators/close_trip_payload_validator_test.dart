@@ -57,6 +57,31 @@ void main() {
     expect(error, contains('odometer photo'));
   });
 
+  test('rejects end odometer equal to start', () {
+    final error = validator.validate(
+      sampleTrip(startOdometerReading: 1000),
+      sampleCloseRequest(endOdometerReading: 1000),
+    );
+    expect(error, isNotNull);
+    expect(error, contains('same'));
+  });
+
+  test('allows end odometer below start', () {
+    final error = validator.validate(
+      sampleTrip(startOdometerReading: 1000),
+      sampleCloseRequest(endOdometerReading: 999),
+    );
+    expect(error, isNull);
+  });
+
+  test('allows end odometer above start', () {
+    final error = validator.validate(
+      sampleTrip(startOdometerReading: 1000),
+      sampleCloseRequest(endOdometerReading: 1010),
+    );
+    expect(error, isNull);
+  });
+
   test('zero expenses confirm is a passthrough flag (no client reject)', () {
     final error = validator.validate(
       sampleTrip(startOdometerReading: 1000),

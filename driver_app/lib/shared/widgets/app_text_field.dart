@@ -1,3 +1,4 @@
+import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -34,8 +35,6 @@ class AppTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     return TextFormField(
       controller: controller,
       obscureText: obscureText,
@@ -45,7 +44,7 @@ class AppTextField extends StatelessWidget {
       inputFormatters: inputFormatters,
       onChanged: onChanged,
       validator: validator,
-      style: textTheme.bodyLarge,
+      style: AppTextStyles.bodyLarge(),
       decoration: InputDecoration(
         hintText: hintText,
         prefixIcon: prefixIcon == null

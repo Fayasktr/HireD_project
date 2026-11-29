@@ -7,7 +7,9 @@ export function buildPdfInvoice(statement: StatementDetailWithRelations): Buffer
   const totalFreight = Number(statement.totalTripAmount).toFixed(2);
   const driverPayout = Number(statement.totalDriverShare).toFixed(2);
   const companyShare = Number(statement.totalCompanyShare).toFixed(2);
-  const totalExpenses = Number(statement.totalExpenses || 0).toFixed(2);
+  const invoiceTotal = Number(statement.invoiceTotal ?? statement.totalTripAmount);
+  const totalExpenses = (invoiceTotal - Number(totalFreight)).toFixed(2);
+  const outstanding = Math.max(0, invoiceTotal - Number(statement.amountPaid ?? 0) - Number(statement.creditNoteTotal ?? 0));
   const tripsCount = statement.tripsCount || statement.lineItems?.length || 0;
   const status = statement.status;
   const utr = statement.utrNumber || 'PENDING SETTLEMENT';
@@ -35,6 +37,7 @@ export function buildPdfInvoice(statement: StatementDetailWithRelations): Buffer
     `BT /F2 12 Tf 0.435 0.153 0.58 rg 325 588 Td (INR ${companyShare}) Tj ET`,
     'BT /F1 9 Tf 0.4 0.4 0.4 rg 450 605 Td (Approved Expenses) Tj ET',
     `BT /F2 12 Tf 0.85 0.5 0.05 rg 450 588 Td (INR ${totalExpenses}) Tj ET`,
+    `BT /F2 9 Tf 0.1 0.1 0.1 rg 40 548 Td (Invoice total INR ${invoiceTotal.toFixed(2)}  |  Outstanding INR ${outstanding.toFixed(2)}) Tj ET`,
     'BT /F2 11 Tf 0.1 0.1 0.1 rg 40 535 Td (Audited Trip Line Items Ledger) Tj ET',
     '0.92 0.94 0.96 rg 40 510 515 18 re f',
     'BT /F2 8 Tf 0.2 0.25 0.3 rg 48 515 Td (TRIP CODE) Tj ET',

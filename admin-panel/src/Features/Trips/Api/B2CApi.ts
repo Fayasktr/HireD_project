@@ -3,6 +3,7 @@ import { toApiError } from '@/Lib/Http/Errors'
 import { B2C_ENDPOINTS } from './Endpoints'
 import type {
   B2CPackage,
+  B2CPackageMutationResult,
   CreateB2CPackageInput,
   UpdateB2CPackageInput,
   CreateB2CTripInput,
@@ -26,9 +27,9 @@ export const b2cApi = {
     }
   },
 
-  async createPackage(input: CreateB2CPackageInput): Promise<B2CPackage> {
+  async createPackage(input: CreateB2CPackageInput): Promise<B2CPackageMutationResult> {
     try {
-      const res = await httpClient.post<{ success: boolean; data: B2CPackage }>(
+      const res = await httpClient.post<{ success: boolean; data: B2CPackageMutationResult }>(
         B2C_ENDPOINTS.PACKAGES,
         input
       )
@@ -38,9 +39,9 @@ export const b2cApi = {
     }
   },
 
-  async updatePackage(id: string, input: UpdateB2CPackageInput): Promise<B2CPackage> {
+  async updatePackage(id: string, input: UpdateB2CPackageInput): Promise<B2CPackageMutationResult> {
     try {
-      const res = await httpClient.put<{ success: boolean; data: B2CPackage }>(
+      const res = await httpClient.put<{ success: boolean; data: B2CPackageMutationResult }>(
         B2C_ENDPOINTS.PACKAGE(id),
         input
       )
@@ -78,7 +79,13 @@ export const b2cApi = {
       const result = res.data?.data
       const rawItems = result?.items || []
       return {
-        items: rawItems.map(normalizeTrip),
+        items: rawItems.map((item) => {
+          const rec = item as Record<string, unknown>
+          if (rec && typeof rec === 'object' && rec.trip && typeof rec.trip === 'object') {
+            return normalizeTrip({ ...(rec.trip as Record<string, unknown>), b2cDetail: rec })
+          }
+          return normalizeTrip(item)
+        }),
         total: result?.total ?? rawItems.length,
         page: result?.page ?? page,
         limit: result?.limit ?? limit,

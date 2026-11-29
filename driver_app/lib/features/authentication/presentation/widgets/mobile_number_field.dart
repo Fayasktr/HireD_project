@@ -1,3 +1,4 @@
+import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,8 +21,6 @@ class MobileNumberField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     return TextFormField(
       controller: controller,
       keyboardType: TextInputType.phone,
@@ -32,13 +31,12 @@ class MobileNumberField extends StatelessWidget {
         const _MobileNumberFormatter(),
       ],
       validator: validator ?? Validator.validatePhone,
-      style: textTheme.bodyLarge?.copyWith(letterSpacing: 0.375),
+      style: AppTextStyles.bodyLarge().copyWith(letterSpacing: 0.375),
       decoration: InputDecoration(
         hintText: '98765 43210',
-        hintStyle: textTheme.bodyLarge?.copyWith(
-          letterSpacing: 0.375,
+        hintStyle: AppTextStyles.bodyLarge(
           color: AppColors.textPlaceholder,
-        ),
+        ).copyWith(letterSpacing: 0.375),
         prefixIcon: SizedBox(
           width: AppDimensions.mobilePrefixWidth + 1,
           height: AppDimensions.inputHeight,
@@ -52,9 +50,7 @@ class MobileNumberField extends StatelessWidget {
                     const SizedBox(width: AppDimensions.space6),
                     Text(
                       '+91',
-                      style: textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: AppTextStyles.bodyLarge(fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),

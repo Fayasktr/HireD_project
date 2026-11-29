@@ -12,6 +12,14 @@ export interface B2CPackage {
   updatedAt: string
 }
 
+export interface PendingB2CPackageApproval {
+  pendingApproval: true
+  approvalRequestId: string
+  message: string
+}
+
+export type B2CPackageMutationResult = B2CPackage | PendingB2CPackageApproval
+
 export interface CreateB2CPackageInput {
   name: string
   description?: string

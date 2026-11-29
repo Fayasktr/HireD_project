@@ -11,15 +11,12 @@ import 'package:driver_app/features/trips/data/models/trip_upload_url_model.dart
 import 'package:driver_app/features/trips/data/trip_management_endpoint_manager.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
-import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
-import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_upload_url.dart';
-import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
 import 'package:driver_app/features/trips/domain/entities/vehicle_photo_set.dart';
 import 'package:flutter/foundation.dart';
@@ -209,37 +206,6 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
         'receiptPath': receiptObjectKey,
       },
       fallbackMessage: 'Failed to add expense',
-    );
-  }
-
-  @override
-  Future<void> raiseConcern({
-    required String tripId,
-    required ConcernReason reason,
-    String? description,
-  }) async {
-    // Backend has not shipped concerns yet (see Driver Trips API intro).
-    throw const ServerException(
-      'Raise concern is not available on the server yet',
-    );
-  }
-
-  @override
-  Future<void> reportEmergency({
-    required String tripId,
-    required EmergencyCategory category,
-    TripLocation? location,
-  }) async {
-    await _sendJson(
-      method: 'POST',
-      path: TripManagementEndpointManager.tripEmergencyReportingApiEndpoint(
-        tripId,
-      ),
-      body: {
-        'category': category.name,
-        'location': _locationJson(location),
-      },
-      fallbackMessage: 'Failed to report emergency',
     );
   }
 
@@ -604,14 +570,6 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       return error['message'] as String?;
     }
     return null;
-  }
-
-  Map<String, dynamic>? _locationJson(TripLocation? location) {
-    if (location == null) return null;
-    return {
-      'latitude': location.latitude,
-      'longitude': location.longitude,
-    };
   }
 
   String _contentTypeForPath(String path) {

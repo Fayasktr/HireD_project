@@ -1,13 +1,14 @@
 import React, { useMemo, useState } from 'react'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { normalizeRole } from '@/Features/Auth/Utils/Permissions'
 import { useRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
-import { PendingApprovalsQueue } from '@/Features/Approvals/Components/PendingApprovalsQueue'
 import { DashboardCommandHeader } from '../Components/DashboardCommandHeader'
 import { DashboardKpiCards } from '../Components/DashboardKpiCards'
 import { AttentionRequiredSection } from '../Components/AttentionRequiredSection'
 import { TodaysTripsTable } from '../Components/TodaysTripsTable'
 import { DriverAvailabilityCard } from '../Components/DriverAvailabilityCard'
+import { FinanceStatementsPreviewCard } from '../Components/FinanceStatementsPreviewCard'
 import { RoleFocusPanels } from '../Components/RoleFocusPanels'
 import {
   getTodayIstDateString,
@@ -26,7 +27,6 @@ export const DashboardPage: React.FC = () => {
 
   const todayIst = useMemo(() => getTodayIstDateString(), [])
   const [selectedRegionId, setSelectedRegionId] = useState<string>('')
-  const [isApprovalsOpen, setIsApprovalsOpen] = useState(false)
   const [tripFilters, setTripFilters] = useState<DashboardTripsFilters>({
     date: todayIst,
     entityType: '',
@@ -56,6 +56,8 @@ export const DashboardPage: React.FC = () => {
 
   const canViewTrips = can('trips:view')
   const canViewAvailability = canAny(['drivers:view', 'drivers:availability'])
+  const showFinanceStatements = !canViewTrips && can('invoices:view')
+  const isAccountsRole = !isSuperAdmin && normalizeRole(admin?.role) === 'ACCOUNTS'
 
   const effectiveTripFilters = useMemo<DashboardTripsFilters>(
     () => ({ ...tripFilters, regionId: activeRegionId }),
@@ -78,6 +80,22 @@ export const DashboardPage: React.FC = () => {
     (canViewAvailability && availabilityQuery.isFetching)
 
   const canViewPrices = Boolean(overviewQuery.data?.canViewPrices)
+
+  const filteredAlerts = useMemo(() => {
+    const data = alertsQuery.data
+    if (!data || !isAccountsRole) return data
+    const items = data.items.filter(
+      (item) =>
+        (item.category === 'finance' || item.category === 'governance') &&
+        item.type !== 'OVERDUE_ESCALATIONS' &&
+        item.type !== 'PENDING_BACKDATED_REVIEWS'
+    )
+    return {
+      ...data,
+      items,
+      totalAlerts: items.reduce((sum, item) => sum + item.count, 0),
+    }
+  }, [alertsQuery.data, isAccountsRole])
 
   const handleFilterChange = (patch: Partial<DashboardTripsFilters>) => {
     setTripFilters((prev) => ({ ...prev, ...patch }))
@@ -113,13 +131,12 @@ export const DashboardPage: React.FC = () => {
       />
 
       <AttentionRequiredSection
-        alerts={alertsQuery.data}
+        alerts={filteredAlerts}
         isLoading={alertsQuery.isLoading}
         isError={alertsQuery.isError}
         onRetry={() => {
           void alertsQuery.refetch()
         }}
-        onOpenApprovals={() => setIsApprovalsOpen(true)}
       />
 
       {canViewTrips && (
@@ -134,6 +151,10 @@ export const DashboardPage: React.FC = () => {
             void tripsQuery.refetch()
           }}
         />
+      )}
+
+      {showFinanceStatements && (
+        <FinanceStatementsPreviewCard canViewPrices={canViewPrices} />
       )}
 
       <div
@@ -156,14 +177,8 @@ export const DashboardPage: React.FC = () => {
 
         <RoleFocusPanels
           overview={overviewQuery.data}
-          onOpenApprovals={() => setIsApprovalsOpen(true)}
         />
       </div>
-
-      <PendingApprovalsQueue
-        isOpen={isApprovalsOpen}
-        onClose={() => setIsApprovalsOpen(false)}
-      />
     </div>
   )
 }

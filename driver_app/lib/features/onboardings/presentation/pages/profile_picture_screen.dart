@@ -103,7 +103,7 @@ class _ProfilePictureScreenState extends State<ProfilePictureScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: AppColors.background,
       appBar: OnboardingStepAppBar(
         currentStep: widget.currentStep,
         totalSteps: widget.totalSteps,

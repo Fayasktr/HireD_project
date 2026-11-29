@@ -23,8 +23,8 @@ class TripDualRouteTimeline extends StatelessWidget {
     final legs = trip.sortedLegs;
     if (legs.isEmpty) {
       return TripRouteTimeline(
-        pickup: trip.pickupAddress,
-        drop: trip.dropAddress,
+        pickup: compact ? trip.cardPickupLabel : trip.pickupAddress,
+        drop: compact ? trip.cardDropLabel : trip.dropAddress,
         compact: compact,
       );
     }
@@ -43,8 +43,10 @@ class TripDualRouteTimeline extends StatelessWidget {
           ),
           const SizedBox(height: AppDimensions.space8),
           TripRouteTimeline(
-            pickup: legs[i].pickupAddress,
-            drop: legs[i].dropAddress,
+            pickup: compact
+                ? legs[i].cardPickupLabel
+                : legs[i].pickupAddress,
+            drop: compact ? legs[i].cardDropLabel : legs[i].dropAddress,
             pickupCaption: legs[i].startedAt != null
                 ? TripsStrings.startedPrefix
                 : null,

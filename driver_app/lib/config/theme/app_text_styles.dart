@@ -1,31 +1,15 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
-/// AppTextStyles defines the unified typography system and font hierarchy
-/// for the HireD Driver application and associated surfaces.
-///
-/// Fonts:
-/// - Headlines / Titles / Financial figures: 'Plus Jakarta Sans'
-/// - Body / Captions / Buttons / Standard text: 'Inter'
-/// - Codes / Mono numbers (OTP, Trip IDs): 'JetBrains Mono' or monospace
-///
-/// Designed with reusable static factory methods that accept custom colors,
-/// weights, and letter spacings with sensible, design-system-aligned defaults.
+/// HireD typography — Plus Jakarta Sans / Inter / JetBrains Mono.
 class AppTextStyles {
-  // Private constructor to prevent instantiation
   AppTextStyles._();
 
-  // ---------------------------------------------------------------------------
-  // FONT FAMILIES
-  // ---------------------------------------------------------------------------
   static const String fontHeadline = 'Plus Jakarta Sans';
   static const String fontBody = 'Inter';
   static const String fontMono = 'JetBrains Mono';
 
-  // ===========================================================================
-  // 1. DISPLAY & LARGE METRICS (32px - 40px)
-  // ===========================================================================
-  /// Large balance display on Wallet (`₹4,105`), Keypad OTP entries (`32px` - `40px`).
+  /// Display 32/40 — wallet / payout heroes.
   static TextStyle displayLarge({
     Color color = AppColors.textPrimary,
     FontWeight fontWeight = FontWeight.w700,
@@ -33,32 +17,21 @@ class AppTextStyles {
   }) =>
       TextStyle(
         fontFamily: fontHeadline,
-        fontSize: 36.0,
-        height: 1.15,
+        fontSize: 32,
+        height: 40 / 32,
         fontWeight: fontWeight,
         color: color,
-        letterSpacing: letterSpacing ?? -0.02,
+        letterSpacing: letterSpacing ?? -0.02 * 32,
       );
 
-  /// Prominent screen hero values, e.g. Trip Completion payout `₹855` (`28px` - `32px`).
   static TextStyle displayMedium({
     Color color = AppColors.textPrimary,
     FontWeight fontWeight = FontWeight.w700,
     double? letterSpacing,
   }) =>
-      TextStyle(
-        fontFamily: fontHeadline,
-        fontSize: 28.0,
-        height: 1.2,
-        fontWeight: fontWeight,
-        color: color,
-        letterSpacing: letterSpacing ?? -0.02,
-      );
+      displayLarge(color: color, fontWeight: fontWeight, letterSpacing: letterSpacing);
 
-  // ===========================================================================
-  // 2. HEADLINES & SCREEN TITLES (20px - 24px)
-  // ===========================================================================
-  /// Screen headers (e.g. "Welcome back", "Trip history", "Trip Details", "Verify your mobile number").
+  /// H1 24/32
   static TextStyle titleLarge({
     Color color = AppColors.textPrimary,
     FontWeight fontWeight = FontWeight.w700,
@@ -66,29 +39,29 @@ class AppTextStyles {
   }) =>
       TextStyle(
         fontFamily: fontHeadline,
-        fontSize: 22.0,
-        height: 1.28, // ~28px line-height
+        fontSize: 24,
+        height: 32 / 24,
         fontWeight: fontWeight,
         color: color,
-        letterSpacing: letterSpacing ?? -0.015,
+        letterSpacing: letterSpacing ?? -0.01 * 24,
       );
 
-  /// Bottom sheet titles, dialog headings, modal headers (e.g. "Select district", "Log out?", "Raise a concern").
+  /// H2 20/28
   static TextStyle titleMedium({
     Color color = AppColors.textPrimary,
-    FontWeight fontWeight = FontWeight.w600,
+    FontWeight fontWeight = FontWeight.w700,
     double? letterSpacing,
   }) =>
       TextStyle(
         fontFamily: fontHeadline,
-        fontSize: 18.0,
-        height: 1.33, // ~24px line-height
+        fontSize: 20,
+        height: 28 / 20,
         fontWeight: fontWeight,
         color: color,
-        letterSpacing: letterSpacing ?? -0.01,
+        letterSpacing: letterSpacing,
       );
 
-  /// Card section headers, date cluster headers ("Today · Sat, 3 Oct", "Payout Breakdown", "Incident").
+  /// H3 17/24
   static TextStyle titleSmall({
     Color color = AppColors.textPrimary,
     FontWeight fontWeight = FontWeight.w600,
@@ -96,31 +69,28 @@ class AppTextStyles {
   }) =>
       TextStyle(
         fontFamily: fontHeadline,
-        fontSize: 16.0,
-        height: 1.35,
+        fontSize: 17,
+        height: 24 / 17,
         fontWeight: fontWeight,
         color: color,
-        letterSpacing: letterSpacing ?? -0.005,
+        letterSpacing: letterSpacing,
       );
 
-  // ===========================================================================
-  // 3. BODY STYLES (14px - 15px)
-  // ===========================================================================
-  /// Primary body text, address locations, list items ("Marine Drive, Ernakulam", "Ramesh Kumar").
+  /// Body L 16/24
   static TextStyle bodyLarge({
     Color color = AppColors.textPrimary,
-    FontWeight fontWeight = FontWeight.w500,
+    FontWeight fontWeight = FontWeight.w400,
     double? height,
   }) =>
       TextStyle(
         fontFamily: fontBody,
-        fontSize: 15.0,
-        height: height ?? 1.4, // ~21px line-height
+        fontSize: 16,
+        height: height ?? 24 / 16,
         fontWeight: fontWeight,
         color: color,
       );
 
-  /// Standard descriptive text, subheadings, helper text ("Add clear photos of the front and back").
+  /// Body M 14/20
   static TextStyle bodyMedium({
     Color color = AppColors.textSecondary,
     FontWeight fontWeight = FontWeight.w400,
@@ -128,30 +98,32 @@ class AppTextStyles {
   }) =>
       TextStyle(
         fontFamily: fontBody,
-        fontSize: 14.0,
-        height: height ?? 1.42, // ~20px line-height
+        fontSize: 14,
+        height: height ?? 20 / 14,
         fontWeight: fontWeight,
         color: color,
       );
 
-  /// Compact body text for cards, timelines, and info banners ("Checked with the customer. Closed by admin").
+  /// Field label 13/18
   static TextStyle bodySmall({
     Color color = AppColors.textSecondary,
-    FontWeight fontWeight = FontWeight.w400,
+    FontWeight fontWeight = FontWeight.w500,
     double? height,
   }) =>
       TextStyle(
         fontFamily: fontBody,
-        fontSize: 13.0,
-        height: height ?? 1.38, // ~18px line-height
+        fontSize: 13,
+        height: height ?? 18 / 13,
         fontWeight: fontWeight,
         color: color,
       );
 
-  // ===========================================================================
-  // 4. BUTTONS & INTERACTIVE LABELS (13px - 15px)
-  // ===========================================================================
-  /// Full-width primary CTA button labels ("Start trip", "Verify and close trip", "Log in").
+  static TextStyle fieldLabel({
+    Color color = AppColors.textSecondary,
+    FontWeight fontWeight = FontWeight.w500,
+  }) =>
+      bodySmall(color: color, fontWeight: fontWeight);
+
   static TextStyle buttonLarge({
     Color color = AppColors.onPrimary,
     FontWeight fontWeight = FontWeight.w600,
@@ -159,14 +131,13 @@ class AppTextStyles {
   }) =>
       TextStyle(
         fontFamily: fontBody,
-        fontSize: 15.0,
-        height: 1.2,
+        fontSize: 13,
+        height: 18 / 13,
         fontWeight: fontWeight,
         color: color,
-        letterSpacing: letterSpacing ?? 0.01,
+        letterSpacing: letterSpacing ?? 0.01 * 13,
       );
 
-  /// Secondary actions, card buttons, bottom sheet action links ("View details", "Add expense", "Raise a concern").
   static TextStyle buttonMedium({
     Color color = AppColors.primary,
     FontWeight fontWeight = FontWeight.w600,
@@ -174,44 +145,39 @@ class AppTextStyles {
   }) =>
       TextStyle(
         fontFamily: fontBody,
-        fontSize: 14.0,
-        height: 1.2,
+        fontSize: 13,
+        height: 18 / 13,
         fontWeight: fontWeight,
         color: color,
-        letterSpacing: letterSpacing ?? 0.01,
+        letterSpacing: letterSpacing ?? 0.01 * 13,
       );
 
-  /// Filter chips ("All", "Closed", "Issues"), time pill labels ("This month").
   static TextStyle chipLabel({
     Color color = AppColors.chipText,
     FontWeight fontWeight = FontWeight.w600,
   }) =>
       TextStyle(
         fontFamily: fontBody,
-        fontSize: 13.0,
-        height: 1.2,
+        fontSize: 12,
+        height: 16 / 12,
         fontWeight: fontWeight,
         color: color,
+        letterSpacing: 0.01 * 12,
       );
 
-  // ===========================================================================
-  // 5. STATUS BADGES & OVERLINES (11px - 12px)
-  // ===========================================================================
-  /// All-caps status pills ("ASSIGNED", "ONGOING", "CLOSED", "UNDER REVIEW", "REASSIGNED").
   static TextStyle statusBadge({
     Color color = AppColors.primary,
-    FontWeight fontWeight = FontWeight.w700,
+    FontWeight fontWeight = FontWeight.w600,
   }) =>
       TextStyle(
-        fontFamily: fontHeadline,
-        fontSize: 11.0,
-        height: 1.1,
+        fontFamily: fontBody,
+        fontSize: 12,
+        height: 16 / 12,
         fontWeight: fontWeight,
         color: color,
-        letterSpacing: 0.04,
+        letterSpacing: 0.01 * 12,
       );
 
-  /// Overlines and small meta tags ("STEP 1 OF 4", "TODAY · 10:30 AM", "CURRENT TRIP").
   static TextStyle overline({
     Color color = AppColors.textMuted,
     FontWeight fontWeight = FontWeight.w600,
@@ -219,71 +185,63 @@ class AppTextStyles {
   }) =>
       TextStyle(
         fontFamily: fontBody,
-        fontSize: 11.0,
-        height: 1.2,
+        fontSize: 11,
+        height: 14 / 11,
         fontWeight: fontWeight,
         color: color,
-        letterSpacing: letterSpacing ?? 0.05,
+        letterSpacing: letterSpacing ?? 0.06 * 11,
       );
 
-  // ===========================================================================
-  // 6. CAPTIONS & HELPER LABELS (12px)
-  // ===========================================================================
-  /// Field labels, helper notes, timestamps ("As shown on your registration certificate", "10:34 AM").
   static TextStyle caption({
     Color color = AppColors.textMuted,
-    FontWeight fontWeight = FontWeight.w500,
+    FontWeight fontWeight = FontWeight.w400,
     double? height,
   }) =>
       TextStyle(
         fontFamily: fontBody,
-        fontSize: 12.0,
-        height: height ?? 1.33, // ~16px line-height
+        fontSize: 12,
+        height: height ?? 16 / 12,
         fontWeight: fontWeight,
         color: color,
       );
 
-  /// Compact alert/validation error text ("Incorrect OTP. Check the code and try again", "Passwords do not match").
   static TextStyle errorCaption({
     Color color = AppColors.errorText,
     FontWeight fontWeight = FontWeight.w500,
   }) =>
       TextStyle(
         fontFamily: fontBody,
-        fontSize: 12.0,
-        height: 1.33,
+        fontSize: 14,
+        height: 20 / 14,
         fontWeight: fontWeight,
         color: color,
       );
 
-  // ===========================================================================
-  // 7. MONOSPACE / DATA CODES (Trip IDs, Currency, OTPs)
-  // ===========================================================================
-  /// Large single-digit OTP boxes on trip closure and phone auth (`28px` - `32px`).
+  /// Mono L 20/28 — OTP
   static TextStyle otpDigit({
-    Color color = AppColors.primary,
-    FontWeight fontWeight = FontWeight.w700,
-  }) =>
-      TextStyle(
-        fontFamily: fontHeadline,
-        fontSize: 28.0,
-        height: 1.1,
-        fontWeight: fontWeight,
-        color: color,
-      );
-
-  /// Prominent Trip ID tag, vehicle registration number ("#HD-1024", "KL 07 AB 1234").
-  static TextStyle dataMono({
     Color color = AppColors.textPrimary,
     FontWeight fontWeight = FontWeight.w600,
-    double fontSize = 14.0,
+  }) =>
+      TextStyle(
+        fontFamily: fontMono,
+        fontSize: 20,
+        height: 28 / 20,
+        fontWeight: fontWeight,
+        color: color,
+        letterSpacing: 0.02 * 20,
+      );
+
+  /// Mono M 14/20
+  static TextStyle dataMono({
+    Color color = AppColors.textPrimary,
+    FontWeight fontWeight = FontWeight.w500,
+    double fontSize = 14,
   }) =>
       TextStyle(
         fontFamily: fontMono,
         fontSize: fontSize,
-        height: 1.25,
+        height: 20 / 14,
         fontWeight: fontWeight,
         color: color,
-        letterSpacing: 0.02,
       );
 }

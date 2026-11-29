@@ -11,6 +11,7 @@ import 'package:driver_app/features/onboardings/domain/usecases/save_residential
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/address_details_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_prefixed_field.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -109,8 +110,10 @@ Future<void> _pump(
   await tester.pump();
 }
 
-FilledButton _cta(WidgetTester tester) =>
-    tester.widget<FilledButton>(find.byType(FilledButton).last);
+AppButton _cta(WidgetTester tester) =>
+    tester.widget<AppButton>(find.byType(AppButton));
+
+Finder get _ctaFinder => find.byType(AppButton);
 
 Future<void> _fillAddressBlock(
   WidgetTester tester, {
@@ -163,7 +166,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
   });
 
   testWidgets('Continue stays disabled until permanent address is complete',
@@ -179,7 +182,7 @@ void main() {
       state: 'Kerala',
       pin: '6820',
     );
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
 
     await _fillAddressBlock(
       tester,
@@ -191,7 +194,7 @@ void main() {
       pin: '682030',
     );
     // Current address still empty and checkbox unchecked.
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
   });
 
   testWidgets('same-as-permanent copies values and enables Continue',
@@ -222,9 +225,9 @@ void main() {
     }
     expect(fields[5].controller.text, 'Rose Villa');
     expect(fields[9].controller.text, '682030');
-    expect(_cta(tester).onPressed, isNotNull);
+    expect(_cta(tester).enabled, isTrue);
 
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(_ctaFinder);
     await tester.pump();
     expect(continued, isTrue);
   });
@@ -255,7 +258,7 @@ void main() {
       expect(fields[i].enabled, isTrue);
     }
     // Copied permanent values remain, so both blocks are still complete.
-    expect(_cta(tester).onPressed, isNotNull);
+    expect(_cta(tester).enabled, isTrue);
   });
 
   testWidgets('separate current address enables Continue when both complete',
@@ -282,8 +285,8 @@ void main() {
       pin: '682042',
     );
 
-    expect(_cta(tester).onPressed, isNotNull);
-    await tester.tap(find.byType(FilledButton).last);
+    expect(_cta(tester).enabled, isTrue);
+    await tester.tap(_ctaFinder);
     await tester.pump();
     expect(continued, isTrue);
   });
@@ -345,7 +348,7 @@ void main() {
     await tester.tap(find.text(OnboardingStrings.sameAsPermanentLabel));
     await tester.pump();
 
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(_ctaFinder);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -375,7 +378,7 @@ void main() {
     );
     await tester.tap(find.text(OnboardingStrings.sameAsPermanentLabel));
     await tester.pump();
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(_ctaFinder);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 

@@ -12,6 +12,8 @@ class TripLeg {
     required this.destination,
     this.pickupAddress = '',
     this.dropAddress = '',
+    this.pickupShortName,
+    this.dropShortName,
     this.vehicleNeeded = '',
     this.distanceKm = 0,
     this.etaMinutes = 0,
@@ -31,6 +33,8 @@ class TripLeg {
   final TripLocation destination;
   final String pickupAddress;
   final String dropAddress;
+  final String? pickupShortName;
+  final String? dropShortName;
   final String vehicleNeeded;
   final double distanceKm;
   final int etaMinutes;
@@ -40,6 +44,18 @@ class TripLeg {
   final bool otpRequired;
   final bool hasExpenses;
   final double expensesTotal;
+
+  String get cardPickupLabel {
+    final short = pickupShortName?.trim();
+    if (short != null && short.isNotEmpty) return short;
+    return pickupAddress;
+  }
+
+  String get cardDropLabel {
+    final short = dropShortName?.trim();
+    if (short != null && short.isNotEmpty) return short;
+    return dropAddress;
+  }
 
   bool get isAssigned => status == TripStatus.assigned;
   bool get isOngoing => status == TripStatus.ongoing;
@@ -61,6 +77,8 @@ class TripLeg {
       destination: destination,
       pickupAddress: pickupAddress,
       dropAddress: dropAddress,
+      pickupShortName: pickupShortName,
+      dropShortName: dropShortName,
       vehicleNeeded: vehicleNeeded,
       distanceKm: distanceKm,
       etaMinutes: etaMinutes,

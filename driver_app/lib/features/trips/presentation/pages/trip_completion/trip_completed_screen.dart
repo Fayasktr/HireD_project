@@ -2,6 +2,7 @@ import 'package:confetti/confetti.dart';
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
@@ -13,8 +14,8 @@ import 'package:driver_app/features/trips/presentation/widgets/common/trip_route
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_completion/payout_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_completion/trip_time_labels.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 class TripCompletedScreen extends StatefulWidget {
   const TripCompletedScreen({
@@ -30,12 +31,8 @@ class TripCompletedScreen extends StatefulWidget {
   });
 
   final Trip trip;
-
-  /// Wallet credit from the close/OTP API response (rule 14).
   final double walletCreditAmount;
   final double? newWalletBalance;
-
-  /// True when discrepancy / leg hold blocks wallet credit.
   final bool payoutHeld;
   final String? durationLabel;
   final double expensesTotal;
@@ -68,7 +65,6 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
     super.dispose();
   }
 
-  /// Result bubbled to the opener so it can leave the close-trip flow.
   static const Object leaveToTrips = Object();
 
   void _backToTrips() {
@@ -97,242 +93,137 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
   @override
   Widget build(BuildContext context) {
     final trip = widget.trip;
+    final held = widget.payoutHeld;
 
-    // The gradient hero sits behind the status bar, so use light icons.
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        backgroundColor: AppColors.bg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
       body: Stack(
         children: [
-          Column(
+          ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.screenPaddingH,
+              AppDimensions.space8,
+              AppDimensions.screenPaddingH,
+              AppDimensions.space24,
+            ),
             children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      _CompletionHero(
-                        amount: widget.walletCreditAmount,
-                        newBalance: widget.newWalletBalance,
-                        payoutHeld: widget.payoutHeld,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppDimensions.screenPaddingH,
-                          AppDimensions.space20,
-                          AppDimensions.screenPaddingH,
-                          AppDimensions.space24,
-                        ),
-                        child: TripFadeSlide(
-                          index: 3,
-                          child: _TripSummaryCard(
-                            trip: trip,
-                            expensesTotal: widget.expensesTotal,
-                            durationLabel: widget.durationLabel,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+              _CompletionStatusHeader(payoutHeld: held),
+              const SizedBox(height: AppDimensions.space20),
+              AppSurfaceCard(
+                child: PayoutHero(
+                  amount: widget.walletCreditAmount,
+                  newBalance: widget.newWalletBalance,
+                  payoutHeld: held,
                 ),
               ),
-              TripActionBar(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TripPressScale(
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          TripMotion.confirm();
-                          _openReport();
-                        },
-                        icon: const Icon(Icons.receipt_long_rounded, size: 20),
-                        label: const Text(TripsStrings.viewTripReport),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppDimensions.space8),
-                    TextButton(
-                      onPressed: _backToTrips,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size.fromHeight(44),
-                        foregroundColor: AppColors.textPrimary,
-                      ),
-                      child: Text(
-                        TripsStrings.backToTrips,
-                        style: AppTextStyles.buttonMedium(
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: AppDimensions.space20),
+              TripFadeSlide(
+                index: 3,
+                child: _TripSummaryCard(
+                  trip: trip,
+                  expensesTotal: widget.expensesTotal,
+                  durationLabel: widget.durationLabel,
                 ),
               ),
             ],
           ),
-          Align(
-            alignment: Alignment.topCenter,
-            child: ConfettiWidget(
-              confettiController: _confetti,
-              blastDirectionality: BlastDirectionality.explosive,
-              numberOfParticles: 50,
-              shouldLoop: false,
-              colors: const [
-                AppColors.primary,
-                AppColors.success,
-                AppColors.brandAccent,
-                AppColors.info,
-              ],
+          if (!held)
+            Align(
+              alignment: Alignment.topCenter,
+              child: ConfettiWidget(
+                confettiController: _confetti,
+                blastDirectionality: BlastDirectionality.explosive,
+                numberOfParticles: 28,
+                shouldLoop: false,
+                colors: const [
+                  AppColors.primary,
+                  AppColors.success,
+                  AppColors.brandAccent,
+                ],
+              ),
             ),
-          ),
         ],
       ),
+      bottomNavigationBar: TripActionBar(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppButton(
+              label: TripsStrings.viewTripReport,
+              onPressed: () {
+                TripMotion.confirm();
+                _openReport();
+              },
+            ),
+            const SizedBox(height: AppDimensions.space8),
+            AppButton(
+              label: TripsStrings.backToTrips,
+              onPressed: _backToTrips,
+              variant: AppButtonVariant.text,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Brand-gradient header: animated check, title and the payout reveal.
-class _CompletionHero extends StatelessWidget {
-  const _CompletionHero({
-    required this.amount,
-    this.newBalance,
-    this.payoutHeld = false,
-  });
+class _CompletionStatusHeader extends StatelessWidget {
+  const _CompletionStatusHeader({required this.payoutHeld});
 
-  final double amount;
-  final double? newBalance;
   final bool payoutHeld;
 
   @override
   Widget build(BuildContext context) {
-    final topPadding = MediaQuery.paddingOf(context).top;
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        AppDimensions.screenPaddingH,
-        topPadding + AppDimensions.space32,
-        AppDimensions.screenPaddingH,
-        AppDimensions.space32,
-      ),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.brandAubergine, AppColors.primary],
-        ),
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(AppDimensions.sheetTopRadius + 8),
-        ),
-      ),
-      child: Column(
-        children: [
-          const _SuccessBadge(),
-          const SizedBox(height: AppDimensions.space16),
-          TripFadeSlide(
-            index: 1,
-            child: Column(
-              children: [
-                Text(
-                  TripsStrings.tripCompletedTitle,
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.titleLarge(
-                    color: AppColors.onPrimary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.space4),
-                Text(
-                  TripsStrings.otpVerified,
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.bodySmall(
-                    color: AppColors.primaryFixed,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+    return Column(
+      children: [
+        Container(
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(
+            color: payoutHeld ? AppColors.warningLight : AppColors.successLight,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: payoutHeld ? AppColors.warningBorder : AppColors.successBorder,
             ),
           ),
-          const SizedBox(height: AppDimensions.space24),
-          TripFadeSlide(
-            index: 2,
-            child: PayoutHero(
-              amount: amount,
-              newBalance: newBalance,
-              payoutHeld: payoutHeld,
-            ),
+          child: Icon(
+            payoutHeld ? Icons.hourglass_top_rounded : Icons.check_rounded,
+            size: 40,
+            color: payoutHeld ? AppColors.warningText : AppColors.successText,
+          ),
+        ),
+        const SizedBox(height: AppDimensions.space16),
+        Text(
+          TripsStrings.tripCompletedTitle,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.titleLarge(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: AppDimensions.space4),
+        Text(
+          payoutHeld ? TripsStrings.payoutHeldTitle : TripsStrings.otpVerified,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
+        ),
+        if (payoutHeld) ...[
+          const SizedBox(height: AppDimensions.space12),
+          const TripPill(
+            label: TripsStrings.payoutHeldBadge,
+            tone: TripPillTone.warning,
+            icon: Icons.info_outline,
           ),
         ],
-      ),
+      ],
     );
   }
 }
 
-/// White check badge that pops in with an expanding ring.
-class _SuccessBadge extends StatelessWidget {
-  const _SuccessBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
-
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: reduce ? 1 : 0, end: 1),
-      duration: reduce ? Duration.zero : const Duration(milliseconds: 800),
-      builder: (context, t, _) {
-        final pop = Curves.elasticOut.transform(t);
-        final ring = Curves.easeOut.transform(t);
-        return SizedBox(
-          width: 96,
-          height: 96,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Opacity(
-                opacity: (1 - ring).clamp(0.0, 1.0) * 0.5,
-                child: Transform.scale(
-                  scale: 0.8 + ring * 0.6,
-                  child: Container(
-                    width: 96,
-                    height: 96,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.onPrimary,
-                        width: 3,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Transform.scale(
-                scale: pop,
-                child: Container(
-                  width: 72,
-                  height: 72,
-                  decoration: const BoxDecoration(
-                    color: AppColors.onPrimary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.check_rounded,
-                    size: 44,
-                    color: AppColors.success,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Secondary trip context — route plus quick facts, below the payout.
 class _TripSummaryCard extends StatelessWidget {
   const _TripSummaryCard({
     required this.trip,

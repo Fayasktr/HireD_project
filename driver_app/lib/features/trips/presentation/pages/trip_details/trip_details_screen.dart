@@ -62,6 +62,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   Timer? _startUnlockTimer;
   bool _refreshInFlight = false;
+  int _mapRefreshToken = 0;
 
   @override
   void initState() {
@@ -164,6 +165,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
             Navigator.of(context).pop();
             return;
           }
+          _mapRefreshToken++;
           _emit(updated);
         },
       );
@@ -379,6 +381,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                 slivers: [
                   TripDetailsMapHeader(
                     trip: _trip,
+                    mapRefreshToken: _mapRefreshToken,
                     onBack: () => Navigator.pop(context, _trip),
                     onHelp: () {
                       Navigator.push<void>(

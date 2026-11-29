@@ -54,7 +54,6 @@ import {
   createDefaultTripCategoryConfig,
   normalizeB2BTripCategory,
   parseTripCategoryFromApiData,
-  sanitizeChecklistItems,
   validateRequiredContactName,
   validateRequiredContactPhone,
   validateAdditionalPhones,
@@ -512,7 +511,6 @@ export const BookDriverPage: React.FC = () => {
           workType: categoryConfig.workType.trim(),
           otpRequired: categoryConfig.otpRequired,
           yardRuleRequired: categoryConfig.yardRuleRequired,
-          customChecklistConfig: sanitizeChecklistItems(categoryConfig.customChecklistItems),
         }
       : {}),
     ...(contactName.trim() ? { contactName: contactName.trim() } : {}),

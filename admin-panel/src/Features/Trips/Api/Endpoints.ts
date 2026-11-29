@@ -28,3 +28,9 @@ export const ODOMETER_ENDPOINTS = {
   RESOLVE: (tripId: string) => `/api/v1/staff/odometer/${encodeURIComponent(tripId)}/resolve`,
 } as const
 
+export const WORK_TYPE_ENDPOINTS = {
+  TEMPLATES: '/api/v1/staff/work-type-templates',
+  TEMPLATE: (id: string) => `/api/v1/staff/work-type-templates/${encodeURIComponent(id)}`,
+  TEMPLATE_STATUS: (id: string) => `/api/v1/staff/work-type-templates/${encodeURIComponent(id)}/status`,
+} as const
+

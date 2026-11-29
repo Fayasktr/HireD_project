@@ -213,7 +213,7 @@ export async function loginCompanyApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or devtunnel connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );
@@ -282,7 +282,7 @@ export async function setupPasswordApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or devtunnel connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );
@@ -491,7 +491,7 @@ export async function getCompanyProfileApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );
@@ -562,7 +562,7 @@ export async function requestForgotPasswordApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or server connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );
@@ -628,7 +628,7 @@ export async function verifyResetTokenApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or server connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );
@@ -697,7 +697,7 @@ export async function resetPasswordApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or server connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );
@@ -787,7 +787,7 @@ export async function changePasswordCompanyApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or server connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );

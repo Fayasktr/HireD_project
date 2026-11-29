@@ -20,10 +20,6 @@ import {
   updateTripRequestInCache,
 } from '../../hooks/useTripRequests';
 import { toast } from '../../store/useToastStore';
-import {
-  sanitizeChecklistItems,
-  serializeTripCategoryNote,
-} from '@/constants/tripCategories';
 import { LocationPickerModal } from '../booking/LocationPickerModal';
 import { LocationField } from './LocationField';
 import { DateTimeField } from './DateTimeField';
@@ -128,11 +124,6 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
     setIsSubmitting(true);
     try {
       const cat = form.categoryConfig;
-      const customChecklistConfig = cat ? sanitizeChecklistItems(cat.customChecklistItems) : undefined;
-      const encodedNotes = cat
-        ? serializeTripCategoryNote(cat, form.note.trim())
-        : form.note.trim() || undefined;
-
       const response = await updateTripRequestApi(rawRequest.id, {
         ...(cat
           ? {
@@ -142,7 +133,6 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
               workType: cat.workType || undefined,
               otpRequired: cat.otpRequired,
               yardRuleRequired: cat.yardRuleRequired,
-              customChecklistConfig,
             }
           : {}),
         pickupAddress: form.pickupAddress.trim(),
@@ -174,7 +164,7 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
         dropLatitude: form.dropLatitude,
         dropLongitude: form.dropLongitude,
         scheduledAt: scheduledAtIso,
-        notes: encodedNotes,
+        notes: form.note.trim() || undefined,
         ...(selectedVehicle
           ? {
               vehicleId: selectedVehicle.id,

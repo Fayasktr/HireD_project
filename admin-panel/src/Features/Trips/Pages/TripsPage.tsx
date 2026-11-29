@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Package, ShieldAlert, History, Filter, RotateCcw } from 'lucide-react'
+import { Plus, Search, Package, ShieldAlert, History, Filter, RotateCcw, ListChecks } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { Select } from '@/Components/Ui/Select'
@@ -10,6 +10,7 @@ import { DiscrepancyHoldsTable } from '../Components/DiscrepancyHoldsTable'
 import { CreateTripModal } from '../Components/CreateTripModal'
 import { CreateB2CTripModal } from '../Components/CreateB2CTripModal'
 import { B2CPackagesModal } from '../Components/B2CPackagesModal'
+import { WorkTypeTemplatesModal } from '../Components/WorkTypeTemplatesModal'
 import { CreateBackdatedTripModal } from '../Components/CreateBackdatedTripModal'
 import { PendingBackdatedReviewsModal } from '../Components/PendingBackdatedReviewsModal'
 import { TripDetailDrawer } from '../Components/TripDetailDrawer'
@@ -42,6 +43,7 @@ export const TripsPage: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isB2CTripModalOpen, setIsB2CTripModalOpen] = useState(false)
   const [isB2CPackagesOpen, setIsB2CPackagesOpen] = useState(false)
+  const [isWorkTypeTemplatesOpen, setIsWorkTypeTemplatesOpen] = useState(false)
   const [isCreateBackdatedOpen, setIsCreateBackdatedOpen] = useState(false)
   const [isPendingReviewsOpen, setIsPendingReviewsOpen] = useState(false)
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null)
@@ -179,6 +181,18 @@ export const TripsPage: React.FC = () => {
           <Package className="w-3.5 h-3.5" />
           <span>B2C Packages</span>
         </Button>
+
+        {canReviewBackdated && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsWorkTypeTemplatesOpen(true)}
+            className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
+          >
+            <ListChecks className="w-3.5 h-3.5" />
+            <span>Work Type Checklists</span>
+          </Button>
+        )}
 
         <Button
           type="button"
@@ -486,6 +500,12 @@ export const TripsPage: React.FC = () => {
             refetchDiscrepancies()
             refetch()
           }}
+        />
+      )}
+      {isWorkTypeTemplatesOpen && (
+        <WorkTypeTemplatesModal
+          isOpen={isWorkTypeTemplatesOpen}
+          onClose={() => setIsWorkTypeTemplatesOpen(false)}
         />
       )}
     </div>

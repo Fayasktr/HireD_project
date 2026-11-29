@@ -13,6 +13,18 @@ export interface SecondaryVehicleSummary {
   registrationNumber: string;
 }
 
+export interface TripExpenseSummary {
+  id: string;
+  type: string;
+  amount: number;
+  description: string | null;
+  status: string;
+  approvedAmount: number | null;
+  rejectionReason: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
 // trip type enum
 export enum TripType {
   POINT_TO_POINT = 'POINT_TO_POINT',
@@ -57,6 +69,8 @@ export interface CompanyTripRequestProps {
   source: OrderSource;
   companyId: string | null;
   companyName: string | null;
+  pickupRegionId?: string | null;
+  pickupRegion?: { id: string; name: string; code: string } | null;
   pickupAddress: string | null;
   pickupLatitude: number | null;
   pickupLongitude: number | null;
@@ -74,6 +88,8 @@ export interface CompanyTripRequestProps {
   isElectric: boolean;
   contactName: string | null;
   contactPhone: string | null;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
   notes: string | null;
   distanceKm: number | null;
   etaMinutes: number | null;
@@ -94,6 +110,7 @@ export interface CompanyTripRequestProps {
   customChecklistConfig?: CustomChecklistItem[] | null;
   tripAmount?: number | null;
   estimatedAmount?: number | null;
+  expenses?: TripExpenseSummary[];
   createdAt: Date;
   updatedAt: Date;
 
@@ -126,6 +143,7 @@ export class CompanyTripRequestEntity {
   public get customChecklistConfig(): CustomChecklistItem[] | null { return this.props.customChecklistConfig ?? null; }
   public get tripAmount(): number | null { return this.props.tripAmount ?? null; }
   public get estimatedAmount(): number | null { return this.props.estimatedAmount ?? null; }
+  public get expenses(): TripExpenseSummary[] { return this.props.expenses ?? []; }
 
   // return copy with updated estimated amount
   public withEstimatedAmount(estimatedAmount: number | null): CompanyTripRequestEntity {
@@ -138,6 +156,8 @@ export class CompanyTripRequestEntity {
   public get source(): OrderSource { return this.props.source; }
   public get companyId(): string | null { return this.props.companyId; }
   public get companyName(): string | null { return this.props.companyName; }
+  public get pickupRegionId(): string | null { return this.props.pickupRegionId ?? null; }
+  public get pickupRegion(): { id: string; name: string; code: string } | null { return this.props.pickupRegion ?? null; }
   public get pickupAddress(): string | null { return this.props.pickupAddress; }
   public get pickupLatitude(): number | null { return this.props.pickupLatitude; }
   public get pickupLongitude(): number | null { return this.props.pickupLongitude; }
@@ -155,6 +175,8 @@ export class CompanyTripRequestEntity {
   public get isElectric(): boolean { return this.props.isElectric; }
   public get contactName(): string | null { return this.props.contactName; }
   public get contactPhone(): string | null { return this.props.contactPhone; }
+  public get additionalPhones(): string[] { return this.props.additionalPhones ?? []; }
+  public get contactEmail(): string | null { return this.props.contactEmail ?? null; }
   public get notes(): string | null { return this.props.notes; }
   public get distanceKm(): number | null { return this.props.distanceKm; }
   public get etaMinutes(): number | null { return this.props.etaMinutes; }
@@ -183,10 +205,13 @@ export class CompanyTripRequestEntity {
       customChecklistConfig: this.customChecklistConfig,
       tripAmount: this.props.tripAmount ?? null,
       estimatedAmount: this.props.estimatedAmount ?? null,
+      expenses: this.expenses,
       status: this.props.status,
       source: this.props.source,
       companyId: this.props.companyId,
       companyName: this.props.companyName,
+      pickupRegionId: this.props.pickupRegionId ?? null,
+      pickupRegion: this.props.pickupRegion ?? null,
       pickupAddress: this.props.pickupAddress,
       pickupLatitude: this.props.pickupLatitude,
       pickupLongitude: this.props.pickupLongitude,
@@ -201,6 +226,8 @@ export class CompanyTripRequestEntity {
       fuelType: this.props.fuelType,
       contactName: this.props.contactName,
       contactPhone: this.props.contactPhone,
+      additionalPhones: this.additionalPhones,
+      contactEmail: this.contactEmail,
       notes: this.props.notes,
       distanceKm: this.props.distanceKm,
       etaMinutes: this.props.etaMinutes,
@@ -224,9 +251,11 @@ export interface CreateCompanyTripRequestDto {
   /** Estimated travel distance in kilometres. */
   distance?: number;
   pickupAddress: string;
+  pickupShortName?: string | null;
   pickupLatitude: number;
   pickupLongitude: number;
   dropAddress: string;
+  dropShortName?: string | null;
   dropLatitude: number;
   dropLongitude: number;
   date: string;
@@ -239,6 +268,8 @@ export interface CreateCompanyTripRequestDto {
   isElectric: boolean;
   contactName?: string;
   contactPhone?: string;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
   category?: B2BTripCategory;
   secondaryVehicleId?: string | null;
   workType?: string | null;
@@ -246,14 +277,17 @@ export interface CreateCompanyTripRequestDto {
   yardRuleRequired?: boolean;
   customChecklistConfig?: CustomChecklistItem[] | null;
   estimatedAmount?: number;
+  pickupRegionId?: string | null;
 }
 
 // dto for saving trip request draft
 export interface SaveCompanyTripRequestDraftDto {
   pickupAddress?: string;
+  pickupShortName?: string | null;
   pickupLatitude?: number;
   pickupLongitude?: number;
   dropAddress?: string;
+  dropShortName?: string | null;
   dropLatitude?: number;
   dropLongitude?: number;
   date?: string;
@@ -266,6 +300,8 @@ export interface SaveCompanyTripRequestDraftDto {
   isElectric?: boolean;
   contactName?: string;
   contactPhone?: string;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
   category?: B2BTripCategory | null;
   secondaryVehicleId?: string | null;
   workType?: string | null;
@@ -273,6 +309,7 @@ export interface SaveCompanyTripRequestDraftDto {
   yardRuleRequired?: boolean | null;
   customChecklistConfig?: CustomChecklistItem[] | null;
   estimatedAmount?: number | null;
+  pickupRegionId?: string | null;
 }
 
 // repo input to create order
@@ -281,6 +318,7 @@ export interface CreateOrderRepoInput {
   companyId: string;
   status: OrderStatus;
   source: OrderSource;
+  pickupRegionId?: string | null;
   category?: B2BTripCategory | string;
   secondaryVehicleId?: string | null;
   workType?: string | null;
@@ -288,9 +326,11 @@ export interface CreateOrderRepoInput {
   yardRuleRequired?: boolean;
   customChecklistConfig?: CustomChecklistItem[] | null;
   pickupAddress?: string | null;
+  pickupShortName?: string | null;
   pickupLatitude?: number | null;
   pickupLongitude?: number | null;
   dropAddress?: string | null;
+  dropShortName?: string | null;
   dropLatitude?: number | null;
   dropLongitude?: number | null;
   scheduledAt?: Date | null;
@@ -300,6 +340,8 @@ export interface CreateOrderRepoInput {
   isElectric?: boolean;
   contactName?: string | null;
   contactPhone?: string | null;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
   notes?: string | null;
   distanceKm?: number | null;
   etaMinutes?: number | null;
@@ -322,9 +364,11 @@ export interface ListCompanyTripRequestsQuery {
 // dto for updating submitted trip request
 export interface UpdateCompanyTripRequestDto {
   pickupAddress?: string;
+  pickupShortName?: string | null;
   pickupLatitude?: number;
   pickupLongitude?: number;
   dropAddress?: string;
+  dropShortName?: string | null;
   dropLatitude?: number;
   dropLongitude?: number;
   date?: string;
@@ -337,6 +381,8 @@ export interface UpdateCompanyTripRequestDto {
   isElectric?: boolean;
   contactName?: string;
   contactPhone?: string;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
   category?: B2BTripCategory | null;
   secondaryVehicleId?: string | null;
   workType?: string | null;
@@ -344,6 +390,7 @@ export interface UpdateCompanyTripRequestDto {
   yardRuleRequired?: boolean | null;
   customChecklistConfig?: CustomChecklistItem[] | null;
   estimatedAmount?: number | null;
+  pickupRegionId?: string | null;
 }
 
 export interface OrderTrackingStep {

@@ -7,6 +7,7 @@ export const TRIP_ENDPOINTS = {
   REASSIGN: (id: string) => `/api/v1/staff/trips/${encodeURIComponent(id)}/reassign`,
   CANCEL: (id: string) => `/api/v1/staff/trips/${encodeURIComponent(id)}/cancel`,
   EDIT_PRESTART: (id: string) => `/api/v1/staff/trips/${encodeURIComponent(id)}`,
+  EDIT_AMOUNT: (id: string) => `/api/v1/staff/trips/${encodeURIComponent(id)}/amount`,
   OFFLINE_TRIP: '/api/v1/staff/trips/offline',
   PENDING_REVIEWS: '/api/v1/staff/trips/pending-reviews',
   APPROVE_OFFLINE: (id: string) => `/api/v1/staff/trips/${encodeURIComponent(id)}/offline-approval`,

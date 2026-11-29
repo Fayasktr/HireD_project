@@ -19,6 +19,7 @@ const assignedTrip: TripRecord = {
   id: '1d52b7b5-4595-47b2-a31d-4b53f2503e89',
   code: 'HD-1024',
   orderId: null,
+  pickupRegionId: null,
   driverId: '3a15a7da-3dc1-4772-b218-150e6376fc88',
   status: 'ASSIGNED',
   entityType: 'B2B',
@@ -33,6 +34,8 @@ const assignedTrip: TripRecord = {
   destinationLongitude: '76.362600',
   pickupAddress: 'Marine Drive, Ernakulam',
   dropAddress: 'Infopark, Kakkanad',
+  pickupShortName: null,
+  dropShortName: null,
   routeShortLabel: 'Marine Drive → Infopark',
   company: 'Sharma Travels',
   vehicleNeeded: 'Sedan (AC)',
@@ -65,6 +68,9 @@ const ACTIVE_TRIP_INCLUDE = {
   execution: true,
   closure: true,
   commercial: true,
+  order: {
+    select: { pickupRegionId: true },
+  },
   concerns: {
     orderBy: { createdAt: 'desc' },
     take: 1,
@@ -76,6 +82,7 @@ function toPrismaTrip(trip: TripRecord, concerns: any[] = []) {
     id: trip.id,
     code: trip.code,
     orderId: trip.orderId ?? null,
+    pickupRegionId: trip.pickupRegionId ?? null,
     driverId: trip.driverId,
     status: trip.status,
     entityType: trip.entityType,
@@ -93,6 +100,8 @@ function toPrismaTrip(trip: TripRecord, concerns: any[] = []) {
       destinationLongitude: trip.destinationLongitude,
       pickupAddress: trip.pickupAddress,
       dropAddress: trip.dropAddress,
+      pickupShortName: trip.pickupShortName ?? null,
+      dropShortName: trip.dropShortName ?? null,
       routeShortLabel: trip.routeShortLabel,
       vehicleNeeded: trip.vehicleNeeded,
       distanceKm: trip.distanceKm,
@@ -129,6 +138,7 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
   return {
     findActiveByDriverId: vi.fn().mockResolvedValue([]),
     findByIdForDriver: vi.fn().mockResolvedValue(null),
+    findRegionContextForDriver: vi.fn().mockResolvedValue(null),
     findById: vi.fn().mockResolvedValue(null),
     markConcernPending: vi.fn().mockResolvedValue(true),
     setCloseSelfiePath: vi.fn().mockResolvedValue(true),
@@ -391,6 +401,8 @@ describe('Get my trips', () => {
         destination: { latitude: 10.0067, longitude: 76.3626 },
         pickupAddress: 'Marine Drive, Ernakulam',
         dropAddress: 'Infopark, Kakkanad',
+        pickupShortName: 'Marine Drive',
+        dropShortName: 'Infopark',
         routeShortLabel: 'Marine Drive → Infopark',
         company: 'Sharma Travels',
         vehicleNeeded: 'Sedan (AC)',
@@ -410,6 +422,8 @@ describe('Get my trips', () => {
         payoutHoldStatus: 'NONE',
         walletCreditAmount: null,
         hasCloseSelfie: false,
+        pickupRegionId: null,
+        supportContact: null,
       },
     ]);
   });
@@ -1140,6 +1154,202 @@ describe('Close trip', () => {
     expect(orderUpdate).toHaveBeenCalledWith({
       where: { id: 'order-123-uuid' },
       data: { status: 'COMPLETED' },
+    });
+  });
+
+  it('uses standardRate from driver payout chart when trip started in the morning even if closed after 8 PM IST, and returns walletCreditAmount', async () => {
+    // 10:00 IST = 04:30 UTC (morning), 21:00 IST = 15:30 UTC (after 8 PM)
+    const startedMorning = new Date('2026-10-13T04:30:00.000Z');
+    const closedNight = new Date('2026-10-13T15:30:00.000Z');
+    const chart = {
+      id: 'chart-1',
+      name: 'Standard Driver Chart',
+      effectiveFrom: new Date('2026-10-01T00:00:00.000Z'),
+      bands: [
+        { minDistanceKm: '0', maxDistanceKm: '50', standardRate: '600.00', afterEightRate: '800.00' },
+      ],
+    };
+    const findFirst = vi.fn().mockResolvedValue({
+      id: assignedTrip.id,
+      expenses: [{ id: 'expense' }],
+      orderId: null,
+      commercial: null,
+      driver: { driverType: 'COMMISSION', payoutRateConfig: {}, salaryPayoutPercent: null },
+      execution: { startedAt: startedMorning },
+      order: null,
+    });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const createMany = vi.fn().mockResolvedValue({ count: 1 });
+    const findUnique = vi.fn().mockImplementation(async () => ({ requestHash: createMany.mock.calls[0][0].data[0].requestHash }));
+    const tripPayoutSnapshotUpsert = vi.fn().mockResolvedValue({});
+    const update = vi.fn().mockImplementation(async ({ data }) =>
+      toPrismaTrip({
+        ...ongoingTrip,
+        status: 'CLOSED',
+        startedAt: startedMorning,
+        completedAt: closedNight,
+        walletCreditAmount: data.commercial.upsert.create.walletCreditAmount.toString(),
+      }),
+    );
+    const transaction = vi.fn(async (operation) =>
+      operation({
+        trip: { findFirst, update, updateMany },
+        financialTransaction: { createMany, findUnique },
+        driverPayoutChart: { findFirst: vi.fn().mockResolvedValue(chart) },
+        tripPayoutSnapshot: { upsert: tripPayoutSnapshotUpsert },
+      }),
+    );
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+    const service = new DriverTripsService(repository, makeStorage(), () => closedNight);
+    vi.spyOn(repository, 'findByIdForDriver').mockResolvedValue(ongoingTrip);
+
+    const closed = await service.closeTrip(assignedTrip.driverId, assignedTrip.id, {
+      otp: otpDto.otp,
+      endOdometerReading: 42142,
+      endOdometerPhotoPath,
+      vehiclePhotos: closeVehiclePhotos,
+      gpsDistanceKm: 42,
+      confirmZeroExpenses: true,
+    });
+
+    expect(tripPayoutSnapshotUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({
+        isAfterEightPm: false,
+        baseRate: expect.anything(),
+        calculatedAmount: expect.anything(),
+        isHeldForReview: false,
+      }),
+    }));
+    expect(createMany.mock.calls[0][0].data[0]).toMatchObject({
+      partyId: assignedTrip.driverId,
+      amount: '600.00',
+      category: 'TRIP_EARNING',
+    });
+    expect(closed.walletCreditAmount).toBe(600);
+    expect(closed.payoutHoldStatus).toBe('NONE');
+  });
+
+  it('uses afterEightRate from driver payout chart when trip started after 8 PM IST even if closed in the morning', async () => {
+    // 20:30 IST = 15:00 UTC (after 8 PM), 07:00 IST next day = 01:30 UTC (morning)
+    const startedNight = new Date('2026-10-13T15:00:00.000Z');
+    const closedMorning = new Date('2026-10-14T01:30:00.000Z');
+    const chart = {
+      id: 'chart-1',
+      name: 'Standard Driver Chart',
+      effectiveFrom: new Date('2026-10-01T00:00:00.000Z'),
+      bands: [
+        { minDistanceKm: '0', maxDistanceKm: '50', standardRate: '600.00', afterEightRate: '800.00' },
+      ],
+    };
+    const findFirst = vi.fn().mockResolvedValue({
+      id: assignedTrip.id,
+      expenses: [{ id: 'expense' }],
+      orderId: null,
+      commercial: null,
+      driver: { driverType: 'COMMISSION', payoutRateConfig: {}, salaryPayoutPercent: null },
+      execution: { startedAt: startedNight },
+      order: null,
+    });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const createMany = vi.fn().mockResolvedValue({ count: 1 });
+    const findUnique = vi.fn().mockImplementation(async () => ({ requestHash: createMany.mock.calls[0][0].data[0].requestHash }));
+    const tripPayoutSnapshotUpsert = vi.fn().mockResolvedValue({});
+    const update = vi.fn().mockImplementation(async ({ data }) =>
+      toPrismaTrip({
+        ...ongoingTrip,
+        status: 'CLOSED',
+        startedAt: startedNight,
+        completedAt: closedMorning,
+        walletCreditAmount: data.commercial.upsert.create.walletCreditAmount.toString(),
+      }),
+    );
+    const transaction = vi.fn(async (operation) =>
+      operation({
+        trip: { findFirst, update, updateMany },
+        financialTransaction: { createMany, findUnique },
+        driverPayoutChart: { findFirst: vi.fn().mockResolvedValue(chart) },
+        tripPayoutSnapshot: { upsert: tripPayoutSnapshotUpsert },
+      }),
+    );
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+    const service = new DriverTripsService(repository, makeStorage(), () => closedMorning);
+    vi.spyOn(repository, 'findByIdForDriver').mockResolvedValue(ongoingTrip);
+
+    const closed = await service.closeTrip(assignedTrip.driverId, assignedTrip.id, {
+      otp: otpDto.otp,
+      endOdometerReading: 42142,
+      endOdometerPhotoPath,
+      vehiclePhotos: closeVehiclePhotos,
+      gpsDistanceKm: 42,
+      confirmZeroExpenses: true,
+    });
+
+    expect(tripPayoutSnapshotUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({
+        isAfterEightPm: true,
+        isHeldForReview: false,
+      }),
+    }));
+    expect(createMany.mock.calls[0][0].data[0]).toMatchObject({
+      partyId: assignedTrip.driverId,
+      amount: '800.00',
+      category: 'TRIP_EARNING',
+    });
+    expect(closed.walletCreditAmount).toBe(800);
+    expect(closed.payoutHoldStatus).toBe('NONE');
+  });
+
+  it('holds wallet credit when discrepancy has issues (PENDING_REVIEW) without posting earning', async () => {
+    const startedMorning = new Date('2026-10-13T04:30:00.000Z');
+    const chart = {
+      id: 'chart-1',
+      name: 'Standard Driver Chart',
+      effectiveFrom: new Date('2026-10-01T00:00:00.000Z'),
+      bands: [
+        { minDistanceKm: '0', maxDistanceKm: '50', standardRate: '600.00', afterEightRate: '800.00' },
+      ],
+    };
+    const findFirst = vi.fn().mockResolvedValue({
+      id: assignedTrip.id,
+      expenses: [{ id: 'expense' }],
+      orderId: null,
+      commercial: null,
+      driver: { driverType: 'COMMISSION', payoutRateConfig: {}, salaryPayoutPercent: null },
+      execution: { startedAt: startedMorning },
+      order: null,
+    });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const createMany = vi.fn();
+    const tripPayoutSnapshotUpsert = vi.fn().mockResolvedValue({});
+    const update = vi.fn().mockResolvedValue(
+      toPrismaTrip({ ...ongoingTrip, status: 'CLOSED', payoutHoldStatus: 'PENDING_REVIEW', completedAt: serverTime }),
+    );
+    const transaction = vi.fn(async (operation) =>
+      operation({
+        trip: { findFirst, update, updateMany },
+        financialTransaction: { createMany },
+        driverPayoutChart: { findFirst: vi.fn().mockResolvedValue(chart) },
+        tripPayoutSnapshot: { upsert: tripPayoutSnapshotUpsert },
+      }),
+    );
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+
+    await repository.closeOngoingTrip({
+      ...baseCloseRepoInput,
+      payoutHoldStatus: 'PENDING_REVIEW',
+      payoutStatus: 'DECIDED_BY_ADMIN',
+    });
+
+    expect(createMany).not.toHaveBeenCalled();
+    expect(tripPayoutSnapshotUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({
+        isHeldForReview: true,
+      }),
+    }));
+    expect(update.mock.calls[0][0].data.commercial.upsert.create).toMatchObject({
+      payoutHoldStatus: 'PENDING_REVIEW',
+      payoutStatus: 'DECIDED_BY_ADMIN',
+      payoutCreditedAt: null,
     });
   });
 

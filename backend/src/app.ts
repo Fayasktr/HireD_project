@@ -142,10 +142,10 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/staff/drivers', adminDriversModule.router);
   app.use('/api/v1/staff/driver-onboarding', adminDriversModule.onboardingRouter);
 
-  app.use(
-    '/api/v1/company/auth',
-    customModules.customCompanyAuthModule?.router ?? createCompanyAuthModule().router
-  );
+  const companyAuthModule =
+    customModules.customCompanyAuthModule ?? createCompanyAuthModule();
+  app.use('/api/v1/company/auth', companyAuthModule.router);
+  app.use('/api/v1/company/profile', companyAuthModule.profileRouter);
 
   const companyTripRequestsRouter =
     customModules.customCompanyTripRequestsModule?.router ?? createCompanyTripRequestsModule().router;
@@ -184,6 +184,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
 
   const driverTripsModule = createDriverTripsModule(undefined, {
     activityLogger: tripLogsModule.activityLogger,
+    tripSupportContactResolver: supportContactsModule.tripContactResolver,
   });
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/drivers/me/trips', driverTripsModule.historyRouter);

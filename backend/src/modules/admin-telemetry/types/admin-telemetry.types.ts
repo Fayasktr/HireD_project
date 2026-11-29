@@ -11,7 +11,13 @@ import { Request, Response, NextFunction } from 'express';
 /**
  * Supported active trip filter statuses
  */
-export type LiveTripFilterStatus = 'ONGOING' | 'ASSIGNED' | 'ALL_ACTIVE';
+export type LiveTripFilterStatus =
+  | 'ONGOING'
+  | 'ASSIGNED'
+  | 'ALL_ACTIVE'
+  | 'CLOSED'
+  | 'UNASSIGNED'
+  | 'CANCELLED';
 
 /**
  * Raw coordinates structure
@@ -30,6 +36,7 @@ export interface LiveTripDriverDto {
   driverCode: string;
   fullName: string;
   phone: string;
+  driverType?: string | null;
   vehicleTypes: string[];
   fuelTypes: string[];
   gearTypes: string[];
@@ -136,6 +143,9 @@ export interface LiveTripCategoryViewDto {
     extraContactPhone: string | null;
     trackingToken: string | null;
     b2cLinkOtp: string | null;
+    customerRating?: number | null;
+    customerFeedback?: string | null;
+    isOnTime?: boolean | null;
   };
 }
 
@@ -146,6 +156,84 @@ export interface LiveTripCommercialDto {
   walletCreditAmount: number | null;
   payoutStatus: string | null;
   payoutHoldStatus: string;
+  appliedDriverType?: string | null;
+}
+
+export interface TripProofPhotoDto {
+  key: string;
+  viewUrl: string | null;
+}
+
+export interface TripVehicleAnglesProofDto {
+  front?: TripProofPhotoDto | null;
+  back?: TripProofPhotoDto | null;
+  left?: TripProofPhotoDto | null;
+  right?: TripProofPhotoDto | null;
+}
+
+export interface LiveTripEvidenceDto {
+  startSelfie: TripProofPhotoDto | null;
+  closeSelfie: TripProofPhotoDto | null;
+  startOdometerReading: number | null;
+  startOdometerPhoto: TripProofPhotoDto | null;
+  endOdometerReading: number | null;
+  endOdometerPhoto: TripProofPhotoDto | null;
+  odometerDistanceKm: number | null;
+  gpsDistanceKm: number | null;
+  discrepancyPercent: number | null;
+  gpsSignalPoor: boolean;
+  driverExplanation: string | null;
+  startVehiclePhotos: TripVehicleAnglesProofDto | TripProofPhotoDto[] | null;
+  closeVehiclePhotos: TripVehicleAnglesProofDto | TripProofPhotoDto[] | null;
+  secondaryVehiclePhotos: TripVehicleAnglesProofDto | TripProofPhotoDto[] | null;
+  backdatedEvidencePhotos: TripProofPhotoDto[];
+  handoverChecklist: Record<string, unknown> | null;
+  customChecklistItems: unknown;
+  startCoordinates: CoordinatesDto | null;
+  endCoordinates: CoordinatesDto | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  endedAt: string | null;
+}
+
+export interface LiveTripExpenseDto {
+  id: string;
+  type: string;
+  amount: number;
+  description: string | null;
+  status: string;
+  approvedAmount: number | null;
+  rejectionReason: string | null;
+  receiptPath: string | null;
+  receiptViewUrl: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+export interface LiveTripClosureDto {
+  outcome: string | null;
+  closedBy: string | null;
+  closureNote: string | null;
+  closureNotedAt: string | null;
+}
+
+export interface LiveTripPayoutSnapshotDto {
+  driverType: string;
+  distanceKm: number;
+  baseRate: number;
+  applicablePercent: number;
+  isAfterEightPm: boolean;
+  calculatedAmount: number;
+  outsourcedAmount: number | null;
+  isHeldForReview: boolean;
+  holdReason: string | null;
+  releasedAt: string | null;
+}
+
+export interface LiveTripReviewDto {
+  rating: number;
+  comment: string | null;
+  createdAt: string;
 }
 
 /**
@@ -168,8 +256,11 @@ export interface LiveTripDto {
   closeSelfieVerified: boolean;
   dropOtp: string | null;
   notes: string | null;
+  pickupRegionId?: string | null;
   isEditable?: boolean;
   editLockReason?: string | null;
+  isAmountEditable?: boolean;
+  amountEditLockReason?: string | null;
   isBackdated?: boolean;
   manualEvidence?: boolean;
   backdatedApprovedById?: string | null;
@@ -183,7 +274,19 @@ export interface LiveTripDto {
     discrepancyPercent: number | null;
     odometerDistanceKm: number | null;
     gpsDistanceKm: number | null;
+    startOdometerReading?: number | null;
+    endOdometerReading?: number | null;
+    startOdometerPhotoKey?: string | null;
+    endOdometerPhotoKey?: string | null;
+    driverExplanation?: string | null;
+    resolvedAt?: string | null;
+    resolutionNote?: string | null;
   } | null;
+  evidence?: LiveTripEvidenceDto;
+  closure?: LiveTripClosureDto | null;
+  expenses?: LiveTripExpenseDto[];
+  payoutSnapshot?: LiveTripPayoutSnapshotDto | null;
+  review?: LiveTripReviewDto | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -287,10 +390,26 @@ export interface LiveTripRecord {
   customChecklistConfig?: unknown;
   vehiclePhotos?: unknown;
   secondaryVehiclePhotos?: unknown;
+  closeVehiclePhotos?: unknown;
   handoverChecklist?: unknown;
   customChecklistItems?: unknown;
+  startOdometerReading?: DecimalLike | null;
+  startOdometerPhotoPath?: string | null;
+  endOdometerReading?: DecimalLike | null;
+  endOdometerPhotoPath?: string | null;
+  odometerDistanceKm?: DecimalLike | null;
+  gpsDistanceKm?: DecimalLike | null;
+  discrepancyPercent?: DecimalLike | null;
+  gpsSignalPoor?: boolean;
+  driverExplanation?: string | null;
+  endLatitude?: DecimalLike | null;
+  endLongitude?: DecimalLike | null;
+  endedAt?: Date | null;
+  backdatedEvidencePhotos?: unknown;
   isBackdated?: boolean;
   manualEvidence?: boolean;
+  pickupRegionId?: string | null;
+  isBilledInStatement?: boolean;
   backdatedApprovedById?: string | null;
   backdatedRejectedById?: string | null;
   backdatedJustification?: string | null;
@@ -302,6 +421,7 @@ export interface LiveTripRecord {
     walletCreditAmount: DecimalLike | null;
     payoutStatus: string | null;
     payoutHoldStatus: string;
+    appliedDriverType?: string | null;
   } | null;
   b2cDetail?: {
     customerName: string;
@@ -309,13 +429,59 @@ export interface LiveTripRecord {
     customerEmail: string | null;
     extraContactPhone: string | null;
     trackingToken: string;
+    customerRating?: number | null;
+    customerFeedback?: string | null;
+    isOnTime?: boolean | null;
+    invoicedAt?: Date | null;
   } | null;
   odometerVerification?: {
     isDiscrepancyHeld: boolean;
     discrepancyPercent: DecimalLike | null;
     odometerDistanceKm: DecimalLike | null;
     gpsDistanceKm: DecimalLike | null;
+    startOdometerReading?: DecimalLike | null;
+    endOdometerReading?: DecimalLike | null;
+    startOdometerPhotoKey?: string | null;
+    endOdometerPhotoKey?: string | null;
+    driverExplanation?: string | null;
+    resolvedAt?: Date | null;
+    resolutionNote?: string | null;
   } | null;
+  closure?: {
+    outcome: string | null;
+    closedBy: string | null;
+    closureNote: string | null;
+    closureNotedAt: Date | null;
+  } | null;
+  payoutSnapshot?: {
+    driverType: string;
+    distanceKm: DecimalLike;
+    baseRate: DecimalLike;
+    applicablePercent: DecimalLike;
+    isAfterEightPm: boolean;
+    calculatedAmount: DecimalLike;
+    outsourcedAmount: DecimalLike | null;
+    isHeldForReview: boolean;
+    holdReason: string | null;
+    releasedAt: Date | null;
+  } | null;
+  review?: {
+    rating: number;
+    comment: string | null;
+    createdAt: Date;
+  } | null;
+  expenses?: Array<{
+    id: string;
+    type: string;
+    amount: DecimalLike;
+    description: string | null;
+    status: string;
+    approvedAmount: DecimalLike | null;
+    rejectionReason: string | null;
+    receiptPath: string | null;
+    createdAt: Date;
+    reviewedAt: Date | null;
+  }>;
   startLatitude: DecimalLike | null;
   startLongitude: DecimalLike | null;
   startedAt: Date | null;
@@ -327,6 +493,7 @@ export interface LiveTripRecord {
     driverCode: string;
     fullName: string;
     phone: string;
+    driverType?: string | null;
     vehicleTypes: string[];
     fuelTypes: string[];
     gearTypes: string[];

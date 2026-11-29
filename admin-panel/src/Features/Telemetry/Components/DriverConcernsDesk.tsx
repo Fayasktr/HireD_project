@@ -514,7 +514,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
                     </p>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border text-[11px] text-text-muted">
-                      <span>Reported: {new Date(item.raisedAt).toLocaleString()}</span>
+                      <span>Reported: {new Date(item.raisedAt).toLocaleString('en-IN', { hour12: true })}</span>
                       {item.latitude && item.longitude && (
                         <span className="font-mono text-primary flex items-center gap-1">
                           <MapPin className="w-3 h-3" />
@@ -540,7 +540,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
                       </p>
                       <p className="text-text-muted pt-1">
                         <span className="font-semibold text-text">Scheduled: </span>
-                        {new Date(item.route.scheduledAt).toLocaleString()}
+                        {new Date(item.route.scheduledAt).toLocaleString('en-IN', { hour12: true })}
                       </p>
                     </div>
                   </div>

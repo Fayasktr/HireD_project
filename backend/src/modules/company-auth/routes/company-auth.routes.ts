@@ -17,6 +17,7 @@ import {
   passkeyLoginVerifySchema,
   passkeyRegisterVerifySchema,
   resetPasswordSchema,
+  updateCompanyProfileSchema,
   verifyResetTokenSchema,
 } from '../validations/company-auth.validation.js';
 import {
@@ -128,6 +129,23 @@ export function createCompanyAuthRouter(
     '/reset-password',
     validateBody(resetPasswordSchema),
     (req, res, next) => controller.resetPassword(req, res, next)
+  );
+
+  return router;
+}
+
+export function createCompanyProfileRouter(
+  controller: ICompanyAuthController,
+  tokenService?: ICompanyTokenService
+): Router {
+  const router = Router();
+  const requireCompanyAuth = createCompanyAuthMiddleware(tokenService);
+
+  router.patch(
+    '/',
+    requireCompanyAuth,
+    validateBody(updateCompanyProfileSchema),
+    (req, res, next) => controller.updateProfile(req, res, next)
   );
 
   return router;

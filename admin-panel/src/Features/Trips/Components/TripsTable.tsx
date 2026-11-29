@@ -7,10 +7,13 @@ import {
   UserCheck,
   UserCog,
   Eye,
+  Pencil,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { formatPhoneNumber } from '@/Components/Ui'
+import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { canEditPreStartRole } from '../Utils/TripEditPermissions'
 import type { Trip } from '../Types'
 
 interface TripsTableProps {
@@ -18,6 +21,7 @@ interface TripsTableProps {
   isLoading?: boolean
   onSelectTrip: (trip: Trip) => void
   onAssignDriver: (trip: Trip) => void
+  onEditTrip?: (trip: Trip) => void
 }
 
 export const TripsTable: React.FC<TripsTableProps> = ({
@@ -25,7 +29,10 @@ export const TripsTable: React.FC<TripsTableProps> = ({
   isLoading,
   onSelectTrip,
   onAssignDriver,
+  onEditTrip,
 }) => {
+  const currentAdmin = useAuthStore((s) => s.admin)
+  const canEditPreStart = canEditPreStartRole(currentAdmin)
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -186,7 +193,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                   <MaskedAmount amount={trip.tripAmount} showLockIcon />
                 </div>
                 <span className="text-text-muted text-xs block mt-0.5">
-                  Driver Share: <strong className="text-emerald-700"><MaskedAmount amount={trip.driverShareAmount} /></strong> ({trip.driverSplitPercent}%)
+                  Driver Payout: <strong className="text-emerald-700"><MaskedAmount amount={trip.outsourcedAmount ?? trip.driverShareAmount} /></strong>
                 </span>
               </div>
             </div>
@@ -212,6 +219,21 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                 >
                   <UserCog className="w-3.5 h-3.5 mr-1" />
                   Reassign Driver
+                </Button>
+              )}
+
+              {(isUnassigned || trip.status === 'ASSIGNED' || trip.status === 'STARTED') && canEditPreStart && onEditTrip && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onEditTrip(trip)}
+                  aria-label={`Edit trip ${trip.tripCode}`}
+                  title={trip.status === 'STARTED' ? 'Edit Active Trip Details' : 'Edit Trip Pre-Start Details'}
+                  className="text-xs font-semibold border-border text-text hover:bg-purple-50 hover:text-primary cursor-pointer shadow-xs"
+                >
+                  <Pencil className="w-3.5 h-3.5 mr-1" />
+                  Edit
                 </Button>
               )}
 

@@ -702,6 +702,8 @@ model TripRoute {
   destinationLongitude Decimal @map("destination_longitude") @db.Decimal(9, 6)
   pickupAddress        String  @map("pickup_address") @db.VarChar(500)
   dropAddress          String  @map("drop_address") @db.VarChar(500)
+  pickupShortName      String? @map("pickup_short_name") @db.VarChar(150)
+  dropShortName        String? @map("drop_short_name") @db.VarChar(150)
   routeShortLabel      String? @map("route_short_label") @db.VarChar(300)
   vehicleNeeded        String  @map("vehicle_needed") @db.VarChar(100)
   distanceKm           Decimal @map("distance_km") @db.Decimal(10, 2)
@@ -864,9 +866,11 @@ model Order {
 model OrderRoute {
   orderId         String    @id @map("order_id") @db.Uuid
   pickupAddress   String?   @map("pickup_address") @db.VarChar(500)
+  pickupShortName String?   @map("pickup_short_name") @db.VarChar(150)
   pickupLatitude  Decimal?  @map("pickup_latitude") @db.Decimal(9, 6)
   pickupLongitude Decimal?  @map("pickup_longitude") @db.Decimal(9, 6)
   dropAddress     String?   @map("drop_address") @db.VarChar(500)
+  dropShortName   String?   @map("drop_short_name") @db.VarChar(150)
   dropLatitude    Decimal?  @map("drop_latitude") @db.Decimal(9, 6)
   dropLongitude   Decimal?  @map("drop_longitude") @db.Decimal(9, 6)
   scheduledAt     DateTime? @map("scheduled_at") @db.Timestamptz(6)
@@ -897,9 +901,11 @@ model OrderVehicleRequirement {
 }
 
 model OrderContact {
-  orderId      String  @id @map("order_id") @db.Uuid
-  contactName  String? @map("contact_name") @db.VarChar(150)
-  contactPhone String? @map("contact_phone") @db.VarChar(30)
+  orderId          String   @id @map("order_id") @db.Uuid
+  contactName      String?  @map("contact_name") @db.VarChar(150)
+  contactPhone     String?  @map("contact_phone") @db.VarChar(30)
+  additionalPhones String[] @default([]) @map("additional_phones")
+  contactEmail     String?  @map("contact_email") @db.VarChar(255)
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 

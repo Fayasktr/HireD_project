@@ -203,6 +203,7 @@ export interface CreateDirectTripDto {
   driverSplitPercent: number;
   driverId: string;
   companyId?: string | null;
+  pickupRegionId?: string | null;
   opsOverrideConfirm?: boolean;
   creatorAdminId?: string;
   manualEvidence?: boolean;
@@ -278,8 +279,10 @@ export interface BackdatedTripRecord {
 }
 
 export interface TripEditAuditEntry {
+  action?: string;
   editedByAdminId: string;
   editedAt: string;
+  reason?: string | null;
   changes: Record<string, { from: unknown; to: unknown }>;
 }
 
@@ -287,10 +290,14 @@ export interface PreStartTripRecord {
   id: string;
   code: string;
   status: string;
+  entityType?: 'B2B' | 'B2C';
+  otpRequired?: boolean;
   driverId: string;
   scheduledAt: Date;
   notes: string | null;
+  company?: string;
   companyId: string | null;
+  pickupRegionId?: string | null;
   editAuditLog: TripEditAuditEntry[];
   route: {
     vehicleNeeded: string;
@@ -300,6 +307,16 @@ export interface PreStartTripRecord {
     dropAddress: string;
     destinationLatitude: number;
     destinationLongitude: number;
+  } | null;
+  contact?: {
+    contactName: string;
+    contactPhone: string;
+  } | null;
+  b2cDetail?: {
+    customerName: string;
+    customerPhone: string;
+    customerEmail: string | null;
+    extraContactPhone: string | null;
   } | null;
 }
 
@@ -312,9 +329,54 @@ export interface EditPreStartTripDto {
   dropLatitude?: number;
   dropLongitude?: number;
   driverId?: string;
+  pickupRegionId?: string | null;
+  contactName?: string;
+  contactPhone?: string;
+  customerEmail?: string | null;
+  extraContactPhone?: string | null;
   scheduledAt?: Date;
   notes?: string | null;
+  company?: string;
+  otpRequired?: boolean;
+  driverMessage?: string | null;
+  reason?: string;
   opsOverrideConfirm?: boolean;
+}
+
+export interface TripAmountRecord {
+  id: string;
+  code: string;
+  status: string;
+  entityType: 'B2B' | 'B2C';
+  companyId: string | null;
+  pickupRegionId: string | null;
+  isBilledInStatement: boolean;
+  isB2cInvoiced: boolean;
+  editAuditLog: TripEditAuditEntry[];
+  commercial: {
+    tripAmount: number;
+    driverSplitPercent: number;
+    companySplitPercent: number;
+    walletCreditAmount: number;
+    companyShareAmount: number;
+  } | null;
+}
+
+export interface EditTripAmountDto {
+  tripAmount: number;
+  reason: string;
+}
+
+export interface EditTripAmountResultDto {
+  id: string;
+  code: string;
+  previousAmount: number;
+  tripAmount: number;
+  companyShareAmount: number;
+  walletCreditAmount: number;
+  reason: string;
+  editedByAdminId: string;
+  editedAt: string;
 }
 
 export interface CreateBackdatedTripDto {
@@ -322,6 +384,7 @@ export interface CreateBackdatedTripDto {
   driverId: string;
   clientName: string;
   companyId?: string | null;
+  pickupRegionId?: string | null;
   contactPersonName: string;
   contactPersonPhone: string;
   pickupAddress: string;

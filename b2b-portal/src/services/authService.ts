@@ -798,3 +798,77 @@ export async function changePasswordCompanyApi(
     );
   }
 }
+
+export interface UpdateCompanyProfilePayload {
+  contactPerson: string;
+  contactPhone: string;
+  contactEmail: string;
+}
+
+/**
+ * Updates editable primary contact details on the company profile.
+ * PATCH /api/v1/company/profile
+ */
+export async function updateCompanyProfileApi(
+  payload: UpdateCompanyProfilePayload
+): Promise<CompanyProfileResponse> {
+  const token = tokenStorage.getAccessToken();
+  if (!token || !token.trim()) {
+    throw new AuthApiError(
+      'Your session has expired. Please sign in again.',
+      401,
+      'UNAUTHORIZED'
+    );
+  }
+
+  try {
+    const response = await fetch(API_ENDPOINTS.COMPANY.PROFILE, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${token.trim()}`,
+      },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const data: CompanyProfileResponse = isJson
+      ? await response.json().catch(() => ({} as CompanyProfileResponse))
+      : ({ message: await response.text() } as CompanyProfileResponse);
+
+    if (!response.ok || data.success === false) {
+      const errorMsg =
+        data.error?.message ||
+        data.message ||
+        (response.status === 404
+          ? 'Profile update endpoint is not yet available on the backend.'
+          : 'Failed to update company contact details.');
+      throw new AuthApiError(
+        errorMsg,
+        response.status,
+        data.error?.code || 'UPDATE_PROFILE_ERROR'
+      );
+    }
+
+    return data;
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      throw error;
+    }
+
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      throw new AuthApiError(
+        'Unable to reach server. Please check your network connection.',
+        0,
+        'NETWORK_ERROR'
+      );
+    }
+
+    throw new AuthApiError(
+      (error as Error).message || 'An unexpected error occurred while updating profile.'
+    );
+  }
+}

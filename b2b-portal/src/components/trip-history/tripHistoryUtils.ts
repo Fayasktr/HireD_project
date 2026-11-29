@@ -18,6 +18,22 @@ export function formatINR(amount: number): string {
 }
 
 /**
+ * Formats duration in minutes (<60m -> "26 mins", >=60m -> "2h 15m" or "2h").
+ */
+export function formatDurationMinutes(minutes?: number | null): string {
+  if (minutes === null || minutes === undefined || isNaN(minutes) || minutes <= 0) {
+    return '—';
+  }
+  const rounded = Math.round(minutes);
+  if (rounded < 60) {
+    return `${rounded} mins`;
+  }
+  const hours = Math.floor(rounded / 60);
+  const remMins = rounded % 60;
+  return remMins > 0 ? `${hours}h ${remMins}m` : `${hours}h`;
+}
+
+/**
  * Extracts approximate kilometers from routeBadge or returns '—' when not available.
  */
 export function getApproxKilometers(routeBadge?: string): string {

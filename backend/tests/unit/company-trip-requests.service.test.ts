@@ -458,6 +458,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       vehicleType: 'car',
       automatic: true,
       isElectric: true,
+      contactName: 'Rahul Menon',
+      contactPhone: '+919876543210',
       note: 'Executive transfer',
     });
 
@@ -815,6 +817,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         vehicleType: 'car',
         automatic: true,
         isElectric: false,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
 
       expect(submitted.status).toBe(OrderStatus.HELD_FOR_CREDIT_APPROVAL);
@@ -1051,6 +1055,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         workType: 'Service',
         otpRequired: false,
         customChecklistConfig: [{ label: 'Collect job card', required: true }],
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
       expect(submitted.status).toBe(OrderStatus.RECEIVED);
       expect(submitted.workType).toBe('Service');
@@ -1187,7 +1193,11 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         guard
       );
 
-      const submitted = await guardedService.submitDraft(companyId, draft.id, { estimatedAmount: 520 });
+      const submitted = await guardedService.submitDraft(companyId, draft.id, {
+        estimatedAmount: 520,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
+      });
       expect(submitted.status).toBe(OrderStatus.RECEIVED);
       expect(submitted.estimatedAmount).toBe(680);
     });
@@ -1428,6 +1438,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         vehicleType: 'car',
         automatic: false,
         isElectric: false,
+        contactName: 'Rahul Menon',
+        contactPhone: '+919876543210',
       });
 
       expect(getAlternativeRoutes).toHaveBeenCalledTimes(1);
@@ -1451,6 +1463,85 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       expect(checkOrderCreditHold).toHaveBeenLastCalledWith(companyId, 41.2);
       expect(updated.distanceKm).toBe(41.2);
       expect(updated.etaMinutes).toBe(74);
+    });
+  });
+
+  describe('Pickup region resolution (FR-203, FR-204)', () => {
+    it('auto-assigns the single company region when pickupRegionId is omitted', async () => {
+      const regionId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      const scopedRepo = new InMemoryCompanyTripRequestsRepository();
+      (scopedRepo as any).findCompanyActiveRegionIds = vi.fn().mockResolvedValue([regionId]);
+      const scopedService = new CompanyTripRequestsService(
+        scopedRepo,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(scopedRepo),
+        new OrderCodeService(scopedRepo)
+      );
+
+      const schedule = getFutureSchedule();
+      const created = await scopedService.createTripRequest(companyId, {
+        pickupAddress: 'Yard A',
+        pickupLatitude: 9.93,
+        pickupLongitude: 76.26,
+        dropAddress: 'Hub B',
+        dropLatitude: 10.01,
+        dropLongitude: 76.34,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'car',
+        automatic: false,
+        isElectric: false,
+      });
+
+      expect(created.pickupRegionId).toBe(regionId);
+    });
+
+    it('requires pickupRegionId for multi-region companies and rejects unassigned regions', async () => {
+      const regionKochi = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      const regionTvm = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+      const unassignedRegion = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+      const scopedRepo = new InMemoryCompanyTripRequestsRepository();
+      (scopedRepo as any).findCompanyActiveRegionIds = vi
+        .fn()
+        .mockResolvedValue([regionKochi, regionTvm]);
+      const scopedService = new CompanyTripRequestsService(
+        scopedRepo,
+        vehicleLookupRepository,
+        new TripRequestScheduleService(scopedRepo),
+        new OrderCodeService(scopedRepo)
+      );
+
+      const schedule = getFutureSchedule();
+      const baseDto = {
+        pickupAddress: 'Yard A',
+        pickupLatitude: 9.93,
+        pickupLongitude: 76.26,
+        dropAddress: 'Hub B',
+        dropLatitude: 10.01,
+        dropLongitude: 76.34,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'car',
+        automatic: false,
+        isElectric: false,
+      };
+
+      await expect(scopedService.createTripRequest(companyId, baseDto)).rejects.toThrow(
+        'Pickup region is required for multi-region companies'
+      );
+
+      await expect(
+        scopedService.createTripRequest(companyId, {
+          ...baseDto,
+          pickupRegionId: unassignedRegion,
+        })
+      ).rejects.toThrow('Selected pickup region is not assigned to your company');
+
+      const created = await scopedService.createTripRequest(companyId, {
+        ...baseDto,
+        pickupRegionId: regionKochi,
+      });
+      expect(created.pickupRegionId).toBe(regionKochi);
     });
   });
 });

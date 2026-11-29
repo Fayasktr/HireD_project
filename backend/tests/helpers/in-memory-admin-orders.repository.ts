@@ -208,7 +208,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       this.clientPriceCharts.get('__GLOBAL__');
     if (!chart) return 0;
     const calc = calculateClientFare(chart.bands, distanceKm, chart.pricingMode);
-    return calc ? calc.estimatedTotal : 0;
+    return calc ? Math.round(calc.estimatedTotal) : 0;
   }
 
   public async getOrderFareEstimateContext(

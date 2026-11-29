@@ -53,7 +53,7 @@ export function PayoutBatchesTable({ batches, isLoading }: PayoutBatchesTablePro
                     <td className="p-4">
                       <div className="text-foreground">{new Date(b.settledAt).toLocaleDateString()}</div>
                       <div className="text-xs text-foreground-muted">
-                        {new Date(b.settledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {new Date(b.settledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
                       </div>
                     </td>
                     <td className="p-4">
@@ -123,7 +123,7 @@ export function PayoutBatchesTable({ batches, isLoading }: PayoutBatchesTablePro
               <div>
                 <div className="text-xs text-foreground-muted">Settlement Timestamp</div>
                 <div className="text-xs font-mono text-foreground mt-1">
-                  {new Date(selectedBatch.settledAt).toLocaleString()}
+                  {new Date(selectedBatch.settledAt).toLocaleString('en-IN', { hour12: true })}
                 </div>
               </div>
             </div>

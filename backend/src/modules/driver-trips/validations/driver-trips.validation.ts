@@ -38,7 +38,7 @@ const handoverChecklistSchema = z.object({
 }).strict();
 
 const customChecklistItemSchema = z.object({
-  id: z.string().trim().min(1).max(100),
+  id: z.string().trim().max(100),
   label: z.string().trim().min(1).max(255),
   completed: z.boolean(),
 }).strict();
@@ -213,6 +213,14 @@ export function parseRaiseTripConcernRequest(tripId: string, body: unknown): { t
 
 export function parseCreateDriverConcernRequest(tripId: string, body: unknown): { tripId: string; dto: CreateDriverConcernDto } {
   return parseTripRequest(tripId, body, createDriverConcernSchema);
+}
+
+export function parseTripId(tripId: unknown): string {
+  const result = tripIdSchema.safeParse(tripId);
+  if (!result.success) {
+    throw new BadRequestError('Invalid trip ID', result.error.errors.map((issue) => ({ field: issue.path.join('.'), message: issue.message })));
+  }
+  return result.data;
 }
 
 export function parseConcernId(concernId: unknown): string {

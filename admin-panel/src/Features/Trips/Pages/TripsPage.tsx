@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Plus, Search, Package, ShieldAlert, History, Filter, RotateCcw } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
@@ -12,11 +13,11 @@ import { B2CPackagesModal } from '../Components/B2CPackagesModal'
 import { CreateBackdatedTripModal } from '../Components/CreateBackdatedTripModal'
 import { PendingBackdatedReviewsModal } from '../Components/PendingBackdatedReviewsModal'
 import { TripDetailDrawer } from '../Components/TripDetailDrawer'
+import { EditPreStartTripModal } from '../Components/EditPreStartTripModal'
 import { AssignDriverModal } from '../Components/AssignDriverModal'
 import { ResolveOdometerModal } from '../Components/ResolveOdometerModal'
 import { useTripsList, useTripsSummary, usePendingBackdatedReviews } from '../Hooks/UseTripQueries'
 import { useDiscrepanciesList } from '../Hooks/UseOdometerQueries'
-import { tripsApi } from '../Api/TripsApi'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useDebounce } from '@/Hooks/UseDebounce'
 import type { Trip, TripStatus, TripCategory, DiscrepancyListItem } from '../Types'
@@ -24,6 +25,7 @@ import type { Trip, TripStatus, TripCategory, DiscrepancyListItem } from '../Typ
 type TripsTabId = TripStatus | 'VARIANCE_HOLDS'
 
 export const TripsPage: React.FC = () => {
+  const navigate = useNavigate()
   const currentAdmin = useAuthStore((s) => s.admin)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search.trim(), 300)
@@ -43,6 +45,7 @@ export const TripsPage: React.FC = () => {
   const [isCreateBackdatedOpen, setIsCreateBackdatedOpen] = useState(false)
   const [isPendingReviewsOpen, setIsPendingReviewsOpen] = useState(false)
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null)
+  const [editingTrip, setEditingTrip] = useState<Trip | null>(null)
   const [assigningTrip, setAssigningTrip] = useState<Trip | null>(null)
   const [resolvingDiscrepancy, setResolvingDiscrepancy] = useState<DiscrepancyListItem | null>(null)
 
@@ -51,13 +54,21 @@ export const TripsPage: React.FC = () => {
     currentAdmin?.role === 'SUPER_ADMIN' ||
     currentAdmin?.role === 'ADMIN' ||
     currentAdmin?.role === 'LEAD_HEAD'
+  const canLogOfflineTrip =
+    canReviewBackdated || currentAdmin?.role === 'OPERATIONS_EXECUTIVE'
 
   const { data: summaryData, isLoading: isLoadingSummary } = useTripsSummary()
   const { data: pendingReviewsData } = usePendingBackdatedReviews({ page: 1, limit: 10 })
   const pendingReviewsCount = pendingReviewsData?.pagination?.total ?? pendingReviewsData?.items?.length ?? 0
 
   // Standard trips list (when not viewing variance holds)
-  const { data: tripsData, isLoading: isLoadingTrips, refetch } = useTripsList({
+  const {
+    data: tripsData,
+    isLoading: isLoadingTrips,
+    isError: isTripsError,
+    error: tripsError,
+    refetch,
+  } = useTripsList({
     search: debouncedSearch || undefined,
     status: statusTab === 'VARIANCE_HOLDS' ? undefined : (statusTab as TripStatus),
     entityType,
@@ -77,7 +88,11 @@ export const TripsPage: React.FC = () => {
     isDiscrepancyHeld: true,
   })
 
-  const trips = tripsData?.data || []
+  const trips = useMemo(() => tripsData?.data || [], [tripsData?.data])
+  const activeSelectedTrip = useMemo(
+    () => (selectedTrip ? trips.find((t) => t.id === selectedTrip.id) ?? selectedTrip : null),
+    [selectedTrip, trips],
+  )
   const heldItems = useMemo(() => discrepanciesData?.items || [], [discrepanciesData?.items])
   const heldCount = heldItems.length
 
@@ -94,20 +109,8 @@ export const TripsPage: React.FC = () => {
     )
   }, [heldItems, debouncedSearch])
 
-  const handleOpenTripFromHold = async (tripId: string) => {
-    const existing = trips.find((t) => t.id === tripId)
-    if (existing) {
-      setSelectedTrip(existing)
-      return
-    }
-    try {
-      const fetched = await tripsApi.getTripById(tripId)
-      if (fetched) {
-        setSelectedTrip(fetched)
-      }
-    } catch {
-      // ignore
-    }
+  const handleOpenTripFromHold = (tripId: string) => {
+    navigate(`/trips/${tripId}`)
   }
 
   const tabs: { id: TripsTabId; label: string; badge?: number }[] = [
@@ -139,32 +142,32 @@ export const TripsPage: React.FC = () => {
       {/* Action Header */}
       <div className="flex items-center justify-end flex-wrap gap-2.5">
         {canReviewBackdated && (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsPendingReviewsOpen(true)}
-              className="border-amber-300 text-amber-800 hover:bg-amber-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
-            >
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-              <span>Offline Reviews</span>
-              {pendingReviewsCount > 0 && (
-                <span className="bg-amber-600 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full ml-0.5">
-                  {pendingReviewsCount}
-                </span>
-              )}
-            </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsPendingReviewsOpen(true)}
+            className="border-amber-300 text-amber-800 hover:bg-amber-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
+          >
+            <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+            <span>Offline Reviews</span>
+            {pendingReviewsCount > 0 && (
+              <span className="bg-amber-600 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full ml-0.5">
+                {pendingReviewsCount}
+              </span>
+            )}
+          </Button>
+        )}
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsCreateBackdatedOpen(true)}
-              className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
-            >
-              <History className="w-3.5 h-3.5" />
-              <span>Log Offline Trip</span>
-            </Button>
-          </>
+        {canLogOfflineTrip && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsCreateBackdatedOpen(true)}
+            className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>Log Offline Trip</span>
+          </Button>
         )}
 
         <Button
@@ -361,12 +364,31 @@ export const TripsPage: React.FC = () => {
           onSelectTrip={handleOpenTripFromHold}
           onResolve={(item) => setResolvingDiscrepancy(item)}
         />
+      ) : isTripsError ? (
+        <div className="p-6 bg-rose-50 border border-rose-200 rounded-2xl flex items-center justify-between gap-4">
+          <div className="text-xs text-rose-800">
+            <p className="font-semibold">Failed to load trips</p>
+            <p className="mt-0.5 text-rose-700">
+              {tripsError instanceof Error ? tripsError.message : 'Unable to fetch trips from server.'}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            className="border-rose-300 text-rose-800 hover:bg-rose-100 text-xs"
+          >
+            Retry
+          </Button>
+        </div>
       ) : (
         <TripsTable
           trips={trips}
           isLoading={isLoadingTrips}
-          onSelectTrip={(trip) => setSelectedTrip(trip)}
+          onSelectTrip={(trip) => navigate(`/trips/${trip.id}`)}
           onAssignDriver={(trip) => setAssigningTrip(trip)}
+          onEditTrip={(trip) => setEditingTrip(trip)}
         />
       )}
 
@@ -416,14 +438,24 @@ export const TripsPage: React.FC = () => {
 
       {/* Trip Detail Drawer */}
       <TripDetailDrawer
-        trip={selectedTrip}
-        isOpen={Boolean(selectedTrip)}
+        trip={activeSelectedTrip}
+        isOpen={Boolean(activeSelectedTrip)}
         onClose={() => setSelectedTrip(null)}
         onAssignDriver={(trip) => {
           setSelectedTrip(null)
           setAssigningTrip(trip)
         }}
       />
+
+      {/* Quick Pre-Start Edit Modal from Trips Table */}
+      {editingTrip && (
+        <EditPreStartTripModal
+          trip={editingTrip}
+          isOpen={Boolean(editingTrip)}
+          onClose={() => setEditingTrip(null)}
+          onSuccess={() => refetch()}
+        />
+      )}
 
       {/* Assign Driver Modal */}
       {Boolean(assigningTrip) && (

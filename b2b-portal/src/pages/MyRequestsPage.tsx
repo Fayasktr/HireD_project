@@ -97,7 +97,6 @@ export const MyRequestsPage: React.FC = () => {
   const {
     selectedRequestId,
     setSelectedRequestId,
-    selectedRequestSnapshot,
     setSelectedRequestSnapshot,
     editTarget,
     setEditTarget,
@@ -452,7 +451,6 @@ export const MyRequestsPage: React.FC = () => {
       {/* 3. Slide-over Request Details Drawer (GET /api/v1/company/trip-requests/:id) */}
       <RequestDetailsDrawer
         requestId={selectedRequestId}
-        request={selectedRequestSnapshot}
         onClose={() => {
           setSelectedRequestId(null);
           setSelectedRequestSnapshot(null);

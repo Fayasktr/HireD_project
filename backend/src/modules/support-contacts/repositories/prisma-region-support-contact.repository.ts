@@ -1,5 +1,5 @@
-import type { PrismaClient } from '@prisma/client';
-import { NotFoundError } from '../../../shared/errors/app.error.js';
+import type { AdminRole, PrismaClient } from '@prisma/client';
+import { NotFoundError } from '@shared/errors/app.error.js';
 import type { RegionAdminContact, SupportRegionSummary } from '../types/support-contact.types.js';
 
 export type RegionAdminContactRow = {
@@ -10,6 +10,7 @@ export type RegionAdminContactRow = {
 export interface RegionSupportContactRepository {
   findDriverRegionIds(driverId: string): Promise<string[]>;
   findAdminsByRegionIds(regionIds: string[]): Promise<RegionAdminContactRow[]>;
+  findTripSupportAdminsByRegionIds(regionIds: string[]): Promise<RegionAdminContactRow[]>;
   findDefaultAdminContact(): Promise<RegionAdminContact | null>;
 }
 
@@ -50,6 +51,8 @@ function mapAdminContact(admin: {
     emergencyNumber: cleanValue(admin.emergencyNumber),
   };
 }
+
+const TRIP_SUPPORT_ROLES: AdminRole[] = ['ADMIN', 'LEAD_HEAD', 'OPERATIONS_EXECUTIVE'];
 
 const ADMIN_WITH_CONTACT_WHERE = {
   user: { status: 'ACTIVE' as const },
@@ -110,13 +113,27 @@ export class PrismaRegionSupportContactRepository implements RegionSupportContac
   }
 
   async findAdminsByRegionIds(regionIds: string[]): Promise<RegionAdminContactRow[]> {
+    return this.queryAdminsByRegionIds(regionIds);
+  }
+
+  async findTripSupportAdminsByRegionIds(regionIds: string[]): Promise<RegionAdminContactRow[]> {
+    return this.queryAdminsByRegionIds(regionIds, TRIP_SUPPORT_ROLES);
+  }
+
+  private async queryAdminsByRegionIds(
+    regionIds: string[],
+    roles?: AdminRole[],
+  ): Promise<RegionAdminContactRow[]> {
     if (regionIds.length === 0) return [];
 
     const rows = await this.prisma.adminRegion.findMany({
       where: {
         regionId: { in: regionIds },
         region: { isActive: true },
-        admin: ADMIN_WITH_CONTACT_WHERE,
+        admin: {
+          ...ADMIN_WITH_CONTACT_WHERE,
+          ...(roles ? { role: { in: roles } } : {}),
+        },
       },
       include: {
         region: { select: { id: true, name: true, code: true } },

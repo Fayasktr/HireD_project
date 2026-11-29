@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { formatTime12h } from '@/Lib/Utils'
 import {
   X,
   MapPin,
@@ -268,7 +269,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                 <div>
                   <span className="text-xs text-text-muted font-medium">Scheduled Pickup</span>
                   <p className="text-sm font-bold text-text mt-0.5">
-                    {activeOrder.scheduledDate} at {activeOrder.scheduledTime} hrs
+                    {activeOrder.scheduledDate} at {formatTime12h(activeOrder.scheduledTime)}
                   </p>
                 </div>
               </div>

@@ -19,9 +19,15 @@ import {
   CompanyPasswordResetTokenEntity,
   CreateCompanyPasskeyRepoInput,
   CreateCompanyLoginLogRepoInput,
+  UpdateCompanyProfileInput,
 } from '../../src/modules/company-auth/types/company-auth.types.js';
 import { buildCompanyCreditSummary, CompanyCreditSummary } from '../../src/shared/credit/revolving-credit.helper.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+import {
+  NotFoundError,
+  BadRequestError,
+  ConflictError,
+  EmailAlreadyExistsError,
+} from '../../src/shared/errors/app.error.js';
 
 export interface InMemoryCompanyRecord {
   id: string;
@@ -382,6 +388,7 @@ export class InMemoryCompanyAuthRepository implements ICompanyAuthRepository {
       mustChangePassword: raw.mustChangePassword,
       currentChallenge: raw.currentChallenge,
       challengeExpiresAt: raw.challengeExpiresAt,
+      regions: raw.regions,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
     });
@@ -436,6 +443,35 @@ export class InMemoryCompanyAuthRepository implements ICompanyAuthRepository {
     record.currentChallenge = challenge;
     record.challengeExpiresAt = expiresAt;
     record.updatedAt = new Date();
+  }
+
+  public async updateContactProfile(
+    companyId: string,
+    input: UpdateCompanyProfileInput
+  ): Promise<AuthCompanyEntity> {
+    const record = this.store.get(companyId);
+    if (!record) {
+      throw new NotFoundError('Company', companyId);
+    }
+
+    const normalizedEmail = input.contactEmail.toLowerCase().trim();
+    const trimmedPhone = input.contactPhone.trim();
+
+    for (const [id, other] of this.store.entries()) {
+      if (id === companyId) continue;
+      if (other.contactEmail.toLowerCase() === normalizedEmail) {
+        throw new EmailAlreadyExistsError('A company with this email address already exists.');
+      }
+      if (other.contactPhone === trimmedPhone) {
+        throw new ConflictError('A company with this phone number already exists.');
+      }
+    }
+
+    record.contactPerson = input.contactPerson.trim();
+    record.contactEmail = normalizedEmail;
+    record.contactPhone = trimmedPhone;
+    record.updatedAt = new Date();
+    return this.toAuthCompany(record);
   }
 
   public async findPasskeysByCompanyId(companyId: string): Promise<CompanyPasskeyEntity[]> {

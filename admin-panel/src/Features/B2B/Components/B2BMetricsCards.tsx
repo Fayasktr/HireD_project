@@ -6,7 +6,6 @@ interface B2BMetricsCardsProps {
   activeCompanies?: number
   pendingCompanies?: number
   suspendedCompanies?: number
-  avgDriverSplit?: number
   isLoading?: boolean
 }
 

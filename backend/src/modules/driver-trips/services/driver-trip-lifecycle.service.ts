@@ -6,6 +6,11 @@ import {
   ITripActivityLogger,
   noopTripActivityLogger,
 } from '@shared/ports/trip-activity-logger.port.js';
+import {
+  ITripSupportContactResolver,
+  noopTripSupportContactResolver,
+  TripSupportContact,
+} from '@shared/ports/trip-support-contact.port.js';
 import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
 import {
   CloseTripDto,
@@ -35,12 +40,28 @@ export class DriverTripLifecycleService {
     private readonly notificationService: INotificationService = noopNotificationService,
     private readonly routeDistanceProvider?: IRouteDistanceProvider,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+    private readonly supportContactResolver: ITripSupportContactResolver = noopTripSupportContactResolver,
   ) {}
 
   async getMyTrips(driverId: string): Promise<DriverTripsResult> {
     const now = this.now();
     const records = await this.repository.findActiveByDriverId(driverId);
-    return { trips: records.map((record) => this.mapper.toDriverTrip(record, now)) };
+    const contactsByRegion = await this.supportContactResolver.resolveForRegions(
+      records.map((record) => record.pickupRegionId ?? null),
+    );
+    const fallback = contactsByRegion.get('__fallback__') ?? null;
+    return {
+      trips: records.map((record) => {
+        const contact = (record.pickupRegionId ? contactsByRegion.get(record.pickupRegionId) : undefined) ?? fallback;
+        return this.mapper.toDriverTrip(record, now, contact);
+      }),
+    };
+  }
+
+  async getTripSupportContact(driverId: string, tripId: string): Promise<TripSupportContact | null> {
+    const trip = await this.repository.findRegionContextForDriver(tripId, driverId);
+    if (!trip) throw new NotFoundError('Trip', tripId);
+    return this.supportContactResolver.resolveForRegion(trip.pickupRegionId);
   }
 
   async startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip> {
@@ -84,7 +105,8 @@ export class DriverTripLifecycleService {
         ...(dto.startOdometerReading !== undefined ? { startOdometerReading: dto.startOdometerReading } : {}),
       },
     });
-    return this.mapper.toDriverTrip(startedTrip, startedAt);
+    const supportContact = await this.supportContactResolver.resolveForRegion(startedTrip.pickupRegionId ?? null);
+    return this.mapper.toDriverTrip(startedTrip, startedAt, supportContact);
   }
 
   async closeTrip(driverId: string, tripId: string, dto: CloseTripDto): Promise<DriverTrip> {
@@ -167,7 +189,8 @@ export class DriverTripLifecycleService {
       await this.notifyAccountsForB2cCompletion(closedTrip, crosscheck.odometerDistanceKm, crosscheck.payoutHoldStatus);
     }
 
-    const presented = this.mapper.toDriverTrip(closedTrip, completedAt);
+    const supportContact = await this.supportContactResolver.resolveForRegion(closedTrip.pickupRegionId ?? null);
+    const presented = this.mapper.toDriverTrip(closedTrip, completedAt, supportContact);
     return {
       ...presented,
       explanationRequired: crosscheck.flagged && !crosscheck.driverExplanation,

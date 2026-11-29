@@ -9,6 +9,8 @@ import type {
   VehicleRequirementType,
   TripCategory,
   EditPreStartTripInput,
+  EditTripAmountInput,
+  EditTripAmountResponse,
   CreateBackdatedTripInput,
   BackdatedReviewItem,
   PendingBackdatedReviewsResponse,
@@ -24,22 +26,29 @@ export function normalizeTrip(raw: unknown): Trip {
     return raw as Trip
   }
 
-  const company = (r.company || {}) as Record<string, unknown>
+  const company = (r.company && typeof r.company === 'object' ? r.company : {}) as Record<string, unknown>
   const driver = (r.driver || {}) as Record<string, unknown>
   const vehicle = (r.vehicle || {}) as Record<string, unknown>
   const route = (r.route || {}) as Record<string, unknown>
   const timing = (r.timing || {}) as Record<string, unknown>
+  const contact = (r.contact || {}) as Record<string, unknown>
   const b2cDetail = (r.b2cDetail || null) as Record<string, unknown> | null
   const pickupCoords = (route.pickupCoordinates || {}) as Record<string, unknown>
   const destCoords = (route.destinationCoordinates || {}) as Record<string, unknown>
 
   const statusMap: Record<string, Trip['status']> = {
     ONGOING: 'STARTED',
+    DRIVER_REACHED_DESTINATION: 'STARTED',
+    ISSUE_IN_BETWEEN_TRIP: 'STARTED',
     ASSIGNED: 'ASSIGNED',
+    DRIVER_REACHED_PICKUP: 'ASSIGNED',
     CLOSED: 'COMPLETED',
     CANCELLED: 'CANCELLED',
     UNASSIGNED: 'UNASSIGNED',
   }
+
+  const commercial = (r.commercial || {}) as Record<string, unknown>
+  const odometer = (r.odometerVerification || {}) as Record<string, unknown>
 
   const rawStatus = String(r.status || 'UNASSIGNED')
   const status: Trip['status'] = statusMap[rawStatus] || (driver.id ? 'ASSIGNED' : 'UNASSIGNED')
@@ -49,18 +58,21 @@ export function normalizeTrip(raw: unknown): Trip {
 
   const resolvedClientName = String(
     company.name ||
+    (typeof r.company === 'string' ? r.company : '') ||
     r.clientName ||
     (b2cDetail?.customerName ? `${b2cDetail.customerName} (Retail)` : '') ||
     ''
   )
   const resolvedContactName = String(
     company.contactPerson ||
+    contact.contactName ||
     r.contactPersonName ||
     b2cDetail?.customerName ||
     ''
   )
   const resolvedContactPhone = String(
     company.contactPhone ||
+    contact.contactPhone ||
     r.contactPersonPhone ||
     b2cDetail?.customerPhone ||
     ''
@@ -80,15 +92,25 @@ export function normalizeTrip(raw: unknown): Trip {
     dropAddress: String(route.dropAddress || r.dropAddress || ''),
     dropLatitude: Number(destCoords.latitude ?? r.dropLatitude ?? 0),
     dropLongitude: Number(destCoords.longitude ?? r.dropLongitude ?? 0),
-    scheduledDatetime: String(timing.scheduledAt || r.scheduledDatetime || new Date().toISOString()),
+    scheduledDatetime: String(timing.scheduledAt || r.scheduledAt || r.scheduledDatetime || new Date().toISOString()),
     vehicleType: (vehicle.vehicleNeeded || r.vehicleType || 'Car') as VehicleRequirementType,
     vehicleName: (vehicle.model as string) || (r.vehicleName as string) || null,
     vehicleNumber: (vehicle.registrationNumber as string) || (r.vehicleNumber as string) || null,
     transmission: (vehicle.transmission || r.transmission || 'MANUAL') as Trip['transmission'],
-    tripAmount: Number(r.tripAmount ?? r.fare ?? 0),
-    driverSplitPercent: Number(r.driverSplitPercent ?? 70),
-    driverShareAmount: Number(r.driverShareAmount ?? 0),
-    companyShareAmount: Number(r.companyShareAmount ?? 0),
+    tripAmount: Number(r.tripAmount ?? commercial.tripAmount ?? r.fare ?? 0),
+    driverSplitPercent:
+      r.driverSplitPercent != null
+        ? Number(r.driverSplitPercent)
+        : commercial.driverSplitPercent != null
+          ? Number(commercial.driverSplitPercent)
+          : undefined,
+    driverShareAmount: Number(r.driverShareAmount ?? commercial.walletCreditAmount ?? 0),
+    companyShareAmount:
+      r.companyShareAmount != null
+        ? Number(r.companyShareAmount)
+        : commercial.tripAmount != null && commercial.walletCreditAmount != null
+          ? Number(commercial.tripAmount) - Number(commercial.walletCreditAmount)
+          : undefined,
     status,
     otpCode: String(r.dropOtp || r.otpCode || ''),
     driverId: (driver.id as string) || (r.driverId as string) || null,
@@ -106,6 +128,9 @@ export function normalizeTrip(raw: unknown): Trip {
     entityType,
     b2cType,
     b2cDetail: b2cDetail as Trip['b2cDetail'],
+    pickupRegionId: (r.pickupRegionId as string | null) ?? null,
+    isAmountEditable: r.isAmountEditable !== undefined ? Boolean(r.isAmountEditable) : true,
+    amountEditLockReason: (r.amountEditLockReason as string | null) ?? null,
     category: (r.category as TripCategory) || (entityType === 'B2C' ? undefined : 'DELIVERY'),
     otpRequired: r.otpRequired !== undefined ? Boolean(r.otpRequired) : true,
     customChecklistConfig: Array.isArray(r.customChecklistConfig)
@@ -115,12 +140,39 @@ export function normalizeTrip(raw: unknown): Trip {
     manualEvidence: Boolean(r.manualEvidence),
     reviewStatus: (r.reviewStatus as Trip['reviewStatus']) || (r.isBackdated ? 'PENDING_REVIEW' : undefined),
     justification: (r.justification as string | null) || null,
-    startOdometerReading: r.startOdometerReading != null ? Number(r.startOdometerReading) : null,
-    endOdometerReading: r.endOdometerReading != null ? Number(r.endOdometerReading) : null,
+    notes: (r.notes as string | null) ?? null,
+    startOdometerReading:
+      r.startOdometerReading != null
+        ? Number(r.startOdometerReading)
+        : odometer.startOdometerReading != null
+          ? Number(odometer.startOdometerReading)
+          : null,
+    endOdometerReading:
+      r.endOdometerReading != null
+        ? Number(r.endOdometerReading)
+        : odometer.endOdometerReading != null
+          ? Number(odometer.endOdometerReading)
+          : null,
+    completedAt: (timing.completedAt as string) || (r.completedAt as string) || null,
+    endedAt: (r.endedAt as string) || null,
+    payoutStatus: (commercial.payoutStatus as string) || null,
+    payoutHoldStatus: (commercial.payoutHoldStatus as string) || null,
+    appliedDriverType: (commercial.appliedDriverType as string) || null,
+    startSelfieVerified: typeof r.startSelfieVerified === 'boolean' ? r.startSelfieVerified : undefined,
+    closeSelfieVerified: typeof r.closeSelfieVerified === 'boolean' ? r.closeSelfieVerified : undefined,
+    evidence: (r.evidence as Trip['evidence']) ?? null,
+    closure: (r.closure as Trip['closure']) ?? null,
+    expenses: Array.isArray(r.expenses) ? (r.expenses as Trip['expenses']) : [],
+    payoutSnapshot: (r.payoutSnapshot as Trip['payoutSnapshot']) ?? null,
+    review: (r.review as Trip['review']) ?? null,
+    concern: (r.concern as Trip['concern']) ?? null,
+    categoryView: (r.categoryView as Trip['categoryView']) ?? null,
     createdAt: (r.createdAt as string) || new Date().toISOString(),
     updatedAt: (r.updatedAt as string) || new Date().toISOString(),
   }
 }
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 const inFlightTripRequests = new Map<string, Promise<{ data: Trip[]; total: number; page: number; limit: number }>>()
 let inFlightSummaryPromise: Promise<TripsSummary> | null = null
@@ -154,6 +206,17 @@ export const tripsApi = {
         const queryParams: Record<string, unknown> = {
           limit: params?.limit ?? 25,
           ...params,
+        }
+        // Omit legacy region strings so strict backend Zod query schemas never reject them
+        delete queryParams.regions
+        delete queryParams.region
+        if (typeof queryParams.regionId === 'string') {
+          const trimmed = queryParams.regionId.trim()
+          if (UUID_REGEX.test(trimmed)) {
+            queryParams.regionId = trimmed
+          } else {
+            delete queryParams.regionId
+          }
         }
         if (params?.entityType === 'ALL') delete queryParams.entityType
         if (params?.category === 'ALL') delete queryParams.category
@@ -375,6 +438,15 @@ export const tripsApi = {
       const res = await httpClient.patch(TRIP_ENDPOINTS.EDIT_PRESTART(id), payload)
       const data = res.data?.data || res.data
       return normalizeTrip(data?.trip || data)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async editTripAmount(id: string, payload: EditTripAmountInput): Promise<EditTripAmountResponse> {
+    try {
+      const res = await httpClient.patch(TRIP_ENDPOINTS.EDIT_AMOUNT(id), payload)
+      return (res.data?.data || res.data) as EditTripAmountResponse
     } catch (err) {
       throw toApiError(err)
     }

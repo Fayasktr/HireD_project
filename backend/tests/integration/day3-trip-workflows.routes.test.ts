@@ -92,9 +92,10 @@ describe('Day 3 Staff Trip & B2C Routes RBAC and Validation', () => {
     expect(lockedRes.body.error?.message ?? lockedRes.body.message).toBe(PRESTART_EDIT_LOCKED_MESSAGE);
   });
 
-  it('Offline trip endpoints require ADMIN_LEVEL and validate inputs', async () => {
+  it('Offline trip create allows OPERATIONS, blocks HR, and review endpoints require ADMIN_LEVEL', async () => {
     const { app } = buildTripsApp();
     const pastIso = new Date(Date.now() - 86_400_000).toISOString();
+    const futureIso = new Date(Date.now() + 86_400_000).toISOString();
     const payload = {
       scheduledAt: pastIso,
       driverId: DRIVER_ID,
@@ -109,11 +110,17 @@ describe('Day 3 Staff Trip & B2C Routes RBAC and Validation', () => {
       justification: 'Offline emergency trip executed without app connectivity.',
     };
 
-    const opsForbidden = await request(app)
+    const hrForbidden = await request(app)
+      .post('/api/v1/staff/trips/offline')
+      .set('Authorization', `Bearer ${signStaffToken('HR')}`)
+      .send(payload);
+    expect(hrForbidden.status).toBe(403);
+
+    const opsCreated = await request(app)
       .post('/api/v1/staff/trips/offline')
       .set('Authorization', `Bearer ${signStaffToken('OPERATIONS_EXECUTIVE')}`)
-      .send(payload);
-    expect(opsForbidden.status).toBe(403);
+      .send({ ...payload, scheduledAt: futureIso });
+    expect(opsCreated.status).toBe(201);
 
     const created = await request(app)
       .post('/api/v1/staff/trips/offline')

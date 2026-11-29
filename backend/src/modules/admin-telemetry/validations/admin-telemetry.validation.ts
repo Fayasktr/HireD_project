@@ -100,6 +100,30 @@ export const liveTripsQuerySchema = z
   })
   .strict();
 
+const normalizeTripsListStatus = (value: unknown) => {
+  if (value === 'ALL') return 'ALL_ACTIVE';
+  if (value === 'STARTED') return 'ONGOING';
+  if (value === 'COMPLETED') return 'CLOSED';
+  return value;
+};
+
+// trips management list schema supporting ALL, STARTED/ONGOING, COMPLETED/CLOSED, ASSIGNED, UNASSIGNED, CANCELLED
+export const tripsListQuerySchema = liveTripsQuerySchema
+  .extend({
+    status: z
+      .preprocess(
+        normalizeTripsListStatus,
+        z.enum(['ONGOING', 'ASSIGNED', 'ALL_ACTIVE', 'CLOSED', 'UNASSIGNED', 'CANCELLED'], {
+          errorMap: () => ({
+            message: "Status must be 'ONGOING', 'ASSIGNED', 'ALL_ACTIVE', 'CLOSED', 'UNASSIGNED', or 'CANCELLED'",
+          }),
+        })
+      )
+      .optional()
+      .default('ALL_ACTIVE'),
+  })
+  .strict();
+
 /**
  * Zod schema for Trip ID route parameters
  */

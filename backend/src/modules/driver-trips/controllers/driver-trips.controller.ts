@@ -14,6 +14,7 @@ import {
   parseSubmitDiscrepancyExplanationRequest,
   parseTripEvidenceUploadRequest,
   parseTripHistoryQuery,
+  parseTripId,
   parseVerifyCloseSelfieRequest,
 } from '../validations/driver-trips.validation.js';
 
@@ -23,6 +24,12 @@ export class DriverTripsController {
   async getMyTrips(_req: Request, res: Response): Promise<void> {
     const trips = await this.service.getMyTrips(res.locals.driverId as string);
     sendSuccess(res, trips, 'Trips retrieved successfully');
+  }
+
+  async getTripSupportContact(req: Request, res: Response): Promise<void> {
+    const tripId = parseTripId(req.params.tripId);
+    const contact = await this.service.getTripSupportContact(res.locals.driverId as string, tripId);
+    sendSuccess(res, contact, 'Trip support contact retrieved successfully');
   }
 
   async getHistory(req: Request, res: Response): Promise<void> {

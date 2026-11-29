@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { formatTime12h } from '@/Lib/Utils'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
@@ -308,7 +309,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
           Client Scheduled Departure Time
         </span>
         <p className="text-sm font-semibold text-text mt-0.5">
-          {order.scheduledDate ? `${order.scheduledDate} at ${order.scheduledTime || '09:00'}` : 'As requested by client'}
+          {order.scheduledDate ? `${order.scheduledDate} at ${formatTime12h(order.scheduledTime || '09:00')}` : 'As requested by client'}
         </p>
         <p className="text-[11px] text-text-muted mt-1">
           Departure time is set by the client. Assigning a driver converts this request into an operational trip.

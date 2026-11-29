@@ -15,6 +15,17 @@ export const tripRequestIdParamSchema = z.object({
   id: z.string().uuid('Trip request ID must be a valid UUID'),
 });
 
+export const contactEmailSchema = z
+  .union([
+    z.string().trim().email('Enter a valid contact email address').max(255),
+    z.literal(''),
+  ])
+  .transform((val) => (val === '' ? null : val));
+
+export const additionalPhonesSchema = z
+  .array(phoneSchema)
+  .max(3, 'Maximum 3 additional phone numbers allowed');
+
 // validate note format
 function isValidNote(val: string | undefined): boolean {
   if (val === undefined || val === null) {
@@ -35,9 +46,11 @@ export const createCompanyTripRequestSchema = z
     distance: z.number().finite().min(0).max(99999999.99).optional(),
     estimatedAmount: z.number().finite().nonnegative().max(99999999.99).optional(),
     pickupAddress: z.string().min(1, 'Pickup address is required').max(500),
+    pickupShortName: z.string().trim().max(150).optional().nullable(),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90'),
     pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180'),
     dropAddress: z.string().min(1, 'Drop address is required').max(500),
+    dropShortName: z.string().trim().max(150).optional().nullable(),
     dropLatitude: z.number().min(-90, 'Drop latitude must be between -90 and 90').max(90, 'Drop latitude must be between -90 and 90'),
     dropLongitude: z.number().min(-180, 'Drop longitude must be between -180 and 180').max(180, 'Drop longitude must be between -180 and 180'),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format'),
@@ -51,14 +64,17 @@ export const createCompanyTripRequestSchema = z
     automatic: z.boolean().optional(),
     isElectric: z.boolean().optional(),
     draft: z.boolean().optional(),
-    contactName: z.string().max(150).optional(),
+    contactName: z.string().trim().max(150).optional(),
     contactPhone: phoneSchema.optional(),
+    additionalPhones: additionalPhonesSchema.optional(),
+    contactEmail: contactEmailSchema.optional().nullable(),
     category: b2bTripCategorySchema.optional().default('DELIVERY'),
     secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
     workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
     otpRequired: z.boolean().optional(),
     yardRuleRequired: z.boolean().optional(),
     customChecklistConfig: z.array(customChecklistItemSchema).max(50).optional().nullable(),
+    pickupRegionId: z.string().uuid('Select a valid pickup region.').optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.category === 'VEHICLE_CHANGE') {
@@ -142,6 +158,39 @@ export const createCompanyTripRequestSchema = z
       });
     }
 
+    // require receiver contact for non-draft trip requests
+    if (!data.draft) {
+      if (!data.contactName || data.contactName.trim().length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Receiver contact person name is required (at least 2 characters)',
+          path: ['contactName'],
+        });
+      }
+      if (!data.contactPhone || !data.contactPhone.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Receiver contact phone number is required',
+          path: ['contactPhone'],
+        });
+      }
+    }
+
+    if (data.additionalPhones && data.additionalPhones.length > 0) {
+      const seen = new Set<string>(data.contactPhone ? [data.contactPhone] : []);
+      for (const extra of data.additionalPhones) {
+        if (seen.has(extra)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Additional phone numbers must be unique and different from the primary phone',
+            path: ['additionalPhones'],
+          });
+          break;
+        }
+        seen.add(extra);
+      }
+    }
+
     // validate note field if provided
     if (data.note !== undefined && !isValidNote(data.note)) {
       ctx.addIssue({
@@ -165,9 +214,11 @@ export const createCompanyTripRequestSchema = z
 export const saveCompanyTripRequestDraftSchema = z
   .object({
     pickupAddress: z.string().max(500).optional().nullable(),
+    pickupShortName: z.string().trim().max(150).optional().nullable(),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90').optional().nullable(),
     pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180').optional().nullable(),
     dropAddress: z.string().max(500).optional().nullable(),
+    dropShortName: z.string().trim().max(150).optional().nullable(),
     dropLatitude: z.number().min(-90, 'Drop latitude must be between -90 and 90').max(90, 'Drop latitude must be between -90 and 90').optional().nullable(),
     dropLongitude: z.number().min(-180, 'Drop longitude must be between -180 and 180').max(180, 'Drop longitude must be between -180 and 180').optional().nullable(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').optional().nullable(),
@@ -180,6 +231,8 @@ export const saveCompanyTripRequestDraftSchema = z
     isElectric: z.boolean().optional().nullable(),
     contactName: z.string().max(150).optional().nullable(),
     contactPhone: phoneSchema.optional().nullable(),
+    additionalPhones: additionalPhonesSchema.optional().nullable(),
+    contactEmail: contactEmailSchema.optional().nullable(),
     category: b2bTripCategorySchema.optional().nullable(),
     secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
     workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
@@ -187,6 +240,7 @@ export const saveCompanyTripRequestDraftSchema = z
     yardRuleRequired: z.boolean().optional().nullable(),
     customChecklistConfig: z.array(customChecklistItemSchema).max(50).optional().nullable(),
     estimatedAmount: z.number().finite().nonnegative().max(99999999.99).optional().nullable(),
+    pickupRegionId: z.string().uuid('Select a valid pickup region.').optional().nullable(),
   })
   .superRefine((data, ctx) => {
     // validate note if provided
@@ -224,9 +278,11 @@ export const listCompanyOrdersQuerySchema = listCompanyTripRequestsSchema;
 export const updateCompanyTripRequestSchema = z
   .object({
     pickupAddress: z.string().min(1, 'Pickup address is required').max(500).optional(),
+    pickupShortName: z.string().trim().max(150).optional().nullable(),
     pickupLatitude: z.number().min(-90, 'Pickup latitude must be between -90 and 90').max(90, 'Pickup latitude must be between -90 and 90').optional(),
     pickupLongitude: z.number().min(-180, 'Pickup longitude must be between -180 and 180').max(180, 'Pickup longitude must be between -180 and 180').optional(),
     dropAddress: z.string().min(1, 'Drop address is required').max(500).optional(),
+    dropShortName: z.string().trim().max(150).optional().nullable(),
     dropLatitude: z.number().min(-90, 'Drop latitude must be between -90 and 90').max(90, 'Drop latitude must be between -90 and 90').optional(),
     dropLongitude: z.number().min(-180, 'Drop longitude must be between -180 and 180').max(180, 'Drop longitude must be between -180 and 180').optional(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').optional(),
@@ -237,8 +293,10 @@ export const updateCompanyTripRequestSchema = z
     vehicleType: z.string().max(100).optional(),
     automatic: z.boolean().optional(),
     isElectric: z.boolean().optional(),
-    contactName: z.string().max(150).optional(),
+    contactName: z.string().trim().max(150).optional(),
     contactPhone: phoneSchema.optional(),
+    additionalPhones: additionalPhonesSchema.optional(),
+    contactEmail: contactEmailSchema.optional().nullable(),
     category: b2bTripCategorySchema.optional().nullable(),
     secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
     workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
@@ -246,6 +304,7 @@ export const updateCompanyTripRequestSchema = z
     yardRuleRequired: z.boolean().optional().nullable(),
     customChecklistConfig: z.array(customChecklistItemSchema).max(50).optional().nullable(),
     estimatedAmount: z.number().finite().nonnegative().max(99999999.99).optional().nullable(),
+    pickupRegionId: z.string().uuid('Select a valid pickup region.').optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.category !== undefined && data.category !== null && data.category !== 'OTHER_WORKS') {

@@ -21,6 +21,7 @@ export function createSupportContactsModule(prisma: PrismaClient = prismaService
     repository,
     regionRepository,
     service,
+    tripContactResolver: service,
     controller,
     publicRouter: createPublicSupportContactRouter(controller),
     driverRouter: createDriverSupportContactRouter(controller),

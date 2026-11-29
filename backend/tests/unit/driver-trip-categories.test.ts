@@ -12,6 +12,7 @@ import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.
 import { TripCategoryPolicyService } from '@modules/driver-trips/services/trip-category-policy.service.js';
 import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service.js';
 import { TripPayoutSnapshotService } from '@modules/driver-trips/services/trip-payout-snapshot.service.js';
+import { parseStartTripRequest } from '@modules/driver-trips/validations/driver-trips.validation.js';
 
 const DRIVER_ID = '3a15a7da-3dc1-4772-b218-150e6376fc88';
 const TRIP_ID = '1d52b7b5-4595-47b2-a31d-4b53f2503e89';
@@ -88,6 +89,7 @@ function makeRepo(overrides: Partial<IDriverTripsRepository> = {}): IDriverTrips
   return {
     findActiveByDriverId: vi.fn().mockResolvedValue([]),
     findByIdForDriver: vi.fn().mockResolvedValue(null),
+    findRegionContextForDriver: vi.fn().mockResolvedValue(null),
     findById: vi.fn().mockResolvedValue(null),
     markConcernPending: vi.fn().mockResolvedValue(true),
     setCloseSelfiePath: vi.fn().mockResolvedValue(true),
@@ -164,6 +166,42 @@ describe('TripCategoryPolicyService', () => {
       endOdometerPhotoPath: evidenceKey('9'),
     });
     expect(otpResult).toEqual({ otpRequired: false, otpChannel: 'NONE', expectedOtp: null });
+  });
+
+  it('accepts customChecklistItems with empty ids and matches required items by label', () => {
+    const trip = {
+      entityType: 'B2B' as const,
+      category: 'OTHER_WORKS' as const,
+      otpRequired: false,
+      customChecklistConfig: [
+        { id: '', label: 'Job card signed', required: true },
+        { id: '', label: 'Tools checked', required: true },
+      ],
+    };
+
+    const parsed = parseStartTripRequest(TRIP_ID, {
+      selfiePath: 'selfies/start.jpg',
+      startOdometerReading: 5000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      customChecklistItems: [
+        { id: '', label: 'Job card signed', completed: true },
+        { id: '', label: 'Tools checked', completed: false },
+      ],
+    });
+
+    expect(() => policy.validateStartEvidence(trip, parsed.dto)).toThrow(BadRequestError);
+
+    const validParsed = parseStartTripRequest(TRIP_ID, {
+      selfiePath: 'selfies/start.jpg',
+      startOdometerReading: 5000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      customChecklistItems: [
+        { id: '', label: 'Job card signed', completed: true },
+        { id: '', label: 'Tools checked', completed: true },
+      ],
+    });
+
+    expect(policy.validateStartEvidence(trip, validParsed.dto)).toEqual([evidenceKey('0')]);
   });
 
   it('requires 4 close vehicle photos for DELIVERY/RETURN/VEHICLE_CHANGE/B2C but not OTHER_WORKS', () => {

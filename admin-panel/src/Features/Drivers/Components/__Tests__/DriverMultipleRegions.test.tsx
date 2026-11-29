@@ -121,7 +121,7 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
       expect(screen.getByText('Mumbai')).toBeInTheDocument()
     })
 
-    it('displays single operating area for single-region driver', () => {
+    it('displays operating regions label for single-region driver', () => {
       render(
         <QueryClientProvider client={queryClient}>
           <DriversTable
@@ -132,7 +132,7 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
         </QueryClientProvider>
       )
 
-      expect(screen.getByText('Operating Area')).toBeInTheDocument()
+      expect(screen.getByText('Operating Regions')).toBeInTheDocument()
       expect(screen.getByText('Bengaluru')).toBeInTheDocument()
     })
   })

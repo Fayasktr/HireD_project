@@ -19,11 +19,18 @@ export interface CompanyUser {
   isActive?: boolean;
 }
 
+export interface CompanyRegionSummary {
+  id: string;
+  name: string;
+  code: string;
+}
+
 export interface CompanyDetails {
   id: string;
   companyName: string;
   contactEmail: string;
   isActive?: boolean;
+  regions?: CompanyRegionSummary[];
 }
 
 export interface SetupSessionPayload {

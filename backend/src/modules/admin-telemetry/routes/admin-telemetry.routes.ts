@@ -17,6 +17,7 @@ import {
 } from '../validations/admin-concerns.validation.js';
 import {
   liveTripsQuerySchema,
+  tripsListQuerySchema,
   tripIdParamSchema,
 } from '../validations/admin-telemetry.validation.js';
 import {
@@ -48,8 +49,8 @@ export function createAdminTelemetryRouter(
     }
   }
 
-  // list active trips telemetry
-  router.get('/', auth, validateQuery(liveTripsQuerySchema), (req, res, next) =>
+  // list trips for Trips Management desk
+  router.get('/', auth, validateQuery(tripsListQuerySchema), (req, res, next) =>
     controller.getLiveTrips(req, res, next)
   );
 

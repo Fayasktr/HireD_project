@@ -263,4 +263,89 @@ describe('company trip request repository', () => {
     );
     expect(found?.estimatedAmount).toBe(575);
   });
+
+  it('includes and maps trip expenses on findByCompanyId', async () => {
+    const createdAt = new Date('2026-11-28T10:00:00.000Z');
+    const reviewedAt = new Date('2026-11-28T12:00:00.000Z');
+    const findMany = vi.fn().mockResolvedValue([
+      {
+        id: 'order-exp-1',
+        code: 'ORD-EXP-1',
+        status: 'COMPLETED',
+        source: 'B2B_PORTAL',
+        companyId: 'company-1',
+        company: { companyName: 'Apex' },
+        notes: null,
+        route: null,
+        fare: { amount: '1500.00', estimatedAmount: '1400.00' },
+        vehicleRequirement: null,
+        contact: null,
+        cancellation: null,
+        rejection: null,
+        trip: {
+          id: 'trip-exp-1',
+          code: 'TRP-EXP-1',
+          status: 'COMPLETED',
+          driver: {
+            id: 'drv-1',
+            vehicleTypes: [],
+            fuelTypes: [],
+            gearTypes: [],
+            user: { fullName: 'Arun', phone: '+919999999999' },
+          },
+          expenses: [
+            {
+              id: 'exp-1',
+              type: 'TOLL',
+              amount: '120.50',
+              description: 'Highway toll',
+              status: 'APPROVED',
+              approvedAmount: '120.50',
+              rejectionReason: null,
+              reviewedAt,
+              createdAt,
+            },
+          ],
+        },
+        createdAt,
+        updatedAt: createdAt,
+      },
+    ]);
+    const count = vi.fn().mockResolvedValue(1);
+    const groupBy = vi.fn().mockResolvedValue([{ status: 'COMPLETED', _count: { _all: 1 } }]);
+    const repository = new PrismaCompanyTripRequestsRepository({
+      order: { findMany, count, groupBy },
+    } as unknown as PrismaClient);
+
+    const result = await repository.findByCompanyId('company-1', {
+      page: 1,
+      limit: 10,
+      status: 'COMPLETED' as any,
+    });
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          trip: expect.objectContaining({
+            include: expect.objectContaining({
+              expenses: { orderBy: { createdAt: 'asc' } },
+            }),
+          }),
+        }),
+      })
+    );
+    expect(result.items[0].expenses).toEqual([
+      {
+        id: 'exp-1',
+        type: 'TOLL',
+        amount: 120.5,
+        description: 'Highway toll',
+        status: 'APPROVED',
+        approvedAmount: 120.5,
+        rejectionReason: null,
+        reviewedAt: '2026-11-28T12:00:00.000Z',
+        createdAt: '2026-11-28T10:00:00.000Z',
+      },
+    ]);
+  });
 });

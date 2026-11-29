@@ -8,6 +8,7 @@ import type {
   CreateTripInput,
   TripCategory,
   EditPreStartTripInput,
+  EditTripAmountInput,
   CreateBackdatedTripInput,
 } from '../Types'
 
@@ -54,32 +55,54 @@ export function useTripsList(params?: {
   includeCompleted?: boolean
   isBackdated?: boolean
 }) {
-  const { activeRegions, availableRegions, regionQueryParam } = useActiveRegions()
+  const { activeRegions, availableRegions } = useActiveRegions()
   const { data: regionsData } = useRegionsQuery({ isActive: true, limit: 100 })
 
   const effectiveRegionId = useMemo(() => {
     if (params?.regionId) return params.regionId
-    // If exactly one region is selected and it is not the full set of available regions, map to regionId
+    // Narrow to backend `regionId` UUID only when selecting a strict subset of 1 region
     if (activeRegions.length === 1 && activeRegions.length < availableRegions.length) {
       const singleName = activeRegions[0].toLowerCase()
       const found = regionsData?.items?.find(
-        (r) => r.name.toLowerCase() === singleName || r.id === activeRegions[0]
+        (r) => r.name.toLowerCase() === singleName || r.id.toLowerCase() === singleName
       )
-      if (found) return found.id
+      if (found?.id) return found.id
     }
     return undefined
   }, [params?.regionId, activeRegions, availableRegions, regionsData?.items])
 
   const effectiveParams = useMemo(() => {
     const p = {
-      ...params,
-      regions: params?.regions || (regionQueryParam ? regionQueryParam : undefined),
-    }
-    if (effectiveRegionId) {
-      p.regionId = effectiveRegionId
+      search: params?.search,
+      status: params?.status,
+      page: params?.page,
+      limit: params?.limit,
+      entityType: params?.entityType,
+      category: params?.category,
+      b2cType: params?.b2cType,
+      date: params?.date,
+      fromDate: params?.fromDate,
+      toDate: params?.toDate,
+      includeCompleted: params?.includeCompleted,
+      isBackdated: params?.isBackdated,
+      ...(effectiveRegionId ? { regionId: effectiveRegionId } : {}),
     }
     return p
-  }, [params, regionQueryParam, effectiveRegionId])
+  }, [
+    params?.search,
+    params?.status,
+    params?.page,
+    params?.limit,
+    params?.entityType,
+    params?.category,
+    params?.b2cType,
+    params?.date,
+    params?.fromDate,
+    params?.toDate,
+    params?.includeCompleted,
+    params?.isBackdated,
+    effectiveRegionId,
+  ])
 
   return useQuery({
     queryKey: TRIP_QUERY_KEYS.list(effectiveParams),
@@ -120,7 +143,26 @@ export function useEditPreStartTrip() {
       tripsApi.editPreStartTrip(id, payload),
     onSuccess: (updatedTrip) => {
       queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
-      queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
+      queryClient.invalidateQueries({ queryKey: ['trip-logs'] })
+      queryClient.invalidateQueries({ queryKey: ['telemetry'] })
+      if (updatedTrip.id && updatedTrip.clientName) {
+        queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
+      }
+    },
+  })
+}
+
+export function useEditTripAmount() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: EditTripAmountInput }) =>
+      tripsApi.editTripAmount(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
+      queryClient.invalidateQueries({ queryKey: ['trip-logs'] })
+      queryClient.invalidateQueries({ queryKey: ['telemetry'] })
+      queryClient.invalidateQueries({ queryKey: ['b2b'] })
+      queryClient.invalidateQueries({ queryKey: ['companies'] })
     },
   })
 }

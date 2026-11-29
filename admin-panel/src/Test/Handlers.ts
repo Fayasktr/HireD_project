@@ -53,8 +53,10 @@ import type {
   BackdatedReviewItem,
   TripCategory,
   EditPreStartTripInput,
+  EditTripAmountInput,
   CreateBackdatedTripInput,
 } from '@/Features/Trips/Types'
+import type { TripActivityLogItem } from '@/Features/TripLogs/Types'
 import type { Statement } from '@/Features/Invoices/Types'
 
 export interface MockAdminRecord {
@@ -246,6 +248,7 @@ let inMemoryOnboardingDrivers: Driver[] = JSON.parse(JSON.stringify(REFERENCE_ON
 let inMemoryRosterDrivers: Driver[] = JSON.parse(JSON.stringify(REFERENCE_ROSTER_DRIVERS))
 let inMemoryOrders: Order[] = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
 let inMemoryTrips: Trip[] = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
+let inMemoryTripActivityLogs: TripActivityLogItem[] = []
 let inMemoryStatements: Statement[] = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
 
 export const INITIAL_B2C_PACKAGES: B2CPackage[] = [
@@ -718,6 +721,7 @@ export function resetTestDatabase(): void {
   inMemoryRosterDrivers = JSON.parse(JSON.stringify(REFERENCE_ROSTER_DRIVERS))
   inMemoryOrders = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
   inMemoryTrips = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
+  inMemoryTripActivityLogs = []
   inMemoryStatements = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
   inMemoryLocations = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
   inMemoryRegions = JSON.parse(JSON.stringify(INITIAL_REGIONS))
@@ -1911,9 +1915,7 @@ export const handlers = [
       startOdometerReading: body.startOdometerReading,
       endOdometerReading: body.endOdometerReading,
       tripAmount: body.tripAmount || 0,
-      driverSplitPercent: body.driverSplitPercent || 70,
-      driverShareAmount: Number((((body.tripAmount || 0) * (body.driverSplitPercent || 70)) / 100).toFixed(2)),
-      companyShareAmount: Number(((body.tripAmount || 0) - (((body.tripAmount || 0) * (body.driverSplitPercent || 70)) / 100)).toFixed(2)),
+      driverShareAmount: 0,
       otpCode: '123456',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -1940,7 +1942,7 @@ export const handlers = [
   http.post('/api/v1/staff/trips', async ({ request }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as Partial<Trip> & {
-      driverSplitPercent: number
+      driverSplitPercent?: number
       tripAmount: number
       clientName: string
       contactPersonName: string
@@ -1983,9 +1985,9 @@ export const handlers = [
       transmission: body.transmission || null,
       driverVehicleNumber: body.vehicleNumber || null,
       tripAmount: body.tripAmount,
-      driverSplitPercent: body.driverSplitPercent,
-      driverShareAmount: Number(((body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)),
-      companyShareAmount: Number((body.tripAmount - (body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)),
+      driverSplitPercent: body.driverSplitPercent ?? 0,
+      driverShareAmount: body.driverSplitPercent != null ? Number(((body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)) : 0,
+      companyShareAmount: body.driverSplitPercent != null ? Number((body.tripAmount - (body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)) : body.tripAmount,
       status: body.driverId ? 'ASSIGNED' : 'UNASSIGNED',
       otpCode: '123456',
       driverId: body.driverId || null,
@@ -2072,15 +2074,45 @@ export const handlers = [
       return HttpResponse.json({ status: 'error', message: 'Trip not found' }, { status: 404 })
     }
     const existingTrip = inMemoryTrips[tripIndex]
-    if (existingTrip.status !== 'ASSIGNED' && existingTrip.status !== 'UNASSIGNED') {
+    const isEditableStatus =
+      existingTrip.status === 'ASSIGNED' ||
+      existingTrip.status === 'UNASSIGNED' ||
+      existingTrip.status === 'STARTED'
+    if (!isEditableStatus) {
       return HttpResponse.json(
-        { status: 'error', message: 'Trip has already started. Pre-start modifications are permanently locked (FR-1102).' },
+        { status: 'error', message: 'Completed or cancelled trips cannot be edited.' },
         { status: 400 }
       )
     }
+    const isActiveTrip = existingTrip.status === 'STARTED'
     const body = (await request.json()) as EditPreStartTripInput
+    const changes: Record<string, { from: unknown; to: unknown }> = {}
+    if (body.pickupAddress && body.pickupAddress !== existingTrip.pickupAddress) {
+      changes.pickupAddress = { from: existingTrip.pickupAddress, to: body.pickupAddress }
+    }
+    if (body.dropAddress && body.dropAddress !== existingTrip.dropAddress) {
+      changes.dropAddress = { from: existingTrip.dropAddress, to: body.dropAddress }
+    }
+    if (body.contactName && body.contactName !== existingTrip.contactPersonName) {
+      changes.contactName = { from: existingTrip.contactPersonName, to: body.contactName }
+    }
+    if (body.contactPhone && body.contactPhone !== existingTrip.contactPersonPhone) {
+      changes.contactPhone = { from: existingTrip.contactPersonPhone, to: body.contactPhone }
+    }
+    if (body.pickupRegionId !== undefined && body.pickupRegionId !== existingTrip.pickupRegionId) {
+      changes.pickupRegionId = { from: existingTrip.pickupRegionId ?? null, to: body.pickupRegionId }
+    }
+    if (body.company && body.company !== existingTrip.clientName) {
+      changes.company = { from: existingTrip.clientName, to: body.company }
+    }
+    if (body.driverMessage?.trim()) {
+      changes.driverMessage = { from: null, to: body.driverMessage.trim() }
+    }
+
     const updatedTrip: Trip = {
       ...existingTrip,
+      clientName: body.company || existingTrip.clientName,
+      otpRequired: body.otpRequired ?? existingTrip.otpRequired,
       vehicleType: (body.vehicleNeeded as VehicleRequirementType) || existingTrip.vehicleType,
       pickupAddress: body.pickupAddress || existingTrip.pickupAddress,
       pickupLatitude: body.pickupLatitude ?? existingTrip.pickupLatitude,
@@ -2090,10 +2122,165 @@ export const handlers = [
       dropLongitude: body.dropLongitude ?? existingTrip.dropLongitude,
       scheduledDatetime: body.scheduledAt || existingTrip.scheduledDatetime,
       driverId: body.driverId !== undefined ? body.driverId : existingTrip.driverId,
+      pickupRegionId: body.pickupRegionId !== undefined ? body.pickupRegionId : existingTrip.pickupRegionId,
+      contactPersonName: body.contactName ?? existingTrip.contactPersonName,
+      contactPersonPhone: body.contactPhone ?? existingTrip.contactPersonPhone,
+      b2cDetail: existingTrip.b2cDetail
+        ? {
+            ...existingTrip.b2cDetail,
+            customerEmail:
+              body.customerEmail !== undefined ? body.customerEmail : existingTrip.b2cDetail.customerEmail,
+            extraContactPhone:
+              body.extraContactPhone !== undefined
+                ? body.extraContactPhone
+                : existingTrip.b2cDetail.extraContactPhone,
+          }
+        : existingTrip.b2cDetail,
       updatedAt: new Date().toISOString(),
     }
     inMemoryTrips[tripIndex] = updatedTrip
+
+    const changedFields = Object.keys(changes)
+    inMemoryTripActivityLogs.push({
+      id: `log-${Date.now()}-${inMemoryTripActivityLogs.length}`,
+      tripId: updatedTrip.id,
+      tripCode: updatedTrip.tripCode,
+      company: updatedTrip.clientName,
+      pickupRegionId: updatedTrip.pickupRegionId ?? null,
+      eventType: 'TRIP_EDITED',
+      category: 'EDIT',
+      actor: {
+        type: 'ADMIN',
+        userId: currentActiveAdmin?.id ?? 'adm-1',
+        name: currentActiveAdmin?.name ?? 'Admin User',
+        role: currentActiveAdmin?.role ?? 'ADMIN',
+      },
+      fromDriver: null,
+      toDriver: null,
+      summary: isActiveTrip
+        ? `Active trip details edited (${changedFields.join(', ') || 'details'})`
+        : `Trip details edited (${changedFields.join(', ') || 'details'})`,
+      reason: body.reason ?? body.notes ?? body.driverMessage ?? null,
+      metadata: {
+        changes,
+        activeEdit: isActiveTrip,
+        ...(body.driverMessage ? { driverMessage: body.driverMessage } : {}),
+      },
+      isSynthesized: false,
+      createdAt: new Date().toISOString(),
+    })
+
     return HttpResponse.json({ status: 'success', data: { trip: updatedTrip } })
+  }),
+
+  http.patch('/api/v1/staff/trips/:id/amount', async ({ params, request }) => {
+    const tripIndex = inMemoryTrips.findIndex((t) => t.id === params.id)
+    if (tripIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Trip not found' }, { status: 404 })
+    }
+    const existingTrip = inMemoryTrips[tripIndex]
+    if (existingTrip.isAmountEditable === false) {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          message:
+            existingTrip.amountEditLockReason ||
+            'Trip amount is locked because this trip is already included in a submitted statement or invoice',
+        },
+        { status: 409 }
+      )
+    }
+    const body = (await request.json()) as EditTripAmountInput
+    const previousAmount = existingTrip.tripAmount
+    const nextCompanyShare = Math.max(0, body.tripAmount - existingTrip.driverShareAmount)
+    const updatedTrip: Trip = {
+      ...existingTrip,
+      tripAmount: body.tripAmount,
+      companyShareAmount: nextCompanyShare,
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryTrips[tripIndex] = updatedTrip
+
+    inMemoryTripActivityLogs.push({
+      id: `log-amt-${Date.now()}-${inMemoryTripActivityLogs.length}`,
+      tripId: updatedTrip.id,
+      tripCode: updatedTrip.tripCode,
+      company: updatedTrip.clientName,
+      pickupRegionId: updatedTrip.pickupRegionId ?? null,
+      eventType: 'TRIP_EDITED',
+      category: 'EDIT',
+      actor: {
+        type: 'ADMIN',
+        userId: currentActiveAdmin?.id ?? 'adm-1',
+        name: currentActiveAdmin?.name ?? 'Accounts Lead',
+        role: currentActiveAdmin?.role ?? 'ACCOUNTS',
+      },
+      fromDriver: null,
+      toDriver: null,
+      summary: `Trip amount updated from ₹${previousAmount} to ₹${body.tripAmount}`,
+      reason: body.reason,
+      metadata: {
+        amountEdited: true,
+        previousAmount,
+        newAmount: body.tripAmount,
+        changes: {
+          tripAmount: { from: previousAmount, to: body.tripAmount },
+        },
+      },
+      isSynthesized: false,
+      createdAt: new Date().toISOString(),
+    })
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        id: updatedTrip.id,
+        code: updatedTrip.tripCode,
+        previousAmount,
+        tripAmount: body.tripAmount,
+        companyShareAmount: nextCompanyShare,
+        walletCreditAmount: updatedTrip.driverShareAmount,
+        reason: body.reason,
+        editedByAdminId: currentActiveAdmin?.id ?? 'adm-1',
+        editedAt: new Date().toISOString(),
+      },
+    })
+  }),
+
+  http.get('/api/v1/staff/trips/:id/logs', ({ params }) => {
+    const trip = inMemoryTrips.find((t) => t.id === params.id)
+    const logs = inMemoryTripActivityLogs.filter((l) => l.tripId === params.id)
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        trip: {
+          id: trip?.id ?? String(params.id),
+          code: trip?.tripCode ?? 'TRP-1001',
+          company: trip?.clientName ?? 'Client',
+          status: trip?.status ?? 'ASSIGNED',
+          pickupRegionId: trip?.pickupRegionId ?? null,
+          createdAt: trip?.createdAt ?? new Date().toISOString(),
+        },
+        logs,
+      },
+    })
+  }),
+
+  http.get('/api/v1/staff/trip-logs', () => {
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        logs: inMemoryTripActivityLogs,
+        pagination: {
+          page: 1,
+          limit: 25,
+          total: inMemoryTripActivityLogs.length,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      },
+    })
   }),
 
   http.post('/api/v1/staff/trips/:id/offline-approval', ({ params }) => {

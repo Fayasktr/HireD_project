@@ -24,6 +24,9 @@ export const ACTIVE_TRIP_INCLUDE = {
   execution: true,
   closure: true,
   commercial: true,
+  order: {
+    select: { pickupRegionId: true },
+  },
   concerns: {
     orderBy: { createdAt: 'desc' as const },
     take: 1,
@@ -151,6 +154,7 @@ export function toTripRecord(trip: any): TripRecord {
     id: trip.id,
     code: trip.code,
     orderId: trip.orderId ?? null,
+    pickupRegionId: trip.pickupRegionId ?? trip.order?.pickupRegionId ?? null,
     driverId: trip.driverId,
     status: trip.status,
     entityType: (trip.entityType ?? 'B2B') as TripEntityType,
@@ -165,6 +169,8 @@ export function toTripRecord(trip: any): TripRecord {
     destinationLongitude: route.destinationLongitude ?? 0,
     pickupAddress: route.pickupAddress ?? '',
     dropAddress: route.dropAddress ?? '',
+    pickupShortName: route.pickupShortName ?? null,
+    dropShortName: route.dropShortName ?? null,
     routeShortLabel: route.routeShortLabel ?? null,
     company: trip.company,
     vehicleNeeded: route.vehicleNeeded ?? '',

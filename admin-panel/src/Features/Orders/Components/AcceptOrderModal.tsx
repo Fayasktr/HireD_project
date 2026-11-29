@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { formatTime12h } from '@/Lib/Utils'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
@@ -67,6 +68,9 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
   )
 
   const chartEstimatedFare = estimate?.clientEstimate?.estimatedFare ?? null
+  const baselineFare =
+    chartEstimatedFare ??
+    (order.estimatedAmount && order.estimatedAmount > 0 ? order.estimatedAmount : null)
   const defaultAmount = existingFare && existingFare > 0
     ? String(existingFare)
     : chartEstimatedFare !== null
@@ -78,10 +82,10 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
   const isFareOverridden = Boolean(
     !isCreditHeld &&
     canViewPrices &&
-    chartEstimatedFare !== null &&
+    baselineFare !== null &&
     Number.isFinite(parsedAmount) &&
     parsedAmount > 0 &&
-    Math.abs(parsedAmount - chartEstimatedFare) > 0.009,
+    Math.abs(parsedAmount - baselineFare) > 0.009,
   )
 
   const missingChartForAdmin =
@@ -234,7 +238,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
         <div className="flex justify-between">
           <span className="text-text-muted">Schedule & Distance:</span>
           <span className="font-medium text-text">
-            {order.scheduledDate} at {order.scheduledTime}
+            {order.scheduledDate} at {formatTime12h(order.scheduledTime)}
             {order.distanceKm > 0 ? ` • ${order.distanceKm} km` : ''}
           </span>
         </div>

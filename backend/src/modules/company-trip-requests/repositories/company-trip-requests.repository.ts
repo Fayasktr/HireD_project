@@ -53,6 +53,8 @@ export interface ICompanyTripRequestsRepository {
     scheduledAt: Date,
     excludeId?: string
   ): Promise<CompanyTripRequestEntity | null>;
+  findCompanyActiveRegionIds?(companyId: string): Promise<string[]>;
+  isRegionActive?(regionId: string): Promise<boolean>;
 }
 
 export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequestsRepository {
@@ -409,5 +411,21 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       select: { code: true },
     });
     return record ? record.code : null;
+  }
+
+  public async findCompanyActiveRegionIds(companyId: string): Promise<string[]> {
+    const rows = await this.prisma.companyRegion.findMany({
+      where: { companyId, region: { isActive: true } },
+      select: { regionId: true },
+    });
+    return rows.map((row) => row.regionId);
+  }
+
+  public async isRegionActive(regionId: string): Promise<boolean> {
+    const region = await this.prisma.region.findFirst({
+      where: { id: regionId, isActive: true },
+      select: { id: true },
+    });
+    return Boolean(region);
   }
 }

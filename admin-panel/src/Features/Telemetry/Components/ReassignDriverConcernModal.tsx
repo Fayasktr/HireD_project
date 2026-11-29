@@ -149,6 +149,7 @@ export const ReassignDriverConcernModal: React.FC<ReassignDriverConcernModalProp
   })} at ${scheduledDateObj.toLocaleTimeString(undefined, {
     hour: '2-digit',
     minute: '2-digit',
+    hour12: true,
   })}`
 
   const handleSubmit = async (e: React.FormEvent) => {

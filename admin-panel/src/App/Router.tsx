@@ -9,6 +9,7 @@ import {
   TRIP_LOGS,
   LIVE_MONITOR,
   COMPANIES,
+  COMPANY_DETAIL,
   B2B_ACCOUNTS,
   DRIVERS,
   DRIVER_ONBOARDING,
@@ -49,6 +50,9 @@ const OrdersPage = lazy(() =>
 const TripsPage = lazy(() =>
   import('@/Features/Trips/Pages/TripsPage').then((m) => ({ default: m.TripsPage }))
 )
+const TripDetailPage = lazy(() =>
+  import('@/Features/Trips/Pages/TripDetailPage').then((m) => ({ default: m.TripDetailPage }))
+)
 const TripLogsPage = lazy(() =>
   import('@/Features/TripLogs/Pages/TripLogsPage').then((m) => ({ default: m.TripLogsPage }))
 )
@@ -65,6 +69,9 @@ const DriverOnboardingPage = lazy(() =>
 // Management & Analytics Pages (Lazy-Loaded)
 const B2BAccountsPage = lazy(() =>
   import('@/Features/B2B/Pages/B2BAccountsPage').then((m) => ({ default: m.B2BAccountsPage }))
+)
+const CompanyDetailPage = lazy(() =>
+  import('@/Features/B2B/Pages/CompanyDetailPage').then((m) => ({ default: m.CompanyDetailPage }))
 )
 const InvoicesPage = lazy(() =>
   import('@/Features/Invoices/Pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage }))
@@ -167,6 +174,14 @@ export const routes: RouteObject[] = [
                   </Suspense>
                 ),
               },
+              {
+                path: `${TRIPS}/:id`,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <TripDetailPage />
+                  </Suspense>
+                ),
+              },
             ],
           },
           {
@@ -237,6 +252,14 @@ export const routes: RouteObject[] = [
                 element: (
                   <Suspense fallback={<PageLoader />}>
                     <B2BAccountsPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: COMPANY_DETAIL,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <CompanyDetailPage />
                   </Suspense>
                 ),
               },

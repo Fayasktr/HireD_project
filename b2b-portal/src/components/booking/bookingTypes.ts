@@ -27,6 +27,7 @@ export type VehicleTier = VehicleCategory;
 
 export interface LocationCoordinate {
   address: string;
+  shortName?: string;
   lat: number;
   lng: number;
 }

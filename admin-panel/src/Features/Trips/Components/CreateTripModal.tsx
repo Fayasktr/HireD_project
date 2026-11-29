@@ -63,7 +63,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const [scheduledDatetime, setScheduledDatetime] = useState('')
 
   const [tripAmount, setTripAmount] = useState<number | ''>('')
-  const [driverSplitPercent, setDriverSplitPercent] = useState<number | ''>('')
   const [selectedDriverId, setSelectedDriverId] = useState<string>('')
   const [outsourcedAmount, setOutsourcedAmount] = useState<number | ''>('')
   const [category, setCategory] = useState<TripCategory>('DELIVERY')
@@ -104,12 +103,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   }, [activeDrivers, scheduledDatetime, derivedVehicleType])
 
   if (!isOpen) return null
-
-  // Computed Financials
-  const numericAmount = typeof tripAmount === 'number' ? tripAmount : 0
-  const numericSplit = typeof driverSplitPercent === 'number' ? driverSplitPercent : 0
-  const driverShare = Number(((numericAmount * numericSplit) / 100).toFixed(2))
-  const companyShare = Number((numericAmount - driverShare).toFixed(2))
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -161,14 +154,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
       errors.tripAmount = 'Trip fare amount must be greater than zero.'
     }
 
-    if (
-      driverSplitPercent === '' ||
-      Number(driverSplitPercent) < 0 ||
-      Number(driverSplitPercent) > 100
-    ) {
-      errors.driverSplitPercent = 'Driver split must be between 0% and 100%.'
-    }
-
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       toast.warning('Please review and correct the highlighted fields before submitting.')
@@ -196,7 +181,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         vehicleNumber: vehicleNumber.trim() ? vehicleNumber.trim().toUpperCase() : undefined,
         transmission,
         tripAmount: Number(tripAmount),
-        driverSplitPercent: Number(driverSplitPercent),
         driverId: selectedDriverId || undefined,
         outsourcedAmount: outsourcedAmount !== '' ? Number(outsourcedAmount) : undefined,
         category,
@@ -489,39 +473,8 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
             </div>
           </div>
 
-          {/* Revenue Split & Driver Allocation */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-gray-200">
-            <div>
-              <label htmlFor="driver-split" className="text-xs font-semibold text-text block mb-1">
-                Driver Payout Split % <span className="text-rose-500">*</span>
-              </label>
-              <Input
-                id="driver-split"
-                type="number"
-                min="0"
-                max="100"
-                required
-                placeholder="e.g. 70"
-                value={driverSplitPercent}
-                onChange={(e) => {
-                  const val = e.target.value === '' ? '' : Number(e.target.value)
-                  setDriverSplitPercent(val)
-                  clearFieldError('driverSplitPercent')
-                }}
-                error={fieldErrors.driverSplitPercent}
-              />
-              <span className="text-[10px] text-text-muted mt-1 block">
-                Platform retains: {typeof driverSplitPercent === 'number' ? 100 - driverSplitPercent : 0}%
-              </span>
-            </div>
-
-            <div className="p-3 bg-purple-50 rounded-xl border border-purple-200 flex flex-col justify-center text-xs">
-              <span className="text-[10px] font-bold text-text-muted uppercase">Revenue Share Breakdown</span>
-              <p className="font-bold text-text mt-1">
-                Driver: <span className="text-emerald-700">₹{driverShare.toLocaleString('en-IN')}</span> • Platform: <span className="text-primary">₹{companyShare.toLocaleString('en-IN')}</span>
-              </p>
-            </div>
-
+          {/* Driver Allocation */}
+          <div className="pt-2 border-t border-gray-200">
             <div>
               <Select
                 id="driver-assign"

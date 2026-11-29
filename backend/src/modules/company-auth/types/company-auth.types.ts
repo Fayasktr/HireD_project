@@ -14,6 +14,12 @@ import {
 
 export * from './company-auth.entities.types.js';
 
+export interface CompanyRegionDto {
+  id: string;
+  name: string;
+  code: string;
+}
+
 export interface CompanyPublicDto {
   id: string;
   companyName: string;
@@ -28,6 +34,7 @@ export interface CompanyPublicDto {
   isSuspended: boolean;
   mustChangePassword: boolean;
   hasPasskeys?: boolean;
+  regions?: CompanyRegionDto[];
   createdAt: string;
   updatedAt: string;
 }
@@ -139,10 +146,17 @@ export interface ResetPasswordInput {
   clientTimestamp?: string;
 }
 
+export interface UpdateCompanyProfileInput {
+  contactPerson: string;
+  contactPhone: string;
+  contactEmail: string;
+}
+
 export interface ICompanyAccountRepository {
   changePassword(companyId: string, oldHash: string, newHash: string): Promise<boolean>;
   findCompanyByEmail(email: string): Promise<CompanyEntity | null>;
   findCompanyById(id: string): Promise<CompanyEntity | null>;
+  updateContactProfile(companyId: string, input: UpdateCompanyProfileInput): Promise<CompanyEntity>;
   updatePasswordAndActivate(companyId: string, newPasswordHash: string): Promise<CompanyEntity>;
   updateChallenge(companyId: string, challenge: string | null, expiresAt: Date | null): Promise<void>;
 }
@@ -235,6 +249,7 @@ export interface ICompanyAuthService {
   refreshToken(oldRefreshToken: string, ip?: string, ua?: string): Promise<{ accessToken: string; newRefreshToken: string }>;
   logout(refreshToken?: string): Promise<void>;
   getProfile(companyId: string): Promise<CompanyProfileDto>;
+  updateProfile(companyId: string, input: UpdateCompanyProfileInput): Promise<CompanyPublicDto>;
   requestPasswordReset(input: ForgotPasswordInput, ip?: string, ua?: string): Promise<{ message: string }>;
   verifyResetToken(rawToken: string): Promise<VerifyResetTokenResult>;
   resetPassword(input: ResetPasswordInput, ip?: string, ua?: string): Promise<{ message: string }>;
@@ -256,6 +271,7 @@ export interface ICompanyAuthController {
   refresh(req: Request, res: Response, next: NextFunction): Promise<void>;
   logout(req: Request, res: Response, next: NextFunction): Promise<void>;
   getProfile(req: Request, res: Response, next: NextFunction): Promise<void>;
+  updateProfile(req: Request, res: Response, next: NextFunction): Promise<void>;
   getPasskeyRegisterOptions(req: Request, res: Response, next: NextFunction): Promise<void>;
   verifyPasskeyRegistration(req: Request, res: Response, next: NextFunction): Promise<void>;
   getPasskeyLoginOptions(req: Request, res: Response, next: NextFunction): Promise<void>;
@@ -273,4 +289,5 @@ export interface CompanyAuthModule {
   passkeyService: ICompanyPasskeyService;
   controller: ICompanyAuthController;
   router: Router;
+  profileRouter: Router;
 }

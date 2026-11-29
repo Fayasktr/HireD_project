@@ -16,12 +16,15 @@ import { Button } from '@/Components/Ui/Button'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { formatPhoneNumber } from '@/Components/Ui'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { useUpdateTripOutsourcedShare } from '../Hooks/UseTripQueries'
 import { toast } from '@/Store/UseToastStore'
 import { TripB2CDetailsCard } from './TripB2CDetailsCard'
 import { EditPreStartTripModal } from './EditPreStartTripModal'
+import { EditTripAmountModal } from './EditTripAmountModal'
 import { TripOdometerVerificationCard } from './TripOdometerVerificationCard'
 import { TripActivityTimeline } from '@/Features/TripLogs/Components/TripActivityTimeline'
+import { canEditPreStartRole, canEditTripAmountRole } from '../Utils/TripEditPermissions'
 import type { Trip } from '../Types'
 
 interface TripDetailDrawerProps {
@@ -40,12 +43,14 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
   onAssignDriver,
 }) => {
   const currentAdmin = useAuthStore((s) => s.admin)
+  const { canViewPrices } = usePriceVisibility()
   const updateOutsourcedMutation = useUpdateTripOutsourcedShare()
 
   const [activeTab, setActiveTab] = useState<'details' | 'logs'>(initialTab)
   const [prevDrawerKey, setPrevDrawerKey] = useState(`${isOpen}-${initialTab}-${trip?.id ?? ''}`)
   const [isEditingOutsourced, setIsEditingOutsourced] = useState(false)
   const [isEditPreStartOpen, setIsEditPreStartOpen] = useState(false)
+  const [isEditAmountOpen, setIsEditAmountOpen] = useState(false)
   const [editAmount, setEditAmount] = useState<number | ''>('')
   const [editReason, setEditReason] = useState('')
   const [editError, setEditError] = useState<string | null>(null)
@@ -72,12 +77,8 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
     currentAdmin?.role === 'OPS_EXECUTIVE' ||
     currentAdmin?.role === 'LEAD_HEAD'
 
-  const canEditPreStart =
-    Boolean(currentAdmin?.isSuperAdmin) ||
-    currentAdmin?.role === 'SUPER_ADMIN' ||
-    currentAdmin?.role === 'ADMIN' ||
-    currentAdmin?.role === 'OPERATIONS_EXECUTIVE' ||
-    currentAdmin?.role === 'OPS_EXECUTIVE'
+  const canEditPreStart = canEditPreStartRole(currentAdmin)
+  const canEditTripAmount = canEditTripAmountRole(currentAdmin) && canViewPrices
   const handleStartEditOutsourced = () => {
     setEditAmount(currentOutsourcedAmount)
     setEditReason('')
@@ -348,18 +349,38 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
             )}
           </div>
 
-          {/* Financials & Split */}
+          {/* Financials & Payout */}
           <div className="p-4 bg-surface border border-border rounded-2xl space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
                 <IndianRupee className="w-4 h-4 text-primary" />
-                Commercial Value & Split
+                Fare &amp; Driver Payout
               </h3>
-              {isOutsourced && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                  Outsourced Payout Model (FR-511)
-                </span>
-              )}
+              <div className="flex items-center gap-2">
+                {isOutsourced && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                    Outsourced Payout Model (FR-511)
+                  </span>
+                )}
+                {canEditTripAmount && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsEditAmountOpen(true)}
+                    disabled={trip.isAmountEditable === false}
+                    title={
+                      trip.isAmountEditable === false
+                        ? trip.amountEditLockReason || 'Locked after billing'
+                        : 'Edit client trip amount (FR-1102)'
+                    }
+                    className="text-xs flex items-center gap-1 cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3 text-primary" />
+                    <span>Edit Amount</span>
+                  </Button>
+                )}
+              </div>
             </div>
 
             {/* Outsourced Trip Share Review Badge & Details */}
@@ -505,7 +526,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-center text-xs">
                 <div className="p-3 bg-gray-50 rounded-xl border border-border">
                   <span className="text-[10px] font-semibold text-text-muted uppercase">Agreed Fare</span>
                   <p className="text-lg font-bold text-text mt-0.5">
@@ -518,15 +539,11 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
                   <p className="text-lg font-bold text-emerald-700 mt-0.5">
                     <MaskedAmount amount={trip.driverShareAmount} />
                   </p>
-                  <span className="text-[10px] text-emerald-600 font-mono">({trip.driverSplitPercent}%)</span>
-                </div>
-
-                <div className="p-3 bg-purple-50 rounded-xl border border-purple-200">
-                  <span className="text-[10px] font-semibold text-primary uppercase">Platform Share</span>
-                  <p className="text-lg font-bold text-primary mt-0.5">
-                    <MaskedAmount amount={trip.companyShareAmount} />
-                  </p>
-                  <span className="text-[10px] text-purple-600 font-mono">({100 - trip.driverSplitPercent}%)</span>
+                  {trip.driverType && (
+                    <span className="text-[10px] text-emerald-700 font-semibold uppercase">
+                      {trip.driverType.replace(/_/g, ' ')}
+                    </span>
+                  )}
                 </div>
               </div>
             )}
@@ -545,7 +562,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
           </Button>
 
           <div className="flex items-center gap-2">
-            {(trip.status === 'ASSIGNED' || trip.status === 'UNASSIGNED') && canEditPreStart && (
+            {(trip.status === 'ASSIGNED' || trip.status === 'UNASSIGNED' || trip.status === 'STARTED') && canEditPreStart && (
               <Button
                 type="button"
                 variant="outline"
@@ -554,14 +571,8 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
                 className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" />
-                <span>Edit Pre-Start</span>
+                <span>{trip.status === 'STARTED' ? 'Edit Active Trip' : 'Edit Pre-Start'}</span>
               </Button>
-            )}
-
-            {trip.status === 'STARTED' && (
-              <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
-                In Transit — Pre-Start Edits Locked
-              </span>
             )}
 
             {!trip.driverId && trip.status === 'UNASSIGNED' && (
@@ -582,6 +593,15 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
           trip={trip}
           isOpen={isEditPreStartOpen}
           onClose={() => setIsEditPreStartOpen(false)}
+        />
+      )}
+
+      {/* Edit Trip Amount Modal (FR-1102) */}
+      {isEditAmountOpen && (
+        <EditTripAmountModal
+          trip={trip}
+          isOpen={isEditAmountOpen}
+          onClose={() => setIsEditAmountOpen(false)}
         />
       )}
     </>

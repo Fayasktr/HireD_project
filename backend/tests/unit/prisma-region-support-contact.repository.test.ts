@@ -189,6 +189,27 @@ describe('PrismaRegionSupportContactRepository', () => {
     });
   });
 
+  describe('findTripSupportAdminsByRegionIds', () => {
+    it('filters regional query to ADMIN, LEAD_HEAD, and OPERATIONS_EXECUTIVE roles', async () => {
+      prisma.adminRegion.findMany.mockResolvedValue([]);
+
+      await repository.findTripSupportAdminsByRegionIds([kochiRegion.id]);
+
+      expect(prisma.adminRegion.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            regionId: { in: [kochiRegion.id] },
+            region: { isActive: true },
+            admin: expect.objectContaining({
+              role: { in: ['ADMIN', 'LEAD_HEAD', 'OPERATIONS_EXECUTIVE'] },
+              user: { status: 'ACTIVE' },
+            }),
+          },
+        }),
+      );
+    });
+  });
+
   describe('findDefaultAdminContact', () => {
     it('maps user.phone/email fallback and orders by ROLE_PRIORITY', async () => {
       prisma.admin.findMany.mockResolvedValue([

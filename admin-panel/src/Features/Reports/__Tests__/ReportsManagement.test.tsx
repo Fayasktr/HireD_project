@@ -110,7 +110,7 @@ describe('Admin Operational Reports & Executive Analytics Suite (PRD A-13 / ADM-
     expect(screen.getByText('Total Variance Amount')).toBeInTheDocument()
     expect(screen.getAllByText('Fare Overrides')[0]).toBeInTheDocument()
     expect(screen.getByText(/Excess Expenses/i)).toBeInTheDocument()
-    expect(screen.getAllByText('Split Mismatches')[0]).toBeInTheDocument()
+    expect(screen.queryByText('Split Mismatches')).not.toBeInTheDocument()
 
     // Table rows
     expect(screen.getByText('TRP-2026-0042')).toBeInTheDocument()

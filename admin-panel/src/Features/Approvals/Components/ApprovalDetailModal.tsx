@@ -165,7 +165,7 @@ export function ApprovalDetailModal({
                   <span>Created Timestamp</span>
                 </div>
                 <p className="font-medium text-text text-[11px]">
-                  {new Date(record.createdAt).toLocaleString('en-IN')}
+                  {new Date(record.createdAt).toLocaleString('en-IN', { hour12: true })}
                 </p>
               </div>
 
@@ -175,7 +175,7 @@ export function ApprovalDetailModal({
                   <span>Decision Timestamp</span>
                 </div>
                 <p className="font-medium text-text text-[11px]">
-                  {record.reviewedAt ? new Date(record.reviewedAt).toLocaleString('en-IN') : 'Awaiting Review'}
+                  {record.reviewedAt ? new Date(record.reviewedAt).toLocaleString('en-IN', { hour12: true }) : 'Awaiting Review'}
                 </p>
               </div>
             </div>

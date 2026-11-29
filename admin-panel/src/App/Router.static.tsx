@@ -6,6 +6,7 @@ import {
   TRIPS,
   LIVE_MONITOR,
   COMPANIES,
+  COMPANY_DETAIL,
   B2B_ACCOUNTS,
   DRIVERS,
   DRIVER_ONBOARDING,
@@ -29,10 +30,12 @@ import { AppShell } from '@/Components/Layout/AppShell'
 import { DashboardPage } from '@/Components/Layout/DashboardPage'
 import { OrdersPage } from '@/Components/Layout/OrdersPage'
 import { TripsPage } from '@/Features/Trips/Pages/TripsPage'
+import { TripDetailPage } from '@/Features/Trips/Pages/TripDetailPage'
 import { LiveMonitorPage } from '@/Features/Telemetry/Pages/LiveMonitorPage'
 import { AdminManagementPage } from '@/Features/AdminManagement/Pages/AdminManagementPage'
 import { SuperAdminProfilePage } from '@/Features/Profile/Pages/SuperAdminProfilePage'
 import { B2BAccountsPage } from '@/Features/B2B/Pages/B2BAccountsPage'
+import { CompanyDetailPage } from '@/Features/B2B/Pages/CompanyDetailPage'
 import { DriverDirectoryPage } from '@/Features/Drivers/Pages/DriverDirectoryPage'
 import { DriverOnboardingPage } from '@/Features/Drivers/Pages/DriverOnboardingPage'
 import { ReportsPage } from '@/Features/Reports/Pages/ReportsPage'
@@ -92,6 +95,10 @@ export const routes: RouteObject[] = [
                 path: TRIPS,
                 element: <TripsPage />,
               },
+              {
+                path: `${TRIPS}/:id`,
+                element: <TripDetailPage />,
+              },
             ],
           },
           {
@@ -135,6 +142,10 @@ export const routes: RouteObject[] = [
               {
                 path: COMPANIES,
                 element: <B2BAccountsPage />,
+              },
+              {
+                path: COMPANY_DETAIL,
+                element: <CompanyDetailPage />,
               },
               {
                 path: B2B_ACCOUNTS,

@@ -203,6 +203,15 @@ export class ConflictError extends AppError {
   }
 }
 
+export class EmailAlreadyExistsError extends AppError {
+  public readonly statusCode = 409;
+  public readonly errorCode = 'EMAIL_ALREADY_EXISTS';
+
+  constructor(message = 'A company with this email address already exists.') {
+    super(message);
+  }
+}
+
 export class ValidationError extends AppError {
   public readonly statusCode = 422;
   public readonly errorCode = 'VALIDATION_ERROR';

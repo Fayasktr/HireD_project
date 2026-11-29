@@ -1,3 +1,7 @@
+import type { TripSupportContact } from '@shared/ports/trip-support-contact.port.js';
+
+export type { TripSupportContact };
+
 export type TripStatus = 'assigned' | 'ongoing' | 'closed';
 export type TripEntityType = 'B2B' | 'B2C';
 export type TripCategory = 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
@@ -87,6 +91,8 @@ export interface DriverTrip {
   destination: Coordinates;
   pickupAddress: string;
   dropAddress: string;
+  pickupShortName: string | null;
+  dropShortName: string | null;
   routeShortLabel: string | null;
   company: string;
   vehicleNeeded: string;
@@ -107,6 +113,8 @@ export interface DriverTrip {
   explanationRequired?: boolean;
   walletCreditAmount: number | null;
   hasCloseSelfie: boolean;
+  pickupRegionId: string | null;
+  supportContact: TripSupportContact | null;
 }
 
 export interface DriverTripsResult {

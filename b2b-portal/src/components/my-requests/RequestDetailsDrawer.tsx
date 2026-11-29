@@ -17,12 +17,14 @@ import {
   KeyRound,
   Copy,
   Check,
+  Receipt,
 } from 'lucide-react';
 import type { TransportationRequestItem } from './myRequestsTypes';
 import { useTripRequestDetails, useOrderDeliveryOtp } from '../../hooks/useTripRequests';
 import { getClosureOtpLabel } from '../../services/tripRequestService';
 import { toast } from '../../store/useToastStore';
-import { mapApiToRequestItem, STATUS_DOT_CLASS } from './myRequestsData';
+import { mapApiToRequestItem } from './myRequestsData';
+import { formatINR } from '../trip-history/tripHistoryUtils';
 import { canEditRequest, canCancelRequest } from './requestPolicies';
 import './myRequests.css';
 
@@ -83,8 +85,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
         >
           <div className="drawer-header">
             <div className="drawer-header-left">
-              <h2 className="drawer-title">Trip Request Details</h2>
-              <p className="drawer-subtitle">Fetching order #{targetId?.slice(0, 8)}...</p>
+              <div className="h-5 w-44 rounded-md bg-slate-200 animate-pulse" />
             </div>
             <button
               type="button"
@@ -96,12 +97,53 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
             </button>
           </div>
 
-          <div className="drawer-body-scrollable flex items-center justify-center p-12">
+          <div className="drawer-body-scrollable">
             {isLoading ? (
-              <div className="flex flex-col items-center justify-center text-center">
-                <Loader2 className="w-8 h-8 text-[#6F2794] animate-spin mb-3" />
-                <p className="text-sm font-semibold text-slate-800">Retrieving trip details</p>
-                <p className="text-xs text-slate-400 mt-1">Connecting to central fleet operations...</p>
+              <div className="flex flex-col gap-4" role="status" aria-label="Loading trip details">
+                {/* Request Information Skeleton */}
+                <div className="drawer-section-card">
+                  <div className="h-4 w-36 rounded bg-slate-200 animate-pulse mb-4" />
+                  <div className="info-keyval-grid">
+                    {Array.from({ length: 5 }).map((_, idx) => (
+                      <div key={idx} className="info-keyval-item">
+                        <div className="h-3 w-20 rounded bg-slate-100 animate-pulse mb-1.5" />
+                        <div className="h-4 w-28 rounded bg-slate-200 animate-pulse" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Journey Details Skeleton */}
+                <div className="drawer-section-card">
+                  <div className="h-4 w-32 rounded bg-slate-200 animate-pulse mb-4" />
+                  <div className="flex flex-col gap-3">
+                    <div className="h-10 w-full rounded-lg bg-slate-100 animate-pulse" />
+                    <div className="h-10 w-full rounded-lg bg-slate-100 animate-pulse" />
+                    <div className="h-9 w-full rounded-lg bg-slate-100 animate-pulse" />
+                  </div>
+                </div>
+
+                {/* Driver & Vehicle Skeleton */}
+                <div className="drawer-section-card">
+                  <div className="h-4 w-32 rounded bg-slate-200 animate-pulse mb-4" />
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-slate-200 animate-pulse shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-3.5 w-32 rounded bg-slate-200 animate-pulse" />
+                      <div className="h-3 w-44 rounded bg-slate-100 animate-pulse" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Timeline Skeleton */}
+                <div className="drawer-section-card">
+                  <div className="h-4 w-32 rounded bg-slate-200 animate-pulse mb-4" />
+                  <div className="space-y-3">
+                    {Array.from({ length: 3 }).map((_, idx) => (
+                      <div key={idx} className="h-8 w-full rounded bg-slate-100 animate-pulse" />
+                    ))}
+                  </div>
+                </div>
               </div>
             ) : isError ? (
               <div className="flex flex-col items-center justify-center text-center p-6 bg-rose-50 border border-rose-200 rounded-xl">
@@ -130,16 +172,13 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
     refCode,
     tripTypeDisplay,
     statusDisplay,
-    statusColor,
     scheduledDateLabel,
     scheduledTripDate,
     journeyDetails,
     vehicle,
     assignedDriver,
     lifecycleTimeline,
-    requestedBy,
     createdOn,
-    businessPurpose,
   } = request;
 
   const handleOpenGoogleMaps = () => {
@@ -191,12 +230,6 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
           <div className="drawer-header-left">
             <div className="drawer-title-row">
               <h2 className="drawer-title">{refCode} Details</h2>
-              <span className={`status-badge-pill ${statusColor}`}>
-                <span
-                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT_CLASS[statusColor] || 'bg-slate-400'}`}
-                />
-                {statusDisplay}
-              </span>
               {isLoading && (
                 <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 font-normal">
                   <Loader2 size={11} className="animate-spin text-[#6F2794]" />
@@ -204,9 +237,6 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
                 </span>
               )}
             </div>
-            <p className="drawer-subtitle">
-              Corporate Fleet Transport • {tripTypeDisplay}
-            </p>
           </div>
 
           <button
@@ -252,10 +282,6 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
                 <span className="info-value text-[#6F2794] font-semibold">{statusDisplay}</span>
               </div>
               <div className="info-keyval-item">
-                <span className="info-label">Requested By</span>
-                <span className="info-value">{requestedBy}</span>
-              </div>
-              <div className="info-keyval-item">
                 <span className="info-label">Requested On</span>
                 <span className="info-value">{createdOn}</span>
               </div>
@@ -276,10 +302,6 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
                   <span className="info-value">{request.categoryMeta.workType}</span>
                 </div>
               )}
-              <div className="info-keyval-item">
-                <span className="info-label">Business Purpose</span>
-                <span className="info-value">{businessPurpose}</span>
-              </div>
               <div className="info-keyval-item">
                 <span className="info-label">Scheduled Trip</span>
                 <span className="info-value font-mono">{scheduledTripDate || scheduledDateLabel}</span>
@@ -459,6 +481,74 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
               </div>
             )}
           </div>
+
+          {/* 4. Fare & Trip Expenses Section (COMPLETED trips only) */}
+          {request.status === 'COMPLETED' && (() => {
+            const expensesList = Array.isArray(request.expenses) ? request.expenses : [];
+            const baseFare = request.tripAmount ?? 0;
+            const totalExpenses = expensesList.reduce(
+              (sum, exp) => sum + (Number(exp.amount) || 0),
+              0
+            );
+            const totalFare = baseFare + totalExpenses;
+            const formatExpType = (raw?: string) =>
+              raw
+                ? raw.trim().toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+                : 'Expense';
+
+            return (
+              <div className="drawer-section-card">
+                <div className="drawer-section-title">
+                  <Receipt size={15} className="text-[#6F2794]" />
+                  <span>Fare &amp; Trip Expenses</span>
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>Base Trip Fare</span>
+                    <span className="font-semibold text-slate-900 font-mono">
+                      {formatINR(baseFare)}
+                    </span>
+                  </div>
+
+                  {expensesList.length > 0 && (
+                    <div className="pt-2 border-t border-slate-100 space-y-2">
+                      {expensesList.map((exp, idx) => {
+                        const desc = exp.description?.trim();
+                        return (
+                          <div key={exp.id || idx} className="flex items-start justify-between gap-3">
+                            <div className="flex flex-col">
+                              <span className="font-medium text-slate-700">
+                                {formatExpType(exp.type)}
+                              </span>
+                              {desc && (
+                                <span className="text-[11px] text-slate-500">{desc}</span>
+                              )}
+                            </div>
+                            <span className="font-semibold text-slate-800 font-mono shrink-0">
+                              {formatINR(Number(exp.amount) || 0)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-slate-600">
+                    <span>Total Expenses</span>
+                    <span className="font-semibold text-slate-900 font-mono">
+                      {formatINR(totalExpenses)}
+                    </span>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-sm font-bold text-slate-900">
+                    <span>Total Fare</span>
+                    <span className="text-[#6F2794] font-mono">{formatINR(totalFare)}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 5. Request Timeline Section */}
           <div className="drawer-section-card">

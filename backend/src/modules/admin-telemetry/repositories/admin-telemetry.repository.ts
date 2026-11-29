@@ -19,6 +19,7 @@ const liveTripInclude = {
     select: {
       id: true,
       driverCode: true,
+      driverType: true,
       vehicleTypes: true,
       fuelTypes: true,
       gearTypes: true,
@@ -34,14 +35,34 @@ const liveTripInclude = {
   route: true,
   contact: true,
   execution: true,
+  closure: true,
   commercial: true,
+  payoutSnapshot: true,
+  review: true,
+  expenses: {
+    orderBy: { createdAt: 'asc' as const },
+  },
   b2cDetail: true,
+  statementLineItems: {
+    select: {
+      statement: {
+        select: { status: true },
+      },
+    },
+  },
   odometerVerification: {
     select: {
       isDiscrepancyHeld: true,
       discrepancyPercent: true,
       odometerDistanceKm: true,
       gpsDistanceKm: true,
+      startOdometerReading: true,
+      endOdometerReading: true,
+      startOdometerPhotoKey: true,
+      endOdometerPhotoKey: true,
+      driverExplanation: true,
+      resolvedAt: true,
+      resolutionNote: true,
     },
   },
   order: {
@@ -104,14 +125,33 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     const where: Prisma.TripWhereInput = {};
 
     // Status filter
-    if (query.status === 'ASSIGNED') {
-      where.status = query.includeCompleted ? { in: ['ASSIGNED', 'CLOSED'] } : 'ASSIGNED';
-    } else if (query.status === 'ALL_ACTIVE') {
+    if (query.status === 'CLOSED') {
+      where.status = 'CLOSED';
+    } else if (query.status === 'CANCELLED') {
+      where.status = 'CANCELLED';
+    } else if (query.status === 'UNASSIGNED') {
+      where.id = { in: [] };
+    } else if (query.status === 'ASSIGNED') {
+      const assignedStatuses = ['ASSIGNED', 'DRIVER_REACHED_PICKUP'] as const;
       where.status = query.includeCompleted
-        ? { in: ['ONGOING', 'ASSIGNED', 'CLOSED'] }
-        : { in: ['ONGOING', 'ASSIGNED'] };
+        ? { in: [...assignedStatuses, 'CLOSED'] }
+        : { in: [...assignedStatuses] };
+    } else if (query.status === 'ALL_ACTIVE') {
+      const activeStatuses = [
+        'ONGOING',
+        'DRIVER_REACHED_PICKUP',
+        'DRIVER_REACHED_DESTINATION',
+        'ISSUE_IN_BETWEEN_TRIP',
+        'ASSIGNED',
+      ] as const;
+      where.status = query.includeCompleted
+        ? { in: [...activeStatuses, 'CLOSED'] }
+        : { in: [...activeStatuses] };
     } else {
-      where.status = query.includeCompleted ? { in: ['ONGOING', 'CLOSED'] } : 'ONGOING';
+      const ongoingStatuses = ['ONGOING', 'DRIVER_REACHED_DESTINATION', 'ISSUE_IN_BETWEEN_TRIP'] as const;
+      where.status = query.includeCompleted
+        ? { in: [...ongoingStatuses, 'CLOSED'] }
+        : { in: [...ongoingStatuses] };
     }
 
     // Phase 2 classification & workflow filters
@@ -250,10 +290,28 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       customChecklistConfig: row.customChecklistConfig ?? null,
       vehiclePhotos: execution?.vehiclePhotos ?? null,
       secondaryVehiclePhotos: execution?.secondaryVehiclePhotos ?? null,
+      closeVehiclePhotos: execution?.closeVehiclePhotos ?? null,
       handoverChecklist: execution?.handoverChecklist ?? null,
       customChecklistItems: execution?.customChecklistItems ?? null,
+      startOdometerReading: execution?.startOdometerReading ?? null,
+      startOdometerPhotoPath: execution?.startOdometerPhotoPath ?? null,
+      endOdometerReading: execution?.endOdometerReading ?? null,
+      endOdometerPhotoPath: execution?.endOdometerPhotoPath ?? null,
+      odometerDistanceKm: execution?.odometerDistanceKm ?? null,
+      gpsDistanceKm: execution?.gpsDistanceKm ?? null,
+      discrepancyPercent: execution?.discrepancyPercent ?? null,
+      gpsSignalPoor: execution?.gpsSignalPoor ?? false,
+      driverExplanation: execution?.driverExplanation ?? null,
+      endLatitude: execution?.endLatitude ?? null,
+      endLongitude: execution?.endLongitude ?? null,
+      endedAt: execution?.endedAt ?? null,
+      backdatedEvidencePhotos: row.backdatedEvidencePhotos ?? null,
       isBackdated: row.isBackdated,
       manualEvidence: row.manualEvidence,
+      pickupRegionId: row.pickupRegionId ?? null,
+      isBilledInStatement: Array.isArray(row.statementLineItems)
+        ? row.statementLineItems.some((li) => li.statement.status !== 'DRAFT')
+        : false,
       backdatedApprovedById: row.backdatedApprovedById ?? null,
       backdatedRejectedById: row.backdatedRejectedById ?? null,
       backdatedJustification: row.backdatedJustification ?? null,
@@ -266,6 +324,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
             walletCreditAmount: row.commercial.walletCreditAmount,
             payoutStatus: row.commercial.payoutStatus,
             payoutHoldStatus: row.commercial.payoutHoldStatus,
+            appliedDriverType: row.commercial.appliedDriverType ?? null,
           }
         : null,
       b2cDetail: row.b2cDetail
@@ -275,6 +334,10 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
             customerEmail: row.b2cDetail.customerEmail ?? null,
             extraContactPhone: row.b2cDetail.extraContactPhone ?? null,
             trackingToken: row.b2cDetail.trackingToken,
+            customerRating: row.b2cDetail.customerRating ?? null,
+            customerFeedback: row.b2cDetail.customerFeedback ?? null,
+            isOnTime: row.b2cDetail.isOnTime ?? null,
+            invoicedAt: row.b2cDetail.invoicedAt ?? null,
           }
         : null,
       odometerVerification: row.odometerVerification
@@ -283,8 +346,56 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
             discrepancyPercent: row.odometerVerification.discrepancyPercent,
             odometerDistanceKm: row.odometerVerification.odometerDistanceKm,
             gpsDistanceKm: row.odometerVerification.gpsDistanceKm,
+            startOdometerReading: row.odometerVerification.startOdometerReading,
+            endOdometerReading: row.odometerVerification.endOdometerReading,
+            startOdometerPhotoKey: row.odometerVerification.startOdometerPhotoKey,
+            endOdometerPhotoKey: row.odometerVerification.endOdometerPhotoKey,
+            driverExplanation: row.odometerVerification.driverExplanation,
+            resolvedAt: row.odometerVerification.resolvedAt,
+            resolutionNote: row.odometerVerification.resolutionNote,
           }
         : null,
+      closure: row.closure
+        ? {
+            outcome: row.closure.outcome ?? null,
+            closedBy: row.closure.closedBy ?? null,
+            closureNote: row.closure.closureNote ?? null,
+            closureNotedAt: row.closure.closureNotedAt ?? null,
+          }
+        : null,
+      payoutSnapshot: row.payoutSnapshot
+        ? {
+            driverType: row.payoutSnapshot.driverType,
+            distanceKm: row.payoutSnapshot.distanceKm,
+            baseRate: row.payoutSnapshot.baseRate,
+            applicablePercent: row.payoutSnapshot.applicablePercent,
+            isAfterEightPm: row.payoutSnapshot.isAfterEightPm,
+            calculatedAmount: row.payoutSnapshot.calculatedAmount,
+            outsourcedAmount: row.payoutSnapshot.outsourcedAmount ?? null,
+            isHeldForReview: row.payoutSnapshot.isHeldForReview,
+            holdReason: row.payoutSnapshot.holdReason ?? null,
+            releasedAt: row.payoutSnapshot.releasedAt ?? null,
+          }
+        : null,
+      review: row.review
+        ? {
+            rating: row.review.rating,
+            comment: row.review.comment ?? null,
+            createdAt: row.review.createdAt,
+          }
+        : null,
+      expenses: row.expenses?.map((exp) => ({
+        id: exp.id,
+        type: exp.type,
+        amount: exp.amount,
+        description: exp.description ?? null,
+        status: exp.status,
+        approvedAmount: exp.approvedAmount ?? null,
+        rejectionReason: exp.rejectionReason ?? null,
+        receiptPath: exp.receiptPath ?? null,
+        createdAt: exp.createdAt,
+        reviewedAt: exp.reviewedAt ?? null,
+      })),
       startLatitude: execution?.startLatitude ?? null,
       startLongitude: execution?.startLongitude ?? null,
       startedAt: execution?.startedAt ?? null,
@@ -296,6 +407,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
         driverCode: row.driver.driverCode,
         fullName: row.driver.user?.fullName ?? '',
         phone: row.driver.user?.phone ?? '',
+        driverType: row.driver.driverType ?? null,
         vehicleTypes: row.driver.vehicleTypes,
         fuelTypes: row.driver.fuelTypes,
         gearTypes: row.driver.gearTypes,

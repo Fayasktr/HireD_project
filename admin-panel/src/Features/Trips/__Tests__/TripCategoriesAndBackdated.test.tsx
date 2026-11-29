@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { CreateTripModal } from '../Components/CreateTripModal'
 import { CreateBackdatedTripModal } from '../Components/CreateBackdatedTripModal'
 import { PendingBackdatedReviewsModal } from '../Components/PendingBackdatedReviewsModal'
@@ -140,9 +141,11 @@ describe('Workstream 6 & 7: Trip Categories, Phase 2 Filters, Pre-Start Edits & 
       const user = userEvent.setup()
       const queryClient = createTestQueryClient()
       render(
-        <QueryClientProvider client={queryClient}>
-          <TripsPage />
-        </QueryClientProvider>
+        <MemoryRouter>
+          <QueryClientProvider client={queryClient}>
+            <TripsPage />
+          </QueryClientProvider>
+        </MemoryRouter>
       )
 
       // Ensure filter controls row is rendered
@@ -190,6 +193,9 @@ describe('Workstream 6 & 7: Trip Categories, Phase 2 Filters, Pre-Start Edits & 
       await user.clear(pickupInput)
       await user.type(pickupInput, 'Updated Pickup Hub, Sector 5')
 
+      const reasonInput = screen.getByLabelText(/Edit Reason/i)
+      await user.type(reasonInput, 'Client shifted pickup terminal to Sector 5')
+
       const saveBtn = screen.getByRole('button', { name: /Save & Broadcast Changes/i })
       await user.click(saveBtn)
 
@@ -200,21 +206,23 @@ describe('Workstream 6 & 7: Trip Categories, Phase 2 Filters, Pre-Start Edits & 
       })
     })
 
-    it('permanently locks pre-start edits when trip has STARTED (FR-1102)', async () => {
+    it('allows editing active STARTED trips and hides edit for CLOSED trips', async () => {
       const queryClient = createTestQueryClient()
-      render(
+      const { rerender } = render(
         <QueryClientProvider client={queryClient}>
           <TripDetailDrawer trip={MOCK_STARTED_TRIP} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
         </QueryClientProvider>
       )
 
-      // Edit Pre-Start button must NOT be present
-      expect(screen.queryByRole('button', { name: /Edit Pre-Start/i })).not.toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: /Edit Active Trip/i })).toBeInTheDocument()
 
-      // Locked badge must be displayed
-      expect(
-        await screen.findByText(/In Transit — Pre-Start Edits Locked/i)
-      ).toBeInTheDocument()
+      const closedTrip = { ...MOCK_STARTED_TRIP, status: 'CLOSED' as const }
+      rerender(
+        <QueryClientProvider client={queryClient}>
+          <TripDetailDrawer trip={closedTrip} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
+        </QueryClientProvider>
+      )
+      expect(screen.queryByRole('button', { name: /Edit Active Trip/i })).not.toBeInTheDocument()
     })
   })
 

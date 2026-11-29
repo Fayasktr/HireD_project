@@ -32,10 +32,8 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
   onClose,
   onSuccess,
 }) => {
-  // Backdated date defaults to yesterday 09:00
   const [scheduledAt, setScheduledAt] = useState(() => {
-    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000)
-    return yesterday.toISOString().slice(0, 16)
+    return new Date().toISOString().slice(0, 16)
   })
   const [clientName, setClientName] = useState('')
   const [selectedCompanyId, setSelectedCompanyId] = useState('')
@@ -50,7 +48,6 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
   const [endOdo, setEndOdo] = useState<number | ''>('')
   const [justification, setJustification] = useState('')
   const [tripAmount, setTripAmount] = useState<number | ''>('')
-  const [driverSplitPercent, setDriverSplitPercent] = useState<number | ''>(70)
   const [category, setCategory] = useState<TripCategory>('DELIVERY')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -87,8 +84,6 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
     const scheduledDateObj = new Date(scheduledAt)
     if (isNaN(scheduledDateObj.getTime())) {
       errors.scheduledAt = 'Please select a valid scheduled datetime.'
-    } else if (scheduledDateObj.getTime() >= Date.now()) {
-      errors.scheduledAt = 'Scheduled date must be in the past for an offline/backdated trip (FR-1105).'
     }
 
     if (!selectedDriverId) {
@@ -146,7 +141,6 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
         justification: justification.trim(),
         evidencePhotos: [],
         tripAmount: tripAmount !== '' ? Number(tripAmount) : 0,
-        driverSplitPercent: driverSplitPercent !== '' ? Number(driverSplitPercent) : 70,
         category,
       })
 
@@ -195,7 +189,7 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
               }}
               error={fieldErrors.scheduledAt}
             />
-            <span className="text-[10px] text-text-muted mt-0.5 block">Must be a timestamp in the past</span>
+            <span className="text-[10px] text-text-muted mt-0.5 block">Can be past or future</span>
           </div>
 
           <div>
@@ -416,34 +410,18 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
         </div>
 
         {/* Commercials */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="backdated-trip-amount" className="text-xs font-semibold text-text block mb-1">
-              Agreed Trip Fare (₹)
-            </label>
-            <Input
-              id="backdated-trip-amount"
-              type="number"
-              min={0}
-              placeholder="0"
-              value={tripAmount}
-              onChange={(e) => setTripAmount(e.target.value === '' ? '' : Number(e.target.value))}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="backdated-driver-split" className="text-xs font-semibold text-text block mb-1">
-              Driver Split Percent (%)
-            </label>
-            <Input
-              id="backdated-driver-split"
-              type="number"
-              min={0}
-              max={100}
-              value={driverSplitPercent}
-              onChange={(e) => setDriverSplitPercent(e.target.value === '' ? '' : Number(e.target.value))}
-            />
-          </div>
+        <div>
+          <label htmlFor="backdated-trip-amount" className="text-xs font-semibold text-text block mb-1">
+            Agreed Trip Fare (₹)
+          </label>
+          <Input
+            id="backdated-trip-amount"
+            type="number"
+            min={0}
+            placeholder="0"
+            value={tripAmount}
+            onChange={(e) => setTripAmount(e.target.value === '' ? '' : Number(e.target.value))}
+          />
         </div>
 
         {/* Audit Justification */}

@@ -1,4 +1,5 @@
 import { BadRequestError } from '@shared/errors/app.error.js';
+import { extractShortPlaceName } from '@shared/location/short-place-name.util.js';
 import {
   IRouteDistanceProvider,
   resolvePrimaryRouteMetrics,
@@ -100,11 +101,14 @@ export function buildCreateTripRequestInput(
     companyId,
     status: OrderStatus.RECEIVED,
     source: OrderSource.B2B_PORTAL,
+    ...(dto.pickupRegionId !== undefined && { pickupRegionId: dto.pickupRegionId }),
     ...normalizeCategoryFields(dto),
     pickupAddress: dto.pickupAddress,
+    pickupShortName: dto.pickupShortName?.trim() || extractShortPlaceName(dto.pickupAddress),
     pickupLatitude: dto.pickupLatitude,
     pickupLongitude: dto.pickupLongitude,
     dropAddress: dto.dropAddress,
+    dropShortName: dto.dropShortName?.trim() || extractShortPlaceName(dto.dropAddress),
     dropLatitude: dto.dropLatitude,
     dropLongitude: dto.dropLongitude,
     scheduledAt,
@@ -114,6 +118,8 @@ export function buildCreateTripRequestInput(
     isElectric: vehicle ? vehicle.fuelType === 'electric' : dto.isElectric,
     contactName: dto.contactName ?? null,
     contactPhone: dto.contactPhone ?? null,
+    additionalPhones: dto.additionalPhones ?? [],
+    contactEmail: dto.contactEmail ?? null,
     notes: dto.notes ?? dto.note ?? null,
     distanceKm,
     etaMinutes,
@@ -133,6 +139,7 @@ export function buildCreateDraftInput(
     companyId,
     status: OrderStatus.DRAFT,
     source: OrderSource.B2B_PORTAL,
+    ...(dto.pickupRegionId !== undefined && { pickupRegionId: dto.pickupRegionId }),
     category,
     ...(dto.secondaryVehicleId !== undefined && { secondaryVehicleId: dto.secondaryVehicleId }),
     ...(dto.workType !== undefined && { workType: dto.workType?.trim() || null }),
@@ -140,9 +147,11 @@ export function buildCreateDraftInput(
     yardRuleRequired: dto.yardRuleRequired ?? (category !== 'OTHER_WORKS'),
     ...(dto.customChecklistConfig !== undefined && { customChecklistConfig: dto.customChecklistConfig }),
     pickupAddress: dto.pickupAddress ?? null,
+    pickupShortName: dto.pickupShortName?.trim() || extractShortPlaceName(dto.pickupAddress),
     pickupLatitude: dto.pickupLatitude ?? null,
     pickupLongitude: dto.pickupLongitude ?? null,
     dropAddress: dto.dropAddress ?? null,
+    dropShortName: dto.dropShortName?.trim() || extractShortPlaceName(dto.dropAddress),
     dropLatitude: dto.dropLatitude ?? null,
     dropLongitude: dto.dropLongitude ?? null,
     scheduledAt,
@@ -152,6 +161,8 @@ export function buildCreateDraftInput(
     isElectric: vehicle ? vehicle.fuelType === 'electric' : dto.isElectric ?? false,
     contactName: dto.contactName ?? null,
     contactPhone: dto.contactPhone ?? null,
+    additionalPhones: dto.additionalPhones ?? [],
+    contactEmail: dto.contactEmail ?? null,
     notes: dto.notes ?? dto.note ?? null,
     ...(dto.estimatedAmount !== undefined && { estimatedAmount: dto.estimatedAmount }),
   };
@@ -166,11 +177,14 @@ export function buildSubmitDraftUpdateInput(
   const { distanceKm, etaMinutes } = resolveTransitMetrics(validData);
   return {
     status: OrderStatus.RECEIVED,
+    ...(validData.pickupRegionId !== undefined && { pickupRegionId: validData.pickupRegionId }),
     ...normalizeCategoryFields(validData),
     pickupAddress: validData.pickupAddress,
+    pickupShortName: validData.pickupShortName?.trim() || extractShortPlaceName(validData.pickupAddress),
     pickupLatitude: validData.pickupLatitude,
     pickupLongitude: validData.pickupLongitude,
     dropAddress: validData.dropAddress,
+    dropShortName: validData.dropShortName?.trim() || extractShortPlaceName(validData.dropAddress),
     dropLatitude: validData.dropLatitude,
     dropLongitude: validData.dropLongitude,
     scheduledAt,
@@ -180,6 +194,8 @@ export function buildSubmitDraftUpdateInput(
     isElectric: vehicle ? vehicle.fuelType === 'electric' : validData.isElectric,
     contactName: validData.contactName ?? null,
     contactPhone: validData.contactPhone ?? null,
+    additionalPhones: validData.additionalPhones ?? [],
+    contactEmail: validData.contactEmail ?? null,
     notes: validData.notes ?? validData.note ?? null,
     distanceKm,
     etaMinutes,
@@ -294,10 +310,22 @@ export function buildTripRequestUpdateInput(
   const notes = dto.notes !== undefined ? dto.notes : dto.note !== undefined ? dto.note : undefined;
 
   return {
-    ...(dto.pickupAddress !== undefined && { pickupAddress: dto.pickupAddress }),
+    ...(dto.pickupAddress !== undefined && {
+      pickupAddress: dto.pickupAddress,
+      pickupShortName: dto.pickupShortName?.trim() || extractShortPlaceName(dto.pickupAddress),
+    }),
+    ...(dto.pickupAddress === undefined && dto.pickupShortName !== undefined && {
+      pickupShortName: dto.pickupShortName?.trim() || null,
+    }),
     ...(dto.pickupLatitude !== undefined && { pickupLatitude: dto.pickupLatitude }),
     ...(dto.pickupLongitude !== undefined && { pickupLongitude: dto.pickupLongitude }),
-    ...(dto.dropAddress !== undefined && { dropAddress: dto.dropAddress }),
+    ...(dto.dropAddress !== undefined && {
+      dropAddress: dto.dropAddress,
+      dropShortName: dto.dropShortName?.trim() || extractShortPlaceName(dto.dropAddress),
+    }),
+    ...(dto.dropAddress === undefined && dto.dropShortName !== undefined && {
+      dropShortName: dto.dropShortName?.trim() || null,
+    }),
     ...(dto.dropLatitude !== undefined && { dropLatitude: dto.dropLatitude }),
     ...(dto.dropLongitude !== undefined && { dropLongitude: dto.dropLongitude }),
     ...(scheduledAt !== existingScheduledAt && { scheduledAt }),
@@ -315,6 +343,8 @@ export function buildTripRequestUpdateInput(
         }),
     ...(dto.contactName !== undefined && { contactName: dto.contactName }),
     ...(dto.contactPhone !== undefined && { contactPhone: dto.contactPhone }),
+    ...(dto.additionalPhones !== undefined && { additionalPhones: dto.additionalPhones }),
+    ...(dto.contactEmail !== undefined && { contactEmail: dto.contactEmail }),
     ...(notes !== undefined && { notes }),
     ...(dto.category !== undefined && dto.category !== null && { category: dto.category }),
     ...(dto.secondaryVehicleId !== undefined && { secondaryVehicleId: dto.secondaryVehicleId }),
@@ -322,6 +352,7 @@ export function buildTripRequestUpdateInput(
     ...(dto.otpRequired !== undefined && dto.otpRequired !== null && { otpRequired: dto.otpRequired }),
     ...(dto.yardRuleRequired !== undefined && dto.yardRuleRequired !== null && { yardRuleRequired: dto.yardRuleRequired }),
     ...(dto.customChecklistConfig !== undefined && { customChecklistConfig: dto.customChecklistConfig }),
+    ...(dto.pickupRegionId !== undefined && { pickupRegionId: dto.pickupRegionId }),
     ...('estimatedAmount' in dto && dto.estimatedAmount !== undefined && { estimatedAmount: dto.estimatedAmount }),
   };
 }
@@ -349,6 +380,8 @@ export function validateDraftSubmissionPayload(
 
   const mergedData = {
     category,
+    pickupRegionId:
+      payload?.pickupRegionId !== undefined ? payload.pickupRegionId : existing.pickupRegionId,
     secondaryVehicleId:
       category === 'VEHICLE_CHANGE'
         ? (payload?.secondaryVehicleId !== undefined ? payload.secondaryVehicleId : existing.secondaryVehicleId)
@@ -387,6 +420,11 @@ export function validateDraftSubmissionPayload(
     isElectric: payload?.isElectric ?? existing.isElectric,
     contactName: payload?.contactName ?? existing.contactName ?? undefined,
     contactPhone: payload?.contactPhone ?? existing.contactPhone ?? undefined,
+    additionalPhones: payload?.additionalPhones ?? existing.additionalPhones ?? undefined,
+    contactEmail:
+      payload?.contactEmail !== undefined
+        ? payload.contactEmail
+        : (existing.contactEmail ?? undefined),
     estimatedAmount:
       payload?.estimatedAmount !== undefined
         ? (payload.estimatedAmount ?? undefined)

@@ -201,14 +201,6 @@ export function StatementDetailDrawer({
                     </span>
                   </div>
                   <div className="p-3 bg-page/70 border border-border rounded-xl">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-800 block">
-                      HireD Margin
-                    </span>
-                    <span className="text-sm sm:text-base font-bold text-indigo-900 mt-0.5 block">
-                      ₹{statement.totalCompanyShare.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <div className="p-3 bg-page/70 border border-border rounded-xl">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 block">
                       Approved Expenses
                     </span>
@@ -279,6 +271,7 @@ export function StatementDetailDrawer({
                     {new Date(statement.createdAt).toLocaleString('en-IN', {
                       dateStyle: 'medium',
                       timeStyle: 'short',
+                      hour12: true,
                     })}
                   </p>
                 </div>
@@ -296,6 +289,7 @@ export function StatementDetailDrawer({
                       ? `Signed off by ${statement.firstApproverAdminEmail || statement.firstApproverAdminId || statement.creatorAdminEmail || 'Admin'} on ${new Date(statement.firstVerifiedAt).toLocaleString('en-IN', {
                           dateStyle: 'medium',
                           timeStyle: 'short',
+                          hour12: true,
                         })}`
                       : 'Pending initial admin review and sign-off.'}
                   </p>
@@ -316,6 +310,7 @@ export function StatementDetailDrawer({
                         ).toLocaleString('en-IN', {
                           dateStyle: 'medium',
                           timeStyle: 'short',
+                          hour12: true,
                         })}`
                       : 'Must be verified by an administrator distinct from the first approver.'}
                   </p>
@@ -334,6 +329,7 @@ export function StatementDetailDrawer({
                       ? `Published on ${new Date(statement.publishedAt).toLocaleString('en-IN', {
                           dateStyle: 'medium',
                           timeStyle: 'short',
+                          hour12: true,
                         })}${statement.emailDispatched ? ` • Email dispatched to ${statement.emailRecipient || statement.companyContactEmail || 'Partner SPOC'}` : ''}`
                       : 'Statement is not yet published to the B2B client.'}
                   </p>
@@ -431,15 +427,14 @@ export function StatementDetailDrawer({
                       <th className="py-2.5 px-3">Trip Code</th>
                       <th className="py-2.5 px-3">Driver</th>
                       <th className="py-2.5 px-3">Amount</th>
-                      <th className="py-2.5 px-3">Driver Share</th>
-                      <th className="py-2.5 px-3">HireD Share</th>
+                      <th className="py-2.5 px-3">Driver Payout</th>
                       <th className="py-2.5 px-3">Approved Exp.</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border text-[11px]">
                     {!statement.lineItems || statement.lineItems.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="py-6 text-center text-text-muted">
+                        <td colSpan={5} className="py-6 text-center text-text-muted">
                           {statement.tripsCount} trips consolidated in this batch.
                         </td>
                       </tr>
@@ -457,10 +452,7 @@ export function StatementDetailDrawer({
                             ₹{item.tripAmount.toLocaleString('en-IN')}
                           </td>
                           <td className="py-2.5 px-3 text-emerald-800">
-                            ₹{item.driverShare.toLocaleString('en-IN')} ({item.driverSplitPercent}%)
-                          </td>
-                          <td className="py-2.5 px-3 text-indigo-800 font-medium">
-                            ₹{item.companyShare.toLocaleString('en-IN')} ({item.companySplitPercent}%)
+                            ₹{item.driverShare.toLocaleString('en-IN')}
                           </td>
                           <td className="py-2.5 px-3 text-amber-800 font-medium">
                             ₹{(item.expenseAmount || 0).toLocaleString('en-IN')}

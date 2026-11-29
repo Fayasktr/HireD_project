@@ -236,8 +236,42 @@ export class AdminOrdersController implements IAdminOrdersController {
     try {
       const editorAdminId =
         (req as any).admin?.id || this.getAdminId(req, res);
-      const result = await this.service.editPreStartTrip(req.params.id, req.body, editorAdminId);
-      sendSuccess(res, result, 'Trip updated successfully before start', 200, 'success');
+      const rawActor = (req as any).admin ?? (req as any).user ?? (res.locals as any)?.user;
+      const result = Array.isArray(rawActor?.regionIds)
+        ? await this.service.editPreStartTrip(req.params.id, req.body, editorAdminId, {
+            id: rawActor.id ?? rawActor.sub,
+            role: rawActor.role,
+            canViewPrices: rawActor.canViewPrices,
+            regionIds: rawActor.regionIds,
+          })
+        : await this.service.editPreStartTrip(req.params.id, req.body, editorAdminId);
+      sendSuccess(
+        res,
+        result,
+        result.status === 'ASSIGNED' ? 'Trip updated successfully before start' : 'Active trip updated successfully',
+        200,
+        'success',
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public async editTripAmount(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const editorAdminId =
+        (req as any).admin?.id || this.getAdminId(req, res);
+      const rawActor = (req as any).admin ?? (req as any).user ?? (res.locals as any)?.user;
+      const actor = Array.isArray(rawActor?.regionIds)
+        ? {
+            id: rawActor.id ?? rawActor.sub,
+            role: rawActor.role,
+            canViewPrices: rawActor.canViewPrices,
+            regionIds: rawActor.regionIds,
+          }
+        : this.getActor(req, res);
+      const result = await this.service.editTripAmount(req.params.id, req.body, editorAdminId, actor);
+      sendSuccess(res, result, 'Trip amount updated successfully', 200, 'success');
     } catch (error) {
       next(error);
     }

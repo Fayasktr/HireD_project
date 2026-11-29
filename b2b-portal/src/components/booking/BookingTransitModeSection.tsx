@@ -8,6 +8,7 @@ import {
 import type { LocationCoordinate } from './bookingTypes';
 import type { CompanyVehicle } from '@/components/dashboard/fleetTypes';
 import type { TripRequestData } from '@/services/tripRequestService';
+import type { CompanyRegionSummary } from '@/store/useAuthStore';
 import { LocationPickerModal } from './LocationPickerModal';
 import { DraftsDropdown } from './DraftsDropdown';
 import { VehicleScheduleSection } from './VehicleScheduleSection';
@@ -23,6 +24,9 @@ export interface BookingTransitModeSectionProps {
   onDestinationLocationChange: (val: string) => void;
   destinationCoords?: LocationCoordinate;
   onDestinationCoordsChange?: (coords: LocationCoordinate) => void;
+  companyRegions?: CompanyRegionSummary[];
+  pickupRegionId?: string;
+  onPickupRegionChange?: (regionId: string) => void;
   pickupDate: string;
   onPickupDateChange: (val: string) => void;
   pickupTime: string;
@@ -36,6 +40,7 @@ export interface BookingTransitModeSectionProps {
   errors?: {
     pickupLocation?: string;
     destinationLocation?: string;
+    pickupRegionId?: string;
     pickupDate?: string;
     pickupTime?: string;
     selectedVehicle?: string;
@@ -68,6 +73,9 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
   onDestinationLocationChange,
   destinationCoords,
   onDestinationCoordsChange,
+  companyRegions = [],
+  pickupRegionId = '',
+  onPickupRegionChange,
   pickupDate,
   onPickupDateChange,
   pickupTime,
@@ -113,6 +121,15 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
 
   const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId);
   const categoryMeta = TRIP_CATEGORY_META[category];
+
+  const formatRegionLabel = (region: CompanyRegionSummary): string => {
+    const cleanName = region.name.trim();
+    const cleanCode = region.code.trim();
+    if (!cleanCode || cleanCode.toLowerCase() === cleanName.toLowerCase()) {
+      return cleanName;
+    }
+    return `${cleanName} (${cleanCode})`;
+  };
 
   return (
     <section
@@ -164,6 +181,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
               <input
                 id="pickup-location-input"
                 type="text"
+                readOnly
                 value={pickupLocation}
                 onChange={(e) => onPickupLocationChange(e.target.value)}
                 placeholder={categoryMeta.pickupPlaceholder}
@@ -194,6 +212,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
               <input
                 id="destination-location-input"
                 type="text"
+                readOnly
                 value={destinationLocation}
                 onChange={(e) => onDestinationLocationChange(e.target.value)}
                 placeholder={categoryMeta.dropPlaceholder}
@@ -207,6 +226,17 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
             )}
           </div>
         </div>
+
+        {/* Single Operating Region badge (when company operates in 1 region) */}
+        {companyRegions.length === 1 && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+            <MapPin size={14} className="text-[#6F2794] shrink-0" />
+            <span>
+              Operating Region:{' '}
+              <strong className="text-slate-900">{formatRegionLabel(companyRegions[0])}</strong>
+            </span>
+          </div>
+        )}
 
         {/* 2-column schedule inputs: 3. Pickup Date and 4. Pickup Time */}
         <div className="booking-field-row-divider booking-fields-grid-2">
@@ -286,16 +316,53 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           </div>
         </div>
 
-        {/* 5th Input Field: Select the vehicle */}
+        {/* Operating Region (2+ regions) & Select the vehicle */}
         <div className="booking-field-row-divider">
-          <VehicleDropdownPicker
-            vehicles={vehicles}
-            selectedVehicleId={selectedVehicleId}
-            onSelectVehicle={onSelectVehicle}
-            onAddVehicle={onAddVehicle}
-            isLoading={isLoadingVehicles}
-            error={errors?.selectedVehicle}
-          />
+          <div className={companyRegions.length > 1 ? 'booking-fields-grid-2' : ''}>
+            {companyRegions.length > 1 && (
+              <div className="form-field-group">
+                <div className="form-field-header">
+                  <label htmlFor="pickup-region-select" className="form-field-label">
+                    <span>OPERATING REGION</span>
+                    <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
+                  </label>
+                </div>
+                <div className={`form-input-container ${errors?.pickupRegionId ? 'has-error' : ''}`}>
+                  <MapPin
+                    size={15}
+                    className={errors?.pickupRegionId ? 'text-rose-500 shrink-0' : 'text-[#6F2794] shrink-0'}
+                  />
+                  <select
+                    id="pickup-region-select"
+                    value={pickupRegionId}
+                    onChange={(e) => onPickupRegionChange?.(e.target.value)}
+                    className="w-full bg-transparent font-medium text-slate-800 focus:outline-none cursor-pointer"
+                  >
+                    <option value="">Select operating region...</option>
+                    {companyRegions.map((region) => (
+                      <option key={region.id} value={region.id}>
+                        {formatRegionLabel(region)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {errors?.pickupRegionId && (
+                  <p className="field-error-message">
+                    <span>{errors.pickupRegionId}</span>
+                  </p>
+                )}
+              </div>
+            )}
+
+            <VehicleDropdownPicker
+              vehicles={vehicles}
+              selectedVehicleId={selectedVehicleId}
+              onSelectVehicle={onSelectVehicle}
+              onAddVehicle={onAddVehicle}
+              isLoading={isLoadingVehicles}
+              error={errors?.selectedVehicle}
+            />
+          </div>
 
           {/* Extended Section: Vehicle Day Schedule & Booking Conflict Inspector */}
           {selectedVehicleId && pickupDate && (
@@ -321,10 +388,10 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
         onConfirm={(loc) => {
           if (activePicker === 'pickup') {
             onPickupLocationChange(loc.address);
-            onPickupCoordsChange?.({ address: loc.address, lat: loc.lat, lng: loc.lng });
+            onPickupCoordsChange?.({ address: loc.address, shortName: loc.shortName, lat: loc.lat, lng: loc.lng });
           } else {
             onDestinationLocationChange(loc.address);
-            onDestinationCoordsChange?.({ address: loc.address, lat: loc.lat, lng: loc.lng });
+            onDestinationCoordsChange?.({ address: loc.address, shortName: loc.shortName, lat: loc.lat, lng: loc.lng });
           }
         }}
       />

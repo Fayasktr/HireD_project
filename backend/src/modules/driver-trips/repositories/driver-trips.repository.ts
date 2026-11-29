@@ -23,6 +23,7 @@ export interface TripRecord {
   id: string;
   code: string;
   orderId?: string | null;
+  pickupRegionId?: string | null;
   driverId: string;
   status: string;
   entityType: TripEntityType;
@@ -37,6 +38,8 @@ export interface TripRecord {
   destinationLongitude: DecimalLike;
   pickupAddress: string;
   dropAddress: string;
+  pickupShortName?: string | null;
+  dropShortName?: string | null;
   routeShortLabel: string | null;
   company: string;
   vehicleNeeded: string;
@@ -66,6 +69,7 @@ export interface TripRecord {
 export interface IDriverTripsRepository {
   findActiveByDriverId(driverId: string): Promise<TripRecord[]>;
   findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null>;
+  findRegionContextForDriver(tripId: string, driverId: string): Promise<{ id: string; pickupRegionId: string | null } | null>;
   markConcernPending(tripId: string, driverId: string, concern: RaiseTripConcernDto): Promise<boolean>;
   setCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
@@ -179,6 +183,25 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       include: ACTIVE_TRIP_INCLUDE,
     });
     return trip ? toTripRecord(trip) : null;
+  }
+
+  async findRegionContextForDriver(
+    tripId: string,
+    driverId: string,
+  ): Promise<{ id: string; pickupRegionId: string | null } | null> {
+    const trip = await this.prisma.trip.findFirst({
+      where: { id: tripId, driverId },
+      select: {
+        id: true,
+        pickupRegionId: true,
+        order: { select: { pickupRegionId: true } },
+      },
+    });
+    if (!trip) return null;
+    return {
+      id: trip.id,
+      pickupRegionId: trip.pickupRegionId ?? trip.order?.pickupRegionId ?? null,
+    };
   }
 
   async findById(tripId: string): Promise<Pick<TripRecord, 'id' | 'driverId' | 'status'> | null> {

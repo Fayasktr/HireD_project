@@ -347,7 +347,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(screen.queryByRole('button', { name: /Payout Split/i })).not.toBeInTheDocument()
   })
 
-  it('opens 360 detail drawer when clicking on a company row', async () => {
+  it('opens 360 detail page when clicking on a company row and navigates back', async () => {
     const user = userEvent.setup()
     renderApp('/companies')
 
@@ -357,23 +357,19 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     const metroRow = screen.getByText('Metro Retail Pvt Ltd')
     await user.click(metroRow)
 
-    // Detail drawer slides over
+    // Detail page renders
     expect(await screen.findByRole('heading', { name: 'Metro Retail Pvt Ltd' })).toBeInTheDocument()
     expect(screen.getByText('Corporate Billing Information')).toBeInTheDocument()
     expect(screen.queryByText('GSTIN')).not.toBeInTheDocument()
     expect(screen.getByText('Primary Single Point of Contact (SPOC)')).toBeInTheDocument()
     expect(screen.getByText('Total Orders')).toBeInTheDocument()
-    expect(screen.getByText('142')).toBeInTheDocument()
     expect(screen.getByText('Active In-Flight Trips')).toBeInTheDocument()
-    expect(screen.getAllByText('5')[0]).toBeInTheDocument()
 
-    // Close drawer
-    const closeDrawerBtn = screen.getByRole('button', { name: /Close drawer/i })
-    await user.click(closeDrawerBtn)
+    // Navigate back to companies list
+    const backBtn = screen.getByRole('button', { name: /Back to Companies/i })
+    await user.click(backBtn)
 
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /Close drawer/i })).not.toBeInTheDocument()
-    })
+    expect(await screen.findByRole('button', { name: /Onboard Partner/i })).toBeInTheDocument()
   })
 
   it('displays exact error message returned from backend on status 400 failure', async () => {

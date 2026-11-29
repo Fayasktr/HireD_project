@@ -634,7 +634,7 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 
 | HTTP Method | Endpoint Route Path | Access Control | Plain-English Summary & Action |
 | :---: | :--- | :--- | :--- |
-| `GET` | `/api/v1/driver/trips` | DriverBearerAuth | **Get Active Assigned & Ongoing Trips**<br>Returns active trips assigned to the driver. |
+| `GET` | `/api/v1/driver/trips` | DriverBearerAuth | **Get Active Assigned & Ongoing Trips**<br>Returns active trips assigned to the driver, including full `pickupAddress` / `dropAddress` alongside concise `pickupShortName`, `dropShortName`, and `routeShortLabel`. |
 | `POST` | `/api/v1/driver/trips/{tripId}/start-selfie/upload-url` | DriverBearerAuth | **Request Start-Selfie Upload URL**<br>Generates S3 presigned PUT URL for pre-trip departure selfie. |
 | `POST` | `/api/v1/driver/trips/{tripId}/start` | DriverBearerAuth | **Slide-to-Start Trip Handshake**<br>Requires verified start selfie (`selfiePath`), transitions trip to ONGOING, and transitions parent order to In Transit. |
 | `POST` | `/api/v1/driver/trips/{tripId}/close-selfie/upload-url` | DriverBearerAuth | **Request Close-Selfie Upload URL**<br>Generates S3 presigned PUT URL for arrival selfie. |

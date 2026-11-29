@@ -67,13 +67,27 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
       }));
 
     // Status filtering
-    if (query.status === 'ASSIGNED') {
-      allRecords = allRecords.filter((r) => r.status === 'ASSIGNED');
+    if (query.status === 'CLOSED') {
+      allRecords = allRecords.filter((r) => r.status === 'CLOSED');
+    } else if (query.status === 'CANCELLED') {
+      allRecords = allRecords.filter((r) => r.status === 'CANCELLED');
+    } else if (query.status === 'UNASSIGNED') {
+      allRecords = [];
+    } else if (query.status === 'ASSIGNED') {
+      allRecords = allRecords.filter((r) =>
+        query.includeCompleted ? r.status === 'ASSIGNED' || r.status === 'CLOSED' : r.status === 'ASSIGNED'
+      );
     } else if (query.status === 'ALL_ACTIVE') {
-      allRecords = allRecords.filter((r) => r.status === 'ONGOING' || r.status === 'ASSIGNED');
+      allRecords = allRecords.filter((r) =>
+        query.includeCompleted
+          ? r.status === 'ONGOING' || r.status === 'ASSIGNED' || r.status === 'CLOSED'
+          : r.status === 'ONGOING' || r.status === 'ASSIGNED'
+      );
     } else {
       // Default to ONGOING
-      allRecords = allRecords.filter((r) => r.status === 'ONGOING');
+      allRecords = allRecords.filter((r) =>
+        query.includeCompleted ? r.status === 'ONGOING' || r.status === 'CLOSED' : r.status === 'ONGOING'
+      );
     }
 
     // Company filter

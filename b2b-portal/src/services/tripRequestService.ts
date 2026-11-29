@@ -30,9 +30,11 @@ export interface CreateTripRequestPayload {
   yardRuleRequired?: boolean;
   customChecklistConfig?: SerializedChecklistItem[];
   pickupAddress: string;
+  pickupShortName?: string;
   pickupLatitude: number;
   pickupLongitude: number;
   dropAddress: string;
+  dropShortName?: string;
   dropLatitude: number;
   dropLongitude: number;
   distance?: number;
@@ -40,6 +42,7 @@ export interface CreateTripRequestPayload {
   distanceKm?: number;
   etaMinutes?: number;
   estimatedAmount?: number;
+  pickupRegionId?: string | null;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm or HH:mm:ss
   vehicleId: string;
@@ -50,6 +53,8 @@ export interface CreateTripRequestPayload {
   note?: string;
   contactName?: string;
   contactPhone?: string;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
 }
 
 /**
@@ -61,6 +66,8 @@ export interface TripRequestData {
   status: 'RECEIVED' | 'HELD_FOR_CREDIT_APPROVAL' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | string;
   isCreditHeld?: boolean;
   creditHeldReason?: string | null;
+  pickupRegionId?: string | null;
+  pickupRegion?: { id: string; name: string; code: string } | null;
   source: string;
   companyId: string;
   companyName?: string | null;
@@ -76,9 +83,11 @@ export interface TripRequestData {
   yardRuleRequired?: boolean | null;
   customChecklistConfig?: SerializedChecklistItem[] | null;
   pickupAddress: string;
+  pickupShortName?: string;
   pickupLatitude: number;
   pickupLongitude: number;
   dropAddress: string;
+  dropShortName?: string;
   dropLatitude: number;
   dropLongitude: number;
   scheduledAt?: string;
@@ -92,6 +101,8 @@ export interface TripRequestData {
   isElectric?: boolean;
   contactName?: string | null;
   contactPhone?: string | null;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
   notes?: string | null;
   distanceKm?: number | null;
   etaMinutes?: number | null;
@@ -99,6 +110,7 @@ export interface TripRequestData {
   tripAmount?: number | string | null;
   tripAmout?: number | string | null;
   estimatedAmount?: number | string | null;
+  driverName?: string | null;
   driver?: {
     fullName?: string;
     phone?: string;
@@ -202,9 +214,11 @@ export interface UpdateTripRequestPayload {
   yardRuleRequired?: boolean;
   customChecklistConfig?: SerializedChecklistItem[];
   pickupAddress?: string;
+  pickupShortName?: string;
   pickupLatitude?: number;
   pickupLongitude?: number;
   dropAddress?: string;
+  dropShortName?: string;
   dropLatitude?: number;
   dropLongitude?: number;
   distanceKm?: number;
@@ -212,6 +226,7 @@ export interface UpdateTripRequestPayload {
   distance?: number;
   eta?: number | string;
   estimatedAmount?: number;
+  pickupRegionId?: string | null;
   date?: string; // YYYY-MM-DD (must be today or future)
   time?: string; // HH:mm or HH:mm:ss
   vehicleId?: string; // UUID of valid company vehicle
@@ -363,6 +378,8 @@ interface CategoryPayloadInput {
   notes?: string;
   contactName?: string;
   contactPhone?: string;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
 }
 
 /**
@@ -416,6 +433,17 @@ function resolveCategoryAndContactFields(
   }
   if (input.contactPhone && input.contactPhone.trim().length > 0) {
     result.contactPhone = normalizeInternationalPhone(input.contactPhone);
+  }
+  if (input.additionalPhones && input.additionalPhones.length > 0) {
+    const cleaned = input.additionalPhones
+      .map((p) => normalizeInternationalPhone(p))
+      .filter((p) => p.length > 0);
+    if (cleaned.length > 0) {
+      result.additionalPhones = cleaned;
+    }
+  }
+  if (input.contactEmail !== undefined && input.contactEmail !== null && input.contactEmail.trim().length > 0) {
+    result.contactEmail = input.contactEmail.trim();
   }
 
   return result;
@@ -495,6 +523,9 @@ export async function createTripRequestApi(
     Number.isFinite(Number(payload.estimatedAmount))
   ) {
     requestBody.estimatedAmount = Number(payload.estimatedAmount);
+  }
+  if (payload.pickupRegionId) {
+    requestBody.pickupRegionId = payload.pickupRegionId;
   }
 
   try {
@@ -738,6 +769,9 @@ export async function updateTripRequestApi(
   // Sanitize and normalize payload according to API contract (all fields optional)
   const requestBody: Record<string, unknown> = {};
 
+  if (payload.pickupRegionId !== undefined) {
+    requestBody.pickupRegionId = payload.pickupRegionId;
+  }
   if (payload.pickupAddress !== undefined) {
     requestBody.pickupAddress = payload.pickupAddress.trim();
   }
@@ -791,6 +825,9 @@ export async function updateTripRequestApi(
     Number.isFinite(Number(payload.estimatedAmount))
   ) {
     requestBody.estimatedAmount = Number(payload.estimatedAmount);
+  }
+  if (payload.pickupRegionId) {
+    requestBody.pickupRegionId = payload.pickupRegionId;
   }
 
   try {
@@ -936,9 +973,11 @@ export interface SaveDraftPayload {
   yardRuleRequired?: boolean;
   customChecklistConfig?: SerializedChecklistItem[];
   pickupAddress?: string;
+  pickupShortName?: string;
   pickupLatitude?: number;
   pickupLongitude?: number;
   dropAddress?: string;
+  dropShortName?: string;
   dropLatitude?: number;
   dropLongitude?: number;
   distanceKm?: number;
@@ -946,6 +985,7 @@ export interface SaveDraftPayload {
   distance?: number;
   eta?: number | string;
   estimatedAmount?: number;
+  pickupRegionId?: string | null;
   date?: string;
   time?: string;
   vehicleId?: string;
@@ -956,6 +996,8 @@ export interface SaveDraftPayload {
   note?: string;
   contactName?: string;
   contactPhone?: string;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
 }
 
 /**

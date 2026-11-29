@@ -186,6 +186,38 @@ export async function applyPreStartTripEdit(
       },
     });
 
+    if (updated.order) {
+      const orderRoute: Prisma.OrderRouteCreateWithoutOrderInput = {};
+      if (dto.scheduledAt !== undefined) orderRoute.scheduledAt = dto.scheduledAt;
+      if (dto.pickupAddress !== undefined) orderRoute.pickupAddress = dto.pickupAddress;
+      if (dto.pickupLatitude !== undefined) orderRoute.pickupLatitude = dto.pickupLatitude;
+      if (dto.pickupLongitude !== undefined) orderRoute.pickupLongitude = dto.pickupLongitude;
+      if (dto.dropAddress !== undefined) orderRoute.dropAddress = dto.dropAddress;
+      if (dto.dropLatitude !== undefined) orderRoute.dropLatitude = dto.dropLatitude;
+      if (dto.dropLongitude !== undefined) orderRoute.dropLongitude = dto.dropLongitude;
+
+      const orderContact: Prisma.OrderContactCreateWithoutOrderInput = {};
+      if (dto.contactName !== undefined) orderContact.contactName = dto.contactName;
+      if (dto.contactPhone !== undefined) orderContact.contactPhone = dto.contactPhone;
+      if (existing?.b2cDetail && dto.customerEmail !== undefined) orderContact.contactEmail = dto.customerEmail;
+
+      const orderData: Prisma.OrderUpdateInput = {
+          ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
+          ...(dto.otpRequired !== undefined ? { otpRequired: dto.otpRequired } : {}),
+          ...(dto.pickupRegionId !== undefined
+            ? { pickupRegion: dto.pickupRegionId === null ? { disconnect: true } : { connect: { id: dto.pickupRegionId } } }
+            : {}),
+          ...(Object.keys(orderRoute).length ? { route: { upsert: { create: orderRoute, update: orderRoute } } } : {}),
+          ...(dto.vehicleNeeded !== undefined
+            ? { vehicleRequirement: { upsert: { create: { vehicleNeeded: dto.vehicleNeeded }, update: { vehicleNeeded: dto.vehicleNeeded } } } }
+            : {}),
+          ...(Object.keys(orderContact).length ? { contact: { upsert: { create: orderContact, update: orderContact } } } : {}),
+      };
+      if (Object.keys(orderData).length > 0) {
+        await tx.order.update({ where: { id: updated.order.id }, data: orderData });
+      }
+    }
+
     const mapped = mapPreStartTripRecord(updated, updatedAuditLog);
     if (onBeforeCommit) {
       await onBeforeCommit(tx, mapped);

@@ -71,6 +71,7 @@ export interface IApprovalsService {
   decideApproval(
     id: string,
     reviewerAdminId: string,
-    dto: DecideApprovalRequestDto
+    dto: DecideApprovalRequestDto,
+    reviewerRole?: string
   ): Promise<ApprovalResponse>;
 }

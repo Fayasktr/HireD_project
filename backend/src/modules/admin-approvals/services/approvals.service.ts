@@ -63,7 +63,8 @@ export class ApprovalsService implements IApprovalsService {
   async decideApproval(
     id: string,
     reviewerAdminId: string,
-    dto: DecideApprovalRequestDto
+    dto: DecideApprovalRequestDto,
+    reviewerRole?: string
   ): Promise<ApprovalResponse> {
     const record = await this.repository.findById(id);
     if (!record) {
@@ -79,6 +80,15 @@ export class ApprovalsService implements IApprovalsService {
       throw new ForbiddenError(
         'Self-approval is strictly prohibited. An independent administrator must review this request.'
       );
+    }
+
+    if (
+      record.targetType === 'B2C_PACKAGE' &&
+      reviewerRole &&
+      reviewerRole !== 'SUPER_ADMIN' &&
+      reviewerRole !== 'ADMIN'
+    ) {
+      throw new ForbiddenError('B2C package changes require Admin or Super Admin approval.');
     }
 
     const nextStatus = dto.decision === 'APPROVE' ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;

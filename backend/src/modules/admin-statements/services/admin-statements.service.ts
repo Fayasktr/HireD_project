@@ -114,9 +114,15 @@ export class AdminStatementsService implements IAdminStatementsService {
     };
   }
 
-  public async getStatementById(id: string): Promise<StatementDetailDto> {
+  public async getStatementById(id: string, regionIds?: string[]): Promise<StatementDetailDto> {
     const statement = await this.repository.findById(id);
     if (!statement) throw new NotFoundError('Statement', id);
+    if (regionIds && this.repository.companyHasRegionAccess) {
+      const hasAccess = await this.repository.companyHasRegionAccess(statement.companyId, regionIds);
+      if (!hasAccess) {
+        throw new ForbiddenError('You do not have access to this partner\'s billing regions.');
+      }
+    }
     return this.mapToDetailDto(statement);
   }
 

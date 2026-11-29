@@ -12,7 +12,16 @@ export class B2CTripsController {
 
   async createPackage(req: Request, res: Response): Promise<Response> {
     const dto = createB2CPackageSchema.parse(req.body);
-    const result = await this.service.createPackage(dto);
+    const user = (req as any).user as { sub?: string; role?: string } | undefined;
+    const actor = user?.sub && user?.role ? { sub: user.sub, role: user.role } : undefined;
+    const result = await this.service.createPackage(dto, actor);
+    if ('pendingApproval' in result && result.pendingApproval) {
+      return res.status(202).json({
+        success: true,
+        message: result.message,
+        data: result,
+      });
+    }
     return res.status(201).json({
       success: true,
       message: 'B2C package created successfully',
@@ -23,7 +32,16 @@ export class B2CTripsController {
   async updatePackage(req: Request, res: Response): Promise<Response> {
     const { id } = req.params;
     const dto = updateB2CPackageSchema.parse(req.body);
-    const result = await this.service.updatePackage(id, dto);
+    const user = (req as any).user as { sub?: string; role?: string } | undefined;
+    const actor = user?.sub && user?.role ? { sub: user.sub, role: user.role } : undefined;
+    const result = await this.service.updatePackage(id, dto, actor);
+    if ('pendingApproval' in result && result.pendingApproval) {
+      return res.status(202).json({
+        success: true,
+        message: result.message,
+        data: result,
+      });
+    }
     return res.status(200).json({
       success: true,
       message: 'B2C package updated successfully',

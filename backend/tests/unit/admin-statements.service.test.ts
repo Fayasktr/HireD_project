@@ -422,4 +422,18 @@ describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () =
     expect(draft.drivers[0].expenseAmount).toBe(8.25);
   });
 
+  it('enforces region-wise billing access in getStatementById when regionIds are provided', async () => {
+    repository.seedTrips([createSampleTrip()]);
+    const draft = await service.generateStatementDraft(creatorAdminId, {
+      companyId: testCompanyId,
+      month: testMonth,
+    });
+
+    (repository as any).companyHasRegionAccess = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+    await expect(service.getStatementById(draft.id, ['region-other'])).rejects.toThrow(ForbiddenError);
+    const allowed = await service.getStatementById(draft.id, ['region-allowed']);
+    expect(allowed.id).toBe(draft.id);
+  });
+
 });

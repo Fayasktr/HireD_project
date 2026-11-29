@@ -84,6 +84,18 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
     return this.mapToStatementEntity(record);
   }
 
+  public async companyHasRegionAccess(companyId: string, regionIds: string[]): Promise<boolean> {
+    if (regionIds.length === 0) return false;
+    const match = await this.prisma.companyRegion.findFirst({
+      where: {
+        companyId,
+        regionId: { in: regionIds },
+      },
+      select: { companyId: true },
+    });
+    return Boolean(match);
+  }
+
   public async findById(id: string): Promise<StatementDetailWithRelations | null> {
     const record = await this.prisma.statement.findUnique({
       where: { id },
@@ -353,6 +365,16 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
 
     if (query.status) {
       where.status = query.status;
+    }
+
+    if (query.regionIds && query.regionIds.length > 0) {
+      where.company = {
+        regions: {
+          some: {
+            regionId: { in: query.regionIds },
+          },
+        },
+      };
     }
 
     const page = query.page ?? 1;

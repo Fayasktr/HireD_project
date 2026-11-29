@@ -59,8 +59,11 @@ describe('RBAC & Permissions System (Phase 2)', () => {
     it('enforces that Accounts has invoices, payroll, and financials', () => {
       expect(hasPermission('ACCOUNTS', 'financials:view')).toBe(true)
       expect(hasPermission('ACCOUNTS', 'invoices:view')).toBe(true)
+      expect(hasPermission('ACCOUNTS', 'invoices:manage')).toBe(true)
       expect(hasPermission('ACCOUNTS', 'payroll:view')).toBe(true)
       expect(hasPermission('ACCOUNTS', 'trips:edit_amount')).toBe(true)
+      expect(hasPermission('ACCOUNTS', 'approvals:view')).toBe(true)
+      expect(hasPermission('ACCOUNTS', 'approvals:act')).toBe(false)
       expect(hasPermission('ACCOUNTS', 'drivers:onboard')).toBe(false)
       expect(hasPermission('ACCOUNTS', 'users:manage')).toBe(false)
     })

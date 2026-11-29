@@ -53,10 +53,11 @@ export class ApprovalsController {
 
   decideApproval = (req: Request, res: Response, next: NextFunction) => {
     const adminId = (req as any).user?.sub;
+    const adminRole = (req as any).user?.role;
     return this.execute(
       res,
       next,
-      () => this.service.decideApproval(req.params.id, adminId, req.body),
+      () => this.service.decideApproval(req.params.id, adminId, req.body, adminRole),
       'Approval decision recorded successfully.'
     );
   };

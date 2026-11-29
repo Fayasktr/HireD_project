@@ -185,7 +185,6 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'payroll:manage',
     'reports:view',
     'approvals:view',
-    'approvals:act',
   ],
   LEAD_HEAD: [
     'orders:view',

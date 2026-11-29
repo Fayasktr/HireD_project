@@ -212,4 +212,60 @@ describe('B2CTripsService Unit Tests', () => {
       await expect(service.generateB2CInvoice('trip-1')).rejects.toThrow(BadRequestError);
     });
   });
+
+  describe('B2C package maker-checker', () => {
+    it('routes ACCOUNTS package creation through approvalsService and returns pendingApproval', async () => {
+      const approvalsService = {
+        createApprovalRequest: vi.fn().mockResolvedValue({ id: 'approval-b2c-1' }),
+      } as any;
+      const serviceWithApprovals = new B2CTripsService(repository, undefined, approvalsService);
+
+      const result = await serviceWithApprovals.createPackage(
+        { name: 'City 20km', fixedPrice: 600, includedKm: 20, extraKmRate: 25 },
+        { sub: 'accounts-1', role: 'ACCOUNTS' }
+      );
+
+      expect(approvalsService.createApprovalRequest).toHaveBeenCalledWith('accounts-1', {
+        requestType: 'GENERAL',
+        targetType: 'B2C_PACKAGE',
+        targetId: 'NEW',
+        payloadJson: expect.objectContaining({ action: 'CREATE', name: 'City 20km', fixedPrice: 600 }),
+      });
+      expect(repository.createPackage).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        pendingApproval: true,
+        approvalRequestId: 'approval-b2c-1',
+        message: 'B2C package creation submitted for Admin/Super Admin approval.',
+      });
+    });
+
+    it('creates package directly when actor is ADMIN', async () => {
+      const approvalsService = {
+        createApprovalRequest: vi.fn(),
+      } as any;
+      (repository.createPackage as any).mockResolvedValue({
+        id: 'pkg-1',
+        name: 'City 20km',
+        description: null,
+        fixedPrice: 600,
+        includedKm: 20,
+        extraKmRate: 25,
+        includedWaitingMinutes: null,
+        excessWaitingRatePerMin: null,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      const serviceWithApprovals = new B2CTripsService(repository, undefined, approvalsService);
+
+      const result = await serviceWithApprovals.createPackage(
+        { name: 'City 20km', fixedPrice: 600, includedKm: 20, extraKmRate: 25 },
+        { sub: 'admin-1', role: 'ADMIN' }
+      );
+
+      expect(approvalsService.createApprovalRequest).not.toHaveBeenCalled();
+      expect(repository.createPackage).toHaveBeenCalled();
+      expect((result as any).id).toBe('pkg-1');
+    });
+  });
 });

@@ -126,6 +126,7 @@ export interface ListStatementsQueryDto {
   companyId?: string;
   month?: string; // "YYYY-MM"
   status?: StatementStatus;
+  regionIds?: string[];
   page?: number;
   limit?: number;
 }
@@ -331,6 +332,7 @@ export interface StatementDetailWithRelations extends StatementEntity {
 export interface IAdminStatementsRepository {
   findByCompanyAndMonth(companyId: string, month: string): Promise<StatementEntity | null>;
   findById(id: string): Promise<StatementDetailWithRelations | null>;
+  companyHasRegionAccess?(companyId: string, regionIds: string[]): Promise<boolean>;
   findByUtrNumber(utrNumber: string): Promise<StatementEntity | null>;
   findCompanyById(companyId: string): Promise<CompanyBillingInfoEntity | null>;
   findEligibleTripsForBilling(
@@ -355,7 +357,7 @@ export interface IAdminStatementsRepository {
 export interface IAdminStatementsService {
   generateStatementDraft(creatorAdminId: string | null, dto: GenerateStatementDraftDto): Promise<StatementDetailDto>;
   listStatements(query: ListStatementsQueryDto): Promise<PaginatedStatementsDto>;
-  getStatementById(id: string): Promise<StatementDetailDto>;
+  getStatementById(id: string, regionIds?: string[]): Promise<StatementDetailDto>;
   getStatementLineItems(id: string, query?: ListLineItemsQueryDto): Promise<PaginatedLineItemsDto>;
   signOffStatement(id: string, creatorAdminId: string, dto: SignOffStatementDto): Promise<StatementDetailDto>;
   verifyStatement(id: string, verifierAdminId: string, dto: VerifyStatementDto): Promise<StatementDetailDto>;

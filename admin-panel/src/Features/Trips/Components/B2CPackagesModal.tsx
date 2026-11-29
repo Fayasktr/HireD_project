@@ -15,10 +15,14 @@ interface B2CPackagesModalProps {
 
 export const B2CPackagesModal: React.FC<B2CPackagesModalProps> = ({ isOpen, onClose }) => {
   const currentAdmin = useAuthStore((s) => s.admin)
-  const canManagePackages =
+  const isDirectAdmin =
     Boolean(currentAdmin?.isSuperAdmin) ||
     currentAdmin?.role === 'SUPER_ADMIN' ||
     currentAdmin?.role === 'ADMIN'
+  const canManagePackages =
+    isDirectAdmin ||
+    currentAdmin?.role === 'ACCOUNTS' ||
+    currentAdmin?.role === 'LEAD_HEAD'
 
   const { data: packages = [], isLoading } = useB2CPackages(true, { enabled: isOpen })
   const createPackageMutation = useCreateB2CPackage()
@@ -92,7 +96,7 @@ export const B2CPackagesModal: React.FC<B2CPackagesModalProps> = ({ isOpen, onCl
 
     try {
       if (selectedPackage) {
-        await updatePackageMutation.mutateAsync({
+        const result = await updatePackageMutation.mutateAsync({
           id: selectedPackage.id,
           input: {
             name: name.trim(),
@@ -106,9 +110,13 @@ export const B2CPackagesModal: React.FC<B2CPackagesModalProps> = ({ isOpen, onCl
               excessWaitingRatePerMin === '' ? null : Number(excessWaitingRatePerMin),
           },
         })
-        toast.success(`Package "${name.trim()}" updated successfully`)
+        if ('pendingApproval' in result && result.pendingApproval) {
+          toast.info(result.message || 'Pending Approval: package update sent to Admin.')
+        } else {
+          toast.success(`Package "${name.trim()}" updated successfully`)
+        }
       } else {
-        await createPackageMutation.mutateAsync({
+        const result = await createPackageMutation.mutateAsync({
           name: name.trim(),
           description: description.trim() || undefined,
           fixedPrice: Number(fixedPrice),
@@ -119,7 +127,11 @@ export const B2CPackagesModal: React.FC<B2CPackagesModalProps> = ({ isOpen, onCl
           excessWaitingRatePerMin:
             excessWaitingRatePerMin === '' ? null : Number(excessWaitingRatePerMin),
         })
-        toast.success(`Package "${name.trim()}" created successfully`)
+        if ('pendingApproval' in result && result.pendingApproval) {
+          toast.info(result.message || 'Pending Approval: package creation sent to Admin.')
+        } else {
+          toast.success(`Package "${name.trim()}" created successfully`)
+        }
       }
       setIsEditing(false)
       setSelectedPackage(null)
@@ -133,13 +145,17 @@ export const B2CPackagesModal: React.FC<B2CPackagesModalProps> = ({ isOpen, onCl
   const handleToggleActive = async (pkg: B2CPackage) => {
     if (!canManagePackages) return
     try {
-      await updatePackageMutation.mutateAsync({
+      const result = await updatePackageMutation.mutateAsync({
         id: pkg.id,
         input: { isActive: !pkg.isActive },
       })
-      toast.success(
-        `Package "${pkg.name}" is now ${!pkg.isActive ? 'Active' : 'Inactive'}`
-      )
+      if ('pendingApproval' in result && result.pendingApproval) {
+        toast.info(result.message || 'Pending Approval: status change sent to Admin.')
+      } else {
+        toast.success(
+          `Package "${pkg.name}" is now ${!pkg.isActive ? 'Active' : 'Inactive'}`
+        )
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to update package status'
       toast.error(msg)
@@ -156,10 +172,14 @@ export const B2CPackagesModal: React.FC<B2CPackagesModalProps> = ({ isOpen, onCl
     >
       <div className="space-y-4">
         {/* Role permission info */}
-        {!canManagePackages && (
+        {!isDirectAdmin && (
           <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>Only Administrators can configure or modify B2C packages (FR-103).</span>
+            <span>
+              {canManagePackages
+                ? 'Package changes by non-Admin roles are submitted for Admin or Super Admin approval (FR-103).'
+                : 'Only Administrators can configure or modify B2C packages (FR-103).'}
+            </span>
           </div>
         )}
 

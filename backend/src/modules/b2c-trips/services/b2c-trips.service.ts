@@ -5,10 +5,12 @@ import {
   ITripActivityLogger,
   noopTripActivityLogger,
 } from '@shared/ports/trip-activity-logger.port.js';
+import { IApprovalsService } from '@modules/admin-approvals/types/approvals.types.js';
 import { IB2CTripsRepository } from '../repositories/b2c-trips.repository.js';
 import {
   B2CInvoiceResponse,
   B2COtpLinkResponse,
+  B2CPackageMutationResult,
   B2CPackageResponse,
   B2CTripResponse,
   CreateB2CPackageDto,
@@ -23,9 +25,14 @@ export const DEFAULT_B2C_BASE_PRICE = 500;
 export const DEFAULT_B2C_INCLUDED_KM = 10;
 export const DEFAULT_B2C_EXTRA_KM_RATE = 25;
 
+export interface B2CPackageActor {
+  sub: string;
+  role: string;
+}
+
 export interface IB2CTripsService {
-  createPackage(dto: CreateB2CPackageDto): Promise<B2CPackageResponse>;
-  updatePackage(id: string, dto: UpdateB2CPackageDto): Promise<B2CPackageResponse>;
+  createPackage(dto: CreateB2CPackageDto, actor?: B2CPackageActor): Promise<B2CPackageMutationResult>;
+  updatePackage(id: string, dto: UpdateB2CPackageDto, actor?: B2CPackageActor): Promise<B2CPackageMutationResult>;
   listPackages(includeInactive?: boolean): Promise<B2CPackageResponse[]>;
   createB2CTrip(dto: CreateB2CTripDto): Promise<B2CTripResponse>;
   getOtpLink(tripId: string): Promise<B2COtpLinkResponse>;
@@ -42,6 +49,7 @@ export class B2CTripsService implements IB2CTripsService {
   constructor(
     private readonly repository: IB2CTripsRepository,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+    private readonly approvalsService?: IApprovalsService,
   ) {}
 
   private mapPackageResponse(pkg: B2CPackage): B2CPackageResponse {
@@ -60,16 +68,49 @@ export class B2CTripsService implements IB2CTripsService {
     };
   }
 
-  async createPackage(dto: CreateB2CPackageDto): Promise<B2CPackageResponse> {
+  private requiresPackageApproval(actor?: B2CPackageActor): boolean {
+    return Boolean(actor && actor.role !== 'SUPER_ADMIN' && actor.role !== 'ADMIN');
+  }
+
+  async createPackage(dto: CreateB2CPackageDto, actor?: B2CPackageActor): Promise<B2CPackageMutationResult> {
+    if (this.requiresPackageApproval(actor) && this.approvalsService && actor) {
+      const approval = await this.approvalsService.createApprovalRequest(actor.sub, {
+        requestType: 'GENERAL' as any,
+        targetType: 'B2C_PACKAGE',
+        targetId: 'NEW',
+        payloadJson: { action: 'CREATE', ...dto },
+      });
+      return {
+        pendingApproval: true,
+        approvalRequestId: approval.id,
+        message: 'B2C package creation submitted for Admin/Super Admin approval.',
+      };
+    }
+
     const pkg = await this.repository.createPackage(dto);
     return this.mapPackageResponse(pkg);
   }
 
-  async updatePackage(id: string, dto: UpdateB2CPackageDto): Promise<B2CPackageResponse> {
+  async updatePackage(id: string, dto: UpdateB2CPackageDto, actor?: B2CPackageActor): Promise<B2CPackageMutationResult> {
     const existing = await this.repository.findPackageById(id);
     if (!existing) {
       throw new NotFoundError('B2CPackage', id);
     }
+
+    if (this.requiresPackageApproval(actor) && this.approvalsService && actor) {
+      const approval = await this.approvalsService.createApprovalRequest(actor.sub, {
+        requestType: 'GENERAL' as any,
+        targetType: 'B2C_PACKAGE',
+        targetId: id,
+        payloadJson: { action: 'UPDATE', ...dto },
+      });
+      return {
+        pendingApproval: true,
+        approvalRequestId: approval.id,
+        message: 'B2C package update submitted for Admin/Super Admin approval.',
+      };
+    }
+
     const updated = await this.repository.updatePackage(id, dto);
     return this.mapPackageResponse(updated);
   }

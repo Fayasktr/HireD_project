@@ -312,5 +312,58 @@ describe('TripOdometerService Unit Tests', () => {
         TripPayoutStatus.CREDITED
       );
     });
+
+    it('notifies relevant regional ADMIN and ACCOUNTS staff when discrepancy is resolved', async () => {
+      const notificationService = { sendToAdmin: vi.fn().mockResolvedValue(undefined) };
+      (repository.findVerificationByTripId as any).mockResolvedValue({
+        id: 'odo-uuid-1',
+        tripId: 'trip-uuid-1',
+        odometerDistanceKm: 100,
+        isDiscrepancyHeld: true,
+      });
+      (repository.resolveDiscrepancy as any).mockResolvedValue({
+        id: 'odo-uuid-1',
+        tripId: 'trip-uuid-1',
+        startOdometerReading: 1000,
+        endOdometerReading: 1085,
+        odometerDistanceKm: 85,
+        isDiscrepancyHeld: false,
+        resolvedById: 'admin-1',
+        resolutionNote: 'Adjusted to GPS',
+        resolvedAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      (repository.findTripById as any).mockResolvedValue({
+        id: 'trip-uuid-1',
+        code: 'TRP-901',
+        driverId: 'drv-1',
+        status: 'COMPLETED',
+        pickupRegionId: 'region-blr',
+      });
+      (repository as any).findRelevantAdminAndAccountsUserIds = vi.fn().mockResolvedValue(['admin-u1', 'acct-u1']);
+
+      const serviceWithNotifications = new TripOdometerService(
+        repository,
+        undefined,
+        undefined,
+        notificationService
+      );
+
+      await serviceWithNotifications.resolveDiscrepancy('admin-1', 'trip-uuid-1', {
+        action: 'ADJUST',
+        adjustedDistanceKm: 85,
+        resolutionNotes: 'Adjusted to GPS',
+      });
+
+      expect((repository as any).findRelevantAdminAndAccountsUserIds).toHaveBeenCalledWith('region-blr');
+      expect(notificationService.sendToAdmin).toHaveBeenCalledTimes(2);
+      expect(notificationService.sendToAdmin).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'acct-u1',
+          type: 'ODOMETER_DISCREPANCY_RESOLVED',
+        })
+      );
+    });
   });
 });

@@ -33,6 +33,14 @@ export interface B2CPackageResponse {
   updatedAt: Date;
 }
 
+export interface PendingB2CPackageApprovalResponse {
+  pendingApproval: true;
+  approvalRequestId: string;
+  message: string;
+}
+
+export type B2CPackageMutationResult = B2CPackageResponse | PendingB2CPackageApprovalResponse;
+
 export interface CreateB2CTripDto {
   tripType?: 'ONE_WAY' | 'ROUND_TRIP';
   customerName: string;

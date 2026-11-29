@@ -286,6 +286,50 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       if (creditAmount.greaterThan(0)) {
         await postTripEarning(tx, { id: trip.id, driverId: trip.driverId }, creditAmount, now);
       }
+      return;
+    }
+
+    if (record.requestType === ApprovalRequestType.GENERAL && record.targetType === 'B2C_PACKAGE') {
+      const action = String(payload.action ?? '');
+      if (action === 'CREATE') {
+        await tx.b2CPackage.create({
+          data: {
+            name: String(payload.name),
+            description: payload.description !== undefined ? String(payload.description) : undefined,
+            fixedPrice: new Prisma.Decimal(Number(payload.fixedPrice)),
+            includedKm: new Prisma.Decimal(Number(payload.includedKm)),
+            extraKmRate: new Prisma.Decimal(Number(payload.extraKmRate)),
+            includedWaitingMinutes:
+              payload.includedWaitingMinutes != null ? Number(payload.includedWaitingMinutes) : null,
+            excessWaitingRatePerMin:
+              payload.excessWaitingRatePerMin != null
+                ? new Prisma.Decimal(Number(payload.excessWaitingRatePerMin))
+                : null,
+          },
+        });
+        return;
+      }
+
+      if (action === 'UPDATE') {
+        const data: Prisma.B2CPackageUpdateInput = {};
+        if (payload.name !== undefined) data.name = String(payload.name);
+        if (payload.description !== undefined) data.description = String(payload.description);
+        if (payload.fixedPrice !== undefined) data.fixedPrice = new Prisma.Decimal(Number(payload.fixedPrice));
+        if (payload.includedKm !== undefined) data.includedKm = new Prisma.Decimal(Number(payload.includedKm));
+        if (payload.extraKmRate !== undefined) data.extraKmRate = new Prisma.Decimal(Number(payload.extraKmRate));
+        if (payload.includedWaitingMinutes !== undefined) {
+          data.includedWaitingMinutes =
+            payload.includedWaitingMinutes != null ? Number(payload.includedWaitingMinutes) : null;
+        }
+        if (payload.excessWaitingRatePerMin !== undefined) {
+          data.excessWaitingRatePerMin =
+            payload.excessWaitingRatePerMin != null
+              ? new Prisma.Decimal(Number(payload.excessWaitingRatePerMin))
+              : null;
+        }
+        if (payload.isActive !== undefined) data.isActive = Boolean(payload.isActive);
+        await tx.b2CPackage.update({ where: { id: record.targetId }, data });
+      }
     }
   }
 

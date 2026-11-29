@@ -13,7 +13,8 @@ import {
   ExportFormat,
 } from '../types/admin-statements.types.js';
 import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { ForbiddenError, UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { resolveRegionScope } from '../../../shared/utils/region-scope.util.js';
 
 export class AdminStatementsController implements IAdminStatementsController {
   constructor(private readonly service: IAdminStatementsService) {}
@@ -43,12 +44,28 @@ export class AdminStatementsController implements IAdminStatementsController {
     }
   }
 
+  private extractRegionScope(req: Request, res: Response): { regionIds?: string[]; empty: boolean } {
+    const user = (req as any).user || res.locals.user;
+    if (!user || !Array.isArray(user.regionIds)) {
+      return { regionIds: undefined, empty: false };
+    }
+    return resolveRegionScope({ role: user.role, regionIds: user.regionIds });
+  }
+
   /**
    * GET /api/v1/admin/statements
    */
   public async listStatements(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.listStatements(req.query as any);
+      const scope = this.extractRegionScope(req, res);
+      if (scope.empty) {
+        const page = Number((req.query as any).page ?? 1);
+        const limit = Number((req.query as any).limit ?? 20);
+        sendSuccess(res, { statements: [], total: 0, page, limit, totalPages: 1 }, 'Statements fetched successfully', 200);
+        return;
+      }
+      const query = scope.regionIds ? { ...(req.query as any), regionIds: scope.regionIds } : (req.query as any);
+      const result = await this.service.listStatements(query);
       sendSuccess(res, result, 'Statements fetched successfully', 200);
     } catch (error) {
       next(error);
@@ -60,7 +77,11 @@ export class AdminStatementsController implements IAdminStatementsController {
    */
   public async getStatementById(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getStatementById(req.params.id);
+      const scope = this.extractRegionScope(req, res);
+      if (scope.empty) {
+        throw new ForbiddenError('You do not have access to any billing regions.');
+      }
+      const result = await this.service.getStatementById(req.params.id, scope.regionIds);
       sendSuccess(res, result, 'Statement details fetched successfully', 200);
     } catch (error) {
       next(error);

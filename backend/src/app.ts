@@ -177,7 +177,12 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/driver', createDriverOnlineStatusModule().router);
   app.use('/api/v1', supportContactsModule.publicRouter);
   app.use('/api/v1/driver/support-contacts', supportContactsModule.driverRouter);
-  const tripOdometerModule = createTripOdometerModule(prismaService.client, tripLogsModule.activityLogger);
+  const tripOdometerModule = createTripOdometerModule(
+    prismaService.client,
+    tripLogsModule.activityLogger,
+    undefined,
+    notificationModule.service,
+  );
   app.use('/api/v1/driver/trips', tripOdometerModule.driverRouter);
   app.use('/api/v1/staff/odometer', tripOdometerModule.staffRouter);
   app.use('/api/v1/admin/odometer', tripOdometerModule.staffRouter);
@@ -242,7 +247,11 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/company/price-chart', priceChartsModule.companyRouter);
   app.use('/api/v1/company/rate-card', priceChartsModule.companyRouter);
 
-  const b2cTripsModule = createB2CTripsModule(prismaService.client, tripLogsModule.activityLogger);
+  const b2cTripsModule = createB2CTripsModule(
+    prismaService.client,
+    tripLogsModule.activityLogger,
+    approvalsModule.service
+  );
   app.use('/api/v1/staff/b2c', b2cTripsModule.staffRouter);
   app.use('/api/v1/admin/b2c', b2cTripsModule.staffRouter);
   app.use('/api/v1/track', b2cTripsModule.trackingRouter);

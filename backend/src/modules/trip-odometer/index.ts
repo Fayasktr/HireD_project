@@ -6,7 +6,7 @@ import {
   createDriverOdometerRouter,
   createStaffOdometerRouter,
 } from './routes/trip-odometer.routes.js';
-import { TripOdometerService } from './services/trip-odometer.service.js';
+import { TripOdometerService, type IOdometerNotificationSender } from './services/trip-odometer.service.js';
 import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port.js';
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage.js';
@@ -23,6 +23,7 @@ export function createTripOdometerModule(
   prisma: PrismaClient,
   activityLogger?: ITripActivityLogger,
   storage?: PrivateObjectStorage,
+  notificationService?: IOdometerNotificationSender,
 ): TripOdometerModule {
   let resolvedStorage = storage;
   if (!resolvedStorage) {
@@ -33,7 +34,7 @@ export function createTripOdometerModule(
     }
   }
   const repository = new TripOdometerRepository(prisma);
-  const service = new TripOdometerService(repository, activityLogger, resolvedStorage);
+  const service = new TripOdometerService(repository, activityLogger, resolvedStorage, notificationService);
   const controller = new TripOdometerController(service);
   const driverRouter = createDriverOdometerRouter(controller);
   const staffRouter = createStaffOdometerRouter(controller);

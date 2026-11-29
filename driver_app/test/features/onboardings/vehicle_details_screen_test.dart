@@ -15,6 +15,7 @@ import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_det
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/vehicle_details_screen.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -107,8 +108,10 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
-FilledButton _cta(WidgetTester tester) =>
-    tester.widget<FilledButton>(find.byType(FilledButton).last);
+AppButton _cta(WidgetTester tester) =>
+    tester.widget<AppButton>(find.byType(AppButton).last);
+
+Finder get _ctaFinder => find.byType(AppButton).last;
 
 Future<void> _tapVisible(WidgetTester tester, String label) async {
   final finder = find.text(label);
@@ -152,11 +155,11 @@ void main() {
     expect(find.text(OnboardingStrings.vehicleTitle), findsOneWidget);
     expect(find.text(OnboardingStrings.fuelTypeLabel), findsNothing);
     expect(find.text(OnboardingStrings.gearTypeLabel), findsNothing);
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
 
     await _selectOfficeZone(tester);
     await _tapVisible(tester, 'Pickup');
-    expect(_cta(tester).onPressed, isNotNull);
+    expect(_cta(tester).enabled, isTrue);
   });
 
   testWidgets('hides fuel and gear until Car is selected', (tester) async {
@@ -173,7 +176,7 @@ void main() {
     await _tapVisible(tester, 'Car');
     expect(find.text(OnboardingStrings.fuelTypeLabel), findsOneWidget);
     expect(find.text(OnboardingStrings.gearTypeLabel), findsOneWidget);
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
   });
 
   testWidgets('Continue stays disabled for Car until fuel and gear are set',
@@ -186,13 +189,13 @@ void main() {
     await _selectOfficeZone(tester);
 
     await _tapVisible(tester, 'Car');
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
 
     await _tapVisible(tester, 'Electric');
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
 
     await _tapVisible(tester, 'Manual');
-    expect(_cta(tester).onPressed, isNotNull);
+    expect(_cta(tester).enabled, isTrue);
   });
 
   testWidgets('allows multi-select and clears fuel/gear when Car is removed',
@@ -210,11 +213,11 @@ void main() {
     await _tapVisible(tester, 'Fuel');
     await _tapVisible(tester, 'Manual');
     await _tapVisible(tester, 'Automatic');
-    expect(_cta(tester).onPressed, isNotNull);
+    expect(_cta(tester).enabled, isTrue);
 
     await _tapVisible(tester, 'Car');
     expect(find.text(OnboardingStrings.fuelTypeLabel), findsNothing);
-    expect(_cta(tester).onPressed, isNotNull);
+    expect(_cta(tester).enabled, isTrue);
   });
 
   testWidgets('successful car submit navigates to document flow',
@@ -227,7 +230,7 @@ void main() {
     await _selectOfficeZone(tester);
     await _selectCarWithFuelAndGear(tester);
 
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(find.byType(AppButton).last);
     await tester.pump(); // start async save
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -257,7 +260,7 @@ void main() {
     await _selectOfficeZone(tester);
     await _tapVisible(tester, 'Van');
 
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(find.byType(AppButton).last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -281,7 +284,7 @@ void main() {
     await _tapVisible(tester, OnboardingStrings.doneLabel);
     await _tapVisible(tester, 'Van');
 
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(find.byType(AppButton).last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -308,7 +311,7 @@ void main() {
     await _selectOfficeZone(tester);
     await _selectCarWithFuelAndGear(tester);
 
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(find.byType(AppButton).last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 

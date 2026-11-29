@@ -188,11 +188,14 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            widget.phoneNumber!,
-                            style: AppTextStyles.bodyMedium(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w600,
+                          Flexible(
+                            child: Text(
+                              widget.phoneNumber!,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.bodyMedium(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                           const SizedBox(width: AppDimensions.space4),

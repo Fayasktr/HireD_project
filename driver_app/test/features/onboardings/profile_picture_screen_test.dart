@@ -15,6 +15,7 @@ import 'package:driver_app/features/onboardings/presentation/content/onboarding_
 import 'package:driver_app/features/onboardings/presentation/controllers/profile_picture_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/address_details_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/profile_picture_screen.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -135,8 +136,10 @@ Future<void> _pump(
   await tester.pump();
 }
 
-FilledButton _cta(WidgetTester tester) =>
-    tester.widget<FilledButton>(find.byType(FilledButton).last);
+AppButton _cta(WidgetTester tester) =>
+    tester.widget<AppButton>(find.byType(AppButton).last);
+
+Finder get _ctaFinder => find.byType(AppButton).last;
 
 Future<void> _chooseGallery(WidgetTester tester) async {
   await tester.tap(find.text(OnboardingStrings.profilePictureTapToAdd));
@@ -156,7 +159,7 @@ void main() {
     expect(find.text(OnboardingStrings.profilePictureTitle), findsOneWidget);
     expect(find.text(OnboardingStrings.profilePictureTipsTitle), findsOneWidget);
     expect(find.text('A'), findsWidgets);
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
   });
 
   testWidgets('Continue stays disabled until a selfie is selected',
@@ -167,7 +170,7 @@ void main() {
     await _pump(tester, controller: controller);
     await _chooseGallery(tester);
 
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
     expect(find.text(OnboardingStrings.profilePictureTapToAdd), findsOneWidget);
   });
 
@@ -179,7 +182,7 @@ void main() {
     await _pump(tester, controller: controller);
     await _chooseGallery(tester);
 
-    expect(_cta(tester).onPressed, isNotNull);
+    expect(_cta(tester).enabled, isTrue);
     expect(find.text(OnboardingStrings.profilePictureChange), findsOneWidget);
   });
 
@@ -195,7 +198,7 @@ void main() {
     await _chooseGallery(tester);
 
     expect(find.text('Only JPG or PNG images are supported'), findsOneWidget);
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
   });
 
   testWidgets('successful upload navigates to address details', (tester) async {
@@ -204,7 +207,7 @@ void main() {
 
     await _pump(tester, controller: controller);
     await _chooseGallery(tester);
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(find.byType(AppButton).last);
     await tester.pumpAndSettle();
 
     expect(find.byType(AddressDetailsScreen), findsOneWidget);
@@ -220,7 +223,7 @@ void main() {
 
     await _pump(tester, controller: controller);
     await _chooseGallery(tester);
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(find.byType(AppButton).last);
     await tester.pumpAndSettle();
 
     expect(find.byType(ProfilePictureScreen), findsOneWidget);

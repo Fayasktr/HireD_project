@@ -28,7 +28,7 @@ export class AdminTelemetryController implements IAdminTelemetryController {
       const rawQuery = (req.query ?? {}) as LiveTripsQueryDto;
       const actor = (req as any).admin ?? (req as any).user;
       let query = rawQuery;
-      if (rawQuery.regionId || Array.isArray(actor?.regionIds)) {
+      if (rawQuery.delayed || rawQuery.regionId || Array.isArray(actor?.regionIds)) {
         const scope = resolveRegionScope(actor, rawQuery.regionId);
         if (scope.empty) {
           sendSuccess(

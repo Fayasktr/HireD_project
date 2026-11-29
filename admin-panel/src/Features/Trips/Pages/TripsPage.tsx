@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Search, Package, ShieldAlert, History, Filter, RotateCcw, ListChecks } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
@@ -23,14 +23,34 @@ import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useDebounce } from '@/Hooks/UseDebounce'
 import type { Trip, TripStatus, TripCategory, DiscrepancyListItem } from '../Types'
 
-type TripsTabId = TripStatus | 'VARIANCE_HOLDS'
+type TripsTabId = TripStatus | 'DELAYED' | 'VARIANCE_HOLDS'
 
 export const TripsPage: React.FC = () => {
   const navigate = useNavigate()
   const currentAdmin = useAuthStore((s) => s.admin)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search.trim(), 300)
-  const [statusTab, setStatusTab] = useState<TripsTabId>('ALL')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [selectedStatus, setSelectedStatus] = useState<Exclude<TripsTabId, 'DELAYED'>>('ALL')
+  const delayed = searchParams.get('delayed') === 'true'
+  const statusTab = delayed ? 'DELAYED' : selectedStatus
+  const regionId = delayed ? searchParams.get('regionId') || undefined : undefined
+  const [delayedPage, setDelayedPage] = useState({ filterKey: '', number: 1 })
+
+  const setStatusTab = (tab: TripsTabId) => {
+    if (tab !== 'DELAYED') setSelectedStatus(tab)
+    if (delayed === (tab === 'DELAYED')) return
+
+    const next = new URLSearchParams(searchParams)
+    if (tab === 'DELAYED') {
+      next.set('delayed', 'true')
+      setDelayedPage({ filterKey: '', number: 1 })
+    } else {
+      next.delete('delayed')
+      next.delete('regionId')
+    }
+    setSearchParams(next)
+  }
 
   // Phase 2 Filter States (FR-901 to FR-905)
   const [entityType, setEntityType] = useState<'ALL' | 'B2B' | 'B2C'>('ALL')
@@ -63,6 +83,9 @@ export const TripsPage: React.FC = () => {
   const { data: pendingReviewsData } = usePendingBackdatedReviews({ page: 1, limit: 10 })
   const pendingReviewsCount = pendingReviewsData?.pagination?.total ?? pendingReviewsData?.items?.length ?? 0
 
+  const filterKey = JSON.stringify([regionId, debouncedSearch, entityType, category, b2cType, selectedDate])
+  const page = delayed && delayedPage.filterKey === filterKey ? delayedPage.number : 1
+
   // Standard trips list (when not viewing variance holds)
   const {
     data: tripsData,
@@ -72,7 +95,10 @@ export const TripsPage: React.FC = () => {
     refetch,
   } = useTripsList({
     search: debouncedSearch || undefined,
-    status: statusTab === 'VARIANCE_HOLDS' ? undefined : (statusTab as TripStatus),
+    status: statusTab === 'VARIANCE_HOLDS' ? undefined : delayed ? 'ALL' : statusTab as TripStatus,
+    delayed: delayed || undefined,
+    regionId,
+    page: delayed ? page : undefined,
     entityType,
     category,
     b2cType,
@@ -120,6 +146,7 @@ export const TripsPage: React.FC = () => {
     { id: 'UNASSIGNED', label: 'Unassigned' },
     { id: 'ASSIGNED', label: 'Assigned' },
     { id: 'STARTED', label: 'Active' },
+    { id: 'DELAYED', label: 'Delayed' },
     { id: 'COMPLETED', label: 'Completed' },
     { id: 'VARIANCE_HOLDS', label: 'Variance Holds', badge: heldCount },
   ]
@@ -231,6 +258,8 @@ export const TripsPage: React.FC = () => {
               return (
                 <button
                   key={tab.id}
+                  type="button"
+                  aria-pressed={isActive}
                   onClick={() => setStatusTab(tab.id)}
                   className={`h-8 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
                     isActive
@@ -340,7 +369,7 @@ export const TripsPage: React.FC = () => {
             </div>
 
             {/* FR-901: Hide/Show Completed Trips for Today */}
-            {statusTab !== 'COMPLETED' && (
+            {statusTab !== 'COMPLETED' && !delayed && (
               <label
                 htmlFor="toggle-include-completed"
                 className="flex h-10 items-center gap-1.5 text-xs text-text-muted hover:text-text cursor-pointer select-none bg-page px-2.5 rounded-xl border border-border"
@@ -407,6 +436,30 @@ export const TripsPage: React.FC = () => {
           onAssignDriver={(trip) => setAssigningTrip(trip)}
           onEditTrip={(trip) => setEditingTrip(trip)}
         />
+      )}
+
+      {delayed && tripsData && tripsData.total > tripsData.limit && (
+        <div className="flex items-center justify-end gap-3 text-sm">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={page === 1}
+            onClick={() => setDelayedPage({ filterKey, number: page - 1 })}
+          >
+            Previous
+          </Button>
+          <span>Page {page} of {Math.ceil(tripsData.total / tripsData.limit)}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={page * tripsData.limit >= tripsData.total}
+            onClick={() => setDelayedPage({ filterKey, number: page + 1 })}
+          >
+            Next
+          </Button>
+        </div>
       )}
 
       {/* Create Trip Modal with Map Location Picker */}

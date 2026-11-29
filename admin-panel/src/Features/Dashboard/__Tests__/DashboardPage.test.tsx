@@ -87,6 +87,43 @@ describe('Phase 2 Role-Based Operations Dashboard', () => {
     expect(screen.getByTestId('avail-count-pending-leave')).toHaveTextContent('3')
   })
 
+  it('opens Trips Management filtered to delayed trips from the dashboard card', async () => {
+    const requestedFilters: Array<string | null> = []
+    server.use(
+      http.get('*/api/v1/staff/trips', ({ request }) => {
+        const delayed = new URL(request.url).searchParams.get('delayed')
+        requestedFilters.push(delayed)
+        const items = [
+          { id: 'late-trip', code: 'TRP-LATE', route: {}, status: 'ASSIGNED', isDashboardDelayed: true },
+          ...(!delayed ? [{ id: 'on-time-trip', code: 'TRP-ON-TIME', route: {}, status: 'ASSIGNED' }] : []),
+        ]
+        return HttpResponse.json({ data: { items, total: items.length } })
+      }),
+    )
+
+    const user = userEvent.setup()
+    const { router } = renderDashboard({
+      id: 'sa-1',
+      email: 'superadmin@hired.com',
+      name: 'Super Admin',
+      isSuperAdmin: true,
+      role: 'SUPER_ADMIN',
+    })
+    await user.click(await screen.findByTestId('kpi-card-delayed-trips'))
+
+    expect(router.state.location.search).toBe('?delayed=true')
+    expect(await screen.findByRole('button', { name: 'Delayed', pressed: true })).toBeInTheDocument()
+    expect(await screen.findByText('TRP-LATE')).toBeInTheDocument()
+    expect(screen.getByTestId('trip-card-late-trip')).toHaveTextContent('Delayed')
+    expect(screen.queryByText('TRP-ON-TIME')).not.toBeInTheDocument()
+    expect(requestedFilters).toContain('true')
+
+    await user.click(screen.getByRole('button', { name: 'All Trips' }))
+    await waitFor(() => expect(router.state.location.search).toBe(''))
+    await waitFor(() => expect(requestedFilters.at(-1)).toBeNull())
+    expect(await screen.findByText('TRP-ON-TIME')).toBeInTheDocument()
+  })
+
   it('hides financial data and region switcher for single-region Operations Executive without canViewPrices', async () => {
     server.use(
       http.get('*/api/v1/staff/dashboard/overview', () =>

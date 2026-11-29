@@ -240,6 +240,7 @@ export interface LiveTripReviewDto {
  * Complete Live Trip Data Transfer Object (DTO)
  */
 export interface LiveTripDto {
+  isDashboardDelayed?: boolean;
   id: string;
   code: string;
   status: 'ASSIGNED' | 'ONGOING' | 'CLOSED' | 'CANCELLED';
@@ -315,6 +316,7 @@ export interface LiveTripsPaginationDto {
  * Live Trips list query parameters
  */
 export interface LiveTripsQueryDto {
+  delayed?: boolean;
   status?: LiveTripFilterStatus;
   companyId?: string;
   driverId?: string;
@@ -353,6 +355,7 @@ export interface LiveTripsResponseData {
 export type DecimalLike = number | string | { toNumber?(): number; toString(): string };
 
 export interface LiveTripRecord {
+  isDashboardDelayed?: boolean;
   id: string;
   code: string;
   orderId: string | null;

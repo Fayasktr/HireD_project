@@ -105,6 +105,12 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                     </span>
                   )}
 
+                  {trip.isDashboardDelayed && (
+                    <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                      Delayed
+                    </span>
+                  )}
+
                   {isUnassigned ? (
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200 uppercase tracking-wider inline-flex items-center gap-1">
                       <Clock className="w-3 h-3" />
@@ -152,9 +158,6 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                     </span>
                   </div>
                 </div>
-                <span className="text-[11px] text-text-muted block mt-1 font-mono">
-                  Coordinates: [{trip.pickupLatitude.toFixed(2)}, {trip.pickupLongitude.toFixed(2)}]
-                </span>
               </div>
 
               {/* 3. Assigned Driver & Vehicle */}

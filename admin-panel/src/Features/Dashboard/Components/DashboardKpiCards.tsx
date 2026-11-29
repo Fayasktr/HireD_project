@@ -161,7 +161,9 @@ function buildCards(overview: DashboardOverviewResponse): KpiCardItem[] {
       label: 'Delayed Trips',
       value: ops.delayedTrips,
       context: ops.delayedTrips > 0 ? 'Past schedule or open ETA concern' : 'All active trips on schedule',
-      route: `${TRIPS}?delayed=true`,
+      route: overview.regionScope?.activeRegionId
+        ? `${TRIPS}?delayed=true&regionId=${overview.regionScope.activeRegionId}`
+        : `${TRIPS}?delayed=true`,
       icon: AlertTriangle,
       tone: ops.delayedTrips > 0 ? 'danger' : 'success',
     },

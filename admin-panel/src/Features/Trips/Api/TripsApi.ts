@@ -112,6 +112,7 @@ export function normalizeTrip(raw: unknown): Trip {
           ? Number(commercial.tripAmount) - Number(commercial.walletCreditAmount)
           : undefined,
     status,
+    isDashboardDelayed: r.isDashboardDelayed === true,
     otpCode: String(r.dropOtp || r.otpCode || ''),
     driverId: (driver.id as string) || (r.driverId as string) || null,
     driverName: (driver.name as string) || (r.driverName as string) || null,
@@ -181,6 +182,7 @@ export const tripsApi = {
   async getTrips(params?: {
     search?: string
     status?: TripStatus
+    delayed?: boolean
     page?: number
     limit?: number
     regionId?: string

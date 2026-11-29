@@ -1,4 +1,5 @@
-import { TripPayoutHoldStatus, TripStatus } from '@prisma/client';
+import { TripPayoutHoldStatus } from '@prisma/client';
+import { isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util.js';
 import { ForbiddenError } from '@shared/errors/app.error.js';
 import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
 import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
@@ -20,14 +21,6 @@ import type {
 } from '../types/admin-dashboard.types.js';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-
-const ACTIVE_TRIP_STATUSES = new Set<TripStatus>([
-  TripStatus.ASSIGNED,
-  TripStatus.DRIVER_REACHED_PICKUP,
-  TripStatus.ONGOING,
-  TripStatus.DRIVER_REACHED_DESTINATION,
-  TripStatus.ISSUE_IN_BETWEEN_TRIP,
-]);
 
 // build UTC start/end bounds for an IST calendar day (YYYY-MM-DD)
 export function buildIstDateWindow(dateInput?: string, now: Date = new Date()): DashboardDateWindow {
@@ -221,7 +214,7 @@ export class AdminDashboardService {
         title: 'Delayed Trips',
         description: `${counts.delayedTrips} active trip${counts.delayedTrips === 1 ? '' : 's'} past schedule or with active ETA concerns`,
         count: counts.delayedTrips,
-        route: '/trips?delayed=true',
+        route: query.regionId ? `/trips?delayed=true&regionId=${query.regionId}` : '/trips?delayed=true',
       });
     }
 
@@ -445,9 +438,7 @@ export class AdminDashboardService {
 
     const mapped: DashboardTripItemDto[] = items.map((record) => {
       const hasOpenConcern = record.concerns.length > 0;
-      const isDelayed =
-        ACTIVE_TRIP_STATUSES.has(record.status) &&
-        (record.scheduledAt.getTime() < now.getTime() || hasOpenConcern);
+      const isDelayed = isDashboardTripDelayed(record.status, record.scheduledAt, hasOpenConcern, now);
       const rawDiscrepancy =
         record.odometerVerification?.discrepancyPercent ?? record.execution?.discrepancyPercent ?? null;
 

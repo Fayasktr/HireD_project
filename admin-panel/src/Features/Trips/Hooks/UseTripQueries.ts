@@ -18,6 +18,7 @@ export const TRIP_QUERY_KEYS = {
   list: (params?: {
     search?: string
     status?: TripStatus
+    delayed?: boolean
     page?: number
     limit?: number
     regionId?: string
@@ -41,6 +42,7 @@ export const TRIP_QUERY_KEYS = {
 export function useTripsList(params?: {
   search?: string
   status?: TripStatus
+  delayed?: boolean
   page?: number
   limit?: number
   regionId?: string
@@ -59,7 +61,7 @@ export function useTripsList(params?: {
   const { data: regionsData } = useRegionsQuery({ isActive: true, limit: 100 })
 
   const effectiveRegionId = useMemo(() => {
-    if (params?.regionId) return params.regionId
+    if (params?.regionId || params?.delayed) return params.regionId
     // Narrow to backend `regionId` UUID only when selecting a strict subset of 1 region
     if (activeRegions.length === 1 && activeRegions.length < availableRegions.length) {
       const singleName = activeRegions[0].toLowerCase()
@@ -69,12 +71,13 @@ export function useTripsList(params?: {
       if (found?.id) return found.id
     }
     return undefined
-  }, [params?.regionId, activeRegions, availableRegions, regionsData?.items])
+  }, [params?.regionId, params?.delayed, activeRegions, availableRegions, regionsData?.items])
 
   const effectiveParams = useMemo(() => {
     const p = {
       search: params?.search,
       status: params?.status,
+      delayed: params?.delayed,
       page: params?.page,
       limit: params?.limit,
       entityType: params?.entityType,
@@ -91,6 +94,7 @@ export function useTripsList(params?: {
   }, [
     params?.search,
     params?.status,
+    params?.delayed,
     params?.page,
     params?.limit,
     params?.entityType,

@@ -266,11 +266,11 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
             </div>
           )}
 
-          {/* Route & Coordinate Details */}
+          {/* Route details */}
           <div className="p-4 bg-surface border border-border rounded-2xl space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
               <MapPin className="w-4 h-4 text-primary" />
-              Route & Geographic Coordinates
+              Route
             </h3>
 
             <div className="space-y-3 text-xs">
@@ -279,9 +279,6 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
                 <div>
                   <span className="text-[10px] font-bold text-emerald-800 uppercase">Pickup Location</span>
                   <p className="text-text font-medium text-sm mt-0.5">{trip.pickupAddress}</p>
-                  <p className="font-mono text-[11px] text-text-muted mt-0.5">
-                    Coordinates: [{trip.pickupLatitude.toFixed(4)}, {trip.pickupLongitude.toFixed(4)}]
-                  </p>
                 </div>
               </div>
 
@@ -292,9 +289,6 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
                 <div>
                   <span className="text-[10px] font-bold text-primary uppercase">Dropoff Location</span>
                   <p className="text-text font-medium text-sm mt-0.5">{trip.dropAddress}</p>
-                  <p className="font-mono text-[11px] text-text-muted mt-0.5">
-                    Coordinates: [{trip.dropLatitude.toFixed(4)}, {trip.dropLongitude.toFixed(4)}]
-                  </p>
                 </div>
               </div>
             </div>

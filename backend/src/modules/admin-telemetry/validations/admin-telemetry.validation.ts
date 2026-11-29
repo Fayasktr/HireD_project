@@ -110,6 +110,7 @@ const normalizeTripsListStatus = (value: unknown) => {
 // trips management list schema supporting ALL, STARTED/ONGOING, COMPLETED/CLOSED, ASSIGNED, UNASSIGNED, CANCELLED
 export const tripsListQuerySchema = liveTripsQuerySchema
   .extend({
+    delayed: booleanQuerySchema.optional(),
     status: z
       .preprocess(
         normalizeTripsListStatus,

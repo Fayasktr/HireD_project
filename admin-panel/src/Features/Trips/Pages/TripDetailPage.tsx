@@ -253,11 +253,6 @@ export const TripDetailPage: React.FC = () => {
                       Pickup
                     </span>
                     <p className="text-text font-medium">{trip.pickupAddress}</p>
-                    <p className="font-mono text-[11px] text-text-muted">
-                      Coords: [{trip.pickupLatitude.toFixed(4)}, {trip.pickupLongitude.toFixed(4)}]
-                      {trip.evidence?.startCoordinates &&
-                        ` • Driver Start GPS: [${trip.evidence.startCoordinates.latitude.toFixed(4)}, ${trip.evidence.startCoordinates.longitude.toFixed(4)}]`}
-                    </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
@@ -267,11 +262,6 @@ export const TripDetailPage: React.FC = () => {
                       Drop
                     </span>
                     <p className="text-text font-medium">{trip.dropAddress}</p>
-                    <p className="font-mono text-[11px] text-text-muted">
-                      Coords: [{trip.dropLatitude.toFixed(4)}, {trip.dropLongitude.toFixed(4)}]
-                      {trip.evidence?.endCoordinates &&
-                        ` • Driver End GPS: [${trip.evidence.endCoordinates.latitude.toFixed(4)}, ${trip.evidence.endCoordinates.longitude.toFixed(4)}]`}
-                    </p>
                   </div>
                 </div>
               </div>

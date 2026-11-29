@@ -179,6 +179,7 @@ export class AdminTelemetryService implements IAdminTelemetryService {
         etaMinutesRemaining,
         distanceRemainingKm,
       },
+      isDashboardDelayed: record.isDashboardDelayed,
       timing: {
         scheduledAt: new Date(record.scheduledAt).toISOString(),
         startedAt: record.startedAt ? new Date(record.startedAt).toISOString() : null,

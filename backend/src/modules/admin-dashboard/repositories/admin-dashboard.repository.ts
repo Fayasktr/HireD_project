@@ -1,3 +1,4 @@
+import { ACTIVE_TRIP_STATUSES, delayedTripCondition } from '@shared/utils/dashboard-trip-delay.util.js';
 import { regionalApprovalWhere } from '@shared/utils/approval-region-scope.util.js';
 import {
   ApprovalStatus,
@@ -26,14 +27,6 @@ import type {
   OperationsSummaryDto,
   RawDashboardTripRecord,
 } from '../types/admin-dashboard.types.js';
-
-const ACTIVE_TRIP_STATUSES: TripStatus[] = [
-  TripStatus.ASSIGNED,
-  TripStatus.DRIVER_REACHED_PICKUP,
-  TripStatus.ONGOING,
-  TripStatus.DRIVER_REACHED_DESTINATION,
-  TripStatus.ISSUE_IN_BETWEEN_TRIP,
-];
 
 const COMPLETED_TRIP_STATUSES: TripStatus[] = [
   TripStatus.CLOSED,
@@ -68,16 +61,6 @@ function tripRegionWhere(regionIds: string[] | undefined): Prisma.TripWhereInput
 function orderRegionWhere(regionIds: string[] | undefined): Prisma.OrderWhereInput {
   if (!regionIds) return {};
   return { pickupRegionId: { in: regionIds } };
-}
-
-function delayedTripCondition(now: Date): Prisma.TripWhereInput {
-  return {
-    status: { in: ACTIVE_TRIP_STATUSES },
-    OR: [
-      { scheduledAt: { lt: now } },
-      { concerns: { some: { status: ConcernStatus.PENDING_REVIEW } } },
-    ],
-  };
 }
 
 export class AdminDashboardRepository implements IAdminDashboardRepository {

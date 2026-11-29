@@ -27,6 +27,7 @@ export interface TripLocationPoint {
 }
 
 export interface Trip {
+  isDashboardDelayed?: boolean
   id: string
   tripCode: string
   orderCode?: string

@@ -6,7 +6,8 @@
  * ==============================================================================
  */
 
-import { PrismaClient, Prisma } from '@prisma/client';
+import { ConcernStatus, PrismaClient, Prisma } from '@prisma/client';
+import { delayedTripCondition, isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util.js';
 import {
   IAdminTelemetryRepository,
   LiveTripDelayInput,
@@ -98,6 +99,9 @@ const liveTripInclude = {
         },
       },
     },
+  },
+  _count: {
+    select: { concerns: { where: { status: ConcernStatus.PENDING_REVIEW } } },
   },
   concerns: {
     orderBy: { createdAt: 'desc' as const },
@@ -246,7 +250,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     return { [sortBy ?? 'scheduledAt']: sortOrder };
   }
 
-  private mapToLiveTripRecord(row: LiveTripPrismaRow): LiveTripRecord {
+  private mapToLiveTripRecord(row: LiveTripPrismaRow, now = new Date()): LiveTripRecord {
     const route = row.route;
     const execution = row.execution;
     const latestConcern = row.concerns?.[0] ?? null;
@@ -258,6 +262,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       orderId: row.orderId,
       driverId: row.driverId,
       status: row.status as LiveTripRecord['status'],
+      isDashboardDelayed: isDashboardTripDelayed(row.status, row.scheduledAt, Boolean(row._count?.concerns), now),
       scheduledAt: row.scheduledAt,
       pickupLatitude: route?.pickupLatitude ?? 0,
       pickupLongitude: route?.pickupLongitude ?? 0,
@@ -459,7 +464,9 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     summary: { totalOngoing: number; totalAssigned: number; totalWithConcerns: number };
     delayInputs: LiveTripDelayInput[];
   }> {
+    const now = new Date();
     const where = this.buildWhereClause(query);
+    if (query.delayed) where.AND = [delayedTripCondition(now)];
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
     const skip = (page - 1) * limit;
@@ -506,7 +513,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     }));
 
     return {
-      records: records.map((row) => this.mapToLiveTripRecord(row)),
+      records: records.map((row) => this.mapToLiveTripRecord(row, now)),
       total,
       summary: {
         totalOngoing,

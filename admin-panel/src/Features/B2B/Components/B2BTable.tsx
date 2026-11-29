@@ -11,6 +11,7 @@ import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 interface B2BTableProps {
   companies: Company[]
   isLoading: boolean
+  canManageCompanies?: boolean
   onSelectCompany: (company: Company) => void
   onEditCompany: (company: Company) => void
   onConfigurePriceChart?: (company: Company) => void
@@ -32,6 +33,7 @@ function formatDate(isoString: string): string {
 export const B2BTable: React.FC<B2BTableProps> = ({
   companies,
   isLoading,
+  canManageCompanies = true,
   onSelectCompany,
   onEditCompany,
   onConfigurePriceChart,
@@ -145,15 +147,17 @@ export const B2BTable: React.FC<B2BTableProps> = ({
                 View
               </button>
 
-              <button
-                type="button"
-                aria-label="Edit Profile"
-                title="Edit Operational Details"
-                onClick={() => onEditCompany(company)}
-                className="p-2 text-text-muted hover:text-text rounded-xl hover:bg-gray-100 transition-colors cursor-pointer"
-              >
-                <Pencil className="w-4 h-4" />
-              </button>
+              {canManageCompanies && (
+                <button
+                  type="button"
+                  aria-label="Edit Profile"
+                  title="Edit Operational Details"
+                  onClick={() => onEditCompany(company)}
+                  className="p-2 text-text-muted hover:text-text rounded-xl hover:bg-gray-100 transition-colors cursor-pointer"
+                >
+                  <Pencil className="w-4 h-4" />
+                </button>
+              )}
 
               <button
                 type="button"
@@ -165,23 +169,25 @@ export const B2BTable: React.FC<B2BTableProps> = ({
                 <IndianRupee className="w-4 h-4" />
               </button>
 
-              <button
-                type="button"
-                aria-label={isSuspended ? 'Reactivate Account' : 'Suspend Account'}
-                title={isSuspended ? 'Reactivate Account' : 'Suspend Account'}
-                onClick={() => onToggleStatus(company, isSuspended ? 'ACTIVE' : 'SUSPENDED')}
-                className={`p-2 rounded-xl transition-colors cursor-pointer ${
-                  isSuspended
-                    ? 'text-text-muted hover:text-emerald-600 hover:bg-emerald-50'
-                    : 'text-text-muted hover:text-rose-600 hover:bg-rose-50'
-                }`}
-              >
-                {isSuspended ? (
-                  <CheckCircle2 className="w-4 h-4" />
-                ) : (
-                  <ShieldAlert className="w-4 h-4" />
-                )}
-              </button>
+              {canManageCompanies && (
+                <button
+                  type="button"
+                  aria-label={isSuspended ? 'Reactivate Account' : 'Suspend Account'}
+                  title={isSuspended ? 'Reactivate Account' : 'Suspend Account'}
+                  onClick={() => onToggleStatus(company, isSuspended ? 'ACTIVE' : 'SUSPENDED')}
+                  className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                    isSuspended
+                      ? 'text-text-muted hover:text-emerald-600 hover:bg-emerald-50'
+                      : 'text-text-muted hover:text-rose-600 hover:bg-rose-50'
+                  }`}
+                >
+                  {isSuspended ? (
+                    <CheckCircle2 className="w-4 h-4" />
+                  ) : (
+                    <ShieldAlert className="w-4 h-4" />
+                  )}
+                </button>
+              )}
             </div>
           </div>
         )

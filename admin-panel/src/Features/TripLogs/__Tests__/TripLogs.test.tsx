@@ -213,4 +213,15 @@ describe('Trip Logs Feature & RBAC', () => {
     expect(screen.getByText('Network timeout')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
+
+  it('links trip code badge directly to the trip detail page without opening timeline drawer', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<TripLogsPage />)
+
+    const tripLink = await screen.findByRole('link', { name: /TRP-20261127-1001/i })
+    expect(tripLink).toHaveAttribute('href', '/trips/trip-1')
+
+    await user.click(tripLink)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
 })

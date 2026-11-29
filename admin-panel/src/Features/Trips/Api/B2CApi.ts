@@ -79,7 +79,13 @@ export const b2cApi = {
       const result = res.data?.data
       const rawItems = result?.items || []
       return {
-        items: rawItems.map(normalizeTrip),
+        items: rawItems.map((item) => {
+          const rec = item as Record<string, unknown>
+          if (rec && typeof rec === 'object' && rec.trip && typeof rec.trip === 'object') {
+            return normalizeTrip({ ...(rec.trip as Record<string, unknown>), b2cDetail: rec })
+          }
+          return normalizeTrip(item)
+        }),
         total: result?.total ?? rawItems.length,
         page: result?.page ?? page,
         limit: result?.limit ?? limit,

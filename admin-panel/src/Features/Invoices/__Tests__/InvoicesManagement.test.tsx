@@ -513,4 +513,73 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
       server.events.removeListener('request:start', listener)
     }
   })
+
+  it('allows ACCOUNTS to switch to B2C Individual Trips and open B2C Packages from InvoicesPage', async () => {
+    const user = userEvent.setup()
+    renderApp('/invoices')
+
+    await screen.findByTestId('statement-row-stmt-hdp-001')
+
+    await user.click(screen.getByRole('button', { name: /B2C Individual Trips/i }))
+    expect(await screen.findByText('B2C Individual Trip Billing')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /B2C Packages/i }))
+    expect(await screen.findByText(/B2C Retail Pricing Packages/i)).toBeInTheDocument()
+  })
+
+  it('allows ACCOUNTS to navigate to /trips/:id from statement line items in StatementDetailDrawer', async () => {
+    const user = userEvent.setup()
+    const { router } = renderApp('/invoices')
+
+    const row = await screen.findByTestId('statement-row-stmt-hdp-001')
+    const viewBtn = within(row).getByRole('button', { name: /view statement/i })
+    await user.click(viewBtn)
+
+    const tripLinks = await screen.findAllByTitle('Inspect trip details')
+    expect(tripLinks.length).toBeGreaterThan(0)
+    expect(tripLinks[0]).toHaveAttribute('href', expect.stringMatching(/^\/trips\/.+/))
+
+    await user.click(tripLinks[0])
+    await waitFor(() => {
+      expect(router.state.location.pathname).toMatch(/^\/trips\/.+/)
+    })
+  })
+
+  it('allows ACCOUNTS to switch to Completed B2B Trips tab and inspect trips before statement generation', async () => {
+    const user = userEvent.setup()
+    renderApp('/invoices')
+
+    await screen.findByTestId('statement-row-stmt-hdp-001')
+
+    await user.click(screen.getByRole('button', { name: /Completed B2B Trips/i }))
+    expect(await screen.findByRole('heading', { name: /Completed B2B Trips/i })).toBeInTheDocument()
+  })
+
+  it('shows trip line items and Inspect links inside VerifyStatementModal before approving', async () => {
+    const user = userEvent.setup()
+    renderApp('/invoices')
+
+    const metroRow = await screen.findByTestId('statement-row-stmt-hdp-002')
+    const verifyBtn = within(metroRow).getByRole('button', { name: /Verify & Approve/i })
+    await user.click(verifyBtn)
+
+    expect(await screen.findByText('Two-Person Verification Audit (Step 2 of 2)')).toBeInTheDocument()
+    expect(screen.getByText(/Inspect trips before approving/i)).toBeInTheDocument()
+  })
+
+  it('shows Waiting for 2nd verification badge on statements created/signed off by the current user', async () => {
+    const user = userEvent.setup()
+    renderApp('/invoices')
+
+    const pendingTab = await screen.findByRole('button', { name: /Pending 2nd Verification/i })
+    await user.click(pendingTab)
+
+    const dfRow = await screen.findByTestId('statement-row-stmt-202610-001')
+    expect(within(dfRow).getByTestId('waiting-second-verification-badge')).toHaveTextContent(
+      /Waiting for 2nd verification/i
+    )
+
+    const metroRow = await screen.findByTestId('statement-row-stmt-hdp-002')
+    expect(within(metroRow).queryByTestId('waiting-second-verification-badge')).not.toBeInTheDocument()
+  })
 })

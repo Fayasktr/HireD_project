@@ -698,4 +698,26 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
       expect(capturedPatchBody).toMatchObject({ regionIds: [regionUuid] })
     })
   }, 15000)
+
+  it('hides Add Company, Edit Profile, and Suspend Account actions for ACCOUNTS role', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'valid_accounts_token',
+      expiresIn: 900,
+      admin: {
+        id: 'acc_001',
+        email: 'accounts@hired.com',
+        name: 'Bharath Accounts',
+        role: 'ACCOUNTS',
+        isSuperAdmin: false,
+      },
+    })
+
+    renderApp('/companies')
+
+    const viewButtons = await screen.findAllByRole('button', { name: /^View$/i })
+    expect(viewButtons.length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /Onboard Partner|Add Company/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Edit Profile/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Suspend Account|Reactivate Account/i })).not.toBeInTheDocument()
+  })
 })

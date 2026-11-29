@@ -27,10 +27,15 @@ export function usePendingApprovalsCount() {
   }
 }
 
-export function useApprovals(params?: ApprovalsQueryParams) {
+export function useApprovals(
+  params?: ApprovalsQueryParams,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: APPROVAL_QUERY_KEYS.list(params),
     queryFn: () => approvalsApi.listApprovals(params),
+    enabled: options?.enabled ?? true,
+    refetchInterval: 30000,
   })
 }
 

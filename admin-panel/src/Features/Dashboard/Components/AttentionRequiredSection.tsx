@@ -1,6 +1,7 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertCircle, AlertTriangle, CheckCircle2, ChevronRight, Info } from 'lucide-react'
+import { APPROVALS } from '@/Lib/Constants'
 import type { DashboardAlertItem, DashboardAlertsResponse } from '../Types'
 
 interface AttentionRequiredSectionProps {
@@ -8,7 +9,6 @@ interface AttentionRequiredSectionProps {
   isLoading: boolean
   isError: boolean
   onRetry: () => void
-  onOpenApprovals: () => void
 }
 
 const SEVERITY_STYLE: Record<
@@ -37,13 +37,12 @@ export const AttentionRequiredSection: React.FC<AttentionRequiredSectionProps> =
   isLoading,
   isError,
   onRetry,
-  onOpenApprovals,
 }) => {
   const navigate = useNavigate()
 
   const handleAlertClick = (item: DashboardAlertItem) => {
     if (item.route === 'approvals:drawer') {
-      onOpenApprovals()
+      navigate(APPROVALS)
       return
     }
     navigate(item.route)

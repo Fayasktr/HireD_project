@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   X,
   MapPin,
@@ -11,11 +12,14 @@ import {
   Pencil,
   Gauge,
   History,
+  ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { TRIPS } from '@/Lib/Constants'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { formatPhoneNumber } from '@/Components/Ui'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { useUpdateTripOutsourcedShare } from '../Hooks/UseTripQueries'
 import { toast } from '@/Store/UseToastStore'
@@ -43,6 +47,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
   onAssignDriver,
 }) => {
   const currentAdmin = useAuthStore((s) => s.admin)
+  const { can } = usePermission()
   const { canViewPrices } = usePriceVisibility()
   const updateOutsourcedMutation = useUpdateTripOutsourcedShare()
 
@@ -79,6 +84,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
 
   const canEditPreStart = canEditPreStartRole(currentAdmin)
   const canEditTripAmount = canEditTripAmountRole(currentAdmin) && canViewPrices
+  const canAssignDriver = can('trips:manage')
   const handleStartEditOutsourced = () => {
     setEditAmount(currentOutsourcedAmount)
     setEditReason('')
@@ -562,6 +568,15 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
           </Button>
 
           <div className="flex items-center gap-2">
+            <Link
+              to={`${TRIPS}/${trip.id}`}
+              onClick={onClose}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-primary hover:bg-purple-50 transition-colors"
+            >
+              <span>Inspect Full Proofs</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+
             {(trip.status === 'ASSIGNED' || trip.status === 'UNASSIGNED' || trip.status === 'STARTED') && canEditPreStart && (
               <Button
                 type="button"
@@ -575,7 +590,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
               </Button>
             )}
 
-            {!trip.driverId && trip.status === 'UNASSIGNED' && (
+            {canAssignDriver && !trip.driverId && trip.status === 'UNASSIGNED' && (
               <Button
                 onClick={() => onAssignDriver(trip)}
                 className="bg-primary hover:bg-primary-dark text-white font-semibold px-4 cursor-pointer"

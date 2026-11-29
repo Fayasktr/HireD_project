@@ -13,6 +13,44 @@ import { useTripOdometer } from '../Hooks/UseOdometerQueries'
 import { ResolveOdometerModal } from './ResolveOdometerModal'
 import { TripPhotoLightbox, type LightboxPhoto } from './TripPhotoLightbox'
 import type { Trip } from '../Types'
+import type { TripOdometerVerification } from '../Types/OdometerTypes'
+
+function buildFallbackOdometerData(trip: Trip): TripOdometerVerification | null {
+  const ev = trip.evidence
+  const startReading = ev?.startOdometerReading ?? trip.startOdometerReading ?? null
+  const endReading = ev?.endOdometerReading ?? trip.endOdometerReading ?? null
+  const startPhotoKey = ev?.startOdometerPhoto?.key ?? ''
+  const endPhotoKey = ev?.endOdometerPhoto?.key ?? null
+
+  if (startReading == null && !startPhotoKey && !endPhotoKey) {
+    return null
+  }
+
+  const odometerDistanceKm =
+    ev?.odometerDistanceKm ??
+    (startReading != null && endReading != null ? Number((endReading - startReading).toFixed(2)) : null)
+
+  return {
+    id: `fallback-${trip.id}`,
+    tripId: trip.id,
+    startOdometerReading: startReading ?? 0,
+    startOdometerPhotoKey: startPhotoKey,
+    startOdometerPhotoUrl: ev?.startOdometerPhoto?.viewUrl ?? null,
+    endOdometerReading: endReading,
+    endOdometerPhotoKey: endPhotoKey,
+    endOdometerPhotoUrl: ev?.endOdometerPhoto?.viewUrl ?? null,
+    odometerDistanceKm,
+    gpsDistanceKm: ev?.gpsDistanceKm ?? null,
+    discrepancyPercent: ev?.discrepancyPercent ?? null,
+    isDiscrepancyHeld: Boolean(ev?.discrepancyPercent != null && ev.discrepancyPercent > 10),
+    driverExplanation: ev?.driverExplanation ?? null,
+    resolvedById: null,
+    resolutionNote: null,
+    resolvedAt: null,
+    createdAt: trip.createdAt,
+    updatedAt: trip.updatedAt,
+  }
+}
 
 interface TripOdometerVerificationCardProps {
   trip: Trip
@@ -25,7 +63,8 @@ export const TripOdometerVerificationCard: React.FC<TripOdometerVerificationCard
   const [isResolveModalOpen, setIsResolveModalOpen] = useState(false)
   const [previewPhoto, setPreviewPhoto] = useState<LightboxPhoto | null>(null)
 
-  const { data: odometerData, isLoading, isError } = useTripOdometer(trip.id)
+  const { data: fetchedOdometerData, isLoading } = useTripOdometer(trip.id)
+  const odometerData = fetchedOdometerData ?? buildFallbackOdometerData(trip)
 
   const canResolve =
     Boolean(currentAdmin?.isSuperAdmin) ||
@@ -35,7 +74,7 @@ export const TripOdometerVerificationCard: React.FC<TripOdometerVerificationCard
     currentAdmin?.role === 'OPS_EXECUTIVE' ||
     currentAdmin?.role === 'LEAD_HEAD'
 
-  if (isLoading) {
+  if (isLoading && !odometerData) {
     return (
       <div className="p-4 bg-surface border border-border rounded-2xl space-y-3 animate-pulse">
         <div className="h-4 bg-gray-200 rounded w-1/3" />
@@ -44,7 +83,7 @@ export const TripOdometerVerificationCard: React.FC<TripOdometerVerificationCard
     )
   }
 
-  if (isError || !odometerData) {
+  if (!odometerData) {
     return (
       <div className="p-4 bg-surface border border-border rounded-2xl space-y-2">
         <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">

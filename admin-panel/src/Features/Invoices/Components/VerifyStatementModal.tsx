@@ -4,6 +4,7 @@ import { Modal, Button, Alert } from '@/Components/Ui'
 import { toast } from '@/Store/UseToastStore'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useVerifyStatement } from '../Hooks/UseStatementQueries'
+import { StatementLineItemsPreview } from './StatementLineItemsPreview'
 import type { Statement } from '../Types'
 
 interface VerifyStatementModalProps {
@@ -132,6 +133,9 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
             <span className="font-medium text-text">{statement.creatorAdminEmail || statement.creatorAdminId}</span>
           </div>
         </div>
+
+        {/* Trip Breakdown & Inspect Links Before Approving */}
+        <StatementLineItemsPreview statement={statement} onNavigate={onClose} />
 
         {/* Action Decision Toggle */}
         <div>

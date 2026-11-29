@@ -9,7 +9,7 @@ import { ApprovalBadge } from '../Components/ApprovalBadge'
 import { TwoPersonSignOffModal } from '../Components/TwoPersonSignOffModal'
 import { ApprovalDetailModal } from '../Components/ApprovalDetailModal'
 import { CreateApprovalModal } from '../Components/CreateApprovalModal'
-import { PendingApprovalsQueue } from '../Components/PendingApprovalsQueue'
+import { ApprovalsPage } from '../Pages/ApprovalsPage'
 import { TopNavbar } from '@/Components/Layout/TopNavbar'
 import { APPROVALS_ENDPOINTS } from '../Api/ApprovalsEndpoints'
 import type { ApprovalItem, ApprovalRecord } from '../Types'
@@ -197,7 +197,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
     })
   })
 
-  describe('PendingApprovalsQueue Live API Integration', () => {
+  describe('ApprovalsPage Live API Integration', () => {
     it('renders live pending items fetched from backend API and displays loading skeleton', async () => {
       useAuthStore.setState({
         admin: {
@@ -215,11 +215,11 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <ApprovalsPage />
         </QueryClientProvider>
       )
 
-      expect(screen.getByText('Pending Approvals Queue')).toBeInTheDocument()
+      expect(screen.getByText('Approvals Queue')).toBeInTheDocument()
 
       // Should render items after fetch
       await waitFor(() => {
@@ -247,7 +247,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <ApprovalsPage />
         </QueryClientProvider>
       )
 
@@ -301,7 +301,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <ApprovalsPage />
         </QueryClientProvider>
       )
 
@@ -367,7 +367,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <ApprovalsPage />
         </QueryClientProvider>
       )
 
@@ -439,7 +439,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <ApprovalsPage />
         </QueryClientProvider>
       )
 
@@ -473,7 +473,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <ApprovalsPage />
         </QueryClientProvider>
       )
 
@@ -820,7 +820,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
     })
   })
 
-  describe('PendingApprovalsQueue Status Tabs & Filtering', () => {
+  describe('ApprovalsPage Status Tabs & Filtering', () => {
     it('supports switching status tabs to query Approved items', async () => {
       useAuthStore.setState({
         admin: {
@@ -864,7 +864,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <ApprovalsPage />
         </QueryClientProvider>
       )
 

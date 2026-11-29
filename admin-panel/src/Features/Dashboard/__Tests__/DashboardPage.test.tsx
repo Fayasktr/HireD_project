@@ -258,9 +258,15 @@ describe('Phase 2 Role-Based Operations Dashboard', () => {
     })
 
     expect(await screen.findByTestId('kpi-card-acc-statements')).toHaveTextContent('2')
+    expect(screen.getByText('Finance & Billing Command Center')).toBeInTheDocument()
     expect(screen.getByTestId('kpi-card-acc-payouts-held')).toHaveTextContent('3')
     expect(screen.getByTestId('kpi-card-acc-credit-exposure')).toHaveTextContent('₹1,25,000')
+    expect(screen.getByText('Recent Billing Statements')).toBeInTheDocument()
+    expect(screen.queryByText('Backdated Reviews')).not.toBeInTheDocument()
     expect(screen.queryByText('Driver Availability Overview')).not.toBeInTheDocument()
+    expect(screen.queryByText('Delayed Trips')).not.toBeInTheDocument()
+    expect(screen.queryByText('Odometer / GPS Discrepancies')).not.toBeInTheDocument()
+    expect(screen.getByText('Pending Maker-Checker Approvals')).toBeInTheDocument()
   })
 
   it('shows error banner with working Retry button when overview fails', async () => {

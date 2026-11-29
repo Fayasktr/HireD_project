@@ -21,18 +21,21 @@ import { toast } from '@/Store/UseToastStore'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { formatCurrency } from '@/Features/Reports/Utils/Formatters'
 import { MAX_CREDIT_LIMIT } from '@/Features/B2B/Schemas/CompanySchemas'
+import type { ApprovalRecord } from '@/Features/Approvals/Types'
 import type { Company } from '@/Features/B2B/Types'
 
 export interface CreditLimitModalProps {
   isOpen: boolean
   onClose: () => void
   company: Company | null
+  pendingApproval?: ApprovalRecord | null
 }
 
 export const CreditLimitModal: React.FC<CreditLimitModalProps> = ({
   isOpen,
   onClose,
   company,
+  pendingApproval,
 }) => {
   const companyId = company?.id || null
   const { role, isSuperAdmin } = usePermission()
@@ -150,6 +153,18 @@ export const CreditLimitModal: React.FC<CreditLimitModalProps> = ({
               </p>
             </div>
           </div>
+
+          {pendingApproval && (
+            <div className="p-3 rounded-xl border border-amber-200 bg-amber-50/80 text-amber-900 text-xs flex items-start gap-2">
+              <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold block">Waiting for Confirmation</span>
+                <p className="text-[11px] text-amber-800 mt-0.5">
+                  A credit limit change is already pending Admin approval.
+                </p>
+              </div>
+            </div>
+          )}
 
           {errorMessage && (
             <Alert variant="error" title="Action Failed">

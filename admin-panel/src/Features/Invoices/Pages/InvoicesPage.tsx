@@ -1,7 +1,10 @@
 import { useState, useMemo } from 'react'
-import { Plus, RefreshCw, Download, FileSpreadsheet, FileText } from 'lucide-react'
+import { Plus, RefreshCw, Download, FileSpreadsheet, FileText, Package } from 'lucide-react'
 import { StatementMetricsCards } from '../Components/StatementMetricsCards'
 import { StatementsTable } from '../Components/StatementsTable'
+import { B2BCompletedTripsPanel } from '../Components/B2BCompletedTripsPanel'
+import { B2CTripsBillingPanel } from '../Components/B2CTripsBillingPanel'
+import { B2CPackagesModal } from '@/Features/Trips/Components/B2CPackagesModal'
 import { GenerateStatementModal } from '../Components/GenerateStatementModal'
 import { StatementDetailDrawer } from '../Components/StatementDetailDrawer'
 import { StatementFilterDrawer, type StatementFilterValues } from '../Components/StatementFilterDrawer'
@@ -9,13 +12,15 @@ import { SignOffStatementModal } from '../Components/SignOffStatementModal'
 import { VerifyStatementModal } from '../Components/VerifyStatementModal'
 import { PublishStatementModal } from '../Components/PublishStatementModal'
 import { SettleBankPaymentModal } from '../Components/SettleBankPaymentModal'
-import { useStatements } from '../Hooks/UseStatementQueries'
+import { useStatement, useStatements } from '../Hooks/UseStatementQueries'
 import { calculateSummary } from '../Api/StatementApi'
 import { exportInvoicesToCsv, exportInvoicesToExcel } from '../Utils/InvoicesExport'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import type { Statement, StatementWorkflowTab } from '../Types'
 
 export function InvoicesPage() {
+  const [billingMode, setBillingMode] = useState<'B2B' | 'B2B_TRIPS' | 'B2C'>('B2B')
+  const [isB2CPackagesOpen, setIsB2CPackagesOpen] = useState(false)
   const [selectedTab, setSelectedTab] = useState<StatementWorkflowTab>('ALL')
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false)
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false)
@@ -151,6 +156,17 @@ export function InvoicesPage() {
           )}
         </div>
 
+        {/* B2C Packages */}
+        <button
+          type="button"
+          onClick={() => setIsB2CPackagesOpen(true)}
+          aria-label="B2C Packages"
+          className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-2xs transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
+        >
+          <Package className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary shrink-0" />
+          <span>B2C Packages</span>
+        </button>
+
         {/* Refresh */}
         <button
           type="button"
@@ -177,33 +193,78 @@ export function InvoicesPage() {
 
       </div>
 
-      {/* 2. KPI Metrics Summary Cards */}
-      <StatementMetricsCards summary={summaryData} isLoading={isLoading} />
+      {/* Billing Mode Switcher (B2B Monthly vs B2C Individual) */}
+      <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
+        <button
+          type="button"
+          onClick={() => setBillingMode('B2B')}
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            billingMode === 'B2B'
+              ? 'bg-white text-slate-900 shadow-2xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          B2B Monthly Statements
+        </button>
+        <button
+          type="button"
+          onClick={() => setBillingMode('B2B_TRIPS')}
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            billingMode === 'B2B_TRIPS'
+              ? 'bg-white text-slate-900 shadow-2xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Completed B2B Trips
+        </button>
+        <button
+          type="button"
+          onClick={() => setBillingMode('B2C')}
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            billingMode === 'B2C'
+              ? 'bg-white text-slate-900 shadow-2xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          B2C Individual Trips
+        </button>
+      </div>
 
-      {/* 3. Statements Data Table & Workflow Tabs */}
-      <StatementsTable
-        statements={statementsData?.statements || []}
-        isLoading={isLoading}
-        selectedTab={selectedTab}
-        onSelectTab={setSelectedTab}
-        searchQuery={appliedFilters.searchQuery}
-        onSearchChange={(search) => setAppliedFilters((prev) => ({ ...prev, searchQuery: search }))}
-        selectedMonth={appliedFilters.month}
-        onMonthChange={(month) => setAppliedFilters((prev) => ({ ...prev, month }))}
-        selectedCompanyId={appliedFilters.companyId}
-        onCompanyChange={(companyId) => setAppliedFilters((prev) => ({ ...prev, companyId }))}
-        selectedStatusFilter={appliedFilters.status}
-        onStatusFilterChange={(status) => setAppliedFilters((prev) => ({ ...prev, status }))}
-        onClearFilters={handleClearFilters}
-        onViewDetails={(s) => setInspectingStatement(s)}
-        onSignOff={(s) => setSigningOffStatement(s)}
-        onVerify={(s) => setVerifyingStatement(s)}
-        onPublish={(s) => setPublishingStatement(s)}
-        onSettle={(s) => setSettlingStatement(s)}
-        summary={summaryData}
-        onOpenFilterDrawer={() => setIsFilterDrawerOpen(true)}
-        activeFiltersCount={activeFiltersCount}
-      />
+      {billingMode === 'B2C' ? (
+        <B2CTripsBillingPanel />
+      ) : billingMode === 'B2B_TRIPS' ? (
+        <B2BCompletedTripsPanel />
+      ) : (
+        <>
+          {/* 2. KPI Metrics Summary Cards */}
+          <StatementMetricsCards summary={summaryData} isLoading={isLoading} />
+
+          {/* 3. Statements Data Table & Workflow Tabs */}
+          <StatementsTable
+            statements={statementsData?.statements || []}
+            isLoading={isLoading}
+            selectedTab={selectedTab}
+            onSelectTab={setSelectedTab}
+            searchQuery={appliedFilters.searchQuery}
+            onSearchChange={(search) => setAppliedFilters((prev) => ({ ...prev, searchQuery: search }))}
+            selectedMonth={appliedFilters.month}
+            onMonthChange={(month) => setAppliedFilters((prev) => ({ ...prev, month }))}
+            selectedCompanyId={appliedFilters.companyId}
+            onCompanyChange={(companyId) => setAppliedFilters((prev) => ({ ...prev, companyId }))}
+            selectedStatusFilter={appliedFilters.status}
+            onStatusFilterChange={(status) => setAppliedFilters((prev) => ({ ...prev, status }))}
+            onClearFilters={handleClearFilters}
+            onViewDetails={(s) => setInspectingStatement(s)}
+            onSignOff={(s) => setSigningOffStatement(s)}
+            onVerify={(s) => setVerifyingStatement(s)}
+            onPublish={(s) => setPublishingStatement(s)}
+            onSettle={(s) => setSettlingStatement(s)}
+            summary={summaryData}
+            onOpenFilterDrawer={() => setIsFilterDrawerOpen(true)}
+            activeFiltersCount={activeFiltersCount}
+          />
+        </>
+      )}
 
       {/* 4. Filter Drawer */}
       <StatementFilterDrawer
@@ -224,9 +285,8 @@ export function InvoicesPage() {
       />
 
       {/* 6. Statement Inspection Drawer */}
-      <StatementDetailDrawer
-        isOpen={Boolean(inspectingStatement)}
-        statement={inspectingStatement}
+      <StatementDetailDrawerContainer
+        inspectingStatement={inspectingStatement}
         onClose={() => setInspectingStatement(null)}
         onSignOff={(s) => {
           setInspectingStatement(null)
@@ -273,6 +333,45 @@ export function InvoicesPage() {
         statement={settlingStatement}
         onClose={() => setSettlingStatement(null)}
       />
+
+      {/* 10. B2C Packages Modal */}
+      <B2CPackagesModal
+        isOpen={isB2CPackagesOpen}
+        onClose={() => setIsB2CPackagesOpen(false)}
+      />
     </div>
+  )
+}
+
+interface StatementDetailDrawerContainerProps {
+  inspectingStatement: Statement | null
+  onClose: () => void
+  onSignOff: (statement: Statement) => void
+  onVerify: (statement: Statement) => void
+  onPublish: (statement: Statement) => void
+  onSettle: (statement: Statement) => void
+}
+
+function StatementDetailDrawerContainer({
+  inspectingStatement,
+  onClose,
+  onSignOff,
+  onVerify,
+  onPublish,
+  onSettle,
+}: StatementDetailDrawerContainerProps) {
+  const { data: detailedStatement, isLoading } = useStatement(inspectingStatement?.id)
+
+  return (
+    <StatementDetailDrawer
+      isOpen={Boolean(inspectingStatement)}
+      statement={detailedStatement ?? inspectingStatement}
+      isLoadingDetails={isLoading}
+      onClose={onClose}
+      onSignOff={onSignOff}
+      onVerify={onVerify}
+      onPublish={onPublish}
+      onSettle={onSettle}
+    />
   )
 }

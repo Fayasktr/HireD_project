@@ -14,6 +14,7 @@ import {
   Copy,
   ExternalLink,
 } from 'lucide-react'
+import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import type { Statement, StatementWorkflowTab, StatementsSummary, BackendStatementStatus } from '../Types'
 
 interface StatementsTableProps {
@@ -63,6 +64,7 @@ export function StatementsTable({
   onOpenFilterDrawer,
   activeFiltersCount,
 }: StatementsTableProps) {
+  const currentAdmin = useAuthStore((state) => state.admin)
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState<number>(1)
   const pageSize = 5
@@ -393,6 +395,11 @@ export function StatementsTable({
               const StatusIcon = uiStatus.icon
               const expensesAmount = Number(statement.submittedExpenses ?? statement.totalExpenses ?? 0)
               const totalBillAmount = Number(statement.totalTripAmount || 0) + expensesAmount
+              const isSameMaker = Boolean(
+                currentAdmin &&
+                  ((statement.firstApproverAdminId && currentAdmin.id === statement.firstApproverAdminId) ||
+                    (statement.creatorAdminId && currentAdmin.id === statement.creatorAdminId))
+              )
 
               return (
                 <div
@@ -500,6 +507,15 @@ export function StatementsTable({
                           <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
                           <span>{uiStatus.subtext2}</span>
                         </p>
+                      )}
+                      {statement.status === 'PENDING_VERIFICATION' && isSameMaker && (
+                        <span
+                          data-testid="waiting-second-verification-badge"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 mt-1 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
+                        >
+                          <Clock className="w-3 h-3 shrink-0" />
+                          <span>Waiting for 2nd verification</span>
+                        </span>
                       )}
                     </div>
 

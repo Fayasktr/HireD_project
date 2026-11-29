@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { companyApi } from '@/Features/B2B/Api/CompanyApi'
+import { APPROVAL_QUERY_KEYS } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
 import type {
   CompanyListParams,
   CreateCompanyPayload,
@@ -119,6 +120,7 @@ export function useUpsertGlobalClientPriceChart() {
       companyApi.upsertGlobalClientPriceChart(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.clientPriceChart() })
+      queryClient.invalidateQueries({ queryKey: APPROVAL_QUERY_KEYS.all })
     },
   })
 }
@@ -130,6 +132,7 @@ export function useUpsertCompanyClientPriceChart(companyId: string) {
       companyApi.upsertCompanyClientPriceChart(companyId, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.clientPriceChart(companyId) })
+      queryClient.invalidateQueries({ queryKey: APPROVAL_QUERY_KEYS.all })
     },
   })
 }
@@ -145,6 +148,7 @@ export function useUpdateCompanyCreditLimit(companyId: string) {
       queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.detail(companyId) })
       queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.overviewDetails(companyId) })
       queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.lists() })
+      queryClient.invalidateQueries({ queryKey: APPROVAL_QUERY_KEYS.all })
     },
   })
 }

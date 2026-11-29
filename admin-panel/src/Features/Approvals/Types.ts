@@ -98,8 +98,11 @@ export interface ApprovalItem {
   rawRecord?: ApprovalRecord
 }
 
-function mapRequestTypeToEntityType(requestType: ApprovalRequestType): ApprovalEntityType {
-  switch (requestType) {
+function mapRequestTypeToEntityType(record: ApprovalRecord): ApprovalEntityType {
+  if (record.targetType === 'STATEMENT') {
+    return 'STATEMENT'
+  }
+  switch (record.requestType) {
     case 'COMPANY_CREDIT_LIMIT':
       return 'CREDIT_LIMIT_OVERRIDE'
     case 'CLIENT_PRICE_CHART':
@@ -118,6 +121,11 @@ function mapRequestTypeToEntityType(requestType: ApprovalRequestType): ApprovalE
 
 function formatTitle(record: ApprovalRecord): string {
   const payload = (record.payloadJson && typeof record.payloadJson === 'object' ? record.payloadJson : {}) as Record<string, unknown>
+
+  if (record.targetType === 'STATEMENT') {
+    const companyName = payload.companyName ? String(payload.companyName) : ''
+    return companyName ? `Statement Verification: ${companyName}` : 'Monthly Statement Verification'
+  }
 
   switch (record.requestType) {
     case 'COMPANY_CREDIT_LIMIT':
@@ -173,6 +181,11 @@ function formatDescription(record: ApprovalRecord): string {
         : `Driver salary revision for ${record.targetId}`
     }
     default:
+      if (record.targetType === 'STATEMENT') {
+        const month = payload.month ? `Month: ${payload.month}` : 'Monthly statement'
+        const trips = payload.tripsCount !== undefined ? ` • ${payload.tripsCount} trips` : ''
+        return `${month}${trips}`
+      }
       return `Target: ${record.targetType} (${record.targetId})`
   }
 }
@@ -181,6 +194,7 @@ function extractFinancialAmount(record: ApprovalRecord): number | undefined {
   const payload = (record.payloadJson && typeof record.payloadJson === 'object' ? record.payloadJson : {}) as Record<string, unknown>
   const candidates = [
     payload.creditLimit,
+    payload.totalAmount,
     payload.amount,
     payload.payoutAmount,
     payload.tripAmount,
@@ -238,10 +252,15 @@ export function mapApprovalRecordToItem(record: ApprovalRecord): ApprovalItem {
 
   const region = (payload.region as string) || undefined
 
+  const entityReference =
+    record.targetType === 'STATEMENT' && payload.statementNumber
+      ? String(payload.statementNumber)
+      : `${record.requestType.slice(0, 4)}-${record.targetId.slice(0, 8).toUpperCase()}`
+
   return {
     id: record.id,
-    entityType: mapRequestTypeToEntityType(record.requestType),
-    entityReference: `${record.requestType.slice(0, 4)}-${record.targetId.slice(0, 8).toUpperCase()}`,
+    entityType: mapRequestTypeToEntityType(record),
+    entityReference,
     title: formatTitle(record),
     description: formatDescription(record),
     status,

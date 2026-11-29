@@ -11,6 +11,7 @@ import {
   DRIVERS,
   DRIVER_ONBOARDING,
   INVOICES,
+  APPROVALS,
   REPORTS,
   SET_PASSWORD,
   FORGOT_PASSWORD,
@@ -40,6 +41,7 @@ import { DriverDirectoryPage } from '@/Features/Drivers/Pages/DriverDirectoryPag
 import { DriverOnboardingPage } from '@/Features/Drivers/Pages/DriverOnboardingPage'
 import { ReportsPage } from '@/Features/Reports/Pages/ReportsPage'
 import { InvoicesPage } from '@/Features/Invoices/Pages/InvoicesPage'
+import { ApprovalsPage } from '@/Features/Approvals/Pages/ApprovalsPage'
 import { PayrollPage } from '@/Features/Payroll/Pages/PayrollPage'
 import { DriverMonthlyPayoutPage } from '@/Features/Payroll/Pages/DriverMonthlyPayoutPage'
 import { NotFoundPage } from '@/Components/Layout/NotFoundPage'
@@ -95,6 +97,11 @@ export const routes: RouteObject[] = [
                 path: TRIPS,
                 element: <TripsPage />,
               },
+            ],
+          },
+          {
+            element: <RequirePermission permissions={['trips:view', 'trip_logs:view', 'invoices:view']} />,
+            children: [
               {
                 path: `${TRIPS}/:id`,
                 element: <TripDetailPage />,
@@ -172,6 +179,15 @@ export const routes: RouteObject[] = [
               {
                 path: INVOICES,
                 element: <InvoicesPage />,
+              },
+            ],
+          },
+          {
+            element: <RequirePermission permission="approvals:view" />,
+            children: [
+              {
+                path: APPROVALS,
+                element: <ApprovalsPage />,
               },
             ],
           },

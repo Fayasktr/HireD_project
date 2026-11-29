@@ -281,4 +281,39 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
     expect(screen.getByText(/5\.0 \/ 5\.0 Customer Rating/i)).toBeInTheDocument()
     expect(screen.getByText(/Prompt and courteous handover/i)).toBeInTheDocument()
   })
+
+  it('shows odometer readings, photos, and trip evidence to ACCOUNTS using trip fallback when odometer endpoint errors, without resolve button', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'valid_accounts_token',
+      expiresIn: 900,
+      admin: {
+        id: 'adm-accounts-1',
+        email: 'ramu@hired.com',
+        name: 'Ramu',
+        isSuperAdmin: false,
+        role: 'ACCOUNTS',
+      },
+    })
+
+    server.use(
+      http.get(ODOMETER_ENDPOINTS.VERIFICATION('trip-proof-101'), () =>
+        HttpResponse.json({ message: 'Forbidden' }, { status: 403 }),
+      ),
+    )
+
+    renderTripDetail('trip-proof-101')
+
+    expect(await screen.findByText('TRP-PROOF-101')).toBeInTheDocument()
+    expect(await screen.findByText('10,200 km')).toBeInTheDocument()
+    expect(screen.getByText('10,224 km')).toBeInTheDocument()
+    expect(screen.getByAltText('Start Odometer')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/odo-start.jpg',
+    )
+    expect(screen.getByAltText('Start Trip Selfie')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/start-selfie.jpg',
+    )
+    expect(screen.queryByRole('button', { name: /Resolve Variance/i })).not.toBeInTheDocument()
+  })
 })

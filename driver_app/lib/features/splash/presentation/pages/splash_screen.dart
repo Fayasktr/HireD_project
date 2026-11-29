@@ -52,21 +52,26 @@ class _SplashScreenState extends State<SplashScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'HireD',
-              style: AppTextStyles.displayMedium(color: AppColors.primary),
-            ),
-            const SizedBox(height: AppDimensions.space24),
-            const SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
-            ),
-          ],
+      body: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'HireD',
+                style: AppTextStyles.displayLarge(color: AppColors.primary),
+              ),
+              const SizedBox(height: AppDimensions.space32),
+              const SizedBox(
+                width: AppDimensions.iconMd,
+                height: AppDimensions.iconMd,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

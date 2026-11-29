@@ -5,8 +5,6 @@ import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_statu
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/close_trip_usecase.dart';
-import 'package:driver_app/features/trips/domain/usecases/raise_concern_usecase.dart';
-import 'package:driver_app/features/trips/domain/usecases/report_emergency_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/submit_discrepancy_explanation_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/upload_start_selfie_usecase.dart';
@@ -37,8 +35,6 @@ void main() {
       startTripUseCase: StartTripUseCase(repo),
       uploadStartSelfieUseCase: UploadStartSelfieUseCase(repo),
       addExpenseUseCase: AddTripExpenseUseCase(repo),
-      raiseConcernUseCase: RaiseConcernUseCase(repo),
-      reportEmergencyUseCase: ReportEmergencyUseCase(repo),
       verifyCloseSelfieUseCase: VerifyCloseSelfieUseCase(repo),
       closeTripUseCase: CloseTripUseCase(repo),
       submitDiscrepancyExplanationUseCase:

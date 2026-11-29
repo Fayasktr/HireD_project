@@ -3,9 +3,7 @@ import 'package:driver_app/features/expenses/presentation/content/expenses_strin
 import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
-import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
-import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
@@ -13,8 +11,6 @@ import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/close_trip_usecase.dart';
-import 'package:driver_app/features/trips/domain/usecases/raise_concern_usecase.dart';
-import 'package:driver_app/features/trips/domain/usecases/report_emergency_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/submit_discrepancy_explanation_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/upload_start_selfie_usecase.dart';
@@ -43,8 +39,6 @@ class TripActionsController {
     required this.startTripUseCase,
     required this.uploadStartSelfieUseCase,
     required this.addExpenseUseCase,
-    required this.raiseConcernUseCase,
-    required this.reportEmergencyUseCase,
     required this.verifyCloseSelfieUseCase,
     required this.closeTripUseCase,
     required this.submitDiscrepancyExplanationUseCase,
@@ -53,8 +47,6 @@ class TripActionsController {
   final StartTripUseCase startTripUseCase;
   final UploadStartSelfieUseCase uploadStartSelfieUseCase;
   final AddTripExpenseUseCase addExpenseUseCase;
-  final RaiseConcernUseCase raiseConcernUseCase;
-  final ReportEmergencyUseCase reportEmergencyUseCase;
   final VerifyCloseSelfieUseCase verifyCloseSelfieUseCase;
   final CloseTripUseCase closeTripUseCase;
   final SubmitDiscrepancyExplanationUseCase submitDiscrepancyExplanationUseCase;
@@ -231,30 +223,6 @@ class TripActionsController {
         confirmZeroExpenses: confirmZeroExpenses ?? false,
         location: location,
       ),
-    );
-  }
-
-  Future<Either<Failure, Unit>> raiseConcern({
-    required Trip trip,
-    required ConcernReason reason,
-    String? description,
-  }) {
-    return raiseConcernUseCase(
-      trip: trip,
-      reason: reason,
-      description: description,
-    );
-  }
-
-  Future<Either<Failure, Unit>> reportEmergency({
-    required Trip trip,
-    required EmergencyCategory category,
-    TripLocation? location,
-  }) {
-    return reportEmergencyUseCase(
-      trip: trip,
-      category: category,
-      location: location,
     );
   }
 

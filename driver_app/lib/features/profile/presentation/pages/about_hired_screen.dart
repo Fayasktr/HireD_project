@@ -1,198 +1,183 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_circle_button.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:flutter/material.dart';
 
-/// About HireD screen displaying platform details, missions, and app version.
+/// About HireD — one job: explain who HireD is for drivers.
 class AboutHireDScreen extends StatelessWidget {
   const AboutHireDScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceCard,
+        backgroundColor: AppColors.bg,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          color: AppColors.textPrimary,
-          onPressed: () => Navigator.of(context).pop(),
+        leadingWidth: 64,
+        leading: Center(
+          child: AppCircleButton(
+            icon: Icons.chevron_left_rounded,
+            tooltip: ProfileStrings.backTooltip,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
         ),
         title: Text(
           ProfileStrings.aboutHired,
-          style: AppTextStyles.titleMedium(
+          style: AppTextStyles.titleSmall(
             color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.screenPaddingH,
-          vertical: AppDimensions.space20,
+        padding: const EdgeInsets.fromLTRB(
+          AppDimensions.screenPaddingH,
+          AppDimensions.space16,
+          AppDimensions.screenPaddingH,
+          AppDimensions.space40,
         ),
         children: [
-          _buildBrandHeader(),
-          const SizedBox(height: AppDimensions.space24),
-          _buildMissionCard(),
-          const SizedBox(height: AppDimensions.space16),
-          _buildPillarCards(),
-          const SizedBox(height: AppDimensions.space24),
-          _buildLegalFooter(),
+          const _BrandHeader(),
           const SizedBox(height: AppDimensions.space32),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBrandHeader() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppDimensions.space20),
-      alignment: Alignment.center,
-      child: Column(
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.25),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
+          Text(
+            ProfileStrings.aboutMissionOverline,
+            style: AppTextStyles.overline(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: AppDimensions.space8),
+          AppSurfaceCard(
+            child: Text(
+              ProfileStrings.aboutMissionBody,
+              style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
+            ),
+          ),
+          const SizedBox(height: AppDimensions.space24),
+          Text(
+            ProfileStrings.aboutPillarsOverline,
+            style: AppTextStyles.overline(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: AppDimensions.space8),
+          AppSurfaceCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                _PillarRow(
+                  icon: Icons.verified_outlined,
+                  title: ProfileStrings.aboutPillarVerifiedTitle,
+                  body: ProfileStrings.aboutPillarVerifiedBody,
+                ),
+                const Divider(
+                  height: 1,
+                  color: AppColors.divider,
+                  indent: 68,
+                  endIndent: 16,
+                ),
+                _PillarRow(
+                  icon: Icons.account_balance_wallet_outlined,
+                  title: ProfileStrings.aboutPillarPayoutsTitle,
+                  body: ProfileStrings.aboutPillarPayoutsBody,
+                ),
+                const Divider(
+                  height: 1,
+                  color: AppColors.divider,
+                  indent: 68,
+                  endIndent: 16,
+                ),
+                _PillarRow(
+                  icon: Icons.headset_mic_outlined,
+                  title: ProfileStrings.aboutPillarSupportTitle,
+                  body: ProfileStrings.aboutPillarSupportBody,
                 ),
               ],
             ),
-            child: const Icon(
-              Icons.directions_car_filled_rounded,
-              color: Colors.white,
-              size: 40,
-            ),
           ),
-          const SizedBox(height: AppDimensions.space12),
+          const SizedBox(height: AppDimensions.space32),
           Text(
-            'HireD',
-            style: AppTextStyles.titleLarge(
-              color: AppColors.primary,
-              fontWeight: FontWeight.w800,
-            ).copyWith(fontSize: 26),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Driver Partner App',
-            style: AppTextStyles.bodyMedium(
+            ProfileStrings.aboutCopyright,
+            style: AppTextStyles.caption(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w600,
             ),
+            textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              ProfileStrings.aboutVersion,
-              style: AppTextStyles.bodySmall(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMissionCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(AppDimensions.space16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+          const SizedBox(height: AppDimensions.space4),
           Text(
-            'Empowering Professional Drivers',
-            style: AppTextStyles.bodyLarge(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'HireD connects verified professional drivers with corporate clients for dedicated logistics, scheduled intra-city transport, and urgent delivery operations. We provide fair earnings, prompt settlements, and responsive fleet support.',
-            style: AppTextStyles.bodyMedium(
-              color: AppColors.textSecondary,
-            ).copyWith(height: 1.5),
+            ProfileStrings.aboutRights,
+            style: AppTextStyles.caption(color: AppColors.textMuted),
+            textAlign: TextAlign.center,
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildPillarCards() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          width: AppDimensions.iconBadgeSize,
+          height: AppDimensions.iconBadgeSize,
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(AppDimensions.iconBadgeRadius),
           ),
-        ],
-      ),
-      child: Column(
-        children: [
-          _buildPillarTile(
-            icon: Icons.security_rounded,
-            title: 'Verified & Secure',
-            description:
-                'End-to-end trip monitoring, cryptographically verified OTP completions, and 24/7 dedicated driver assistance.',
+          child: const Icon(
+            Icons.directions_car_outlined,
+            color: AppColors.onPrimary,
+            size: AppDimensions.iconLg,
           ),
-          const Divider(height: 1, indent: 68, endIndent: 16),
-          _buildPillarTile(
-            icon: Icons.account_balance_wallet_outlined,
-            title: 'Direct Bank Settlements',
-            description:
-                'Transparent payout calculations, immediate toll and expense reimbursements, and automated wallet transfers.',
+        ),
+        const SizedBox(height: AppDimensions.space16),
+        Text(
+          ProfileStrings.brandTitle,
+          style: AppTextStyles.titleLarge(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
           ),
-          const Divider(height: 1, indent: 68, endIndent: 16),
-          _buildPillarTile(
-            icon: Icons.support_agent_rounded,
-            title: 'Dedicated Support',
-            description:
-                'Round-the-clock priority assistance for active trips, emergency resolution, and fleet coordinator support.',
+        ),
+        const SizedBox(height: AppDimensions.space4),
+        Text(
+          ProfileStrings.aboutTagline,
+          style: AppTextStyles.bodyLarge(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: AppDimensions.space8),
+        Text(
+          ProfileStrings.aboutVersion,
+          style: AppTextStyles.dataMono(
+            color: AppColors.textMuted,
+            fontWeight: FontWeight.w500,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
+}
 
-  Widget _buildPillarTile({
-    required IconData icon,
-    required String title,
-    required String description,
-  }) {
+class _PillarRow extends StatelessWidget {
+  const _PillarRow({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(AppDimensions.space16),
+      padding: const EdgeInsets.all(AppDimensions.cardPadding),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -200,13 +185,13 @@ class AboutHireDScreen extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: const Color(0xFFF3E8FF),
-              borderRadius: BorderRadius.circular(10),
+              color: AppColors.surfaceAlt,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
             ),
             child: Icon(
               icon,
-              color: const Color(0xFF7E22CE),
-              size: 20,
+              color: AppColors.textSecondary,
+              size: AppDimensions.iconSm,
             ),
           ),
           const SizedBox(width: AppDimensions.space12),
@@ -221,39 +206,16 @@ class AboutHireDScreen extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: AppDimensions.space4),
                 Text(
-                  description,
-                  style: AppTextStyles.bodySmall(
-                    color: AppColors.textSecondary,
-                  ).copyWith(height: 1.4),
+                  body,
+                  style: AppTextStyles.bodySmall(color: AppColors.textSecondary),
                 ),
               ],
             ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildLegalFooter() {
-    return Column(
-      children: [
-        Text(
-          '© 2026 HireD Logistics Technologies Pvt. Ltd.',
-          style: AppTextStyles.bodySmall(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'All rights reserved • Made with pride in India',
-          style: AppTextStyles.bodySmall(
-            color: AppColors.textSecondary.withValues(alpha: 0.7),
-          ),
-        ),
-      ],
     );
   }
 }

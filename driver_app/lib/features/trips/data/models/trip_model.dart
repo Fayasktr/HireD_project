@@ -1,17 +1,17 @@
-import 'package:driver_app/features/concern/domain/entities/concern_status.dart';
-import 'package:driver_app/features/concern/domain/entities/concern_type.dart';
 import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
-import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_leg.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 
 /// Data-layer trip DTO (API / dummy JSON shape).
+///
+/// Legacy `latestConcern` / `concernPending` keys in list payloads are ignored —
+/// raise-concern UI is removed; history still maps issue types separately.
 class TripModel {
   const TripModel({
     required this.id,
@@ -29,6 +29,8 @@ class TripModel {
     required this.isToday,
     required this.pickupAddress,
     required this.dropAddress,
+    this.pickupShortName,
+    this.dropShortName,
     required this.company,
     required this.vehicleNeeded,
     required this.distanceKm,
@@ -38,7 +40,6 @@ class TripModel {
     required this.contactCompanyLabel,
     this.notes,
     this.routeShortLabel,
-    this.latestConcern,
     this.startedAt,
     this.completedAt,
     this.walletCreditAmount,
@@ -48,6 +49,7 @@ class TripModel {
     this.b2cType,
     this.otpRequired = true,
     this.customChecklistConfig,
+    this.workType,
     this.startOdometerReading,
     this.endOdometerReading,
     this.odometerDistanceKm,
@@ -74,6 +76,8 @@ class TripModel {
   final bool isToday;
   final String pickupAddress;
   final String dropAddress;
+  final String? pickupShortName;
+  final String? dropShortName;
   final String company;
   final String vehicleNeeded;
   final double distanceKm;
@@ -83,7 +87,6 @@ class TripModel {
   final String contactCompanyLabel;
   final String? notes;
   final String? routeShortLabel;
-  final TripLatestConcern? latestConcern;
   final DateTime? startedAt;
   final DateTime? completedAt;
   final double? walletCreditAmount;
@@ -93,6 +96,7 @@ class TripModel {
   final TripB2cType? b2cType;
   final bool otpRequired;
   final List<CustomChecklistConfigItem>? customChecklistConfig;
+  final String? workType;
   final double? startOdometerReading;
   final double? endOdometerReading;
   final double? odometerDistanceKm;
@@ -102,8 +106,6 @@ class TripModel {
   final String? parentTripId;
   final int? legIndex;
   final List<TripLeg> legs;
-
-  bool get concernPending => latestConcern?.isPendingReview ?? false;
 
   factory TripModel.fromJson(Map<String, dynamic> json) {
     final pickup = _coord(json['pickup']);
@@ -126,6 +128,8 @@ class TripModel {
       isToday: json['isToday'] as bool? ?? false,
       pickupAddress: json['pickupAddress'] as String? ?? '',
       dropAddress: json['dropAddress'] as String? ?? '',
+      pickupShortName: json['pickupShortName'] as String?,
+      dropShortName: json['dropShortName'] as String?,
       company: json['company'] as String? ?? '',
       vehicleNeeded: json['vehicleNeeded'] as String? ?? '',
       distanceKm: _asDouble(json['distanceKm']) ?? 0,
@@ -135,7 +139,6 @@ class TripModel {
       contactCompanyLabel: json['contactCompanyLabel'] as String? ?? '',
       notes: json['notes'] as String?,
       routeShortLabel: json['routeShortLabel'] as String?,
-      latestConcern: _latestConcernFromJson(json),
       startedAt: _parseDate(json['startedAt']),
       completedAt: _parseDate(json['completedAt']),
       walletCreditAmount: _asDouble(json['walletCreditAmount']),
@@ -145,6 +148,7 @@ class TripModel {
       b2cType: TripB2cType.fromApi(json['b2cType'] as String?),
       otpRequired: json['otpRequired'] as bool? ?? true,
       customChecklistConfig: _checklistConfig(json['customChecklistConfig']),
+      workType: json['workType'] as String?,
       startOdometerReading: _asDouble(json['startOdometerReading']),
       endOdometerReading: _asDouble(json['endOdometerReading']),
       odometerDistanceKm: _asDouble(json['odometerDistanceKm']),
@@ -179,6 +183,8 @@ class TripModel {
             ),
             pickupAddress: map['pickupAddress'] as String? ?? '',
             dropAddress: map['dropAddress'] as String? ?? '',
+            pickupShortName: map['pickupShortName'] as String?,
+            dropShortName: map['dropShortName'] as String?,
             vehicleNeeded: map['vehicleNeeded'] as String? ?? '',
             distanceKm: _asDouble(map['distanceKm']) ?? 0,
             etaMinutes: _asInt(map['etaMinutes']) ?? 0,
@@ -191,28 +197,6 @@ class TripModel {
           );
         })
         .toList(growable: false);
-  }
-
-  /// Prefer API `latestConcern`. Fall back to legacy `concernPending` bool.
-  static TripLatestConcern? _latestConcernFromJson(Map<String, dynamic> json) {
-    if (json.containsKey('latestConcern')) {
-      final latest = json['latestConcern'];
-      if (latest is! Map) return null;
-      final map = Map<String, dynamic>.from(latest);
-      return TripLatestConcern(
-        id: map['id'] as String? ?? '',
-        type: _typeFromApi(map['type'] as String?),
-        reason: map['reason'] as String? ?? '',
-        description: map['description'] as String? ?? '',
-        status: _statusFromConcernApi(map['status'] as String?),
-        createdAt: _parseDate(map['createdAt']) ?? DateTime.now().toUtc(),
-        remark: map['remark'] as String?,
-      );
-    }
-    if (json['concernPending'] as bool? ?? false) {
-      return TripLatestConcern.pendingReview();
-    }
-    return null;
   }
 
   static List<CustomChecklistConfigItem>? _checklistConfig(Object? raw) {
@@ -238,7 +222,6 @@ class TripModel {
       startLocation: startLat != null && startLng != null
           ? TripLocation(latitude: startLat!, longitude: startLng!)
           : null,
-      latestConcern: latestConcern,
       startedAt: startedAt,
       completedAt: completedAt,
       walletCreditAmount: walletCreditAmount,
@@ -246,6 +229,8 @@ class TripModel {
       isToday: isToday,
       pickupAddress: pickupAddress,
       dropAddress: dropAddress,
+      pickupShortName: pickupShortName,
+      dropShortName: dropShortName,
       company: company,
       vehicleNeeded: vehicleNeeded,
       distanceKm: distanceKm,
@@ -261,6 +246,7 @@ class TripModel {
       b2cType: b2cType,
       otpRequired: otpRequired,
       customChecklistConfig: customChecklistConfig,
+      workType: workType,
       startOdometerReading: startOdometerReading,
       endOdometerReading: endOdometerReading,
       odometerDistanceKm: odometerDistanceKm,
@@ -275,8 +261,6 @@ class TripModel {
 
   TripModel copyWith({
     TripStatus? status,
-    TripLatestConcern? latestConcern,
-    bool clearLatestConcern = false,
     DateTime? startedAt,
     DateTime? completedAt,
     double? walletCreditAmount,
@@ -305,6 +289,8 @@ class TripModel {
       isToday: isToday,
       pickupAddress: pickupAddress,
       dropAddress: dropAddress,
+      pickupShortName: pickupShortName,
+      dropShortName: dropShortName,
       company: company,
       vehicleNeeded: vehicleNeeded,
       distanceKm: distanceKm,
@@ -314,9 +300,6 @@ class TripModel {
       contactCompanyLabel: contactCompanyLabel,
       notes: notes,
       routeShortLabel: routeShortLabel,
-      latestConcern: clearLatestConcern
-          ? null
-          : (latestConcern ?? this.latestConcern),
       startedAt: startedAt ?? this.startedAt,
       completedAt: completedAt ?? this.completedAt,
       walletCreditAmount: walletCreditAmount ?? this.walletCreditAmount,
@@ -326,6 +309,7 @@ class TripModel {
       b2cType: b2cType,
       otpRequired: otpRequired,
       customChecklistConfig: customChecklistConfig,
+      workType: workType,
       startOdometerReading: startOdometerReading ?? this.startOdometerReading,
       endOdometerReading: endOdometerReading ?? this.endOdometerReading,
       odometerDistanceKm: odometerDistanceKm ?? this.odometerDistanceKm,
@@ -347,28 +331,6 @@ class TripModel {
       case 'assigned':
       default:
         return TripStatus.assigned;
-    }
-  }
-
-  static ConcernType _typeFromApi(String? raw) {
-    switch (raw?.toUpperCase()) {
-      case 'EMERGENCY':
-        return ConcernType.emergency;
-      case 'PRE_TRIP':
-      default:
-        return ConcernType.preTrip;
-    }
-  }
-
-  static ConcernStatus _statusFromConcernApi(String? raw) {
-    switch (raw?.toUpperCase()) {
-      case 'APPROVED':
-        return ConcernStatus.approved;
-      case 'REJECTED':
-        return ConcernStatus.rejected;
-      case 'PENDING_REVIEW':
-      default:
-        return ConcernStatus.pendingReview;
     }
   }
 

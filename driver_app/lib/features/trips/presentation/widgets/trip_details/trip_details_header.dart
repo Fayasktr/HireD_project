@@ -23,7 +23,10 @@ class TripDetailsHeader extends StatelessWidget {
         if (isCompact) ...[
           Text(
             TripsStrings.tripCodeLabel(trip.code),
-            style: AppTextStyles.titleLarge(),
+            style: AppTextStyles.dataMono(
+              fontWeight: FontWeight.w600,
+              fontSize: 17,
+            ),
           ),
           const SizedBox(height: AppDimensions.space8),
           TripStatusBadge(status: trip.status),
@@ -34,7 +37,10 @@ class TripDetailsHeader extends StatelessWidget {
               Expanded(
                 child: Text(
                   TripsStrings.tripCodeLabel(trip.code),
-                  style: AppTextStyles.titleLarge(),
+                  style: AppTextStyles.dataMono(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 17,
+                  ),
                 ),
               ),
               const SizedBox(width: AppDimensions.space12),
@@ -50,7 +56,7 @@ class TripDetailsHeader extends StatelessWidget {
             const Icon(
               Icons.schedule_rounded,
               size: AppDimensions.iconSm,
-              color: AppColors.primary,
+              color: AppColors.textSecondary,
             ),
             const SizedBox(width: AppDimensions.space6),
             Expanded(

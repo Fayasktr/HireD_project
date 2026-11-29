@@ -88,14 +88,15 @@ class _Cards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Skill order: payout → review/issue → trip details → expenses.
     final cards = <Widget>[
+      if (vm.showPayout) PayoutCard(data: vm.payout),
       if (vm.showIssueCard && vm.issue != null) IssueCard(data: vm.issue!),
       if (vm.showClosureNote && vm.closureNote != null)
         ClosureNoteCard(data: vm.closureNote!),
       RouteTimeCard(data: vm.route),
       if (vm.showExpenses && vm.expenses != null)
         ExpensesCard(data: vm.expenses!),
-      if (vm.showPayout) PayoutCard(data: vm.payout),
     ];
 
     return Column(

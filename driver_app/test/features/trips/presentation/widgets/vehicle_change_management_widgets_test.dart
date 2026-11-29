@@ -91,7 +91,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(TripsStrings.expensesForVehicleLeg(1)), findsOneWidget);
-    expect(find.text(TripsStrings.closeVehicleLeg(1)), findsOneWidget);
+    expect(find.text(TripsStrings.closeVehicleLeg(1)), findsNothing);
   });
 
   testWidgets('bottom bar CTA: Start vehicle 2 after leg1 closed',

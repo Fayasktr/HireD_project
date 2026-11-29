@@ -112,6 +112,15 @@ void main() {
     expect(trip.customChecklistConfig!.last.required, isFalse);
   });
 
+  test('parses OTHER_WORKS workType', () {
+    final trip = TripModel.fromJson({
+      ...baseJson(category: 'OTHER_WORKS', otpRequired: false),
+      'workType': 'Service Center Drop & Inspection',
+    }).toEntity();
+
+    expect(trip.workType, 'Service Center Drop & Inspection');
+  });
+
   test('parses odometer and payout hold fields', () {
     final trip = TripModel.fromJson(
       baseJson(

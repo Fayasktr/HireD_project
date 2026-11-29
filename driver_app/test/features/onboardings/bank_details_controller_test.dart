@@ -74,13 +74,6 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
 
   @override
   Future<bool> isProfilePictureUploaded() async => false;
-
-  @override
-  Future<bool> isAddressSubmitted() async => true;
-
-  @override
-  Future<void> setAddressSubmitted({required bool value}) async {}
-
   @override
   Future<void> setProfilePictureUploaded({required bool value}) async {}
 

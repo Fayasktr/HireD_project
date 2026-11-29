@@ -98,6 +98,7 @@ void main() {
 
       expect(trip.category, TripCategory.otherWorks);
       expect(trip.otpRequired, isFalse);
+      expect(trip.workType, 'Yard cleanup duty');
       expect(trip.customChecklistConfig, hasLength(2));
       expect(trip.customChecklistConfig!.first.id, 'gloves');
       expect(TripOtpResolution.isRequired(trip), isFalse);

@@ -10,8 +10,8 @@ import 'package:flutter/foundation.dart';
 /// Screen state for Profile → Address (view + edit).
 class AddressDetailsController extends ChangeNotifier {
   AddressDetailsController({
-    required GetDriverAddress this._getAddress,
-    required UpdateDriverAddress this._updateAddress,
+    required this._getAddress,
+    required this._updateAddress,
   });
 
   final GetDriverAddress _getAddress;

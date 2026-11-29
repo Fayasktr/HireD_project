@@ -9,8 +9,6 @@ import 'package:driver_app/features/trips/domain/services/trip_device_location.d
 import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/close_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/get_driver_trips_usecase.dart';
-import 'package:driver_app/features/trips/domain/usecases/raise_concern_usecase.dart';
-import 'package:driver_app/features/trips/domain/usecases/report_emergency_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/request_trip_evidence_upload_url_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/submit_discrepancy_explanation_usecase.dart';
@@ -92,12 +90,6 @@ class TripsInjector {
   static AddTripExpenseUseCase addTripExpenseUseCase() =>
       AddTripExpenseUseCase(repository());
 
-  static RaiseConcernUseCase raiseConcernUseCase() =>
-      RaiseConcernUseCase(repository());
-
-  static ReportEmergencyUseCase reportEmergencyUseCase() =>
-      ReportEmergencyUseCase(repository());
-
   static VerifyCloseSelfieUseCase verifyCloseSelfieUseCase() =>
       VerifyCloseSelfieUseCase(repository());
 
@@ -110,8 +102,6 @@ class TripsInjector {
       startTripUseCase: startTripUseCase(),
       uploadStartSelfieUseCase: uploadStartSelfieUseCase(),
       addExpenseUseCase: addTripExpenseUseCase(),
-      raiseConcernUseCase: raiseConcernUseCase(),
-      reportEmergencyUseCase: reportEmergencyUseCase(),
       verifyCloseSelfieUseCase: verifyCloseSelfieUseCase(),
       closeTripUseCase: closeTripUseCase(),
       submitDiscrepancyExplanationUseCase:

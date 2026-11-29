@@ -1,6 +1,6 @@
-import 'package:driver_app/features/concern/presentation/widgets/pre_trip_concern_sheet.dart';
 import 'package:driver_app/features/expenses/presentation/pages/log_expenses_screen.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/services/close_trip_payout_display.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_completed_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_details/trip_details_screen.dart';
@@ -30,7 +30,7 @@ class TripCardFlows {
   /// Expenses were persisted; refresh anything derived from them.
   final VoidCallback onExpensesChanged;
 
-  /// Reload the list from the server (e.g. after a concern is raised).
+  /// Reload the list from the server.
   final Future<void> Function() onReload;
 
   Future<void> openDetails(BuildContext context, Trip trip) async {
@@ -85,13 +85,6 @@ class TripCardFlows {
     onExpensesChanged();
   }
 
-  Future<void> raiseConcern(BuildContext context, Trip trip) async {
-    final submitted = await PreTripConcernSheet.show(context, trip: trip);
-    if (submitted && context.mounted) {
-      await onReload();
-    }
-  }
-
   Future<void> closeTrip(BuildContext context, Trip trip) async {
     if (!actions.canCloseTrip(trip)) return;
 
@@ -122,6 +115,7 @@ class TripCardFlows {
           expensesTotal: draft.totalAmount,
           expenses: draft.expenses,
           hadNoExpenses: draft.hadNoExpenses,
+          payoutHeld: CloseTripPayoutDisplay.fromClose(close).isHeld,
         ),
       ),
     );

@@ -261,13 +261,13 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   Widget build(BuildContext context) {
     if (_checkingProfileGate || _loadingZones) {
       return const Scaffold(
-        backgroundColor: AppColors.scaffoldBackground,
+        backgroundColor: AppColors.background,
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: AppColors.background,
       appBar: OnboardingStepAppBar(
         currentStep: widget.currentStep,
         totalSteps: widget.totalSteps,

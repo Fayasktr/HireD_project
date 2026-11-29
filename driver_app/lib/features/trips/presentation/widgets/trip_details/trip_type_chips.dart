@@ -41,6 +41,25 @@ class TripTypeChips extends StatelessWidget {
                 ? Icons.sync_rounded
                 : Icons.arrow_right_alt_rounded,
           ),
+        if (trip.category == TripCategory.otherWorks) ...[
+          if (trip.workType != null && trip.workType!.trim().isNotEmpty)
+            TripPill(
+              label: trip.workType!.trim(),
+              tone: TripPillTone.neutral,
+              icon: Icons.handyman_outlined,
+            ),
+          TripPill(
+            label: trip.otpRequired
+                ? TripsStrings.otpRequiredBadge
+                : TripsStrings.otpNotRequiredBadge,
+            tone: trip.otpRequired
+                ? TripPillTone.warning
+                : TripPillTone.neutral,
+            icon: trip.otpRequired
+                ? Icons.lock_outline_rounded
+                : Icons.lock_open_rounded,
+          ),
+        ],
       ],
     );
   }

@@ -19,6 +19,9 @@ import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+/// Stable tab keys — never route by raw index across 2↔5 tab flips.
+enum ShellTabKey { home, trips, availability, earnings, history, profile }
+
 /// Labels for root bottom navigation tabs.
 class _ShellTabLabels {
   static const availability = 'Availability';
@@ -46,14 +49,34 @@ class MainShellScreen extends StatefulWidget {
 }
 
 class _MainShellScreenState extends State<MainShellScreen> {
-  late int _index = widget.initialIndex;
+  late ShellTabKey _tabKey;
   late final AvailabilityActionStore _availabilityActions =
       AvailabilityInjector.actionStore();
+
+  static const _activeTabs = <ShellTabKey>[
+    ShellTabKey.trips,
+    ShellTabKey.availability,
+    ShellTabKey.earnings,
+    ShellTabKey.history,
+    ShellTabKey.profile,
+  ];
+
+  static const _pendingTabs = <ShellTabKey>[
+    ShellTabKey.home,
+    ShellTabKey.profile,
+  ];
 
   @override
   void initState() {
     super.initState();
+    _tabKey = _tabKeyFromInitialIndex(widget.initialIndex, assumeActive: true);
     _availabilityActions.addListener(_onAvailabilityActionChanged);
+  }
+
+  ShellTabKey _tabKeyFromInitialIndex(int index, {required bool assumeActive}) {
+    final tabs = assumeActive ? _activeTabs : _pendingTabs;
+    if (index < 0 || index >= tabs.length) return tabs.first;
+    return tabs[index];
   }
 
   @override
@@ -67,6 +90,28 @@ class _MainShellScreenState extends State<MainShellScreen> {
     setState(() {});
   }
 
+  void _selectTab(ShellTabKey key) {
+    if (_tabKey == key) return;
+    setState(() => _tabKey = key);
+  }
+
+  Widget _pageFor(ShellTabKey key) {
+    switch (key) {
+      case ShellTabKey.home:
+        return const HomeScreen();
+      case ShellTabKey.trips:
+        return const TripsScreen();
+      case ShellTabKey.availability:
+        return const AvailabilityScreen();
+      case ShellTabKey.earnings:
+        return const EarningsScreen();
+      case ShellTabKey.history:
+        return const HistoryScreen();
+      case ShellTabKey.profile:
+        return const DriverProfileScreen();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<AuthUserBloc, AuthUserState>(
@@ -74,118 +119,55 @@ class _MainShellScreenState extends State<MainShellScreen> {
           previous.isActiveDriver != next.isActiveDriver,
       builder: (context, state) {
         final isActive = state.isActiveDriver;
-        final pages = isActive
-            ? const <Widget>[
-                TripsScreen(),
-                AvailabilityScreen(),
-                EarningsScreen(),
-                HistoryScreen(),
-                DriverProfileScreen(),
-              ]
-            : const <Widget>[
-                HomeScreen(),
-                DriverProfileScreen(),
-              ];
+        final tabs = isActive ? _activeTabs : _pendingTabs;
 
-        // Clamp index when switching between 2-tab and 5-tab shells.
-        final safeIndex = _index.clamp(0, pages.length - 1);
-        if (safeIndex != _index) {
+        // Keep profile (or other shared key) when flipping 2↔5 tabs.
+        var selectedKey = tabs.contains(_tabKey) ? _tabKey : tabs.first;
+        if (selectedKey != _tabKey) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) setState(() => _index = safeIndex);
+            if (mounted) setState(() => _tabKey = selectedKey);
           });
         }
 
+        final pages = tabs.map(_pageFor).toList(growable: false);
+        final safeIndex = tabs.indexOf(selectedKey);
+
         final shell = NotificationListener<OpenProfileTabNotification>(
           onNotification: (_) {
-            final profileIndex =
-                MainShellScreen.profileTabIndex(isActiveDriver: isActive);
-            if (_index != profileIndex) {
-              setState(() => _index = profileIndex);
-            }
+            _selectTab(ShellTabKey.profile);
             return true;
           },
           child: Scaffold(
             body: IndexedStack(index: safeIndex, children: pages),
             bottomNavigationBar: DecoratedBox(
               decoration: const BoxDecoration(
-                color: AppColors.bottomNavBackground,
+                color: AppColors.surface,
                 border:
-                    Border(top: BorderSide(color: AppColors.bottomNavBorder)),
+                    Border(top: BorderSide(color: AppColors.borderDefault)),
               ),
               child: SafeArea(
                 child: SizedBox(
-                  height: 64,
-                  child: Row(
-                    children: isActive
-                        ? [
+                  height: AppDimensions.bottomNavHeight,
+                  child: ListenableBuilder(
+                    listenable: _availabilityActions,
+                    builder: (context, _) {
+                      return Row(
+                        children: [
+                          for (final key in tabs)
                             Expanded(
                               child: _NavItem(
-                                icon: Icons.directions_car_outlined,
-                                selectedIcon: Icons.directions_car_rounded,
-                                label: TripsStrings.tabLabel,
-                                selected: safeIndex == 0,
-                                onTap: () => setState(() => _index = 0),
+                                icon: _iconFor(key, selected: false),
+                                selectedIcon: _iconFor(key, selected: true),
+                                label: _labelFor(key),
+                                selected: selectedKey == key,
+                                showActionDot: key == ShellTabKey.availability &&
+                                    _availabilityActions.needsAction,
+                                onTap: () => _selectTab(key),
                               ),
                             ),
-                            Expanded(
-                              child: _NavItem(
-                                icon: Icons.calendar_today_outlined,
-                                selectedIcon: Icons.calendar_today_rounded,
-                                label: _ShellTabLabels.availability,
-                                selected: safeIndex == 1,
-                                showActionDot: _availabilityActions.needsAction,
-                                onTap: () => setState(() => _index = 1),
-                              ),
-                            ),
-                            Expanded(
-                              child: _NavItem(
-                                icon: Icons.account_balance_wallet_outlined,
-                                selectedIcon:
-                                    Icons.account_balance_wallet_rounded,
-                                label: _ShellTabLabels.earnings,
-                                selected: safeIndex == 2,
-                                onTap: () => setState(() => _index = 2),
-                              ),
-                            ),
-                            Expanded(
-                              child: _NavItem(
-                                icon: Icons.history_rounded,
-                                selectedIcon: Icons.history_rounded,
-                                label: _ShellTabLabels.history,
-                                selected: safeIndex == 3,
-                                onTap: () => setState(() => _index = 3),
-                              ),
-                            ),
-                            Expanded(
-                              child: _NavItem(
-                                icon: Icons.person_outline_rounded,
-                                selectedIcon: Icons.person_rounded,
-                                label: _ShellTabLabels.profile,
-                                selected: safeIndex == 4,
-                                onTap: () => setState(() => _index = 4),
-                              ),
-                            ),
-                          ]
-                        : [
-                            Expanded(
-                              child: _NavItem(
-                                icon: Icons.home_outlined,
-                                selectedIcon: Icons.home_rounded,
-                                label: HomeStrings.homeTab,
-                                selected: safeIndex == 0,
-                                onTap: () => setState(() => _index = 0),
-                              ),
-                            ),
-                            Expanded(
-                              child: _NavItem(
-                                icon: Icons.person_outline_rounded,
-                                selectedIcon: Icons.person_rounded,
-                                label: _ShellTabLabels.profile,
-                                selected: safeIndex == 1,
-                                onTap: () => setState(() => _index = 1),
-                              ),
-                            ),
-                          ],
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),
@@ -197,6 +179,46 @@ class _MainShellScreenState extends State<MainShellScreen> {
         return AvailabilityPromptHost(child: shell);
       },
     );
+  }
+
+  static IconData _iconFor(ShellTabKey key, {required bool selected}) {
+    switch (key) {
+      case ShellTabKey.home:
+        return selected ? Icons.home_rounded : Icons.home_outlined;
+      case ShellTabKey.trips:
+        return selected
+            ? Icons.directions_car_rounded
+            : Icons.directions_car_outlined;
+      case ShellTabKey.availability:
+        return selected
+            ? Icons.calendar_today_rounded
+            : Icons.calendar_today_outlined;
+      case ShellTabKey.earnings:
+        return selected
+            ? Icons.account_balance_wallet_rounded
+            : Icons.account_balance_wallet_outlined;
+      case ShellTabKey.history:
+        return Icons.history_rounded;
+      case ShellTabKey.profile:
+        return selected ? Icons.person_rounded : Icons.person_outline_rounded;
+    }
+  }
+
+  static String _labelFor(ShellTabKey key) {
+    switch (key) {
+      case ShellTabKey.home:
+        return HomeStrings.homeTab;
+      case ShellTabKey.trips:
+        return TripsStrings.tabLabel;
+      case ShellTabKey.availability:
+        return _ShellTabLabels.availability;
+      case ShellTabKey.earnings:
+        return _ShellTabLabels.earnings;
+      case ShellTabKey.history:
+        return _ShellTabLabels.history;
+      case ShellTabKey.profile:
+        return _ShellTabLabels.profile;
+    }
   }
 }
 
@@ -219,51 +241,58 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.primary : AppColors.tabInactive;
+    final color = selected ? AppColors.primary : AppColors.textMuted;
 
     return InkWell(
       onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Icon(
-                selected ? selectedIcon : icon,
-                color: color,
-                size: AppDimensions.iconMd,
-              ),
-              if (showActionDot)
-                Positioned(
-                  right: -2,
-                  top: -2,
-                  child: Semantics(
-                    label: AvailabilityStrings.availabilityTabBadge,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: AppColors.error,
-                        shape: BoxShape.circle,
+      child: SizedBox(
+        height: AppDimensions.bottomNavHeight,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                SizedBox(
+                  width: AppDimensions.iconButtonTarget,
+                  height: AppDimensions.iconButtonTarget,
+                  child: Icon(
+                    selected ? selectedIcon : icon,
+                    color: color,
+                    size: AppDimensions.bottomNavIconSize,
+                  ),
+                ),
+                if (showActionDot)
+                  Positioned(
+                    right: 6,
+                    top: 6,
+                    child: Semantics(
+                      label: AvailabilityStrings.availabilityTabBadge,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppDimensions.space4),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ],
             ),
-          ),
-        ],
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                height: 14 / 11,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -17,10 +17,13 @@ import 'package:driver_app/features/trips/presentation/evidence/trip_evidence_ca
 import 'package:driver_app/features/trips/presentation/selfie/trip_selfie_capture.dart';
 import 'package:driver_app/features/trips/presentation/view_models/trip_evidence_flow_step.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_loader.dart';
-import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/discrepancy_explanation_sheet.dart';
+import 'package:driver_app/features/trips/presentation/widgets/evidence/trip_evidence_selfie_card.dart';
+import 'package:driver_app/features/trips/presentation/widgets/evidence/trip_evidence_step_header.dart';
 import 'package:driver_app/shared/presentation/pages/otp_verification_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
+import 'package:driver_app/shared/widgets/app_text_field.dart';
+import 'package:driver_app/shared/widgets/evidence_photo_slot.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -45,8 +48,8 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   late final TripEvidenceFlowController _flow;
   late final TripActionsController _actions;
   late final TextEditingController _odometerController;
+  final ValueNotifier<String?> _odometerError = ValueNotifier<String?>(null);
   bool _gpsSignalPoor = false;
-  String? _odometerError;
   bool _isAdvancing = false;
 
   @override
@@ -71,12 +74,12 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     }
     _odometerController = TextEditingController();
     _odometerController.addListener(_revalidateOdometerInput);
-    _flow.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
     _odometerController.removeListener(_revalidateOdometerInput);
+    _odometerError.dispose();
     _flow.dispose();
     _odometerController.dispose();
     super.dispose();
@@ -89,10 +92,9 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
         : EndOdometerInputValidation.validate(
             endOdometerReading: reading,
             startOdometerReading: widget.trip.startOdometerReading,
-            plannedDistanceKm: widget.trip.distanceKm,
           );
-    if (error == _odometerError) return;
-    setState(() => _odometerError = error);
+    if (error == _odometerError.value) return;
+    _odometerError.value = error;
   }
 
   Future<void> _captureAndVerifyCloseSelfie() async {
@@ -146,10 +148,9 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     final odometerError = EndOdometerInputValidation.validate(
       endOdometerReading: reading,
       startOdometerReading: widget.trip.startOdometerReading,
-      plannedDistanceKm: widget.trip.distanceKm,
     );
     if (odometerError != null) {
-      setState(() => _odometerError = odometerError);
+      _odometerError.value = odometerError;
       AppSnackBar.error(context, odometerError);
       return;
     }
@@ -311,6 +312,28 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     };
   }
 
+  static const _closeSteps = <TripEvidenceFlowStep>{
+    TripEvidenceFlowStep.closeSelfie,
+    TripEvidenceFlowStep.closeVehiclePhotos,
+    TripEvidenceFlowStep.endOdometer,
+  };
+
+  List<TripEvidenceFlowStep> get _wizardSteps =>
+      _flow.plan.steps.where(_closeSteps.contains).toList(growable: false);
+
+  int get _stepIndex {
+    final idx = _wizardSteps.indexOf(_flow.step);
+    return idx < 0 ? 1 : idx + 1;
+  }
+
+  double get _stepProgress {
+    final steps = _wizardSteps;
+    if (steps.isEmpty) return 0;
+    final idx = steps.indexOf(_flow.step);
+    if (idx < 0) return 0;
+    return (idx + 1) / steps.length;
+  }
+
   Future<void> _onBottomPressed() async {
     if (_isAdvancing) return;
     switch (_flow.step) {
@@ -334,27 +357,37 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final step = _flow.step;
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(_title, style: AppTextStyles.titleMedium()),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(AppDimensions.space16),
-        children: [
-          if (step == TripEvidenceFlowStep.closeSelfie) ..._selfieBody(),
-          if (step == TripEvidenceFlowStep.closeVehiclePhotos)
-            ..._vehicleBody(),
-          if (step == TripEvidenceFlowStep.endOdometer) ..._odometerBody(),
-        ],
-      ),
-      bottomNavigationBar: PrimaryBottomBar(
-        label: _bottomLabel,
-        onPressed: _onBottomPressed,
-        enabled: !_isAdvancing,
-        isLoading: _isAdvancing,
-      ),
+    return ListenableBuilder(
+      listenable: _flow,
+      builder: (context, _) {
+        final step = _flow.step;
+        return Scaffold(
+          backgroundColor: AppColors.bg,
+          appBar: AppBar(
+            title: Text(_title, style: AppTextStyles.titleMedium()),
+          ),
+          body: ListView(
+            padding: const EdgeInsets.all(AppDimensions.space16),
+            children: [
+              TripEvidenceStepHeader(
+                stepIndex: _stepIndex,
+                stepCount: _wizardSteps.length,
+                progress: _stepProgress,
+              ),
+              if (step == TripEvidenceFlowStep.closeSelfie) ..._selfieBody(),
+              if (step == TripEvidenceFlowStep.closeVehiclePhotos)
+                ..._vehicleBody(),
+              if (step == TripEvidenceFlowStep.endOdometer) ..._odometerBody(),
+            ],
+          ),
+          bottomNavigationBar: PrimaryBottomBar(
+            label: _bottomLabel,
+            onPressed: _onBottomPressed,
+            enabled: !_isAdvancing,
+            isLoading: _isAdvancing,
+          ),
+        );
+      },
     );
   }
 
@@ -366,28 +399,9 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
         style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
       ),
       const SizedBox(height: AppDimensions.space16),
-      TripSurfaceCard(
+      TripEvidenceSelfieCard(
+        captured: verified,
         onTap: _captureAndVerifyCloseSelfie,
-        child: Padding(
-          padding: const EdgeInsets.all(AppDimensions.space16),
-          child: Row(
-            children: [
-              Icon(
-                verified ? Icons.check_circle : Icons.camera_front_outlined,
-                color: verified ? AppColors.success : AppColors.info,
-              ),
-              const SizedBox(width: AppDimensions.space12),
-              Expanded(
-                child: Text(
-                  verified
-                      ? TripsStrings.selfieUploaded
-                      : TripsStrings.selfieConsentProceed,
-                  style: AppTextStyles.bodyMedium(),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     ];
   }
@@ -412,44 +426,55 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
         style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
       ),
       const SizedBox(height: AppDimensions.space16),
-      TextField(
+      Text(
+        TripsStrings.odometerReadingLabel,
+        style: AppTextStyles.fieldLabel(),
+      ),
+      const SizedBox(height: AppDimensions.space8),
+      AppTextField(
         controller: _odometerController,
+        hintText: '0.0',
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [
           FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
         ],
-        decoration: InputDecoration(
-          labelText: TripsStrings.odometerReadingLabel,
-          errorText: _odometerError,
-          errorMaxLines: 3,
-        ),
+      ),
+      ValueListenableBuilder<String?>(
+        valueListenable: _odometerError,
+        builder: (context, error, _) {
+          if (error == null || error.isEmpty) {
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            padding: const EdgeInsets.only(top: AppDimensions.space8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  size: AppDimensions.iconSm,
+                  color: AppColors.errorText,
+                ),
+                const SizedBox(width: AppDimensions.space8),
+                Expanded(
+                  child: Text(
+                    error,
+                    style: AppTextStyles.errorCaption(),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
       const SizedBox(height: AppDimensions.space16),
-      TripSurfaceCard(
-        onTap: () => _captureSlot('endOdometer'),
-        child: Padding(
-          padding: const EdgeInsets.all(AppDimensions.space16),
-          child: Row(
-            children: [
-              Icon(
-                _flow.endOdometerPhotoPath == null
-                    ? Icons.photo_camera_outlined
-                    : Icons.check_circle,
-                color: _flow.endOdometerPhotoPath == null
-                    ? AppColors.info
-                    : AppColors.success,
-              ),
-              const SizedBox(width: AppDimensions.space12),
-              Expanded(
-                child: Text(
-                  _flow.endOdometerPhotoPath == null
-                      ? TripsStrings.tapToCapture
-                      : TripsStrings.photoCaptured,
-                  style: AppTextStyles.bodyMedium(),
-                ),
-              ),
-            ],
-          ),
+      ListenableBuilder(
+        listenable: _flow,
+        builder: (context, _) => EvidencePhotoSlot(
+          label: TripsStrings.odometerPhotoLabel,
+          imagePath: _flow.endOdometerPhotoPath,
+          onTap: () => _captureSlot('endOdometer'),
+          onRetake: () => _captureSlot('endOdometer'),
         ),
       ),
     ];
@@ -463,10 +488,11 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
         for (final slot in slots)
           SizedBox(
             width: (MediaQuery.sizeOf(context).width - 48) / 2,
-            child: _photoTile(
+            child: EvidencePhotoSlot(
               label: _slotLabel(slot),
-              path: _pathFor(slot),
+              imagePath: _pathFor(slot),
               onTap: () => _captureSlot(slot),
+              onRetake: () => _captureSlot(slot),
             ),
           ),
       ],
@@ -494,35 +520,4 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     };
   }
 
-  Widget _photoTile({
-    required String label,
-    required String? path,
-    required VoidCallback onTap,
-  }) {
-    final captured = path != null && path.isNotEmpty;
-    return TripSurfaceCard(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.space12),
-        child: Column(
-          children: [
-            Icon(
-              captured ? Icons.check_circle : Icons.photo_camera_outlined,
-              color: captured ? AppColors.success : AppColors.info,
-            ),
-            const SizedBox(height: AppDimensions.space8),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.caption(fontWeight: FontWeight.w600),
-            ),
-            Text(
-              captured ? TripsStrings.photoCaptured : TripsStrings.tapToCapture,
-              style: AppTextStyles.caption(color: AppColors.textMuted),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

@@ -14,6 +14,7 @@ class EarningsStrings {
   static const String monthTripEarnings = 'Trip earnings';
   static const String payrollBadge = 'Payroll';
   static const String onHoldBadge = 'On hold';
+  static const String notCreditedBadge = 'Not credited';
   static const String payoutBadge = 'Payout';
   static const String notInWalletBalance = 'Not in wallet';
   static const String agreedShare = 'Agreed share';
@@ -31,6 +32,8 @@ class EarningsStrings {
   static const String shareNoticeOutsourced =
       'Your agreed trip share credits here when a trip closes. HireD settles your balance offline.';
   static const String transactions = 'Transactions';
+  static const String allTransactionsTitle = 'All transactions';
+  static const String viewMore = 'View more';
   static const String today = 'Today';
   static const String thisWeek = 'This week';
   static const String thisMonth = 'This month';

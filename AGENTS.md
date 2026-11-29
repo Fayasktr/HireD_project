@@ -15,8 +15,10 @@ Before inspecting or modifying any sub-project, you **MUST** read and follow its
 | **Backend API** | `backend/` | [`backend/AGENTS.md`](./backend/AGENTS.md)<br>[`backend/GEMINI.md`](./backend/GEMINI.md) | Node.js ESM, TypeScript 5.6, Express 4, Prisma 5, PostgreSQL, Zod `.strict()`, Vitest |
 | **Admin Panel (Frontend)** | `admin-panel/` | [`admin-panel/AGENTS.md`](./admin-panel/AGENTS.md)<br>[`admin-panel/GEMINI.md`](./admin-panel/GEMINI.md) | React 19, TypeScript 6, Vite 8, Tailwind v4, TanStack Query v5, Zustand v5, Vitest + RTL |
 | **B2B Portal (Frontend)** | `b2b-portal/` | [`admin-panel/AGENTS.md`](./admin-panel/AGENTS.md) | React 19, TypeScript 6, Vite 8, Tailwind v4, TanStack Query v5, RHF + Zod, Vitest |
+| **Driver App (Flutter)** | `driver_app/` | [`.cursor/skills/hire-d-ui/SKILL.md`](./.cursor/skills/hire-d-ui/SKILL.md) | Flutter, Clean Architecture, Bloc + Riverpod + ChangeNotifier |
 
 - **Scope isolation:** Only modify the sub-project(s) relevant to the user's request. Do not touch `driver_app/` unless explicitly requested.
+- **Driver app UI:** Any new or changed driver-app screen, widget, dialog, or sheet **MUST** follow [`.cursor/skills/hire-d-ui/SKILL.md`](./.cursor/skills/hire-d-ui/SKILL.md). Do not invent colors, fonts, radii, or components outside that skill. API/backend asks from the driver app go in [`driver_app_api_issues.md`](./driver_app_api_issues.md) — do not change `backend/` unless the user asks.
 
 ---
 

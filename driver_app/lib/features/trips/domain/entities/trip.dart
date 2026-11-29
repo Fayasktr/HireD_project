@@ -2,7 +2,6 @@ import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.
 import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
-import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_leg.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
@@ -22,7 +21,6 @@ class Trip {
     required this.pickup,
     required this.destination,
     this.startLocation,
-    this.latestConcern,
     this.startedAt,
     this.completedAt,
     this.walletCreditAmount,
@@ -30,6 +28,8 @@ class Trip {
     this.isToday = false,
     this.pickupAddress = '',
     this.dropAddress = '',
+    this.pickupShortName,
+    this.dropShortName,
     this.company = '',
     this.vehicleNeeded = '',
     this.distanceKm = 0,
@@ -45,6 +45,7 @@ class Trip {
     this.b2cType,
     this.otpRequired = true,
     this.customChecklistConfig,
+    this.workType,
     this.startOdometerReading,
     this.endOdometerReading,
     this.odometerDistanceKm,
@@ -70,7 +71,6 @@ class Trip {
 
   /// Device GPS captured at trip start (null when unavailable / not yet started).
   final TripLocation? startLocation;
-  final TripLatestConcern? latestConcern;
   final DateTime? startedAt;
   final DateTime? completedAt;
 
@@ -81,6 +81,11 @@ class Trip {
   final bool isToday;
   final String pickupAddress;
   final String dropAddress;
+
+  /// Compact place name for list/card timelines (falls back to full address).
+  final String? pickupShortName;
+  final String? dropShortName;
+
   final String company;
   final String vehicleNeeded;
   final double distanceKm;
@@ -98,6 +103,9 @@ class Trip {
   final TripB2cType? b2cType;
   final bool otpRequired;
   final List<CustomChecklistConfigItem>? customChecklistConfig;
+
+  /// OTHER_WORKS job label from the source order (null for other categories).
+  final String? workType;
   final double? startOdometerReading;
   final double? endOdometerReading;
   final double? odometerDistanceKm;
@@ -111,6 +119,27 @@ class Trip {
 
   /// Nested child legs on a Vehicle Change parent (empty for normal trips).
   final List<TripLeg> legs;
+
+  /// Short pickup label for compact cards.
+  String get cardPickupLabel {
+    final short = pickupShortName?.trim();
+    if (short != null && short.isNotEmpty) return short;
+    return pickupAddress;
+  }
+
+  /// Short drop label for compact cards.
+  String get cardDropLabel {
+    final short = dropShortName?.trim();
+    if (short != null && short.isNotEmpty) return short;
+    return dropAddress;
+  }
+
+  /// Single-line compact route when [routeShortLabel] is present.
+  String? get cardRouteShortLabel {
+    final label = routeShortLabel?.trim();
+    if (label != null && label.isNotEmpty) return label;
+    return null;
+  }
 
   bool get isAssigned => status == TripStatus.assigned;
   bool get isOngoing => status == TripStatus.ongoing;
@@ -132,19 +161,6 @@ class Trip {
 
   bool get canStart => isAssigned && !startLocked;
 
-  /// Pre-trip concern while Assigned — independent of the start buffer.
-  bool get canRaisePreTripConcern =>
-      isAssigned && !concernPending && !concernApproved;
-
-  /// True while the latest concern awaits admin review.
-  bool get concernPending => latestConcern?.isPendingReview ?? false;
-
-  /// True when ops approved the latest concern — trip actions are blocked in UI.
-  bool get concernApproved => latestConcern?.isApproved ?? false;
-
-  /// True when ops rejected the latest concern.
-  bool get concernRejected => latestConcern?.isRejected ?? false;
-
   String get contactInitials {
     final parts = contactName.trim().split(RegExp(r'\s+'));
     if (parts.isEmpty || parts.first.isEmpty) return '?';
@@ -156,8 +172,6 @@ class Trip {
     TripStatus? status,
     TripLocation? startLocation,
     bool clearStartLocation = false,
-    TripLatestConcern? latestConcern,
-    bool clearLatestConcern = false,
     DateTime? startedAt,
     DateTime? completedAt,
     double? walletCreditAmount,
@@ -165,6 +179,8 @@ class Trip {
     bool? isToday,
     String? pickupAddress,
     String? dropAddress,
+    String? pickupShortName,
+    String? dropShortName,
     String? company,
     String? vehicleNeeded,
     double? distanceKm,
@@ -182,6 +198,8 @@ class Trip {
     bool? otpRequired,
     List<CustomChecklistConfigItem>? customChecklistConfig,
     bool clearCustomChecklistConfig = false,
+    String? workType,
+    bool clearWorkType = false,
     double? startOdometerReading,
     double? endOdometerReading,
     double? odometerDistanceKm,
@@ -205,9 +223,6 @@ class Trip {
       startLocation: clearStartLocation
           ? null
           : (startLocation ?? this.startLocation),
-      latestConcern: clearLatestConcern
-          ? null
-          : (latestConcern ?? this.latestConcern),
       startedAt: startedAt ?? this.startedAt,
       completedAt: completedAt ?? this.completedAt,
       walletCreditAmount: walletCreditAmount ?? this.walletCreditAmount,
@@ -215,6 +230,8 @@ class Trip {
       isToday: isToday ?? this.isToday,
       pickupAddress: pickupAddress ?? this.pickupAddress,
       dropAddress: dropAddress ?? this.dropAddress,
+      pickupShortName: pickupShortName ?? this.pickupShortName,
+      dropShortName: dropShortName ?? this.dropShortName,
       company: company ?? this.company,
       vehicleNeeded: vehicleNeeded ?? this.vehicleNeeded,
       distanceKm: distanceKm ?? this.distanceKm,
@@ -232,6 +249,7 @@ class Trip {
       customChecklistConfig: clearCustomChecklistConfig
           ? null
           : (customChecklistConfig ?? this.customChecklistConfig),
+      workType: clearWorkType ? null : (workType ?? this.workType),
       startOdometerReading: startOdometerReading ?? this.startOdometerReading,
       endOdometerReading: endOdometerReading ?? this.endOdometerReading,
       odometerDistanceKm: odometerDistanceKm ?? this.odometerDistanceKm,

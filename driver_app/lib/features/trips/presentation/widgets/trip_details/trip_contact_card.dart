@@ -36,16 +36,12 @@ class TripContactCard extends StatelessWidget {
             alignment: Alignment.center,
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppColors.brandLight, AppColors.primaryFixed],
-              ),
+              color: AppColors.surfaceAlt,
             ),
             child: Text(
               initials,
               style: AppTextStyles.titleSmall(
-                color: AppColors.primaryDark,
+                color: AppColors.textPrimary,
                 fontWeight: FontWeight.w700,
               ),
             ),

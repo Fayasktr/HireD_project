@@ -1,15 +1,12 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
-import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
-import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_upload_url.dart';
-import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:fpdart/fpdart.dart';
 
 /// Contract for trip management remote operations.
@@ -40,18 +37,6 @@ abstract class TripRepository {
     required double amount,
     String? description,
     String? receiptPath,
-  });
-
-  Future<Either<Failure, Unit>> raiseConcern({
-    required String tripId,
-    required ConcernReason reason,
-    String? description,
-  });
-
-  Future<Either<Failure, Unit>> reportEmergency({
-    required String tripId,
-    required EmergencyCategory category,
-    TripLocation? location,
   });
 
   /// Legacy Phase 1 close selfie — unused by Phase 2 close flow.

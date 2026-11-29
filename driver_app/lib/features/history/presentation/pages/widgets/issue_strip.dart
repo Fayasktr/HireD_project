@@ -34,7 +34,7 @@ class IssueStrip extends StatelessWidget {
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.6),
+              color: AppColors.surface.withValues(alpha: 0.85),
               shape: BoxShape.circle,
             ),
             child: Icon(

@@ -2,10 +2,8 @@ import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/trips/data/datasources/trip_remote_datasource.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
-import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
 import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
-import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/handover_checklist.dart';
@@ -16,7 +14,6 @@ import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_upload_url.dart';
-import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_leg.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
@@ -39,8 +36,6 @@ Trip sampleTrip({
   String code = 'HD-1024',
   String driverId = 'driver-1',
   TripStatus status = TripStatus.assigned,
-  bool concernPending = false,
-  TripLatestConcern? latestConcern,
   DateTime? scheduledAt,
   double? walletCreditAmount,
   bool hasCloseSelfie = false,
@@ -49,6 +44,7 @@ Trip sampleTrip({
   TripB2cType? b2cType,
   bool otpRequired = true,
   List<CustomChecklistConfigItem>? customChecklistConfig,
+  String? workType,
   double? startOdometerReading,
   String? parentTripId,
   int? legIndex,
@@ -62,9 +58,6 @@ Trip sampleTrip({
     scheduledAt: scheduledAt ?? DateTime.utc(2026, 10, 12, 5, 0),
     pickup: samplePickup,
     destination: sampleDrop,
-    latestConcern:
-        latestConcern ??
-        (concernPending ? TripLatestConcern.pendingReview() : null),
     walletCreditAmount: walletCreditAmount,
     hasCloseSelfie: hasCloseSelfie,
     entityType: entityType,
@@ -72,6 +65,7 @@ Trip sampleTrip({
     b2cType: b2cType,
     otpRequired: otpRequired,
     customChecklistConfig: customChecklistConfig,
+    workType: workType,
     startOdometerReading: startOdometerReading,
     parentTripId: parentTripId,
     legIndex: legIndex,
@@ -131,8 +125,6 @@ class FakeTripRepository implements TripRepository {
     this.tripsResult,
     this.startResult,
     this.addExpenseResult = const Right(unit),
-    this.raiseConcernResult = const Right(unit),
-    this.reportEmergencyResult = const Right(unit),
     this.verifyCloseSelfieResult = const Right(unit),
     this.uploadStartSelfieResult,
     this.closeResult,
@@ -143,8 +135,6 @@ class FakeTripRepository implements TripRepository {
   Either<Failure, List<Trip>>? tripsResult;
   Either<Failure, Trip>? startResult;
   Either<Failure, Unit> addExpenseResult;
-  Either<Failure, Unit> raiseConcernResult;
-  Either<Failure, Unit> reportEmergencyResult;
   Either<Failure, Unit> verifyCloseSelfieResult;
   Either<Failure, String>? uploadStartSelfieResult;
   Either<Failure, CloseTripResult>? closeResult;
@@ -157,8 +147,6 @@ class FakeTripRepository implements TripRepository {
   int verifyCloseSelfieCallCount = 0;
   int uploadStartSelfieCallCount = 0;
   int addExpenseCallCount = 0;
-  int raiseConcernCallCount = 0;
-  int reportEmergencyCallCount = 0;
   int evidenceUploadCallCount = 0;
   int discrepancyExplanationCallCount = 0;
 
@@ -236,26 +224,6 @@ class FakeTripRepository implements TripRepository {
     lastExpenseType = type;
     lastExpenseAmount = amount;
     return addExpenseResult;
-  }
-
-  @override
-  Future<Either<Failure, Unit>> raiseConcern({
-    required String tripId,
-    required ConcernReason reason,
-    String? description,
-  }) async {
-    raiseConcernCallCount++;
-    return raiseConcernResult;
-  }
-
-  @override
-  Future<Either<Failure, Unit>> reportEmergency({
-    required String tripId,
-    required EmergencyCategory category,
-    TripLocation? location,
-  }) async {
-    reportEmergencyCallCount++;
-    return reportEmergencyResult;
   }
 
   @override
@@ -360,24 +328,6 @@ class FakeTripRemoteDataSource implements TripRemoteDataSource {
     required double amount,
     String? description,
     String? receiptPath,
-  }) async {
-    throw UnimplementedError();
-  }
-
-  @override
-  Future<void> raiseConcern({
-    required String tripId,
-    required ConcernReason reason,
-    String? description,
-  }) async {
-    throw UnimplementedError();
-  }
-
-  @override
-  Future<void> reportEmergency({
-    required String tripId,
-    required EmergencyCategory category,
-    TripLocation? location,
   }) async {
     throw UnimplementedError();
   }

@@ -1,12 +1,9 @@
-import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/config/theme/app_text_styles.dart';
-import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
+import 'package:driver_app/shared/widgets/app_status_badge.dart';
 import 'package:flutter/material.dart';
 
-/// Account lifecycle pill from Prisma `DriverStatus`
-/// (`PENDING_ONBOARDING` | `PENDING_REVIEW` | `ACTIVE` | `SUSPENDED`).
+/// Account lifecycle pill from Prisma `DriverStatus`.
 class DriverAccountStatusChip extends StatelessWidget {
   const DriverAccountStatusChip({
     super.key,
@@ -28,62 +25,37 @@ class DriverAccountStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg, label) = switch (status) {
+    final (label, tone, icon) = switch (status) {
       DriverAccountStatus.active => (
-          AppColors.successLight,
-          AppColors.successText,
           ProfileStrings.statusActive,
+          AppStatusTone.success,
+          Icons.check_circle_outline_rounded,
         ),
       DriverAccountStatus.pendingOnboarding => (
-          AppColors.warningLight,
-          AppColors.warningText,
           ProfileStrings.statusPendingOnboarding,
+          AppStatusTone.warning,
+          Icons.pending_outlined,
         ),
       DriverAccountStatus.pendingReview => (
-          AppColors.warningLight,
-          AppColors.warningText,
           ProfileStrings.statusPendingReview,
+          AppStatusTone.warning,
+          Icons.hourglass_top_rounded,
         ),
       DriverAccountStatus.suspended => (
-          AppColors.errorLight,
-          AppColors.errorText,
           ProfileStrings.statusSuspended,
+          AppStatusTone.error,
+          Icons.block_outlined,
         ),
       DriverAccountStatus.unknown => (
-          AppColors.infoLight,
-          AppColors.infoText,
           ProfileStrings.statusUnknown,
+          AppStatusTone.info,
+          Icons.help_outline_rounded,
         ),
     };
 
     return Semantics(
       label: label,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.space8,
-            vertical: AppDimensions.space2,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.circle, size: 6, color: fg),
-              const SizedBox(width: AppDimensions.space4),
-              Text(
-                label,
-                style: AppTextStyles.caption(
-                  color: fg,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: AppStatusBadge(label: label, tone: tone, icon: icon),
     );
   }
 }

@@ -11,9 +11,13 @@ import 'package:driver_app/features/trips/presentation/controllers/trip_evidence
 import 'package:driver_app/features/trips/presentation/evidence/trip_evidence_camera_capture.dart';
 import 'package:driver_app/features/trips/presentation/selfie/trip_selfie_capture.dart';
 import 'package:driver_app/features/trips/presentation/view_models/trip_evidence_flow_step.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_loader.dart';
-import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
+import 'package:driver_app/features/trips/presentation/widgets/evidence/trip_evidence_selfie_card.dart';
+import 'package:driver_app/features/trips/presentation/widgets/evidence/trip_evidence_step_header.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
+import 'package:driver_app/shared/widgets/app_text_field.dart';
+import 'package:driver_app/shared/widgets/evidence_photo_slot.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -45,14 +49,10 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
     _flow = TripEvidenceFlowController(trip: widget.trip);
     _actions = widget.actionsController ?? TripsInjector.tripActionsController();
     _odometerController = TextEditingController();
-    _flow.addListener(_onFlow);
   }
-
-  void _onFlow() => setState(() {});
 
   @override
   void dispose() {
-    _flow.removeListener(_onFlow);
     _flow.dispose();
     _odometerController.dispose();
     super.dispose();
@@ -165,6 +165,28 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
     };
   }
 
+  static const _startSteps = <TripEvidenceFlowStep>{
+    TripEvidenceFlowStep.startSelfie,
+    TripEvidenceFlowStep.preTripPhotos,
+    TripEvidenceFlowStep.startOdometer,
+  };
+
+  List<TripEvidenceFlowStep> get _wizardSteps =>
+      _flow.plan.steps.where(_startSteps.contains).toList(growable: false);
+
+  int get _stepIndex {
+    final idx = _wizardSteps.indexOf(_flow.step);
+    return idx < 0 ? 1 : idx + 1;
+  }
+
+  double get _stepProgress {
+    final steps = _wizardSteps;
+    if (steps.isEmpty) return 0;
+    final idx = steps.indexOf(_flow.step);
+    if (idx < 0) return 0;
+    return (idx + 1) / steps.length;
+  }
+
   Future<void> _onBottomPressed() async {
     switch (_flow.step) {
       case TripEvidenceFlowStep.startSelfie:
@@ -187,24 +209,34 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final step = _flow.step;
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(_title, style: AppTextStyles.titleMedium()),
-      ),
+    return ListenableBuilder(
+      listenable: _flow,
+      builder: (context, _) {
+        final step = _flow.step;
+        return Scaffold(
+          backgroundColor: AppColors.bg,
+          appBar: AppBar(
+            title: Text(_title, style: AppTextStyles.titleMedium()),
+          ),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.space16),
         children: [
+          TripEvidenceStepHeader(
+            stepIndex: _stepIndex,
+            stepCount: _wizardSteps.length,
+            progress: _stepProgress,
+          ),
           if (step == TripEvidenceFlowStep.startSelfie) ..._selfieBody(),
           if (step == TripEvidenceFlowStep.preTripPhotos) ..._preTripBody(),
           if (step == TripEvidenceFlowStep.startOdometer) ..._odometerBody(),
         ],
       ),
-      bottomNavigationBar: PrimaryBottomBar(
-        label: _bottomLabel,
-        onPressed: _onBottomPressed,
-      ),
+          bottomNavigationBar: PrimaryBottomBar(
+            label: _bottomLabel,
+            onPressed: _onBottomPressed,
+          ),
+        );
+      },
     );
   }
 
@@ -216,28 +248,9 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
         style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
       ),
       const SizedBox(height: AppDimensions.space16),
-      TripSurfaceCard(
+      TripEvidenceSelfieCard(
+        captured: uploaded,
         onTap: _captureAndUploadStartSelfie,
-        child: Padding(
-          padding: const EdgeInsets.all(AppDimensions.space16),
-          child: Row(
-            children: [
-              Icon(
-                uploaded ? Icons.check_circle : Icons.camera_front_outlined,
-                color: uploaded ? AppColors.success : AppColors.info,
-              ),
-              const SizedBox(width: AppDimensions.space12),
-              Expanded(
-                child: Text(
-                  uploaded
-                      ? TripsStrings.selfieUploaded
-                      : TripsStrings.selfieConsentProceed,
-                  style: AppTextStyles.bodyMedium(),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     ];
   }
@@ -271,12 +284,15 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
         const SizedBox(height: AppDimensions.space16),
       ],
       if (reqs.requiresHandoverChecklist)
-        TripSurfaceCard(
+        AppSurfaceCard(
+          padding: EdgeInsets.zero,
           child: CheckboxListTile(
             value: _flow.keyHandoverConfirmed,
             onChanged: (v) {
-              setState(() => _flow.keyHandoverConfirmed = v ?? false);
+              _flow.keyHandoverConfirmed = v ?? false;
+              setState(() {});
             },
+            activeColor: AppColors.primary,
             title: Text(
               TripsStrings.keyHandoverConfirm,
               style: AppTextStyles.bodyMedium(),
@@ -287,18 +303,27 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
       if (reqs.requiresCustomChecklist) ...[
         Text(TripsStrings.customChecklistTitle, style: AppTextStyles.titleSmall()),
         const SizedBox(height: AppDimensions.space8),
-        for (final item in widget.trip.customChecklistConfig ?? const [])
-          CheckboxListTile(
-            value: _flow.checklistCompletions[item.id] ?? false,
-            onChanged: (v) {
-              setState(() => _flow.checklistCompletions[item.id] = v ?? false);
-            },
-            title: Text(
-              item.required ? '${item.label} *' : item.label,
-              style: AppTextStyles.bodyMedium(),
-            ),
-            controlAffinity: ListTileControlAffinity.leading,
+        AppSurfaceCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (final item in widget.trip.customChecklistConfig ?? const [])
+                CheckboxListTile(
+                  value: _flow.checklistCompletions[item.id] ?? false,
+                  onChanged: (v) {
+                    _flow.checklistCompletions[item.id] = v ?? false;
+                    setState(() {});
+                  },
+                  activeColor: AppColors.primary,
+                  title: Text(
+                    item.required ? '${item.label} *' : item.label,
+                    style: AppTextStyles.bodyMedium(),
+                  ),
+                  controlAffinity: ListTileControlAffinity.leading,
+                ),
+            ],
           ),
+        ),
       ],
     ];
   }
@@ -310,24 +335,29 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
         style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
       ),
       const SizedBox(height: AppDimensions.space16),
-      TextField(
+      Text(
+        TripsStrings.odometerReadingLabel,
+        style: AppTextStyles.fieldLabel(),
+      ),
+      const SizedBox(height: AppDimensions.space8),
+      AppTextField(
         controller: _odometerController,
+        hintText: '0.0',
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [
           FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
         ],
-        decoration: const InputDecoration(
-          labelText: TripsStrings.odometerReadingLabel,
-        ),
         onChanged: (value) {
+          // Local only — do not notify flow listeners while typing.
           _flow.startOdometerReading = double.tryParse(value);
         },
       ),
       const SizedBox(height: AppDimensions.space16),
-      _photoTile(
+      EvidencePhotoSlot(
         label: TripsStrings.odometerPhotoLabel,
-        path: _flow.startOdometerPhotoPath,
+        imagePath: _flow.startOdometerPhotoPath,
         onTap: () => _captureSlot('startOdometer'),
+        onRetake: () => _captureSlot('startOdometer'),
       ),
     ];
   }
@@ -340,10 +370,11 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
         for (final slot in slots)
           SizedBox(
             width: (MediaQuery.sizeOf(context).width - 48) / 2,
-            child: _photoTile(
+            child: EvidencePhotoSlot(
               label: _slotLabel(slot),
-              path: _pathFor(slot),
+              imagePath: _pathFor(slot),
               onTap: () => _captureSlot(slot),
+              onRetake: () => _captureSlot(slot),
             ),
           ),
       ],
@@ -376,35 +407,4 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
     };
   }
 
-  Widget _photoTile({
-    required String label,
-    required String? path,
-    required VoidCallback onTap,
-  }) {
-    final captured = path != null && path.isNotEmpty;
-    return TripSurfaceCard(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.space12),
-        child: Column(
-          children: [
-            Icon(
-              captured ? Icons.check_circle : Icons.photo_camera_outlined,
-              color: captured ? AppColors.success : AppColors.info,
-            ),
-            const SizedBox(height: AppDimensions.space8),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.caption(fontWeight: FontWeight.w600),
-            ),
-            Text(
-              captured ? TripsStrings.photoCaptured : TripsStrings.tapToCapture,
-              style: AppTextStyles.caption(color: AppColors.textMuted),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

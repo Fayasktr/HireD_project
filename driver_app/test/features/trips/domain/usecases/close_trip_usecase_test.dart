@@ -114,7 +114,7 @@ void main() {
     expect(result.isRight(), isTrue);
   });
 
-  test('should reject end odometer below start', () async {
+  test('should allow end odometer below start', () async {
     final trip = sampleTrip(
       status: TripStatus.ongoing,
       startOdometerReading: 1000,
@@ -123,6 +123,20 @@ void main() {
     final result = await useCase(
       trip: trip,
       request: sampleCloseRequest(endOdometerReading: 999),
+    );
+
+    expect(result.isRight(), isTrue);
+  });
+
+  test('should reject end odometer equal to start', () async {
+    final trip = sampleTrip(
+      status: TripStatus.ongoing,
+      startOdometerReading: 1000,
+    );
+
+    final result = await useCase(
+      trip: trip,
+      request: sampleCloseRequest(endOdometerReading: 1000),
     );
 
     expect(result.getLeft().toNullable(), isA<ValidationFailure>());

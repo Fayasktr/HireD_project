@@ -1,13 +1,18 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/expenses/presentation/content/expenses_strings.dart';
 import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
-import 'package:driver_app/features/expenses/presentation/widgets/expense_type_grid.dart';
 import 'package:driver_app/features/expenses/presentation/widgets/expense_list_section.dart';
+import 'package:driver_app/features/expenses/presentation/widgets/expense_type_grid.dart';
 import 'package:driver_app/features/onboardings/domain/entities/image_pick_source.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/image_source_sheet.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_route_timeline.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_status_badge.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
@@ -134,9 +139,9 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
     final trip = widget.trip;
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.scaffoldBackground,
+        backgroundColor: AppColors.bg,
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
           icon: const Icon(
@@ -165,24 +170,13 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
                     opacity: _formEnabled ? 1.0 : 0.45,
                     child: IgnorePointer(
                       ignoring: !_formEnabled,
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(AppDimensions.space16),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceCard,
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusXl,
-                          ),
-                          border: Border.all(color: AppColors.borderSubtle),
-                        ),
+                      child: AppSurfaceCard(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               ExpensesStrings.expenseType,
-                              style: AppTextStyles.bodySmall(
-                                color: AppColors.textSecondary,
-                              ),
+                              style: AppTextStyles.fieldLabel(),
                             ),
                             const SizedBox(height: AppDimensions.space8),
                             ExpenseTypeGrid(
@@ -194,11 +188,9 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
                             const SizedBox(height: AppDimensions.space16),
                             Text(
                               ExpensesStrings.amount,
-                              style: AppTextStyles.bodySmall(
-                                color: AppColors.textSecondary,
-                              ),
+                              style: AppTextStyles.fieldLabel(),
                             ),
-                            const SizedBox(height: AppDimensions.space6),
+                            const SizedBox(height: AppDimensions.space8),
                             AppTextField(
                               controller: _amountController,
                               hintText: '₹ 0.00',
@@ -215,46 +207,28 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
                             const SizedBox(height: AppDimensions.space16),
                             Text(
                               ExpensesStrings.noteOptional,
-                              style: AppTextStyles.bodySmall(
-                                color: AppColors.textSecondary,
-                              ),
+                              style: AppTextStyles.fieldLabel(),
                             ),
-                            const SizedBox(height: AppDimensions.space6),
+                            const SizedBox(height: AppDimensions.space8),
                             AppTextField(
                               controller: _noteController,
                               hintText: ExpensesStrings.noteHint,
                             ),
                             const SizedBox(height: AppDimensions.space16),
-                            OutlinedButton.icon(
-                              onPressed: _formEnabled ? _pickReceipt : null,
-                              icon: const Icon(Icons.photo_camera_outlined),
-                              label: Text(
-                                _receiptPath == null
-                                    ? ExpensesStrings.addReceipt
-                                    : 'Receipt added',
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size.fromHeight(48),
-                                foregroundColor: AppColors.primary,
-                                side: const BorderSide(
-                                  color: AppColors.uploadSlotBorder,
-                                ),
-                              ),
+                            AppButton(
+                              label: _receiptPath == null
+                                  ? ExpensesStrings.addReceipt
+                                  : 'Receipt added',
+                              onPressed: _pickReceipt,
+                              variant: AppButtonVariant.secondary,
+                              enabled: _formEnabled,
                             ),
                             const SizedBox(height: AppDimensions.space12),
-                            SizedBox(
-                              width: double.infinity,
-                              child: FilledButton(
-                                onPressed: _formEnabled ? _addExpense : null,
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: AppColors.brandLight,
-                                  foregroundColor: AppColors.primaryDark,
-                                  disabledBackgroundColor:
-                                      AppColors.buttonDisabledFill,
-                                  minimumSize: const Size.fromHeight(48),
-                                ),
-                                child: const Text(ExpensesStrings.addExpense),
-                              ),
+                            AppButton(
+                              label: ExpensesStrings.addExpense,
+                              onPressed: _addExpense,
+                              variant: AppButtonVariant.secondary,
+                              enabled: _formEnabled,
                             ),
                           ],
                         ),
@@ -274,29 +248,24 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
                     },
                   ),
                   const SizedBox(height: AppDimensions.space12),
-                  Container(
-                    width: double.infinity,
+                  AppSurfaceCard(
+                    color: AppColors.surfaceAlt,
+                    elevated: false,
                     padding: const EdgeInsets.all(AppDimensions.space12),
-                    decoration: BoxDecoration(
-                      color: AppColors.brandLight,
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusMd,
-                      ),
-                    ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Icon(
                           Icons.info_outline_rounded,
-                          size: 18,
-                          color: AppColors.primary,
+                          size: AppDimensions.iconSm,
+                          color: AppColors.infoText,
                         ),
                         const SizedBox(width: AppDimensions.space8),
                         Expanded(
                           child: Text(
                             ExpensesStrings.infoBanner,
-                            style: AppTextStyles.bodySmall(
-                              color: AppColors.primaryDark,
+                            style: AppTextStyles.bodyMedium(
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ),
@@ -313,6 +282,7 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
                     },
                     controlAffinity: ListTileControlAffinity.leading,
                     contentPadding: EdgeInsets.zero,
+                    activeColor: AppColors.primary,
                     title: Text(
                       ExpensesStrings.noExpensesCheckbox,
                       style: AppTextStyles.bodyMedium(),
@@ -340,13 +310,7 @@ class _TripSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppDimensions.space16),
-      decoration: BoxDecoration(
-        color: AppColors.brandLight,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-      ),
+    return AppSurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -354,45 +318,22 @@ class _TripSummaryCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Trip #${trip.code}',
-                  style: AppTextStyles.titleSmall(fontWeight: FontWeight.w700),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.space8,
-                  vertical: AppDimensions.space4,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.infoLight,
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-                ),
-                child: Text(
-                  '● Ongoing',
-                  style: AppTextStyles.statusBadge(color: AppColors.infoText),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppDimensions.space8),
-          Row(
-            children: [
-              const Icon(
-                Icons.alt_route_rounded,
-                size: 16,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: AppDimensions.space6),
-              Expanded(
-                child: Text(
-                  trip.routeShortLabel ??
-                      '${trip.pickupAddress} → ${trip.dropAddress}',
-                  style: AppTextStyles.bodySmall(
-                    color: AppColors.textSecondary,
+                  TripsStrings.tripCodeLabel(trip.code),
+                  style: AppTextStyles.dataMono(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
+              TripStatusBadge(status: trip.status),
             ],
+          ),
+          const SizedBox(height: AppDimensions.space12),
+          TripRouteTimeline(
+            pickup: trip.pickupAddress,
+            drop: trip.dropAddress,
+            compact: true,
+            showLabels: false,
           ),
         ],
       ),

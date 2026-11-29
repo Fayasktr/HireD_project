@@ -72,7 +72,7 @@ void main() {
       expect(preview.shareNotice, EarningsStrings.shareNoticeSalaried);
       expect(preview.emptyBody, EarningsStrings.emptyBodySalaried);
       expect(preview.transactions.first.isSalaryLine, isTrue);
-      expect(preview.transactions.first.badgeLabel, EarningsStrings.payrollBadge);
+      expect(preview.transactions.first.badgeLabel, isNull);
       expect(preview.transactions.first.showBalanceAfter, isFalse);
       expect(preview.transactions[1].detailLabel, '25% of ₹1,850');
       expect(preview.transactions[1].amountLabel, '+₹463');
@@ -90,10 +90,11 @@ void main() {
 
       expect(preview.transactions.first.amountLabel, '-₹500');
       expect(preview.transactions.first.isDebit, isTrue);
-      expect(preview.transactions.first.badgeLabel, EarningsStrings.payoutBadge);
+      expect(preview.transactions.first.badgeLabel, isNull);
       expect(preview.transactions.first.showBalanceAfter, isTrue);
       expect(preview.transactions[1].isHeld, isTrue);
-      expect(preview.transactions[1].badgeLabel, EarningsStrings.onHoldBadge);
+      expect(preview.transactions[1].isNotCredited, isFalse);
+      expect(preview.transactions[1].badgeLabel, isNull);
       expect(preview.transactions[1].showBalanceAfter, isFalse);
       expect(preview.transactions[1].detailLabel, '25% of ₹2,000');
     });

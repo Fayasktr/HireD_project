@@ -70,6 +70,7 @@ class _AddressDetailsScreenState extends State<AddressDetailsScreen> {
     if (_sameAsPermanent) {
       _current.copyFrom(_permanent);
     }
+    // CTA rebuilds via ListenableBuilder on field controllers.
     setState(() {});
   }
 
@@ -154,7 +155,7 @@ class _AddressDetailsScreenState extends State<AddressDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: AppColors.background,
       appBar: OnboardingStepAppBar(
         currentStep: widget.currentStep,
         totalSteps: widget.totalSteps,
@@ -174,10 +175,17 @@ class _AddressDetailsScreenState extends State<AddressDetailsScreen> {
               onChanged: _onFieldsChanged,
             ),
           ),
-          PrimaryBottomBar(
-            label: OnboardingStrings.continueLabel,
-            enabled: _canContinue,
-            onPressed: _onContinue,
+          ListenableBuilder(
+            listenable: Listenable.merge([
+              ..._permanent.listenable,
+              ..._current.listenable,
+            ]),
+            builder: (context, _) => PrimaryBottomBar(
+              label: OnboardingStrings.continueLabel,
+              enabled: _canContinue,
+              isLoading: _isSaving,
+              onPressed: _onContinue,
+            ),
           ),
         ],
       ),

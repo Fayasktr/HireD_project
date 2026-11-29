@@ -75,7 +75,7 @@ class _DocumentOnboardingFlowState extends State<DocumentOnboardingFlow> {
   Widget build(BuildContext context) {
     if (!_ready) {
       return const Scaffold(
-        backgroundColor: AppColors.scaffoldBackground,
+        backgroundColor: AppColors.background,
         body: Center(child: CircularProgressIndicator()),
       );
     }

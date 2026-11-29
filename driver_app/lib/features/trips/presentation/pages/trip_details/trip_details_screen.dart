@@ -2,16 +2,10 @@ import 'dart:async';
 
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/concern/di/concern_injector.dart';
-import 'package:driver_app/features/concern/domain/entities/concern.dart';
-import 'package:driver_app/features/concern/domain/entities/concern_type.dart';
-import 'package:driver_app/features/concern/domain/usecases/get_concern_by_id.dart';
-import 'package:driver_app/features/concern/presentation/widgets/emergency_concern_sheet.dart';
-import 'package:driver_app/features/concern/presentation/widgets/pre_trip_concern_sheet.dart';
 import 'package:driver_app/features/expenses/presentation/pages/log_expenses_screen.dart';
+import 'package:driver_app/features/support/presentation/pages/help_and_support_screen.dart';
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
-import 'package:driver_app/features/trips/domain/entities/trip_latest_concern.dart';
 import 'package:driver_app/features/trips/domain/services/close_trip_payout_display.dart';
 import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
@@ -23,8 +17,6 @@ import 'package:driver_app/features/trips/presentation/trip_close_flow.dart';
 import 'package:driver_app/features/trips/presentation/trip_launchers.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_loader.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
-import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_concern_card.dart';
-import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_concern_entry_tile.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_contact_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_details_bottom_bar.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_details_header.dart';
@@ -42,13 +34,11 @@ class TripDetailsScreen extends StatefulWidget {
     required this.trip,
     required this.onTripUpdated,
     this.actionsController,
-    this.getConcernById,
   });
 
   final Trip trip;
   final ValueChanged<Trip> onTripUpdated;
   final TripActionsController? actionsController;
-  final GetConcernByIdUseCase? getConcernById;
 
   @override
   State<TripDetailsScreen> createState() => _TripDetailsScreenState();
@@ -59,11 +49,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   late Trip _trip;
   late final TripActionsController _actions;
-  late final GetConcernByIdUseCase _getConcernById;
   static const _timeFormatter = TripTimeFormatter();
 
-  Concern? _concernDetail;
-  bool _loadingConcern = false;
   Timer? _startUnlockTimer;
 
   @override
@@ -72,10 +59,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     _trip = widget.trip;
     _actions =
         widget.actionsController ?? TripsInjector.tripActionsController();
-    _getConcernById =
-        widget.getConcernById ?? ConcernInjector.getConcernByIdUseCase();
     _scheduleStartUnlockRefresh();
-    _loadConcernDetail();
   }
 
   @override
@@ -99,30 +83,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       if (!mounted) return;
       setState(() {});
     });
-  }
-
-  Future<void> _loadConcernDetail() async {
-    final concernId = _trip.latestConcern?.id.trim() ?? '';
-    if (concernId.isEmpty) return;
-
-    setState(() => _loadingConcern = true);
-    final result = await _getConcernById(concernId);
-    if (!mounted) return;
-
-    result.fold(
-      (_) {
-        setState(() => _loadingConcern = false);
-      },
-      (concern) {
-        final snapshot = TripLatestConcern.fromConcern(concern);
-        setState(() {
-          _concernDetail = concern;
-          _loadingConcern = false;
-          _trip = _trip.copyWith(latestConcern: snapshot);
-        });
-        widget.onTripUpdated(_trip);
-      },
-    );
   }
 
   TripExpenseDraft get _draft =>
@@ -163,7 +123,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   }
 
   Future<void> _onStartTrip() async {
-    if (_trip.startLocked || _trip.concernApproved || _trip.concernPending) {
+    if (_trip.startLocked) {
       return;
     }
 
@@ -185,7 +145,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   }
 
   Future<void> _onAddExpense() async {
-    if (_trip.concernApproved) return;
     final target = _actions.actionTrip(_trip);
     final draft = _draft;
     final result = await Navigator.of(context).push<LogExpensesResult>(
@@ -284,56 +243,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     }
   }
 
-  Future<void> _onRaiseConcern() async {
-    if (!_trip.canRaisePreTripConcern) return;
-    final submitted = await PreTripConcernSheet.show(context, trip: _trip);
-    if (!submitted || !mounted) return;
-    setState(() {
-      _trip = _trip.copyWith(
-        latestConcern: TripLatestConcern.pendingReview(),
-      );
-      _concernDetail = null;
-    });
-    widget.onTripUpdated(_trip);
-    await _loadConcernDetail();
-  }
-
-  Future<void> _onReportEmergency() async {
-    final submitted = await EmergencyConcernSheet.show(context, trip: _trip);
-    if (!submitted || !mounted) return;
-    setState(() {
-      _trip = _trip.copyWith(
-        latestConcern: TripLatestConcern.pendingReview(
-          type: ConcernType.emergency,
-        ),
-      );
-      _concernDetail = null;
-    });
-    widget.onTripUpdated(_trip);
-    await _loadConcernDetail();
-  }
-
-  /// Raise / emergency entry — hidden while a concern is pending or approved.
-  Widget? _buildConcernEntry() {
-    if (_trip.canRaisePreTripConcern) {
-      return TripConcernEntryTile(
-        kind: TripConcernEntryKind.preTrip,
-        onPressed: _onRaiseConcern,
-      );
-    }
-    if (_trip.concernPending || _trip.concernApproved) return null;
-    if (_trip.isOngoing) {
-      return TripConcernEntryTile(
-        kind: TripConcernEntryKind.emergency,
-        onPressed: _onReportEmergency,
-      );
-    }
-    return null;
-  }
-
   List<Widget> _buildContentSections({
     required TripExpenseDraft draft,
-    required Widget? concernEntry,
   }) {
     var order = 0;
     Widget section(Widget child) => TripFadeSlide(index: order++, child: child);
@@ -371,32 +282,16 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       ),
       const SizedBox(height: AppDimensions.space16),
       section(TripInfoSection(trip: _trip)),
-      if (_trip.latestConcern != null) ...[
-        const SizedBox(height: AppDimensions.space16),
-        TripConcernCard.fromLatest(
-          latest: _trip.latestConcern!,
-          detail: _concernDetail,
-          isLoading: _loadingConcern,
-        ),
-      ],
-      if (concernEntry != null) ...[
-        const SizedBox(height: AppDimensions.space16),
-        section(concernEntry),
-      ],
     ];
   }
 
   @override
   Widget build(BuildContext context) {
     final draft = _draft;
-    final concernEntry = _buildConcernEntry();
-    final sections = _buildContentSections(
-      draft: draft,
-      concernEntry: concernEntry,
-    );
+    final sections = _buildContentSections(draft: draft);
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: AppColors.bg,
       body: Column(
         children: [
           Expanded(
@@ -405,7 +300,14 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                 TripDetailsMapHeader(
                   trip: _trip,
                   onBack: () => Navigator.pop(context, _trip),
-                  onHelp: () => callTripContact(context, _trip.contactPhone),
+                  onHelp: () {
+                    Navigator.push<void>(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const HelpAndSupportScreen(),
+                      ),
+                    );
+                  },
                   onOpenInMaps: _openMaps,
                 ),
                 SliverLayoutBuilder(

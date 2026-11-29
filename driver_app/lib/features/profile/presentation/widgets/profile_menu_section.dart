@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:flutter/material.dart';
 
 class ProfileMenuItem {
@@ -40,25 +41,18 @@ class ProfileMenuSection extends StatelessWidget {
             padding: const EdgeInsets.only(left: AppDimensions.space4),
             child: Text(
               title!,
-              style: AppTextStyles.bodySmall(
-                color: AppColors.textMuted,
-                fontWeight: FontWeight.w600,
-              ),
+              style: AppTextStyles.overline(color: AppColors.textMuted),
             ),
           ),
           const SizedBox(height: AppDimensions.space8),
         ],
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.surfaceCard,
-            borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-            border: Border.all(color: AppColors.borderDefault),
-          ),
+        AppSurfaceCard(
+          padding: EdgeInsets.zero,
           child: Column(
             children: [
               for (var i = 0; i < items.length; i++) ...[
                 if (i > 0)
-                  const Divider(height: 1, color: AppColors.borderDefault),
+                  const Divider(height: 1, color: AppColors.divider),
                 _MenuRow(item: items[i]),
               ],
             ],
@@ -77,60 +71,66 @@ class _MenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent =
-        item.destructive ? AppColors.error : AppColors.textPrimary;
+        item.destructive ? AppColors.errorText : AppColors.textPrimary;
     final iconBg =
-        item.destructive ? AppColors.errorLight : AppColors.brandLight;
+        item.destructive ? AppColors.errorLight : AppColors.surfaceSelected;
     final iconColor =
-        item.destructive ? AppColors.error : AppColors.primary;
+        item.destructive ? AppColors.errorText : AppColors.primary;
 
     return InkWell(
       onTap: item.onTap,
-      borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.space16,
-          vertical: AppDimensions.space12,
-        ),
-        child: Row(
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: iconBg,
-                borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-              ),
-              child: SizedBox.square(
-                dimension: 40,
-                child: Icon(item.icon, size: 20, color: iconColor),
-              ),
-            ),
-            const SizedBox(width: AppDimensions.space12),
-            Expanded(
-              child: Text(
-                item.label,
-                style: AppTextStyles.bodyLarge(
-                  color: accent,
-                  fontWeight: FontWeight.w500,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppDimensions.minTouchTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.space16,
+            vertical: AppDimensions.space12,
+          ),
+          child: Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
                 ),
-              ),
-            ),
-            if (item.trailing != null)
-              Padding(
-                padding: const EdgeInsets.only(right: AppDimensions.space8),
-                child: Text(
-                  item.trailing!,
-                  style: AppTextStyles.bodySmall(
-                    color: AppColors.textMuted,
+                child: SizedBox.square(
+                  dimension: 40,
+                  child: Icon(
+                    item.icon,
+                    size: AppDimensions.iconSm,
+                    color: iconColor,
                   ),
                 ),
               ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: AppDimensions.iconSm,
-              color: item.destructive
-                  ? AppColors.error.withValues(alpha: 0.7)
-                  : AppColors.textMuted,
-            ),
-          ],
+              const SizedBox(width: AppDimensions.space12),
+              Expanded(
+                child: Text(
+                  item.label,
+                  style: AppTextStyles.bodyLarge(
+                    color: accent,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (item.trailing != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: AppDimensions.space8),
+                  child: Text(
+                    item.trailing!,
+                    style: AppTextStyles.bodySmall(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: AppDimensions.iconSm,
+                color: item.destructive
+                    ? AppColors.errorText.withValues(alpha: 0.7)
+                    : AppColors.textMuted,
+              ),
+            ],
+          ),
         ),
       ),
     );

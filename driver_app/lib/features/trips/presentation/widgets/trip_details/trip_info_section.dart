@@ -30,6 +30,14 @@ class TripInfoSection extends StatelessWidget {
             label: TripsStrings.tripTypeLabel,
             value: TripsStrings.tripTypeSummary(trip),
           ),
+          if (trip.workType != null && trip.workType!.trim().isNotEmpty) ...[
+            const Divider(height: 1, color: AppColors.divider),
+            _InfoRow(
+              icon: Icons.handyman_outlined,
+              label: TripsStrings.workTypeLabel,
+              value: trip.workType!.trim(),
+            ),
+          ],
           const Divider(height: 1, color: AppColors.divider),
           _InfoRow(
             icon: Icons.business_rounded,
@@ -80,10 +88,10 @@ class _InfoRow extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: AppColors.brandLight,
+              color: AppColors.surfaceAlt,
               borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
             ),
-            child: Icon(icon, size: 18, color: AppColors.primary),
+            child: Icon(icon, size: 18, color: AppColors.textSecondary),
           ),
           const SizedBox(width: AppDimensions.space12),
           Expanded(

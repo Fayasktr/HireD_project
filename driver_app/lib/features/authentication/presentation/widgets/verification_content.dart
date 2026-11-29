@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/otp_input_row.dart';
 import 'package:flutter/material.dart';
 
@@ -64,22 +65,12 @@ class VerificationContent extends StatelessWidget {
             onChanged: onOtpChanged,
           ),
           const SizedBox(height: AppDimensions.space16),
-          TextButton(
-            onPressed: _canResend ? onResend : null,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              disabledForegroundColor: AppColors.textMuted,
-              padding: EdgeInsets.zero,
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(
-              _resendLabel,
-              style: AppTextStyles.bodySmall(
-                color: _canResend ? AppColors.primary : AppColors.textMuted,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+          AppButton(
+            label: _resendLabel,
+            variant: AppButtonVariant.text,
+            expand: false,
+            enabled: _canResend,
+            onPressed: onResend,
           ),
         ],
       ),
@@ -131,15 +122,11 @@ class _PhoneWithChange extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppDimensions.space6),
-        GestureDetector(
-          onTap: onChange,
-          child: Text(
-            'Change',
-            style: AppTextStyles.bodyMedium(
-              color: AppColors.primary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+        AppButton(
+          label: 'Change',
+          variant: AppButtonVariant.text,
+          expand: false,
+          onPressed: onChange,
         ),
       ],
     );

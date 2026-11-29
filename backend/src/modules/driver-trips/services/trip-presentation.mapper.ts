@@ -35,6 +35,7 @@ export class TripPresentationMapper {
       b2cType: record.b2cType,
       otpRequired: record.otpRequired,
       customChecklistConfig: record.customChecklistConfig,
+      workType: record.workType,
       scheduledAt: record.scheduledAt.toISOString(),
       scheduledLabel: this.scheduledLabel(record.scheduledAt, now),
       isToday,

@@ -9,7 +9,7 @@ abstract final class TripsListCache {
   /// Persists only trips needed for today's duty (not history / past closed).
   static Future<void> saveRawMaps(List<Map<String, dynamic>> maps) async {
     try {
-      final duty = maps.where(_isDutyTripForToday).toList(growable: false);
+      final duty = maps.where(isDutyTripForToday).toList(growable: false);
       await DutyCacheStore.instance.writeJson(
         DutyCacheKeys.tripsListJson,
         duty,
@@ -36,7 +36,8 @@ abstract final class TripsListCache {
   }
 
   /// Today's assigned trips + any still-ongoing legs (full payload for details).
-  static bool _isDutyTripForToday(Map<String, dynamic> map) {
+  @visibleForTesting
+  static bool isDutyTripForToday(Map<String, dynamic> map) {
     if (map['isToday'] == true) return true;
 
     final status = (map['status'] as String? ?? '').toUpperCase();

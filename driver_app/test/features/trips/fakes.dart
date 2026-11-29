@@ -50,6 +50,8 @@ Trip sampleTrip({
   int? legIndex,
   List<TripLeg> legs = const [],
   bool? startLockedFromApi,
+  String contactName = 'Ops Desk',
+  String contactPhone = '+919876543210',
 }) {
   return Trip(
     id: id,
@@ -72,6 +74,8 @@ Trip sampleTrip({
     legIndex: legIndex,
     legs: legs,
     startLockedFromApi: startLockedFromApi,
+    contactName: contactName,
+    contactPhone: contactPhone,
   );
 }
 

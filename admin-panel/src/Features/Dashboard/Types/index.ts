@@ -138,6 +138,7 @@ export interface DashboardTripsFilters {
   regionId?: string
   entityType?: 'B2B' | 'B2C' | ''
   category?: string
+  b2cType?: NonNullable<DashboardTripItem['b2cType']> | ''
   status?: string
   includeCompleted: boolean
   delayedOnly: boolean

@@ -62,7 +62,9 @@ export const DashboardCommandHeader: React.FC<DashboardCommandHeaderProps> = ({
       ? 'Finance & Billing Command Center'
       : roleKey === 'HR'
         ? 'Recruitment & Fleet HR Command Center'
-        : 'Operations Command Center'
+        : roleKey === 'ADMIN'
+          ? 'Regional Administration'
+          : 'Operations Command Center'
   const updatedTime = formatIstTime(lastUpdatedAt)
   const singleRegionLabel = regions.length === 1 ? regions[0].name : admin?.regions?.[0] || 'Assigned Region'
 

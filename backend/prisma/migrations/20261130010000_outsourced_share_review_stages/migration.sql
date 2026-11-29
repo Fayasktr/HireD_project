@@ -7,6 +7,18 @@ ALTER TABLE "approval_requests"
   ADD COLUMN "confirmed_by_id" UUID,
   ADD COLUMN "confirmed_at" TIMESTAMPTZ(6);
 
+UPDATE "approval_requests" a
+SET "status" = 'REJECTED',
+    "target_id" = lower(a."target_id"),
+    "rejection_reason" = 'Trip is no longer assigned to an outsourced driver.',
+    "reviewed_at" = CURRENT_TIMESTAMP,
+    "updated_at" = CURRENT_TIMESTAMP
+FROM "trips" t
+JOIN "drivers" d ON d."id" = t."driver_id"
+WHERE a."request_type" = 'OUTSOURCED_PAYOUT' AND a."status" = 'PENDING'
+  AND a."target_type" = 'TRIP' AND t."id"::text = lower(a."target_id")
+  AND d."driver_type" <> 'OUTSOURCED';
+
 -- The old implementation used a fixed ₹1,000 limit.
 DO $$
 BEGIN

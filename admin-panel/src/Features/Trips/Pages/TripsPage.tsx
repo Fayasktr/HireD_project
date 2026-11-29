@@ -140,15 +140,16 @@ export const TripsPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="@container space-y-6">
       {/* Action Header */}
-      <div className="flex items-center justify-end flex-wrap gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5 sm:justify-end">
         {canReviewBackdated && (
           <Button
             type="button"
             variant="outline"
             onClick={() => setIsPendingReviewsOpen(true)}
-            className="border-amber-300 text-amber-800 hover:bg-amber-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            size="sm"
+            className="h-9 border-amber-300 text-amber-800 hover:bg-amber-50 font-semibold"
           >
             <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
             <span>Offline Reviews</span>
@@ -165,7 +166,8 @@ export const TripsPage: React.FC = () => {
             type="button"
             variant="outline"
             onClick={() => setIsCreateBackdatedOpen(true)}
-            className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            size="sm"
+            className="h-9 border-purple-200 text-primary hover:bg-purple-50 font-semibold"
           >
             <History className="w-3.5 h-3.5" />
             <span>Log Offline Trip</span>
@@ -176,7 +178,8 @@ export const TripsPage: React.FC = () => {
           type="button"
           variant="outline"
           onClick={() => setIsB2CPackagesOpen(true)}
-          className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
+          size="sm"
+          className="h-9 border-purple-200 text-primary hover:bg-purple-50 font-semibold"
         >
           <Package className="w-3.5 h-3.5" />
           <span>B2C Packages</span>
@@ -197,7 +200,8 @@ export const TripsPage: React.FC = () => {
         <Button
           type="button"
           onClick={() => setIsB2CTripModalOpen(true)}
-          className="bg-purple-700 hover:bg-purple-800 text-white font-semibold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0"
+          size="sm"
+          className="h-9 bg-purple-700 hover:bg-purple-800 font-semibold"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Book B2C Trip</span>
@@ -206,7 +210,8 @@ export const TripsPage: React.FC = () => {
         <Button
           type="button"
           onClick={() => setIsCreateModalOpen(true)}
-          className="bg-primary hover:bg-primary-dark text-white font-semibold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0"
+          size="sm"
+          className="h-9 font-semibold"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Create Trip</span>
@@ -217,8 +222,8 @@ export const TripsPage: React.FC = () => {
       <TripsMetricsCards summary={summaryData} isLoading={isLoadingSummary} />
 
       {/* Filter and Search Bar */}
-      <div className="p-4 bg-surface border border-border rounded-2xl space-y-3.5 shadow-2xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="@container p-4 bg-surface border border-border rounded-2xl space-y-3 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Status Tabs */}
           <div className="flex flex-wrap items-center gap-1.5">
             {tabs.map((tab) => {
@@ -227,7 +232,7 @@ export const TripsPage: React.FC = () => {
                 <button
                   key={tab.id}
                   onClick={() => setStatusTab(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  className={`h-8 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
                     isActive
                       ? 'bg-primary text-white shadow-xs'
                       : 'bg-page text-text-muted hover:text-text hover:bg-gray-200/60'
@@ -249,14 +254,15 @@ export const TripsPage: React.FC = () => {
           </div>
 
           {/* Search Input */}
-          <div className="w-full md:w-80 relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+          <div className="w-full @min-[54rem]:w-80">
             <Input
-              type="text"
+              type="search"
+              aria-label="Search trips"
+              leftIcon={<Search className="size-4" />}
               placeholder="Search code, client, phone, location..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-10 text-xs bg-page"
+              className="h-10 text-xs bg-page"
             />
           </div>
         </div>
@@ -284,7 +290,6 @@ export const TripsPage: React.FC = () => {
                   { value: 'B2B', label: 'B2B Corporate' },
                   { value: 'B2C', label: 'B2C Retail' },
                 ]}
-                className="h-8 text-xs"
               />
             </div>
 
@@ -302,7 +307,6 @@ export const TripsPage: React.FC = () => {
                     { value: 'VEHICLE_CHANGE', label: 'Vehicle Change' },
                     { value: 'OTHER_WORKS', label: 'Other Works' },
                   ]}
-                  className="h-8 text-xs"
                 />
               </div>
             )}
@@ -319,7 +323,6 @@ export const TripsPage: React.FC = () => {
                     { value: 'ONE_WAY', label: 'One Way' },
                     { value: 'ROUND_TRIP', label: 'Round Trip' },
                   ]}
-                  className="h-8 text-xs"
                 />
               </div>
             )}
@@ -331,7 +334,7 @@ export const TripsPage: React.FC = () => {
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="h-8 text-xs bg-page"
+                className="h-10 text-xs bg-page"
                 title="Filter by execution date"
               />
             </div>
@@ -340,7 +343,7 @@ export const TripsPage: React.FC = () => {
             {statusTab !== 'COMPLETED' && (
               <label
                 htmlFor="toggle-include-completed"
-                className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text cursor-pointer select-none bg-page px-2.5 py-1.5 rounded-lg border border-border"
+                className="flex h-10 items-center gap-1.5 text-xs text-text-muted hover:text-text cursor-pointer select-none bg-page px-2.5 rounded-xl border border-border"
               >
                 <input
                   id="toggle-include-completed"
@@ -361,7 +364,7 @@ export const TripsPage: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={handleResetFilters}
-              className="text-xs text-text-muted hover:text-text h-8 px-2.5 flex items-center gap-1 cursor-pointer"
+              className="h-10 text-text-muted hover:text-text"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Reset Filters</span>

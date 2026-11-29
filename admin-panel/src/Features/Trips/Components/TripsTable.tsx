@@ -54,7 +54,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
   }
 
   return (
-    <div data-testid="trips-list" className="space-y-4">
+    <div data-testid="trips-list" className="@container space-y-4">
       {trips.map((trip) => {
         const isUnassigned = trip.status === 'UNASSIGNED'
         const isStarted = trip.status === 'STARTED'
@@ -64,13 +64,13 @@ export const TripsTable: React.FC<TripsTableProps> = ({
           <div
             key={trip.id}
             data-testid={`trip-card-${trip.id}`}
-            className="w-full bg-surface border border-border rounded-2xl p-5 sm:p-6 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-5"
+            className="grid gap-4 rounded-2xl border border-border bg-surface p-4 @min-[32rem]:p-5 @min-[72rem]:grid-cols-[minmax(0,1.3fr)_minmax(0,1.15fr)_minmax(0,0.85fr)_minmax(0,1fr)_16rem] @min-[72rem]:gap-5"
           >
             {/* Grid of Essential Trip Details */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 flex-1 items-center">
+            <div className="grid gap-4 @min-[32rem]:grid-cols-2 @min-[72rem]:contents">
               {/* 1. Trip Identifier & Client */}
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
                     {trip.tripCode}
                   </span>
@@ -131,7 +131,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                 <div className="font-bold text-text text-base truncate mt-2">
                   {trip.clientName}
                 </div>
-                <span className="text-text-muted text-xs font-mono block mt-0.5">
+                <span className="text-text-muted text-xs font-mono block mt-0.5 wrap-anywhere">
                   {trip.contactPersonName} • {formatPhoneNumber(trip.contactPersonPhone)}
                 </span>
               </div>
@@ -158,7 +158,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
               </div>
 
               {/* 3. Assigned Driver & Vehicle */}
-              <div>
+              <div className="min-w-0 wrap-anywhere">
                 <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
                   Assigned Driver
                 </span>
@@ -185,7 +185,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
               </div>
 
               {/* 4. Fare & Commercials */}
-              <div>
+              <div className="min-w-0 wrap-anywhere">
                 <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
                   Agreed Fare & Payout
                 </span>
@@ -199,12 +199,12 @@ export const TripsTable: React.FC<TripsTableProps> = ({
             </div>
 
             {/* Right: Action Buttons */}
-            <div className="flex items-center justify-end gap-2.5 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-border">
+            <div className="flex flex-wrap items-center justify-end gap-2 self-center border-t border-border pt-3 @min-[72rem]:border-t-0 @min-[72rem]:pt-0">
               {isUnassigned && (
                 <Button
                   size="sm"
                   onClick={() => onAssignDriver(trip)}
-                  className="bg-primary hover:bg-primary-dark text-white text-xs font-semibold cursor-pointer shadow-xs"
+                  className="h-8 whitespace-nowrap bg-primary hover:bg-primary-dark text-white font-semibold"
                 >
                   Assign Driver
                 </Button>
@@ -215,9 +215,9 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                   variant="secondary"
                   size="sm"
                   onClick={() => onAssignDriver(trip)}
-                  className="text-xs font-semibold border-purple-200 text-primary hover:bg-purple-50 cursor-pointer shadow-xs"
+                  className="h-8 whitespace-nowrap font-semibold border-purple-200 text-primary hover:bg-purple-50"
                 >
-                  <UserCog className="w-3.5 h-3.5 mr-1" />
+                  <UserCog className="w-3.5 h-3.5" />
                   Reassign Driver
                 </Button>
               )}
@@ -230,9 +230,9 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                   onClick={() => onEditTrip(trip)}
                   aria-label={`Edit trip ${trip.tripCode}`}
                   title={trip.status === 'STARTED' ? 'Edit Active Trip Details' : 'Edit Trip Pre-Start Details'}
-                  className="text-xs font-semibold border-border text-text hover:bg-purple-50 hover:text-primary cursor-pointer shadow-xs"
+                  className="h-8 font-semibold hover:bg-purple-50 hover:text-primary"
                 >
-                  <Pencil className="w-3.5 h-3.5 mr-1" />
+                  <Pencil className="w-3.5 h-3.5" />
                   Edit
                 </Button>
               )}
@@ -242,7 +242,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                 onClick={() => onSelectTrip(trip)}
                 aria-label={`View details for trip ${trip.tripCode}`}
                 title="View Trip Details"
-                className="w-8 h-8 rounded-xl border border-border bg-surface hover:bg-purple-50 hover:border-purple-300 text-text-muted hover:text-primary flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
+                className="size-8 shrink-0 rounded-xl border border-border bg-surface hover:bg-purple-50 hover:border-purple-300 text-text-muted hover:text-primary flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
               >
                 <Eye className="w-4 h-4" />
               </button>

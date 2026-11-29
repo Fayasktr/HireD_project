@@ -276,7 +276,12 @@ export const driverApi = {
   getDriverById: async (id: string): Promise<Driver> => {
     try {
       const res = await httpClient.get(DRIVER_ENDPOINTS.DRIVER_BY_ID(id))
-      return normalizeDriver(res.data?.data?.driver || res.data?.data || res.data)
+      const detail = res.data?.data || res.data
+      const driver = normalizeDriver(detail?.driver || detail)
+      return {
+        ...driver,
+        totalTrips: detail?.fleetReadiness?.totalCompletedTripsCount ?? driver.totalTrips,
+      }
     } catch (err) {
       throw toApiError(err)
     }

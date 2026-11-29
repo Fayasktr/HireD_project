@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Search, Calendar, X, SlidersHorizontal } from 'lucide-react'
 import { Input } from '@/Components/Ui/Input'
 import { Button } from '@/Components/Ui/Button'
@@ -7,16 +7,16 @@ import { RegionFilterDropdown } from '@/Components/Ui/RegionFilterDropdown'
 import { DriversMetricsCards } from '../Components/DriversMetricsCards'
 import { DriversTable } from '../Components/DriversTable'
 import { DailyAvailabilityTable } from '../Components/DailyAvailabilityTable'
-import { DriverDetailDrawer } from '../Components/DriverDetailDrawer'
 import { DriverDirectoryFilterDrawer } from '../Components/DriverDirectoryFilterDrawer'
 import { STATUS_OPTIONS, VEHICLE_OPTIONS } from '../Constants/FilterOptions'
 import { useDrivers } from '../Hooks/UseDriverQueries'
 import { useDebounce } from '@/Hooks/UseDebounce'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { DRIVERS } from '@/Lib/Constants'
-import type { Driver, DriverDirectorySummary } from '../Types'
+import type { DriverDirectorySummary } from '../Types'
 
 export const DriverDirectoryPage: React.FC = () => {
+  const navigate = useNavigate()
   const { role, isSuperAdmin } = usePermission()
   const isHR = !isSuperAdmin && role === 'HR'
   const showAvailabilityTab = !isHR
@@ -29,11 +29,9 @@ export const DriverDirectoryPage: React.FC = () => {
   const [vehicleFilter, setVehicleFilter] = useState<string>('ALL')
   const [availabilityDate, setAvailabilityDate] = useState<string>('')
   const [selectedRegionIds, setSelectedRegionIds] = useState<string[]>([])
-  const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null)
-  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false)
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false)
 
-  const { data, isLoading, refetch } = useDrivers({
+  const { data, isLoading } = useDrivers({
     search: debouncedSearch || undefined,
     status: statusFilter !== 'ALL' ? statusFilter : undefined,
     vehicleType: vehicleFilter !== 'ALL' ? vehicleFilter : undefined,
@@ -42,7 +40,6 @@ export const DriverDirectoryPage: React.FC = () => {
   })
 
   const drivers = useMemo(() => data?.items || [], [data?.items])
-  const activeDriver = drivers.find((d) => d.id === selectedDriver?.id) || selectedDriver
   const summary: DriverDirectorySummary = useMemo(() => {
     const s = data?.summary
 
@@ -71,16 +68,6 @@ export const DriverDirectoryPage: React.FC = () => {
 
     return { totalDrivers, activeCount, suspendedCount, inReviewCount }
   }, [data?.summary, data?.pagination?.total, drivers])
-
-  const handleSelectDriver = (driver: Driver) => {
-    setSelectedDriver(driver)
-    setIsDrawerOpen(true)
-  }
-
-  const handleCloseDrawer = () => {
-    setIsDrawerOpen(false)
-    setSelectedDriver(null)
-  }
 
   const activeFilterCount =
     (statusFilter !== 'ALL' ? 1 : 0) +
@@ -270,17 +257,13 @@ export const DriverDirectoryPage: React.FC = () => {
           <DriversTable
             drivers={drivers}
             isLoading={isLoading}
-            onSelectDriver={handleSelectDriver}
             selectedDate={availabilityDate}
             onClearDate={() => setAvailabilityDate('')}
           />
         </div>
       ) : (
         <DailyAvailabilityTable
-          onSelectDriverId={(driverId) => {
-            const found = drivers.find((d) => d.id === driverId)
-            if (found) handleSelectDriver(found)
-          }}
+          onSelectDriverId={(driverId) => navigate(`${DRIVERS}/${driverId}`)}
         />
       )}
 
@@ -302,22 +285,6 @@ export const DriverDirectoryPage: React.FC = () => {
           setStatusFilter('ALL')
           setVehicleFilter('ALL')
           setAvailabilityDate('')
-        }}
-      />
-
-      {/* 360 Detail Drawer */}
-      <DriverDetailDrawer
-        driver={activeDriver}
-        isOpen={isDrawerOpen}
-        onClose={handleCloseDrawer}
-        detailsLink={activeDriver && (
-          <Link to={`${DRIVERS}/${activeDriver.id}`} className="mt-2 inline-flex text-sm font-semibold text-primary hover:underline">
-            Open full driver profile
-          </Link>
-        )}
-        onSuccess={(updated) => {
-          if (updated) setSelectedDriver(updated)
-          refetch()
         }}
       />
     </div>

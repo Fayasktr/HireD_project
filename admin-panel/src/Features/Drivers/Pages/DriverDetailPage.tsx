@@ -6,19 +6,10 @@ import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { useMonthlyDriverPayoutDetail } from '@/Features/Payroll/Hooks/UsePayrollQueries'
 import { formatCurrency, formatPeriodHuman } from '@/Features/Payroll/Utils/Formatters'
-import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { useTripsList } from '@/Features/Trips/Hooks/UseTripQueries'
 import { DRIVERS, PAYROLL_MONTHLY_DRIVER, TRIPS } from '@/Lib/Constants'
 import { useDriverDetail } from '@/Features/Drivers/Hooks/UseDriverQueries'
-import { getDriverRegionNames } from '@/Features/Drivers/Utils/DriverRegionUtils'
-
-const driverTypeLabels: Record<string, string> = {
-  SALARIED: 'Salaried',
-  COMMISSION: 'Commission',
-  COMMISSION_FULL_TIME: 'Commission (Full-Time)',
-  COMMISSION_PART_TIME: 'Commission (Part-Time)',
-  OUTSOURCED: 'Outsourced',
-}
+import { DriverProfile } from '@/Features/Drivers/Components/DriverProfile'
 
 const tripDate = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
@@ -137,7 +128,6 @@ export function DriverDetailPage() {
   const { can, canAny } = usePermission()
   const { canViewPrices } = usePriceVisibility()
   const { data: driver, isPending, isError, refetch } = useDriverDetail(driverId)
-  const { data: regions } = useSafeRegionsQuery({ isActive: true, limit: 100 })
   const canViewPayroll = canViewPrices && can('payroll:view')
   const month = new Date().toISOString().slice(0, 7)
   const payout = useMonthlyDriverPayoutDetail(canViewPayroll && driver ? driver.id : '', month)
@@ -150,57 +140,36 @@ export function DriverDetailPage() {
       {isPending && <Spinner ariaLabel="Loading driver profile" />}
       {isError && <LoadError title="Could not load driver profile" retry={() => void refetch()} />}
       {driver && !isError && (
-        <>
-          <div className="grid gap-5 lg:grid-cols-2">
-            <section className={panelClass} aria-labelledby="driver-name">
-              <div className="flex items-center gap-3">
-                {driver.profileImageUrl && <img src={driver.profileImageUrl} alt="" className="size-12 rounded-xl object-cover" />}
-                <div>
-                  <h2 id="driver-name" className="text-xl font-bold text-text">{driver.fullName}</h2>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm text-text-muted">{driver.driverCode}</span>
-                    <Badge variant={driver.status === 'ACTIVE' ? 'active' : 'neutral'}>{driver.status.replaceAll('_', ' ')}</Badge>
-                  </div>
-                </div>
-              </div>
-              <dl className="mt-5 grid grid-cols-2 gap-4">
-                <Field label="Phone" value={driver.phone} />
-                <Field label="Email" value={driver.email} />
-                <Field label="Operating regions" value={getDriverRegionNames(driver, regions?.items).join(', ')} />
-                <Field label="Driver type" value={driverTypeLabels[driver.driverType ?? '']} />
+        <DriverProfile key={driverId} driver={driver}>
+          {canViewPrices && (driver.driverType === 'SALARIED' || canViewPayroll) && (
+            <section className={panelClass} aria-labelledby="driver-pay">
+              <h2 id="driver-pay" className="font-semibold text-text">Compensation</h2>
+              <dl className="mt-4 grid grid-cols-2 gap-4">
+                {driver.driverType === 'SALARIED' && (
+                  <>
+                    <Field label="Fixed monthly salary" value={formatCurrency(driver.monthlySalary ?? null)} />
+                    {driver.salaryPayoutPercent != null && (
+                      <Field label="Salaried trip payout rate" value={`${Number(driver.salaryPayoutPercent)}%`} />
+                    )}
+                  </>
+                )}
+                {payout.data && !payout.isError && (
+                  <Field label={`Trip earnings · ${formatPeriodHuman(month)}`} value={formatCurrency(payout.data.totalTripEarnings)} />
+                )}
               </dl>
+              {canViewPayroll && payout.isPending && <Spinner ariaLabel="Loading driver earnings" className="mt-3" />}
+              {canViewPayroll && payout.isError && (
+                <LoadError title="Could not load trip earnings" retry={() => void payout.refetch()} />
+              )}
+              {canViewPayroll && (
+                <Link to={`${generatePath(PAYROLL_MONTHLY_DRIVER, { driverId })}?month=${month}`} className={`${linkClass} mt-4 text-sm`}>
+                  View monthly payroll <ArrowUpRight size={14} aria-hidden="true" />
+                </Link>
+              )}
             </section>
-
-            {canViewPrices && (driver.driverType === 'SALARIED' || canViewPayroll) && (
-              <section className={panelClass} aria-labelledby="driver-pay">
-                <h2 id="driver-pay" className="font-semibold text-text">Compensation</h2>
-                <dl className="mt-4 grid grid-cols-2 gap-4">
-                  {driver.driverType === 'SALARIED' && (
-                    <>
-                      <Field label="Fixed monthly salary" value={formatCurrency(driver.monthlySalary ?? null)} />
-                      {driver.salaryPayoutPercent != null && (
-                        <Field label="Salaried trip payout rate" value={`${Number(driver.salaryPayoutPercent)}%`} />
-                      )}
-                    </>
-                  )}
-                  {payout.data && !payout.isError && (
-                    <Field label={`Trip earnings · ${formatPeriodHuman(month)}`} value={formatCurrency(payout.data.totalTripEarnings)} />
-                  )}
-                </dl>
-                {canViewPayroll && payout.isPending && <Spinner ariaLabel="Loading driver earnings" className="mt-3" />}
-                {canViewPayroll && payout.isError && (
-                  <LoadError title="Could not load trip earnings" retry={() => void payout.refetch()} />
-                )}
-                {canViewPayroll && (
-                  <Link to={`${generatePath(PAYROLL_MONTHLY_DRIVER, { driverId })}?month=${month}`} className={`${linkClass} mt-4 text-sm`}>
-                    View monthly payroll <ArrowUpRight size={14} aria-hidden="true" />
-                  </Link>
-                )}
-              </section>
-            )}
-          </div>
-          {canAny(['trips:view', 'trip_logs:view']) && <DriverTrips key={driverId} driverId={driverId} />}
-        </>
+          )}
+          {canAny(['trips:view', 'trip_logs:view']) && <DriverTrips driverId={driverId} />}
+        </DriverProfile>
       )}
     </div>
   )

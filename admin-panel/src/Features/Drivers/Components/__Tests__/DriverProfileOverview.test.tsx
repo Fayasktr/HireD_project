@@ -2,14 +2,17 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
-import { DriverDetailDrawer } from '../DriverDetailDrawer'
+import { DriverProfile } from '../DriverProfile'
 import { driverApi } from '../../Api/DriverApi'
 import type { Driver } from '../../Types'
 
-describe('DriverDetailDrawer Profile Tab', () => {
+describe('DriverProfile overview', () => {
   let queryClient: QueryClient
 
   beforeEach(() => {
+    useAuthStore.setState({
+      admin: { id: 'admin-profile-test', email: 'admin@example.test', name: 'Test Admin', role: 'ADMIN', isSuperAdmin: false },
+    })
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false },
@@ -46,10 +49,8 @@ describe('DriverDetailDrawer Profile Tab', () => {
   it('renders tab named "Profile" and does not have "Profile & Vehicle"', () => {
     render(
       <QueryClientProvider client={queryClient}>
-        <DriverDetailDrawer
+        <DriverProfile
           driver={mockDriver}
-          isOpen={true}
-          onClose={vi.fn()}
         />
       </QueryClientProvider>
     )
@@ -61,10 +62,8 @@ describe('DriverDetailDrawer Profile Tab', () => {
   it('displays Total Trips and Wallet Balance stat tiles without Rating', () => {
     render(
       <QueryClientProvider client={queryClient}>
-        <DriverDetailDrawer
+        <DriverProfile
           driver={mockDriver}
-          isOpen={true}
-          onClose={vi.fn()}
         />
       </QueryClientProvider>
     )
@@ -83,10 +82,8 @@ describe('DriverDetailDrawer Profile Tab', () => {
   it('does NOT render Assigned Fleet Vehicle section or vehicle specifications', () => {
     render(
       <QueryClientProvider client={queryClient}>
-        <DriverDetailDrawer
+        <DriverProfile
           driver={mockDriver}
-          isOpen={true}
-          onClose={vi.fn()}
         />
       </QueryClientProvider>
     )
@@ -101,10 +98,8 @@ describe('DriverDetailDrawer Profile Tab', () => {
   it('preserves Direct Settlement Details section on Profile tab', () => {
     render(
       <QueryClientProvider client={queryClient}>
-        <DriverDetailDrawer
+        <DriverProfile
           driver={mockDriver}
-          isOpen={true}
-          onClose={vi.fn()}
         />
       </QueryClientProvider>
     )
@@ -123,10 +118,8 @@ describe('DriverDetailDrawer Profile Tab', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <DriverDetailDrawer
+        <DriverProfile
           driver={driverWithAvailability}
-          isOpen={true}
-          onClose={vi.fn()}
         />
       </QueryClientProvider>
     )
@@ -142,19 +135,12 @@ describe('DriverDetailDrawer Profile Tab', () => {
   })
 
   it('calls PATCH /drivers/:id/profile without regionId or assignedRegions when Save Profile Settings is clicked', async () => {
-    useAuthStore.setState({
-      admin: { id: 'admin-profile-test', email: 'admin@example.test', name: 'Test Admin', role: 'ADMIN', isSuperAdmin: false },
-    })
-    const onSuccess = vi.fn()
     const updateSpy = vi.spyOn(driverApi, 'updateDriverProfile')
 
     render(
       <QueryClientProvider client={queryClient}>
-        <DriverDetailDrawer
+        <DriverProfile
           driver={mockDriver}
-          isOpen={true}
-          onClose={vi.fn()}
-          onSuccess={onSuccess}
         />
       </QueryClientProvider>
     )
@@ -172,7 +158,6 @@ describe('DriverDetailDrawer Profile Tab', () => {
     fireEvent.click(saveBtn)
 
     await waitFor(() => {
-      expect(onSuccess).toHaveBeenCalled()
       expect(updateSpy).toHaveBeenCalledWith('drv-test-2', {
         driverType: 'SALARIED',
         monthlySalary: 35000,
@@ -194,10 +179,8 @@ describe('DriverDetailDrawer Profile Tab', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <DriverDetailDrawer
+        <DriverProfile
           driver={driverWithRegions}
-          isOpen={true}
-          onClose={vi.fn()}
         />
       </QueryClientProvider>
     )
@@ -233,10 +216,8 @@ describe('DriverDetailDrawer Profile Tab', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <DriverDetailDrawer
+        <DriverProfile
           driver={driverWithoutRegions}
-          isOpen={true}
-          onClose={vi.fn()}
         />
       </QueryClientProvider>
     )

@@ -1,20 +1,26 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { DriverDetailDrawer } from '../DriverDetailDrawer'
+import { DriverProfile } from '../DriverProfile'
 import type { Driver } from '../../Types'
 
-describe('DriverDetailDrawer KYC Documents Tab Redesign', () => {
+describe('DriverProfile KYC Documents Tab Redesign', () => {
   let queryClient: QueryClient
 
   beforeEach(() => {
+    useAuthStore.setState({
+      admin: { id: 'admin-profile-test', email: 'admin@example.test', name: 'Test Admin', role: 'ADMIN', isSuperAdmin: false },
+    })
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false },
       },
     })
   })
+
+  afterEach(() => useAuthStore.setState({ admin: null }))
 
   const mockDriver: Driver = {
     id: 'drv-test-1',
@@ -85,10 +91,8 @@ describe('DriverDetailDrawer KYC Documents Tab Redesign', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <DriverDetailDrawer
+        <DriverProfile
           driver={mockDriver}
-          isOpen={true}
-          onClose={vi.fn()}
         />
       </QueryClientProvider>
     )
@@ -123,10 +127,8 @@ describe('DriverDetailDrawer KYC Documents Tab Redesign', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <DriverDetailDrawer
+        <DriverProfile
           driver={mockDriver}
-          isOpen={true}
-          onClose={vi.fn()}
         />
       </QueryClientProvider>
     )
@@ -167,10 +169,8 @@ describe('DriverDetailDrawer KYC Documents Tab Redesign', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <DriverDetailDrawer
+        <DriverProfile
           driver={mockDriver}
-          isOpen={true}
-          onClose={vi.fn()}
         />
       </QueryClientProvider>
     )
@@ -221,10 +221,8 @@ describe('DriverDetailDrawer KYC Documents Tab Redesign', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <DriverDetailDrawer
+        <DriverProfile
           driver={driverWithReuploaded}
-          isOpen={true}
-          onClose={vi.fn()}
         />
       </QueryClientProvider>
     )

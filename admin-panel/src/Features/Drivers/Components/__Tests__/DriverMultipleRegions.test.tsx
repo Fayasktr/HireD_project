@@ -1,8 +1,9 @@
+import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { DriversTable } from '../DriversTable'
-import { DriverDetailDrawer } from '../DriverDetailDrawer'
+import { DriverProfile } from '../DriverProfile'
 import { DriverOnboardingTable } from '../DriverOnboardingTable'
 import { DriverOnboardingDrawer } from '../DriverOnboardingDrawer'
 import { DriverLeadsTable } from '../DriverLeadsTable'
@@ -108,11 +109,9 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
     it('displays multiple operating regions for multi-region driver', () => {
       render(
         <QueryClientProvider client={queryClient}>
-          <DriversTable
-            drivers={[multiRegionDriver]}
-            isLoading={false}
-            onSelectDriver={vi.fn()}
-          />
+          <MemoryRouter>
+            <DriversTable drivers={[multiRegionDriver]} isLoading={false} />
+          </MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -124,11 +123,9 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
     it('displays operating regions label for single-region driver', () => {
       render(
         <QueryClientProvider client={queryClient}>
-          <DriversTable
-            drivers={[singleRegionDriver]}
-            isLoading={false}
-            onSelectDriver={vi.fn()}
-          />
+          <MemoryRouter>
+            <DriversTable drivers={[singleRegionDriver]} isLoading={false} />
+          </MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -137,14 +134,12 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
     })
   })
 
-  describe('DriverDetailDrawer', () => {
-    it('displays all selected operating regions in detail drawer', () => {
+  describe('DriverProfile', () => {
+    it('displays all selected operating regions in the profile', () => {
       render(
         <QueryClientProvider client={queryClient}>
-          <DriverDetailDrawer
+          <DriverProfile
             driver={multiRegionDriver}
-            isOpen={true}
-            onClose={vi.fn()}
           />
         </QueryClientProvider>
       )

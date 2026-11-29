@@ -1,4 +1,6 @@
 import React from 'react'
+import { Link } from 'react-router-dom'
+import { DRIVERS } from '@/Lib/Constants'
 import { Users, ChevronRight, MapPin, ShieldAlert, CheckCircle2, Calendar } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
@@ -8,7 +10,6 @@ import type { Driver } from '../Types'
 interface DriversTableProps {
   drivers: Driver[]
   isLoading: boolean
-  onSelectDriver: (driver: Driver) => void
   selectedDate?: string
   onClearDate?: () => void
 }
@@ -16,7 +17,6 @@ interface DriversTableProps {
 export const DriversTable: React.FC<DriversTableProps> = ({
   drivers,
   isLoading,
-  onSelectDriver,
   selectedDate,
   onClearDate,
 }) => {
@@ -71,10 +71,12 @@ export const DriversTable: React.FC<DriversTableProps> = ({
             : driver.zone || driver.preferredZone || driver.district || '—'
 
         return (
-          <div
+          <Link
             key={driver.id}
+            to={`${DRIVERS}/${driver.id}`}
+            aria-label={`${driver.fullName || 'Driver'} (${driver.driverCode})`}
             data-testid={`driver-card-${driver.id}`}
-            className="w-full bg-surface border border-border hover:border-primary/40 hover:shadow-xs rounded-2xl p-5 sm:p-6 transition-all grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-center"
+            className="w-full bg-surface border border-border hover:border-primary/40 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-2xl p-5 sm:p-6 transition-all grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-center"
           >
             {/* Column 1 (Left): Profile picture, Name, Status, Email & Phone Number */}
             <div className="flex items-center gap-3.5 min-w-0">
@@ -171,7 +173,7 @@ export const DriversTable: React.FC<DriversTableProps> = ({
               )}
             </div>
 
-            {/* Column 3 (Right): Trips Completed & View Profile Button */}
+            {/* Column 3 (Right): Trips Completed */}
             <div className="flex items-center justify-between md:justify-end gap-4 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-border">
               <div className="md:text-right">
                 <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
@@ -182,17 +184,9 @@ export const DriversTable: React.FC<DriversTableProps> = ({
                 </span>
               </div>
 
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onSelectDriver(driver)}
-                className="text-xs font-semibold hover:bg-purple-50 hover:text-primary hover:border-purple-200 cursor-pointer shrink-0"
-              >
-                View Profile
-                <ChevronRight className="w-3.5 h-3.5 ml-1" />
-              </Button>
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
             </div>
-          </div>
+          </Link>
         )
       })}
     </div>

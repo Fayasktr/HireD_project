@@ -15,7 +15,6 @@ import { useOrderDeliveryOtp } from '../../hooks/useTripRequests';
 import { getClosureOtpLabel } from '../../services/tripRequestService';
 import { SectionHeader } from './SectionHeader';
 import { DriverProfileSummary, type DriverProfileData } from './shared/DriverProfileSummary';
-import { MOCK_ACTIVE_JOURNEYS } from './__fixtures__/dashboardTestData';
 
 export interface ActiveJourneysSectionProps {
   journeys?: ActiveJourneyItem[];
@@ -69,12 +68,6 @@ export interface ActiveJourneyItem {
   };
   driver?: DriverProfileData | null;
 }
-
-/**
- * Retained for backwards-compatible test imports.
- * Production components must receive live records via props.
- */
-export const ACTIVE_JOURNEYS = MOCK_ACTIVE_JOURNEYS;
 
 /* ─── Journey Lifecycle Stepper (extracted for SRP) ─── */
 interface JourneyStepperProps {

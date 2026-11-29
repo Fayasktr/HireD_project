@@ -49,8 +49,10 @@ export function createAdminTelemetryRouter(
     }
   }
 
-  // list trips for Trips Management desk
-  router.get('/', auth, validateQuery(tripsListQuerySchema), (req, res, next) =>
+  const tripDetailAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.TRIP_LOGS_READ });
+
+  // list trips for Trips Management & Accounts completed-trip verification
+  router.get('/', tripDetailAuth, validateQuery(tripsListQuerySchema), (req, res, next) =>
     controller.getLiveTrips(req, res, next)
   );
 
@@ -98,8 +100,8 @@ export function createAdminTelemetryRouter(
     );
   }
 
-  // direct trip telemetry lookup
-  router.get('/:id', auth, validateParams(tripIdParamSchema), (req, res, next) =>
+  // direct trip telemetry lookup (also used by Trip Logs & Accounts trip-amount inspection)
+  router.get('/:id', tripDetailAuth, validateParams(tripIdParamSchema), (req, res, next) =>
     controller.getLiveTripById(req, res, next)
   );
 

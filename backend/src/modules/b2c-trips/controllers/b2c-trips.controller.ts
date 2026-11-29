@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import { IB2CTripsService } from '../services/b2c-trips.service.js';
 import {
   createB2CPackageSchema,
@@ -71,7 +72,19 @@ export class B2CTripsController {
   async listB2CTrips(req: Request, res: Response): Promise<Response> {
     const page = Number(req.query.page ?? 1);
     const limit = Number(req.query.limit ?? 20);
-    const result = await this.service.listB2CTrips(page, limit);
+    const user = (req as any).user as { role?: string; regionIds?: string[] } | undefined;
+    let regionIds: string[] | undefined;
+    if (user && Array.isArray(user.regionIds)) {
+      const scope = resolveRegionScope({ role: user.role, regionIds: user.regionIds });
+      if (scope.empty) {
+        return res.status(200).json({
+          success: true,
+          data: { items: [], total: 0, page, limit },
+        });
+      }
+      regionIds = scope.regionIds;
+    }
+    const result = await this.service.listB2CTrips(page, limit, regionIds);
     return res.status(200).json({
       success: true,
       data: result,

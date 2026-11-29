@@ -6,7 +6,7 @@ import {
   recordCompanyCreditLedger,
 } from '@shared/credit/revolving-credit.helper.js';
 import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
-import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
 import {
   ApprovalRequestRecord,
   ApprovalRequestType,
@@ -330,6 +330,33 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
         if (payload.isActive !== undefined) data.isActive = Boolean(payload.isActive);
         await tx.b2CPackage.update({ where: { id: record.targetId }, data });
       }
+      return;
+    }
+
+    if (record.targetType === 'STATEMENT') {
+      const statement = await tx.statement.findUnique({ where: { id: record.targetId } });
+      if (!statement) {
+        throw new NotFoundError('Statement', record.targetId);
+      }
+      if (statement.status === 'PUBLISHED' || statement.status === 'PAID') {
+        return;
+      }
+      if (statement.status !== 'PENDING_VERIFICATION') {
+        throw new ConflictError(`Statement cannot be verified from state '${statement.status}'.`);
+      }
+      if (statement.firstApproverAdminId === reviewedById) {
+        throw new ForbiddenError('Dual-admin governance violation: First approver cannot verify own statement.');
+      }
+
+      await tx.statement.update({
+        where: { id: record.targetId },
+        data: {
+          status: 'PUBLISHED',
+          verifierAdminId: reviewedById,
+          secondVerifiedAt: now,
+          publishedAt: now,
+        },
+      });
     }
   }
 
@@ -364,9 +391,43 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
 
       if (status === ApprovalStatus.APPROVED) {
         await this.applyApprovedSideEffect(tx, record, reviewedById, now);
+      } else if (status === ApprovalStatus.REJECTED && record.targetType === 'STATEMENT') {
+        await tx.statement.updateMany({
+          where: { id: record.targetId, status: 'PENDING_VERIFICATION' },
+          data: {
+            status: 'DRAFT',
+            firstApproverAdminId: null,
+            firstVerifiedAt: null,
+            verifierAdminId: null,
+            secondVerifiedAt: null,
+            notes: rejectionReason ?? undefined,
+          },
+        });
       }
 
       return tx.approvalRequest.findUniqueOrThrow({ where: { id } });
+    });
+  }
+
+  async resolvePendingByTarget(
+    targetType: string,
+    targetId: string,
+    reviewedById: string,
+    status: ApprovalStatus,
+    rejectionReason?: string
+  ): Promise<void> {
+    await this.prisma.approvalRequest.updateMany({
+      where: {
+        targetType,
+        targetId,
+        status: ApprovalStatus.PENDING,
+      },
+      data: {
+        status,
+        reviewedById,
+        rejectionReason: status === ApprovalStatus.REJECTED ? rejectionReason ?? null : null,
+        reviewedAt: new Date(),
+      },
     });
   }
 }

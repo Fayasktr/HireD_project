@@ -49,7 +49,7 @@ export interface IB2CTripsRepository {
     feedback?: string
   ): Promise<B2CTripDetail>;
   markTripInvoiced(tripId: string, invoicedAt: Date): Promise<void>;
-  listB2CTrips(params: { page: number; limit: number }): Promise<{ items: any[]; total: number }>;
+  listB2CTrips(params: { page: number; limit: number; regionIds?: string[] }): Promise<{ items: any[]; total: number }>;
 }
 
 export class B2CTripsRepository implements IB2CTripsRepository {
@@ -297,10 +297,14 @@ export class B2CTripsRepository implements IB2CTripsRepository {
     });
   }
 
-  async listB2CTrips(params: { page: number; limit: number }): Promise<{ items: any[]; total: number }> {
+  async listB2CTrips(params: { page: number; limit: number; regionIds?: string[] }): Promise<{ items: any[]; total: number }> {
     const skip = (params.page - 1) * params.limit;
+    const where: Prisma.B2CTripDetailWhereInput | undefined = params.regionIds?.length
+      ? { trip: { pickupRegionId: { in: params.regionIds } } }
+      : undefined;
     const [items, total] = await Promise.all([
       this.prisma.b2CTripDetail.findMany({
+        where,
         skip,
         take: params.limit,
         orderBy: { createdAt: 'desc' },
@@ -321,7 +325,7 @@ export class B2CTripsRepository implements IB2CTripsRepository {
           },
         },
       }),
-      this.prisma.b2CTripDetail.count(),
+      this.prisma.b2CTripDetail.count({ where }),
     ]);
 
     return { items, total };

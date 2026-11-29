@@ -394,5 +394,20 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
       expect(opsTrip.payoutSnapshot).toBeNull();
       expect(opsTrip.expenses).toEqual([]);
     });
+
+    it('enforces regionIds on getLiveTripById when provided', async () => {
+      const record = createMockRecord({
+        id: 'a0000000-0000-0000-0000-000000000210',
+        pickupRegionId: 'reg-blr',
+      });
+      repository.addTrip(record);
+
+      await expect(
+        service.getLiveTripById('a0000000-0000-0000-0000-000000000210', 'ACCOUNTS', ['reg-ncr'])
+      ).rejects.toThrow();
+
+      const allowed = await service.getLiveTripById('a0000000-0000-0000-0000-000000000210', 'ACCOUNTS', ['reg-blr']);
+      expect(allowed.id).toBe('a0000000-0000-0000-0000-000000000210');
+    });
   });
 });

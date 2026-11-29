@@ -42,7 +42,11 @@ export interface IB2CTripsService {
     dto: SubmitCustomerFeedbackDto
   ): Promise<{ success: boolean; message: string }>;
   generateB2CInvoice(tripId: string): Promise<B2CInvoiceResponse>;
-  listB2CTrips(page?: number, limit?: number): Promise<{ items: any[]; total: number; page: number; limit: number }>;
+  listB2CTrips(
+    page?: number,
+    limit?: number,
+    regionIds?: string[],
+  ): Promise<{ items: any[]; total: number; page: number; limit: number }>;
 }
 
 export class B2CTripsService implements IB2CTripsService {
@@ -316,9 +320,10 @@ export class B2CTripsService implements IB2CTripsService {
 
   async listB2CTrips(
     page = 1,
-    limit = 20
+    limit = 20,
+    regionIds?: string[],
   ): Promise<{ items: any[]; total: number; page: number; limit: number }> {
-    const result = await this.repository.listB2CTrips({ page, limit });
+    const result = await this.repository.listB2CTrips({ page, limit, regionIds });
     return {
       items: result.items,
       total: result.total,

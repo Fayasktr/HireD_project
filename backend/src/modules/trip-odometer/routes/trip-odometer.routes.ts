@@ -39,25 +39,29 @@ export function createDriverOdometerRouter(controller: TripOdometerController): 
 
 export function createStaffOdometerRouter(
   controller: TripOdometerController,
-  authMiddleware: RequestHandler = authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS })
+  authMiddleware?: RequestHandler
 ): Router {
   const router = Router();
+  const readAuth =
+    authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.TRIP_LOGS_READ });
+  const resolveAuth =
+    authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS });
 
   router.get(
     '/discrepancies',
-    authMiddleware,
+    readAuth,
     asyncHandler(controller.listDiscrepancies.bind(controller))
   );
 
   router.get(
     '/:tripId',
-    authMiddleware,
+    readAuth,
     asyncHandler(controller.getVerification.bind(controller))
   );
 
   router.post(
     '/:tripId/resolve',
-    authMiddleware,
+    resolveAuth,
     asyncHandler(controller.resolveDiscrepancy.bind(controller))
   );
 

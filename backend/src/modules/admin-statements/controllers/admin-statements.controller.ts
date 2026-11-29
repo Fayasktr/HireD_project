@@ -37,7 +37,8 @@ export class AdminStatementsController implements IAdminStatementsController {
   public async generateDraft(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const adminId = this.extractAdminId(req, res);
-      const result = await this.service.generateStatementDraft(adminId, req.body);
+      const user = (req as any).user || res.locals.user;
+      const result = await this.service.generateStatementDraft(adminId, req.body, user?.role);
       sendSuccess(res, result, 'Statement draft generated successfully', 201);
     } catch (error) {
       next(error);

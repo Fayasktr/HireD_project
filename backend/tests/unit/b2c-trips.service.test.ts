@@ -268,4 +268,18 @@ describe('B2CTripsService Unit Tests', () => {
       expect((result as any).id).toBe('pkg-1');
     });
   });
+
+  describe('listB2CTrips region scoping', () => {
+    it('forwards regionIds to repository.listB2CTrips when provided', async () => {
+      (repository.listB2CTrips as any).mockResolvedValue({ items: [], total: 0 });
+      const result = await service.listB2CTrips(1, 20, ['reg-blr']);
+
+      expect(repository.listB2CTrips).toHaveBeenCalledWith({
+        page: 1,
+        limit: 20,
+        regionIds: ['reg-blr'],
+      });
+      expect(result.total).toBe(0);
+    });
+  });
 });

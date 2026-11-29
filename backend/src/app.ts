@@ -211,9 +211,12 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
       createAdminRecoveryModule(undefined, undefined, tripLogsModule.activityLogger).router
   );
 
+  const approvalsModule = createApprovalsModule(prismaService.client);
+
   app.use(
     '/api/v1/staff/statements',
-    customModules.customAdminStatementsModule?.router ?? createAdminStatementsModule().router
+    customModules.customAdminStatementsModule?.router ??
+      createAdminStatementsModule(undefined, undefined, undefined, undefined, approvalsModule.service).router
   );
   app.use(
     '/api/v1/staff/reports',
@@ -232,7 +235,6 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/staff/regions', regionsModule.router);
   app.use('/api/v1/staff/support-contact', supportContactsModule.adminRouter);
 
-  const approvalsModule = createApprovalsModule(prismaService.client);
   app.use('/api/v1/staff/approvals', approvalsModule.router);
   app.use('/api/v1/admin/approvals', approvalsModule.router);
 

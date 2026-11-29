@@ -62,6 +62,13 @@ export interface IApprovalsRepository {
     status: ApprovalStatus,
     rejectionReason?: string
   ): Promise<ApprovalRequestRecord>;
+  resolvePendingByTarget?(
+    targetType: string,
+    targetId: string,
+    reviewedById: string,
+    status: ApprovalStatus,
+    rejectionReason?: string
+  ): Promise<void>;
 }
 
 export interface IApprovalsService {
@@ -74,4 +81,11 @@ export interface IApprovalsService {
     dto: DecideApprovalRequestDto,
     reviewerRole?: string
   ): Promise<ApprovalResponse>;
+  resolvePendingByTarget?(
+    targetType: string,
+    targetId: string,
+    reviewedById: string,
+    decision: 'APPROVE' | 'REJECT',
+    rejectionReason?: string
+  ): Promise<void>;
 }

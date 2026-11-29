@@ -24,7 +24,7 @@ export function createApprovalsRouter(
   const decideAuth =
     auth ??
     authenticateStaff({
-      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'LEAD_HEAD'] as const,
+      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'LEAD_HEAD', 'ACCOUNTS'] as const,
     });
 
   router.get('/', readAuth, validateQuery(listApprovalsQuerySchema), controller.listApprovals);

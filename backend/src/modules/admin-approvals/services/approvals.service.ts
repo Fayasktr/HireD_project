@@ -91,6 +91,10 @@ export class ApprovalsService implements IApprovalsService {
       throw new ForbiddenError('B2C package changes require Admin or Super Admin approval.');
     }
 
+    if (reviewerRole === 'ACCOUNTS' && record.targetType !== 'STATEMENT') {
+      throw new ForbiddenError('Accounts users can only verify statement approvals.');
+    }
+
     const nextStatus = dto.decision === 'APPROVE' ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
 
     const updated = await this.repository.decide(
@@ -101,5 +105,23 @@ export class ApprovalsService implements IApprovalsService {
     );
 
     return this.present(updated);
+  }
+
+  async resolvePendingByTarget(
+    targetType: string,
+    targetId: string,
+    reviewedById: string,
+    decision: 'APPROVE' | 'REJECT',
+    rejectionReason?: string
+  ): Promise<void> {
+    if (!this.repository.resolvePendingByTarget) return;
+    const nextStatus = decision === 'APPROVE' ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
+    await this.repository.resolvePendingByTarget(
+      targetType,
+      targetId,
+      reviewedById,
+      nextStatus,
+      rejectionReason
+    );
   }
 }

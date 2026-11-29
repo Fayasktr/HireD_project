@@ -47,7 +47,7 @@ export function buildIstDateWindow(dateInput?: string, now: Date = new Date()): 
 
 function resolveRoleSections(role: string) {
   return {
-    operations: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'LEAD_HEAD', 'ACCOUNTS'].includes(role),
+    operations: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'LEAD_HEAD'].includes(role),
     hr: ['SUPER_ADMIN', 'ADMIN', 'HR', 'LEAD_HEAD'].includes(role),
     finance: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTS', 'LEAD_HEAD'].includes(role),
     governance: ['SUPER_ADMIN', 'ADMIN', 'LEAD_HEAD', 'ACCOUNTS'].includes(role),
@@ -277,7 +277,7 @@ export class AdminDashboardService {
       });
     }
 
-    if ((sections.hr || sections.governance) && counts.overdueEscalations > 0) {
+    if ((sections.hr || actor.role !== 'ACCOUNTS') && sections.governance && counts.overdueEscalations > 0) {
       items.push({
         id: 'overdue-escalations',
         type: 'OVERDUE_ESCALATIONS',
@@ -290,7 +290,7 @@ export class AdminDashboardService {
       });
     }
 
-    if ((sections.hr || sections.governance) && counts.pendingLeaveRequests > 0) {
+    if ((sections.hr || actor.role !== 'ACCOUNTS') && sections.governance && counts.pendingLeaveRequests > 0) {
       items.push({
         id: 'pending-leave-requests',
         type: 'PENDING_LEAVE_REQUESTS',

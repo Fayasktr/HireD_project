@@ -9,6 +9,7 @@ import {
 import { emailUtil, IEmailService } from '@shared/utils/email.util.js';
 import { logger } from '@shared/utils/logger.util.js';
 import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
+import type { IApprovalsService } from '@modules/admin-approvals/index.js';
 import {
   ExportFormat,
   ExportStatementResultDto,
@@ -54,7 +55,8 @@ export class AdminStatementsService implements IAdminStatementsService {
     billingCalculator: StatementBillingCalculator = new StatementBillingCalculator(),
     invoicePresenter: IStatementInvoicePresenter = new HtmlStatementInvoicePresenter(),
     exportPresenter: IStatementExportPresenter = new StatementExportPresenter(),
-    private readonly notificationService: INotificationService = noopNotificationService
+    private readonly notificationService: INotificationService = noopNotificationService,
+    private readonly approvalsService?: IApprovalsService
   ) {
     this.billingCalculator = billingCalculator;
     this.invoicePresenter = invoicePresenter;
@@ -63,7 +65,8 @@ export class AdminStatementsService implements IAdminStatementsService {
 
   public async generateStatementDraft(
     creatorAdminId: string | null,
-    dto: GenerateStatementDraftDto
+    dto: GenerateStatementDraftDto,
+    creatorRole?: string
   ): Promise<StatementDetailDto> {
     const { companyId, month, notes } = dto;
     const existingStatement = await this.repository.findByCompanyAndMonth(companyId, month);
@@ -97,6 +100,9 @@ export class AdminStatementsService implements IAdminStatementsService {
         billingCalculator: this.billingCalculator,
       })
     );
+    if (creatorRole === 'ACCOUNTS' && creatorAdminId) {
+      return this.signOffStatement(createdDraft.id, creatorAdminId, { notes });
+    }
     return this.mapToDetailDto(createdDraft);
   }
 
@@ -165,6 +171,25 @@ export class AdminStatementsService implements IAdminStatementsService {
       expectedUpdatedAt: new Date(statement.updatedAt),
       notes: dto.notes ?? statement.notes ?? undefined,
     });
+
+    if (this.approvalsService) {
+      await this.approvalsService.createApprovalRequest(firstApproverAdminId, {
+        requestType: 'GENERAL',
+        targetType: 'STATEMENT',
+        targetId: updated.id,
+        payloadJson: {
+          statementNumber: updated.statementNumber,
+          companyId: updated.companyId,
+          companyName: updated.company?.companyName ?? '',
+          month: updated.month,
+          tripsCount: updated.tripsCount,
+          totalAmount: Number(updated.totalTripAmount) + Number(updated.totalExpenses),
+          firstApproverAdminId,
+          notes: dto.notes ?? null,
+        },
+      });
+    }
+
     return this.mapToDetailDto(updated);
   }
 
@@ -195,6 +220,9 @@ export class AdminStatementsService implements IAdminStatementsService {
         secondVerifiedAt: new Date(),
         notes: dto.notes ?? statement.notes ?? undefined,
       });
+      if (this.approvalsService?.resolvePendingByTarget) {
+        await this.approvalsService.resolvePendingByTarget('STATEMENT', id, verifierAdminId, 'APPROVE');
+      }
       return this.notifyPublication(updated);
     }
 
@@ -210,6 +238,9 @@ export class AdminStatementsService implements IAdminStatementsService {
       secondVerifiedAt: null,
       notes: dto.notes ?? statement.notes ?? undefined,
     });
+    if (this.approvalsService?.resolvePendingByTarget) {
+      await this.approvalsService.resolvePendingByTarget('STATEMENT', id, verifierAdminId, 'REJECT', dto.notes);
+    }
     return this.mapToDetailDto(updated);
   }
 

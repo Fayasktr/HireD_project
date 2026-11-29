@@ -355,7 +355,11 @@ export interface IAdminStatementsRepository {
 }
 
 export interface IAdminStatementsService {
-  generateStatementDraft(creatorAdminId: string | null, dto: GenerateStatementDraftDto): Promise<StatementDetailDto>;
+  generateStatementDraft(
+    creatorAdminId: string | null,
+    dto: GenerateStatementDraftDto,
+    creatorRole?: string
+  ): Promise<StatementDetailDto>;
   listStatements(query: ListStatementsQueryDto): Promise<PaginatedStatementsDto>;
   getStatementById(id: string, regionIds?: string[]): Promise<StatementDetailDto>;
   getStatementLineItems(id: string, query?: ListLineItemsQueryDto): Promise<PaginatedLineItemsDto>;

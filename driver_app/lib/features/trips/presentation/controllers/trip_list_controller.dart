@@ -1,4 +1,5 @@
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/trips/data/cache/trips_list_cache.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/usecases/get_driver_trips_usecase.dart';
@@ -26,6 +27,15 @@ class TripListController extends ChangeNotifier {
   bool get isNoInternet => lastFailure is NetworkFailure;
 
   Future<void> load() async {
+    // Stale-while-revalidate: show Hive cache immediately when empty.
+    if (trips.isEmpty) {
+      final cached = _readCacheQuietly();
+      if (cached.isNotEmpty) {
+        trips = cached;
+        notifyListeners();
+      }
+    }
+
     isLoading = true;
     errorMessage = null;
     lastFailure = null;
@@ -36,8 +46,14 @@ class TripListController extends ChangeNotifier {
 
     result.fold(
       (failure) {
-        errorMessage = failure.message;
-        lastFailure = failure;
+        if (trips.isNotEmpty && failure is NetworkFailure) {
+          // Keep cached trips; surface soft error.
+          errorMessage = failure.message;
+          lastFailure = failure;
+        } else {
+          errorMessage = failure.message;
+          lastFailure = failure;
+        }
       },
       (loaded) {
         trips = loaded;
@@ -47,6 +63,8 @@ class TripListController extends ChangeNotifier {
     );
     notifyListeners();
   }
+
+  List<Trip> _readCacheQuietly() => TripsListCache.readTrips();
 
   /// Applies a realtime trip update (new assignment, status change, reassign).
   void applyRealtimeTripUpdate(Trip updated) {

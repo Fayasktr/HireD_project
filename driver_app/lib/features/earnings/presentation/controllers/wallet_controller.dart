@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/earnings/data/cache/wallet_duty_cache.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_snapshot.dart';
 import 'package:driver_app/features/earnings/domain/usecases/load_driver_wallet_usecase.dart';
@@ -114,8 +118,22 @@ class WalletController extends ChangeNotifier {
     }
     _lastNowUtc = nowUtc;
     _lastUtcOffset = utcOffset;
+
+    if (_snapshot == null) {
+      final cached = WalletDutyCache.read();
+      if (cached != null) {
+        _snapshot = cached;
+        _status = cached.transactions.isEmpty
+            ? WalletStatus.empty
+            : WalletStatus.loaded;
+        notifyListeners();
+      }
+    }
+
     _loadInFlight = true;
-    _status = WalletStatus.loading;
+    if (_snapshot == null) {
+      _status = WalletStatus.loading;
+    }
     _errorMessage = null;
     _transactionsErrorMessage = null;
     notifyListeners();
@@ -131,10 +149,15 @@ class WalletController extends ChangeNotifier {
 
       result.fold(
         (failure) {
-          _status = WalletStatus.error;
-          _errorMessage = failure.message;
-          _snapshot = null;
-          _transactionsErrorMessage = null;
+          if (_snapshot != null && failure is NetworkFailure) {
+            _errorMessage = failure.message;
+            _transactionsErrorMessage = failure.message;
+          } else {
+            _status = WalletStatus.error;
+            _errorMessage = failure.message;
+            _snapshot = null;
+            _transactionsErrorMessage = null;
+          }
         },
         (snapshot) {
           _snapshot = snapshot;
@@ -143,6 +166,9 @@ class WalletController extends ChangeNotifier {
           _status = snapshot.transactions.isEmpty
               ? WalletStatus.empty
               : WalletStatus.loaded;
+          if (_period == WalletPeriod.thisMonth) {
+            unawaited(WalletDutyCache.save(snapshot));
+          }
         },
       );
     } finally {

@@ -4,7 +4,6 @@ import {
   type SerializedChecklistItem,
   createDefaultTripCategoryConfig,
   normalizeInternationalPhone,
-  serializeTripCategoryNote,
 } from '@/constants/tripCategories';
 import { tokenStorage } from './tokenStorage';
 import { notifySessionExpired } from './authService';
@@ -408,22 +407,15 @@ function resolveCategoryAndContactFields(
       })),
     };
 
-    if (USE_NATIVE_CATEGORY_FIELDS) {
-      result.category = config.category;
-      if (config.secondaryVehicleId) result.secondaryVehicleId = config.secondaryVehicleId;
-      if (config.workType.trim()) result.workType = config.workType.trim();
-      result.otpRequired = config.otpRequired;
-      result.yardRuleRequired = config.yardRuleRequired;
-      if (input.customChecklistConfig && input.customChecklistConfig.length > 0) {
-        result.customChecklistConfig = input.customChecklistConfig;
-      }
-      if (rawUserNote) result[noteKey] = rawUserNote;
-    } else {
-      const encodedNote = serializeTripCategoryNote(config, rawUserNote);
-      if (encodedNote) {
-        result[noteKey] = encodedNote;
-      }
+    result.category = config.category;
+    if (config.secondaryVehicleId) result.secondaryVehicleId = config.secondaryVehicleId;
+    if (config.workType.trim()) result.workType = config.workType.trim();
+    result.otpRequired = config.otpRequired;
+    result.yardRuleRequired = config.yardRuleRequired;
+    if (input.customChecklistConfig && input.customChecklistConfig.length > 0) {
+      result.customChecklistConfig = input.customChecklistConfig;
     }
+    if (rawUserNote) result[noteKey] = rawUserNote;
   } else if (rawUserNote) {
     result[noteKey] = rawUserNote;
   }

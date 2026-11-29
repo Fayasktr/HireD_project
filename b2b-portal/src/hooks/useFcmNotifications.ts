@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { create } from 'zustand';
 import { useQueryClient } from '@tanstack/react-query';
 import { getToken, onMessage, type Unsubscribe } from 'firebase/messaging';
 import {
@@ -18,15 +19,105 @@ import {
 
 export const FCM_TOKEN_STORAGE_KEY = 'b2b_fcm_token';
 
+export type BrowserNotificationPermission = NotificationPermission | 'unsupported';
+
+function getBrowserPermission(): BrowserNotificationPermission {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return 'unsupported';
+  }
+  return Notification.permission;
+}
+
+interface NotificationPermissionState {
+  permission: BrowserNotificationPermission;
+  isRequesting: boolean;
+  isDismissed: boolean;
+  syncPermission: () => void;
+  requestPermission: () => Promise<BrowserNotificationPermission>;
+  dismissBanner: () => void;
+}
+
+export const useNotificationPermissionStore = create<NotificationPermissionState>((set) => ({
+  permission: getBrowserPermission(),
+  isRequesting: false,
+  isDismissed: false,
+  syncPermission: () => {
+    set({ permission: getBrowserPermission() });
+  },
+  requestPermission: async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      set({ permission: 'unsupported' });
+      return 'unsupported';
+    }
+    if (Notification.permission === 'granted') {
+      set({ permission: 'granted' });
+      return 'granted';
+    }
+    set({ isRequesting: true });
+    try {
+      const result = await Notification.requestPermission();
+      set({ permission: result, isRequesting: false });
+      return result;
+    } catch {
+      const fallback = getBrowserPermission();
+      set({ permission: fallback, isRequesting: false });
+      return fallback;
+    }
+  },
+  dismissBanner: () => set({ isDismissed: true }),
+}));
+
+async function showBrowserNotificationPopup(
+  title: string,
+  body: string,
+  data: Record<string, string> | undefined,
+  swRegistration: ServiceWorkerRegistration | undefined
+): Promise<void> {
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission !== 'granted') return;
+
+  const tag = data?.notificationId || undefined;
+  const options: NotificationOptions = {
+    body,
+    icon: '/favicon.svg',
+    badge: '/favicon.svg',
+    tag,
+    data: data ?? {},
+  };
+
+  if (swRegistration?.showNotification) {
+    await swRegistration.showNotification(title, options);
+    return;
+  }
+
+  try {
+    const notification = new Notification(title, options);
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+    };
+  } catch {
+    // Ignore on platforms where window.Notification constructor is disallowed
+  }
+}
+
 /**
- * Registers the B2B portal Web Push FCM token when authenticated and listens
- * for foreground FCM messages + silent read-sync events in real time.
+ * Registers the B2B portal Web Push FCM token when permission is granted and
+ * listens for foreground FCM messages (showing both toast and native browser
+ * notification popups) plus silent read-sync events in real time.
  */
 export function useFcmNotifications(): void {
   const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const accessToken = useAuthStore((state) => state.accessToken);
+  const permission = useNotificationPermissionStore((state) => state.permission);
+  const syncPermission = useNotificationPermissionStore((state) => state.syncPermission);
   const registeredTokenRef = useRef<string | null>(null);
+  const swRegistrationRef = useRef<ServiceWorkerRegistration | undefined>(undefined);
+
+  useEffect(() => {
+    syncPermission();
+  }, [syncPermission]);
 
   useEffect(() => {
     if (!isAuthenticated || !accessToken || !isFirebaseConfigured()) {
@@ -44,7 +135,6 @@ export function useFcmNotifications(): void {
         const messaging = await getFirebaseMessaging();
         if (!messaging || cancelled) return;
 
-        // Subscribe to foreground messages regardless of whether token registration succeeds
         unsubscribeOnMessage = onMessage(messaging, (payload) => {
           const action = payload.data?.action;
 
@@ -68,19 +158,24 @@ export function useFcmNotifications(): void {
             toast.info(title);
           }
 
+          void showBrowserNotificationPopup(
+            title,
+            body,
+            payload.data,
+            swRegistrationRef.current
+          );
+
           void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.notifications.root });
         });
 
-        let permission = Notification.permission;
-        if (permission === 'default') {
-          permission = await Notification.requestPermission();
-        }
-        if (permission !== 'granted' || cancelled) {
+        // Only register token if notification permission has been granted
+        if (Notification.permission !== 'granted' || cancelled) {
           return;
         }
 
         const swRegistration = await registerFirebaseServiceWorker();
         if (cancelled) return;
+        swRegistrationRef.current = swRegistration;
 
         const token = await getToken(messaging, {
           vapidKey: FIREBASE_VAPID_KEY,
@@ -111,5 +206,5 @@ export function useFcmNotifications(): void {
       cancelled = true;
       unsubscribeOnMessage?.();
     };
-  }, [isAuthenticated, accessToken, queryClient]);
+  }, [isAuthenticated, accessToken, permission, queryClient]);
 }

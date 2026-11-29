@@ -11,6 +11,7 @@ import {
   setSessionExpirationNavigateHandler,
 } from './services/sessionExpirationManager';
 import { SessionExpirationBanner } from './components/SessionExpirationBanner';
+import { NotificationPermissionBanner } from './components/dashboard/NotificationPermissionBanner';
 import './App.css';
 
 const AppInitializer: React.FC<{ queryClient: QueryClient }> = ({ queryClient }) => {
@@ -34,6 +35,7 @@ const AppInitializer: React.FC<{ queryClient: QueryClient }> = ({ queryClient })
   return (
     <>
       <SessionExpirationBanner />
+      <NotificationPermissionBanner />
       <AppRoutes />
       <ToastContainer />
     </>

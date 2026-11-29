@@ -12,6 +12,22 @@ const firebaseConfig = {
   appId: params.get('appId') || '',
 };
 
+function resolveNotificationTargetUrl(data) {
+  const upperType = String(data?.type || '').toUpperCase();
+  const rawOrderId = typeof data?.orderId === 'string' ? data.orderId.trim() : '';
+  const orderQuery = rawOrderId ? `?orderId=${encodeURIComponent(rawOrderId)}` : '';
+
+  if (upperType.includes('CREDIT')) return '/dashboard';
+  if (upperType.includes('STATEMENT') || upperType.includes('INVOICE')) return '/invoices';
+  if (upperType.includes('ACTIVE') || upperType.includes('ONGOING')) {
+    return `/active-trips${orderQuery}`;
+  }
+  if (upperType.includes('TRIP') || upperType.includes('ORDER') || upperType.includes('DRIVER')) {
+    return `/requests${orderQuery}`;
+  }
+  return '/dashboard';
+}
+
 if (firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.messagingSenderId && firebaseConfig.appId) {
   firebase.initializeApp(firebaseConfig);
   const messaging = firebase.messaging();
@@ -25,25 +41,33 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.messagin
 
     const title = payload?.notification?.title || payload?.data?.title || 'HireD B2B Notification';
     const body = payload?.notification?.body || payload?.data?.body || '';
+    const tag = payload?.data?.notificationId || undefined;
 
     self.registration.showNotification(title, {
       body,
       icon: '/favicon.svg',
+      badge: '/favicon.svg',
+      tag,
       data: payload?.data || {},
     });
   });
 
   self.addEventListener('notificationclick', (event) => {
     event.notification.close();
+    const targetPath = resolveNotificationTargetUrl(event.notification?.data);
+
     event.waitUntil(
       clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
         for (const client of clientList) {
           if ('focus' in client) {
+            if ('navigate' in client && targetPath) {
+              void client.navigate(targetPath);
+            }
             return client.focus();
           }
         }
         if (clients.openWindow) {
-          return clients.openWindow('/');
+          return clients.openWindow(targetPath || '/');
         }
         return undefined;
       })

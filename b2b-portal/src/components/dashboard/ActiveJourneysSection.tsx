@@ -7,8 +7,12 @@ import {
   CheckCircle2,
   MapPin,
   AlertCircle,
+  KeyRound,
+  Loader2,
 } from 'lucide-react';
 import { ROUTES } from '../../routes/paths';
+import { useOrderDeliveryOtp } from '../../hooks/useTripRequests';
+import { getClosureOtpLabel } from '../../services/tripRequestService';
 import { SectionHeader } from './SectionHeader';
 import { DriverProfileSummary, type DriverProfileData } from './shared/DriverProfileSummary';
 import { MOCK_ACTIVE_JOURNEYS } from './__fixtures__/dashboardTestData';
@@ -132,52 +136,112 @@ const JourneyStepper: React.FC<JourneyStepperProps> = ({ timeline }) => (
 
 /* ─── OTP Verification Box (extracted for SRP) ─── */
 interface OtpVerificationProps {
-  otpCode: string;
+  orderId: string;
+  otpRequired?: boolean;
   copiedOtp: string | null;
   onCopy: (code: string) => void;
 }
 
-const OtpVerification: React.FC<OtpVerificationProps> = ({ otpCode, copiedOtp, onCopy }) => (
-  <div className="otp-box">
-    <div className="otp-box__header">
-      <span className="otp-box__title">Destination Verification</span>
-      <p className="otp-box__subtitle">Share this code with the driver at drop-off.</p>
-    </div>
+const OtpVerification: React.FC<OtpVerificationProps> = ({
+  orderId,
+  otpRequired,
+  copiedOtp,
+  onCopy,
+}) => {
+  const [otpRequested, setOtpRequested] = useState(false);
+  const otpDisabled = otpRequired === false;
+  const {
+    data: otpData,
+    isFetching: isOtpLoading,
+    isError: isOtpError,
+    refetch: refetchOtp,
+  } = useOrderDeliveryOtp(orderId, otpRequested && !otpDisabled);
 
-    <div className="otp-box__content">
-      <div className="otp-box__digits">
-        {otpCode.split('').map((digit, idx) => (
-          <span key={idx} className="otp-box__digit">
-            {digit}
-          </span>
-        ))}
+  if (otpDisabled || otpData?.otpRequired === false) {
+    return null;
+  }
+
+  const handleViewOtpClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!otpRequested) {
+      setOtpRequested(true);
+    } else {
+      void refetchOtp();
+    }
+  };
+
+  const otpCode = otpData?.deliveryOtp ?? null;
+
+  return (
+    <div className="otp-box">
+      <div className="otp-box__header">
+        <span className="otp-box__title">
+          {otpData ? getClosureOtpLabel(otpData.category, otpData.otpChannel) : 'Destination Verification'}
+        </span>
+        <p className="otp-box__subtitle">
+          {otpCode
+            ? otpData?.expiresAt
+              ? `Share at drop-off · Valid until ${new Date(otpData.expiresAt).toLocaleString()}`
+              : 'Share this code with the driver at drop-off.'
+            : otpData
+              ? otpData.reason || otpData.instructions || 'OTP will be available after arrival confirmation.'
+              : 'Fetch closure OTP once driver arrives.'}
+        </p>
       </div>
 
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onCopy(otpCode);
-        }}
-        className="btn-copy-otp"
-        title="Copy OTP"
-        aria-label={`Copy OTP ${otpCode}`}
-      >
-        {copiedOtp === otpCode ? (
+      <div className="otp-box__content">
+        {otpCode ? (
           <>
-            <Check size={12} className="text-emerald-600" />
-            <span>Copied</span>
+            <div className="otp-box__digits">
+              {otpCode.split('').map((digit, idx) => (
+                <span key={idx} className="otp-box__digit">
+                  {digit}
+                </span>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCopy(otpCode);
+              }}
+              className="btn-copy-otp"
+              title="Copy OTP"
+              aria-label={`Copy OTP ${otpCode}`}
+            >
+              {copiedOtp === otpCode ? (
+                <>
+                  <Check size={12} className="text-emerald-600" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={12} />
+                  <span>Copy OTP</span>
+                </>
+              )}
+            </button>
           </>
         ) : (
-          <>
-            <Copy size={12} />
-            <span>Copy OTP</span>
-          </>
+          <button
+            type="button"
+            onClick={handleViewOtpClick}
+            disabled={isOtpLoading}
+            className="btn-copy-otp"
+          >
+            {isOtpLoading ? (
+              <Loader2 size={12} className="animate-spin" />
+            ) : (
+              <KeyRound size={12} />
+            )}
+            <span>{isOtpLoading ? 'Loading...' : isOtpError ? 'Retry OTP' : 'View Closure OTP'}</span>
+          </button>
         )}
-      </button>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 /* ─── Main Section ─── */
 export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
@@ -388,7 +452,8 @@ export const ActiveJourneysSection: React.FC<ActiveJourneysSectionProps> = ({
               {/* Region 4: OTP Verification & View Details Action */}
               <div className="journey-card__footer">
                 <OtpVerification
-                  otpCode={journey.otpCode}
+                  orderId={(journey as any).orderId || journey.id}
+                  otpRequired={(journey as any).otpRequired}
                   copiedOtp={copiedOtp}
                   onCopy={handleCopyOtp}
                 />

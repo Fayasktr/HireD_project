@@ -1610,6 +1610,9 @@ export interface OrderDeliveryOtpData {
   otpChannel: OtpChannel;
   deliveryOtp: string | null;
   instructions: string;
+  expiresAt?: string | null;
+  availableFrom?: string | null;
+  reason?: string | null;
 }
 
 export interface GetOrderDeliveryOtpResponse {

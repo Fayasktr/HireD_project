@@ -241,13 +241,21 @@ export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
                 type="button"
                 onClick={(e) => void handleCopyOtp(e, otpData.deliveryOtp!)}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F3E8FA] border border-[#D8B4FE] text-[#6F2794] hover:bg-[#EBD6F7] text-xs font-semibold transition-colors cursor-pointer"
-                title={`Copy ${getClosureOtpLabel(otpData.category, otpData.otpChannel)}`}
+                title={
+                  otpData.expiresAt
+                    ? `Copy ${getClosureOtpLabel(otpData.category, otpData.otpChannel)} (Valid until ${new Date(otpData.expiresAt).toLocaleString()})`
+                    : `Copy ${getClosureOtpLabel(otpData.category, otpData.otpChannel)}`
+                }
               >
                 <KeyRound size={12} />
                 <span>{getClosureOtpLabel(otpData.category, otpData.otpChannel)}:</span>
                 <span className="font-mono font-bold tracking-wider">{otpData.deliveryOtp}</span>
                 {copied ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
               </button>
+            ) : otpData ? (
+              <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg">
+                {otpData.reason || otpData.instructions || 'OTP is not available yet.'}
+              </span>
             ) : (
               <button
                 type="button"

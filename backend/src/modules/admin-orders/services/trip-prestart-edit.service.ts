@@ -298,7 +298,7 @@ export class TripPreStartEditService {
           data: {
             tripId: after.id,
             tripCode: after.code,
-            orderId: after.orderId ?? null,
+            ...(after.orderId ? { orderId: after.orderId } : {}),
             changedFields: summary,
           },
         }),

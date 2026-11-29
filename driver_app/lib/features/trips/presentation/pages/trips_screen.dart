@@ -12,6 +12,7 @@ import 'package:driver_app/features/trips/presentation/content/trips_strings.dar
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_list_controller.dart';
 import 'package:driver_app/features/trips/presentation/flows/trip_card_flows.dart';
+import 'package:driver_app/features/trips/presentation/notifications/trip_push_event_store.dart';
 import 'package:driver_app/features/trips/presentation/view_models/trip_list_sections.dart';
 import 'package:driver_app/features/trips/presentation/view_models/trips_body_state.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_filter_chips.dart';
@@ -55,10 +56,12 @@ class _TripsScreenState extends State<TripsScreen> {
   late final TripListController _list;
   late final TripActionsController _actions;
   late final OnlineStatusController _onlineStatus;
+  late final TripPushEventStore _pushEvents;
   late final TripCardFlows _flows;
   bool _bootstrapped = false;
   bool _ownsList = false;
   bool _ownsOnlineStatus = false;
+  int _lastPushRefreshRevision = 0;
 
   @override
   void initState() {
@@ -70,6 +73,8 @@ class _TripsScreenState extends State<TripsScreen> {
         widget.actionsController ?? TripsInjector.tripActionsController();
     _onlineStatus =
         widget.onlineStatusController ?? OnlineStatusInjector.controller();
+    _pushEvents = TripsInjector.tripPushEventStore();
+    _lastPushRefreshRevision = _pushEvents.listRefreshRevision;
     _flows = TripCardFlows(
       actions: _actions,
       onTripChanged: _upsertTrip,
@@ -78,6 +83,7 @@ class _TripsScreenState extends State<TripsScreen> {
     );
     _list.addListener(_onListChanged);
     _onlineStatus.addListener(_onOnlineStatusChanged);
+    _pushEvents.addListener(_onPushEventsChanged);
     _loadTrips();
     _onlineStatus.load();
   }
@@ -86,6 +92,7 @@ class _TripsScreenState extends State<TripsScreen> {
   void dispose() {
     _list.removeListener(_onListChanged);
     _onlineStatus.removeListener(_onOnlineStatusChanged);
+    _pushEvents.removeListener(_onPushEventsChanged);
     if (_ownsList) {
       _list.dispose();
     }
@@ -93,6 +100,24 @@ class _TripsScreenState extends State<TripsScreen> {
       _onlineStatus.dispose();
     }
     super.dispose();
+  }
+
+  void _onPushEventsChanged() {
+    if (!mounted) return;
+    final revision = _pushEvents.listRefreshRevision;
+    if (revision == _lastPushRefreshRevision) {
+      setState(() {});
+      return;
+    }
+    _lastPushRefreshRevision = revision;
+    final notice = _pushEvents.notice;
+    if (notice != null && notice.reassigned) {
+      _list.applyTripRemoved(
+        tripId: notice.tripId,
+        currentlyViewingTripId: null,
+      );
+    }
+    _loadTrips();
   }
 
   void _rebuild() {
@@ -259,6 +284,23 @@ class _TripsScreenState extends State<TripsScreen> {
           message: TripsStrings.staleBannerMessage,
           actionLabel: TripsStrings.staleBannerRetry,
           onAction: _loadTrips,
+        ),
+        ListenableBuilder(
+          listenable: _pushEvents,
+          builder: (context, _) {
+            final notice = _pushEvents.notice;
+            final showEdit = notice != null && !notice.reassigned;
+            return AppInlineBanner(
+              visible: showEdit,
+              message: notice?.message ?? '',
+              icon: Icons.edit_notifications_outlined,
+              actionLabel: TripsStrings.staleBannerRetry,
+              onAction: () {
+                _pushEvents.clearNotice();
+                _loadTrips();
+              },
+            );
+          },
         ),
         Expanded(
           child: AppStateSwitcher(

@@ -9,8 +9,10 @@ import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/services/close_trip_payout_display.dart';
 import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
+import 'package:driver_app/core/widgets/app_inline_banner.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
+import 'package:driver_app/features/trips/presentation/notifications/trip_push_event_store.dart';
 import 'package:driver_app/features/trips/presentation/pages/evidence/trip_start_evidence_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_completed_screen.dart';
 import 'package:driver_app/features/trips/presentation/trip_close_flow.dart';
@@ -49,6 +51,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   late Trip _trip;
   late final TripActionsController _actions;
+  late final TripPushEventStore _pushEvents;
   static const _timeFormatter = TripTimeFormatter();
 
   Timer? _startUnlockTimer;
@@ -59,13 +62,28 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     _trip = widget.trip;
     _actions =
         widget.actionsController ?? TripsInjector.tripActionsController();
+    _pushEvents = TripsInjector.tripPushEventStore();
+    _pushEvents.addListener(_onPushEventsChanged);
     _scheduleStartUnlockRefresh();
   }
 
   @override
   void dispose() {
     _startUnlockTimer?.cancel();
+    _pushEvents.removeListener(_onPushEventsChanged);
     super.dispose();
+  }
+
+  void _onPushEventsChanged() {
+    if (!mounted) return;
+    final notice = _pushEvents.notice;
+    if (notice == null || notice.tripId != _trip.id) return;
+    if (notice.reassigned) {
+      AppSnackBar.info(context, notice.message);
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {});
   }
 
   /// Rebuild when the 1-hour start buffer opens so Start becomes enabled.
@@ -289,6 +307,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   Widget build(BuildContext context) {
     final draft = _draft;
     final sections = _buildContentSections(draft: draft);
+    final notice = _pushEvents.notice;
+    final showEditBanner =
+        notice != null && notice.tripId == _trip.id && !notice.reassigned;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -309,6 +330,15 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                     );
                   },
                   onOpenInMaps: _openMaps,
+                ),
+                SliverToBoxAdapter(
+                  child: AppInlineBanner(
+                    visible: showEditBanner,
+                    message: notice?.message ?? '',
+                    icon: Icons.edit_notifications_outlined,
+                    actionLabel: 'Dismiss',
+                    onAction: _pushEvents.clearNotice,
+                  ),
                 ),
                 SliverLayoutBuilder(
                   builder: (context, constraints) {

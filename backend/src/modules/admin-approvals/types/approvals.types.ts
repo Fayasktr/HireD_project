@@ -35,6 +35,8 @@ export interface ListApprovalsQuery {
   status?: ApprovalStatus;
   requestType?: ApprovalRequestType;
   targetType?: string;
+  statementRegionIds?: string[];
+  companyFinanceScope?: { regionIds?: string[]; credit: boolean; charts: boolean };
 }
 
 export interface ApprovalResponse {
@@ -87,6 +89,7 @@ export interface ApprovalListResponse {
 }
 
 export interface IApprovalsRepository {
+  statementHasRegionAccess?(statementId: string, regionIds: string[]): Promise<boolean>;
   findById(id: string): Promise<ApprovalRequestRecord | null>;
   findAndCount(query: ListApprovalsQuery): Promise<{ items: ApprovalRequestRecord[]; total: number }>;
   create(input: {
@@ -102,13 +105,6 @@ export interface IApprovalsRepository {
     status: ApprovalStatus,
     rejectionReason?: string
   ): Promise<ApprovalRequestRecord>;
-  resolvePendingByTarget?(
-    targetType: string,
-    targetId: string,
-    reviewedById: string,
-    status: ApprovalStatus,
-    rejectionReason?: string
-  ): Promise<void>;
   findPendingUnescalated?(): Promise<ApprovalRequestRecord[]>;
   markEscalatedAtomic?(id: string, escalatedAt: Date): Promise<boolean>;
   findEscalationRecipients?(regionId: string | null, excludeAdminId?: string): Promise<string[]>;
@@ -117,19 +113,13 @@ export interface IApprovalsRepository {
 export interface IApprovalsService {
   createApprovalRequest(requestedById: string, dto: CreateApprovalRequestDto): Promise<ApprovalResponse>;
   listApprovals(query: ListApprovalsQuery): Promise<ApprovalListResponse>;
-  getApprovalById(id: string): Promise<ApprovalResponse>;
+  getApprovalById(id: string, statementRegionIds?: string[]): Promise<ApprovalResponse>;
   decideApproval(
     id: string,
     reviewerAdminId: string,
     dto: DecideApprovalRequestDto,
-    reviewerRole?: string
+    reviewerRole?: string,
+    statementRegionIds?: string[]
   ): Promise<ApprovalResponse>;
-  resolvePendingByTarget?(
-    targetType: string,
-    targetId: string,
-    reviewedById: string,
-    decision: 'APPROVE' | 'REJECT',
-    rejectionReason?: string
-  ): Promise<void>;
   runEscalationSweep?(now?: Date): Promise<ApprovalEscalationSweepResult>;
 }

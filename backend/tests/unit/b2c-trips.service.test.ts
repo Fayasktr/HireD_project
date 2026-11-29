@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BadRequestError, NotFoundError } from '../../src/shared/errors/app.error.js';
-import { IB2CTripsRepository } from '../../src/modules/b2c-trips/repositories/b2c-trips.repository.js';
-import { B2CTripsService } from '../../src/modules/b2c-trips/services/b2c-trips.service.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
+import { IB2CTripsRepository } from '@modules/b2c-trips/repositories/b2c-trips.repository.js';
+import { B2CTripsService } from '@modules/b2c-trips/services/b2c-trips.service.js';
 
 describe('B2CTripsService Unit Tests', () => {
   let repository: IB2CTripsRepository;
@@ -17,7 +17,7 @@ describe('B2CTripsService Unit Tests', () => {
       findTripById: vi.fn(),
       findTripByTrackingToken: vi.fn(),
       updateCustomerFeedback: vi.fn(),
-      markTripInvoiced: vi.fn(),
+      markTripInvoiced: vi.fn(async (_id, date) => date),
       listB2CTrips: vi.fn(),
     };
     service = new B2CTripsService(repository);
@@ -174,6 +174,7 @@ describe('B2CTripsService Unit Tests', () => {
       (repository.findTripById as any).mockResolvedValue({
         id: 'trip-1',
         code: 'B2C-1001',
+        status: 'CLOSED',
         b2cDetail: {
           customerName: 'Aarav Patel',
           customerPhone: '+919876543210',
@@ -199,7 +200,39 @@ describe('B2CTripsService Unit Tests', () => {
       expect(invoice.totalAmount).toBe(400.0); // 300 + 100
       expect(invoice.taxAmount).toBe(72.0); // 400 * 0.18
       expect(invoice.netPayable).toBe(472.0); // 400 + 72
-      expect(repository.markTripInvoiced).toHaveBeenCalled();
+      expect(repository.markTripInvoiced).toHaveBeenCalledWith('trip-1', invoice);
+      vi.mocked(repository.findTripById).mockResolvedValue({
+        status: 'CLOSED',
+        b2cDetail: { invoicedAt: invoice.invoicedAt, invoiceSnapshot: invoice, package: { fixedPrice: 500 } },
+      });
+      await expect(service.generateB2CInvoice('trip-1')).resolves.toEqual(invoice);
+      expect(repository.markTripInvoiced).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      { status: 'ONGOING' },
+      { status: 'CLOSED', isBackdated: true, backdatedApprovedById: null },
+    ])('rejects ineligible trips (%j) before writing an invoice', async (trip) => {
+      vi.mocked(repository.findTripById).mockResolvedValue({ ...trip, b2cDetail: {} });
+      await expect(service.generateB2CInvoice('trip-1')).rejects.toThrow(BadRequestError);
+      expect(repository.markTripInvoiced).not.toHaveBeenCalled();
+    });
+
+    it('rejects invoicing outside the assigned pickup region', async () => {
+      vi.mocked(repository.findTripById).mockResolvedValue({
+        status: 'CLOSED', pickupRegionId: 'another-region', b2cDetail: {},
+      });
+      await expect(service.generateB2CInvoice('trip-1', ['my-region'])).rejects.toThrow(ForbiddenError);
+      expect(repository.markTripInvoiced).not.toHaveBeenCalled();
+    });
+
+    it('keeps the original issue timestamp when opening an existing invoice', async () => {
+      const invoicedAt = new Date('2026-11-01T08:00:00Z');
+      vi.mocked(repository.findTripById).mockResolvedValue({
+        status: 'CLOSED', b2cDetail: { invoicedAt },
+      });
+      await expect(service.generateB2CInvoice('trip-1')).resolves.toMatchObject({ invoicedAt });
+      expect(repository.markTripInvoiced).not.toHaveBeenCalled();
     });
 
     it('throws BadRequestError if trip is not a B2C trip', async () => {

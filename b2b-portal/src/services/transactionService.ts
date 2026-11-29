@@ -6,6 +6,8 @@ export type CompanyTransactionType = 'CREDIT' | 'DEBIT';
 export type CompanyTransactionCategory =
   | 'COMPANY_INVOICE_CHARGE'
   | 'COMPANY_SETTLEMENT'
+  | 'COMPANY_CREDIT_NOTE'
+  | 'COMPANY_REFUND'
   | string;
 
 export interface CompanyTransactionItem {

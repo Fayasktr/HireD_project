@@ -51,7 +51,7 @@ export function exportInvoicesToCsv(statements: Statement[], filenamePrefix = 'i
     s.tripsCount || 0,
     Number(s.totalTripAmount || 0).toFixed(2),
     Number(s.totalDriverShare || 0).toFixed(2),
-    Number(s.submittedExpenses ?? s.totalExpenses ?? 0).toFixed(2),
+    Number(s.invoiceTotal != null ? s.invoiceTotal - s.totalTripAmount : s.totalExpenses ?? 0).toFixed(2),
     `"${s.utrNumber || ''}"`,
     `"${s.createdAt ? new Date(s.createdAt).toISOString().slice(0, 10) : ''}"`,
   ])
@@ -327,7 +327,7 @@ export function exportSingleStatementExcel(statement: Statement, lineItems: Stat
 export function printOrDownloadInvoicePdf(statement: Statement, lineItems: StatementLineItem[] = []): void {
   const company = statement.companyName || 'Corporate Partner'
   const contact = statement.companyContactPerson || 'Fleet Manager'
-  const expensesAmount = Number(statement.submittedExpenses ?? statement.totalExpenses ?? 0)
+  const expensesAmount = Number(statement.invoiceTotal != null ? statement.invoiceTotal - statement.totalTripAmount : statement.totalExpenses ?? 0)
   const totalBillAmount = Number(statement.totalTripAmount || 0) + expensesAmount
   const total = totalBillAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })
   const driverShare = Number(statement.totalDriverShare || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })

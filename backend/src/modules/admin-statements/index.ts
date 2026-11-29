@@ -27,7 +27,6 @@ import {
   notificationService as defaultNotificationService,
   noopNotificationService,
 } from '../notifications/index.js';
-import type { IApprovalsService } from '../admin-approvals/index.js';
 
 export * from './types/admin-statements.types.js';
 export * from './validations/admin-statements.validation.js';
@@ -54,8 +53,7 @@ export function createAdminStatementsModule(
   dbClientOrRepository: PrismaClient | IAdminStatementsRepository = defaultPrisma,
   emailService: IEmailService = emailUtil,
   authMiddleware?: RequestHandler,
-  notificationService?: INotificationService,
-  approvalsService?: IApprovalsService
+  notificationService?: INotificationService
 ): AdminStatementsModule {
   const repository =
     typeof (dbClientOrRepository as IAdminStatementsRepository).findByCompanyAndMonth === 'function'
@@ -76,8 +74,7 @@ export function createAdminStatementsModule(
     billingCalculator,
     invoicePresenter,
     new StatementExportPresenter(),
-    resolvedNotifier,
-    approvalsService
+    resolvedNotifier
   );
   const controller = new AdminStatementsController(service);
   const router = createAdminStatementsRouter(controller, authMiddleware);

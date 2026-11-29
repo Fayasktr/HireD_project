@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { StatementAdjustmentModal } from './StatementAdjustmentModal'
 import { Link } from 'react-router-dom'
 import { X, Building2, ShieldCheck, ShieldAlert, Send, FileEdit, Truck, Mail, Phone, CreditCard, CheckCircle2, XCircle, Landmark, FileDown, FileText, FileSpreadsheet, Download, ExternalLink } from 'lucide-react'
 import { Button } from '@/Components/Ui'
@@ -33,6 +35,7 @@ export function StatementDetailDrawer({
   onPublish,
   onSettle,
 }: StatementDetailDrawerProps) {
+  const [adjusting, setAdjusting] = useState(false)
   const currentAdmin = useAuthStore((state) => state.admin)
   if (!isOpen || !statement) return null
 
@@ -192,7 +195,7 @@ export function StatementDetailDrawer({
 
             {/* Financial Overview Cards */}
             {(() => {
-              const expensesAmount = Number(statement.submittedExpenses ?? statement.totalExpenses ?? 0)
+              const expensesAmount = Number(statement.invoiceTotal != null ? statement.invoiceTotal - statement.totalTripAmount : statement.totalExpenses ?? 0)
               const totalBillAmount = Number(statement.totalTripAmount || 0) + expensesAmount
               return (
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
@@ -220,6 +223,16 @@ export function StatementDetailDrawer({
                       ₹{expensesAmount.toLocaleString('en-IN')}
                     </span>
                   </div>
+                  {(statement.status === 'PUBLISHED' || statement.status === 'PAID') && (
+                    <div className="p-3 bg-page/70 border border-border rounded-xl">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
+                        Outstanding Balance
+                      </span>
+                      <span className="text-sm sm:text-base font-bold text-text mt-0.5 block">
+                        ₹{(statement.outstandingBalance ?? Math.max(0, totalBillAmount - Number(statement.amountPaid ?? 0))).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  )}
                   <div className="p-3 bg-page/70 border border-border rounded-xl col-span-2 sm:col-span-1">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
                       Closed Trips
@@ -231,6 +244,13 @@ export function StatementDetailDrawer({
                 </div>
               )
             })()}
+
+            {(Boolean(statement.creditNoteTotal) || Boolean(statement.refundTotal)) && (
+              <div className="flex gap-4 text-sm text-text-muted">
+                <span>Credit notes ₹{Number(statement.creditNoteTotal ?? 0).toLocaleString('en-IN')}</span>
+                <span>Bank refunds ₹{Number(statement.refundTotal ?? 0).toLocaleString('en-IN')}</span>
+              </div>
+            )}
 
             {/* Partner Details */}
             <div className="p-4 bg-page/50 border border-border rounded-xl">
@@ -517,7 +537,11 @@ export function StatementDetailDrawer({
               Close
             </Button>
             <div className="flex items-center gap-2">
-              {(statement.status === 'PUBLISHED' || statement.status === 'VERIFIED') && onSettle && (
+              {(statement.status === 'PUBLISHED' || statement.status === 'PAID') && (
+                <Button variant="outline" onClick={() => setAdjusting(true)}>Record adjustment</Button>
+              )}
+              {adjusting && <StatementAdjustmentModal statement={statement} onClose={() => setAdjusting(false)} />}
+              {statement.status === 'PUBLISHED' && onSettle && (
                 <Button
                   onClick={() => onSettle(statement)}
                   className="bg-[#059669] hover:bg-[#047857] text-white cursor-pointer flex items-center gap-1.5"

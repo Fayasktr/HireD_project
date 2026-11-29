@@ -85,6 +85,8 @@ export const InvoiceStatementCard: React.FC<Props> = ({
           </div>
 
           <div className="inv-net-amount">{statement.netTotalFormatted}</div>
+          {Boolean(statement.creditNoteTotal) && <div>Credit notes ₹{statement.creditNoteTotal?.toLocaleString('en-IN')}</div>}
+          {Boolean(statement.refundTotal) && <div>Bank refunds ₹{statement.refundTotal?.toLocaleString('en-IN')}</div>}
 
           {/* Itemized 3-Column Breakdown */}
           <div className="inv-breakdown-box">

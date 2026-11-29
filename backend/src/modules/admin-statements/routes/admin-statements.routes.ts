@@ -16,6 +16,7 @@ import {
   listStatementsQuerySchema,
   publishStatementSchema,
   settleBankPaymentSchema,
+  adjustStatementSchema,
   signOffStatementSchema,
   statementIdParamSchema,
   verifyStatementSchema,
@@ -115,6 +116,15 @@ export function createAdminStatementsRouter(
     validateParams(statementIdParamSchema),
     validateBody(publishStatementSchema),
     (req, res, next) => controller.publishStatement(req, res, next)
+  );
+
+  router.post(
+    '/:id/adjustments',
+    authMiddleware,
+    honeypotTrap,
+    validateParams(statementIdParamSchema),
+    validateBody(adjustStatementSchema),
+    (req, res, next) => controller.adjustStatement(req, res, next)
   );
 
   // settle bank payment

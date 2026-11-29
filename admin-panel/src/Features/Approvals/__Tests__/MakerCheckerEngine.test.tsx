@@ -11,6 +11,7 @@ import { ApprovalDetailModal } from '../Components/ApprovalDetailModal'
 import { CreateApprovalModal } from '../Components/CreateApprovalModal'
 import { ApprovalsPage } from '../Pages/ApprovalsPage'
 import { TopNavbar } from '@/Components/Layout/TopNavbar'
+import { statementKeys } from '@/Features/Invoices/Hooks/UseStatementQueries'
 import { APPROVALS_ENDPOINTS } from '../Api/ApprovalsEndpoints'
 import type { ApprovalItem, ApprovalRecord } from '../Types'
 
@@ -989,6 +990,9 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
       }
 
       server.use(
+        http.post(APPROVALS_ENDPOINTS.DECIDE(escalatedStatement.id), () =>
+          HttpResponse.json({ data: { ...escalatedStatement, status: 'APPROVED' } })
+        ),
         http.get(APPROVALS_ENDPOINTS.BASE, () =>
           HttpResponse.json({
             status: 'success',
@@ -1006,6 +1010,9 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
       )
 
       const queryClient = createTestQueryClient()
+      const statementList = statementKeys.list()
+      queryClient.setQueryDefaults(statementList, { gcTime: Infinity })
+      queryClient.setQueryData(statementList, [{ id: escalatedStatement.targetId, status: 'PENDING_VERIFICATION' }])
       render(
         <QueryClientProvider client={queryClient}>
           <ApprovalsPage />
@@ -1019,7 +1026,10 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
       fireEvent.click(screen.getByRole('button', { name: /Audit Info/i }))
 
       expect(await screen.findByText('Approval Request Audit Details')).toBeInTheDocument()
-      expect(await screen.findByRole('button', { name: /Review & Sign Off/i })).toBeInTheDocument()
+      fireEvent.click(await screen.findByRole('button', { name: /Review & Sign Off/i }))
+      fireEvent.click(await screen.findByRole('button', { name: /Confirm Verification/i }))
+
+      await waitFor(() => expect(queryClient.getQueryState(statementList)?.isInvalidated).toBe(true))
     })
   })
 })

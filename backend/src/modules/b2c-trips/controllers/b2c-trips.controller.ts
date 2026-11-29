@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { UnauthorizedError } from '@shared/errors/app.error.js';
 import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import { IB2CTripsService } from '../services/b2c-trips.service.js';
 import {
@@ -73,18 +74,8 @@ export class B2CTripsController {
     const page = Number(req.query.page ?? 1);
     const limit = Number(req.query.limit ?? 20);
     const user = (req as any).user as { role?: string; regionIds?: string[] } | undefined;
-    let regionIds: string[] | undefined;
-    if (user && Array.isArray(user.regionIds)) {
-      const scope = resolveRegionScope({ role: user.role, regionIds: user.regionIds });
-      if (scope.empty) {
-        return res.status(200).json({
-          success: true,
-          data: { items: [], total: 0, page, limit },
-        });
-      }
-      regionIds = scope.regionIds;
-    }
-    const result = await this.service.listB2CTrips(page, limit, regionIds);
+    if (!user) throw new UnauthorizedError('Please sign in to continue.');
+    const result = await this.service.listB2CTrips(page, limit, resolveRegionScope(user).regionIds);
     return res.status(200).json({
       success: true,
       data: result,
@@ -102,7 +93,9 @@ export class B2CTripsController {
 
   async generateInvoice(req: Request, res: Response): Promise<Response> {
     const { tripId } = req.params;
-    const result = await this.service.generateB2CInvoice(tripId);
+    const user = (req as any).user ?? res.locals.user;
+    if (!user) throw new UnauthorizedError('Please sign in to continue.');
+    const result = await this.service.generateB2CInvoice(tripId, resolveRegionScope(user).regionIds);
     return res.status(200).json({
       success: true,
       message: 'B2C invoice generated successfully',

@@ -83,7 +83,9 @@ export class StatementExportPresenter implements IStatementExportPresenter {
       `"Gross Freight (INR)","${Number(statement.totalTripAmount).toFixed(2)}"`,
       `"Driver Share (INR)","${Number(statement.totalDriverShare).toFixed(2)}"`,
       `"Fleet Share (INR)","${Number(statement.totalCompanyShare).toFixed(2)}"`,
-      `"Total Expenses (INR)","${Number(statement.totalExpenses || 0).toFixed(2)}"`,
+      `"Total Expenses (INR)","${(Number(statement.invoiceTotal ?? statement.totalTripAmount) - Number(statement.totalTripAmount)).toFixed(2)}"`,
+      `"Invoice Total (INR)","${Number(statement.invoiceTotal ?? statement.totalTripAmount).toFixed(2)}"`,
+      `"Payments Received (INR)","${Number(statement.amountPaid ?? 0).toFixed(2)}"`,
       `"Settlement UTR","${statement.utrNumber || 'PENDING'}"`,
       '',
       [
@@ -128,7 +130,7 @@ export class StatementExportPresenter implements IStatementExportPresenter {
     const totalAmount = Number(statement.totalTripAmount).toFixed(2);
     const driverShare = Number(statement.totalDriverShare).toFixed(2);
     const companyShare = Number(statement.totalCompanyShare).toFixed(2);
-    const expenses = Number(statement.totalExpenses || 0).toFixed(2);
+    const expenses = (Number(statement.invoiceTotal ?? statement.totalTripAmount) - Number(statement.totalTripAmount)).toFixed(2);
 
     let rowsXml = `
       <Row ss:Height="24">
@@ -157,6 +159,12 @@ export class StatementExportPresenter implements IStatementExportPresenter {
         <Cell ss:StyleID="Currency"><Data ss:Type="Number">${expenses}</Data></Cell>
         <Cell ss:StyleID="BoldLabel"><Data ss:Type="String">Bank UTR:</Data></Cell>
         <Cell ss:MergeAcross="2"><Data ss:Type="String">${escapeXml(statement.utrNumber || 'PENDING')}</Data></Cell>
+      </Row>
+      <Row>
+        <Cell ss:StyleID="BoldLabel"><Data ss:Type="String">Invoice Total:</Data></Cell>
+        <Cell ss:StyleID="Currency"><Data ss:Type="Number">${Number(statement.invoiceTotal ?? statement.totalTripAmount).toFixed(2)}</Data></Cell>
+        <Cell ss:StyleID="BoldLabel"><Data ss:Type="String">Payments Received:</Data></Cell>
+        <Cell ss:StyleID="Currency"><Data ss:Type="Number">${Number(statement.amountPaid ?? 0).toFixed(2)}</Data></Cell>
       </Row>
       <Row><Cell><Data ss:Type="String"></Data></Cell></Row>
       <Row ss:Height="20">

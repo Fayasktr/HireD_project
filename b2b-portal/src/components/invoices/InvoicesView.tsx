@@ -230,7 +230,7 @@ export const InvoicesView: React.FC = () => {
         isOpen={wireModalOpen}
         onClose={() => setWireModalOpen(false)}
         statementCode={selectedWireStatement?.statementCode}
-        amount={selectedWireStatement?.netTotalFormatted}
+        amount={selectedWireStatement?.outstandingFormatted ?? selectedWireStatement?.netTotalFormatted}
       />
 
       {/* 6. September Completed Trips & Driver Expenses Pop-Up Modal */}

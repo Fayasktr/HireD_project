@@ -12,9 +12,9 @@ import {
   IAdminStatementsService,
   ExportFormat,
 } from '../types/admin-statements.types.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { ForbiddenError, UnauthorizedError } from '../../../shared/errors/app.error.js';
-import { resolveRegionScope } from '../../../shared/utils/region-scope.util.js';
+import { sendSuccess } from '@shared/utils/response.util.js';
+import { ForbiddenError, UnauthorizedError } from '@shared/errors/app.error.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 
 export class AdminStatementsController implements IAdminStatementsController {
   constructor(private readonly service: IAdminStatementsService) {}
@@ -38,7 +38,7 @@ export class AdminStatementsController implements IAdminStatementsController {
     try {
       const adminId = this.extractAdminId(req, res);
       const user = (req as any).user || res.locals.user;
-      const result = await this.service.generateStatementDraft(adminId, req.body, user?.role);
+      const result = await this.service.generateStatementDraft(adminId, req.body, user?.role, this.extractRegionScope(req, res).regionIds);
       sendSuccess(res, result, 'Statement draft generated successfully', 201);
     } catch (error) {
       next(error);
@@ -47,10 +47,8 @@ export class AdminStatementsController implements IAdminStatementsController {
 
   private extractRegionScope(req: Request, res: Response): { regionIds?: string[]; empty: boolean } {
     const user = (req as any).user || res.locals.user;
-    if (!user || !Array.isArray(user.regionIds)) {
-      return { regionIds: undefined, empty: false };
-    }
-    return resolveRegionScope({ role: user.role, regionIds: user.regionIds });
+    if (!user) throw new UnauthorizedError('Please sign in to continue.');
+    return resolveRegionScope(user);
   }
 
   /**
@@ -94,7 +92,7 @@ export class AdminStatementsController implements IAdminStatementsController {
    */
   public async getStatementLineItems(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getStatementLineItems(req.params.id, req.query as any);
+      const result = await this.service.getStatementLineItems(req.params.id, req.query as any, this.extractRegionScope(req, res).regionIds);
       sendSuccess(res, result, 'Statement line items fetched successfully', 200);
     } catch (error) {
       next(error);
@@ -107,7 +105,7 @@ export class AdminStatementsController implements IAdminStatementsController {
   public async signOffStatement(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const adminId = this.extractAdminId(req, res);
-      const result = await this.service.signOffStatement(req.params.id, adminId, req.body);
+      const result = await this.service.signOffStatement(req.params.id, adminId, req.body, this.extractRegionScope(req, res).regionIds);
       sendSuccess(res, result, 'Statement signed off successfully', 200);
     } catch (error) {
       next(error);
@@ -120,7 +118,7 @@ export class AdminStatementsController implements IAdminStatementsController {
   public async verifyStatement(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const adminId = this.extractAdminId(req, res);
-      const result = await this.service.verifyStatement(req.params.id, adminId, req.body);
+      const result = await this.service.verifyStatement(req.params.id, adminId, req.body, this.extractRegionScope(req, res).regionIds);
       sendSuccess(res, result, 'Statement verification processed successfully', 200);
     } catch (error) {
       next(error);
@@ -133,7 +131,7 @@ export class AdminStatementsController implements IAdminStatementsController {
   public async publishStatement(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const adminId = this.extractAdminId(req, res);
-      const result = await this.service.publishStatement(req.params.id, adminId, req.body);
+      const result = await this.service.publishStatement(req.params.id, adminId, req.body, this.extractRegionScope(req, res).regionIds);
       sendSuccess(res, result, 'Statement published successfully', 200);
     } catch (error) {
       next(error);
@@ -143,10 +141,21 @@ export class AdminStatementsController implements IAdminStatementsController {
   /**
    * POST /api/v1/admin/statements/:id/settle-bank-payment
    */
+  public async adjustStatement(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.service.adjustStatement(
+        req.params.id, this.extractAdminId(req, res), req.body, this.extractRegionScope(req, res).regionIds
+      );
+      sendSuccess(res, result, 'Statement adjustment recorded', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   public async settleBankPayment(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const adminId = this.extractAdminId(req, res);
-      const result = await this.service.settleBankPayment(req.params.id, adminId, req.body);
+      const result = await this.service.settleBankPayment(req.params.id, adminId, req.body, this.extractRegionScope(req, res).regionIds);
       sendSuccess(res, result, 'Bank payment and UTR settlement recorded successfully', 200);
     } catch (error) {
       next(error);
@@ -167,7 +176,7 @@ export class AdminStatementsController implements IAdminStatementsController {
   ): Promise<void> {
     try {
       const format = (formatOverride || req.query.format || 'pdf') as ExportFormat;
-      const result = await this.service.exportStatement(req.params.id, format);
+      const result = await this.service.exportStatement(req.params.id, format, this.extractRegionScope(req, res).regionIds);
 
       res.setHeader('Content-Type', result.contentType);
       res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
@@ -184,7 +193,7 @@ export class AdminStatementsController implements IAdminStatementsController {
   public async exportStatements(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const format = (req.query.format || 'csv') as ExportFormat;
-      const result = await this.service.exportStatements(req.query as any, format);
+      const result = await this.service.exportStatements({ ...req.query as any, regionIds: this.extractRegionScope(req, res).regionIds }, format);
 
       res.setHeader('Content-Type', result.contentType);
       res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);

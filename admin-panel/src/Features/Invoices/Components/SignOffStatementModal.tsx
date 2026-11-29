@@ -82,7 +82,7 @@ export function SignOffStatementModal({ isOpen, onClose, statement }: SignOffSta
             <span className="font-bold text-text">
               ₹{(
                 Number(statement.totalTripAmount || 0) +
-                Number(statement.submittedExpenses ?? statement.totalExpenses ?? 0)
+                Number(statement.invoiceTotal != null ? statement.invoiceTotal - statement.totalTripAmount : statement.totalExpenses ?? 0)
               ).toLocaleString('en-IN')}
             </span>
           </div>

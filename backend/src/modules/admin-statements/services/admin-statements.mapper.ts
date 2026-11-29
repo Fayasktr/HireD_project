@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import {
   CompanyBillingInfoEntity,
@@ -105,6 +106,11 @@ export function mapStatementToSummaryDto(entity: StatementDetailWithRelations): 
     month: entity.month,
     status: entity.status,
     totalTripAmount: Number(entity.totalTripAmount),
+    invoiceTotal: Number(entity.invoiceTotal ?? entity.totalTripAmount),
+    creditNoteTotal: Number(entity.creditNoteTotal ?? 0),
+    refundTotal: Number(entity.refundTotal ?? 0),
+    outstandingBalance: Prisma.Decimal.max(0, new Prisma.Decimal(entity.invoiceTotal ?? entity.totalTripAmount)
+      .minus(entity.creditNoteTotal ?? 0).minus(entity.amountPaid ?? 0)).toNumber(),
     totalDriverShare: Number(entity.totalDriverShare),
     totalCompanyShare: Number(entity.totalCompanyShare),
     tripsCount: entity.tripsCount,

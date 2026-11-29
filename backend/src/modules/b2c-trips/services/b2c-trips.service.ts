@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { B2CPackage } from '@prisma/client';
-import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
@@ -41,7 +41,7 @@ export interface IB2CTripsService {
     trackingToken: string,
     dto: SubmitCustomerFeedbackDto
   ): Promise<{ success: boolean; message: string }>;
-  generateB2CInvoice(tripId: string): Promise<B2CInvoiceResponse>;
+  generateB2CInvoice(tripId: string, regionIds?: string[]): Promise<B2CInvoiceResponse>;
   listB2CTrips(
     page?: number,
     limit?: number,
@@ -274,13 +274,26 @@ export class B2CTripsService implements IB2CTripsService {
     };
   }
 
-  async generateB2CInvoice(tripId: string): Promise<B2CInvoiceResponse> {
+  async generateB2CInvoice(tripId: string, regionIds?: string[]): Promise<B2CInvoiceResponse> {
     const trip = await this.repository.findTripById(tripId);
     if (!trip) {
       throw new NotFoundError('Trip', tripId);
     }
+    if (regionIds && !regionIds.includes(trip.pickupRegionId)) {
+      throw new ForbiddenError('You do not have access to this trip’s billing region.');
+    }
     if (!trip.b2cDetail) {
       throw new BadRequestError('Trip is not a B2C retail trip');
+    }
+    if (trip.status !== 'CLOSED') {
+      throw new BadRequestError('B2C invoices are available after trip completion.');
+    }
+    if (trip.isBackdated && !trip.backdatedApprovedById) {
+      throw new BadRequestError('Back-dated trips must be approved before billing.');
+    }
+
+    if (trip.b2cDetail.invoiceSnapshot && trip.b2cDetail.invoicedAt) {
+      return { ...trip.b2cDetail.invoiceSnapshot, invoicedAt: trip.b2cDetail.invoicedAt };
     }
 
     const pkg = trip.b2cDetail.package;
@@ -295,10 +308,7 @@ export class B2CTripsService implements IB2CTripsService {
     const taxAmount = Number((totalAmount * B2C_GST_TAX_RATE).toFixed(2));
     const netPayable = Number((totalAmount + taxAmount).toFixed(2));
 
-    const invoicedAt = new Date();
-    await this.repository.markTripInvoiced(tripId, invoicedAt);
-
-    return {
+    const invoice: B2CInvoiceResponse = {
       invoiceNumber: `INV-B2C-${trip.code}`,
       tripId: trip.id,
       tripCode: trip.code,
@@ -314,8 +324,9 @@ export class B2CTripsService implements IB2CTripsService {
       totalAmount,
       taxAmount,
       netPayable,
-      invoicedAt,
+      invoicedAt: trip.b2cDetail.invoicedAt ?? new Date(),
     };
+    return trip.b2cDetail.invoicedAt ? invoice : this.repository.markTripInvoiced(tripId, invoice);
   }
 
   async listB2CTrips(

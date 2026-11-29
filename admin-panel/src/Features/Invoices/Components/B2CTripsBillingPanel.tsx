@@ -60,7 +60,7 @@ export const B2CTripsBillingPanel: React.FC = () => {
       <div className="px-5 py-4 border-b border-border flex items-center justify-between">
         <div>
           <h2 className="text-sm font-bold text-slate-900">B2C Individual Trip Billing</h2>
-          <p className="text-xs text-slate-500">Completed and active retail trips billed individually (FR-805, FR-1201).</p>
+          <p className="text-xs text-slate-500">Retail trips can be invoiced individually after completion.</p>
         </div>
         <span className="text-xs font-semibold text-slate-500">{total} trips</span>
       </div>
@@ -128,7 +128,7 @@ export const B2CTripsBillingPanel: React.FC = () => {
                           size="sm"
                           variant="outline"
                           onClick={() => handleGenerateInvoice(trip.id)}
-                          disabled={generatingTripId === trip.id}
+                          disabled={generateInvoiceMutation.isPending || (trip.status !== 'COMPLETED' && trip.status !== 'CLOSED')}
                           className="text-xs h-7 px-2.5"
                         >
                           <Receipt className="w-3.5 h-3.5 mr-1" />

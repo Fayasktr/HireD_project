@@ -7,6 +7,7 @@ import { routes } from '@/App/Router'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { resetLocalStatements } from '../Api/StatementApi'
 import { server } from '@/Test/Setup'
+import { http, HttpResponse } from 'msw'
 
 function renderApp(initialPath = '/invoices') {
   const testQueryClient = new QueryClient({
@@ -512,6 +513,50 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     } finally {
       server.events.removeListener('request:start', listener)
     }
+  })
+
+  it('records a credit note against the selected published statement', async () => {
+    let adjustment: unknown
+    server.use(http.post('*/api/v1/staff/statements/stmt-hdp-001/adjustments', async ({ request }) => {
+      adjustment = await request.json()
+      return HttpResponse.json({ data: { id: 'stmt-hdp-001', creditNoteTotal: 200 } }, { status: 201 })
+    }))
+    const user = userEvent.setup()
+    renderApp('/invoices')
+    const row = await screen.findByTestId('statement-row-stmt-hdp-001')
+    await user.click(within(row).getByRole('button', { name: /view statement/i }))
+    await user.click(await screen.findByRole('button', { name: /^record adjustment$/i }))
+    await user.type(screen.getByLabelText('Amount (₹)'), '200')
+    await user.type(screen.getByLabelText('Credit note number'), 'CN-101')
+    await user.type(screen.getByLabelText('Reason'), 'Agreed service adjustment')
+    const dialog = screen.getByRole('dialog', { name: /^adjust /i })
+    await user.click(within(dialog).getByRole('button', { name: /^record adjustment$/i }))
+    await waitFor(() => expect(adjustment).toEqual({
+      type: 'CREDIT_NOTE', amount: 200, reference: 'CN-101', reason: 'Agreed service adjustment',
+    }))
+  })
+
+  it('only enables the invoice action for completed B2C trips', async () => {
+    server.use(http.get('*/api/v1/staff/b2c/trips', () => HttpResponse.json({
+      success: true,
+      data: {
+        items: [
+          { id: 'ongoing', tripCode: 'RETAIL-OPEN', status: 'STARTED', tripAmount: 500 },
+          { id: 'closed', tripCode: 'RETAIL-CLOSED', status: 'COMPLETED', tripAmount: 500 },
+        ],
+        total: 2,
+        page: 1,
+        limit: 20,
+      },
+    })))
+    const user = userEvent.setup()
+    renderApp('/invoices')
+    await user.click(screen.getByRole('button', { name: /B2C Individual Trips/i }))
+    const activeTrip = await screen.findByRole('row', { name: /RETAIL-OPEN/ })
+    const completedTrip = screen.getByRole('row', { name: /RETAIL-CLOSED/ })
+
+    expect(within(activeTrip).getByRole('button', { name: 'Invoice' })).toBeDisabled()
+    expect(within(completedTrip).getByRole('button', { name: 'Invoice' })).toBeEnabled()
   })
 
   it('allows ACCOUNTS to switch to B2C Individual Trips and open B2C Packages from InvoicesPage', async () => {

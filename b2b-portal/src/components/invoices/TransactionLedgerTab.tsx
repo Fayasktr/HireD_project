@@ -26,6 +26,8 @@ function formatCategoryLabel(category: CompanyTransactionCategory): string {
   switch (category) {
     case 'COMPANY_INVOICE_CHARGE':
       return 'Invoice Charge';
+    case 'COMPANY_CREDIT_NOTE': return 'Credit note';
+    case 'COMPANY_REFUND': return 'Bank refund';
     case 'COMPANY_SETTLEMENT':
       return 'Settlement Payment';
     default:
@@ -142,6 +144,8 @@ export const TransactionLedgerTab: React.FC = () => {
           <option value="ALL">All Categories</option>
           <option value="COMPANY_INVOICE_CHARGE">Invoice Charges</option>
           <option value="COMPANY_SETTLEMENT">Settlement Payments</option>
+          <option value="COMPANY_CREDIT_NOTE">Credit Notes</option>
+          <option value="COMPANY_REFUND">Bank Refunds</option>
         </select>
       </div>
 

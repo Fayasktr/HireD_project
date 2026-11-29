@@ -1,3 +1,4 @@
+import { requireCompanyFinance } from '@shared/middleware/company-finance-access.middleware.js';
 /**
  * ==============================================================================
  * Companies Routes: HTTP Route Definitions (V/Routes in MVCS)
@@ -63,6 +64,7 @@ export function createCompaniesRouter(
     '/:id/credit',
     readAuth,
     validateParams(companyIdParamSchema),
+    requireCompanyFinance('finance', req => req.params.id),
     (req, res, next) => controller.getCredit(req, res, next)
   );
 
@@ -70,6 +72,7 @@ export function createCompaniesRouter(
     '/:id/credit/history',
     readAuth,
     validateParams(companyIdParamSchema),
+    requireCompanyFinance('finance', req => req.params.id),
     validateQuery(creditHistoryQuerySchema),
     (req, res, next) => controller.listCreditHistory(req, res, next)
   );
@@ -78,6 +81,7 @@ export function createCompaniesRouter(
     '/:id/credit/adjustments',
     financeAuth,
     validateParams(companyIdParamSchema),
+    requireCompanyFinance('finance', req => req.params.id),
     validateBody(creditAdjustmentSchema),
     (req, res, next) => controller.adjustCredit(req, res, next)
   );
@@ -109,6 +113,7 @@ export function createCompaniesRouter(
     '/:id/splits',
     splitsAuth,
     validateParams(companyIdParamSchema),
+    requireCompanyFinance('finance', req => req.params.id),
     validateBody(updateCompanySplitsSchema),
     (req, res, next) => controller.updateSplits(req, res, next)
   );

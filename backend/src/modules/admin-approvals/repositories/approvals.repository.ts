@@ -6,7 +6,7 @@ import {
   recordCompanyCreditLedger,
 } from '@shared/credit/revolving-credit.helper.js';
 import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
+import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
 import { enrichApprovalRecords } from './approvals-enrichment.helper.js';
 import {
   ApprovalRequestRecord,
@@ -33,6 +33,14 @@ interface DriverBandPayload {
 export class PrismaApprovalsRepository implements IApprovalsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
+  async statementHasRegionAccess(statementId: string, regionIds: string[]): Promise<boolean> {
+    const statement = await this.prisma.statement.findFirst({
+      where: { id: statementId, company: { regions: { some: { regionId: { in: regionIds } } } } },
+      select: { id: true },
+    });
+    return Boolean(statement);
+  }
+
   async findById(id: string): Promise<ApprovalRequestRecord | null> {
     const record = await this.prisma.approvalRequest.findUnique({
       where: { id },
@@ -48,6 +56,37 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       ...(query.requestType ? { requestType: query.requestType } : {}),
       ...(query.targetType ? { targetType: query.targetType } : {}),
     };
+
+    if (query.statementRegionIds) {
+      const statements = query.statementRegionIds.length && (!query.targetType || query.targetType === 'STATEMENT')
+        ? await this.prisma.statement.findMany({
+            where: { company: { regions: { some: { regionId: { in: query.statementRegionIds } } } } },
+            select: { id: true },
+          })
+        : [];
+      where.OR = [
+        { targetType: { not: 'STATEMENT' } },
+        { targetType: 'STATEMENT', targetId: { in: statements.map(({ id }) => id) } },
+      ];
+    }
+
+    if (query.companyFinanceScope) {
+      const { regionIds, credit, charts } = query.companyFinanceScope;
+      const companies = regionIds?.length && (credit || charts)
+        ? await this.prisma.company.findMany({
+            where: { regions: { some: { regionId: { in: regionIds } } } }, select: { id: true },
+          })
+        : [];
+      const ids = companies.map(({ id }) => id);
+      where.AND = [{
+        OR: [
+          { requestType: { notIn: ['COMPANY_CREDIT_LIMIT', 'CLIENT_PRICE_CHART'] }, targetType: { not: 'DRIVER_PAYOUT_CHART' } },
+          ...(charts ? [{ requestType: ApprovalRequestType.DRIVER_SALARY_CHANGE, targetType: 'DRIVER_PAYOUT_CHART' }] : []),
+          ...(credit ? [{ requestType: ApprovalRequestType.COMPANY_CREDIT_LIMIT, ...(regionIds ? { targetId: { in: ids } } : {}) }] : []),
+          ...(charts ? [{ requestType: ApprovalRequestType.CLIENT_PRICE_CHART, ...(regionIds ? { targetId: { in: ['GLOBAL', ...ids] } } : {}) }] : []),
+        ],
+      }];
+    }
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.approvalRequest.findMany({
@@ -339,32 +378,6 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       }
       return;
     }
-
-    if (record.targetType === 'STATEMENT') {
-      const statement = await tx.statement.findUnique({ where: { id: record.targetId } });
-      if (!statement) {
-        throw new NotFoundError('Statement', record.targetId);
-      }
-      if (statement.status === 'PUBLISHED' || statement.status === 'PAID') {
-        return;
-      }
-      if (statement.status !== 'PENDING_VERIFICATION') {
-        throw new ConflictError(`Statement cannot be verified from state '${statement.status}'.`);
-      }
-      if (statement.firstApproverAdminId === reviewedById) {
-        throw new ForbiddenError('Dual-admin governance violation: First approver cannot verify own statement.');
-      }
-
-      await tx.statement.update({
-        where: { id: record.targetId },
-        data: {
-          status: 'PUBLISHED',
-          verifierAdminId: reviewedById,
-          secondVerifiedAt: now,
-          publishedAt: now,
-        },
-      });
-    }
   }
 
   async decide(
@@ -378,6 +391,9 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       const record = await tx.approvalRequest.findUnique({ where: { id } });
       if (!record) {
         throw new NotFoundError('Approval request not found');
+      }
+      if (record.targetType === 'STATEMENT') {
+        throw new BadRequestError('Statement approvals must use the statement verification workflow.');
       }
       if (record.status !== ApprovalStatus.PENDING) {
         throw new ConflictError(`Approval request is already resolved with status ${record.status}`);
@@ -398,46 +414,12 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
 
       if (status === ApprovalStatus.APPROVED) {
         await this.applyApprovedSideEffect(tx, record, reviewedById, now);
-      } else if (status === ApprovalStatus.REJECTED && record.targetType === 'STATEMENT') {
-        await tx.statement.updateMany({
-          where: { id: record.targetId, status: 'PENDING_VERIFICATION' },
-          data: {
-            status: 'DRAFT',
-            firstApproverAdminId: null,
-            firstVerifiedAt: null,
-            verifierAdminId: null,
-            secondVerifiedAt: null,
-            notes: rejectionReason ?? undefined,
-          },
-        });
       }
 
       return tx.approvalRequest.findUniqueOrThrow({ where: { id } });
     }).then(async (updated) => {
       const [enriched] = await enrichApprovalRecords(this.prisma, [updated]);
       return enriched;
-    });
-  }
-
-  async resolvePendingByTarget(
-    targetType: string,
-    targetId: string,
-    reviewedById: string,
-    status: ApprovalStatus,
-    rejectionReason?: string
-  ): Promise<void> {
-    await this.prisma.approvalRequest.updateMany({
-      where: {
-        targetType,
-        targetId,
-        status: ApprovalStatus.PENDING,
-      },
-      data: {
-        status,
-        reviewedById,
-        rejectionReason: status === ApprovalStatus.REJECTED ? rejectionReason ?? null : null,
-        reviewedAt: new Date(),
-      },
     });
   }
 

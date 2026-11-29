@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { approvalsApi } from '../Api/ApprovalsApi'
+import { statementKeys } from '@/Features/Invoices/Hooks/UseStatementQueries'
 import { toast, extractErrorMessage } from '@/Store/UseToastStore'
 import type {
   ApprovalsQueryParams,
@@ -82,8 +83,11 @@ export function useDecideApprovalMutation() {
         throw new Error(message, { cause: err })
       }
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: (approval, variables) => {
       queryClient.invalidateQueries({ queryKey: APPROVAL_QUERY_KEYS.all })
+      if (approval.targetType === 'STATEMENT') {
+        queryClient.invalidateQueries({ queryKey: statementKeys.all })
+      }
       toast.success(
         variables.payload.decision === 'APPROVE'
           ? 'Approval decision recorded successfully.'

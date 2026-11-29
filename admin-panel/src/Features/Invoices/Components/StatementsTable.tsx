@@ -393,7 +393,7 @@ export function StatementsTable({
               const rowNumber = startIndex + idx + 1
               const uiStatus = getUiStatus(statement)
               const StatusIcon = uiStatus.icon
-              const expensesAmount = Number(statement.submittedExpenses ?? statement.totalExpenses ?? 0)
+              const expensesAmount = Number(statement.invoiceTotal != null ? statement.invoiceTotal - statement.totalTripAmount : statement.totalExpenses ?? 0)
               const totalBillAmount = Number(statement.totalTripAmount || 0) + expensesAmount
               const isSameMaker = Boolean(
                 currentAdmin &&

@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   MapPin,
   Clock,
-  Car,
   PackageCheck,
   IndianRupee,
   TrendingUp,
@@ -173,7 +172,6 @@ export function CompanyDetailPage() {
 
   const totalTripAmount = details?.totalTripAmount ?? 0
   const averageTripAmount = details?.averageTripAmount ?? null
-  const vehicles = details?.vehicles ?? []
   const completionPct = totalOrders > 0 ? Math.round((completedOrders / totalOrders) * 100) : 0
 
   return (
@@ -369,7 +367,7 @@ export function CompanyDetailPage() {
       ) : (
         <>
           {/* KPI Summary Row */}
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-4 sm:p-5 rounded-2xl border border-border bg-surface shadow-2xs">
               <div className="flex items-center gap-1.5 text-text-muted text-xs font-medium">
                 <IndianRupee className="w-3.5 h-3.5 text-primary" />
@@ -408,19 +406,6 @@ export function CompanyDetailPage() {
               </p>
               <span className="text-[11px] text-emerald-600 font-medium block mt-0.5 truncate">
                 {completionPct}% fulfillment
-              </span>
-            </div>
-
-            <div className="p-4 sm:p-5 rounded-2xl border border-border bg-surface shadow-2xs">
-              <div className="flex items-center gap-1.5 text-text-muted text-xs font-medium">
-                <Car className="w-3.5 h-3.5 text-primary" />
-                <span>Fleet Roster</span>
-              </div>
-              <p className="text-xl font-extrabold text-text mt-1 tracking-tight">
-                {vehicles.length}
-              </p>
-              <span className="text-[11px] text-text-muted font-medium block mt-0.5 truncate">
-                vehicles allocated
               </span>
             </div>
           </div>
@@ -599,46 +584,6 @@ export function CompanyDetailPage() {
                 </div>
               </section>
 
-              {/* Registered Fleet Vehicles */}
-              <section className="p-5 sm:p-6 rounded-2xl border border-border bg-surface shadow-2xs space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
-                    <Car className="w-4 h-4 text-primary" />
-                    <span>Registered Fleet Vehicles</span>
-                  </h2>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
-                    {vehicles.length} {vehicles.length === 1 ? 'Vehicle' : 'Vehicles'}
-                  </span>
-                </div>
-
-                {vehicles.length === 0 ? (
-                  <div className="p-4 rounded-xl border border-dashed border-border bg-page/40 text-center text-xs text-text-muted">
-                    No vehicles registered under this company yet.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-border rounded-xl border border-border overflow-hidden">
-                    {vehicles.map((v, idx) => (
-                      <div
-                        key={`${v.number}-${idx}`}
-                        className="p-3 bg-surface hover:bg-page/60 flex items-center justify-between gap-3 transition-colors text-xs"
-                      >
-                        <div className="flex items-center gap-3 truncate">
-                          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                            <Car className="w-4 h-4" />
-                          </div>
-                          <div className="truncate">
-                            <span className="font-bold text-text block truncate">{v.name}</span>
-                            <span className="text-[11px] text-text-muted">Allocated Fleet Unit</span>
-                          </div>
-                        </div>
-                        <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-page text-text border border-border shrink-0">
-                          {v.number}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
 
               {/* Operational Notes */}
               {notes && (

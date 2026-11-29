@@ -262,12 +262,6 @@ export const companyApi = {
           raw.averageTripAmount !== null && raw.averageTripAmount !== undefined
             ? Number(raw.averageTripAmount)
             : null,
-        vehicles: Array.isArray(raw.vehicles)
-          ? raw.vehicles.map((v: Record<string, unknown>) => ({
-              name: String(v.name || v.makeAndModel || 'Vehicle'),
-              number: String(v.number || v.vehicleNumber || v.plateNumber || '—'),
-            }))
-          : [],
       }
     } catch (err) {
       throw toApiError(err)

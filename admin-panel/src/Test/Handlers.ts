@@ -3478,12 +3478,6 @@ export const handlers = [
           cancelledOrders: company.id === 'cmp_001' ? 1 : 2,
           totalTripAmount: company.id === 'cmp_001' ? 320000 : 12500,
           averageTripAmount: company.id === 'cmp_001' ? 2253.52 : 1562.5,
-          vehicles: [
-            {
-              name: 'Toyota Innova Crysta',
-              number: 'KL-07-AB-1234',
-            },
-          ],
         },
       },
       meta: {

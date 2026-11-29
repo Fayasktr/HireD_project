@@ -2179,7 +2179,7 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
 
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('BAD_REQUEST');
-    expect(res.body.error.message).toContain('Driver has a conflicting scheduled trip within the 3-hour window');
+    expect(res.body.error.message).toContain('Driver has a trip commitment with a late or unknown pickup arrival; confirm the dispatch override');
   });
 
   it('POST /api/v1/staff/orders/:id/dispatch - returns 400 when order id param is not a valid UUID', async () => {

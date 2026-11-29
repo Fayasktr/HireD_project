@@ -16,6 +16,7 @@ export const TRIP_QUERY_KEYS = {
   all: ['trips'] as const,
   lists: () => [...TRIP_QUERY_KEYS.all, 'list'] as const,
   list: (params?: {
+    driverId?: string
     search?: string
     status?: TripStatus
     delayed?: boolean
@@ -40,6 +41,7 @@ export const TRIP_QUERY_KEYS = {
 }
 
 export function useTripsList(params?: {
+  driverId?: string
   search?: string
   status?: TripStatus
   delayed?: boolean
@@ -75,6 +77,7 @@ export function useTripsList(params?: {
 
   const effectiveParams = useMemo(() => {
     const p = {
+      driverId: params?.driverId,
       search: params?.search,
       status: params?.status,
       delayed: params?.delayed,
@@ -92,6 +95,7 @@ export function useTripsList(params?: {
     }
     return p
   }, [
+    params?.driverId,
     params?.search,
     params?.status,
     params?.delayed,
@@ -218,6 +222,7 @@ export function useAssignTripDriver() {
       driverName: string
       driverPhone?: string
       driverVehicleNumber?: string
+      opsOverrideConfirm?: boolean
       outsourcedAmount?: number
     }) => tripsApi.assignDriver(params),
     onSuccess: (updatedTrip) => {

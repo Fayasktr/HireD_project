@@ -105,6 +105,7 @@ export function toTripDomain(record: {
   scheduledAt: Date;
   notes: string | null;
   closure?: { closureNote?: string | null } | null;
+  route?: { pickupLatitude: Prisma.Decimal; pickupLongitude: Prisma.Decimal } | null;
 }): AdminTripEntity {
   return new AdminTripEntity({
     id: record.id,
@@ -115,6 +116,8 @@ export function toTripDomain(record: {
     scheduledAt: record.scheduledAt,
     notes: record.notes,
     closureNote: record.closure?.closureNote ?? null,
+    pickupLatitude: record.route?.pickupLatitude.toNumber(),
+    pickupLongitude: record.route?.pickupLongitude.toNumber(),
   });
 }
 

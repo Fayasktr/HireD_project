@@ -315,7 +315,7 @@ describe('AdminOrdersService - Driver Reassignment Unit Tests (ADM-019 / US-042)
         newDriverId: conflictingDriverId,
         reason: 'Driver already has a delivery scheduled 1.5h later',
       })
-    ).rejects.toThrow('Replacement driver has a conflicting scheduled trip within the 3-hour window');
+    ).rejects.toThrow('Replacement driver has a trip commitment with a late or unknown pickup arrival; confirm the dispatch override');
   });
 
   it('200 happy path (reassigns driver, appends audit note, returns updated newDriver and previousDriverId)', async () => {

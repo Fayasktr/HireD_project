@@ -40,6 +40,7 @@ interface DriverDetailDrawerProps {
   isOpen: boolean
   onClose: () => void
   onSuccess?: (driver?: Driver) => void
+  detailsLink?: React.ReactNode
 }
 
 export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
@@ -47,6 +48,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
   isOpen,
   onClose,
   onSuccess,
+  detailsLink,
 }) => {
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'KYC' | 'CALENDAR'>('OVERVIEW')
   const [isSuspendModalOpen, setIsSuspendModalOpen] = useState(false)
@@ -396,6 +398,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
               <p className="text-xs text-text-muted mt-0.5 font-mono truncate">
                 {driver.phone} {driver.email ? `• ${driver.email}` : ''}
               </p>
+              {detailsLink}
             </div>
           </div>
 

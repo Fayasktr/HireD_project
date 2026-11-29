@@ -126,7 +126,8 @@ export interface Driver {
   suspendedAt?: string | null
   driverType?: DriverType | string | null
   salaryPercentageOverride?: number | null
-  monthlySalary?: number | null
+  monthlySalary?: string | number | null
+  salaryPayoutPercent?: string | number | null
   verificationStage?: DriverVerificationStage | null
   assignedRegions?: string[]
   regionId?: string | null

@@ -27,6 +27,8 @@ export interface CandidateDriverConflictTrip {
   id: string
   code: string
   scheduledAt: string
+  expectedCompletionAt?: string | null
+  estimatedPickupArrivalAt?: string | null
 }
 
 export interface DriverSuggestion {

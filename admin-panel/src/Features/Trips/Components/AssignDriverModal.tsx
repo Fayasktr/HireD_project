@@ -5,6 +5,8 @@ import { Alert } from '@/Components/Ui/Alert'
 import { Dropdown } from '@/Components/Ui/Dropdown'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { useAssignTripDriver } from '../Hooks/UseTripQueries'
+import { useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { getDriverAvailabilityBadgeMeta } from '@/Features/Orders/Utils/CandidateDriverUtils'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
@@ -38,6 +40,7 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const [opsOverrideConfirm, setOpsOverrideConfirm] = useState(false)
   const [selectedDriverId, setSelectedDriverId] = useState('')
   const [outsourcedAmount, setOutsourcedAmount] = useState<number | ''>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -50,6 +53,14 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
   )
   const activeDrivers = useMemo(() => driversData?.items || [], [driversData?.items])
 
+  const { data: candidates = [] } = useSuggestedDrivers({
+    scheduledAt: trip?.scheduledDatetime,
+    excludeTripId: trip?.id,
+    pickupLatitude: trip?.pickupLatitude,
+    pickupLongitude: trip?.pickupLongitude,
+  }, isOpen && Boolean(trip))
+  const selectedCandidate = candidates.find((candidate) => candidate.id === selectedDriverId)
+
   const tripDate = trip?.scheduledDatetime ? trip.scheduledDatetime.slice(0, 10) : ''
   const tripTime =
     trip?.scheduledDatetime && trip.scheduledDatetime.includes('T')
@@ -60,7 +71,7 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
   const { eligibleDrivers, ineligibleDrivers } = useMemo(() => {
     if (!trip) return { eligibleDrivers: [], ineligibleDrivers: [] }
 
-    const eligible = filterEligibleDrivers(activeDrivers, trip)
+    const eligible = filterEligibleDrivers(activeDrivers, trip, candidates)
     const ineligible = activeDrivers
       .map((driver) => ({
         driver,
@@ -69,12 +80,13 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
       .filter((item) => !item.evaluation.isEligible)
 
     return { eligibleDrivers: eligible, ineligibleDrivers: ineligible }
-  }, [activeDrivers, trip])
+  }, [activeDrivers, trip, candidates])
 
   if (!isOpen || !trip) return null
 
   const handleDriverChange = (id: string) => {
     setSelectedDriverId(id)
+    setOpsOverrideConfirm(false)
     setErrorMessage(null)
     const driver = activeDrivers.find((d) => d.id === id)
     if (driver?.driverType === 'OUTSOURCED') {
@@ -102,6 +114,10 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
     }
 
     const isOutsourced = driver.driverType === 'OUTSOURCED'
+    if (selectedCandidate?.requiresOverride && !opsOverrideConfirm) {
+      setErrorMessage('Please confirm the dispatch override for this driver.')
+      return
+    }
     const finalOutsourcedAmount = isOutsourced
       ? typeof outsourcedAmount === 'number'
         ? outsourcedAmount
@@ -125,6 +141,7 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
         driverPhone: driver.phone,
         driverVehicleNumber: driver.vehicleNumber || undefined,
         outsourcedAmount: finalOutsourcedAmount,
+        ...(selectedCandidate?.requiresOverride && opsOverrideConfirm ? { opsOverrideConfirm: true } : {}),
       })
 
       if (isOutsourced && finalOutsourcedAmount && finalOutsourcedAmount > 1000) {
@@ -216,6 +233,7 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
             label="Select Eligible Driver"
             required
             searchable={eligibleDrivers.length > 4}
+            inlineMenu
             searchPlaceholder="Search driver name, code, vehicle..."
             value={selectedDriverId}
             onChange={handleDriverChange}
@@ -223,16 +241,25 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
             options={eligibleDrivers.map((driver) => {
               const isCurrent = trip.driverId === driver.id
               const isOutsourced = driver.driverType === 'OUTSOURCED'
+              const candidate = candidates.find((entry) => entry.id === driver.id)
               const typeSuffix = isOutsourced ? ' • [OUTSOURCED]' : ''
               return {
                 value: driver.id,
                 label: `${driver.driverCode} - ${driver.fullName} (${driver.vehicleType || 'Vehicle'} • ${driver.vehicleNumber || 'No plate'})${typeSuffix}${driver.rating != null ? ` • ★${driver.rating.toFixed(1)}` : ''}${isCurrent ? ' (Current Driver)' : ''}`,
+                description: candidate ? getDriverAvailabilityBadgeMeta(candidate).description : undefined,
                 badge: isOutsourced ? 'Outsourced' : driver.isOnline ? 'Online' : 'Offline',
                 badgeVariant: isOutsourced ? 'warning' : driver.isOnline ? 'success' : 'default',
               }
             })}
             leftIcon={<User className="w-4 h-4 text-primary" />}
           />
+
+          {selectedCandidate?.requiresOverride && (
+            <label className="mt-2 flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={opsOverrideConfirm} onChange={(event) => setOpsOverrideConfirm(event.target.checked)} />
+              Confirm override for this driver
+            </label>
+          )}
 
           {/* Outsourced Driver Share Configuration (FR-511 to FR-515) */}
           {(() => {

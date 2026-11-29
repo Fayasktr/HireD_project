@@ -576,10 +576,16 @@ export const orderApi = {
     scheduledAt?: string
     excludeTripId?: string
     regionId?: string
+    pickupLatitude?: number
+    pickupLongitude?: number
   }): Promise<DriverSuggestion[]> => {
     try {
       const queryParams: Record<string, string> = {}
       if (params?.scheduledAt) queryParams.scheduledAt = params.scheduledAt
+      if (params?.pickupLatitude != null && params.pickupLongitude != null) {
+        queryParams.pickupLatitude = String(params.pickupLatitude)
+        queryParams.pickupLongitude = String(params.pickupLongitude)
+      }
       if (params?.excludeTripId) queryParams.excludeTripId = params.excludeTripId
       if (params?.regionId) queryParams.regionId = params.regionId
 

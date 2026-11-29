@@ -238,6 +238,79 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       expect(screen.queryByRole('heading', { name: 'Sunil Kulkarni' })).not.toBeInTheDocument()
     })
 
+    it('opens a full driver profile, scopes trips and payroll to that driver, and follows a trip link', async () => {
+      const driverId = 'drv-101'
+      const trip = {
+        id: 'driver-history-trip',
+        code: 'TRP-HISTORY',
+        status: 'CLOSED',
+        timing: { scheduledAt: '2026-11-10T04:30:00.000Z' },
+        route: { pickupAddress: 'Kakkanad', dropAddress: 'Aluva' },
+      }
+      server.use(
+        http.get(DRIVER_ENDPOINTS.DRIVER_BY_ID(driverId), () => HttpResponse.json({
+          data: { driver: { id: driverId, fullName: 'Sunil Kulkarni', driverType: 'SALARIED', monthlySalary: '35000.00' } },
+        })),
+        http.get('/api/v1/staff/drivers/payouts/monthly/:id', ({ params, request }) => {
+          const month = new URL(request.url).searchParams.get('month')
+          if (params.id !== driverId || month !== new Date().toISOString().slice(0, 7)) {
+            return new HttpResponse(null, { status: 400 })
+          }
+          return HttpResponse.json({ data: { totalTripEarnings: '1200.00' } })
+        }),
+        http.get('/api/v1/staff/trips', ({ request }) => {
+          const query = new URL(request.url).searchParams
+          if (query.get('driverId') !== driverId || query.get('includeCompleted') !== 'true') {
+            return new HttpResponse(null, { status: 400 })
+          }
+          return HttpResponse.json({ data: { trips: [trip] } })
+        }),
+        http.get(`/api/v1/staff/trips/${trip.id}`, () => HttpResponse.json({ data: trip })),
+      )
+
+      const user = userEvent.setup()
+      const { router } = renderApp('/drivers')
+      const driverCard = (await screen.findByText('DRV-1001')).closest('[data-testid^="driver-card"]') as HTMLElement
+      await user.click(within(driverCard).getByRole('button', { name: /view profile/i }))
+      await user.click(screen.getByRole('link', { name: /open full driver profile/i }))
+
+      expect(await screen.findByRole('heading', { name: 'Sunil Kulkarni' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Driver Details' })).toBeInTheDocument()
+      expect(screen.getByText('₹35,000.00')).toBeInTheDocument()
+      expect(await screen.findByText('₹1,200.00')).toBeInTheDocument()
+      expect(await screen.findByText('Aluva')).toBeInTheDocument()
+      await user.click(screen.getByRole('link', { name: 'TRP-HISTORY' }))
+
+      expect(router.state.location.pathname).toBe(`/trips/${trip.id}`)
+      expect(await screen.findByRole('button', { name: 'Back to Trips' })).toBeInTheDocument()
+    })
+
+    it('shows HR the driver profile and skips trip and payroll requests', async () => {
+      const admin = useAuthStore.getState().admin!
+      useAuthStore.getState().setSession({
+        accessToken: 'valid_hr_token',
+        expiresIn: 900,
+        admin: { ...admin, role: 'HR' },
+      })
+      const requests: string[] = []
+      server.use(
+        http.get('/api/v1/staff/trips', ({ request }) => {
+          requests.push(request.url)
+          return new HttpResponse(null, { status: 403 })
+        }),
+        http.get('/api/v1/staff/drivers/payouts/monthly/:id', ({ request }) => {
+          requests.push(request.url)
+          return new HttpResponse(null, { status: 403 })
+        }),
+      )
+
+      renderApp('/drivers/drv-101')
+      expect(await screen.findByRole('heading', { name: 'Sunil Kulkarni' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Trip history' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Compensation' })).not.toBeInTheDocument()
+      expect(requests).toEqual([])
+    })
+
     it('opens Driver 360 drawer and inspects overview, KYC documents, and availability calendar', async () => {
       const user = userEvent.setup()
       renderApp('/drivers')

@@ -7,6 +7,8 @@ import { PhoneInput } from '@/Components/Ui/PhoneInput'
 import { Alert } from '@/Components/Ui/Alert'
 import { MapLocationPicker } from './MapLocationPicker'
 import { useCreateTrip } from '../Hooks/UseTripQueries'
+import { useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { getDriverAvailabilityBadgeMeta } from '@/Features/Orders/Utils/CandidateDriverUtils'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
 import { filterEligibleDrivers, normalizeVehicleCategory } from '../Utils/DriverEligibility'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -63,6 +65,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const [scheduledDatetime, setScheduledDatetime] = useState('')
 
   const [tripAmount, setTripAmount] = useState<number | ''>('')
+  const [opsOverrideConfirm, setOpsOverrideConfirm] = useState(false)
   const [selectedDriverId, setSelectedDriverId] = useState<string>('')
   const [outsourcedAmount, setOutsourcedAmount] = useState<number | ''>('')
   const [category, setCategory] = useState<TripCategory>('DELIVERY')
@@ -84,6 +87,14 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const { data: driversData } = useDrivers({ status: 'ACTIVE' }, { enabled: isOpen })
   const activeDrivers = useMemo(() => driversData?.items || [], [driversData?.items])
 
+  const parsedPickupTime = new Date(scheduledDatetime)
+  const { data: candidates = [] } = useSuggestedDrivers({
+    scheduledAt: Number.isFinite(parsedPickupTime.getTime()) ? parsedPickupTime.toISOString() : undefined,
+    pickupLatitude: pickupLocation.address ? pickupLocation.latitude : undefined,
+    pickupLongitude: pickupLocation.address ? pickupLocation.longitude : undefined,
+  }, isOpen)
+  const selectedCandidate = candidates.find((candidate) => candidate.id === selectedDriverId)
+
   // Derive broad category from selected vehicleType or vehicleName fallback for driver matching
   const derivedVehicleType = useMemo<VehicleRequirementType>(() => {
     if (vehicleType) return vehicleType as VehicleRequirementType
@@ -99,8 +110,8 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     return filterEligibleDrivers(activeDrivers, {
       scheduledDatetime,
       vehicleType: derivedVehicleType,
-    })
-  }, [activeDrivers, scheduledDatetime, derivedVehicleType])
+    }, candidates)
+  }, [activeDrivers, scheduledDatetime, derivedVehicleType, candidates])
 
   if (!isOpen) return null
 
@@ -108,6 +119,10 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     e.preventDefault()
     setErrorMessage(null)
 
+    if (selectedCandidate?.requiresOverride && !opsOverrideConfirm) {
+      setErrorMessage('Please confirm the dispatch override for this driver.')
+      return
+    }
     const errors: Record<string, string> = {}
     const trimmedClient = clientName.trim()
     if (!trimmedClient) {
@@ -182,6 +197,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         transmission,
         tripAmount: Number(tripAmount),
         driverId: selectedDriverId || undefined,
+        ...(selectedCandidate?.requiresOverride && opsOverrideConfirm ? { opsOverrideConfirm: true } : {}),
         outsourcedAmount: outsourcedAmount !== '' ? Number(outsourcedAmount) : undefined,
         category,
         otpRequired,
@@ -480,18 +496,28 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 id="driver-assign"
                 label="Driver Assignment (Optional)"
                 value={selectedDriverId}
-                onChange={(val) => setSelectedDriverId(val)}
+                onChange={(val) => { setSelectedDriverId(val); setOpsOverrideConfirm(false) }}
                 placeholder="Leave Unassigned (Dispatch Later)"
                 options={[
                   { value: '', label: 'Leave Unassigned (Dispatch Later)' },
-                  ...eligibleDrivers.map((d) => ({
-                    value: d.id,
-                    label: `${d.driverCode} - ${d.fullName} (${d.vehicleType || 'Vehicle'} • ${d.vehicleNumber || 'No plate'}) • ${d.isOnline ? 'Online' : 'Offline'}`,
-                    badge: d.isOnline ? 'Online' : 'Offline',
-                  })),
+                  ...eligibleDrivers.map((driver) => {
+                    const candidate = candidates.find((entry) => entry.id === driver.id)
+                    return {
+                      value: driver.id,
+                      label: `${driver.driverCode} - ${driver.fullName} (${driver.vehicleType || 'Vehicle'} • ${driver.vehicleNumber || 'No plate'})`,
+                      description: candidate ? getDriverAvailabilityBadgeMeta(candidate).description : undefined,
+                      badge: candidate?.availabilityLabel,
+                    }
+                  }),
                 ]}
                 leftIcon={<User className="w-3.5 h-3.5 text-primary" />}
               />
+              {selectedCandidate?.requiresOverride && (
+                <label className="mt-2 flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={opsOverrideConfirm} onChange={(event) => setOpsOverrideConfirm(event.target.checked)} />
+                  Confirm override for this driver
+                </label>
+              )}
               {eligibleDrivers.length === 0 && (
                 <span className="text-[10px] text-amber-700 mt-1 block">
                   No drivers currently available for {derivedVehicleType} at this scheduled slot.

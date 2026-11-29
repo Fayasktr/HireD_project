@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { Search, Calendar, X, SlidersHorizontal } from 'lucide-react'
 import { Input } from '@/Components/Ui/Input'
 import { Button } from '@/Components/Ui/Button'
@@ -12,6 +13,7 @@ import { STATUS_OPTIONS, VEHICLE_OPTIONS } from '../Constants/FilterOptions'
 import { useDrivers } from '../Hooks/UseDriverQueries'
 import { useDebounce } from '@/Hooks/UseDebounce'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { DRIVERS } from '@/Lib/Constants'
 import type { Driver, DriverDirectorySummary } from '../Types'
 
 export const DriverDirectoryPage: React.FC = () => {
@@ -308,6 +310,11 @@ export const DriverDirectoryPage: React.FC = () => {
         driver={activeDriver}
         isOpen={isDrawerOpen}
         onClose={handleCloseDrawer}
+        detailsLink={activeDriver && (
+          <Link to={`${DRIVERS}/${activeDriver.id}`} className="mt-2 inline-flex text-sm font-semibold text-primary hover:underline">
+            Open full driver profile
+          </Link>
+        )}
         onSuccess={(updated) => {
           if (updated) setSelectedDriver(updated)
           refetch()

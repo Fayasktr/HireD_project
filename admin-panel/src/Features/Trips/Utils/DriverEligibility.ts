@@ -1,4 +1,5 @@
 import type { Driver } from '@/Features/Drivers/Types'
+import type { DriverSuggestion } from '@/Features/Orders/Types'
 
 export function normalizeVehicleCategory(v?: string | null): string {
   if (!v) return ''
@@ -60,7 +61,6 @@ export interface EligibilityEvaluation {
   isEligible: boolean
   isVehicleMatch: boolean
   isCalendarAvailable: boolean
-  isSlotFree: boolean
   isActiveStatus: boolean
   conflictReasons: string[]
 }
@@ -99,26 +99,12 @@ export function evaluateDriverEligibility(
     reasons.push(`Driver marked calendar as UNAVAILABLE on ${tripDate}`)
   }
 
-  // 4. Schedule / Overlap Conflict (No other trip at date/time)
-  // If the driver is the one currently assigned to this trip, they don't conflict with their own trip
-  const isCurrentDriverOnThisTrip = Boolean(trip.driverId && driver.id === trip.driverId)
-  const isSlotFree = Boolean(
-    !tripDate ||
-      !driver.tripAssignedDates ||
-      isCurrentDriverOnThisTrip ||
-      !driver.tripAssignedDates.includes(tripDate)
-  )
-  if (!isSlotFree) {
-    reasons.push(`Driver already has another trip booking on ${tripDate}`)
-  }
-
-  const isEligible = isActiveStatus && isVehicleMatch && isCalendarAvailable && isSlotFree
+  const isEligible = isActiveStatus && isVehicleMatch && isCalendarAvailable
 
   return {
     isEligible,
     isVehicleMatch,
     isCalendarAvailable,
-    isSlotFree,
     isActiveStatus,
     conflictReasons: reasons,
   }
@@ -131,7 +117,11 @@ export function filterEligibleDrivers(
     vehicleType: string
     driverId?: string | null
     id?: string
-  }
+  },
+  candidates: DriverSuggestion[],
 ): Driver[] {
-  return drivers.filter((driver) => evaluateDriverEligibility(driver, trip).isEligible)
+  const rank = new Map(candidates.map((candidate, index) => [candidate.id, index]))
+  return drivers
+    .filter((driver) => evaluateDriverEligibility(driver, trip).isEligible)
+    .sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity))
 }

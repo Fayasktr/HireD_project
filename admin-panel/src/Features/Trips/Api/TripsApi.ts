@@ -180,6 +180,7 @@ let inFlightSummaryPromise: Promise<TripsSummary> | null = null
 
 export const tripsApi = {
   async getTrips(params?: {
+    driverId?: string
     search?: string
     status?: TripStatus
     delayed?: boolean
@@ -299,6 +300,7 @@ export const tripsApi = {
     driverPhone?: string
     driverVehicleNumber?: string
     reason?: string
+    opsOverrideConfirm?: boolean
     outsourcedAmount?: number
   }): Promise<Trip> {
     try {
@@ -310,6 +312,7 @@ export const tripsApi = {
               newDriverId: params.driverId,
               reason: params.reason || 'Operational driver assignment via dispatch desk',
               outsourcedAmount: params.outsourcedAmount,
+              opsOverrideConfirm: params.opsOverrideConfirm,
             })
           }
           throw err

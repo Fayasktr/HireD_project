@@ -7,6 +7,8 @@ import { Textarea } from '@/Components/Ui/Textarea'
 import { Select } from '@/Components/Ui/Select'
 import { Alert } from '@/Components/Ui/Alert'
 import { LocationPickerModal } from '@/Components/Location/LocationPickerModal'
+import { useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { getDriverAvailabilityBadgeMeta } from '@/Features/Orders/Utils/CandidateDriverUtils'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
 import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -59,7 +61,19 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
   const editMutation = useEditPreStartTrip()
   const { data: driversData } = useDrivers({ status: 'ACTIVE' }, { enabled: isOpen })
   const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
-  const activeDrivers = driversData?.items || []
+  const scheduledDate = new Date(scheduledAt)
+  const { data: candidates = [] } = useSuggestedDrivers({
+    scheduledAt: Number.isFinite(scheduledDate.getTime()) ? scheduledDate.toISOString() : undefined,
+    excludeTripId: trip.id,
+    pickupLatitude,
+    pickupLongitude,
+  }, isOpen)
+  const candidatesById = new Map(candidates.map((candidate, index) => [candidate.id, { candidate, index }]))
+  const activeDrivers = [...(driversData?.items || [])].sort((a, b) =>
+    (candidatesById.get(a.id)?.index ?? Infinity) - (candidatesById.get(b.id)?.index ?? Infinity)
+  )
+  const requiresOverride = selectedDriverId !== trip.driverId &&
+    candidatesById.get(selectedDriverId)?.candidate.requiresOverride
   const regions = regionsData?.items || []
 
   if (!isOpen) return null
@@ -74,6 +88,10 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
 
     if (!isEditable) {
       setErrorMessage('Completed or cancelled trips cannot be edited.')
+      return
+    }
+    if (requiresOverride && !opsOverrideConfirm) {
+      setErrorMessage('Please confirm the dispatch override for this driver.')
       return
     }
     if (!pickupAddress.trim() || pickupAddress.trim().length < 5) {
@@ -263,14 +281,22 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
               id="edit-assigned-driver"
               label="Assigned Driver"
               value={selectedDriverId}
-              onChange={(val) => setSelectedDriverId(val)}
+              onChange={(value) => {
+                setSelectedDriverId(value)
+                setOpsOverrideConfirm(false)
+              }}
               disabled={!isEditable}
               options={[
                 { value: '', label: 'Unassigned (No driver assigned)' },
-                ...activeDrivers.map((d) => ({
-                  value: d.id,
-                  label: `${d.fullName} (${d.driverCode || 'Active'}) — ${d.phone}`,
-                })),
+                ...activeDrivers.map((driver) => {
+                  const entry = candidatesById.get(driver.id)
+                  return {
+                    value: driver.id,
+                    label: `${driver.fullName} (${driver.driverCode || 'Active'}) — ${driver.phone}`,
+                    badge: entry?.candidate.availabilityLabel,
+                    description: entry ? getDriverAvailabilityBadgeMeta(entry.candidate).description : undefined,
+                  }
+                }),
               ]}
             />
 
@@ -440,7 +466,7 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
               disabled={!isEditable}
             />
             <label htmlFor="ops-override-confirm" className="text-xs text-text cursor-pointer select-none">
-              <strong>Confirm Operations Dispatch Override:</strong> Broadcast updated schedule notification to assigned driver and client SPOC.
+              Confirm override for unmarked availability or a late or unknown pickup arrival
             </label>
           </div>
 

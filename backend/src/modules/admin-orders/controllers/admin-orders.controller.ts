@@ -108,6 +108,8 @@ export class AdminOrdersController implements IAdminOrdersController {
       const drivers = await this.service.listCandidateDrivers({
         scheduledAt: rawQuery.scheduledAt,
         excludeTripId: rawQuery.excludeTripId,
+        pickupLatitude: rawQuery.pickupLatitude,
+        pickupLongitude: rawQuery.pickupLongitude,
         regionId: rawQuery.regionId,
         ...(regionIds ? { regionIds } : {}),
       });

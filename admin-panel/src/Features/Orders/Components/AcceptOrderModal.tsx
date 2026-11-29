@@ -57,7 +57,11 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
 
   const scheduledIso = resolveOrderScheduledAtIso(order)
   const { data: drivers = [], isLoading: isLoadingDrivers } = useSuggestedDrivers(
-    scheduledIso ? { scheduledAt: scheduledIso } : undefined
+    {
+      scheduledAt: scheduledIso,
+      pickupLatitude: order.pickupLatitude,
+      pickupLongitude: order.pickupLongitude,
+    }
   )
   const selectedDriver = drivers.find((d) => d.id === selectedDriverId) ?? null
   const needsOverride = Boolean(selectedDriver?.requiresOverride)
@@ -175,7 +179,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
 
     setAmountError(null)
     if (selectedDriverId && needsOverride && !opsOverrideConfirm) {
-      const msg = 'Please confirm override for driver with unmarked availability.'
+      const msg = 'Please confirm the dispatch override for this driver.'
       setErrorMessage(msg)
       toast.warning(msg)
       return
@@ -399,7 +403,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
               }}
               className="mt-0.5 accent-amber-600"
             />
-            <span>Confirm override for driver with unmarked availability</span>
+            <span>Confirm override for this driver</span>
           </label>
         )}
       </div>

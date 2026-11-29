@@ -257,14 +257,19 @@ describe('AdminOrdersService - Direct Driver Dispatch Unit Tests (ADM-018 / US-0
       ).rejects.toThrow('Driver is marked unavailable on the scheduled date');
     });
 
-    it('throws BadRequestError (400) when driver has a conflicting trip within +/- 3 hours', async () => {
+    it('requires confirmation before dispatching a driver with unknown pickup arrival', async () => {
       await expect(
         service.dispatchOrder(acceptedOrderId, { driverId: conflictingDriverId })
       ).rejects.toThrow(BadRequestError);
 
       await expect(
         service.dispatchOrder(acceptedOrderId, { driverId: conflictingDriverId })
-      ).rejects.toThrow('Driver has a conflicting scheduled trip within the 3-hour window');
+      ).rejects.toThrow('Driver has a trip commitment with a late or unknown pickup arrival; confirm the dispatch override');
+      const result = await service.dispatchOrder(acceptedOrderId, {
+        driverId: conflictingDriverId,
+        opsOverrideConfirm: true,
+      });
+      expect(result.trip.driverId).toBe(conflictingDriverId);
     });
   });
 
@@ -488,8 +493,50 @@ describe('AdminOrdersService - Direct Driver Dispatch Unit Tests (ADM-018 / US-0
       expect(candidates[0].isSelectable).toBe(true);
       expect(candidates[2].requiresOverride).toBe(true);
       expect(candidates[3].id).toBe(conflictingDriverId);
-      expect(candidates[3].isSelectable).toBe(false);
+      expect(candidates[3].isSelectable).toBe(true);
+      expect(candidates[3].requiresOverride).toBe(true);
       expect(candidates[3].conflictTrip).not.toBeNull();
+    });
+    it('ranks free drivers first and requires confirmation only when pickup timing is late or unknown', async () => {
+      repo.seedDriver({
+        id: conflictingDriverId,
+        driverCode: 'DRV-ON-TRIP',
+        fullName: 'Driver On Trip',
+        phone: '+919876543210',
+        status: 'ACTIVE',
+        trips: [{
+          id: 'trp-active',
+          status: 'ONGOING',
+          scheduledAt: new Date('2099-10-25T09:00:00Z'),
+          execution: { startedAt: new Date('2099-10-25T09:30:00Z') },
+          route: { etaMinutes: 30, destinationLatitude: 10, destinationLongitude: 76 },
+        }],
+      });
+      const scheduledAt = new Date('2099-10-25T10:30:00Z');
+      const pickup = { pickupLatitude: 10.01, pickupLongitude: 76 };
+      const candidates = await service.listCandidateDrivers({ scheduledAt, ...pickup });
+      expect(candidates[0].id).toBe(activeDriverId);
+      expect(candidates.find((driver) => driver.id === conflictingDriverId)).toMatchObject({
+        availabilityLabel: 'On time',
+        requiresOverride: false,
+        conflictTrip: {
+          expectedCompletionAt: '2099-10-25T10:00:00.000Z',
+          estimatedPickupArrivalAt: '2099-10-25T10:10:00.000Z',
+        },
+      });
+
+      const latePickup = new Date('2099-10-25T10:05:00Z');
+      const lateCandidates = await service.listCandidateDrivers({ scheduledAt: latePickup, ...pickup });
+      expect(lateCandidates.find((driver) => driver.id === conflictingDriverId)).toMatchObject({
+        availabilityLabel: 'Expected late',
+        isSelectable: true,
+        requiresOverride: true,
+      });
+      const unknownCandidates = await service.listCandidateDrivers({ scheduledAt });
+      expect(unknownCandidates.find((driver) => driver.id === conflictingDriverId)).toMatchObject({
+        availabilityLabel: 'Arrival unknown',
+        requiresOverride: true,
+      });
     });
   });
 });

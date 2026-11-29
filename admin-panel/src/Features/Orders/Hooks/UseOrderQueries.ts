@@ -126,8 +126,11 @@ export function useSuggestedDrivers(params?: {
   scheduledAt?: string
   excludeTripId?: string
   regionId?: string
-}) {
+  pickupLatitude?: number
+  pickupLongitude?: number
+}, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ORDER_QUERY_KEYS.drivers(params),
     queryFn: () => orderApi.getSuggestedDrivers(params),
   })

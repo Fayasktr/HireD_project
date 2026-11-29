@@ -220,7 +220,7 @@ describe('Admin Direct Trips Route Integration Tests (POST /api/v1/staff/trips)'
 
       expect(res.body.success).toBe(false);
       expect(res.body.error.code).toBe('BAD_REQUEST');
-      expect(res.body.error.message).toContain('Driver has a conflicting scheduled trip within the 3-hour window');
+      expect(res.body.error.message).toContain('Driver has a trip commitment with a late or unknown pickup arrival; confirm the dispatch override');
     });
   });
 });

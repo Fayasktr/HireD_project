@@ -85,7 +85,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       responseStatus: 'NOT_MARKED' | 'YES' | 'NO';
       requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
     }>;
-    trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
+    trips?: DispatchCandidateDriverDto['activeTrips'];
   }>();
   private clientPriceCharts = new Map<string, NonNullable<OrderEstimateContextRecord['clientChart']>>();
   private activeDriverPayoutChart: OrderEstimateContextRecord['driverChart'] = null;
@@ -185,7 +185,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       responseStatus: 'NOT_MARKED' | 'YES' | 'NO';
       requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
     }>;
-    trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
+    trips?: DispatchCandidateDriverDto['activeTrips'];
   }): void {
     this.drivers.set(driver.id, driver);
   }

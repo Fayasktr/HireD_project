@@ -404,7 +404,7 @@ describe('AcceptOrderModal & DispatchDriverModal Fare Estimation & Payout Previe
     })
   })
 
-  it('shows Available, Unmarked, and disabled Busy drivers with badges and requires override confirmation for Unmarked drivers', async () => {
+  it('shows the busy driver’s expected finish and pickup arrival and requires confirmation before assigning', async () => {
     const user = userEvent.setup()
     let capturedDispatchPayload: Record<string, unknown> | null = null
     const acceptedOrder: Order = { ...baseOrder, status: 'ACCEPTED', amount: 290 }
@@ -446,13 +446,15 @@ describe('AcceptOrderModal & DispatchDriverModal Fare Estimation & Payout Previe
                 phone: '+919900110003',
                 vehicleNumber: 'KL-07-AA-1003',
                 availabilityStatus: 'BUSY',
-                availabilityLabel: 'Busy',
-                isSelectable: false,
-                requiresOverride: false,
+                availabilityLabel: 'Expected late',
+                isSelectable: true,
+                requiresOverride: true,
                 conflictTrip: {
                   id: 'trp-99',
                   code: 'TRP-20261127-9999',
                   scheduledAt: '2026-11-27T14:35:00.000Z',
+                  expectedCompletionAt: '2026-11-27T15:05:00.000Z',
+                  estimatedPickupArrivalAt: '2026-11-27T15:15:00.000Z',
                 },
               },
             ],
@@ -471,8 +473,8 @@ describe('AcceptOrderModal & DispatchDriverModal Fare Estimation & Payout Previe
               id: 'trp-new',
               code: 'TRP-NEW-1',
               status: 'ASSIGNED',
-              driverId: 'drv-unmarked',
-              driverName: 'Babu Unmarked',
+              driverId: 'drv-busy',
+              driverName: 'Chetan Busy',
               driverPhone: '+919900110002',
               vehicleNumber: 'KL-07-AA-1002',
               scheduledAt: acceptedOrder.scheduledAt,
@@ -490,19 +492,12 @@ describe('AcceptOrderModal & DispatchDriverModal Fare Estimation & Payout Previe
     expect(await screen.findByText('Arjun Available')).toBeInTheDocument()
     expect(screen.getByText('Available')).toBeInTheDocument()
     expect(screen.getByText('Unmarked')).toBeInTheDocument()
-    expect(screen.getByText('Busy')).toBeInTheDocument()
-    expect(screen.getByText(/Conflict: TRP-20261127-9999/i)).toBeInTheDocument()
+    expect(screen.getByText('Expected late')).toBeInTheDocument()
+    expect(screen.getByText(/Expected to finish .* Estimated at next pickup/i)).toBeInTheDocument()
 
-    // Clicking disabled Busy driver must not select it
     await user.click(screen.getByText('Chetan Busy'))
-    expect(
-      screen.queryByText(/Confirm override for driver with unmarked availability/i),
-    ).not.toBeInTheDocument()
-
-    // Selecting Unmarked driver shows override checkbox and requires checking before submit
-    await user.click(screen.getByText('Babu Unmarked'))
     const overrideCheckbox = await screen.findByRole('checkbox', {
-      name: /Confirm override for driver with unmarked availability/i,
+      name: /Confirm override for this driver/i,
     })
     await user.click(screen.getByRole('button', { name: /Assign Driver/i }))
     expect(capturedDispatchPayload).toBeNull()
@@ -512,7 +507,7 @@ describe('AcceptOrderModal & DispatchDriverModal Fare Estimation & Payout Previe
 
     await waitFor(() => {
       expect(capturedDispatchPayload).toEqual({
-        driverId: 'drv-unmarked',
+        driverId: 'drv-busy',
         scheduledAt: acceptedOrder.scheduledAt,
         opsOverrideConfirm: true,
       })

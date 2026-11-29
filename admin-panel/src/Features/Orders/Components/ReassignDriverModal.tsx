@@ -7,7 +7,7 @@ import { useReassignDriver, useSuggestedDrivers } from '@/Features/Orders/Hooks/
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
 import { CandidateDriverBadge } from '@/Features/Orders/Components/CandidateDriverBadge'
-import { resolveOrderScheduledAtIso } from '@/Features/Orders/Utils/CandidateDriverUtils'
+import { getDriverAvailabilityBadgeMeta, resolveOrderScheduledAtIso } from '@/Features/Orders/Utils/CandidateDriverUtils'
 import { Truck, CheckCircle2 } from 'lucide-react'
 import type { Order } from '@/Features/Orders/Types'
 
@@ -36,6 +36,8 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
   const { data: drivers = [] } = useSuggestedDrivers({
     ...(scheduledIso ? { scheduledAt: scheduledIso } : {}),
     ...(order.tripId ? { excludeTripId: order.tripId } : {}),
+    pickupLatitude: order.pickupLatitude,
+    pickupLongitude: order.pickupLongitude,
   })
 
   // Filter out current driver
@@ -62,7 +64,7 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
     }
 
     if (needsOverride && !opsOverrideConfirm) {
-      const msg = 'Please confirm override for driver with unmarked availability.'
+      const msg = 'Please confirm the dispatch override for this driver.'
       setErrorMessage(msg)
       toast.warning(msg)
       return
@@ -153,7 +155,7 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
                     </div>
                     <p className="text-xs text-text-muted mt-0.5 truncate">
                       {drv.vehiclePlate || drv.vehicleNumber || '—'} • {drv.phone}
-                      {drv.conflictTrip ? ` • Conflict: ${drv.conflictTrip.code}` : ''}
+                      {drv.conflictTrip ? ` • ${getDriverAvailabilityBadgeMeta(drv).description}` : ''}
                     </p>
                   </div>
                 </div>
@@ -179,7 +181,7 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
               }}
               className="mt-0.5 accent-amber-600"
             />
-            <span>Confirm override for driver with unmarked availability</span>
+            <span>Confirm override for this driver</span>
           </label>
         )}
       </div>

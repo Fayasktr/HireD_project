@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Prisma, PrismaClient, TripPayoutStatus, TripStatus } from '@prisma/client';
 import { NotFoundError } from '@shared/errors/app.error.js';
+import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util.js';
 import { releaseReservedCredit, reserveCompanyCredit } from '@shared/credit/revolving-credit.helper.js';
 import { buildRouteShortLabel, extractShortPlaceName } from '@shared/location/short-place-name.util.js';
 import {
@@ -44,8 +45,12 @@ export async function findDriverForDispatch(
         },
       },
       trips: {
-        where: { status: { in: ['ASSIGNED', 'ONGOING'] } },
-        select: { id: true, status: true, scheduledAt: true },
+        where: { status: { in: ACTIVE_TRIP_STATUSES } },
+        select: {
+          id: true, status: true, scheduledAt: true,
+          execution: { select: { startedAt: true } },
+          route: { select: { etaMinutes: true, destinationLatitude: true, destinationLongitude: true } },
+        },
       },
     },
   });
@@ -102,8 +107,12 @@ export async function listCandidateDrivers(
         },
       },
       trips: {
-        where: { status: { in: ['ASSIGNED', 'ONGOING'] } },
-        select: { id: true, code: true, status: true, scheduledAt: true },
+        where: { status: { in: ACTIVE_TRIP_STATUSES } },
+        select: {
+          id: true, code: true, status: true, scheduledAt: true,
+          execution: { select: { startedAt: true } },
+          route: { select: { etaMinutes: true, destinationLatitude: true, destinationLongitude: true } },
+        },
       },
     },
     orderBy: { user: { fullName: 'asc' } },
@@ -446,14 +455,14 @@ export async function findTripById(prisma: PrismaClient, tripId: string): Promis
     const trip = await prisma.trip.findFirst({
       where: { status: 'ASSIGNED' },
       orderBy: { updatedAt: 'desc' },
-      include: { closure: true },
+      include: { closure: true, route: { select: { pickupLatitude: true, pickupLongitude: true } } },
     });
     return trip ? toTripDomain(trip) : null;
   }
 
   const trip = await prisma.trip.findUnique({
     where: { id: tripId },
-    include: { closure: true },
+    include: { closure: true, route: { select: { pickupLatitude: true, pickupLongitude: true } } },
   });
   return trip ? toTripDomain(trip) : null;
 }

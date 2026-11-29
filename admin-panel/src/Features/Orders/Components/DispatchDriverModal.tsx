@@ -12,7 +12,7 @@ import {
 } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { DriverPayoutPreviewCard } from '@/Features/Orders/Components/DriverPayoutPreviewCard'
 import { CandidateDriverBadge } from '@/Features/Orders/Components/CandidateDriverBadge'
-import { resolveOrderScheduledAtIso } from '@/Features/Orders/Utils/CandidateDriverUtils'
+import { getDriverAvailabilityBadgeMeta, resolveOrderScheduledAtIso } from '@/Features/Orders/Utils/CandidateDriverUtils'
 import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
@@ -52,7 +52,11 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
   const scheduledIso = resolveOrderScheduledAtIso(order)
   const dispatchMutation = useDispatchOrder()
   const { data: drivers = [] } = useSuggestedDrivers(
-    scheduledIso ? { scheduledAt: scheduledIso } : undefined
+    {
+      scheduledAt: scheduledIso,
+      pickupLatitude: order.pickupLatitude,
+      pickupLongitude: order.pickupLongitude,
+    }
   )
   const selectedDriver = drivers.find((d) => d.id === driverId) ?? null
   const needsOverride = Boolean(selectedDriver?.requiresOverride)
@@ -89,7 +93,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
     }
 
     if (needsOverride && !opsOverrideConfirm) {
-      const msg = 'Please confirm override for driver with unmarked availability.'
+      const msg = 'Please confirm the dispatch override for this driver.'
       setErrorMessage(msg)
       toast.warning(msg)
       return
@@ -202,7 +206,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
                     </div>
                     <p className="text-xs text-text-muted mt-0.5 truncate">
                       {drv.vehiclePlate || drv.vehicleNumber || '—'} • {drv.phone}
-                      {drv.conflictTrip ? ` • Conflict: ${drv.conflictTrip.code}` : ''}
+                      {drv.conflictTrip ? ` • ${getDriverAvailabilityBadgeMeta(drv).description}` : ''}
                     </p>
                   </div>
                 </div>
@@ -228,7 +232,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
               }}
               className="mt-0.5 accent-amber-600"
             />
-            <span>Confirm override for driver with unmarked availability</span>
+            <span>Confirm override for this driver</span>
           </label>
         )}
       </div>

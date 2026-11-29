@@ -77,6 +77,8 @@ export class TripPreStartEditService {
         {
           isReplacement: true,
           excludeTripId: existing.id,
+          pickupLatitude: dto.pickupLatitude ?? existing.route?.pickupLatitude,
+          pickupLongitude: dto.pickupLongitude ?? existing.route?.pickupLongitude,
           opsOverrideConfirm: dto.opsOverrideConfirm,
         },
       );

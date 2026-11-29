@@ -222,6 +222,7 @@ export interface CreateTripInput {
   transmission?: 'MANUAL' | 'AUTOMATIC' | string | null
   tripAmount: number
   driverSplitPercent?: number
+  opsOverrideConfirm?: boolean
   driverId?: string | null
   outsourcedAmount?: number
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS'

@@ -55,10 +55,11 @@ class Trip {
     this.parentTripId,
     this.legIndex,
     this.legs = const [],
+    this.startLockedFromApi,
   });
 
-  /// Start is unlocked this long before [scheduledAt] (client-side UX only).
-  /// The server must still reject starts that are too early.
+  /// Fallback unlock window before [scheduledAt] when API omits [startLockedFromApi].
+  /// Keep aligned with backend `TRIP_START_UNLOCK_BUFFER_MS` (1 hour).
   static const Duration startUnlockBuffer = Duration(hours: 1);
 
   final String id;
@@ -120,6 +121,9 @@ class Trip {
   /// Nested child legs on a Vehicle Change parent (empty for normal trips).
   final List<TripLeg> legs;
 
+  /// Server [startLocked] when present. Prefer this over local schedule math.
+  final bool? startLockedFromApi;
+
   /// Short pickup label for compact cards.
   String get cardPickupLabel {
     final short = pickupShortName?.trim();
@@ -156,8 +160,12 @@ class Trip {
     return clock.isBefore(startUnlockAt);
   }
 
-  /// Schedule lock derived from [scheduledAt] (1 hour before start).
-  bool get startLocked => isStartLockedAt();
+  /// Prefer server [startLocked] when present; otherwise local schedule buffer.
+  bool get startLocked {
+    final fromApi = startLockedFromApi;
+    if (fromApi != null) return fromApi;
+    return isStartLockedAt();
+  }
 
   bool get canStart => isAssigned && !startLocked;
 
@@ -211,6 +219,8 @@ class Trip {
     int? legIndex,
     bool clearLegIndex = false,
     List<TripLeg>? legs,
+    bool? startLockedFromApi,
+    bool clearStartLockedFromApi = false,
   }) {
     return Trip(
       id: id,
@@ -260,6 +270,9 @@ class Trip {
           clearParentTripId ? null : (parentTripId ?? this.parentTripId),
       legIndex: clearLegIndex ? null : (legIndex ?? this.legIndex),
       legs: legs ?? this.legs,
+      startLockedFromApi: clearStartLockedFromApi
+          ? null
+          : (startLockedFromApi ?? this.startLockedFromApi),
     );
   }
 }

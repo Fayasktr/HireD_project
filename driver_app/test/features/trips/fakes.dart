@@ -49,6 +49,7 @@ Trip sampleTrip({
   String? parentTripId,
   int? legIndex,
   List<TripLeg> legs = const [],
+  bool? startLockedFromApi,
 }) {
   return Trip(
     id: id,
@@ -70,6 +71,7 @@ Trip sampleTrip({
     parentTripId: parentTripId,
     legIndex: legIndex,
     legs: legs,
+    startLockedFromApi: startLockedFromApi,
   );
 }
 
@@ -317,6 +319,15 @@ class FakeTripRemoteDataSource implements TripRemoteDataSource {
     required String tripId,
     required TripEvidenceType evidenceType,
     required String contentType,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<String> uploadLocalEvidenceFile({
+    required String tripId,
+    required TripEvidenceType evidenceType,
+    required String localPath,
   }) async {
     throw UnimplementedError();
   }

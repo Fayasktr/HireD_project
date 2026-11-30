@@ -4,26 +4,19 @@ import {
   MapPin,
   Clock,
   AlertTriangle,
-  ShieldAlert,
   Radio,
   Truck,
   Phone,
   Calendar,
   Navigation,
-  Check,
   CheckCircle2,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui'
 import { formatDelayTime } from '@/Lib/Utils'
 import { toast } from '@/Store/UseToastStore'
-import {
-  useApproveConcern,
-  useRejectConcern,
-  useCloseTripWithoutOtp,
-} from '../Hooks/UseTelemetryQueries'
-import { RejectConcernModal } from './RejectConcernModal'
+import { useCloseTripWithoutOtp } from '../Hooks/UseTelemetryQueries'
 import { CloseTripWithoutOtpModal } from './CloseTripWithoutOtpModal'
-import type { LiveTrip, DriverConcernItem, ConcernReason, ConcernStatus } from '../Types'
+import type { LiveTrip } from '../Types'
 
 interface LiveTripDetailDrawerProps {
   trip: LiveTrip | null
@@ -36,11 +29,8 @@ export function LiveTripDetailDrawer({
   isOpen,
   onClose,
 }: LiveTripDetailDrawerProps) {
-  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false)
   const [isCloseModalOpen, setIsCloseModalOpen] = useState(false)
 
-  const approveMutation = useApproveConcern()
-  const rejectMutation = useRejectConcern()
   const closeTripMutation = useCloseTripWithoutOtp()
 
   if (!isOpen || !trip) return null
@@ -54,63 +44,10 @@ export function LiveTripDetailDrawer({
   const driver = trip.driver
   const origin = trip.origin
   const destination = trip.destination
-  const concern = trip.concern
 
   const isOnTime = telemetry.delaySeverity === 'ON_TIME'
   const isDelayed = telemetry.delaySeverity === 'DELAYED'
   const isCritical = telemetry.delaySeverity === 'CRITICAL'
-
-  const handleApproveConcern = async () => {
-    if (!concern?.id) return
-    try {
-      await approveMutation.mutateAsync({
-        id: concern.id,
-        remark: 'Emergency distress incident accepted by live tracking desk admin.',
-      })
-      toast.success(`Incident alert on trip ${trip.code} accepted successfully.`)
-    } catch {
-      toast.error('Could not accept concern. Please try again.')
-    }
-  }
-
-  const handleRejectConfirm = async (id: string, reason: string) => {
-    await rejectMutation.mutateAsync({ id, reason })
-    toast.success('Concern rejection reason recorded successfully.')
-  }
-
-  // Construct concern item projection for the modal
-  const concernItemForModal: DriverConcernItem | null = concern
-    ? {
-        id: concern.id,
-        tripId: trip.id,
-        tripCode: trip.code,
-        tripStatus: 'ONGOING',
-        companyName: companyDisplay,
-        type: 'EMERGENCY',
-        reason: (concern.reason as ConcernReason) || 'OTHER',
-        description: concern.description || 'Emergency incident en-route',
-        status: (concern.status as ConcernStatus) || 'PENDING_REVIEW',
-        remark: null,
-        raisedAt: concern.raisedAt || new Date().toISOString(),
-        latitude: telemetry.lastKnownLatitude,
-        longitude: telemetry.lastKnownLongitude,
-        driver: {
-          id: driver.id || '',
-          driverCode: driver.driverCode || 'DRV-N/A',
-          fullName: driver.fullName || 'Assigned Driver',
-          phone: driver.phone || '+91 90000 00000',
-          district: driver.district || 'Ernakulam',
-          vehicleType: driver.vehicleType || 'van',
-          vehicleNumber: driver.vehicleNumber || 'KL-07-XX-0000',
-          vehicleModel: driver.vehicleModel,
-        },
-        route: {
-          pickupAddress: origin.address || 'Origin Depot',
-          dropAddress: destination.address || 'Destination Hub',
-          scheduledAt: telemetry.scheduledAt || new Date().toISOString(),
-        },
-      }
-    : null
 
   const handleCloseTripWithoutOtp = async (reason: string) => {
     if (!trip) return
@@ -171,65 +108,6 @@ export function LiveTripDetailDrawer({
 
         {/* Drawer Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-          {/* Emergency Distress Concern Banner */}
-          {concern?.hasConcern && (
-            <div
-              role="alert"
-              className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-900 space-y-3"
-            >
-              <div className="flex items-center justify-between gap-2 font-bold text-sm text-red-700">
-                <div className="flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-red-600" />
-                  <span>Distress Incident Alert: {concern.reason || 'Distress signal'}</span>
-                </div>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-600 text-white font-mono ml-auto">
-                  {concern.status || 'PENDING_REVIEW'}
-                </span>
-              </div>
-
-              <p className="text-xs text-red-800 font-medium">{concern.description}</p>
-
-              <div className="text-[10px] text-red-600 flex items-center justify-between pt-1 border-t border-red-500/20">
-                <span className="flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  Reported: {concern.raisedAt ? new Date(concern.raisedAt).toLocaleString('en-IN', { hour12: true }) : 'N/A'}
-                </span>
-                <a
-                  href={`tel:${driver.phone || ''}`}
-                  className="font-bold underline flex items-center gap-1"
-                >
-                  <Phone className="w-3 h-3" />
-                  Call Driver ({driver.phone || 'N/A'})
-                </a>
-              </div>
-
-              {/* Action buttons inside drawer if pending */}
-              {(!concern.status || concern.status === 'PENDING_REVIEW' || concern.status === 'OPEN') && (
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-red-500/20">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setIsRejectModalOpen(true)}
-                    disabled={rejectMutation.isPending || approveMutation.isPending}
-                    className="h-7 px-3 text-xs font-semibold text-rose-600 border-rose-500/30 hover:bg-rose-500/20 gap-1"
-                  >
-                    <X className="w-3 h-3" />
-                    <span>Reject</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={handleApproveConcern}
-                    disabled={approveMutation.isPending || rejectMutation.isPending}
-                    className="h-7 px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
-                  >
-                    <Check className="w-3 h-3" />
-                    <span>Accept Incident</span>
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-
           {/* Status & ETA Overview Card */}
           <div className="p-4 rounded-2xl bg-page border border-border space-y-3">
             <div className="flex items-center justify-between">
@@ -435,15 +313,6 @@ export function LiveTripDetailDrawer({
       </div>
 
       <div onClick={(e) => e.stopPropagation()}>
-        {/* Reject Modal */}
-        <RejectConcernModal
-          concern={concernItemForModal}
-          isOpen={isRejectModalOpen}
-          onClose={() => setIsRejectModalOpen(false)}
-          onConfirm={handleRejectConfirm}
-          isSubmitting={rejectMutation.isPending}
-        />
-
         {/* Close Trip Without OTP Modal */}
         <CloseTripWithoutOtpModal
           trip={trip}

@@ -304,7 +304,6 @@ export interface LiveTripDto {
 export interface LiveTripsSummaryDto {
   totalOngoing: number;
   totalAssigned: number;
-  totalWithConcerns: number;
   totalDelayed: number;
 }
 
@@ -327,7 +326,6 @@ export interface LiveTripsQueryDto {
   companyId?: string;
   driverId?: string;
   search?: string;
-  hasConcern?: boolean;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP';

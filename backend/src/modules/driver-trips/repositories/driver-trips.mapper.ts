@@ -3,9 +3,7 @@ import {
   B2cTripType,
   CustomChecklistConfigItem,
   DriverConcern,
-  DriverConcernReason,
   TripCategory,
-  TripConcernReason,
   TripEntityType,
   TripHistoryQuery,
   TripPayoutHoldStatus,
@@ -237,15 +235,4 @@ export function toHistoryTripDetailsRecord(trip: any): HistoryTripDetailsRecord 
     closureNotedAt: closure.closureNotedAt ?? null,
     expenses: trip.expenses ?? [],
   };
-}
-
-export function fromLegacyTripConcernReason(reason: TripConcernReason): DriverConcernReason {
-  const map: Record<TripConcernReason, DriverConcernReason> = {
-    scheduleConflict: 'SCHEDULE_CONFLICT',
-    familyEmergency: 'FAMILY_EMERGENCY',
-    vehicleIssue: 'VEHICLE_ISSUE',
-    unableToReachPickup: 'UNABLE_TO_REACH_PICKUP',
-    other: 'OTHER',
-  };
-  return map[reason];
 }

@@ -136,7 +136,6 @@ export interface DashboardTripItemDto {
   etaMinutes: number | null;
   status: TripStatus;
   isDelayed: boolean;
-  hasOpenConcern: boolean;
   isBackdated: boolean;
   manualEvidence: boolean;
   distanceVerificationStatus: DistanceVerificationStatus;
@@ -208,7 +207,6 @@ export interface RawDashboardTripRecord {
     tripAmount: unknown;
     payoutHoldStatus: TripPayoutHoldStatus;
   } | null;
-  concerns: Array<{ id: string }>;
 }
 
 export interface IAdminDashboardRepository {
@@ -226,11 +224,9 @@ export interface IAdminDashboardRepository {
     odometerDiscrepancies: number;
     awaitingDistanceVerification: number;
     missingGpsOrEvidence: number;
-    openDriverConcerns: number;
     pendingLeaveRequests: number;
     overdueEscalations: number;
     overdueApprovalEscalations?: number;
-    overdueConcerns?: number;
     overdueDiscrepancies?: number;
     pendingApprovals: number;
     pendingBackdatedReviews: number;

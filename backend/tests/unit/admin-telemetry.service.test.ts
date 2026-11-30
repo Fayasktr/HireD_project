@@ -110,7 +110,6 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
 
       expect(result.summary.totalOngoing).toBe(1);
       expect(result.summary.totalAssigned).toBe(0);
-      expect(result.summary.totalWithConcerns).toBe(0);
       expect(result.pagination.total).toBe(1);
       expect(result.pagination.page).toBe(1);
       expect(result.pagination.limit).toBe(50);
@@ -255,8 +254,8 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
       expect(result.summary.totalAssigned).toBe(1);
     });
 
-    it('filters by pending concerns when hasConcern=true is specified', async () => {
-      const result = await service.getLiveTrips({ hasConcern: true });
+    it('preserves historical concern details for trip inspection', async () => {
+      const result = await service.getLiveTrips({ search: 'TRP-CONCERN-03' });
       expect(result.trips).toHaveLength(1);
       expect(result.trips[0].code).toBe('TRP-CONCERN-03');
       expect(result.trips[0].concern.isPending).toBe(true);

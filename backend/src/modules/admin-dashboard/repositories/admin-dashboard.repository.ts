@@ -3,7 +3,6 @@ import { regionalApprovalWhere } from '@shared/utils/approval-region-scope.util.
 import {
   ApprovalStatus,
   AvailabilityResponseStatus,
-  ConcernStatus,
   DriverDocumentStatus,
   DriverStatus,
   DriverVerificationStage,
@@ -289,8 +288,6 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
       odometerDiscrepancies,
       awaitingDistanceVerification,
       missingGpsOrEvidence,
-      openDriverConcerns,
-      overdueConcerns,
       overdueDiscrepancies,
       pendingLeaveRequests,
       overdueEscalations,
@@ -321,16 +318,6 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
               scheduledAt: { gte: window.startUtc, lte: window.endUtc },
               execution: { gpsSignalPoor: true },
             },
-          })
-        : Promise.resolve(0),
-      sections.operations
-        ? this.prisma.concern.count({
-            where: { status: ConcernStatus.PENDING_REVIEW, trip: tripBase },
-          })
-        : Promise.resolve(0),
-      sections.governance
-        ? this.prisma.concern.count({
-            where: { status: ConcernStatus.PENDING_REVIEW, slaEscalatedAt: { not: null }, trip: tripBase },
           })
         : Promise.resolve(0),
       sections.governance
@@ -416,8 +403,6 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
       odometerDiscrepancies,
       awaitingDistanceVerification,
       missingGpsOrEvidence,
-      openDriverConcerns,
-      overdueConcerns,
       overdueDiscrepancies,
       pendingLeaveRequests,
       overdueEscalations,
@@ -511,10 +496,6 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
               tripAmount: true,
               payoutHoldStatus: true,
             },
-          },
-          concerns: {
-            where: { status: ConcernStatus.PENDING_REVIEW },
-            select: { id: true },
           },
         },
       }),

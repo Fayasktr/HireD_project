@@ -289,8 +289,8 @@ describe.skipIf(!url)('Regional Lead/Head approvals on PostgreSQL', () => {
     });
   });
 
-  it('escalates overdue regional driver concerns once across concurrent sweeps', async () => {
-    const { trip, lead, outside } = await fixture();
+  it('preserves driver concerns and escalates only the overdue odometer review', async () => {
+    const { trip, lead } = await fixture();
     const createdAt = new Date('2026-11-30T14:30:00.000Z');
     const concern = await db!.concern.create({
       data: {
@@ -301,16 +301,27 @@ describe.skipIf(!url)('Regional Lead/Head approvals on PostgreSQL', () => {
     const due = calculateOperatingDueAt(createdAt, env.LEAVE_ESCALATION_SLA_MINUTES * 60_000, {
       startTime: env.OPERATING_HOURS_START, endTime: env.OPERATING_HOURS_END, timeZone: env.AVAILABILITY_TIMEZONE,
     });
-    const notifications = () => db!.notification.findMany({
+    await db!.tripOdometerVerification.update({
+      where: { tripId: trip.id },
+      data: { updatedAt: createdAt },
+    });
+    const concernNotifications = () => db!.notification.findMany({
       where: { type: 'DRIVER_CONCERN_ESCALATED', data: { path: ['concernId'], equals: concern.id } },
+      select: { userId: true },
+    });
+    const odometerNotifications = () => db!.notification.findMany({
+      where: { type: 'ODOMETER_REVIEW_ESCALATED', data: { path: ['tripId'], equals: trip.id } },
       select: { userId: true },
     });
 
     await escalateDriverReviews(db!, new Date(due.getTime() - 1_000));
-    expect(await notifications()).toHaveLength(0);
+    expect(await odometerNotifications()).toHaveLength(0);
     await Promise.all([escalateDriverReviews(db!, due), escalateDriverReviews(db!, due)]);
-    expect(await notifications()).toEqual([{ userId: lead.id }]);
-    expect(lead.id).not.toBe(outside.id);
+    expect(await odometerNotifications()).toEqual([{ userId: lead.id }]);
+    expect(await concernNotifications()).toHaveLength(0);
+    expect(await db!.concern.findUnique({ where: { id: concern.id } })).toMatchObject({
+      status: 'PENDING_REVIEW', slaEscalatedAt: null,
+    });
   });
 
 });

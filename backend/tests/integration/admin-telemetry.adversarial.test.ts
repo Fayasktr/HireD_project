@@ -261,49 +261,15 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       expect((Object.prototype as any).polluted).toBeUndefined();
     });
 
-    it('rejects invalid non-boolean string for hasConcern (?hasConcern=foobar) with 400 VALIDATION_ERROR', async () => {
-      const token = generateToken();
-
+    it('rejects the retired concern filter', async () => {
       const res = await request(app)
-        .get('/api/v1/staff/trips/live?hasConcern=foobar')
-        .set('Authorization', `Bearer ${token}`);
+        .get('/api/v1/staff/trips/live?hasConcern=true')
+        .set('Authorization', `Bearer ${generateToken()}`);
 
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
-      expect(res.body.error.message).toContain('hasConcern must be a boolean');
     });
 
-    it('accepts valid boolean and numeric representations for hasConcern (true, 1, false, 0) with 200 OK', async () => {
-      const token = generateToken();
-      repository.addTrip(createSampleRecord({ id: 'a1111111-1111-1111-1111-111111111111', concernPending: true }));
-      repository.addTrip(createSampleRecord({ id: 'a2222222-2222-2222-2222-222222222222', concernPending: false }));
-
-      const resTrue = await request(app)
-        .get('/api/v1/staff/trips/live?hasConcern=true')
-        .set('Authorization', `Bearer ${token}`);
-      expect(resTrue.status).toBe(200);
-      expect(resTrue.body.data.trips).toHaveLength(1);
-      expect(resTrue.body.data.trips[0].id).toBe('a1111111-1111-1111-1111-111111111111');
-
-      const resOne = await request(app)
-        .get('/api/v1/staff/trips/live?hasConcern=1')
-        .set('Authorization', `Bearer ${token}`);
-      expect(resOne.status).toBe(200);
-      expect(resOne.body.data.trips).toHaveLength(1);
-
-      const resFalse = await request(app)
-        .get('/api/v1/staff/trips/live?hasConcern=false')
-        .set('Authorization', `Bearer ${token}`);
-      expect(resFalse.status).toBe(200);
-      expect(resFalse.body.data.trips).toHaveLength(1);
-      expect(resFalse.body.data.trips[0].id).toBe('a2222222-2222-2222-2222-222222222222');
-
-      const resZero = await request(app)
-        .get('/api/v1/staff/trips/live?hasConcern=0')
-        .set('Authorization', `Bearer ${token}`);
-      expect(resZero.status).toBe(200);
-      expect(resZero.body.data.trips).toHaveLength(1);
-    });
   });
 
   // ============================================================================
@@ -663,7 +629,7 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       expect(res.body.data.timing.isDelayed).toBe(false);
     });
 
-    it('handles trip with in-transit emergency concern: summary.totalWithConcerns >= 1 and concern.isPending is true', async () => {
+    it('retains historical concern details on the trip', async () => {
       const now = new Date();
       const sample = createSampleRecord({
         id: 'd1234567-1234-1234-1234-123456789012',
@@ -691,7 +657,6 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
-      expect(res.body.data.summary.totalWithConcerns).toBeGreaterThanOrEqual(1);
 
       const trip = res.body.data.trips.find((t: any) => t.id === sample.id);
       expect(trip).toBeDefined();
@@ -714,7 +679,6 @@ describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)'
       expect(res.body.data.summary).toEqual({
         totalOngoing: 0,
         totalAssigned: 0,
-        totalWithConcerns: 0,
         totalDelayed: 0,
       });
       expect(res.body.data.pagination).toEqual({

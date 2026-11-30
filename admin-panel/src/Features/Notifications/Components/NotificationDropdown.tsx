@@ -1,3 +1,4 @@
+import { LIVE_MONITOR } from '@/Lib/Constants'
 import React, { useState, useRef, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -85,7 +86,7 @@ export const NotificationDropdown: React.FC = () => {
       navigate(`/approvals?approval=${encodeURIComponent(String(item.data.approvalId))}`)
       setIsOpen(false)
     } else if (item.data?.concernId) {
-      navigate('/concerns')
+      navigate(LIVE_MONITOR)
       setIsOpen(false)
     } else if (item.data?.leaveRequestId) {
       navigate('/drivers?tab=availability')

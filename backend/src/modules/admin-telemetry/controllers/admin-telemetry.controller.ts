@@ -34,7 +34,7 @@ export class AdminTelemetryController implements IAdminTelemetryController {
           sendSuccess(
             res,
             {
-              summary: { totalOngoing: 0, totalAssigned: 0, totalWithConcerns: 0, totalDelayed: 0 },
+              summary: { totalOngoing: 0, totalAssigned: 0, totalDelayed: 0 },
               trips: [],
               pagination: { total: 0, page: rawQuery.page ?? 1, limit: rawQuery.limit ?? 50, totalPages: 1 },
             },

@@ -3,8 +3,6 @@ import { BadRequestError } from '@shared/errors/app.error.js';
 import {
   AddTripExpenseDto,
   CloseTripDto,
-  CreateDriverConcernDto,
-  RaiseTripConcernDto,
   RequestCloseSelfieUploadDto,
   RequestExpenseReceiptUploadDto,
   RequestStartSelfieUploadDto,
@@ -128,30 +126,6 @@ const addTripExpenseSchema = z.object({
 const requestExpenseReceiptUploadSchema = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
 }).strict();
-const raiseTripConcernSchema = z.object({
-  reason: z.enum(['scheduleConflict', 'familyEmergency', 'vehicleIssue', 'unableToReachPickup', 'other']),
-  description: z.string().trim().min(1).max(2000).nullable(),
-}).strict().superRefine((value, context) => {
-  if (value.reason === 'other' && value.description === null) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ['description'], message: 'Description is required when reason is other' });
-  }
-});
-const createDriverConcernSchema = z.object({
-  type: z.enum(['PRE_TRIP', 'EMERGENCY']),
-  reason: z.enum([
-    'SCHEDULE_CONFLICT', 'FAMILY_EMERGENCY', 'VEHICLE_ISSUE', 'UNABLE_TO_REACH_PICKUP',
-    'ACCIDENT', 'FLAT_TIRE', 'VEHICLE_BREAKDOWN', 'MEDICAL_EMERGENCY', 'POLICE_ISSUE', 'OTHER',
-  ]),
-  description: z.string().trim().min(10).max(300),
-  location: coordinatesSchema.optional(),
-}).strict().superRefine((value, context) => {
-  const preTripReasons = new Set(['SCHEDULE_CONFLICT', 'FAMILY_EMERGENCY', 'VEHICLE_ISSUE', 'UNABLE_TO_REACH_PICKUP', 'OTHER']);
-  const emergencyReasons = new Set(['ACCIDENT', 'FLAT_TIRE', 'VEHICLE_BREAKDOWN', 'MEDICAL_EMERGENCY', 'POLICE_ISSUE', 'OTHER']);
-  const allowed = value.type === 'PRE_TRIP' ? preTripReasons : emergencyReasons;
-  if (!allowed.has(value.reason)) context.addIssue({ code: z.ZodIssueCode.custom, path: ['reason'], message: 'Reason does not belong to the selected concern type' });
-  if (value.type === 'PRE_TRIP' && value.location) context.addIssue({ code: z.ZodIssueCode.custom, path: ['location'], message: 'Location is only supported for emergency concerns' });
-});
-
 export function parseStartTripRequest(tripId: string, body: unknown): { tripId: string; dto: StartTripDto } {
   return parseTripRequest(tripId, body, startTripSchema);
 }
@@ -209,14 +183,6 @@ function parseTripRequest<T>(tripId: string, body: unknown, schema: z.ZodType<T>
 
 export function parseAddTripExpenseRequest(tripId: string, body: unknown): { tripId: string; dto: AddTripExpenseDto } {
   return parseTripRequest(tripId, body, addTripExpenseSchema);
-}
-
-export function parseRaiseTripConcernRequest(tripId: string, body: unknown): { tripId: string; dto: RaiseTripConcernDto } {
-  return parseTripRequest(tripId, body, raiseTripConcernSchema);
-}
-
-export function parseCreateDriverConcernRequest(tripId: string, body: unknown): { tripId: string; dto: CreateDriverConcernDto } {
-  return parseTripRequest(tripId, body, createDriverConcernSchema);
 }
 
 export function parseTripId(tripId: unknown): string {

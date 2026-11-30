@@ -1,7 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { TELEMETRY_ENDPOINTS } from '@/Features/Telemetry/Api/Endpoints'
-import type { DriverConcernItem } from '@/Features/Telemetry/Types'
-import { REFERENCE_LIVE_TRIPS, REFERENCE_CONCERNS } from '@/Features/Telemetry/Api/ReferenceTelemetry'
+import { REFERENCE_LIVE_TRIPS } from '@/Features/Telemetry/Api/ReferenceTelemetry'
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
 import { PROFILE_ENDPOINTS } from '@/Features/Profile/Api/Endpoints'
@@ -484,7 +483,6 @@ let inMemoryRegions: MockRegionRecord[] = JSON.parse(JSON.stringify(INITIAL_REGI
 let inMemoryLocations: OperatingLocation[] = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
 let inMemoryPointOfContact: PointOfContactConfig = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
 let inMemoryAdminProfile: AdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
-let inMemoryConcerns: DriverConcernItem[] = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
 
 export const REFERENCE_ADMIN_NOTIFICATIONS: NotificationItem[] = [
   {
@@ -728,7 +726,6 @@ export function resetTestDatabase(): void {
   inMemoryApprovals = JSON.parse(JSON.stringify(INITIAL_APPROVALS))
   inMemoryPointOfContact = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
   inMemoryAdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
-  inMemoryConcerns = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
   inMemoryAdminNotifications = JSON.parse(JSON.stringify(REFERENCE_ADMIN_NOTIFICATIONS))
   inMemoryB2CPackages = JSON.parse(JSON.stringify(INITIAL_B2C_PACKAGES))
   inMemoryB2COtpMap = {}
@@ -823,7 +820,6 @@ export const handlers = [
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase()
     const delayStatus = url.searchParams.get('delayStatus')
-    const hasConcern = url.searchParams.get('hasConcern')
     const vehicleType = url.searchParams.get('vehicleType')
     const district = url.searchParams.get('district')?.toLowerCase()
 
@@ -844,10 +840,6 @@ export const handlers = [
       items = items.filter((t) => t.telemetry.delaySeverity === delayStatus)
     }
 
-    if (hasConcern === 'true' || hasConcern === '1') {
-      items = items.filter((t) => Boolean(t.concern?.hasConcern))
-    }
-
     if (vehicleType && vehicleType !== 'ALL') {
       items = items.filter((t) => t.driver.vehicleType === vehicleType || t.vehicleNeeded === vehicleType)
     }
@@ -859,7 +851,6 @@ export const handlers = [
     const onTimeCount = inMemoryLiveTrips.filter((t) => t.telemetry.delaySeverity === 'ON_TIME').length
     const delayedCount = inMemoryLiveTrips.filter((t) => t.telemetry.delaySeverity === 'DELAYED').length
     const criticalDelayCount = inMemoryLiveTrips.filter((t) => t.telemetry.delaySeverity === 'CRITICAL').length
-    const concernsCount = inMemoryLiveTrips.filter((t) => Boolean(t.concern?.hasConcern)).length
 
     return HttpResponse.json({
       success: true,
@@ -872,7 +863,6 @@ export const handlers = [
           onTimeCount,
           delayedCount,
           criticalDelayCount,
-          concernsCount,
         },
         trips: items,
         pagination: {
@@ -887,161 +877,6 @@ export const handlers = [
     })
   }),
 
-
-  http.get('/api/v1/staff/trips/concerns', ({ request }) => {
-    const url = new URL(request.url)
-    const type = url.searchParams.get('type')
-    const status = url.searchParams.get('status')
-    const search = url.searchParams.get('search')?.toLowerCase()?.trim()
-    const page = Math.max(1, Number(url.searchParams.get('page')) || 1)
-    const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit')) || 10))
-
-    let items = [...inMemoryConcerns]
-
-    if (type && type !== 'ALL') {
-      items = items.filter((c) => c.type === type)
-    }
-
-    if (status && status !== 'ALL') {
-      items = items.filter((c) => c.status === status)
-    }
-
-    if (search) {
-      items = items.filter(
-        (c) =>
-          c.tripCode.toLowerCase().includes(search) ||
-          c.companyName.toLowerCase().includes(search) ||
-          c.driver.fullName.toLowerCase().includes(search) ||
-          c.driver.driverCode.toLowerCase().includes(search) ||
-          c.driver.phone.includes(search) ||
-          c.driver.vehicleNumber.toLowerCase().includes(search) ||
-          c.description.toLowerCase().includes(search) ||
-          c.reason.toLowerCase().includes(search) ||
-          c.route.pickupAddress.toLowerCase().includes(search) ||
-          c.route.dropAddress.toLowerCase().includes(search)
-      )
-    }
-
-    const summary = {
-      totalConcerns: inMemoryConcerns.length,
-      pendingCount: inMemoryConcerns.filter((c) => c.status === 'PENDING_REVIEW').length,
-      emergencyCount: inMemoryConcerns.filter((c) => c.type === 'EMERGENCY').length,
-      preTripCount: inMemoryConcerns.filter((c) => c.type === 'PRE_TRIP').length,
-      approvedCount: inMemoryConcerns.filter((c) => c.status === 'APPROVED').length,
-      rejectedCount: inMemoryConcerns.filter((c) => c.status === 'REJECTED').length,
-    }
-
-    const total = items.length
-    const totalPages = Math.max(1, Math.ceil(total / limit))
-    const startIndex = (page - 1) * limit
-    const paginatedItems = items.slice(startIndex, startIndex + limit)
-
-    return HttpResponse.json({
-      success: true,
-      concerns: paginatedItems,
-      summary,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1,
-      },
-    })
-  }),
-
-  http.patch('/api/v1/staff/trips/concerns/:id/approve', async ({ params, request }) => {
-    const { id } = params
-    let body: { remark?: string } = {}
-    try {
-      body = (await request.json()) as { remark?: string }
-    } catch {
-      // safe fallback
-    }
-
-    const concern = inMemoryConcerns.find((c) => c.id === id)
-    if (!concern) {
-      return HttpResponse.json({ success: false, message: 'Concern not found' }, { status: 404 })
-    }
-
-    concern.status = 'APPROVED'
-    if (body.remark) {
-      concern.remark = body.remark
-    }
-
-    // Sync with live trip distress alert
-    const liveTrip = REFERENCE_LIVE_TRIPS.find((t) => t.id === concern.tripId || t.concern?.id === concern.id)
-    if (liveTrip && liveTrip.concern) {
-      liveTrip.concern.status = 'APPROVED'
-      liveTrip.concern.hasConcern = false
-    }
-
-    // close trip and complete order on emergency
-    if (concern.type === 'EMERGENCY') {
-      const trip = inMemoryTrips.find((t) => t.id === concern.tripId || t.tripCode === concern.tripCode)
-      if (trip) {
-        trip.status = 'CLOSED'
-        const tripOrderId = trip.orderId
-        if (tripOrderId) {
-          const order = inMemoryOrders.find((o) => o.id === tripOrderId)
-          if (order) {
-            order.status = 'COMPLETED'
-          }
-        }
-      }
-    }
-
-    return HttpResponse.json({
-      success: true,
-      message: 'Concern approved successfully',
-      data: concern,
-      concern,
-    })
-  }),
-
-  http.patch('/api/v1/staff/trips/concerns/:id/reject', async ({ params, request }) => {
-    const { id } = params
-    let body: { reason?: string } = {}
-    try {
-      body = (await request.json()) as { reason?: string }
-    } catch {
-      // safe fallback
-    }
-
-    const reason = body?.reason?.trim()
-    if (!reason || reason.length < 3) {
-      return HttpResponse.json(
-        {
-          success: false,
-          message: 'A rejection reason of at least 3 characters is mandatory.',
-        },
-        { status: 400 }
-      )
-    }
-
-    const concern = inMemoryConcerns.find((c) => c.id === id)
-    if (!concern) {
-      return HttpResponse.json({ success: false, message: 'Concern not found' }, { status: 404 })
-    }
-
-    concern.status = 'REJECTED'
-    concern.remark = reason
-
-    // Sync with live trip distress alert
-    const liveTrip = REFERENCE_LIVE_TRIPS.find((t) => t.id === concern.tripId || t.concern?.id === concern.id)
-    if (liveTrip && liveTrip.concern) {
-      liveTrip.concern.status = 'REJECTED'
-      liveTrip.concern.hasConcern = false
-    }
-
-    return HttpResponse.json({
-      success: true,
-      message: 'Concern rejected successfully',
-      data: concern,
-      concern,
-    })
-  }),
 
   http.get('/api/v1/staff/trips/live/:id', ({ params }) => {
     const { id } = params
@@ -1675,7 +1510,6 @@ export const handlers = [
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase()
     const delayStatus = url.searchParams.get('delayStatus')
-    const hasConcern = url.searchParams.get('hasConcern')
     const vehicleType = url.searchParams.get('vehicleType')
     const district = url.searchParams.get('district')?.toLowerCase()
 
@@ -1696,10 +1530,6 @@ export const handlers = [
       items = items.filter((t) => t.telemetry.delaySeverity === delayStatus)
     }
 
-    if (hasConcern === 'true' || hasConcern === '1') {
-      items = items.filter((t) => Boolean(t.concern?.hasConcern))
-    }
-
     if (vehicleType && vehicleType !== 'ALL') {
       items = items.filter((t) => t.driver.vehicleType === vehicleType || t.vehicleNeeded === vehicleType)
     }
@@ -1711,7 +1541,6 @@ export const handlers = [
     const onTimeCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'ON_TIME').length
     const delayedCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'DELAYED').length
     const criticalDelayCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'CRITICAL').length
-    const concernsCount = REFERENCE_LIVE_TRIPS.filter((t) => Boolean(t.concern?.hasConcern)).length
 
     return HttpResponse.json({
       success: true,
@@ -1725,7 +1554,6 @@ export const handlers = [
           onTimeCount,
           delayedCount,
           criticalDelayCount,
-          concernsCount,
           unassignedCount: inMemoryTrips.filter((t) => t.status === 'UNASSIGNED').length,
           inTransitCount: inMemoryTrips.filter((t) => t.status === 'STARTED').length,
           completedTodayCount: inMemoryTrips.filter((t) => t.status === 'COMPLETED').length,
@@ -5916,7 +5744,7 @@ export const handlers = [
             severity: 'critical',
             category: 'operations',
             title: 'Delayed Trips',
-            description: '2 active trips past schedule or with active ETA concerns',
+            description: '2 active trips past schedule',
             count: 2,
             route: '/trips?delayed=true',
           },
@@ -5969,7 +5797,6 @@ export const handlers = [
         etaMinutes: 45,
         status: 'ONGOING',
         isDelayed: true,
-        hasOpenConcern: true,
         isBackdated: false,
         manualEvidence: false,
         distanceVerificationStatus: 'DISCREPANCY_HELD',
@@ -5995,7 +5822,6 @@ export const handlers = [
         etaMinutes: 35,
         status: 'CLOSED',
         isDelayed: false,
-        hasOpenConcern: false,
         isBackdated: false,
         manualEvidence: false,
         distanceVerificationStatus: 'CLEAN',

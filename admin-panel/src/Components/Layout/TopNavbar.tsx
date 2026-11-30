@@ -60,8 +60,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
   const getPageTitle = (): string => {
     const p = location.pathname
-    if (p.startsWith('/concerns') || p.startsWith('/trips/live') || p.startsWith('/live-monitor')) {
-      return 'Concern Handling Desk'
+    if (p.startsWith('/trips/live') || p.startsWith('/live-monitor')) {
+      return 'Live Monitor'
     }
     if (p.startsWith('/orders')) {
       return 'Orders Inbox'

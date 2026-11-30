@@ -1,9 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '@prisma/client';
 import { PrismaAdminTelemetryRepository } from '@modules/admin-telemetry/repositories/admin-telemetry.repository.js';
-import { delayedTripCondition } from '@shared/utils/dashboard-trip-delay.util.js';
+import { isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util.js';
 
 describe('Trips Management delay filter', () => {
+  it('only counts active trips whose scheduled time has passed', () => {
+    const now = new Date('2026-11-27T04:00:00.000Z');
+    const earlier = new Date(now.getTime() - 1);
+    const later = new Date(now.getTime() + 1);
+
+    expect(isDashboardTripDelayed('ONGOING', earlier, now)).toBe(true);
+    expect(isDashboardTripDelayed('ASSIGNED', later, now)).toBe(false);
+    expect(isDashboardTripDelayed('CLOSED', earlier, now)).toBe(false);
+  });
+
   it('combines the dashboard delay rule with region and search before counting or paging', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const count = vi.fn().mockResolvedValue(0);
@@ -19,16 +29,12 @@ describe('Trips Management delay filter', () => {
       limit: 25,
     });
 
-    const delayCondition = delayedTripCondition(new Date());
     const where = expect.objectContaining({
       pickupRegionId: 'region-1',
       OR: expect.arrayContaining([{ code: { contains: 'TRP-42', mode: 'insensitive' } }]),
       AND: [{
-        ...delayCondition,
-        OR: [
-          { scheduledAt: { lt: expect.any(Date) } },
-          { concerns: { some: { status: 'PENDING_REVIEW' } } },
-        ],
+        status: { in: expect.arrayContaining(['ASSIGNED', 'ONGOING']) },
+        scheduledAt: { lt: expect.any(Date) },
       }],
     });
 

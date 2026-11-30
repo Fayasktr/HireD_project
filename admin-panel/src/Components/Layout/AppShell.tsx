@@ -6,7 +6,7 @@ import {
   Inbox,
   Truck,
   History,
-  ShieldAlert,
+  Activity,
   Users,
   UserPlus,
   Building2,
@@ -72,7 +72,7 @@ const baseNavSections: NavSection[] = [
     items: [
       { label: 'Driver Directory', icon: Users, path: DRIVERS, permission: 'drivers:view' },
       { label: 'Driver Onboarding', icon: UserPlus, path: DRIVER_ONBOARDING, permission: 'drivers:onboard' },
-      { label: 'Concern Handling Desk', icon: ShieldAlert, path: LIVE_MONITOR, permission: 'live_monitor:view' },
+      { label: 'Live Monitor', icon: Activity, path: LIVE_MONITOR, permission: 'live_monitor:view' },
       { label: 'Trip Logs', icon: History, path: TRIP_LOGS, permission: 'trip_logs:view' },
       { label: 'Approvals', icon: ShieldCheck, path: APPROVALS, showPendingBadge: true, permission: 'approvals:view' },
     ],

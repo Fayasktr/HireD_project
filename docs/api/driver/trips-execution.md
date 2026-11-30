@@ -23,10 +23,9 @@ Coordinates active trip assignments, departure selfie upload & validation, in-tr
 | `POST` | `/api/v1/driver/trips/{tripId}/close` | Submit Delivery OTP & Close Trip | `N/A` |
 | `POST` | `/api/v1/driver/trips/{tripId}/expenses/receipt/upload-url` | Request Expense Receipt Upload URL | `N/A` |
 | `POST` | `/api/v1/driver/trips/{tripId}/expenses` | Log In-Transit Trip Expense | `N/A` |
-| `POST` | `/api/v1/driver/trips/{tripId}/concerns` | Raise Pre-Trip Concern or Emergency | `N/A` |
 | `GET` | `/api/v1/drivers/me/trips/history` | List Driver Historical Trips Roster | `N/A` |
 | `GET` | `/api/v1/drivers/me/trips/{tripId}/history-details` | Get Historical Trip Details | `N/A` |
-| `GET` | `/api/v1/driver/concerns/{concernId}` | Inspect Trip Incident Concern Details | `getDriverConcernById` |
+| `GET` | `/api/v1/driver/concerns/{concernId}` | Read Historical Trip Concern Details | `getDriverConcernById` |
 
 ---
 
@@ -503,57 +502,6 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/driver/trips/{tripId}/concerns`
-
-**Operation ID:** `N/A`  
-**Summary:** Raise Pre-Trip Concern or Emergency  
-
-> **Description:** Alerts operations desk of highway delays, accidents, or breakdowns.
-
-**Authentication:** DriverBearerAuth
-
-#### Parameters
-
-| Name | In | Type | Required | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `tripId` | `path` | `string` | **Yes** |  |
-
-#### Request Body
-
-Content-Type: `application/json`
-
-```json
-{
-  "type": "BREAKDOWN",
-  "description": "Flat tire on highway kilometer stone 42",
-  "latitude": 12.9716,
-  "longitude": 77.5946
-}
-```
-
-#### Responses
-
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | Successful operation | `SuccessEnvelope` |
-| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
-| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
-| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
-| `404` | Requested resource not found | `ErrorEnvelope` |
-| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
-| `500` | Internal server error | `ErrorEnvelope` |
-
-**Example Success Response (`200`):**
-
-```json
-{
-  "status": "success",
-  "data": {}
-}
-```
-
----
-
 ### GET `/api/v1/drivers/me/trips/history`
 
 **Operation ID:** `N/A`  
@@ -637,7 +585,7 @@ Content-Type: `application/json`
 ### GET `/api/v1/driver/concerns/{concernId}`
 
 **Operation ID:** `getDriverConcernById`  
-**Summary:** Inspect Trip Incident Concern Details  
+**Summary:** Read Historical Trip Concern Details
 
 > **Description:** Fetches status, reason, remark, and GPS coordinate metadata of an incident concern previously reported by the authenticated driver.
 

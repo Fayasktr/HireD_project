@@ -4,7 +4,7 @@ import { prisma } from '@shared/database/prisma.js';
 import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import { ForbiddenError } from '@shared/errors/app.error.js';
 
-type ScopedTarget = 'trip' | 'order' | 'driver' | 'company' | 'concern';
+type ScopedTarget = 'trip' | 'order' | 'driver' | 'company';
 
 export function scopeLeadHeadTarget(target: ScopedTarget, param = 'id'): RequestHandler {
   return scopeStaffTarget(target, param, ['LEAD_HEAD']);
@@ -40,8 +40,6 @@ export function scopeStaffTarget(
           })
         : target === 'order'
           ? await prisma.order.findFirst({ where: { id, pickupRegionId: inScope }, select })
-          : target === 'concern'
-            ? await prisma.concern.findFirst({ where: { id, trip: { pickupRegionId: inScope } }, select })
           : target === 'driver'
             ? await prisma.driver.findFirst({
                 where: { id, OR: [{ regionId: inScope }, { assignedRegions: { some: { regionId: inScope } } }] }, select,

@@ -10157,70 +10157,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AddTripExpenseRequest'
-  /api/v1/driver/trips/{tripId}/concerns:
-    post:
-      summary: Raise Pre-Trip Concern or Emergency
-      description: Alerts operations desk of highway delays, accidents, or breakdowns.
-      tags:
-      - Driver Mobile - Trips & Execution
-      responses:
-        '200':
-          description: Successful operation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SuccessEnvelope'
-        '400':
-          description: Validation error or invalid state transition
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '401':
-          description: Missing or invalid authentication credentials
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '403':
-          description: Insufficient role permissions or tenant boundary violation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
-          description: Requested resource not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '409':
-          description: Conflict or state machine invariant violation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '500':
-          description: Internal server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-      security:
-      - DriverBearerAuth: []
-      parameters:
-      - name: tripId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateDriverConcernRequest'
   /api/v1/drivers/me/trips/history:
     get:
       summary: List Driver Historical Trips Roster
@@ -12307,29 +12243,6 @@ components:
       - category
       - amount
       - receiptS3Key
-    CreateDriverConcernRequest:
-      type: object
-      properties:
-        type:
-          type: string
-          enum:
-          - DELAY
-          - ACCIDENT
-          - BREAKDOWN
-          - OTHER
-          example: BREAKDOWN
-        description:
-          type: string
-          example: Flat tire on highway kilometer stone 42
-        latitude:
-          type: number
-          example: 12.9716
-        longitude:
-          type: number
-          example: 77.5946
-      required:
-      - type
-      - description
     DriverPhoneSendOtpRequest:
       type: object
       properties:

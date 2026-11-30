@@ -62,7 +62,6 @@ function makeMockRepo(): IAdminDashboardRepository {
       odometerDiscrepancies: 3,
       awaitingDistanceVerification: 1,
       missingGpsOrEvidence: 1,
-      openDriverConcerns: 2,
       pendingLeaveRequests: 3,
       overdueEscalations: 1,
       pendingApprovals: 5,
@@ -109,7 +108,6 @@ function makeMockRepo(): IAdminDashboardRepository {
             tripAmount: 2450,
             payoutHoldStatus: TripPayoutHoldStatus.PENDING_REVIEW,
           },
-          concerns: [{ id: 'con-1' }],
         } satisfies RawDashboardTripRecord,
       ],
     }),
@@ -349,7 +347,7 @@ describe('Admin Dashboard Module (Phase 2 Role-Based Operations)', () => {
     expect(availRes.status).toBe(403);
   });
 
-  it('excludes operations and HR alerts (delayed trips, driver concerns, leave) for ACCOUNTS', async () => {
+  it('excludes operations and HR alerts (delayed trips and leave) for ACCOUNTS', async () => {
     const accountsToken = signStaffToken({
       sub: 'acc-1',
       role: 'ACCOUNTS',

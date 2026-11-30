@@ -85,14 +85,12 @@ The system orchestrates corporate clients, commercial drivers, and central opera
 
 ### 2.4 Workflow 4: Road Incident, Vehicle Replacement & Trip Recovery
 
-1. **Incident Notification**:
-   - If a driver encounters a mechanical breakdown, flat tire, accident, or road closure, they tap **"Report Concern"** on the mobile app.
-   - The alert appears immediately on the Admin Concerns Desk (`/concerns`) with vehicle location, issue description, and driver phone link.
-2. **Triage & Operations Assessment**:
+1. **Incident intake and triage**:
+   - The driver contacts operations through Help & Support for trip issues before departure or during transit.
    - Dispatcher contacts the driver to verify physical safety, cargo integrity, and vehicle condition.
    - If the vehicle is inoperable but cargo is intact, the dispatcher initiates a mid-transit vehicle replacement.
-3. **Mid-Transit Vehicle Replacement & Reassignment**:
-   - **Vehicle Breakdown (Pit-Stop Fleet Swap)**: Dispatcher opens the Vehicle Replacement Desk (`PATCH /api/v1/admin/telemetry/live-trips/:tripId/replace-vehicle`), selects an idle registered fleet vehicle from the corporate partner's inventory, logs the stranded GPS coordinates, and dispatches the replacement vehicle. Cargo is transferred to the new vehicle, and the trip proceeds to destination under the existing Destination Drop OTP.
+2. **Mid-Transit Vehicle Replacement & Reassignment**:
+   - **Vehicle Breakdown (Pit-Stop Fleet Swap)**: Dispatcher opens the Vehicle Replacement Desk (`PATCH /api/v1/staff/trips/:tripId/replace-vehicle`), selects an idle registered fleet vehicle from the corporate partner's inventory, logs the stranded GPS coordinates, and dispatches the replacement vehicle. Cargo is transferred to the new vehicle, and the trip proceeds to destination under the existing Destination Drop OTP.
    - **Driver Incapacitation**: If the driver is unable to continue but the vehicle is operational, the dispatcher reassigns the trip to another certified driver (`POST /api/v1/admin/trips/:id/reassign`).
    - **Trip Recovery Lifecycle**: If the delivery cannot be completed, the dispatcher transitions the trip to `INTERRUPTED` (`POST /api/v1/admin/trips/:id/interrupt`), `FAILED` (`POST /api/v1/admin/trips/:id/fail`), or `CANCELLED` (`POST /api/v1/admin/trips/:id/cancel`).
 

@@ -273,7 +273,6 @@ export function useReassignTrip() {
       queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
       queryClient.invalidateQueries({ queryKey: ['drivers'] })
       queryClient.invalidateQueries({ queryKey: ['telemetry'] })
-      queryClient.invalidateQueries({ queryKey: ['admin-driver-concerns'] })
       queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
     },
   })

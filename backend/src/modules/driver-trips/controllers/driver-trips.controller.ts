@@ -6,9 +6,7 @@ import {
   parseCloseSelfieUploadRequest,
   parseCloseTripRequest,
   parseConcernId,
-  parseCreateDriverConcernRequest,
   parseExpenseReceiptUploadRequest,
-  parseRaiseTripConcernRequest,
   parseStartSelfieUploadRequest,
   parseStartTripRequest,
   parseSubmitDiscrepancyExplanationRequest,
@@ -58,18 +56,6 @@ export class DriverTripsController {
     const { tripId, dto } = parseSubmitDiscrepancyExplanationRequest(req.params.tripId, req.body);
     const result = await this.service.submitDiscrepancyExplanation(res.locals.driverId as string, tripId, dto);
     sendSuccess(res, result, 'Discrepancy explanation submitted successfully');
-  }
-
-  async raiseConcern(req: Request, res: Response): Promise<void> {
-    const { tripId, dto } = parseRaiseTripConcernRequest(req.params.tripId, req.body);
-    await this.service.raiseConcern(res.locals.driverId as string, tripId, dto);
-    sendSuccess(res, { ok: true }, 'Concern raised successfully');
-  }
-
-  async createConcern(req: Request, res: Response): Promise<void> {
-    const { tripId, dto } = parseCreateDriverConcernRequest(req.params.tripId, req.body);
-    const concern = await this.service.createConcern(res.locals.driverId as string, tripId, dto);
-    res.status(201).json({ success: true, message: 'Concern created successfully', concernId: concern.id, status: concern.status });
   }
 
   async getConcern(req: Request, res: Response): Promise<void> {

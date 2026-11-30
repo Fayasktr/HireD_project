@@ -4,16 +4,16 @@ import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-p
 import { convertReservedToUsedCredit, estimateClientCharge } from '@shared/credit/revolving-credit.helper.js';
 import { BadRequestError, ConflictError } from '@shared/errors/app.error.js';
 import {
-  B2cTripType, CreateDriverConcernDto, CustomChecklistConfigItem, CustomChecklistItemDto,
+  B2cTripType, CustomChecklistConfigItem, CustomChecklistItemDto,
   DriverConcern, DriverPayoutRateConfig, DriverType,
-  HandoverChecklistDto, RaiseTripConcernDto, TripCategory,
+  HandoverChecklistDto, TripCategory,
   TripEntityType, TripHistoryQuery, TripPayoutHoldStatus, VehicleAnglePhotosDto,
 } from '../types/driver-trips.types.js';
 import { applyChartPayout } from '../services/trip-chart-payout.service.js';
 import { TripPayoutSnapshotService, tripPayoutSnapshotService } from '../services/trip-payout-snapshot.service.js';
 import {
   ACTIVE_TRIP_INCLUDE, buildCloseExecutionUpdateData, buildCloseExecutionWhere,
-  buildHistoryWhere, buildStartExecutionData, fromLegacyTripConcernReason,
+  buildHistoryWhere, buildStartExecutionData,
   HISTORY_DETAILS_INCLUDE, HISTORY_TRIP_INCLUDE, toDriverConcern,
   toHistoryTripDetailsRecord, toHistoryTripRecord, toTripRecord,
 } from './driver-trips.mapper.js';
@@ -73,15 +73,11 @@ export interface IDriverTripsRepository {
   findActiveByDriverId(driverId: string): Promise<TripRecord[]>;
   findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null>;
   findRegionContextForDriver(tripId: string, driverId: string): Promise<{ id: string; pickupRegionId: string | null } | null>;
-  markConcernPending(tripId: string, driverId: string, concern: RaiseTripConcernDto): Promise<boolean>;
   setCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
   closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null>;
   saveDiscrepancyExplanation(tripId: string, driverId: string, explanation: string): Promise<boolean>;
   createTripExpense(input: CreateTripExpenseInput): Promise<boolean>;
-  findById(tripId: string): Promise<Pick<TripRecord, 'id' | 'driverId' | 'status'> | null>;
-  createDriverConcern(tripId: string, driverId: string, concern: CreateDriverConcernDto): Promise<DriverConcern>;
-  hasPendingConcernOfType(tripId: string, driverId: string, type: DriverConcern['type']): Promise<boolean>;
   findDriverConcernById(concernId: string, driverId: string): Promise<DriverConcern | null>;
   findHistoryByDriverId(driverId: string, query: TripHistoryQuery): Promise<HistoryTripRecord[]>;
   findHistoryDetailsById(tripId: string, driverId: string): Promise<HistoryTripDetailsRecord | null>;
@@ -208,13 +204,6 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
     };
   }
 
-  async findById(tripId: string): Promise<Pick<TripRecord, 'id' | 'driverId' | 'status'> | null> {
-    return this.prisma.trip.findUnique({
-      where: { id: tripId },
-      select: { id: true, driverId: true, status: true },
-    });
-  }
-
   async findAccountsAdminUserIds(): Promise<string[]> {
     const admins = await this.prisma.admin.findMany({
       where: { role: 'ACCOUNTS', user: { status: 'ACTIVE' } },
@@ -255,53 +244,9 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
     return trip ? toHistoryTripDetailsRecord(trip) : null;
   }
 
-  async createDriverConcern(tripId: string, driverId: string, concern: CreateDriverConcernDto): Promise<DriverConcern> {
-    const expectedTripStatus = concern.type === 'PRE_TRIP' ? 'ASSIGNED' : 'ONGOING';
-    return this.prisma.$transaction(async (tx) => {
-      const trip = await tx.trip.findFirst({
-        where: { id: tripId, driverId, status: expectedTripStatus },
-        select: { id: true },
-      });
-      if (!trip) throw new ConflictError('Trip is no longer in a state that permits this concern');
-      const created = await tx.concern.create({
-        data: {
-          tripId, driverId, type: concern.type, reason: concern.reason, description: concern.description,
-          latitude: concern.location?.latitude ?? null, longitude: concern.location?.longitude ?? null,
-        },
-      });
-      return toDriverConcern(created);
-    });
-  }
-
-  async hasPendingConcernOfType(tripId: string, driverId: string, type: DriverConcern['type']): Promise<boolean> {
-    const concern = await this.prisma.concern.findFirst({
-      where: { tripId, driverId, type, status: 'PENDING_REVIEW' },
-      select: { id: true },
-    });
-    return concern !== null;
-  }
-
   async findDriverConcernById(concernId: string, driverId: string): Promise<DriverConcern | null> {
     const record = await this.prisma.concern.findFirst({ where: { id: concernId, driverId } });
     return record ? toDriverConcern(record) : null;
-  }
-
-  async markConcernPending(tripId: string, driverId: string, concern: RaiseTripConcernDto): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const trip = await tx.trip.findFirst({
-        where: { id: tripId, driverId, status: 'ASSIGNED' },
-        select: { id: true },
-      });
-      if (!trip) return false;
-      await tx.concern.create({
-        data: {
-          tripId, driverId, type: 'PRE_TRIP',
-          reason: fromLegacyTripConcernReason(concern.reason),
-          description: (concern.description ?? '').slice(0, 300) || 'Concern raised',
-        },
-      });
-      return true;
-    });
   }
 
   async setCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean> {

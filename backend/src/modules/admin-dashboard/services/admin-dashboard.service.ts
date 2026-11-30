@@ -212,7 +212,7 @@ export class AdminDashboardService {
         severity: 'critical',
         category: 'operations',
         title: 'Delayed Trips',
-        description: `${counts.delayedTrips} active trip${counts.delayedTrips === 1 ? '' : 's'} past schedule or with active ETA concerns`,
+        description: `${counts.delayedTrips} active trip${counts.delayedTrips === 1 ? '' : 's'} past schedule`,
         count: counts.delayedTrips,
         route: query.regionId ? `/trips?delayed=true&regionId=${query.regionId}` : '/trips?delayed=true',
       });
@@ -257,19 +257,6 @@ export class AdminDashboardService {
       });
     }
 
-    if (sections.operations && counts.openDriverConcerns > 0) {
-      items.push({
-        id: 'open-driver-concerns',
-        type: 'OPEN_DRIVER_CONCERNS',
-        severity: 'critical',
-        category: 'operations',
-        title: 'Pending Driver Concerns',
-        description: `${counts.openDriverConcerns} driver concern${counts.openDriverConcerns === 1 ? '' : 's'} awaiting staff review`,
-        count: counts.openDriverConcerns,
-        route: '/concerns',
-      });
-    }
-
     if (sections.governance && (counts.overdueApprovalEscalations ?? 0) > 0) {
       const overdueCount = counts.overdueApprovalEscalations ?? 0;
       items.push({
@@ -285,7 +272,6 @@ export class AdminDashboardService {
     }
 
     for (const alert of [
-      { count: counts.overdueConcerns ?? 0, label: 'driver concerns', route: '/concerns' },
       { count: counts.overdueDiscrepancies ?? 0, label: 'odometer reviews', route: '/trips?tab=variance-holds' },
     ]) {
       if (!sections.governance || !alert.count) continue;
@@ -437,8 +423,7 @@ export class AdminDashboardService {
     const { total, items } = await this.repo.listDashboardTrips(scope.regionIds, window, query, now);
 
     const mapped: DashboardTripItemDto[] = items.map((record) => {
-      const hasOpenConcern = record.concerns.length > 0;
-      const isDelayed = isDashboardTripDelayed(record.status, record.scheduledAt, hasOpenConcern, now);
+      const isDelayed = isDashboardTripDelayed(record.status, record.scheduledAt, now);
       const rawDiscrepancy =
         record.odometerVerification?.discrepancyPercent ?? record.execution?.discrepancyPercent ?? null;
 
@@ -459,7 +444,6 @@ export class AdminDashboardService {
         etaMinutes: record.route?.etaMinutes ?? null,
         status: record.status,
         isDelayed,
-        hasOpenConcern,
         isBackdated: record.isBackdated,
         manualEvidence: record.manualEvidence,
         distanceVerificationStatus: mapDistanceVerificationStatus(record),

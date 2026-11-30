@@ -4,7 +4,7 @@ Tracking file for backend / API changes requested by the HireD **driver app** (F
 
 ## Product notes (UI)
 
-- **Concern system removed:** Driver UI no longer shows Raise a concern / Report an emergency on trip cards or trip details. Leave corresponding trip-concern API surface unused on the client until the backend contract is fully deleted.
+- **Concern system removed:** Driver UI no longer shows Raise a concern / Report an emergency on trip cards or trip details. Use Help & Support for trip issues. The write endpoint is retired, and historical concern reads remain available.
 
 - **Wallet hold badges:** Client maps `payout.holdStatus === PENDING_REVIEW` → On hold, `REJECTED` (+ `affectsWalletBalance: false`) → Not credited. Matches `driver-wallet` ledger merge of held trips.
 

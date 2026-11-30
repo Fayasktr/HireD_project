@@ -19,8 +19,8 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
       company: 'Corporate Client',
       routeShortLabel: 'Route',
       vehicleNeeded: 'van',
-      origin: { address: 'Origin Depot', latitude: 10.0, longitude: 76.3 },
-      destination: { address: 'Destination Hub', latitude: 10.2, longitude: 76.5 },
+      origin: { address: 'Address unavailable' },
+      destination: { address: 'Address unavailable' },
       driver: {
         id: '',
         driverCode: '',
@@ -31,9 +31,6 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
         vehicleNumber: 'KL-07-XX-0000',
       },
       telemetry: {
-        lastKnownLatitude: 10.0,
-        lastKnownLongitude: 76.3,
-        lastReportedAt: new Date().toISOString(),
         startedAt: new Date().toISOString(),
         scheduledAt: new Date().toISOString(),
         expectedCompletionAt: new Date(Date.now() + 45 * 60000).toISOString(),
@@ -56,17 +53,8 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
       : raw.company?.name || raw.company?.companyName || 'Corporate Client'
 
   // Route / Origin / Destination
-  const pickupAddr = raw.origin?.address || raw.route?.pickupAddress || 'Origin Depot'
-  const dropAddr = raw.destination?.address || raw.route?.dropAddress || 'Destination Hub'
-
-  const pickupLat =
-    Number(raw.origin?.latitude ?? raw.route?.pickupCoordinates?.latitude ?? 10.0) || 10.0
-  const pickupLng =
-    Number(raw.origin?.longitude ?? raw.route?.pickupCoordinates?.longitude ?? 76.3) || 76.3
-  const destLat =
-    Number(raw.destination?.latitude ?? raw.route?.destinationCoordinates?.latitude ?? 10.2) || 10.2
-  const destLng =
-    Number(raw.destination?.longitude ?? raw.route?.destinationCoordinates?.longitude ?? 76.5) || 76.5
+  const pickupAddr = raw.origin?.address || raw.route?.pickupAddress || 'Address unavailable'
+  const dropAddr = raw.destination?.address || raw.route?.dropAddress || 'Address unavailable'
 
   const routeShortLabel =
     raw.routeShortLabel ||
@@ -122,16 +110,6 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
     delaySeverity = 'DELAYED'
   }
 
-  const currentLat =
-    rawTelem.lastKnownLatitude ??
-    rawTelem.currentLatitude ??
-    pickupLat
-  const currentLng =
-    rawTelem.lastKnownLongitude ??
-    rawTelem.currentLongitude ??
-    pickupLng
-
-
   return {
     id: String(raw.id || ''),
     code: String(raw.code || 'TRP-N/A'),
@@ -143,13 +121,9 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
     vehicleNeeded: vehicleType,
     origin: {
       address: pickupAddr,
-      latitude: pickupLat,
-      longitude: pickupLng,
     },
     destination: {
       address: dropAddr,
-      latitude: destLat,
-      longitude: destLng,
     },
     driver: {
       id: String(raw.driver?.id || ''),
@@ -162,9 +136,6 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
       vehicleModel,
     },
     telemetry: {
-      lastKnownLatitude: currentLat,
-      lastKnownLongitude: currentLng,
-      lastReportedAt: rawTelem.lastReportedAt || rawTelem.lastPingAt || new Date().toISOString(),
       startedAt: startedAt || new Date().toISOString(),
       scheduledAt: scheduledAt || new Date().toISOString(),
       expectedCompletionAt:

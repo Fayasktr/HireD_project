@@ -1,9 +1,7 @@
 export type DelaySeverity = 'ON_TIME' | 'DELAYED' | 'CRITICAL'
 export type DelayStatusFilter = 'ALL' | 'ON_TIME' | 'DELAYED' | 'CRITICAL'
 
-export interface LocationCoordinate {
-  latitude: number
-  longitude: number
+interface TripLocation {
   address: string
 }
 
@@ -19,9 +17,6 @@ export interface LiveDriver {
 }
 
 export interface LiveTelemetry {
-  lastKnownLatitude: number
-  lastKnownLongitude: number
-  lastReportedAt: string
   startedAt: string
   scheduledAt: string
   expectedCompletionAt: string
@@ -42,8 +37,8 @@ export interface LiveTrip {
   company: string
   routeShortLabel: string
   vehicleNeeded: string
-  origin: LocationCoordinate
-  destination: LocationCoordinate
+  origin: TripLocation
+  destination: TripLocation
   driver: LiveDriver
   telemetry: LiveTelemetry
   notes?: string

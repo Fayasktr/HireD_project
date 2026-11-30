@@ -11,13 +11,9 @@ export const REFERENCE_LIVE_TRIPS: LiveTrip[] = [
     routeShortLabel: 'Ernakulam South to Aluva Logistics Hub',
     vehicleNeeded: 'pickup',
     origin: {
-      latitude: 9.9674,
-      longitude: 76.2991,
       address: 'Warehouse 4, Port Road, Ernakulam South, Kerala 682016',
     },
     destination: {
-      latitude: 10.1076,
-      longitude: 76.3516,
       address: 'Distribution Center 8, Industrial Estate, Aluva, Kerala 683101',
     },
     driver: {
@@ -31,9 +27,6 @@ export const REFERENCE_LIVE_TRIPS: LiveTrip[] = [
       vehicleModel: 'Bolero Maxi Truck Plus',
     },
     telemetry: {
-      lastKnownLatitude: 10.0152,
-      lastKnownLongitude: 76.3124,
-      lastReportedAt: '2026-10-22T17:45:00.000Z',
       startedAt: '2026-10-22T17:00:00.000Z',
       scheduledAt: '2026-10-22T16:30:00.000Z',
       expectedCompletionAt: '2026-10-22T17:45:00.000Z',
@@ -58,13 +51,9 @@ export const REFERENCE_LIVE_TRIPS: LiveTrip[] = [
     routeShortLabel: 'Kalamassery to Cochin Port ICTT',
     vehicleNeeded: 'van',
     origin: {
-      latitude: 10.0534,
-      longitude: 76.3218,
       address: 'Plot 12, Kalamassery Industrial Zone, Kochi, Kerala 683104',
     },
     destination: {
-      latitude: 9.9721,
-      longitude: 76.2625,
       address: 'Vallarpadam ICTT Gate 2, Cochin Port, Kerala 682504',
     },
     driver: {
@@ -78,9 +67,6 @@ export const REFERENCE_LIVE_TRIPS: LiveTrip[] = [
       vehicleModel: 'Force Urbania Van',
     },
     telemetry: {
-      lastKnownLatitude: 10.0215,
-      lastKnownLongitude: 76.2987,
-      lastReportedAt: '2026-10-22T17:50:00.000Z',
       startedAt: '2026-10-22T17:15:00.000Z',
       scheduledAt: '2026-10-22T17:15:00.000Z',
       expectedCompletionAt: '2026-10-22T18:15:00.000Z',
@@ -105,13 +91,9 @@ export const REFERENCE_LIVE_TRIPS: LiveTrip[] = [
     routeShortLabel: 'Perumbavoor to Thrissur Round',
     vehicleNeeded: 'traveller',
     origin: {
-      latitude: 10.1147,
-      longitude: 76.4746,
       address: 'Timber Yard 5, MC Road, Perumbavoor, Kerala 683542',
     },
     destination: {
-      latitude: 10.5276,
-      longitude: 76.2144,
       address: 'Swaraj Round North, Thrissur, Kerala 680001',
     },
     driver: {
@@ -125,9 +107,6 @@ export const REFERENCE_LIVE_TRIPS: LiveTrip[] = [
       vehicleModel: 'Force Traveller 3700',
     },
     telemetry: {
-      lastKnownLatitude: 10.312,
-      lastKnownLongitude: 76.3456,
-      lastReportedAt: '2026-10-22T17:30:00.000Z',
       startedAt: '2026-10-22T15:00:00.000Z',
       scheduledAt: '2026-10-22T14:30:00.000Z',
       expectedCompletionAt: '2026-10-22T16:45:00.000Z',
@@ -152,13 +131,9 @@ export const REFERENCE_LIVE_TRIPS: LiveTrip[] = [
     routeShortLabel: 'Kakkanad InfoPark to Cherthala Infopark',
     vehicleNeeded: 'car',
     origin: {
-      latitude: 10.0104,
-      longitude: 76.3653,
       address: 'Express Cargo Depot, InfoPark Phase 1, Kakkanad, Kerala 682042',
     },
     destination: {
-      latitude: 9.6849,
-      longitude: 76.3421,
       address: 'Tech Centre, Infopark Cherthala, Pallipuram, Kerala 688541',
     },
     driver: {
@@ -172,9 +147,6 @@ export const REFERENCE_LIVE_TRIPS: LiveTrip[] = [
       vehicleModel: 'Maruti Suzuki Dzire Tour',
     },
     telemetry: {
-      lastKnownLatitude: 9.8542,
-      lastKnownLongitude: 76.3512,
-      lastReportedAt: '2026-10-22T17:52:00.000Z',
       startedAt: '2026-10-22T17:10:00.000Z',
       scheduledAt: '2026-10-22T17:00:00.000Z',
       expectedCompletionAt: '2026-10-22T18:05:00.000Z',

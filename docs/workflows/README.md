@@ -20,7 +20,7 @@ Welcome to the **HireD Operational Workflows Hub**. This directory documents the
   Detailed step-by-step operational workflows covering:
   1. **Order Intake & Confirmation:** Self-service B2B portal bookings and manual phone intake (`PHONE_WHATSAPP`).
   2. **Driver Allocation & Smart Dispatch:** Matching license capabilities (`LMV-TR`, `Medium Freight`, `Heavy HGV`) and shift availability.
-  3. **In-Transit Execution:** Identity verification selfies, slide-to-start, live GPS location tracking, and roadside expense claims.
+  3. **In-Transit Execution:** Identity verification selfies, slide-to-start, trip status updates, and roadside expense claims.
   4. **Roadside Breakdown & Fleet Swap:** Mid-transit **Pit-Stop Fleet Swap** (`PATCH /replace-vehicle`) and multi-trip recovery lifecycle.
   5. **Destination Delivery & Instant Wallet Settlement:** Recipient dock secret 6-digit drop OTP verification and atomic wallet credit.
   6. **Two-Person Monthly Invoicing (Rule INV-4):** Dual-admin independent verification and billing reconciliation.

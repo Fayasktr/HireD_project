@@ -18,7 +18,7 @@ The system orchestrates corporate clients, commercial drivers, and central opera
    2. Driver Allocation ───────────► Matched by vehicle class & duty status (ASSIGNED)
                │
                ▼
-   3. Trip Execution ──────────────► Pre-trip selfie -> Slide-to-Start -> Live GPS Tracking & Expenses
+   3. Trip Execution ──────────────► Pre-trip selfie -> Slide-to-Start -> Trip Status & Expenses
                │
                ▼
    4. Destination Delivery ────────► Receiving dock submits Drop OTP -> Trip CLOSED -> Wallet Credit
@@ -67,7 +67,7 @@ The system orchestrates corporate clients, commercial drivers, and central opera
 2. **Trip Departure**:
    - Driver drags the horizontal **"Slide to Start Trip"** bar.
    - Trip status updates to `ONGOING` on all dashboards (Admin Panel, B2B Portal, Driver App).
-   - Real-time GPS coordinates and odometer pings begin streaming to central operations.
+   - The trip moves to `ONGOING` and appears in the active trips roster.
 3. **In-Transit Expenses**:
    - Mid-route road expenses (tolls, fuel, parking) are logged directly in the mobile app with amount, category, and receipt photograph.
    - Receipts are stored in the local SQLite queue during cellular dead zones and synchronized automatically once network connectivity is restored.

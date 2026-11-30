@@ -4,7 +4,6 @@ import {
   MapPin,
   Clock,
   AlertTriangle,
-  Radio,
   Truck,
   Phone,
   Calendar,
@@ -82,7 +81,7 @@ export function LiveTripDetailDrawer({
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-base font-bold text-text">
-                Live Telemetry: {trip.code}
+                Trip Details: {trip.code}
               </h2>
               <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 uppercase tracking-wide">
                 Live En Route
@@ -112,7 +111,7 @@ export function LiveTripDetailDrawer({
           <div className="p-4 rounded-2xl bg-page border border-border space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                Transit Telemetry Status
+                Trip Timing
               </span>
               <div>
                 {isOnTime && (
@@ -158,11 +157,11 @@ export function LiveTripDetailDrawer({
             </div>
           </div>
 
-          {/* GPS Waypoints & Live Coordinates Cascade */}
+          {/* Route addresses */}
           <div className="space-y-3">
             <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider flex items-center gap-1.5">
               <Navigation className="w-4 h-4 text-primary" />
-              <span>Route Waypoints & GPS Coordinates Cascade</span>
+              <span>Trip Route</span>
             </h3>
 
             <div className="space-y-2.5">
@@ -172,33 +171,8 @@ export function LiveTripDetailDrawer({
                   <MapPin className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-text">Origin Pickup Terminal</p>
-                  <p className="text-xs text-text-muted mt-0.5">{origin.address || 'Origin Depot'}</p>
-                  <p className="text-[10px] font-mono text-emerald-600 mt-1">
-                    GPS: {(Number(origin.latitude) || 0).toFixed(6)}, {(Number(origin.longitude) || 0).toFixed(6)}
-                  </p>
-                </div>
-              </div>
-
-              {/* Current Live GPS ping */}
-              <div className="p-3.5 rounded-xl bg-primary/5 border border-primary/20 flex items-start gap-3">
-                <div className="p-1.5 rounded-lg bg-primary/10 text-primary shrink-0 mt-0.5">
-                  <Radio className="w-4 h-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold text-primary">Last Reported GPS Telemetry</p>
-                    <span className="text-[10px] text-text-muted font-mono">
-                      {telemetry.lastReportedAt ? new Date(telemetry.lastReportedAt).toLocaleTimeString('en-IN', { hour12: true }) : 'N/A'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    Live GPS ping confirmed by driver device
-                  </p>
-                  <p className="text-[10px] font-mono text-primary font-semibold mt-1">
-                    GPS: {(Number(telemetry.lastKnownLatitude) || 0).toFixed(6)},{' '}
-                    {(Number(telemetry.lastKnownLongitude) || 0).toFixed(6)}
-                  </p>
+                  <p className="text-xs font-bold text-text">Pickup</p>
+                  <p className="text-xs text-text-muted mt-0.5">{origin.address || 'Address unavailable'}</p>
                 </div>
               </div>
 
@@ -208,11 +182,8 @@ export function LiveTripDetailDrawer({
                   <MapPin className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-text">Destination Delivery Dropoff</p>
-                  <p className="text-xs text-text-muted mt-0.5">{destination.address || 'Destination Hub'}</p>
-                  <p className="text-[10px] font-mono text-rose-600 mt-1">
-                    GPS: {(Number(destination.latitude) || 0).toFixed(6)}, {(Number(destination.longitude) || 0).toFixed(6)}
-                  </p>
+                  <p className="text-xs font-bold text-text">Drop-off</p>
+                  <p className="text-xs text-text-muted mt-0.5">{destination.address || 'Address unavailable'}</p>
                 </div>
               </div>
             </div>

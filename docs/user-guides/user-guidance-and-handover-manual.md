@@ -18,8 +18,8 @@ HireD coordinates commercial freight operations by connecting vehicle assets, ce
 |                            |                             |                        |
 | • Phone & Portal Order Desk| • Registers Fleet Vehicles  | • KYC Document Upload  |
 | • Driver KYC Verification  | • Books On-Demand Drivers   | • Duty Toggle (Online) |
-| • Live Fleet Monitoring    | • Live Trip Tracking & ETA  | • Trip Selfie & Start  |
-| • Live Monitor    | • Retrieves Drop OTP PIN    | • Expense Logging      |
+| • Live Monitor             | • Live Trip Tracking & ETA  | • Trip Selfie & Start  |
+|                            | • Retrieves Drop OTP PIN    | • Expense Logging      |
 | • Two-Person Invoicing     | • Invoices & Excel Export   | • Drop OTP Close       |
 |                            |                             | • Instant Wallet View  |
 +----------------------------+-----------------------------+------------------------+
@@ -89,7 +89,7 @@ HireD coordinates commercial freight operations by connecting vehicle assets, ce
 
 ### Action Card 5: Live Monitor and Trip Recovery
 
-Open **Live Monitor** at `/live-monitor` to inspect active trips, delay severity, the last GPS position, and driver contact details. Drivers use **Help & Support** to contact operations about a trip issue. Open the trip in **Trips Management** to take an eligible recovery action, such as interrupting the trip or arranging a vehicle replacement.
+Open **Live Monitor** at `/live-monitor` to inspect active trips, delay severity, route addresses, and driver contact details. Drivers use **Help & Support** to contact operations about a trip issue. Open the trip in **Trips Management** to take an eligible recovery action, such as interrupting the trip or arranging a vehicle replacement.
 
 ---
 
@@ -206,7 +206,7 @@ Open **Live Monitor** at `/live-monitor` to inspect active trips, delay severity
   1. Tap the trip card to inspect the route details and cargo notes.
   2. Tap **"Verify Identity Selfie"** and take a quick front-facing selfie in good lighting.
   3. Drag the blue **"Slide to Start Trip"** bar across the screen.
-- **What Happens Next**: The trip status transitions to `ONGOING`. Real-time GPS location sharing activates, and the corporate client can track the vehicle.
+- **What Happens Next**: The trip status transitions to `ONGOING`. The corporate client can follow trip status and ETA in the portal.
 
 ---
 
@@ -235,12 +235,6 @@ Open **Live Monitor** at `/live-monitor` to inspect active trips, delay severity
   - The trip status updates to `CLOSED`.
   - Your agreed driver payout share (e.g., 85% of trip fare) is credited to your digital wallet ledger.
   - A completion summary screen displays your net earnings and total kilometers driven.
-
----
-
-### Action Card 5: Live Monitor and Trip Recovery
-
-Open **Live Monitor** at `/live-monitor` to inspect active trips, delay severity, the last GPS position, and driver contact details. Drivers use **Help & Support** to contact operations about a trip issue. Open the trip in **Trips Management** to take an eligible recovery action, such as interrupting the trip or arranging a vehicle replacement.
 
 ---
 

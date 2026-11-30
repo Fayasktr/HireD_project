@@ -385,7 +385,7 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 | `POST` | `/api/v1/admin/trips/{id}/cancel` | AdminBearerAuth | **Cancel Active Trip**<br>Cancels operational trip with disposition notes. |
 | `POST` | `/api/v1/admin/trips/{id}/recover` | AdminBearerAuth | **Trip Recovery Endpoint**<br>Recovery lifecycle endpoint (parent/rescue linkage normalized to vehicle replacement and reassignment). |
 | `GET` | `/api/v1/admin/trips/live` | AdminBearerAuth | **Live Operational Trips Telemetry Monitor**<br>Real-time list of all active highway trips with ETA, speed, and driver locations. |
-| `GET` | `/api/v1/admin/trips/live/{id}` | AdminBearerAuth | **Live Driver Coordinate Stream**<br>Returns live telemetry coordinates and speed for active trip. |
+| `GET` | `/api/v1/staff/trips/live/{id}` | AdminBearerAuth | **Active Trip Details**<br>Returns active trip details, route addresses, and timing. |
 | `PATCH` | `/api/v1/admin/trips/{id}/replace-vehicle` | AdminBearerAuth | **Substitute Trip Vehicle**<br>Replaces the assigned truck/vehicle on an active trip due to mechanical fault. |
 
 ### Platform Admin - Drivers & KYC (16 Operations)

@@ -164,7 +164,7 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     })
   })
 
-  it('5. opens deep telemetry inspection slide-over drawer and inspects GPS cascade', async () => {
+  it('5. shows route addresses and trip timing without GPS tracking', async () => {
     const { user } = renderApp('/trips/live')
 
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
@@ -176,14 +176,13 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     // Drawer should open with title
     const drawerTitle = await screen.findByRole('heading', {
       level: 2,
-      name: /Live Telemetry: TRP-20261022-0042/i,
+      name: /Trip Details: TRP-20261022-0042/i,
     })
     expect(drawerTitle).toBeInTheDocument()
 
-    // GPS Cascade Waypoints
-    expect(screen.getByText(/Route Waypoints & GPS Coordinates Cascade/i)).toBeInTheDocument()
-    expect(screen.getByText(/Last Reported GPS Telemetry/i)).toBeInTheDocument()
-    expect(screen.getByText(/GPS: 10.015200, 76.312400/i)).toBeInTheDocument()
+    expect(screen.getByText('Trip Route')).toBeInTheDocument()
+    expect(screen.getByText('Trip Timing')).toBeInTheDocument()
+    expect(screen.queryByText(/Last Reported GPS Telemetry|Live GPS ping|GPS:/i)).not.toBeInTheDocument()
     expect(screen.getAllByText(/Warehouse 4, Port Road/i).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/Distribution Center 8, Industrial Estate/i).length).toBeGreaterThanOrEqual(1)
 
@@ -196,7 +195,7 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     await user.click(closeBtn)
 
     await waitFor(() => {
-      expect(screen.queryByRole('heading', { level: 2, name: /Live Telemetry: TRP-20261022-0042/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { level: 2, name: /Trip Details: TRP-20261022-0042/i })).not.toBeInTheDocument()
     })
   })
 

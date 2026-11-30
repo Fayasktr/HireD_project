@@ -2712,8 +2712,8 @@ paths:
       - AdminBearerAuth: []
   /api/v1/admin/trips/live/{id}:
     get:
-      summary: Live Driver Coordinate Stream
-      description: Returns live telemetry coordinates and speed for active trip.
+      summary: Active Trip Details
+      description: Returns active trip details, route addresses, and timing.
       tags:
       - Platform Admin - Dispatch & Recovery
       responses:

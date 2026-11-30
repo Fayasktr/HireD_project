@@ -105,16 +105,15 @@ export class DriverTripLifecycleService {
         ...(dto.startOdometerReading !== undefined ? { startOdometerReading: dto.startOdometerReading } : {}),
       },
     });
-    if (startedTrip.companyId && typeof this.notificationService.sendToCompany === 'function') {
-      void this.notificationService.sendToCompany({
-        companyId: startedTrip.companyId,
+    if (startedTrip.orderId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notifyCompanyForTrip(startedTrip.orderId, {
         title: 'Trip Started',
         body: `Driver has started trip ${startedTrip.code}.`,
         type: 'TRIP_STARTED',
         data: {
           tripId: startedTrip.id,
           tripCode: startedTrip.code,
-          ...(startedTrip.orderId ? { orderId: startedTrip.orderId } : {}),
+          orderId: startedTrip.orderId,
         },
       });
     }
@@ -202,16 +201,15 @@ export class DriverTripLifecycleService {
       await this.notifyAccountsForB2cCompletion(closedTrip, crosscheck.odometerDistanceKm, crosscheck.payoutHoldStatus);
     }
 
-    if (closedTrip.companyId && typeof this.notificationService.sendToCompany === 'function') {
-      void this.notificationService.sendToCompany({
-        companyId: closedTrip.companyId,
+    if (closedTrip.orderId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notifyCompanyForTrip(closedTrip.orderId, {
         title: 'Trip Completed',
         body: `Trip ${closedTrip.code} has been completed (${crosscheck.odometerDistanceKm} km).`,
         type: 'TRIP_COMPLETED',
         data: {
           tripId: closedTrip.id,
           tripCode: closedTrip.code,
-          ...(closedTrip.orderId ? { orderId: closedTrip.orderId } : {}),
+          orderId: closedTrip.orderId,
           odometerDistanceKm: String(crosscheck.odometerDistanceKm),
         },
       });
@@ -312,6 +310,25 @@ export class DriverTripLifecycleService {
       );
     } catch (err) {
       logger.error({ err, tripId: trip.id }, 'Failed to notify accounts admins for completed B2C trip');
+    }
+  }
+
+  private async notifyCompanyForTrip(
+    orderId: string,
+    payload: { title: string; body: string; type: string; data: Record<string, string> },
+  ): Promise<void> {
+    if (typeof this.repository.findCompanyIdByOrderId !== 'function') {
+      return;
+    }
+    try {
+      const companyId = await this.repository.findCompanyIdByOrderId(orderId);
+      if (!companyId) return;
+      await this.notificationService.sendToCompany({
+        companyId,
+        ...payload,
+      });
+    } catch (err) {
+      logger.warn({ err, orderId, type: payload.type }, 'Failed to send company trip lifecycle notification');
     }
   }
 }

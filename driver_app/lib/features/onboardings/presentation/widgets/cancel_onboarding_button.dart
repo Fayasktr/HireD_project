@@ -3,7 +3,7 @@ import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/widgets/motion/app_motion.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/navigation/cancel_onboarding.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Reusable Cancel control for every onboarding screen app bar.
 ///

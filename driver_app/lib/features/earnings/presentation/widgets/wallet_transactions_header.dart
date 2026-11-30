@@ -2,7 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// "Transactions" title and recent-count chip (filters live on All transactions).
 class WalletTransactionsHeader extends StatelessWidget {

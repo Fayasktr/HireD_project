@@ -3,7 +3,7 @@ import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
 import 'package:driver_app/features/trips/presentation/pages/evidence/trip_close_evidence_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The closed [Trip] to show after a successful close.
 ///

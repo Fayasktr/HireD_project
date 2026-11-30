@@ -3,7 +3,7 @@ import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/widgets/motion/app_motion.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Softly dims [child] and blocks taps while the driver's duty status is
 /// Offline, with an explanatory card on top. The header stays sharp.

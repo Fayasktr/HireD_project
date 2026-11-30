@@ -12,7 +12,7 @@ import 'package:driver_app/features/profile/presentation/content/profile_strings
 import 'package:driver_app/features/profile/presentation/controllers/profile_documents_controller.dart';
 import 'package:driver_app/features/profile/presentation/pages/view_document_screen.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 

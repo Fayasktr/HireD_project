@@ -5,7 +5,7 @@ import 'package:driver_app/features/onboardings/domain/entities/document_upload_
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/consent_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/document_upload_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Entry point of document onboarding.
 ///

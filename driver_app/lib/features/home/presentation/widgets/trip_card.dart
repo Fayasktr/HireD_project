@@ -9,7 +9,7 @@ import 'package:driver_app/features/trips/presentation/widgets/common/trip_route
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_status_badge.dart';
 import 'package:driver_app/shared/widgets/app_button.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Status-driven trip card for the Trips list.
 class TripCard extends StatelessWidget {

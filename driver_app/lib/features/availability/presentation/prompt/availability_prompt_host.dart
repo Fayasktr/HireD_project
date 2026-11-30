@@ -9,7 +9,7 @@ import 'package:driver_app/features/availability/presentation/content/availabili
 import 'package:driver_app/features/availability/presentation/prompt/availability_prompt_coordinator.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_prompt_dialog.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Wires FCM + app-resume prompts after the authenticated shell is ready.
 class AvailabilityPromptHost extends StatefulWidget {

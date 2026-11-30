@@ -7,7 +7,7 @@ import 'package:driver_app/features/earnings/domain/usecases/load_driver_wallet_
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:driver_app/features/earnings/presentation/controllers/wallet_controller.dart';
 import 'package:driver_app/features/earnings/presentation/pages/wallet_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 

@@ -6,7 +6,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/expenses/presentation/content/expenses_strings.dart';
 import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ExpenseListSection extends StatelessWidget {
   const ExpenseListSection({

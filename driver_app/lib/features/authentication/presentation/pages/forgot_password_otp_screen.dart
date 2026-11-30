@@ -7,7 +7,7 @@ import 'package:driver_app/features/authentication/presentation/pages/reset_pass
 import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
 import 'package:driver_app/shared/presentation/pages/otp_verification_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Hosts the shared OTP screen for the forgot-password flow.
 ///

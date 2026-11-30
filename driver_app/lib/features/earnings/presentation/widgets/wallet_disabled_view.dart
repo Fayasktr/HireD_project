@@ -4,7 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:driver_app/features/earnings/presentation/earnings_dummy_data.dart';
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_loaded_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Disabled state: figures stay visible; interactions are off.
 class WalletDisabledView extends StatelessWidget {

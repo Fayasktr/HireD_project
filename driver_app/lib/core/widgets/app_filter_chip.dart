@@ -2,7 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/widgets/motion/app_motion.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Selectable pill used by every filter row.
 ///
@@ -115,7 +115,7 @@ class _CountBubble extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
         color: selected
-            ? AppColors.onPrimary.withValues(alpha: 0.22)
+            ? AppColors.primary.withValues(alpha: 0.22)
             : AppColors.brandLight,
         borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
       ),

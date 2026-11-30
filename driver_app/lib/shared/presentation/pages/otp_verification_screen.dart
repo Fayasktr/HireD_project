@@ -6,7 +6,7 @@ import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/otp_input_row.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Layout mode for the shared OTP verification screen.

@@ -16,7 +16,7 @@ import 'package:driver_app/features/onboardings/presentation/content/onboarding_
 import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/vehicle_details_screen.dart';
 import 'package:driver_app/shared/widgets/app_button.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 

@@ -11,7 +11,7 @@ import 'package:driver_app/features/earnings/presentation/widgets/wallet_period_
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_transaction_tile.dart';
 import 'package:driver_app/core/widgets/app_circle_button.dart';
 import 'package:driver_app/shared/widgets/app_button.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Full wallet ledger with period filters (moved off the Wallet home).
 class AllTransactionsScreen extends StatelessWidget {

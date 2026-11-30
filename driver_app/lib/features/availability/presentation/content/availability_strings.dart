@@ -17,16 +17,16 @@ class AvailabilityStrings {
   static const String tripAssigned = 'Trip assigned';
   static const String available = 'Available';
 
-  static const String tomorrowCtaTitle = 'Available tomorrow?';
-  static const String tomorrowCtaSubtitle =
-      'Tell HireD if you can take trips tomorrow.';
-  static String get tomorrowStatusYes => 'Marked available for tomorrow';
-  static const String tomorrowStatusPending = 'Leave pending for tomorrow';
-  static const String tomorrowStatusUnavailable = 'Unavailable tomorrow';
+  static String tomorrowCtaTitle(bool isToday) => 'Available ${isToday? 'Today' : 'Tomorrow'}?';
+  static String tomorrowCtaSubtitle(bool isToday) =>
+      'Tell HireD if you can take trips ${isToday? 'today': 'tomorrow'}.';
+  static String tomorrowStatusYes(bool isToday) => 'Marked available for ${isToday? 'today': 'tomorrow'}';
+  static String tomorrowStatusPending(bool isToday) => 'Leave pending for ${isToday? 'today': 'tomorrow'}';
+  static String tomorrowStatusUnavailable(bool isToday) => 'Unavailable ${isToday? 'today': 'tomorrow'}';
 
-  static const String promptTitle = 'Available tomorrow?';
-  static const String promptBody =
-      'Confirm if you can take trips on the next working day.';
+  static String promptTitle(bool isToday) => 'Available ${isToday? 'today': 'tomorrow'}?';
+  static String promptBody(bool isToday) =>
+      'Confirm if you can take trips ${isToday? 'today': 'on the next working day.'}';
   static const String promptYes = 'Yes';
   static const String promptNo = 'No';
   static const String closePrompt = 'Close';

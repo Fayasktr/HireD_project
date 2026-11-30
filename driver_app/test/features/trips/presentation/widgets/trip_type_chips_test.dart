@@ -5,7 +5,7 @@ import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_details_header.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_type_chips.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../fakes.dart';

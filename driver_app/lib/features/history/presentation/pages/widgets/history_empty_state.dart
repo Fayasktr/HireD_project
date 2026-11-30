@@ -1,7 +1,7 @@
 import 'package:driver_app/core/widgets/state_message_view.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:driver_app/features/history/presentation/view_models/history_empty_presentation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Empty History list. Offers "Clear filters" when a filter or period is
 /// narrowing the list.

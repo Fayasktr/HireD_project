@@ -28,7 +28,7 @@ import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_progress_stepper.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_route_card.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Trip details — map, classification, route, contact, and status actions.
 class TripDetailsScreen extends StatefulWidget {

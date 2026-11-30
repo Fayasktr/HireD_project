@@ -13,7 +13,7 @@ import 'package:driver_app/features/onboardings/presentation/widgets/image_sourc
 import 'package:driver_app/features/onboardings/presentation/widgets/why_we_need_this_card.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Re-upload a missing or rejected document side.

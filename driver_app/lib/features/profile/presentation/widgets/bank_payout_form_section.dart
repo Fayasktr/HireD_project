@@ -5,7 +5,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_prefixed_field.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/required_field_label.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// Editable payout account fields for Profile → Bank details.

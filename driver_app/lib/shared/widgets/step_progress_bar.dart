@@ -1,6 +1,6 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Thin onboarding progress track with a primary fill for [progress] (0–1).
 class StepProgressBar extends StatelessWidget {

@@ -10,7 +10,7 @@ import 'package:driver_app/features/profile/presentation/pages/verify_contact_ot
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/labeled_field.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Collects a new phone number, then opens OTP verification.
 class EditPhoneScreen extends StatefulWidget {

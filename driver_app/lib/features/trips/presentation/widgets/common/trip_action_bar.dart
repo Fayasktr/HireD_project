@@ -1,6 +1,6 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Sticky bottom container for a screen's actions (details, completion, report).
 class TripActionBar extends StatelessWidget {

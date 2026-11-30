@@ -5,7 +5,7 @@ import 'package:driver_app/core/widgets/app_state_switcher.dart';
 import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/core/widgets/skeleton/skeleton.dart';
 import 'package:driver_app/core/widgets/state_message_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _pump(WidgetTester tester, Widget child) async {

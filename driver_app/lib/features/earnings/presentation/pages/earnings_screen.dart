@@ -1,7 +1,7 @@
 import 'package:driver_app/features/earnings/di/earnings_injector.dart';
 import 'package:driver_app/features/earnings/presentation/controllers/wallet_controller.dart';
 import 'package:driver_app/features/earnings/presentation/pages/wallet_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Earnings tab — loads the signed-in driver's wallet from the API.
 class EarningsScreen extends StatefulWidget {

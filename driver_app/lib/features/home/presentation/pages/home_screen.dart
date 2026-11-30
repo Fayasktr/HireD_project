@@ -14,7 +14,7 @@ import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -93,8 +93,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 final hasAuthName = authName != null && authName.isNotEmpty;
                 final fallbackName =
                     asyncStatus.asData?.value.displayName ?? 'Driver';
+                final String? imageUrl = authState.driverOrNull?.profileImageUrl;
                 return HomeGreetingHeader(
-                  driverName: hasAuthName ? authName : fallbackName,
+                  driverName: hasAuthName ? authName : fallbackName, profileUrl: imageUrl
                 );
               },
             ),

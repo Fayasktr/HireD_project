@@ -4,7 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/photo_tips_card.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/profile_picture_avatar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Scrollable content for the profile-picture onboarding step.
 class ProfilePictureBody extends StatelessWidget {

@@ -11,6 +11,7 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui'
+import { getTripNotes } from '@/Features/Trips/Utils/TripNotes'
 import { formatDelayTime } from '@/Lib/Utils'
 import { toast } from '@/Store/UseToastStore'
 import { useCloseTripWithoutOtp } from '../Hooks/UseTelemetryQueries'
@@ -43,6 +44,7 @@ export function LiveTripDetailDrawer({
   const driver = trip.driver
   const origin = trip.origin
   const destination = trip.destination
+  const notes = getTripNotes(trip.notes)
 
   const isOnTime = telemetry.delaySeverity === 'ON_TIME'
   const isDelayed = telemetry.delaySeverity === 'DELAYED'
@@ -254,10 +256,10 @@ export function LiveTripDetailDrawer({
                 {telemetry.expectedCompletionAt ? new Date(telemetry.expectedCompletionAt).toLocaleString('en-IN', { hour12: true }) : 'N/A'}
               </span>
             </div>
-            {trip.notes && (
+            {notes && (
               <div className="pt-2 border-t border-border mt-2">
                 <span className="text-text-muted">Notes: </span>
-                <span className="text-text font-medium">{trip.notes}</span>
+                <span className="text-text font-medium">{notes}</span>
               </div>
             )}
           </div>

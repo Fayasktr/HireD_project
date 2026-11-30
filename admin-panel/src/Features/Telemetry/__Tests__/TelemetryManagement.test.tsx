@@ -164,7 +164,8 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     })
   })
 
-  it('5. shows route addresses and trip timing without GPS tracking', async () => {
+  it('5. shows route addresses, trip timing, and clean notes to the Lead Head', async () => {
+    useAuthStore.setState(({ admin }) => ({ admin: admin && { ...admin, role: 'LEAD_HEAD' } }))
     const { user } = renderApp('/trips/live')
 
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
@@ -182,6 +183,8 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
 
     expect(screen.getByText('Trip Route')).toBeInTheDocument()
     expect(screen.getByText('Trip Timing')).toBeInTheDocument()
+    expect(screen.getByText('Fragile pharmaceutical shipment. Requires temperature below 8C.')).toBeInTheDocument()
+    expect(screen.queryByText(/Reassigned from driver/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Last Reported GPS Telemetry|Live GPS ping|GPS:/i)).not.toBeInTheDocument()
     expect(screen.getAllByText(/Warehouse 4, Port Road/i).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/Distribution Center 8, Industrial Estate/i).length).toBeGreaterThanOrEqual(1)

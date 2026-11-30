@@ -37,7 +37,7 @@ export const REFERENCE_LIVE_TRIPS: LiveTrip[] = [
       isDelayed: true,
       delaySeverity: 'DELAYED',
     },
-    notes: 'Fragile pharmaceutical shipment. Requires temperature below 8C.',
+    notes: 'Fragile pharmaceutical shipment. Requires temperature below 8C.\n[2026-10-22T17:05:00.000Z] Reassigned from driver old-driver to new-driver. Reason: Shift ended.',
     createdAt: '2026-10-22T16:00:00.000Z',
     updatedAt: '2026-10-22T17:45:00.000Z',
   },

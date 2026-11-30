@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   createCompanyTripRequestSchema,
+  listCompanyTripRequestsSchema,
   saveCompanyTripRequestDraftSchema,
 } from '../../src/modules/company-trip-requests/validations/company-trip-requests.validation.js';
 
@@ -418,6 +419,109 @@ describe('Company Trip Request Draft Validation Tests', () => {
         ...base,
         additionalPhones: ['+919876543210', '+919876543211', '+919876543212', '+919876543213'],
       }).success
+    ).toBe(false);
+  });
+
+  it('validates inline newVehicle / newSecondaryVehicle and mutual exclusivity rules', () => {
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: '2099-12-05',
+      time: '10:30',
+      contactName: 'Arjun Menon',
+      contactPhone: '+919845011223',
+    };
+
+    const validInline = createCompanyTripRequestSchema.parse({
+      ...base,
+      newVehicle: {
+        makeAndModel: 'Toyota Innova Hycross',
+        registrationNumber: 'kl 32 f 4565',
+        vehicleType: 'car',
+        transmission: 'automatic',
+        fuelType: 'petrol',
+      },
+    });
+    expect(validInline.newVehicle?.registrationNumber).toBe('KL-32-F-4565');
+
+    // Mutual exclusivity between saved vehicleId and inline newVehicle
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+        newVehicle: validInline.newVehicle,
+      }).success
+    ).toBe(false);
+
+    // Reject temporary registration format
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        newVehicle: {
+          makeAndModel: 'Tata Nexon',
+          registrationNumber: 'T-0326-KL-01-1234',
+          vehicleType: 'car',
+          transmission: 'manual',
+          fuelType: 'petrol',
+        },
+      }).success
+    ).toBe(false);
+
+    // VEHICLE_CHANGE accepts two distinct inline vehicles
+    const swapValid = createCompanyTripRequestSchema.safeParse({
+      ...base,
+      category: 'VEHICLE_CHANGE',
+      newVehicle: {
+        makeAndModel: 'Honda City',
+        registrationNumber: 'KL-32-GH-3435',
+        vehicleType: 'car',
+        transmission: 'manual',
+        fuelType: 'petrol',
+      },
+      newSecondaryVehicle: {
+        makeAndModel: 'MG ZS EV',
+        registrationNumber: '22 BH 1234 AA',
+        vehicleType: 'car',
+        transmission: 'automatic',
+        fuelType: 'electric',
+      },
+    });
+    expect(swapValid.success).toBe(true);
+
+    // Reject identical normalized plates for VEHICLE_CHANGE
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        category: 'VEHICLE_CHANGE',
+        newVehicle: validInline.newVehicle,
+        newSecondaryVehicle: {
+          ...validInline.newVehicle!,
+          registrationNumber: 'kl-32-f-4565',
+        },
+      }).success
+    ).toBe(false);
+  });
+
+  it('validates HELD_FOR_CREDIT_APPROVAL status and B2B category query filters on list schema', () => {
+    for (const category of ['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS']) {
+      const ok = listCompanyTripRequestsSchema.safeParse({
+        page: '1',
+        limit: '10',
+        status: 'HELD_FOR_CREDIT_APPROVAL',
+        category,
+      });
+      expect(ok.success).toBe(true);
+    }
+
+    expect(
+      listCompanyTripRequestsSchema.safeParse({ category: 'B2C' }).success
+    ).toBe(false);
+    expect(
+      listCompanyTripRequestsSchema.safeParse({ category: 'OTHER_OPS' }).success
     ).toBe(false);
   });
 });

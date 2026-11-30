@@ -896,6 +896,7 @@ model OrderVehicleRequirement {
   vehicleNeeded      String? @map("vehicle_needed") @db.VarChar(100)
   automatic          Boolean @default(false)
   isElectric         Boolean @default(false) @map("is_electric")
+  draftVehicleData   Json?   @map("draft_vehicle_data")
 
   order            Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
   vehicle          CompanyVehicle? @relation("PrimaryOrderVehicle", fields: [vehicleId], references: [id], onDelete: SetNull)
@@ -1066,7 +1067,7 @@ model CompanyVehicle {
   id                 String              @id @default(uuid()) @db.Uuid
   companyId          String              @map("company_id") @db.Uuid
   makeAndModel       String              @map("make_and_model") @db.VarChar(150)
-  registrationNumber String              @unique @map("registration_number") @db.VarChar(20)
+  registrationNumber String              @map("registration_number") @db.VarChar(20)
   transmission       VehicleTransmission
   fuelType           VehicleFuelType     @map("fuel_type")
   vehicleType        VehicleCategory     @map("vehicle_type")

@@ -19,13 +19,10 @@ describe('Vehicle Cache Invalidation & Seamless State Synchronization', () => {
   const useVehiclesContent = fs.readFileSync(useVehiclesPath, 'utf8');
 
   it('AddVehicleModal invalidates all vehicle queries and updates in-memory cache directly on add and update', () => {
-    // Check that AddVehicleModal updates in-memory query cache directly
     assert.ok(
       addModalContent.includes("queryKey: ['companyVehicles']"),
       'Expected AddVehicleModal to update companyVehicles cache directly'
     );
-
-    // Check invalidation includes QUERY_KEYS.vehicles.all without active-only restriction
     assert.ok(
       addModalContent.includes('queryKey: QUERY_KEYS.vehicles.all'),
       'Expected AddVehicleModal to invalidate QUERY_KEYS.vehicles.all'
@@ -34,37 +31,25 @@ describe('Vehicle Cache Invalidation & Seamless State Synchronization', () => {
       !addModalContent.includes("refetchType: 'active'"),
       'AddVehicleModal must NOT use refetchType: active which prevents updating inactive screens'
     );
-
-    // Check sidebar counts invalidation
     assert.ok(
       addModalContent.includes('DASHBOARD_COUNTS_QUERY_KEY'),
       'Expected AddVehicleModal to invalidate DASHBOARD_COUNTS_QUERY_KEY'
     );
   });
 
-  it('BookDriverPage has zero staleTime, refetchOnMount always, and handles background fetching gracefully', () => {
-    // Check staleTime: 0 and refetchOnMount: 'always'
+  it('BookDriverPage syncs fleet and dashboard count caches when inline vehicles are created during booking', () => {
     assert.ok(
       bookDriverContent.includes("queryKey: ['companyVehicles', accessToken]") &&
-      bookDriverContent.includes('staleTime: 0') &&
-      bookDriverContent.includes("refetchOnMount: 'always'"),
+        bookDriverContent.includes('staleTime: 0') &&
+        bookDriverContent.includes("refetchOnMount: 'always'"),
       'BookDriverPage vehiclesQuery must have staleTime: 0 and refetchOnMount: "always"'
     );
 
-    // Check that hasNoVehicles only evaluates to true when not loading or refetching
     assert.ok(
-      bookDriverContent.includes('isFleetLoading = vehiclesQuery.isLoading || (vehiclesQuery.isFetching && vehicles.length === 0)'),
-      'BookDriverPage must protect against flashing EmptyFleetState while query is fetching'
-    );
-
-    // Check that AddVehicleModal is integrated for in-place vehicle onboarding
-    assert.ok(
-      bookDriverContent.includes('<AddVehicleModal'),
-      'BookDriverPage must render AddVehicleModal for in-place vehicle registration'
-    );
-    assert.ok(
-      bookDriverContent.includes('onAddVehicle={() => setIsAddVehicleModalOpen(true)}'),
-      'EmptyFleetState on BookDriverPage must trigger in-place AddVehicleModal'
+      bookDriverContent.includes('QUERY_KEYS.vehicles.all') &&
+        bookDriverContent.includes('QUERY_KEYS.vehicles.searchRoot') &&
+        bookDriverContent.includes('invalidateCounts()'),
+      'BookDriverPage invalidates fleet queries and sidebar counts after submitting inline vehicles'
     );
   });
 
@@ -86,7 +71,7 @@ describe('Vehicle Cache Invalidation & Seamless State Synchronization', () => {
   it('useCompanyVehicles hook uses staleTime: 0 and refetchOnMount: always', () => {
     assert.ok(
       useVehiclesContent.includes('staleTime: 0') &&
-      useVehiclesContent.includes("refetchOnMount: 'always'"),
+        useVehiclesContent.includes("refetchOnMount: 'always'"),
       'useCompanyVehicles must have staleTime: 0 and refetchOnMount: "always"'
     );
   });

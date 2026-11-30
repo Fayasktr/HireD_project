@@ -12,6 +12,8 @@ import {
   CreateCompanyTripRequestDto,
   CreateOrderRepoInput,
   CustomChecklistItem,
+  DraftVehicleData,
+  InlineVehicleInput,
   OrderSource,
   OrderStatus,
   SaveCompanyTripRequestDraftDto,
@@ -113,9 +115,9 @@ export function buildCreateTripRequestInput(
     dropLongitude: dto.dropLongitude,
     scheduledAt,
     vehicleId: vehicle?.id ?? null,
-    vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : dto.vehicleType,
-    automatic: vehicle ? vehicle.transmission === 'automatic' : dto.automatic,
-    isElectric: vehicle ? vehicle.fuelType === 'electric' : dto.isElectric,
+    vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : (dto.vehicleType ?? null),
+    automatic: vehicle ? vehicle.transmission === 'automatic' : (dto.automatic ?? false),
+    isElectric: vehicle ? vehicle.fuelType === 'electric' : (dto.isElectric ?? false),
     contactName: dto.contactName ?? null,
     contactPhone: dto.contactPhone ?? null,
     additionalPhones: dto.additionalPhones ?? [],
@@ -127,6 +129,33 @@ export function buildCreateTripRequestInput(
   };
 }
 
+// check if partial inline draft vehicle has at least one populated field
+function hasAnyInlineVehicleValue(v?: Partial<InlineVehicleInput> | null): boolean {
+  if (!v) return false;
+  return Boolean(
+    v.makeAndModel ||
+      v.registrationNumber ||
+      v.vehicleType ||
+      v.transmission ||
+      v.fuelType
+  );
+}
+
+// build compact draftVehicleData payload for unsubmitted drafts
+export function buildDraftVehicleData(
+  category: string,
+  primary?: Partial<InlineVehicleInput> | null,
+  secondary?: Partial<InlineVehicleInput> | null
+): DraftVehicleData | null {
+  const hasPrimary = hasAnyInlineVehicleValue(primary);
+  const hasSecondary = category === 'VEHICLE_CHANGE' && hasAnyInlineVehicleValue(secondary);
+  if (!hasPrimary && !hasSecondary) return null;
+  return {
+    ...(hasPrimary && primary ? { primary } : {}),
+    ...(hasSecondary && secondary ? { secondary } : {}),
+  };
+}
+
 // build order input for new draft trip request
 export function buildCreateDraftInput(
   companyId: string,
@@ -135,6 +164,21 @@ export function buildCreateDraftInput(
   scheduledAt: Date | null
 ): Omit<CreateOrderRepoInput, 'code'> {
   const category = dto.category ?? 'DELIVERY';
+  const draftVehicleData = buildDraftVehicleData(category, dto.newVehicle, dto.newSecondaryVehicle);
+  const previewVehicleType = vehicle
+    ? vehicle.vehicleType.toLowerCase()
+    : dto.newVehicle?.vehicleType ?? dto.vehicleType ?? null;
+  const previewAutomatic = vehicle
+    ? vehicle.transmission === 'automatic'
+    : dto.newVehicle?.transmission
+      ? dto.newVehicle.transmission === 'automatic'
+      : dto.automatic ?? false;
+  const previewElectric = vehicle
+    ? vehicle.fuelType === 'electric'
+    : dto.newVehicle?.fuelType
+      ? dto.newVehicle.fuelType === 'electric'
+      : dto.isElectric ?? false;
+
   return {
     companyId,
     status: OrderStatus.DRAFT,
@@ -156,9 +200,10 @@ export function buildCreateDraftInput(
     dropLongitude: dto.dropLongitude ?? null,
     scheduledAt,
     vehicleId: vehicle?.id ?? null,
-    vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : dto.vehicleType ?? null,
-    automatic: vehicle ? vehicle.transmission === 'automatic' : dto.automatic ?? false,
-    isElectric: vehicle ? vehicle.fuelType === 'electric' : dto.isElectric ?? false,
+    vehicleNeeded: previewVehicleType,
+    automatic: previewAutomatic,
+    isElectric: previewElectric,
+    ...(draftVehicleData !== null && { draftVehicleData }),
     contactName: dto.contactName ?? null,
     contactPhone: dto.contactPhone ?? null,
     additionalPhones: dto.additionalPhones ?? [],
@@ -189,9 +234,10 @@ export function buildSubmitDraftUpdateInput(
     dropLongitude: validData.dropLongitude,
     scheduledAt,
     vehicleId: vehicle?.id ?? null,
-    vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : validData.vehicleType,
-    automatic: vehicle ? vehicle.transmission === 'automatic' : validData.automatic,
-    isElectric: vehicle ? vehicle.fuelType === 'electric' : validData.isElectric,
+    vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : (validData.vehicleType ?? null),
+    automatic: vehicle ? vehicle.transmission === 'automatic' : (validData.automatic ?? false),
+    isElectric: vehicle ? vehicle.fuelType === 'electric' : (validData.isElectric ?? false),
+    draftVehicleData: null,
     contactName: validData.contactName ?? null,
     contactPhone: validData.contactPhone ?? null,
     additionalPhones: validData.additionalPhones ?? [],
@@ -300,6 +346,48 @@ export async function resolveUpdatedAuthoritativeTransit(
   );
 }
 
+// build draft vehicle update patch when modifying draft vehicle/category fields
+export function buildDraftVehicleUpdatePatch(
+  existing: Pick<CompanyTripRequestEntity, 'category' | 'draftVehicleData' | 'vehicleNeeded' | 'automatic' | 'isElectric'>,
+  dto: SaveCompanyTripRequestDraftDto
+): Partial<CreateOrderRepoInput> {
+  const touched =
+    dto.vehicleId !== undefined ||
+    dto.newVehicle !== undefined ||
+    dto.secondaryVehicleId !== undefined ||
+    dto.newSecondaryVehicle !== undefined ||
+    dto.category !== undefined;
+  if (!touched) return {};
+
+  const effectiveCategory = dto.category ?? existing.category ?? 'DELIVERY';
+  const nextPrimary = dto.vehicleId
+    ? undefined
+    : dto.newVehicle !== undefined
+      ? (dto.newVehicle ?? undefined)
+      : existing.draftVehicleData?.primary;
+  const nextSecondary =
+    effectiveCategory !== 'VEHICLE_CHANGE' || dto.secondaryVehicleId
+      ? undefined
+      : dto.newSecondaryVehicle !== undefined
+        ? (dto.newSecondaryVehicle ?? undefined)
+        : existing.draftVehicleData?.secondary;
+
+  return {
+    draftVehicleData: buildDraftVehicleData(effectiveCategory, nextPrimary, nextSecondary),
+    ...(dto.newVehicle && !dto.vehicleId
+      ? {
+          vehicleId: null,
+          ...(dto.newVehicle.vehicleType && { vehicleNeeded: dto.newVehicle.vehicleType.toLowerCase() }),
+          ...(dto.newVehicle.transmission && { automatic: dto.newVehicle.transmission === 'automatic' }),
+          ...(dto.newVehicle.fuelType && { isElectric: dto.newVehicle.fuelType === 'electric' }),
+        }
+      : {}),
+    ...(effectiveCategory !== 'VEHICLE_CHANGE' || (dto.newSecondaryVehicle && !dto.secondaryVehicleId)
+      ? { secondaryVehicleId: null }
+      : {}),
+  };
+}
+
 // build partial update input for draft and submitted trip requests
 export function buildTripRequestUpdateInput(
   dto: SaveCompanyTripRequestDraftDto | UpdateCompanyTripRequestDto,
@@ -329,7 +417,7 @@ export function buildTripRequestUpdateInput(
     ...(dto.dropLatitude !== undefined && { dropLatitude: dto.dropLatitude }),
     ...(dto.dropLongitude !== undefined && { dropLongitude: dto.dropLongitude }),
     ...(scheduledAt !== existingScheduledAt && { scheduledAt }),
-    ...(dto.vehicleId !== undefined && { vehicleId: dto.vehicleId }),
+    ...(vehicle ? { vehicleId: vehicle.id } : dto.vehicleId !== undefined ? { vehicleId: dto.vehicleId } : {}),
     ...(vehicle
       ? {
           vehicleNeeded: vehicle.vehicleType.toLowerCase(),
@@ -378,14 +466,44 @@ export function validateDraftSubmissionPayload(
   const switchedCategory =
     payload?.category !== undefined && payload?.category !== null && payload.category !== existing.category;
 
+  const resolvedVehicleId = payload?.newVehicle
+    ? undefined
+    : payload?.vehicleId !== undefined
+      ? (payload.vehicleId ?? undefined)
+      : existing.draftVehicleData?.primary
+        ? undefined
+        : (existing.vehicleId ?? undefined);
+  const resolvedNewVehicle = payload?.vehicleId
+    ? undefined
+    : payload?.newVehicle !== undefined
+      ? (payload.newVehicle ?? undefined)
+      : (existing.draftVehicleData?.primary ?? undefined);
+
+  const resolvedSecondaryId =
+    category === 'VEHICLE_CHANGE'
+      ? (payload?.newSecondaryVehicle
+          ? undefined
+          : payload?.secondaryVehicleId !== undefined
+            ? payload.secondaryVehicleId
+            : existing.draftVehicleData?.secondary
+              ? undefined
+              : existing.secondaryVehicleId)
+      : null;
+  const resolvedNewSecondaryVehicle =
+    category === 'VEHICLE_CHANGE'
+      ? (payload?.secondaryVehicleId
+          ? undefined
+          : payload?.newSecondaryVehicle !== undefined
+            ? (payload.newSecondaryVehicle ?? undefined)
+            : (existing.draftVehicleData?.secondary ?? undefined))
+      : null;
+
   const mergedData = {
     category,
     pickupRegionId:
       payload?.pickupRegionId !== undefined ? payload.pickupRegionId : existing.pickupRegionId,
-    secondaryVehicleId:
-      category === 'VEHICLE_CHANGE'
-        ? (payload?.secondaryVehicleId !== undefined ? payload.secondaryVehicleId : existing.secondaryVehicleId)
-        : null,
+    secondaryVehicleId: resolvedSecondaryId,
+    newSecondaryVehicle: resolvedNewSecondaryVehicle,
     workType:
       category === 'OTHER_WORKS'
         ? (payload?.workType !== undefined ? payload.workType : existing.workType)
@@ -412,12 +530,14 @@ export function validateDraftSubmissionPayload(
     dropLongitude: payload?.dropLongitude ?? existing.dropLongitude ?? undefined,
     date: payload?.date ?? existingDate,
     time: payload?.time ?? existingTime,
-    vehicleId: payload?.vehicleId ?? existing.vehicleId ?? undefined,
+    vehicleId: resolvedVehicleId,
+    newVehicle: resolvedNewVehicle,
     note: payload?.note,
     notes: payload?.notes ?? existing.notes ?? undefined,
-    vehicleType: payload?.vehicleType ?? existing.vehicleNeeded ?? undefined,
-    automatic: payload?.automatic ?? existing.automatic,
-    isElectric: payload?.isElectric ?? existing.isElectric,
+    vehicleType:
+      !resolvedVehicleId && !resolvedNewVehicle ? (payload?.vehicleType ?? existing.vehicleNeeded ?? undefined) : undefined,
+    automatic: !resolvedVehicleId && !resolvedNewVehicle ? (payload?.automatic ?? existing.automatic) : undefined,
+    isElectric: !resolvedVehicleId && !resolvedNewVehicle ? (payload?.isElectric ?? existing.isElectric) : undefined,
     contactName: payload?.contactName ?? existing.contactName ?? undefined,
     contactPhone: payload?.contactPhone ?? existing.contactPhone ?? undefined,
     additionalPhones: payload?.additionalPhones ?? existing.additionalPhones ?? undefined,

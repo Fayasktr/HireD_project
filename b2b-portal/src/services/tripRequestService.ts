@@ -10,6 +10,7 @@ import { notifySessionExpired } from './authService';
 import { triggerAccountSuspension } from './accountSuspensionManager';
 import { apiClient } from './api/apiClient';
 import { calculateDistanceAndEta } from '@/utils/distanceUtils';
+import type { InlineVehicleInput } from '@/types/vehicle';
 
 /**
  * Native Section 4.8 category fields enabled on POST/PUT trip-requests & drafts.
@@ -44,7 +45,9 @@ export interface CreateTripRequestPayload {
   pickupRegionId?: string | null;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm or HH:mm:ss
-  vehicleId: string;
+  vehicleId?: string;
+  newVehicle?: InlineVehicleInput;
+  newSecondaryVehicle?: InlineVehicleInput;
   draft: boolean;
   vehicleType?: string;
   automatic?: boolean;
@@ -98,6 +101,10 @@ export interface TripRequestData {
   fuelType?: string | null;
   automatic?: boolean;
   isElectric?: boolean;
+  draftVehicleData?: {
+    primary?: Partial<InlineVehicleInput> | null;
+    secondary?: Partial<InlineVehicleInput> | null;
+  } | null;
   contactName?: string | null;
   contactPhone?: string | null;
   additionalPhones?: string[];
@@ -168,7 +175,8 @@ export interface CreateTripRequestResponse {
 export interface GetTripRequestsQueryParams {
   page?: number;
   limit?: number;
-  status?: 'RECEIVED' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | string;
+  status?: 'RECEIVED' | 'HELD_FOR_CREDIT_APPROVAL' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | string;
+  category?: B2BTripCategory;
   vehicleId?: string;
   date?: string; // YYYY-MM-DD
 }
@@ -229,6 +237,8 @@ export interface UpdateTripRequestPayload {
   date?: string; // YYYY-MM-DD (must be today or future)
   time?: string; // HH:mm or HH:mm:ss
   vehicleId?: string; // UUID of valid company vehicle
+  newVehicle?: InlineVehicleInput;
+  newSecondaryVehicle?: InlineVehicleInput;
   note?: string; // Max 2000 characters
   notes?: string; // Max 2000 characters
   contactName?: string; // Max 150 characters
@@ -496,7 +506,9 @@ export async function createTripRequestApi(
     eta: etaMinutes,
     date: payload.date.trim(),
     time: payload.time.trim(),
-    vehicleId: payload.vehicleId.trim(),
+    ...(payload.vehicleId?.trim() ? { vehicleId: payload.vehicleId.trim() } : {}),
+    ...(payload.newVehicle ? { newVehicle: payload.newVehicle } : {}),
+    ...(payload.newSecondaryVehicle ? { newSecondaryVehicle: payload.newSecondaryVehicle } : {}),
     draft: Boolean(payload.draft),
     ...resolveCategoryAndContactFields(payload, 'note'),
   };
@@ -593,6 +605,9 @@ export async function getTripRequestsApi(
   }
   if (params?.status) {
     query.append('status', params.status);
+  }
+  if (params?.category) {
+    query.append('category', params.category);
   }
   if (params?.vehicleId) {
     query.append('vehicleId', params.vehicleId);
@@ -798,8 +813,14 @@ export async function updateTripRequestApi(
   if (payload.time !== undefined) {
     requestBody.time = payload.time.trim();
   }
-  if (payload.vehicleId !== undefined) {
+  if (payload.vehicleId?.trim()) {
     requestBody.vehicleId = payload.vehicleId.trim();
+  }
+  if (payload.newVehicle) {
+    requestBody.newVehicle = payload.newVehicle;
+  }
+  if (payload.newSecondaryVehicle) {
+    requestBody.newSecondaryVehicle = payload.newSecondaryVehicle;
   }
   const updateNoteKey = payload.notes !== undefined && payload.note === undefined ? 'notes' : 'note';
   Object.assign(requestBody, resolveCategoryAndContactFields(payload, updateNoteKey));
@@ -981,6 +1002,8 @@ export interface SaveDraftPayload {
   date?: string;
   time?: string;
   vehicleId?: string;
+  newVehicle?: Partial<InlineVehicleInput> | null;
+  newSecondaryVehicle?: Partial<InlineVehicleInput> | null;
   vehicleType?: string;
   automatic?: boolean;
   isElectric?: boolean;
@@ -1049,6 +1072,14 @@ export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripReq
       ...(payload.date && payload.time ? { scheduledAt: `${payload.date}T${payload.time}` } : {}),
       ...(payload.vehicleId !== undefined ? { vehicleId: payload.vehicleId } : {}),
       ...(payload.vehicleType !== undefined ? { vehicleType: payload.vehicleType } : {}),
+      ...(payload.newVehicle !== undefined || payload.newSecondaryVehicle !== undefined
+        ? {
+            draftVehicleData: {
+              ...(payload.newVehicle !== undefined ? { primary: payload.newVehicle } : {}),
+              ...(payload.newSecondaryVehicle !== undefined ? { secondary: payload.newSecondaryVehicle } : {}),
+            },
+          }
+        : {}),
       transmission: null,
       fuelType: null,
       ...(payload.distance !== undefined ? { distanceKm: payload.distance } : payload.distanceKm !== undefined ? { distanceKm: payload.distanceKm } : {}),
@@ -1369,6 +1400,14 @@ export async function createDraftTripRequestApi(
     scheduledAt: payload.date && payload.time ? `${payload.date}T${payload.time}` : undefined,
     vehicleType: payload.vehicleType || '',
     vehicleId: payload.vehicleId,
+    ...(payload.newVehicle || payload.newSecondaryVehicle
+      ? {
+          draftVehicleData: {
+            ...(payload.newVehicle ? { primary: payload.newVehicle } : {}),
+            ...(payload.newSecondaryVehicle ? { secondary: payload.newSecondaryVehicle } : {}),
+          },
+        }
+      : {}),
     distanceKm: (payload.distance !== undefined ? Number(payload.distance) : payload.distanceKm) ?? null,
     etaMinutes: (typeof payload.eta === 'number' ? payload.eta : payload.etaMinutes) ?? null,
     transmission: null,

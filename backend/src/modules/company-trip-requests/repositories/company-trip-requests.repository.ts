@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient, TripStatus } from '@prisma/client';
+import { Prisma, PrismaClient, TripCategory, TripStatus } from '@prisma/client';
 import { releaseReservedCredit } from '@shared/credit/revolving-credit.helper.js';
 import { prismaService } from '@shared/database/prisma.js';
 import { getLocalDateRange } from '@shared/utils/schedule-date.util.js';
@@ -25,7 +25,8 @@ import {
 } from './order-nested.helpers.js';
 
 export interface ICompanyTripRequestsRepository {
-  create(data: CreateOrderRepoInput): Promise<CompanyTripRequestEntity>;
+  runInTransaction?<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
+  create(data: CreateOrderRepoInput, tx?: Prisma.TransactionClient): Promise<CompanyTripRequestEntity>;
   findById(id: string): Promise<CompanyTripRequestEntity | null>;
   findByIdAndCompanyId(id: string, companyId: string): Promise<CompanyTripRequestEntity | null>;
   findOrderTracking(id: string, companyId: string): Promise<OrderTrackingDetails | null>;
@@ -44,14 +45,19 @@ export interface ICompanyTripRequestsRepository {
     companyId: string,
     options?: ListCompanyTripRequestsQuery
   ): Promise<{ items: CompanyTripRequestEntity[]; total: number; statusCounts: CompanyTripRequestStatusCounts }>;
-  update(id: string, data: Partial<CreateOrderRepoInput>): Promise<CompanyTripRequestEntity>;
+  update(
+    id: string,
+    data: Partial<CreateOrderRepoInput>,
+    tx?: Prisma.TransactionClient
+  ): Promise<CompanyTripRequestEntity>;
   delete(id: string, companyId?: string): Promise<boolean>;
-  findLatestCodeByPrefix(prefix: string): Promise<string | null>;
+  findLatestCodeByPrefix(prefix: string, tx?: Prisma.TransactionClient): Promise<string | null>;
   findActiveByVehicleAndSchedule(
     companyId: string,
     vehicleId: string,
     scheduledAt: Date,
-    excludeId?: string
+    excludeId?: string,
+    tx?: Prisma.TransactionClient
   ): Promise<CompanyTripRequestEntity | null>;
   findCompanyActiveRegionIds?(companyId: string): Promise<string[]>;
   isRegionActive?(regionId: string): Promise<boolean>;
@@ -64,9 +70,17 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     return mapOrderToDomain(record);
   }
 
-  public async create(data: CreateOrderRepoInput): Promise<CompanyTripRequestEntity> {
+  public async runInTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(fn);
+  }
+
+  public async create(
+    data: CreateOrderRepoInput,
+    tx?: Prisma.TransactionClient
+  ): Promise<CompanyTripRequestEntity> {
+    const client = (tx ?? this.prisma) as PrismaClient;
     try {
-      const created = await this.prisma.order.create({
+      const created = await client.order.create({
         data: buildOrderCreateData(data),
         include: tripAssignmentInclude,
       });
@@ -282,6 +296,9 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       ...(isDraftQuery ? { status: OrderStatus.DRAFT } : { status: { not: OrderStatus.DRAFT } }),
     };
 
+    if (options.category) {
+      statusCountsWhere.category = options.category as TripCategory;
+    }
     if (options.vehicleId) {
       statusCountsWhere.vehicleRequirement = { is: { vehicleId: options.vehicleId } };
     }
@@ -356,9 +373,11 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     companyId: string,
     vehicleId: string,
     scheduledAt: Date,
-    excludeId?: string
+    excludeId?: string,
+    tx?: Prisma.TransactionClient
   ): Promise<CompanyTripRequestEntity | null> {
-    const record = await this.prisma.order.findFirst({
+    const client = (tx ?? this.prisma) as PrismaClient;
+    const record = await client.order.findFirst({
       where: {
         companyId,
         vehicleRequirement: {
@@ -385,9 +404,11 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
 
   public async update(
     id: string,
-    data: Partial<CreateOrderRepoInput>
+    data: Partial<CreateOrderRepoInput>,
+    tx?: Prisma.TransactionClient
   ): Promise<CompanyTripRequestEntity> {
-    const updated = await this.prisma.order.update({
+    const client = (tx ?? this.prisma) as PrismaClient;
+    const updated = await client.order.update({
       where: { id },
       data: buildOrderUpdateData(data),
       include: tripAssignmentInclude,
@@ -404,8 +425,12 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     return true;
   }
 
-  public async findLatestCodeByPrefix(prefix: string): Promise<string | null> {
-    const record = await this.prisma.order.findFirst({
+  public async findLatestCodeByPrefix(
+    prefix: string,
+    tx?: Prisma.TransactionClient
+  ): Promise<string | null> {
+    const client = (tx ?? this.prisma) as PrismaClient;
+    const record = await client.order.findFirst({
       where: { code: { startsWith: prefix } },
       orderBy: { code: 'desc' },
       select: { code: true },

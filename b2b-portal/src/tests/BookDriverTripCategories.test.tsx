@@ -309,7 +309,7 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     expect(submittedBodies[0].yardRuleRequired).toBe(true);
   });
 
-  it('shows warning when Vehicle Change has < 2 vehicles and excludes primary vehicle when >= 2 exist', async () => {
+  it('allows Vehicle Change with 1 saved vehicle by toggling second vehicle to Enter New Vehicle', async () => {
     setupFetchMock({ vehicles: [TWO_VEHICLES[0]] });
     renderBookDriverPage();
 
@@ -317,8 +317,11 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     fireEvent.click(vehicleChangeRadio);
 
     expect(
-      await screen.findByText(/At least 2 fleet vehicles are required for a Vehicle Change trip/i)
-    ).toBeInTheDocument();
+      screen.queryByText(/At least 2 fleet vehicles are required for a Vehicle Change trip/i)
+    ).not.toBeInTheDocument();
+
+    const secondTabList = screen.getByRole('tablist', { name: /Second vehicle entry mode/i });
+    expect(secondTabList).toBeInTheDocument();
   });
 
   it('validates Other Works workType, shows admin-configured checklist read-only, and submits cleanly', async () => {

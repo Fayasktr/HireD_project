@@ -68,8 +68,17 @@ import {
 } from '@/components/booking/bookingTypes';
 import { BookingSummarySidebar } from '@/components/booking/BookingSummarySidebar';
 import { BookingSuccessModal } from '@/components/booking/BookingSuccessModal';
-import { EmptyFleetState } from '@/components/booking/EmptyFleetState';
-import { AddVehicleModal } from '@/components/dashboard/AddVehicleModal';
+import {
+  createEmptyInlineVehicleState,
+  hasAnyInlineVehicleValue,
+  inlineStateFromPartialDraft,
+  toInlineVehiclePayload,
+  toPartialInlineVehiclePayload,
+  validateInlineVehicleState,
+  type InlineVehicleFieldErrors,
+  type InlineVehicleFormState,
+} from '@/utils/inlineVehicleUtils';
+import { normalizeRegistrationNumber } from '@/types/vehicle';
 
 // Stylesheets
 import '../components/dashboard/dashboard.css';
@@ -146,7 +155,7 @@ export const BookDriverPage: React.FC = () => {
   const company = useAuthStore((state) => state.company);
   const accessToken = useAuthStore((state) => state.accessToken);
   const { logout: handleSignOut, isLoggingOut } = useLogout();
-  const { incrementPendingRequests } = useDashboardCountsActions();
+  const { incrementPendingRequests, invalidateCounts } = useDashboardCountsActions();
 
   // Live Trip Request Query if editRequestId is present in URL
   const editRequestQuery = useQuery({
@@ -180,12 +189,27 @@ export const BookDriverPage: React.FC = () => {
 
   const vehicles: CompanyVehicle[] = React.useMemo(() => vehiclesQuery.data || [], [vehiclesQuery.data]);
   const isFleetLoading = vehiclesQuery.isLoading || (vehiclesQuery.isFetching && vehicles.length === 0);
-  const hasNoVehicles = !isFleetLoading && !editRequestId && vehicles.length === 0;
 
-  // 3. Selected Fleet Vehicle State: automatically defaults to the sole vehicle if only 1 exists
+  // 3. Selected Fleet Vehicle or Inline New Vehicle state
+  const [vehicleMode, setVehicleMode] = useState<'select' | 'new'>('select');
   const [vehicleId, setVehicleId] = useState('');
-  const effectiveVehicleId = vehicleId || (vehicles.length === 1 ? vehicles[0].id : '');
-  const [isAddVehicleModalOpen, setIsAddVehicleModalOpen] = useState(false);
+  const [inlineVehicle, setInlineVehicle] = useState<InlineVehicleFormState>(() =>
+    createEmptyInlineVehicleState()
+  );
+  const [inlineVehicleErrors, setInlineVehicleErrors] = useState<InlineVehicleFieldErrors>({});
+
+  const [secondaryVehicleMode, setSecondaryVehicleMode] = useState<'select' | 'new'>('select');
+  const [inlineSecondaryVehicle, setInlineSecondaryVehicle] = useState<InlineVehicleFormState>(() =>
+    createEmptyInlineVehicleState()
+  );
+  const [inlineSecondaryErrors, setInlineSecondaryErrors] = useState<InlineVehicleFieldErrors>({});
+
+  const effectiveVehicleMode: 'select' | 'new' =
+    !isFleetLoading && vehicles.length === 0 ? 'new' : vehicleMode;
+  const effectiveSecondaryMode: 'select' | 'new' =
+    !isFleetLoading && vehicles.length === 0 ? 'new' : secondaryVehicleMode;
+  const effectiveVehicleId =
+    effectiveVehicleMode === 'select' ? vehicleId || (vehicles.length === 1 ? vehicles[0].id : '') : '';
 
   const companyName = resolveCompanyName(company?.companyName || user?.companyName);
   const userRole = user?.role || 'Transport Admin';
@@ -262,17 +286,51 @@ export const BookDriverPage: React.FC = () => {
   );
 
   const selectedVehicle = vehicles.find((v) => v.id === effectiveVehicleId) || null;
-  const selectedVehicleName = selectedVehicle
-    ? `${selectedVehicle.makeAndModel} (${selectedVehicle.registrationNumber})`
+  const displayPrimaryVehicle: CompanyVehicle | null =
+    effectiveVehicleMode === 'new'
+      ? hasAnyInlineVehicleValue(inlineVehicle)
+        ? {
+            id: 'inline-primary',
+            registrationNumber:
+              normalizeRegistrationNumber(inlineVehicle.registrationNumber) || 'Pending plate',
+            makeAndModel: inlineVehicle.makeAndModel.trim() || 'New Vehicle',
+            vehicleType: (inlineVehicle.vehicleType || 'car') as VehicleCategory,
+            transmission: (inlineVehicle.transmission || 'manual') as TransmissionType,
+            fuelType: (inlineVehicle.fuelType || 'petrol') as FuelType,
+            status: 'available',
+            isAvailable: true,
+          }
+        : null
+      : selectedVehicle;
+  const selectedVehicleName = displayPrimaryVehicle
+    ? `${displayPrimaryVehicle.makeAndModel} (${displayPrimaryVehicle.registrationNumber})`
     : '';
-  const secondaryVehicle =
+  const savedSecondaryVehicle =
     vehicles.find((v) => v.id === categoryConfig.secondaryVehicleId) || null;
-  const secondaryVehicleLabel = secondaryVehicle
-    ? `${secondaryVehicle.makeAndModel} (${secondaryVehicle.registrationNumber})`
+  const displaySecondaryVehicle: CompanyVehicle | null =
+    effectiveSecondaryMode === 'new'
+      ? hasAnyInlineVehicleValue(inlineSecondaryVehicle)
+        ? {
+            id: 'inline-secondary',
+            registrationNumber:
+              normalizeRegistrationNumber(inlineSecondaryVehicle.registrationNumber) || 'Pending plate',
+            makeAndModel: inlineSecondaryVehicle.makeAndModel.trim() || 'Second Vehicle',
+            vehicleType: (inlineSecondaryVehicle.vehicleType || 'car') as VehicleCategory,
+            transmission: (inlineSecondaryVehicle.transmission || 'manual') as TransmissionType,
+            fuelType: (inlineSecondaryVehicle.fuelType || 'petrol') as FuelType,
+            status: 'available',
+            isAvailable: true,
+          }
+        : null
+      : savedSecondaryVehicle;
+  const secondaryVehicleLabel = displaySecondaryVehicle
+    ? `${displaySecondaryVehicle.makeAndModel} (${displaySecondaryVehicle.registrationNumber})`
     : categoryConfig.secondaryVehicleLabel;
-  const vehicleCategory: VehicleCategory = (selectedVehicle?.vehicleType as VehicleCategory) || 'suv';
-  const transmission: TransmissionType = selectedVehicle?.transmission || 'automatic';
-  const fuelType: FuelType = selectedVehicle?.fuelType === 'electric' ? 'electric' : 'non-electric';
+  const vehicleCategory: VehicleCategory =
+    (displayPrimaryVehicle?.vehicleType as VehicleCategory) || 'car';
+  const transmission: TransmissionType = displayPrimaryVehicle?.transmission || 'manual';
+  const fuelType: FuelType =
+    displayPrimaryVehicle?.fuelType === 'electric' ? 'electric' : 'non-electric';
 
   // Submission State & Form Validation
   const [errors, setErrors] = useState<{
@@ -372,6 +430,12 @@ export const BookDriverPage: React.FC = () => {
     setContactPhone('');
     setTripNotes('');
     setVehicleId('');
+    setVehicleMode('select');
+    setInlineVehicle(createEmptyInlineVehicleState());
+    setInlineVehicleErrors({});
+    setSecondaryVehicleMode('select');
+    setInlineSecondaryVehicle(createEmptyInlineVehicleState());
+    setInlineSecondaryErrors({});
     setErrors({});
     setActiveDraftId(null);
     if (editRequestId) {
@@ -436,17 +500,35 @@ export const BookDriverPage: React.FC = () => {
       if (typeof anyRecord.time === 'string') setPickupTime(anyRecord.time);
     }
 
-    if (record.vehicleId) {
+    if (record.draftVehicleData?.primary) {
+      setVehicleMode('new');
+      setVehicleId('');
+      setInlineVehicle(inlineStateFromPartialDraft(record.draftVehicleData.primary));
+    } else if (record.vehicleId) {
+      setVehicleMode('select');
       setVehicleId(record.vehicleId);
+      setInlineVehicle(createEmptyInlineVehicleState());
     } else if (record.vehicleType && vehicles.length > 0) {
       const matched = vehicles.find(
         (v) => v.vehicleType?.toLowerCase() === record.vehicleType?.toLowerCase()
       );
-      if (matched) setVehicleId(matched.id);
+      if (matched) {
+        setVehicleMode('select');
+        setVehicleId(matched.id);
+      }
     }
 
     const { config: parsedCategory, cleanNotes } = parseTripCategoryFromApiData(record);
     setCategoryConfig(parsedCategory);
+    if (record.draftVehicleData?.secondary) {
+      setSecondaryVehicleMode('new');
+      setInlineSecondaryVehicle(inlineStateFromPartialDraft(record.draftVehicleData.secondary));
+    } else if (parsedCategory.secondaryVehicleId) {
+      setSecondaryVehicleMode('select');
+      setInlineSecondaryVehicle(createEmptyInlineVehicleState());
+    }
+    setInlineVehicleErrors({});
+    setInlineSecondaryErrors({});
     setTripNotes(cleanNotes);
     setContactName(record.contactName || '');
     setContactPhone(record.contactPhone || '');
@@ -498,14 +580,8 @@ export const BookDriverPage: React.FC = () => {
     }
   };
 
-  const buildCategoryAndContactFields = () => ({
+  const buildBaseCategoryAndContactFields = () => ({
     category: categoryConfig.category,
-    ...(categoryConfig.category === 'VEHICLE_CHANGE' && categoryConfig.secondaryVehicleId
-      ? {
-          secondaryVehicleId: categoryConfig.secondaryVehicleId,
-          secondaryVehicleLabel,
-        }
-      : {}),
     ...(categoryConfig.category === 'OTHER_WORKS'
       ? {
           workType: categoryConfig.workType.trim(),
@@ -554,8 +630,22 @@ export const BookDriverPage: React.FC = () => {
           ? fareEstimate.etaMinutes
           : fallbackTransit.etaMinutes;
 
+      const secondaryDraftVehicle =
+        categoryConfig.category === 'VEHICLE_CHANGE' && effectiveSecondaryMode === 'new'
+          ? toPartialInlineVehiclePayload(inlineSecondaryVehicle)
+          : undefined;
+
       const draftPayload: SaveDraftPayload = {
-        ...buildCategoryAndContactFields(),
+        ...buildBaseCategoryAndContactFields(),
+        ...(categoryConfig.category === 'VEHICLE_CHANGE' &&
+        effectiveSecondaryMode === 'select' &&
+        categoryConfig.secondaryVehicleId
+          ? {
+              secondaryVehicleId: categoryConfig.secondaryVehicleId,
+              secondaryVehicleLabel,
+            }
+          : {}),
+        ...(secondaryDraftVehicle ? { newSecondaryVehicle: secondaryDraftVehicle } : {}),
         ...(effectivePickupRegionId ? { pickupRegionId: effectivePickupRegionId } : {}),
         pickupAddress: pickupLocation.trim(),
         ...(pickupCoords.shortName || extractShortPlaceName(pickupLocation)
@@ -577,10 +667,21 @@ export const BookDriverPage: React.FC = () => {
           : {}),
         date: pickupDate.trim(),
         time: pickupTime.trim(),
-        vehicleId: effectiveVehicleId,
-        vehicleType: selectedVehicle?.vehicleType,
-        automatic: selectedVehicle?.transmission === 'automatic',
-        isElectric: selectedVehicle?.fuelType === 'electric',
+        ...(effectiveVehicleMode === 'new'
+          ? {
+              newVehicle: toPartialInlineVehiclePayload(inlineVehicle) ?? null,
+              ...(inlineVehicle.vehicleType ? { vehicleType: inlineVehicle.vehicleType } : {}),
+              ...(inlineVehicle.transmission
+                ? { automatic: inlineVehicle.transmission === 'automatic' }
+                : {}),
+              ...(inlineVehicle.fuelType ? { isElectric: inlineVehicle.fuelType === 'electric' } : {}),
+            }
+          : {
+              vehicleId: effectiveVehicleId,
+              vehicleType: selectedVehicle?.vehicleType,
+              automatic: selectedVehicle?.transmission === 'automatic',
+              isElectric: selectedVehicle?.fuelType === 'electric',
+            }),
         notes: tripNotes && tripNotes.trim().length > 0 ? tripNotes.trim() : undefined,
       };
 
@@ -649,8 +750,24 @@ export const BookDriverPage: React.FC = () => {
       }
     }
 
-    // 5. Select Vehicle mandatory & availability validation
-    if (!effectiveVehicleId) {
+    // 5. Vehicle mandatory & availability validation (Saved fleet OR inline new entry)
+    let nextPrimaryInlineErrors: InlineVehicleFieldErrors = {};
+    if (effectiveVehicleMode === 'new') {
+      nextPrimaryInlineErrors = validateInlineVehicleState(inlineVehicle);
+      // If entered plate matches an existing saved vehicle unavailable today, block same-day scheduling
+      const normalizedPlate = normalizeRegistrationNumber(inlineVehicle.registrationNumber);
+      const matchedFleetVehicle = normalizedPlate
+        ? vehicles.find((v) => normalizeRegistrationNumber(v.registrationNumber) === normalizedPlate)
+        : undefined;
+      if (matchedFleetVehicle && !nextPrimaryInlineErrors.registrationNumber) {
+        const todayStr = getTodayLocalDateStr();
+        const isAvailable = Boolean(matchedFleetVehicle.isAvailable ?? (matchedFleetVehicle.status === 'available'));
+        if (pickupDate === todayStr && !isAvailable) {
+          nextPrimaryInlineErrors.registrationNumber =
+            'This vehicle is currently marked unavailable today. Pick a future date or another vehicle.';
+        }
+      }
+    } else if (!effectiveVehicleId) {
       newErrors.vehicleId = 'Please select a vehicle from your company fleet.';
     } else if (selectedVehicle) {
       const todayStr = getTodayLocalDateStr();
@@ -661,6 +778,7 @@ export const BookDriverPage: React.FC = () => {
           'The selected vehicle is currently in use today. Please select another vehicle or schedule for a future date.';
       }
     }
+    setInlineVehicleErrors(nextPrimaryInlineErrors);
 
     // 6. Special Notes: optional, but if entered, must contain letters and more than 2 characters
     if (tripNotes && tripNotes.length > 0) {
@@ -671,10 +789,35 @@ export const BookDriverPage: React.FC = () => {
     }
 
     // 7. Section 4.8 Category invariants (Vehicle Change / Other Works)
+    let nextSecondaryInlineErrors: InlineVehicleFieldErrors = {};
+    if (categoryConfig.category === 'VEHICLE_CHANGE' && effectiveSecondaryMode === 'new') {
+      nextSecondaryInlineErrors = validateInlineVehicleState(inlineSecondaryVehicle);
+    }
+    setInlineSecondaryErrors(nextSecondaryInlineErrors);
+
+    const primaryPlate =
+      effectiveVehicleMode === 'new'
+        ? normalizeRegistrationNumber(inlineVehicle.registrationNumber)
+        : selectedVehicle
+          ? normalizeRegistrationNumber(selectedVehicle.registrationNumber)
+          : '';
+    const secondaryPlate =
+      effectiveSecondaryMode === 'new'
+        ? normalizeRegistrationNumber(inlineSecondaryVehicle.registrationNumber)
+        : savedSecondaryVehicle
+          ? normalizeRegistrationNumber(savedSecondaryVehicle.registrationNumber)
+          : '';
+
     const categoryErrors = validateTripCategoryConfig(
       { ...categoryConfig, secondaryVehicleLabel },
       effectiveVehicleId,
-      vehicles.length
+      vehicles.length,
+      {
+        secondaryMode: effectiveSecondaryMode,
+        hasInlineSecondary: hasAnyInlineVehicleValue(inlineSecondaryVehicle),
+        primaryPlate,
+        secondaryPlate,
+      }
     );
     if (categoryErrors.secondaryVehicleId) {
       newErrors.secondaryVehicleId = categoryErrors.secondaryVehicleId;
@@ -705,7 +848,11 @@ export const BookDriverPage: React.FC = () => {
     }
 
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return (
+      Object.keys(newErrors).length === 0 &&
+      Object.keys(nextPrimaryInlineErrors).length === 0 &&
+      Object.keys(nextSecondaryInlineErrors).length === 0
+    );
   };
 
   const handleSidebarTabSelect = (tab: string) => {
@@ -757,8 +904,22 @@ export const BookDriverPage: React.FC = () => {
           ? fareEstimate.etaMinutes
           : fallbackTransit.etaMinutes;
 
+      const secondarySubmitVehicle =
+        categoryConfig.category === 'VEHICLE_CHANGE' && effectiveSecondaryMode === 'new'
+          ? toInlineVehiclePayload(inlineSecondaryVehicle) ?? undefined
+          : undefined;
+
       const payload: CreateTripRequestPayload = {
-        ...buildCategoryAndContactFields(),
+        ...buildBaseCategoryAndContactFields(),
+        ...(categoryConfig.category === 'VEHICLE_CHANGE' &&
+        effectiveSecondaryMode === 'select' &&
+        categoryConfig.secondaryVehicleId
+          ? {
+              secondaryVehicleId: categoryConfig.secondaryVehicleId,
+              secondaryVehicleLabel,
+            }
+          : {}),
+        ...(secondarySubmitVehicle ? { newSecondaryVehicle: secondarySubmitVehicle } : {}),
         ...(effectivePickupRegionId ? { pickupRegionId: effectivePickupRegionId } : {}),
         pickupAddress: pickupLocation.trim(),
         ...(pickupCoords.shortName || extractShortPlaceName(pickupLocation)
@@ -780,7 +941,9 @@ export const BookDriverPage: React.FC = () => {
           : {}),
         date: pickupDate.trim(),
         time: pickupTime.trim(),
-        vehicleId: effectiveVehicleId,
+        ...(effectiveVehicleMode === 'new'
+          ? { newVehicle: toInlineVehiclePayload(inlineVehicle)! }
+          : { vehicleId: effectiveVehicleId }),
         draft: false,
         ...(tripNotes && tripNotes.trim().length > 0
           ? { note: tripNotes.trim() }
@@ -833,6 +996,14 @@ export const BookDriverPage: React.FC = () => {
         }
         // Direct in-memory badge count update: pending requests + 1 (no API fetch)
         incrementPendingRequests(1);
+      }
+      if (
+        effectiveVehicleMode === 'new' ||
+        (categoryConfig.category === 'VEHICLE_CHANGE' && effectiveSecondaryMode === 'new')
+      ) {
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.all });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.vehicles.searchRoot });
+        invalidateCounts();
       }
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rateCard.creditStatusRoot });
 
@@ -928,16 +1099,8 @@ export const BookDriverPage: React.FC = () => {
 
         {/* Booking Page Body */}
         <main className="booking-page-container">
-          {isFleetLoading ? (
-            <div className="flex flex-col items-center justify-center min-h-[400px] gap-3">
-              <div className="w-9 h-9 border-3 border-primary/20 border-t-primary rounded-full animate-spin" />
-              <p className="text-xs font-semibold text-slate-500">Checking fleet readiness...</p>
-            </div>
-          ) : hasNoVehicles ? (
-            <EmptyFleetState onAddVehicle={() => setIsAddVehicleModalOpen(true)} />
-          ) : (
-            /* Main 2-Column Booking Content */
-            <div className="booking-main-grid">
+          {/* Main 2-Column Booking Content */}
+          <div className="booking-main-grid">
               {/* Left Column: Multi-step Form Blocks */}
               <div className="booking-form-stack">
                 {/* Editing Request Banner */}
@@ -1053,8 +1216,21 @@ export const BookDriverPage: React.FC = () => {
                       }));
                     }
                   }}
+                  vehicleMode={effectiveVehicleMode}
+                  onVehicleModeChange={(nextMode) => {
+                    setVehicleMode(nextMode);
+                    setErrors((prev) => ({ ...prev, vehicleId: undefined }));
+                    setInlineVehicleErrors({});
+                  }}
+                  inlineVehicle={inlineVehicle}
+                  onInlineVehicleChange={(next) => {
+                    setInlineVehicle(next);
+                    if (Object.keys(inlineVehicleErrors).length > 0) {
+                      setInlineVehicleErrors(validateInlineVehicleState(next));
+                    }
+                  }}
+                  inlineVehicleErrors={inlineVehicleErrors}
                   isLoadingVehicles={isFleetLoading}
-                  onAddVehicle={() => setIsAddVehicleModalOpen(true)}
                   errors={{
                     pickupLocation: errors.pickupLocation,
                     destinationLocation: errors.destinationLocation,
@@ -1090,7 +1266,20 @@ export const BookDriverPage: React.FC = () => {
                         setErrors((prev) => ({ ...prev, secondaryVehicleId: undefined }));
                       }
                     }}
-                    onAddVehicle={() => setIsAddVehicleModalOpen(true)}
+                    secondaryVehicleMode={effectiveSecondaryMode}
+                    onSecondaryVehicleModeChange={(nextMode) => {
+                      setSecondaryVehicleMode(nextMode);
+                      setErrors((prev) => ({ ...prev, secondaryVehicleId: undefined }));
+                      setInlineSecondaryErrors({});
+                    }}
+                    inlineSecondaryVehicle={inlineSecondaryVehicle}
+                    onInlineSecondaryVehicleChange={(next) => {
+                      setInlineSecondaryVehicle(next);
+                      if (Object.keys(inlineSecondaryErrors).length > 0) {
+                        setInlineSecondaryErrors(validateInlineVehicleState(next));
+                      }
+                    }}
+                    inlineSecondaryErrors={inlineSecondaryErrors}
                     isLoadingVehicles={isFleetLoading}
                     error={errors.secondaryVehicleId}
                   />
@@ -1191,12 +1380,12 @@ export const BookDriverPage: React.FC = () => {
               {/* Right Column: Sticky Summary & Guarantees */}
               <BookingSummarySidebar
                 categoryConfig={{ ...categoryConfig, secondaryVehicleLabel }}
-                secondaryVehicle={secondaryVehicle}
+                secondaryVehicle={displaySecondaryVehicle}
                 vehicleName={selectedVehicleName}
                 vehicleCategory={vehicleCategory}
                 transmission={transmission}
                 fuelType={fuelType}
-                selectedVehicle={selectedVehicle}
+                selectedVehicle={displayPrimaryVehicle}
                 tripNotes={tripNotes}
                 reportingDate={pickupDate}
                 reportingTime={pickupTime}
@@ -1210,7 +1399,6 @@ export const BookDriverPage: React.FC = () => {
                 submitButtonText={editRequestId ? 'Update Trip Request' : undefined}
               />
             </div>
-          )}
         </main>
       </div>
 
@@ -1241,17 +1429,6 @@ export const BookDriverPage: React.FC = () => {
           resetForm();
           navigate(ROUTES.MY_REQUESTS);
         }}
-      />
-
-      {/* In-place Vehicle Registration Modal */}
-      <AddVehicleModal
-        isOpen={isAddVehicleModalOpen}
-        onClose={() => setIsAddVehicleModalOpen(false)}
-        onSave={(newVeh: CompanyVehicle) => {
-          setVehicleId(newVeh.id);
-          setIsAddVehicleModalOpen(false);
-        }}
-        existingVehicles={vehicles}
       />
     </div>
   );

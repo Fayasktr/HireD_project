@@ -4,6 +4,7 @@ import {
   CompanyTripRequestEntity,
   CreateOrderRepoInput,
   CustomChecklistItem,
+  DraftVehicleData,
   OrderDriverInfo,
   OrderSource,
   OrderStatus,
@@ -141,6 +142,7 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     fuelType: vr?.vehicle?.fuelType ?? null,
     automatic: vr?.automatic ?? false,
     isElectric: vr?.isElectric ?? false,
+    draftVehicleData: (vr?.draftVehicleData as DraftVehicleData | null) ?? null,
     contactName: contact?.contactName ?? null,
     contactPhone: contact?.contactPhone ?? null,
     additionalPhones: contact?.additionalPhones ?? [],
@@ -234,6 +236,11 @@ export function buildOrderCreateData(data: CreateOrderRepoInput): Prisma.OrderUn
         vehicleNeeded: data.vehicleNeeded ?? null,
         automatic: data.automatic ?? false,
         isElectric: data.isElectric ?? false,
+        ...(data.draftVehicleData !== undefined && {
+          draftVehicleData: data.draftVehicleData
+            ? (data.draftVehicleData as unknown as Prisma.InputJsonValue)
+            : Prisma.DbNull,
+        }),
       },
     },
     contact: {
@@ -411,8 +418,15 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
     data.secondaryVehicleId !== undefined ||
     data.vehicleNeeded !== undefined ||
     data.automatic !== undefined ||
-    data.isElectric !== undefined
+    data.isElectric !== undefined ||
+    data.draftVehicleData !== undefined
   ) {
+    const draftJson =
+      data.draftVehicleData !== undefined
+        ? data.draftVehicleData
+          ? (data.draftVehicleData as unknown as Prisma.InputJsonValue)
+          : Prisma.DbNull
+        : undefined;
     coreData.vehicleRequirement = {
       upsert: {
         create: {
@@ -421,6 +435,7 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
           vehicleNeeded: data.vehicleNeeded ?? null,
           automatic: data.automatic ?? false,
           isElectric: data.isElectric ?? false,
+          ...(draftJson !== undefined && { draftVehicleData: draftJson }),
         },
         update: {
           ...(data.vehicleId !== undefined && { vehicleId: data.vehicleId }),
@@ -428,6 +443,7 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
           ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
           ...(data.automatic !== undefined && { automatic: data.automatic }),
           ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
+          ...(draftJson !== undefined && { draftVehicleData: draftJson }),
         },
       },
     };

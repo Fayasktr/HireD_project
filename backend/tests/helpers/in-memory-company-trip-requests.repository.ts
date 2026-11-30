@@ -63,6 +63,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       fuelType: null,
       automatic: data.automatic ?? false,
       isElectric: data.isElectric ?? false,
+      draftVehicleData: data.draftVehicleData ?? null,
       contactName: data.contactName ?? null,
       contactPhone: data.contactPhone ?? null,
       notes: data.notes ?? null,
@@ -137,6 +138,9 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       return isDraftQuery ? r.status === OrderStatus.DRAFT : r.status !== OrderStatus.DRAFT;
     });
 
+    if (options.category) {
+      baseItems = baseItems.filter((r) => (r.category ?? 'DELIVERY') === options.category);
+    }
     if (options.vehicleId) {
       baseItems = baseItems.filter((r) => r.vehicleId === options.vehicleId);
     }
@@ -245,6 +249,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
       ...(data.automatic !== undefined && { automatic: data.automatic }),
       ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
+      ...(data.draftVehicleData !== undefined && { draftVehicleData: data.draftVehicleData }),
       ...(data.contactName !== undefined && { contactName: data.contactName }),
       ...(data.contactPhone !== undefined && { contactPhone: data.contactPhone }),
       ...(data.notes !== undefined && { notes: data.notes }),

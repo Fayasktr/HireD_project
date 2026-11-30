@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import {
   checkCreditAvailability,
   estimateClientCharge,
@@ -20,6 +21,10 @@ import { logger } from '@shared/utils/logger.util.js';
 import { generateSixDigitOtp, resolveExistingB2bOtp } from '@shared/utils/otp.util.js';
 import { formatLocalDate } from '@shared/utils/schedule-date.util.js';
 import { ICompanyVehicleLookupRepository } from '@modules/company-vehicles/repositories/company-vehicles.repository.js';
+import type {
+  CompanyVehicleRecord,
+  InlineCompanyVehicleDto,
+} from '@modules/company-vehicles/types/company-vehicles.types.js';
 import {
   ICompanyTripRequestsRepository,
   PrismaCompanyTripRequestsRepository,
@@ -44,6 +49,7 @@ import { CancelCompanyOrderDto } from '../validations/company-trip-requests.vali
 import {
   buildCreateDraftInput,
   buildCreateTripRequestInput,
+  buildDraftVehicleUpdatePatch,
   buildSubmitDraftUpdateInput,
   buildTripRequestUpdateInput,
   normalizeCategoryFields,
@@ -145,48 +151,82 @@ export class CompanyTripRequestsService {
     };
   }
 
-  private async getCompanyVehicle(companyId: string, vehicleId: string, scheduledAt?: Date) {
-    const vehicle = this.vehicleLookupRepository.findById
-      ? await this.vehicleLookupRepository.findById(companyId, vehicleId)
-      : await this.vehicleLookupRepository.findAvailableById(companyId, vehicleId);
+  private async runTransaction<T>(fn: (tx?: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    if (this.repository.runInTransaction) {
+      return this.repository.runInTransaction((tx) => fn(tx));
+    }
+    return fn(undefined);
+  }
 
-    if (!vehicle) throw new VehicleNotFoundError(ERROR_MESSAGES.VEHICLE_NOT_FOUND);
-
+  private assertVehicleAvailableToday(
+    vehicle: CompanyVehicleRecord,
+    scheduledAt?: Date | null
+  ): void {
     const isUnavailable = scheduledAt
       ? formatLocalDate(scheduledAt) === formatLocalDate(new Date()) && !vehicle.isAvailable
       : !vehicle.isAvailable;
     if (isUnavailable) {
       throw new VehicleUnavailableTodayError(ERROR_MESSAGES.VEHICLE_UNAVAILABLE_TODAY);
     }
+  }
 
+  private async getCompanyVehicle(
+    companyId: string,
+    vehicleId: string,
+    scheduledAt?: Date,
+    tx?: Prisma.TransactionClient
+  ) {
+    const vehicle = this.vehicleLookupRepository.findById
+      ? await this.vehicleLookupRepository.findById(companyId, vehicleId, tx)
+      : await this.vehicleLookupRepository.findAvailableById(companyId, vehicleId, tx);
+
+    if (!vehicle) throw new VehicleNotFoundError(ERROR_MESSAGES.VEHICLE_NOT_FOUND);
+
+    this.assertVehicleAvailableToday(vehicle, scheduledAt);
     return vehicle;
   }
 
-  // validate secondary vehicle ownership, distinctness, and schedule availability
-  private async validateSecondaryVehicle(
+  // resolve saved or inline vehicle with deduplication and schedule check
+  private async resolveSubmittedVehicle(
     companyId: string,
-    primaryVehicleId: string | null | undefined,
-    secondaryVehicleId: string,
+    selection: { vehicleId?: string | null; newVehicle?: InlineCompanyVehicleDto | null },
     scheduledAt?: Date | null,
-    excludeId?: string
-  ) {
-    if (primaryVehicleId && secondaryVehicleId === primaryVehicleId) {
-      throw new BadRequestError('Secondary vehicle must differ from primary vehicle');
+    excludeOrderId?: string,
+    tx?: Prisma.TransactionClient
+  ): Promise<CompanyVehicleRecord | null> {
+    let vehicle: CompanyVehicleRecord | null = null;
+
+    if (selection.vehicleId) {
+      vehicle = await this.getCompanyVehicle(
+        companyId,
+        selection.vehicleId,
+        scheduledAt ?? undefined,
+        tx
+      );
+    } else if (selection.newVehicle) {
+      if (!this.vehicleLookupRepository.findOrCreateByRegistration) {
+        throw new BadRequestError('Inline vehicle registration is not supported');
+      }
+      const result = await this.vehicleLookupRepository.findOrCreateByRegistration(
+        companyId,
+        selection.newVehicle,
+        tx
+      );
+      vehicle = result.vehicle;
+      this.assertVehicleAvailableToday(vehicle, scheduledAt);
     }
-    const secondaryVehicle = await this.getCompanyVehicle(
-      companyId,
-      secondaryVehicleId,
-      scheduledAt ?? undefined
-    );
-    if (scheduledAt) {
+
+    if (vehicle && scheduledAt) {
       await this.scheduleService.ensureVehicleIsAvailable(
         companyId,
-        secondaryVehicle.id,
+        vehicle.id,
         scheduledAt,
-        excludeId
+        excludeOrderId,
+        tx
       );
     }
-    return secondaryVehicle;
+
+    return vehicle;
   }
 
   private async evaluateCreditHold(
@@ -306,23 +346,12 @@ export class CompanyTripRequestsService {
   ): Promise<CompanyTripRequestEntity> {
     const resolvedPickupRegionId = await this.resolvePickupRegionId(companyId, dto.pickupRegionId, false);
     const scheduledAt = this.scheduleService.parse(dto.date, dto.time);
-    const vehicle = dto.vehicleId
-      ? await this.getCompanyVehicle(companyId, dto.vehicleId, scheduledAt)
-      : null;
-    if (vehicle) {
-      await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt);
-    }
-    if (dto.category === 'VEHICLE_CHANGE' && dto.secondaryVehicleId) {
-      await this.validateSecondaryVehicle(companyId, dto.vehicleId, dto.secondaryVehicleId, scheduledAt);
+
+    if (dto.category === 'VEHICLE_CHANGE' && !dto.secondaryVehicleId && !dto.newSecondaryVehicle) {
+      throw new BadRequestError('Secondary vehicle is required for vehicle change requests');
     }
 
     const resolvedDto = await this.applyWorkTypeTemplate(dto);
-    const input = buildCreateTripRequestInput(
-      companyId,
-      { ...resolvedDto, ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}) },
-      vehicle,
-      scheduledAt
-    );
     const transit = await resolveAuthoritativeTransit(
       this.routeDistanceProvider,
       {
@@ -333,18 +362,63 @@ export class CompanyTripRequestsService {
       },
       { companyId, clientDistanceKm: dto.distance }
     );
-    input.distanceKm = transit.distanceKm;
-    input.etaMinutes = transit.etaMinutes;
 
+    const creditTarget: {
+      status?: OrderStatus;
+      isCreditHeld?: boolean;
+      creditHeldReason?: string | null;
+      estimatedAmount?: number | null;
+    } = {};
     const creditHoldMeta = await this.evaluateCreditHold(
       companyId,
-      input.distanceKm,
-      input,
+      transit.distanceKm,
+      creditTarget,
       false,
       dto.estimatedAmount
     );
 
-    const created = await this.orderCodeService.createWithUniqueCode(input);
+    const created = await this.runTransaction(async (tx) => {
+      const primaryVehicle = await this.resolveSubmittedVehicle(
+        companyId,
+        { vehicleId: dto.vehicleId, newVehicle: dto.newVehicle },
+        scheduledAt,
+        undefined,
+        tx
+      );
+
+      let secondaryVehicle: CompanyVehicleRecord | null = null;
+      if (dto.category === 'VEHICLE_CHANGE') {
+        secondaryVehicle = await this.resolveSubmittedVehicle(
+          companyId,
+          { vehicleId: dto.secondaryVehicleId, newVehicle: dto.newSecondaryVehicle },
+          scheduledAt,
+          undefined,
+          tx
+        );
+        if (primaryVehicle && secondaryVehicle && secondaryVehicle.id === primaryVehicle.id) {
+          throw new BadRequestError('Secondary vehicle must differ from primary vehicle');
+        }
+      }
+
+      const input = buildCreateTripRequestInput(
+        companyId,
+        {
+          ...resolvedDto,
+          ...(dto.category === 'VEHICLE_CHANGE'
+            ? { secondaryVehicleId: secondaryVehicle?.id ?? null }
+            : {}),
+          ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
+        },
+        primaryVehicle,
+        scheduledAt
+      );
+      input.distanceKm = transit.distanceKm;
+      input.etaMinutes = transit.etaMinutes;
+      Object.assign(input, creditTarget);
+
+      return this.orderCodeService.createWithUniqueCode(input, tx);
+    });
+
     await this.dispatchCreditHoldNotification(companyId, created.code, creditHoldMeta);
     return created;
   }
@@ -478,9 +552,8 @@ export class CompanyTripRequestsService {
         ? await this.resolvePickupRegionId(companyId, dto.pickupRegionId, true)
         : undefined;
 
-    return this.repository.update(
-      id,
-      buildTripRequestUpdateInput(
+    return this.repository.update(id, {
+      ...buildTripRequestUpdateInput(
         {
           ...dto,
           ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
@@ -488,8 +561,9 @@ export class CompanyTripRequestsService {
         vehicle,
         scheduledAt,
         existing.scheduledAt
-      )
-    );
+      ),
+      ...buildDraftVehicleUpdatePatch(existing, dto),
+    });
   }
 
   public async submitDraft(
@@ -508,30 +582,15 @@ export class CompanyTripRequestsService {
       false
     );
     const scheduledAt = this.scheduleService.parse(validData.date, validData.time);
-    const vehicle = validData.vehicleId
-      ? await this.getCompanyVehicle(companyId, validData.vehicleId, scheduledAt)
-      : null;
-    if (vehicle) {
-      await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt, id);
-    }
-    if (validData.category === 'VEHICLE_CHANGE' && validData.secondaryVehicleId) {
-      await this.validateSecondaryVehicle(
-        companyId,
-        validData.vehicleId,
-        validData.secondaryVehicleId,
-        scheduledAt,
-        id
-      );
+
+    if (
+      validData.category === 'VEHICLE_CHANGE' &&
+      !validData.secondaryVehicleId &&
+      !validData.newSecondaryVehicle
+    ) {
+      throw new BadRequestError('Secondary vehicle is required for vehicle change requests');
     }
 
-    const updateInput = buildSubmitDraftUpdateInput(
-      {
-        ...validData,
-        ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
-      },
-      vehicle,
-      scheduledAt
-    );
     const transit = await resolveAuthoritativeTransit(
       this.routeDistanceProvider,
       {
@@ -542,18 +601,62 @@ export class CompanyTripRequestsService {
       },
       { companyId, clientDistanceKm: validData.distance }
     );
-    updateInput.distanceKm = transit.distanceKm;
-    updateInput.etaMinutes = transit.etaMinutes;
 
+    const creditTarget: {
+      status?: OrderStatus;
+      isCreditHeld?: boolean;
+      creditHeldReason?: string | null;
+      estimatedAmount?: number | null;
+    } = {};
     const creditHoldMeta = await this.evaluateCreditHold(
       companyId,
-      updateInput.distanceKm,
-      updateInput,
+      transit.distanceKm,
+      creditTarget,
       false,
       validData.estimatedAmount
     );
 
-    const submitted = await this.repository.update(id, updateInput);
+    const submitted = await this.runTransaction(async (tx) => {
+      const primaryVehicle = await this.resolveSubmittedVehicle(
+        companyId,
+        { vehicleId: validData.vehicleId, newVehicle: validData.newVehicle },
+        scheduledAt,
+        id,
+        tx
+      );
+
+      let secondaryVehicle: CompanyVehicleRecord | null = null;
+      if (validData.category === 'VEHICLE_CHANGE') {
+        secondaryVehicle = await this.resolveSubmittedVehicle(
+          companyId,
+          { vehicleId: validData.secondaryVehicleId, newVehicle: validData.newSecondaryVehicle },
+          scheduledAt,
+          id,
+          tx
+        );
+        if (primaryVehicle && secondaryVehicle && secondaryVehicle.id === primaryVehicle.id) {
+          throw new BadRequestError('Secondary vehicle must differ from primary vehicle');
+        }
+      }
+
+      const updateInput = buildSubmitDraftUpdateInput(
+        {
+          ...validData,
+          ...(validData.category === 'VEHICLE_CHANGE'
+            ? { secondaryVehicleId: secondaryVehicle?.id ?? null }
+            : {}),
+          ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
+        },
+        primaryVehicle,
+        scheduledAt
+      );
+      updateInput.distanceKm = transit.distanceKm;
+      updateInput.etaMinutes = transit.etaMinutes;
+      Object.assign(updateInput, creditTarget);
+
+      return this.repository.update(id, updateInput, tx);
+    });
+
     await this.dispatchCreditHoldNotification(companyId, submitted.code, creditHoldMeta);
     return submitted;
   }
@@ -671,22 +774,10 @@ export class CompanyTripRequestsService {
     this.mutationPolicy.assertCanModifySubmitted(existing);
 
     const scheduledAt = resolveUpdatedSchedule(this.scheduleService, existing.scheduledAt, dto);
-    const targetVehicleId = dto.vehicleId !== undefined ? dto.vehicleId : existing.vehicleId;
-    let vehicle = null;
-    if (targetVehicleId) {
-      vehicle = await this.getCompanyVehicle(companyId, targetVehicleId, scheduledAt || undefined);
-      if (scheduledAt) {
-        await this.scheduleService.ensureVehicleIsAvailable(companyId, targetVehicleId, scheduledAt, id);
-      }
-    }
-
     const effectiveCategory = (dto.category ?? existing.category ?? 'DELIVERY') as B2BTripCategory;
     const switchedCategory =
       dto.category !== undefined && dto.category !== null && dto.category !== existing.category;
-    const effectiveSecondaryVehicleId =
-      effectiveCategory === 'VEHICLE_CHANGE'
-        ? (dto.secondaryVehicleId !== undefined ? dto.secondaryVehicleId : existing.secondaryVehicleId)
-        : null;
+
     const effectiveWorkType =
       effectiveCategory === 'OTHER_WORKS'
         ? (dto.workType !== undefined ? dto.workType : existing.workType)
@@ -707,16 +798,13 @@ export class CompanyTripRequestsService {
         : null;
 
     if (effectiveCategory === 'VEHICLE_CHANGE') {
-      if (!effectiveSecondaryVehicleId) {
+      const hasSecondarySelection = Boolean(
+        dto.newSecondaryVehicle ||
+          (dto.secondaryVehicleId !== undefined ? dto.secondaryVehicleId : existing.secondaryVehicleId)
+      );
+      if (!hasSecondarySelection) {
         throw new BadRequestError('Secondary vehicle is required for vehicle change requests');
       }
-      await this.validateSecondaryVehicle(
-        companyId,
-        targetVehicleId,
-        effectiveSecondaryVehicleId,
-        scheduledAt,
-        id
-      );
     }
     if (effectiveCategory === 'OTHER_WORKS' && (!effectiveWorkType || effectiveWorkType.trim().length === 0)) {
       throw new BadRequestError('Work type is required for other works requests');
@@ -739,28 +827,13 @@ export class CompanyTripRequestsService {
             false
           )
         : undefined;
-    const updateInput = {
-      ...buildTripRequestUpdateInput(
-        {
-          ...dto,
-          ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
-        },
-        vehicle,
-        scheduledAt,
-        existing.scheduledAt
-      ),
-      ...normalizeCategoryFields({
-        category: effectiveCategory,
-        secondaryVehicleId: effectiveSecondaryVehicleId,
-        workType: effectiveWorkType,
-        otpRequired: effectiveOtpRequired,
-        yardRuleRequired: effectiveYardRuleRequired,
-        customChecklistConfig: effectiveChecklist,
-      }),
-      distanceKm: transit.distanceKm,
-      etaMinutes: transit.etaMinutes,
-    };
 
+    const creditTarget: {
+      status?: OrderStatus;
+      isCreditHeld?: boolean;
+      creditHeldReason?: string | null;
+      estimatedAmount?: number | null;
+    } = {};
     const canEvaluateHold =
       existing.status === OrderStatus.RECEIVED ||
       existing.status === OrderStatus.HELD_FOR_CREDIT_APPROVAL;
@@ -768,13 +841,70 @@ export class CompanyTripRequestsService {
       ? await this.evaluateCreditHold(
           companyId,
           transit.distanceKm,
-          updateInput,
+          creditTarget,
           existing.status === OrderStatus.HELD_FOR_CREDIT_APPROVAL,
           dto.estimatedAmount
         )
       : null;
 
-    const updated = await this.repository.update(id, updateInput);
+    const updated = await this.runTransaction(async (tx) => {
+      const primarySelection = dto.newVehicle
+        ? { newVehicle: dto.newVehicle }
+        : { vehicleId: dto.vehicleId !== undefined ? dto.vehicleId : existing.vehicleId };
+      const primaryVehicle =
+        primarySelection.vehicleId || primarySelection.newVehicle
+          ? await this.resolveSubmittedVehicle(companyId, primarySelection, scheduledAt, id, tx)
+          : null;
+
+      let secondaryVehicle: CompanyVehicleRecord | null = null;
+      if (effectiveCategory === 'VEHICLE_CHANGE') {
+        const secondarySelection = dto.newSecondaryVehicle
+          ? { newVehicle: dto.newSecondaryVehicle }
+          : {
+              vehicleId:
+                dto.secondaryVehicleId !== undefined ? dto.secondaryVehicleId : existing.secondaryVehicleId,
+            };
+        secondaryVehicle = await this.resolveSubmittedVehicle(
+          companyId,
+          secondarySelection,
+          scheduledAt,
+          id,
+          tx
+        );
+        if (!secondaryVehicle) {
+          throw new BadRequestError('Secondary vehicle is required for vehicle change requests');
+        }
+        if (primaryVehicle && secondaryVehicle.id === primaryVehicle.id) {
+          throw new BadRequestError('Secondary vehicle must differ from primary vehicle');
+        }
+      }
+
+      const updateInput = {
+        ...buildTripRequestUpdateInput(
+          {
+            ...dto,
+            ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
+          },
+          primaryVehicle,
+          scheduledAt,
+          existing.scheduledAt
+        ),
+        ...normalizeCategoryFields({
+          category: effectiveCategory,
+          secondaryVehicleId: effectiveCategory === 'VEHICLE_CHANGE' ? (secondaryVehicle?.id ?? null) : null,
+          workType: effectiveWorkType,
+          otpRequired: effectiveOtpRequired,
+          yardRuleRequired: effectiveYardRuleRequired,
+          customChecklistConfig: effectiveChecklist,
+        }),
+        distanceKm: transit.distanceKm,
+        etaMinutes: transit.etaMinutes,
+        ...creditTarget,
+      };
+
+      return this.repository.update(id, updateInput, tx);
+    });
+
     await this.dispatchCreditHoldNotification(companyId, updated.code, creditHoldMeta);
     return updated;
   }

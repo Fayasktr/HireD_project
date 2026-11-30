@@ -375,7 +375,13 @@ export interface CategoryValidationErrors {
 export function validateTripCategoryConfig(
   config: TripCategoryConfig,
   primaryVehicleId: string,
-  fleetCount: number
+  _fleetCount?: number,
+  options?: {
+    secondaryMode?: 'select' | 'new';
+    hasInlineSecondary?: boolean;
+    primaryPlate?: string;
+    secondaryPlate?: string;
+  }
 ): CategoryValidationErrors {
   const errors: CategoryValidationErrors = {};
 
@@ -384,9 +390,17 @@ export function validateTripCategoryConfig(
   }
 
   if (config.category === 'VEHICLE_CHANGE') {
-    if (fleetCount < 2) {
-      errors.secondaryVehicleId =
-        'Vehicle Change requires at least 2 vehicles in your fleet. Add another vehicle to swap.';
+    const isNewSecondary = options?.secondaryMode === 'new';
+    if (isNewSecondary) {
+      if (!options?.hasInlineSecondary) {
+        errors.secondaryVehicleId = 'Enter details for the second vehicle in the swap.';
+      } else if (
+        options.primaryPlate &&
+        options.secondaryPlate &&
+        options.primaryPlate === options.secondaryPlate
+      ) {
+        errors.secondaryVehicleId = 'Second vehicle must differ from the primary vehicle.';
+      }
     } else if (!config.secondaryVehicleId) {
       errors.secondaryVehicleId = 'Please select the second vehicle for the swap.';
     } else if (primaryVehicleId && config.secondaryVehicleId === primaryVehicleId) {

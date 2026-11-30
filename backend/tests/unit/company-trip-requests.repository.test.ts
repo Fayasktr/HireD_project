@@ -348,4 +348,42 @@ describe('company trip request repository', () => {
       },
     ]);
   });
+
+  it('scopes findByCompanyId rows, total, and statusCounts by category and HELD_FOR_CREDIT_APPROVAL status', async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const count = vi.fn().mockResolvedValue(4);
+    const groupBy = vi.fn().mockResolvedValue([
+      { status: 'HELD_FOR_CREDIT_APPROVAL', _count: { _all: 4 } },
+    ]);
+    const repository = new PrismaCompanyTripRequestsRepository({
+      order: { findMany, count, groupBy },
+    } as unknown as PrismaClient);
+
+    const res = await repository.findByCompanyId('company-1', {
+      page: 1,
+      limit: 10,
+      status: 'HELD_FOR_CREDIT_APPROVAL' as any,
+      category: 'OTHER_WORKS',
+    });
+
+    expect(res.total).toBe(4);
+    expect(res.statusCounts.HELD_FOR_CREDIT_APPROVAL).toBe(4);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          companyId: 'company-1',
+          category: 'OTHER_WORKS',
+          status: 'HELD_FOR_CREDIT_APPROVAL',
+        }),
+      })
+    );
+    expect(groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          companyId: 'company-1',
+          category: 'OTHER_WORKS',
+        }),
+      })
+    );
+  });
 });

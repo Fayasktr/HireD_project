@@ -103,7 +103,35 @@ describe('tripCategories constants & helpers', () => {
     expect(
       validateTripCategoryConfig(createDefaultTripCategoryConfig('VEHICLE_CHANGE'), 'veh-1', 1)
         .secondaryVehicleId
-    ).toMatch(/at least 2 vehicles/i);
+    ).toMatch(/select the second vehicle/i);
+
+    expect(
+      validateTripCategoryConfig(
+        createDefaultTripCategoryConfig('VEHICLE_CHANGE'),
+        '',
+        0,
+        {
+          secondaryMode: 'new',
+          hasInlineSecondary: true,
+          primaryPlate: 'KL-32-F-4565',
+          secondaryPlate: 'KL-32-F-4565',
+        }
+      ).secondaryVehicleId
+    ).toMatch(/differ from the primary vehicle/i);
+
+    expect(
+      validateTripCategoryConfig(
+        createDefaultTripCategoryConfig('VEHICLE_CHANGE'),
+        '',
+        0,
+        {
+          secondaryMode: 'new',
+          hasInlineSecondary: true,
+          primaryPlate: 'KL-32-F-4565',
+          secondaryPlate: 'KL-32-GH-3435',
+        }
+      )
+    ).toEqual({});
 
     expect(
       validateTripCategoryConfig(

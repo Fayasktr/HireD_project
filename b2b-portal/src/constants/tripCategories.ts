@@ -32,14 +32,19 @@ export const TRIP_CATEGORY_LIMITS = {
   MAX_BACKEND_NOTE_LENGTH: 2000,
 } as const;
 
+export type ChecklistStepType = 'checkbox' | 'photo' | 'number' | 'text';
+
 export interface CustomChecklistItem {
   id: string;
   label: string;
+  type?: ChecklistStepType;
   required: boolean;
 }
 
 export interface SerializedChecklistItem {
+  id?: string;
   label: string;
+  type?: ChecklistStepType;
   required: boolean;
 }
 
@@ -178,7 +183,9 @@ export function createChecklistItemId(): string {
 export function sanitizeChecklistItems(items: CustomChecklistItem[]): SerializedChecklistItem[] {
   return items
     .map((item) => ({
+      ...(item.id ? { id: item.id } : {}),
       label: item.label.trim().slice(0, TRIP_CATEGORY_LIMITS.MAX_CHECKLIST_LABEL_LENGTH),
+      type: item.type ?? 'checkbox',
       required: Boolean(item.required),
     }))
     .filter((item) => item.label.length > 0)
@@ -333,8 +340,9 @@ export function parseTripCategoryFromApiData(raw: RawCategoryApiFields): {
     .filter((entry) => entry && typeof entry.label === 'string' && entry.label.trim().length > 0)
     .slice(0, TRIP_CATEGORY_LIMITS.MAX_CHECKLIST_ITEMS)
     .map((entry, idx) => ({
-      id: `chk-${idx}-${entry.label.trim().slice(0, 8)}`,
+      id: (entry as { id?: string }).id?.trim() || `chk-${idx}-${entry.label.trim().slice(0, 8)}`,
       label: entry.label.trim(),
+      type: (entry as { type?: ChecklistStepType }).type ?? 'checkbox',
       required: entry.required ?? true,
     }));
 

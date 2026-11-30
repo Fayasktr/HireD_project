@@ -22,9 +22,13 @@ export const draftInlineVehicleSchema = z
 
 export const b2bTripCategorySchema = z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS']);
 
+export const checklistStepTypeSchema = z.enum(['checkbox', 'photo', 'number', 'text']);
+
 export const customChecklistItemSchema = z
   .object({
+    id: z.string().trim().min(1).max(100).optional(),
     label: z.string().trim().min(1, 'Checklist item label is required').max(255),
+    type: checklistStepTypeSchema.optional(),
     required: z.boolean(),
   })
   .strict();

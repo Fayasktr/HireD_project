@@ -2,8 +2,12 @@ import type { B2BOtpChannel } from '@shared/utils/otp.util.js';
 
 export type B2BTripCategory = 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
 
+export type ChecklistStepType = 'checkbox' | 'photo' | 'number' | 'text';
+
 export interface CustomChecklistItem {
+  id?: string;
   label: string;
+  type?: ChecklistStepType;
   required: boolean;
 }
 

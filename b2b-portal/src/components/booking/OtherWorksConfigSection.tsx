@@ -1,9 +1,11 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Wrench, ShieldCheck, Clock, ListChecks } from 'lucide-react';
+import { Wrench, ShieldCheck, Clock, ListChecks, Plus, Trash2 } from 'lucide-react';
 import {
   OTHER_WORKS_WORK_TYPE_PRESETS,
   TRIP_CATEGORY_LIMITS,
+  createChecklistItemId,
+  type ChecklistStepType,
   type CustomChecklistItem,
 } from '@/constants/tripCategories';
 import { fetchCompanyWorkTypeTemplates, type WorkTypeTemplate } from '@/services/workTypeTemplateService';
@@ -64,9 +66,25 @@ export const OtherWorksConfigSection: React.FC<OtherWorksConfigSectionProps> = (
       onOtpRequiredChange(tpl.otpRequired);
       onYardRuleRequiredChange(tpl.yardRuleRequired);
       onChecklistItemsChange(tpl.checklistItems);
-    } else {
-      onChecklistItemsChange([]);
     }
+  };
+
+  const handleAddStep = () => {
+    if (checklistItems.length >= TRIP_CATEGORY_LIMITS.MAX_CHECKLIST_ITEMS) return;
+    onChecklistItemsChange([
+      ...checklistItems,
+      { id: createChecklistItemId(), label: '', type: 'checkbox', required: true },
+    ]);
+  };
+
+  const handleUpdateStep = (id: string, patch: Partial<CustomChecklistItem>) => {
+    onChecklistItemsChange(
+      checklistItems.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    );
+  };
+
+  const handleRemoveStep = (id: string) => {
+    onChecklistItemsChange(checklistItems.filter((item) => item.id !== id));
   };
 
   const displayedChecklist = matchedTemplate ? matchedTemplate.checklistItems : checklistItems;
@@ -137,25 +155,98 @@ export const OtherWorksConfigSection: React.FC<OtherWorksConfigSectionProps> = (
           </div>
         </div>
 
-        {/* Read-only Admin Checklist Preview */}
-        {displayedChecklist.length > 0 && (
-          <div className="booking-field-row-divider space-y-2">
+        {/* Custom Driver Checklist Steps (Company-defined or Admin Template) */}
+        <div className="booking-field-row-divider space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <ListChecks size={14} className="text-[#6F2794] shrink-0" />
-              <span className="form-field-label">ADMIN-CONFIGURED DRIVER CHECKLIST</span>
+              <span className="form-field-label">
+                {matchedTemplate ? 'ADMIN-CONFIGURED DRIVER CHECKLIST' : 'CUSTOM DRIVER CHECKLIST STEPS (OPTIONAL)'}
+              </span>
             </div>
+            {!matchedTemplate && checklistItems.length < TRIP_CATEGORY_LIMITS.MAX_CHECKLIST_ITEMS && (
+              <button
+                type="button"
+                onClick={handleAddStep}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-[#6F2794] bg-purple-50 hover:bg-purple-100 border border-purple-200 transition cursor-pointer"
+              >
+                <Plus size={12} />
+                Add Step
+              </button>
+            )}
+          </div>
+
+          {matchedTemplate && displayedChecklist.length > 0 && (
             <ul className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
               {displayedChecklist.map((item) => (
                 <li key={item.id} className="flex items-center justify-between gap-2 text-xs text-slate-700">
                   <span>{item.label}</span>
                   <span className="text-[11px] font-medium text-slate-500">
-                    {item.required ? 'Required' : 'Optional'}
+                    {(item.type ?? 'checkbox').toUpperCase()} · {item.required ? 'Required' : 'Optional'}
                   </span>
                 </li>
               ))}
             </ul>
-          </div>
-        )}
+          )}
+
+          {!matchedTemplate && checklistItems.length > 0 && (
+            <div className="space-y-2">
+              {checklistItems.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className="flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/60"
+                >
+                  <select
+                    aria-label={`Step ${idx + 1} type`}
+                    value={item.type ?? 'checkbox'}
+                    onChange={(e) =>
+                      handleUpdateStep(item.id, { type: e.target.value as ChecklistStepType })
+                    }
+                    className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 shrink-0"
+                  >
+                    <option value="checkbox">Checkbox</option>
+                    <option value="photo">Photo</option>
+                    <option value="number">Number</option>
+                    <option value="text">Text</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={item.label}
+                    maxLength={TRIP_CATEGORY_LIMITS.MAX_CHECKLIST_LABEL_LENGTH}
+                    onChange={(e) => handleUpdateStep(item.id, { label: e.target.value })}
+                    placeholder={`Step ${idx + 1} instruction (e.g., Upload fuel bill)`}
+                    className="flex-1 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900"
+                  />
+                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                    <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={item.required}
+                        onChange={(e) => handleUpdateStep(item.id, { required: e.target.checked })}
+                        className="accent-[#6F2794] cursor-pointer"
+                      />
+                      Required
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveStep(item.id)}
+                      aria-label={`Remove step ${idx + 1}`}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {errors?.customChecklist && (
+            <p className="field-error-message">
+              <span>{errors.customChecklist}</span>
+            </p>
+          )}
+        </div>
 
         {/* Rule Toggles */}
         <div className="booking-field-row-divider grid grid-cols-1 sm:grid-cols-2 gap-3">

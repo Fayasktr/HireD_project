@@ -68,20 +68,32 @@ export class TripCategoryPolicyService {
         return evidenceKeys;
 
       case 'OTHER_WORKS': {
-        const requiredItems = (trip.customChecklistConfig ?? []).filter((item) => item.required);
-        if (requiredItems.length > 0) {
-          const submittedById = new Map<string, boolean>();
-          const submittedByLabel = new Map<string, boolean>();
-          for (const item of dto.customChecklistItems ?? []) {
-            if (item.id) submittedById.set(item.id, item.completed);
-            submittedByLabel.set(item.label, item.completed);
+        const submittedItems = dto.customChecklistItems ?? [];
+        const submittedById = new Map<string, (typeof submittedItems)[number]>();
+        const submittedByLabel = new Map<string, (typeof submittedItems)[number]>();
+        for (const item of submittedItems) {
+          if (item.id) submittedById.set(item.id, item);
+          submittedByLabel.set(item.label, item);
+          if (item.photoPath?.trim()) {
+            evidenceKeys.push(item.photoPath.trim());
           }
-          const missing = requiredItems.filter((item) => {
-            const completed = item.id ? submittedById.get(item.id) : submittedByLabel.get(item.label);
-            return completed !== true;
-          });
-          if (missing.length > 0) {
+        }
+
+        const requiredItems = (trip.customChecklistConfig ?? []).filter((item) => item.required);
+        for (const cfg of requiredItems) {
+          const submitted = cfg.id ? submittedById.get(cfg.id) : submittedByLabel.get(cfg.label);
+          if (!submitted || !submitted.completed) {
             throw new BadRequestError('All required custom checklist items must be completed before starting');
+          }
+          const stepType = cfg.type ?? 'checkbox';
+          if (stepType === 'photo' && !submitted.photoPath?.trim()) {
+            throw new BadRequestError(`Checklist step "${cfg.label}" requires a photo`);
+          }
+          if (stepType === 'number' && (typeof submitted.value !== 'number' || !Number.isFinite(submitted.value))) {
+            throw new BadRequestError(`Checklist step "${cfg.label}" requires a numeric value`);
+          }
+          if (stepType === 'text' && (typeof submitted.value !== 'string' || submitted.value.trim().length === 0)) {
+            throw new BadRequestError(`Checklist step "${cfg.label}" requires text input`);
           }
         }
         if (dto.vehiclePhotos) {

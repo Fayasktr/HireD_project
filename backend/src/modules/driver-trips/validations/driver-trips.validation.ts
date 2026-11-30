@@ -40,7 +40,10 @@ const handoverChecklistSchema = z.object({
 const customChecklistItemSchema = z.object({
   id: z.string().trim().max(100),
   label: z.string().trim().min(1).max(255),
+  type: z.enum(['checkbox', 'photo', 'number', 'text']).optional(),
   completed: z.boolean(),
+  value: z.union([z.string().trim().max(500), z.number().finite()]).nullish(),
+  photoPath: z.string().trim().min(1).max(512).nullish(),
 }).strict();
 
 const startTripSchema = z.object({
@@ -86,6 +89,7 @@ const requestTripEvidenceUploadSchema = z.object({
     'SECONDARY_VEHICLE_BACK',
     'SECONDARY_VEHICLE_LEFT',
     'SECONDARY_VEHICLE_RIGHT',
+    'CUSTOM_STEP',
   ]),
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
 }).strict();

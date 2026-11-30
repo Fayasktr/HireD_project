@@ -19,7 +19,8 @@ export type TripEvidenceType =
   | 'SECONDARY_VEHICLE_FRONT'
   | 'SECONDARY_VEHICLE_BACK'
   | 'SECONDARY_VEHICLE_LEFT'
-  | 'SECONDARY_VEHICLE_RIGHT';
+  | 'SECONDARY_VEHICLE_RIGHT'
+  | 'CUSTOM_STEP';
 
 export interface Coordinates {
   latitude: number;
@@ -38,16 +39,22 @@ export interface HandoverChecklistDto {
   notes?: string | null;
 }
 
+export type ChecklistStepType = 'checkbox' | 'photo' | 'number' | 'text';
+
 export interface CustomChecklistConfigItem {
   id: string;
   label: string;
+  type?: ChecklistStepType;
   required: boolean;
 }
 
 export interface CustomChecklistItemDto {
   id: string;
   label: string;
+  type?: ChecklistStepType;
   completed: boolean;
+  value?: string | number | null;
+  photoPath?: string | null;
 }
 
 export interface DriverPayoutRateConfig {

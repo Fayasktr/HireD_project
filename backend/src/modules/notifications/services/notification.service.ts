@@ -146,20 +146,22 @@ export class NotificationService implements INotificationService {
     const notificationType = payload.type ?? payload.data?.type ?? 'GENERAL';
     let createdId: string | undefined;
 
-    try {
-      const created = await this.notificationRepo.create({
-        companyId: payload.companyId,
-        title: payload.title,
-        body: payload.body,
-        type: notificationType,
-        data: payload.data,
-      });
-      createdId = created.id;
-    } catch (err) {
-      logger.error(
-        { err, companyId: payload.companyId },
-        'Failed to persist company notification; continuing with push attempt'
-      );
+    if (!payload.skipPersist) {
+      try {
+        const created = await this.notificationRepo.create({
+          companyId: payload.companyId,
+          title: payload.title,
+          body: payload.body,
+          type: notificationType,
+          data: payload.data,
+        });
+        createdId = created.id;
+      } catch (err) {
+        logger.error(
+          { err, companyId: payload.companyId },
+          'Failed to persist company notification; continuing with push attempt'
+        );
+      }
     }
 
     try {

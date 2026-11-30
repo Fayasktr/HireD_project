@@ -123,6 +123,21 @@ export class TripAmountEditService {
 
     await this.notifyFinanceAndAdmin(existing.id, existing.code, previousAmount, dto.tripAmount, editorAdminId);
 
+    if (existing.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: existing.companyId,
+        title: 'Trip Fare Updated',
+        body: `Trip ${existing.code} fare was updated from ₹${previousAmount} to ₹${dto.tripAmount}.`,
+        type: 'TRIP_AMOUNT_UPDATED',
+        data: {
+          tripId: existing.id,
+          tripCode: existing.code,
+          previousAmount: String(previousAmount),
+          newAmount: String(dto.tripAmount),
+        },
+      });
+    }
+
     return result;
   }
 

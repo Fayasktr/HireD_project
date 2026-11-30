@@ -168,6 +168,7 @@ export interface AdminTripProps {
   id: string;
   code: string;
   orderId: string | null;
+  companyId?: string | null;
   driverId: string;
   status: string;
   scheduledAt: Date;
@@ -188,6 +189,7 @@ export class AdminTripEntity {
   public get id(): string { return this.tripProps.id; }
   public get code(): string { return this.tripProps.code; }
   public get orderId(): string | null { return this.tripProps.orderId; }
+  public get companyId(): string | null { return this.tripProps.companyId ?? null; }
   public get driverId(): string { return this.tripProps.driverId; }
   public get status(): string { return this.tripProps.status; }
   public get scheduledAt(): Date { return this.tripProps.scheduledAt; }

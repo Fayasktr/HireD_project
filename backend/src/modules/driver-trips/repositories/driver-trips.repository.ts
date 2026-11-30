@@ -86,6 +86,7 @@ export interface IDriverTripsRepository {
   findHistoryByDriverId(driverId: string, query: TripHistoryQuery): Promise<HistoryTripRecord[]>;
   findHistoryDetailsById(tripId: string, driverId: string): Promise<HistoryTripDetailsRecord | null>;
   findAccountsAdminUserIds(): Promise<string[]>;
+  findCompanyIdByOrderId?(orderId: string): Promise<string | null>;
 }
 
 export interface CreateTripExpenseInput {
@@ -514,5 +515,13 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       });
       return true;
     });
+  }
+
+  async findCompanyIdByOrderId(orderId: string): Promise<string | null> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { companyId: true },
+    });
+    return order?.companyId ?? null;
   }
 }

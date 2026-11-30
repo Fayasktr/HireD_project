@@ -106,11 +106,13 @@ export function toTripDomain(record: {
   notes: string | null;
   closure?: { closureNote?: string | null } | null;
   route?: { pickupLatitude: Prisma.Decimal; pickupLongitude: Prisma.Decimal } | null;
+  order?: { companyId: string | null } | null;
 }): AdminTripEntity {
   return new AdminTripEntity({
     id: record.id,
     code: record.code,
     orderId: record.orderId,
+    companyId: record.order?.companyId ?? null,
     driverId: record.driverId,
     status: record.status,
     scheduledAt: record.scheduledAt,

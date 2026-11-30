@@ -1,4 +1,5 @@
 import { CompanyCreditLedgerType, Prisma, PrismaClient } from '@prisma/client';
+import { notificationService } from '@modules/notifications/index.js';
 import { BadRequestError } from '@shared/errors/app.error.js';
 import { calculateClientFare } from '@shared/pricing/client-fare-calculator.js';
 
@@ -464,4 +465,20 @@ export async function notifyCreditHoldAdmins(
       })),
     ],
   });
+
+  if (typeof notificationService.sendToCompany === 'function') {
+    void notificationService.sendToCompany({
+      companyId,
+      title: companyNotification.title,
+      body: companyNotification.body,
+      type: companyNotification.type,
+      skipPersist: true,
+      data: {
+        orderCode,
+        companyId,
+        estimatedCharge: estimatedCharge.toFixed(2),
+        availableCredit: availableCredit.toFixed(2),
+      },
+    });
+  }
 }

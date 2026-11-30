@@ -105,6 +105,18 @@ export class DriverTripLifecycleService {
         ...(dto.startOdometerReading !== undefined ? { startOdometerReading: dto.startOdometerReading } : {}),
       },
     });
+    if (startedTrip.orderId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notifyCompanyForTrip(startedTrip.orderId, {
+        title: 'Trip Started',
+        body: `Driver has started trip ${startedTrip.code}.`,
+        type: 'TRIP_STARTED',
+        data: {
+          tripId: startedTrip.id,
+          tripCode: startedTrip.code,
+          orderId: startedTrip.orderId,
+        },
+      });
+    }
     const supportContact = await this.supportContactResolver.resolveForRegion(startedTrip.pickupRegionId ?? null);
     return this.mapper.toDriverTrip(startedTrip, startedAt, supportContact);
   }
@@ -187,6 +199,20 @@ export class DriverTripLifecycleService {
     // notify accounts admins when a B2C trip completes
     if (closedTrip.entityType === 'B2C') {
       await this.notifyAccountsForB2cCompletion(closedTrip, crosscheck.odometerDistanceKm, crosscheck.payoutHoldStatus);
+    }
+
+    if (closedTrip.orderId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notifyCompanyForTrip(closedTrip.orderId, {
+        title: 'Trip Completed',
+        body: `Trip ${closedTrip.code} has been completed (${crosscheck.odometerDistanceKm} km).`,
+        type: 'TRIP_COMPLETED',
+        data: {
+          tripId: closedTrip.id,
+          tripCode: closedTrip.code,
+          orderId: closedTrip.orderId,
+          odometerDistanceKm: String(crosscheck.odometerDistanceKm),
+        },
+      });
     }
 
     const supportContact = await this.supportContactResolver.resolveForRegion(closedTrip.pickupRegionId ?? null);
@@ -284,6 +310,25 @@ export class DriverTripLifecycleService {
       );
     } catch (err) {
       logger.error({ err, tripId: trip.id }, 'Failed to notify accounts admins for completed B2C trip');
+    }
+  }
+
+  private async notifyCompanyForTrip(
+    orderId: string,
+    payload: { title: string; body: string; type: string; data: Record<string, string> },
+  ): Promise<void> {
+    if (typeof this.repository.findCompanyIdByOrderId !== 'function') {
+      return;
+    }
+    try {
+      const companyId = await this.repository.findCompanyIdByOrderId(orderId);
+      if (!companyId) return;
+      await this.notificationService.sendToCompany({
+        companyId,
+        ...payload,
+      });
+    } catch (err) {
+      logger.warn({ err, orderId, type: payload.type }, 'Failed to send company trip lifecycle notification');
     }
   }
 }

@@ -75,6 +75,7 @@ export interface SendCompanyNotificationPayload {
   body: string;
   type?: string;
   data?: Record<string, string>;
+  skipPersist?: boolean;
 }
 
 export interface RegisterCompanyDevicePayload {

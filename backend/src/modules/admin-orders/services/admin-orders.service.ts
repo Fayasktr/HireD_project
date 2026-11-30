@@ -111,16 +111,16 @@ export class AdminOrdersService implements IAdminOrdersService {
     return this.analytics.getOrderAnalytics(query, now);
   }
 
-  public createOrder(dto: CreateAdminOrderDto): Promise<AdminOrderResponseDto> {
-    return this.intakeTriage.createOrder(dto);
+  public createOrder(dto: CreateAdminOrderDto, actor?: OrderActorContext): Promise<AdminOrderResponseDto> {
+    return this.intakeTriage.createOrder(dto, actor);
   }
 
   public getTriageOrders(query: ListTriageOrdersQueryDto, now?: Date): Promise<TriageOrdersResponseDto> {
     return this.intakeTriage.getTriageOrders(query, now);
   }
 
-  public getOrderDetailsWithSuggestions(orderId: string): Promise<OrderDetailsWithSuggestionsDto> {
-    return this.intakeTriage.getOrderDetailsWithSuggestions(orderId);
+  public getOrderDetailsWithSuggestions(orderId: string, actor?: OrderActorContext): Promise<OrderDetailsWithSuggestionsDto> {
+    return this.intakeTriage.getOrderDetailsWithSuggestions(orderId, actor);
   }
 
   public getOrderEstimate(
@@ -232,8 +232,8 @@ export class AdminOrdersService implements IAdminOrdersService {
     return this.attemptTree.getOrderAttemptTree(orderId);
   }
 
-  public getOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeResponseDto> {
-    return this.recoveryTree.getOrderRecoveryTree(orderId);
+  public getOrderRecoveryTree(orderId: string, regionIds?: string[]): Promise<OrderRecoveryTreeResponseDto> {
+    return this.recoveryTree.getOrderRecoveryTree(orderId, regionIds);
   }
 
   public regenerateOrderOtp(orderId: string, dto: RegenerateOrderOtpDto, adminId: string): Promise<RegenerateOrderOtpResponseDto> {

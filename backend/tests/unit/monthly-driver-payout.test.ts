@@ -1,7 +1,7 @@
 import { describe,it,expect,vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { monthlyPayoutQuery, payoutMonth, monthRange } from '../../src/modules/admin-drivers/payouts/monthly-payout.validation.js';
-import { presentMonthlyPayout } from '../../src/modules/admin-drivers/payouts/monthly-payout.service.js';
+import { MonthlyPayoutService, presentMonthlyPayout } from '../../src/modules/admin-drivers/payouts/monthly-payout.service.js';
 import { MonthlyPayoutRepository } from '../../src/modules/admin-drivers/payouts/monthly-payout.repository.js';
 const money=(n:number)=>new Prisma.Decimal(n);
 function fixture() {
@@ -19,12 +19,27 @@ describe('monthly driver payouts',()=>{
    driverPayoutBatch:{create:vi.fn().mockResolvedValue(batch)},
    tripCommercial:{updateMany:vi.fn().mockResolvedValue({count:1})},
   };
-  const db={$transaction:vi.fn(fn=>fn(tx))};
-  await new MonthlyPayoutRepository(db as any).action('driver','2026-01','admin',false);
+  const committed = vi.fn();
+  const db = { $transaction: vi.fn(async fn => {
+   const result = await fn(tx);
+   committed();
+   return result;
+  }) };
+  const sendToDriver = vi.fn().mockResolvedValue(true);
+  const service = new MonthlyPayoutService(new MonthlyPayoutRepository(db as any), { sendToDriver });
+  await service.action('driver', '2026-01', 'admin', false);
   expect(db.$transaction).toHaveBeenCalledWith(expect.any(Function),{isolationLevel:'Serializable'});
   expect(tx.driverPayoutBatch.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({totalAmount:money(80),settledByAdminId:'admin'})}));
   expect([...entries.values()].map(e=>[e.type,e.amount])).toEqual([['CREDIT','80.00'],['DEBIT','80.00']]);
   expect(tx.driverMonthlyPayout.upsert).toHaveBeenCalled();
+  expect(sendToDriver).toHaveBeenCalledTimes(1);
+  expect(sendToDriver).toHaveBeenCalledWith({
+   driverId: 'driver',
+   title: 'Payout Settled',
+   body: 'Your payout of ₹80.00 has been marked as settled. View your wallet for details.',
+   data: { type: 'PAYOUT_CREDITED', payoutBatchId: 'batch' },
+  });
+  expect(sendToDriver.mock.invocationCallOrder[0]).toBeGreaterThan(committed.mock.invocationCallOrder[0]!);
  });
 
  it('validates months and pagination',()=>{
@@ -53,7 +68,10 @@ describe('monthly driver payouts',()=>{
   const data=fixture();data.trips[0].commercial.payoutBatchId='batch';
   const tx={driver:{findUnique:vi.fn().mockResolvedValue(data.driver)},trip:{findMany:vi.fn().mockResolvedValue(data.trips)},driverMonthlyPayout:{findUnique:vi.fn().mockResolvedValue(null)},financialTransaction:{groupBy:vi.fn().mockResolvedValue([])},driverPayoutBatch:{create:vi.fn()}};
   const db={$transaction:vi.fn(fn=>fn(tx))};
-  await new MonthlyPayoutRepository(db as any).action('driver','2026-01','admin',false);
+  const sendToDriver = vi.fn().mockResolvedValue(true);
+  const service = new MonthlyPayoutService(new MonthlyPayoutRepository(db as any), { sendToDriver });
+  await expect(service.action('driver', '2026-01', 'admin', false)).resolves.toMatchObject({ status: 'SETTLED' });
   expect(tx.driverPayoutBatch.create).not.toHaveBeenCalled();
+  expect(sendToDriver).not.toHaveBeenCalled();
  });
 });

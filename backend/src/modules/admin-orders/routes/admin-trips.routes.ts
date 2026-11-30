@@ -1,4 +1,6 @@
-import { requireLeadHeadReviewGrant, scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware.js';
+import { env } from '@config/env.config.js';
+import { ForbiddenError } from '@shared/errors/app.error.js';
+import { requireLeadHeadReviewGrant, scopeLeadHeadTarget, scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware.js';
 import { RequestHandler, Router } from 'express';
 import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
 import { IAdminOrdersController } from '../types/admin-orders.types.js';
@@ -27,6 +29,7 @@ export function createAdminTripsRouter(
 ): Router {
   const router = Router();
   const opsAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE });
+  const adminAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.ADMIN_LEVEL });
   const financeAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE_WRITE });
   const reviewAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'LEAD_HEAD'] });
   const reviewGrant = requireLeadHeadReviewGrant('BACKDATED_TRIP');
@@ -34,7 +37,7 @@ export function createAdminTripsRouter(
 
   router.post(
     '/',
-    opsAuth,
+    adminAuth,
     validateBody(createDirectTripSchema),
     (req, res, next) => controller.createDirectTrip(req, res, next),
   );
@@ -50,6 +53,13 @@ export function createAdminTripsRouter(
   router.post(
     '/offline',
     opsAuth,
+    (_req, res, next) => {
+      const actor = res.locals.user;
+      if (actor?.role === 'OPERATIONS_EXECUTIVE' && !env.OPS_BACKDATED_TRIP_CREATOR_IDS.includes(actor.sub)) {
+        return next(new ForbiddenError('Offline trip creation requires an explicit grant.'));
+      }
+      next();
+    },
     validateBody(createBackdatedTripSchema),
     (req, res, next) => controller.createBackdatedTrip(req, res, next),
   );
@@ -74,6 +84,7 @@ export function createAdminTripsRouter(
     '/:id/reassign',
     opsAuth,
     validateParams(tripIdParamSchema),
+    scopeStaffTarget('trip'),
     validateBody(reassignTripSchema),
     (req, res, next) => controller.reassignTrip(req, res, next),
   );

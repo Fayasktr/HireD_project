@@ -37,7 +37,8 @@ interface AcceptOrderFormProps {
 }
 
 const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuccess }) => {
-  const { canViewPrices } = usePriceVisibility()
+  const { canViewPrices, role } = usePriceVisibility()
+  const canEditFare = canViewPrices && role !== 'OPERATIONS_EXECUTIVE'
   const isCreditHeld = order.status === 'HELD_FOR_CREDIT_APPROVAL'
   const existingFare = order.amount ?? order.fare ?? null
 
@@ -85,7 +86,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
   const parsedAmount = amount.trim() ? Number(amount.trim()) : NaN
   const isFareOverridden = Boolean(
     !isCreditHeld &&
-    canViewPrices &&
+    canEditFare &&
     baselineFare !== null &&
     Number.isFinite(parsedAmount) &&
     parsedAmount > 0 &&
@@ -93,14 +94,14 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
   )
 
   const missingChartForAdmin =
-    canViewPrices &&
+    canEditFare &&
     !isLoadingEstimate &&
     estimate !== undefined &&
     !estimate.clientEstimate &&
     !(existingFare && existingFare > 0)
 
   const missingChartForOps =
-    !canViewPrices &&
+    !canEditFare &&
     !isLoadingEstimate &&
     estimate !== undefined &&
     !estimate.hasEstimate &&
@@ -149,7 +150,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
       return
     }
 
-    if (canViewPrices) {
+    if (canEditFare) {
       const validationError = validateAmount(amount)
       if (validationError) {
         setAmountError(validationError)
@@ -184,7 +185,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
       toast.warning(msg)
       return
     }
-    const numericAmount = canViewPrices ? Number(amount.trim()) : undefined
+    const numericAmount = canEditFare ? Number(amount.trim()) : undefined
 
     try {
       if (isCreditHeld) {
@@ -224,24 +225,28 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
-      <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-xs space-y-2">
-        <div className="flex justify-between">
-          <span className="text-text-muted">Corporate Client:</span>
-          <span className="font-bold text-text">{order.companyName}</span>
+      <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-xs space-y-2 wrap-anywhere">
+        <div className="flex justify-between gap-2">
+          <span className="text-text-muted">Order Code:</span>
+          <span className="font-medium text-text text-right">{order.orderCode}</span>
         </div>
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-2">
+          <span className="text-text-muted">Corporate Client:</span>
+          <span className="font-bold text-text text-right">{order.companyName}</span>
+        </div>
+        <div className="flex justify-between gap-2">
           <span className="text-text-muted">Route:</span>
-          <span className="font-medium text-text">
+          <span className="font-medium text-text text-right">
             {order.pickupAddress.split(',')[0]} → {order.dropAddress.split(',')[0]}
           </span>
         </div>
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-2">
           <span className="text-text-muted">Vehicle Requested:</span>
-          <span className="font-medium text-text">{order.vehicleNeeded.replace(/_/g, ' ')}</span>
+          <span className="font-medium text-text text-right">{order.vehicleNeeded.replace(/_/g, ' ')}</span>
         </div>
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-2">
           <span className="text-text-muted">Schedule & Distance:</span>
-          <span className="font-medium text-text">
+          <span className="font-medium text-text text-right">
             {order.scheduledDate} at {formatTime12h(order.scheduledTime)}
             {order.distanceKm > 0 ? ` • ${order.distanceKm} km` : ''}
           </span>
@@ -261,7 +266,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
       )}
 
       <div>
-        {!canViewPrices ? (
+        {!canEditFare ? (
           <div className="p-3 bg-gray-50 border border-border rounded-xl">
             <span className="text-[11px] font-semibold text-text-muted uppercase block">
               Agreed Fare Amount
@@ -271,7 +276,9 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
                 ? 'Checking Corporate Price Chart...'
                 : missingChartForOps
                   ? 'Unavailable — No matching Client Price Chart'
-                  : '₹•••••• (Auto-calculated from Client Price Chart)'}
+                  : canViewPrices && baselineFare !== null
+                    ? `₹${baselineFare.toLocaleString('en-IN')} (Client Price Chart)`
+                    : '₹•••••• (Auto-calculated from Client Price Chart)'}
             </span>
           </div>
         ) : (
@@ -381,6 +388,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
           options={driverOptions}
           disabled={isLoadingDrivers || isSubmitting}
           searchable={drivers.length > 5}
+          inlineMenu
           searchPlaceholder="Search driver..."
           placeholder="Leave Unassigned (Assign Later in Trips)"
           size="md"
@@ -462,7 +470,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
         <Button
           type="submit"
           className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer inline-flex items-center gap-1.5"
-          disabled={isSubmitting || missingChartForOps || (!canViewPrices && isLoadingEstimate)}
+          disabled={isSubmitting || missingChartForOps || (!canEditFare && isLoadingEstimate)}
         >
           <CheckCircle2 className="w-4 h-4" />
           {isSubmitting
@@ -488,9 +496,8 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Approve Trip Request ${order.orderCode}`}
+      title="Approve Trip Request"
       description="Review order specifications, confirm commercial fare, and approve for transit"
-      className="max-w-md"
     >
       <AcceptOrderForm key={order.id} order={order} onClose={onClose} onSuccess={onSuccess} />
     </Modal>

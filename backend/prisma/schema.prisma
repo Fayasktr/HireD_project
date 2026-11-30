@@ -647,6 +647,10 @@ model Trip {
   id                    String         @id @default(uuid()) @db.Uuid
   code                  String         @unique @db.VarChar(30)
   orderId               String?        @unique @map("order_id") @db.Uuid
+  recoveryOrderId       String?        @map("recovery_order_id") @db.Uuid
+  parentTripId          String?        @unique @map("parent_trip_id") @db.Uuid
+  recoveryDetails       Json?          @map("recovery_details")
+  pickupDelayAlertedAt  DateTime?      @map("pickup_delay_alerted_at") @db.Timestamptz(6)
   driverId              String         @map("driver_id") @db.Uuid
   status                TripStatus     @default(ASSIGNED)
   entityType            TripEntityType @default(B2B) @map("entity_type")
@@ -673,6 +677,9 @@ model Trip {
 
   driver                Driver                     @relation(fields: [driverId], references: [id], onDelete: Restrict)
   order                 Order?                     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  recoveryOrder         Order?                     @relation("OrderTripHistory", fields: [recoveryOrderId], references: [id], onDelete: SetNull)
+  parentTrip            Trip?                      @relation("TripRecoveryChain", fields: [parentTripId], references: [id], onDelete: SetNull)
+  nextAttempt           Trip?                      @relation("TripRecoveryChain")
   pickupRegion          Region?                    @relation("TripPickupRegion", fields: [pickupRegionId], references: [id], onDelete: SetNull)
   creatorAdmin          Admin?                     @relation("TripCreator", fields: [creatorAdminId], references: [userId], onDelete: SetNull)
   backdatedApprovedBy   Admin?                     @relation("BackdatedTripApprover", fields: [backdatedApprovedById], references: [userId], onDelete: SetNull)
@@ -692,6 +699,7 @@ model Trip {
   review                DriverReview?
   activityLogs          TripActivityLog[]
 
+  @@index([recoveryOrderId])
   @@index([driverId, status, scheduledAt])
   @@index([pickupRegionId])
   @@index([category])
@@ -812,6 +820,8 @@ model Concern {
   latitude    Decimal?      @db.Decimal(9, 6)
   longitude   Decimal?      @db.Decimal(9, 6)
   slaEscalatedAt DateTime? @map("sla_escalated_at") @db.Timestamptz(6)
+  acknowledgedAt DateTime? @map("acknowledged_at") @db.Timestamptz(6)
+  acknowledgedById String? @map("acknowledged_by_id") @db.Uuid
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
   trip   Trip   @relation(fields: [tripId], references: [id], onDelete: Restrict)
@@ -859,6 +869,8 @@ model Order {
   cancellation       OrderCancellation?
   rejection          OrderRejection?
   trip               Trip?
+
+  tripHistory           Trip[]                     @relation("OrderTripHistory")
 
   @@index([companyId])
   @@index([status])

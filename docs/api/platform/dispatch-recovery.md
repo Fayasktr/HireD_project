@@ -7,7 +7,7 @@
 
 ## Overview
 
-Coordinates real-time operational trip rosters, driver reassignment, trip failure state machines, emergency rescue trip spawning, and live GPS coordinate streams.
+Provides active trip rosters, driver reassignment, trip failure state machines, and emergency rescue trip creation.
 
 ## Endpoints Matrix
 
@@ -21,7 +21,7 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 | `POST` | `/api/v1/staff/trips/{id}/cancel` | Cancel Active Trip | `N/A` |
 | `POST` | `/api/v1/staff/trips/{id}/recover` | Spawn Replacement Rescue Trip | `N/A` |
 | `GET` | `/api/v1/staff/trips/live` | Live Operational Trips Telemetry Monitor | `N/A` |
-| `GET` | `/api/v1/staff/trips/live/{id}` | Live Driver Coordinate Stream | `N/A` |
+| `GET` | `/api/v1/staff/trips/live/{id}` | Active Trip Details | `N/A` |
 | `PATCH` | `/api/v1/staff/trips/{id}/replace-vehicle` | Substitute Trip Vehicle | `N/A` |
 
 ---
@@ -323,9 +323,9 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 ### GET `/api/v1/staff/trips/live/{id}`
 
 **Operation ID:** `N/A`  
-**Summary:** Live Driver Coordinate Stream  
+**Summary:** Active Trip Details
 
-> **Description:** Returns live telemetry coordinates and speed for active trip.
+> **Description:** Returns active trip details, route addresses, and timing.
 
 **Authentication:** AdminBearerAuth
 

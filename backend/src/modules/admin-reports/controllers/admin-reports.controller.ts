@@ -7,6 +7,8 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
+import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import {
   IAdminReportsController,
   IAdminReportsService,
@@ -15,6 +17,16 @@ import { sendSuccess } from '../../../shared/utils/response.util.js';
 
 export class AdminReportsController implements IAdminReportsController {
   constructor(private readonly service: IAdminReportsService) {}
+
+  private operationalQuery(req: Request, res: Response) {
+    const actor = res.locals.user ?? (req as Request & { user?: typeof res.locals.user }).user;
+    if (actor?.role !== 'OPERATIONS_EXECUTIVE') return req.query;
+    return {
+      ...req.query,
+      regionIds: resolveRegionScope(actor).regionIds,
+      includePrices: hasPriceVisibility(actor),
+    };
+  }
 
   /**
    * GET /api/v1/admin/reports/billing-issues
@@ -35,7 +47,7 @@ export class AdminReportsController implements IAdminReportsController {
    */
   public async getDriverDelays(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getDriverDelaysReport(req.query as any);
+      const result = await this.service.getDriverDelaysReport(this.operationalQuery(req, res) as any);
       sendSuccess(res, result, 'Driver delays report fetched successfully', 200);
     } catch (error) {
       next(error);
@@ -48,7 +60,7 @@ export class AdminReportsController implements IAdminReportsController {
    */
   public async getClientPerformance(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getClientPerformanceReport(req.query as any);
+      const result = await this.service.getClientPerformanceReport(this.operationalQuery(req, res) as any);
       sendSuccess(res, result, 'Client performance report fetched successfully', 200);
     } catch (error) {
       next(error);
@@ -74,7 +86,7 @@ export class AdminReportsController implements IAdminReportsController {
    */
   public async getTripsSummary(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getTripsSummaryReport(req.query as any);
+      const result = await this.service.getTripsSummaryReport(this.operationalQuery(req, res) as any);
       sendSuccess(res, result, 'Trips summary dashboard metrics fetched successfully', 200);
     } catch (error) {
       next(error);
@@ -87,7 +99,7 @@ export class AdminReportsController implements IAdminReportsController {
    */
   public async getOrdersSummary(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getOrdersSummaryReport(req.query as any);
+      const result = await this.service.getOrdersSummaryReport(this.operationalQuery(req, res) as any);
       sendSuccess(res, result, 'Orders summary report fetched successfully', 200);
     } catch (error) {
       next(error);
@@ -100,7 +112,7 @@ export class AdminReportsController implements IAdminReportsController {
    */
   public async getDriverWorkActivity(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getDriverWorkActivityReport(req.query as any);
+      const result = await this.service.getDriverWorkActivityReport(this.operationalQuery(req, res) as any);
       sendSuccess(res, result, 'Driver work activity report fetched successfully', 200);
     } catch (error) {
       next(error);

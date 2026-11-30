@@ -134,3 +134,7 @@ export const recoverTripSchema = z
   .strict();
 
 export type RecoverTripInput = z.infer<typeof recoverTripSchema>;
+
+export const cancelOrderAfterAttemptSchema = z.object({
+  reason: z.string().trim().min(5).max(500),
+}).strict();

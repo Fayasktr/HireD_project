@@ -42,6 +42,7 @@ import {
   BatchReviewPersistenceResult,
   PendingCreditedTripDto,
   CreatePayoutBatchPersistenceInput,
+  CreatePayoutBatchResult,
   DriverPayoutBatchWithRelations,
   AdminDriverBankAccountRecord,
   UpdateDriverBankVerificationPersistence,
@@ -1130,7 +1131,7 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
 
   public async createPayoutBatch(
     input: CreatePayoutBatchPersistenceInput
-  ): Promise<DriverPayoutBatchWithRelations> {
+  ): Promise<CreatePayoutBatchResult> {
     const id = randomUUID();
     const settledAt = new Date();
 
@@ -1186,7 +1187,7 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
     };
 
     this.payoutBatches.set(id, batch);
-    return batch;
+    return { batch, created: true };
   }
 
   public async findBankAccountByDriverId(driverId: string): Promise<AdminDriverBankAccountRecord | null> {

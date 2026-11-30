@@ -46,6 +46,7 @@ export interface DispatchOrderResponseDto {
 }
 
 export interface DispatchCandidateDriverDto {
+  regionIds?: string[];
   id: string;
   driverCode: string;
   fullName: string;
@@ -165,6 +166,7 @@ export interface ReassignTripRepoInput {
 }
 
 export interface AdminTripProps {
+  pickupRegionId?: string | null;
   id: string;
   code: string;
   orderId: string | null;
@@ -191,6 +193,7 @@ export class AdminTripEntity {
   public get orderId(): string | null { return this.tripProps.orderId; }
   public get companyId(): string | null { return this.tripProps.companyId ?? null; }
   public get driverId(): string { return this.tripProps.driverId; }
+  public get pickupRegionId(): string | null { return this.tripProps.pickupRegionId ?? null; }
   public get status(): string { return this.tripProps.status; }
   public get scheduledAt(): Date { return this.tripProps.scheduledAt; }
   public get notes(): string | null { return this.tripProps.notes ?? null; }

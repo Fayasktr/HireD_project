@@ -208,7 +208,7 @@ describe('Workstream 6 & 7: Trip Categories, Phase 2 Filters, Pre-Start Edits & 
       })
     })
 
-    it('allows editing active STARTED trips and hides edit for CLOSED trips', async () => {
+    it('hides general edits for started and closed trips', async () => {
       const queryClient = createTestQueryClient()
       const { rerender } = render(
         <MemoryRouter>
@@ -218,7 +218,7 @@ describe('Workstream 6 & 7: Trip Categories, Phase 2 Filters, Pre-Start Edits & 
         </MemoryRouter>
       )
 
-      expect(await screen.findByRole('button', { name: /Edit Active Trip/i })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Edit Active Trip|Edit Pre-Start/i })).not.toBeInTheDocument()
 
       const closedTrip = { ...MOCK_STARTED_TRIP, status: 'CLOSED' as const }
       rerender(

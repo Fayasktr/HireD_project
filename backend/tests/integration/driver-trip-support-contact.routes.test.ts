@@ -131,15 +131,11 @@ describe('Driver trip support contact routes', () => {
         const trip = trips.find((t) => t.id === tripId && t.driverId === id);
         return trip ? { id: trip.id, pickupRegionId: trip.pickupRegionId ?? null } : null;
       }),
-      findById: vi.fn().mockResolvedValue(null),
-      markConcernPending: vi.fn().mockResolvedValue(true),
       setCloseSelfiePath: vi.fn().mockResolvedValue(true),
       startAssignedTrip: vi.fn().mockResolvedValue(null),
       closeOngoingTrip: vi.fn().mockResolvedValue(null),
       saveDiscrepancyExplanation: vi.fn().mockResolvedValue(true),
       createTripExpense: vi.fn().mockResolvedValue(true),
-      createDriverConcern: vi.fn(),
-      hasPendingConcernOfType: vi.fn().mockResolvedValue(false),
       findDriverConcernById: vi.fn().mockResolvedValue(null),
       findHistoryByDriverId: vi.fn().mockResolvedValue([]),
       findHistoryDetailsById: vi.fn().mockResolvedValue(null),
@@ -178,6 +174,18 @@ describe('Driver trip support contact routes', () => {
     app.use(express.json());
     app.use('/api/v1/driver/trips', createDriverTripsRouter(new DriverTripsController(tripsService)));
     app.use(errorHandlerMiddleware);
+  });
+
+  it.each([
+    { type: 'PRE_TRIP', reason: 'SCHEDULE_CONFLICT' },
+    { type: 'EMERGENCY', reason: 'VEHICLE_BREAKDOWN' },
+  ])('rejects retired $type submissions from older driver clients', async (report) => {
+    const token = await driverTokenService.issueAccessToken(driverId, 'ACTIVE');
+    await request(app)
+      .post(`/api/v1/driver/trips/${trips[0].id}/concerns`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...report, description: 'Need help with this trip' })
+      .expect(404);
   });
 
   it('embeds per-trip regional supportContact in GET /api/v1/driver/trips for offline caching', async () => {

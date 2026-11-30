@@ -1,4 +1,4 @@
-import { ConcernStatus, TripStatus } from '@prisma/client';
+import { TripStatus } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 
 export const ACTIVE_TRIP_STATUSES: TripStatus[] = [
@@ -12,18 +12,14 @@ export const ACTIVE_TRIP_STATUSES: TripStatus[] = [
 export function delayedTripCondition(now: Date): Prisma.TripWhereInput {
   return {
     status: { in: ACTIVE_TRIP_STATUSES },
-    OR: [
-      { scheduledAt: { lt: now } },
-      { concerns: { some: { status: ConcernStatus.PENDING_REVIEW } } },
-    ],
+    scheduledAt: { lt: now },
   };
 }
 
 export function isDashboardTripDelayed(
   status: TripStatus,
   scheduledAt: Date,
-  hasPendingConcern: boolean,
   now: Date,
 ): boolean {
-  return ACTIVE_TRIP_STATUSES.includes(status) && (scheduledAt < now || hasPendingConcern);
+  return ACTIVE_TRIP_STATUSES.includes(status) && scheduledAt < now;
 }

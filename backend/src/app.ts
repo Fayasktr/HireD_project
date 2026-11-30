@@ -204,12 +204,12 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use(
     '/api/v1/staff/trips',
     customModules.customAdminTelemetryModule?.router ??
-      createAdminTelemetryModule(undefined, undefined, undefined, undefined, tripLogsModule.activityLogger).router
+      createAdminTelemetryModule(undefined, undefined, undefined, tripLogsModule.activityLogger).router
   );
   app.use(
     '/api/v1/staff/trips',
     customModules.customAdminRecoveryModule?.router ??
-      createAdminRecoveryModule(undefined, undefined, tripLogsModule.activityLogger).router
+      createAdminRecoveryModule(undefined, undefined, tripLogsModule.activityLogger, notificationModule.service).router
   );
 
   const approvalsModule = createApprovalsModule(

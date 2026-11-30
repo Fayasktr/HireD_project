@@ -7,9 +7,17 @@ import { ForbiddenError } from '@shared/errors/app.error.js';
 type ScopedTarget = 'trip' | 'order' | 'driver' | 'company';
 
 export function scopeLeadHeadTarget(target: ScopedTarget, param = 'id'): RequestHandler {
+  return scopeStaffTarget(target, param, ['LEAD_HEAD']);
+}
+
+export function scopeStaffTarget(
+  target: ScopedTarget,
+  param = 'id',
+  roles = ['OPERATIONS_EXECUTIVE', 'ADMIN', 'LEAD_HEAD'],
+): RequestHandler {
   return async (req, res, next) => {
-    const actor = res.locals.user;
-    if (actor?.role !== 'LEAD_HEAD') return next();
+    const actor = res.locals.user ?? (req as any).user;
+    if (!roles.includes(actor?.role) || (actor.role === 'ADMIN' && !Array.isArray(actor.regionIds))) return next();
 
     try {
       const id = req.params[param];
@@ -19,7 +27,17 @@ export function scopeLeadHeadTarget(target: ScopedTarget, param = 'id'): Request
       const inScope = { in: resolveRegionScope(actor).regionIds ?? [] };
       const select = { id: true };
       const accessible = target === 'trip'
-        ? await prisma.trip.findFirst({ where: { id, pickupRegionId: inScope }, select })
+        ? await prisma.trip.findFirst({
+            where: {
+              id,
+              pickupRegionId: inScope,
+              AND: [
+                { OR: [{ orderId: null }, { order: { pickupRegionId: inScope } }] },
+                { OR: [{ recoveryOrderId: null }, { recoveryOrder: { pickupRegionId: inScope } }] },
+              ],
+            },
+            select,
+          })
         : target === 'order'
           ? await prisma.order.findFirst({ where: { id, pickupRegionId: inScope }, select })
           : target === 'driver'

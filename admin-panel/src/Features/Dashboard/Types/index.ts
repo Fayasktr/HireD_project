@@ -102,7 +102,6 @@ export interface DashboardTripItem {
   etaMinutes: number | null
   status: string
   isDelayed: boolean
-  hasOpenConcern: boolean
   isBackdated: boolean
   manualEvidence: boolean
   distanceVerificationStatus: DistanceVerificationStatus

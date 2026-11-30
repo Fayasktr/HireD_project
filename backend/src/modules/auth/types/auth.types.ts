@@ -185,6 +185,7 @@ export interface AdminAuthResult {
     regionIds: string[];
     canViewPrices: boolean;
     leadHeadApprovals?: string[];
+    canCreateBackdatedTrips?: boolean;
   };
 }
 

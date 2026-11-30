@@ -225,14 +225,14 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                 </Button>
               )}
 
-              {(isUnassigned || trip.status === 'ASSIGNED' || trip.status === 'STARTED') && canEditPreStart && onEditTrip && (
+              {(trip.isEditable ?? trip.status === 'ASSIGNED') && canEditPreStart && onEditTrip && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => onEditTrip(trip)}
                   aria-label={`Edit trip ${trip.tripCode}`}
-                  title={trip.status === 'STARTED' ? 'Edit Active Trip Details' : 'Edit Trip Pre-Start Details'}
+                  title="Edit Trip Pre-Start Details"
                   className="h-8 font-semibold hover:bg-purple-50 hover:text-primary"
                 >
                   <Pencil className="w-3.5 h-3.5" />

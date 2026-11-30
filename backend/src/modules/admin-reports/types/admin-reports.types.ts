@@ -3,6 +3,8 @@ import { DriverStatus, OrderSource, OrderStatus, TripStatus } from '@prisma/clie
 export * from './admin-reports.raw.types.js';
 
 export interface DateRangeFilterDto {
+  regionIds?: string[];
+  includePrices?: boolean;
   startDate?: string;
   endDate?: string;
 }

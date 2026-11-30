@@ -37,6 +37,8 @@ export async function findDriverForDispatch(
     where: { id: driverId },
     select: {
       ...driverUserSelect,
+      regionId: true,
+      assignedRegions: { select: { regionId: true } },
       leaveRequests: {
         select: {
           id: true,
@@ -66,6 +68,7 @@ export async function findDriverForDispatch(
     phone: flat.phone,
     vehicleNumber: null,
     status: flat.status ?? '',
+    regionIds: [...(driver.regionId ? [driver.regionId] : []), ...(driver.assignedRegions ?? []).map(({ regionId }) => regionId)],
     leaveRequests: driver.leaveRequests,
     activeTrips: driver.trips,
   };

@@ -80,7 +80,7 @@ export class MonthlyPayoutRepository {
                         if (!pending.length) {
                             if (!settled)
                                 throw new BadRequestError('No credited earnings available for settlement');
-                            return this.read(tx, driverId, month);
+                            return { data };
                         }
                         const amount = pending.reduce((sum, t) => sum.plus(t.commercial!.walletCreditAmount!), new Prisma.Decimal(0));
                         const id = randomUUID();
@@ -92,8 +92,9 @@ export class MonthlyPayoutRepository {
                         if (claimed.count !== pending.length)
                             throw new ConflictError('Earnings changed during settlement');
                         await tx.driverMonthlyPayout.upsert({ where: { driverId_month: { driverId, month } }, create: { driverId, month, settledAt: batch.settledAt, settledByAdminId: adminId, settlementAmount: amount }, update: { settledAt: batch.settledAt, settledByAdminId: adminId, settlementAmount: { increment: amount } } });
+                        return { data: await this.read(tx, driverId, month), payout: { batchId: batch.id, amount } };
                     }
-                    return this.read(tx, driverId, month);
+                    return { data: await this.read(tx, driverId, month) };
                 }, { isolationLevel: 'Serializable' });
             }
             catch (error) {

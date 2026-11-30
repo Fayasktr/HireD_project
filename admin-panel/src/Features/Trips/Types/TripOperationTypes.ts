@@ -47,6 +47,7 @@ export interface EditTripAmountResponse {
 }
 
 export interface CreateBackdatedTripInput {
+  pickupRegionId?: string
   scheduledAt: string
   driverId: string
   clientName: string

@@ -230,14 +230,16 @@ describe('OrderFareEstimateService & RBAC Accept Flow', () => {
 
   it('requires an override reason when permitted staff changes the chart-estimated fare', async () => {
     const opsWithPrice = { id: 'ops-2', role: 'OPERATIONS_EXECUTIVE', canViewPrices: true };
+    await expect(service.acceptOrder(dayOrderId, { amount: 400 }, opsWithPrice)).rejects.toThrow(ForbiddenError);
+    const finance = { id: 'admin-2', role: 'ADMIN', canViewPrices: true };
     await expect(
-      service.acceptOrder(dayOrderId, { amount: 400 }, opsWithPrice),
+      service.acceptOrder(dayOrderId, { amount: 400 }, finance),
     ).rejects.toThrow(BadRequestError);
 
     const accepted = await service.acceptOrder(
       dayOrderId,
       { amount: 400, note: 'Extra toll and waiting agreed' },
-      opsWithPrice,
+      finance,
     );
     expect(accepted.amount).toBe(400);
     expect(accepted.fareAdjustmentNote).toContain('Chart estimate ₹290 overridden to ₹400');

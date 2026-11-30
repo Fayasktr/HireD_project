@@ -30,7 +30,12 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
   onSuccess,
 }) => {
   const initialDatetime = trip.scheduledDatetime
-    ? new Date(trip.scheduledDatetime).toISOString().slice(0, 16)
+    ? new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Asia/Kolkata',
+        dateStyle: 'short',
+        timeStyle: 'short',
+        hourCycle: 'h23',
+      }).format(new Date(trip.scheduledDatetime)).replace(' ', 'T')
     : ''
 
   const isB2C = trip.entityType === 'B2C' || trip.b2cDetail != null
@@ -61,7 +66,7 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
   const editMutation = useEditPreStartTrip()
   const { data: driversData } = useDrivers({ status: 'ACTIVE' }, { enabled: isOpen })
   const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
-  const scheduledDate = new Date(scheduledAt)
+  const scheduledDate = new Date(`${scheduledAt}+05:30`)
   const { data: candidates = [] } = useSuggestedDrivers({
     scheduledAt: Number.isFinite(scheduledDate.getTime()) ? scheduledDate.toISOString() : undefined,
     excludeTripId: trip.id,
@@ -79,15 +84,14 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
   if (!isOpen) return null
 
   // pre-start and active trips are editable by authorized staff
-  const isActiveTrip = trip.status === 'STARTED'
-  const isEditable = trip.status === 'ASSIGNED' || trip.status === 'UNASSIGNED' || isActiveTrip
+  const isEditable = trip.isEditable ?? trip.status === 'ASSIGNED'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
 
     if (!isEditable) {
-      setErrorMessage('Completed or cancelled trips cannot be edited.')
+      setErrorMessage('Only trips that have not started can be edited.')
       return
     }
     if (requiresOverride && !opsOverrideConfirm) {
@@ -132,7 +136,7 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
                 extraContactPhone: extraContactPhone.trim() || null,
               }
             : {}),
-          scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : undefined,
+          scheduledAt: scheduledAt && scheduledAt !== initialDatetime ? scheduledDate.toISOString() : undefined,
           notes: notes.trim() || undefined,
           company: company.trim() || undefined,
           otpRequired,
@@ -142,11 +146,7 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
         },
       })
 
-      toast.success(
-        isActiveTrip
-          ? 'Active trip updated, logged, and driver notified'
-          : 'Trip pre-start details updated and logged',
-      )
+      toast.success('Trip pre-start details updated and logged')
       onSuccess?.(updated)
       onClose()
     } catch (err) {
@@ -161,30 +161,17 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        title={
-          isActiveTrip
-            ? `Edit Active Trip Details — ${trip.tripCode}`
-            : `Edit Trip Details (Pre-Start) — ${trip.tripCode}`
-        }
+        title={`Edit Trip Details (Pre-Start) — ${trip.tripCode}`}
         description="Modify schedule, vehicle, route, region, contacts, driver, or send a driver audit message. All changes are logged and broadcast."
         className="max-w-2xl"
       >
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
-          {isActiveTrip && (
-            <div className="p-3 bg-purple-50 border border-purple-200 rounded-xl flex items-center gap-2 text-xs text-purple-900">
-              <AlertCircle className="w-4 h-4 text-primary shrink-0" />
-              <span>
-                This trip is currently active. Edits will be recorded in the Activity Log and sent as a push notification to the Driver App.
-              </span>
-            </div>
-          )}
-
           {!isEditable && (
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-2 text-xs text-amber-800">
               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>Completed or cancelled trips cannot be edited.</span>
+              <span>Only trips that have not started can be edited.</span>
             </div>
           )}
 
@@ -192,7 +179,7 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="edit-scheduled-at" className="text-xs font-semibold text-text block mb-1">
-                Scheduled Pickup Time <span className="text-rose-500">*</span>
+                Scheduled Pickup Time (IST) <span className="text-rose-500">*</span>
               </label>
               <Input
                 id="edit-scheduled-at"

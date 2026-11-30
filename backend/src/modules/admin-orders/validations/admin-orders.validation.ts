@@ -13,6 +13,7 @@ export const createAdminOrderSchema = z
       .optional()
       .default(OrderSource.PHONE_WHATSAPP),
     ...tripClassificationFields,
+    pickupRegionId: z.string().uuid().optional(),
     pickupAddress: z
       .string({ required_error: 'pickupAddress is required' })
       .trim()

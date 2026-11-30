@@ -3,8 +3,6 @@
  * Admin Recovery Service Unit Tests — Spawn Rescue Trip (ADM-029 / US-065)
  * File: tests/unit/admin-recovery.recover.service.test.ts
  *
- * Soft-mapped: recoverTrip keeps NotFound for missing trips, then rejects all
- * recover attempts because parent/rescue trip linkage has been removed.
  * ==============================================================================
  */
 
@@ -16,9 +14,6 @@ import {
   RescueDriverSummaryDto,
 } from '../../src/modules/admin-recovery/types/admin-recovery.types.js';
 import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
-
-const SOFT_DISABLED_MESSAGE =
-  'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed';
 
 describe('AdminRecoveryService — Recover Trip Unit Tests (ADM-029)', () => {
   let repository: InMemoryAdminRecoveryRepository;
@@ -100,116 +95,47 @@ describe('AdminRecoveryService — Recover Trip Unit Tests (ADM-029)', () => {
     });
   });
 
-  describe('Soft-mapped recover: disabled for existing trips', () => {
-    it('throws BadRequestError when parent trip status is not INTERRUPTED', async () => {
-      repository.seedTrip({
-        ...mockInterruptedTrip,
-        status: 'ONGOING',
-      });
+  it.each(['INTERRUPTED', 'FAILED', 'CANCELLED'] as const)(
+    'creates a linked replacement from %s and preserves the order OTP',
+    async (status) => {
+      repository.seedTrip({ ...mockInterruptedTrip, status, pickupRegionId: 'region-a' });
       repository.seedDriver(mockRescueDriver);
 
-      await expect(
-        service.recoverTrip(parentTripId, { rescueDriverId }, 'admin-uuid-001')
-      ).rejects.toThrow(BadRequestError);
-
-      await expect(
-        service.recoverTrip(parentTripId, { rescueDriverId }, 'admin-uuid-001')
-      ).rejects.toThrow(SOFT_DISABLED_MESSAGE);
-    });
-
-    it('throws BadRequestError when parent trip does not require a rescue driver', async () => {
-      repository.seedTrip({
-        ...mockInterruptedTrip,
-        requiresRescueDriver: false,
+      const result = await service.recoverTrip(parentTripId, { rescueDriverId }, 'admin-1', ['region-a']);
+      const replacement = await repository.findTripById(result.rescueTripId);
+      expect(replacement).toMatchObject({
+        orderId: mockInterruptedTrip.orderId,
+        parentTripId,
+        dropOtp: mockInterruptedTrip.dropOtp,
+        status: 'ASSIGNED',
       });
-      repository.seedDriver(mockRescueDriver);
+      expect(await repository.findTripById(parentTripId)).toMatchObject({ orderId: null, status });
+      await expect(service.recoverTrip(parentTripId, { rescueDriverId }, 'admin-1', ['region-a']))
+        .rejects.toThrow(BadRequestError);
+    },
+  );
 
-      await expect(
-        service.recoverTrip(parentTripId, { rescueDriverId }, 'admin-uuid-001')
-      ).rejects.toThrow(SOFT_DISABLED_MESSAGE);
-    });
+  it('denies recovery outside the Operations user’s assigned regions', async () => {
+    repository.seedTrip({ ...mockInterruptedTrip, pickupRegionId: 'region-a' });
+    await expect(service.recoverTrip(parentTripId, { rescueDriverId }, 'admin-1', ['region-b']))
+      .rejects.toThrow('You do not have access to this trip region.');
+  });
 
-    it('throws BadRequestError when rescueDriverId equals original driverId', async () => {
-      repository.seedTrip(mockInterruptedTrip);
-      repository.seedDriver({
-        ...mockRescueDriver,
-        id: originalDriverId,
-      });
+  it('blocks recovery while a trip is ongoing', async () => {
+    repository.seedTrip({ ...mockInterruptedTrip, status: 'ONGOING' });
+    await expect(service.recoverTrip(parentTripId, { rescueDriverId }, 'admin-1'))
+      .rejects.toThrow('Only interrupted, failed or cancelled B2B attempts');
+  });
 
-      await expect(
-        service.recoverTrip(
-          parentTripId,
-          { rescueDriverId: originalDriverId },
-          'admin-uuid-001'
-        )
-      ).rejects.toThrow(SOFT_DISABLED_MESSAGE);
-    });
-
-    it('throws BadRequestError when rescue driver does not exist (soft-disabled before driver guards)', async () => {
-      repository.seedTrip(mockInterruptedTrip);
-
-      await expect(
-        service.recoverTrip(
-          parentTripId,
-          { rescueDriverId: 'non-existent-driver' },
-          'admin-uuid-001'
-        )
-      ).rejects.toThrow(BadRequestError);
-
-      await expect(
-        service.recoverTrip(
-          parentTripId,
-          { rescueDriverId: 'non-existent-driver' },
-          'admin-uuid-001'
-        )
-      ).rejects.toThrow(SOFT_DISABLED_MESSAGE);
-    });
-
-    it('throws BadRequestError when rescue driver is not ACTIVE', async () => {
-      repository.seedTrip(mockInterruptedTrip);
-      repository.seedDriver({
-        ...mockRescueDriver,
-        status: 'SUSPENDED',
-      });
-
-      await expect(
-        service.recoverTrip(parentTripId, { rescueDriverId }, 'admin-uuid-001')
-      ).rejects.toThrow(SOFT_DISABLED_MESSAGE);
-    });
-
-    it('throws BadRequestError when rescue driver is already assigned to an ongoing trip', async () => {
-      repository.seedTrip(mockInterruptedTrip);
-      repository.seedDriver(mockRescueDriver);
-
-      repository.seedTrip({
-        ...mockInterruptedTrip,
-        id: 'other-active-trip-uuid',
-        driverId: rescueDriverId,
-        status: 'ONGOING',
-      });
-
-      await expect(
-        service.recoverTrip(parentTripId, { rescueDriverId }, 'admin-uuid-001')
-      ).rejects.toThrow(SOFT_DISABLED_MESSAGE);
-    });
-
-    it('rejects recover as soft-disabled instead of spawning a rescue trip', async () => {
-      repository.seedTrip(mockInterruptedTrip);
-      repository.seedDriver(mockRescueDriver);
-
-      await expect(
-        service.recoverTrip(
-          parentTripId,
-          {
-            rescueDriverId,
-            notes: 'Driver dispatched with flatbed vehicle',
-          },
-          'admin-uuid-001'
-        )
-      ).rejects.toThrow(SOFT_DISABLED_MESSAGE);
-
-      const parent = await repository.findTripById(parentTripId);
-      expect(parent?.requiresRescueDriver).toBe(true);
-    });
+  it('requires an active, available replacement driver other than the original driver', async () => {
+    repository.seedTrip(mockInterruptedTrip);
+    await expect(service.recoverTrip(parentTripId, { rescueDriverId: originalDriverId }, 'admin-1'))
+      .rejects.toThrow('Choose a different driver');
+    await expect(service.recoverTrip(parentTripId, { rescueDriverId }, 'admin-1'))
+      .rejects.toThrow('Choose an active driver with no current trip');
+    repository.seedDriver(mockRescueDriver);
+    repository.seedTrip({ ...mockInterruptedTrip, id: 'busy-trip', driverId: rescueDriverId, status: 'ONGOING' });
+    await expect(service.recoverTrip(parentTripId, { rescueDriverId }, 'admin-1'))
+      .rejects.toThrow('Choose an active driver with no current trip');
   });
 });

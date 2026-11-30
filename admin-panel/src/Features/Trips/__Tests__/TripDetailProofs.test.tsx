@@ -54,6 +54,13 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
             status: 'CLOSED',
             entityType: 'B2B',
             category: 'VEHICLE_CHANGE',
+            notes: [
+              'Luggage Assistance Needed',
+              'Use the side entrance.',
+              '[2026-11-28T21:58:53.491Z] Reassigned from driver drv-2 to drv-3. Reason: Driver unavailable',
+              'Confirmed with dispatch',
+              '[2026-11-29T21:59:00.021Z] Reassigned from driver drv-3 to drv-1. Reason: Schedule change',
+            ].join('\n'),
             company: {
               id: 'comp-1',
               name: 'Cochin Fleet Co',
@@ -226,6 +233,14 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
     expect(await screen.findByText('Vikram Nair')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'View Driver Details' }))
     expect(await screen.findByRole('heading', { name: 'Driver Profile' })).toBeInTheDocument()
+  })
+
+  it('shows the trip instructions without appended reassignment history', async () => {
+    renderTripDetail()
+
+    const notes = await screen.findByText('Luggage Assistance Needed Use the side entrance.')
+    expect(notes.textContent).toBe('Luggage Assistance Needed\nUse the side entrance.')
+    expect(screen.queryByText(/Reassigned from driver|Confirmed with dispatch/)).not.toBeInTheDocument()
   })
 
   it('renders selfies, 4-angle vehicle photos, checklists, odometer thumbnails, expenses, closure, rating, and Phase 2 payout without legacy split', async () => {

@@ -26,6 +26,7 @@ import {
   BatchReviewPersistenceResult,
   PendingCreditedTripDto,
   CreatePayoutBatchPersistenceInput,
+  CreatePayoutBatchResult,
   DriverPayoutBatchWithRelations,
   AdminDriverAvailabilityDto,
   DriverContractRecord,
@@ -223,7 +224,7 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
 
   public createPayoutBatch(
     input: CreatePayoutBatchPersistenceInput
-  ): Promise<DriverPayoutBatchWithRelations> {
+  ): Promise<CreatePayoutBatchResult> {
     return this.payoutRepo.createPayoutBatch(input, (key) =>
       this.findPayoutBatchByIdempotencyKey(key)
     );

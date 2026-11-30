@@ -141,7 +141,7 @@ describe('Task 3.1: Category Trip View & Role Price Visibility', () => {
 
   it('resolves edit lock state based on trip status', () => {
     expect(resolveTripEditLock('ASSIGNED')).toEqual({ isEditable: true, editLockReason: null });
-    expect(resolveTripEditLock('ONGOING')).toEqual({ isEditable: true, editLockReason: null });
+    expect(resolveTripEditLock('ONGOING')).toEqual({ isEditable: false, editLockReason: TRIP_EDIT_LOCK_MESSAGE });
     expect(resolveTripEditLock('CLOSED')).toEqual({
       isEditable: false,
       editLockReason: TRIP_EDIT_LOCK_MESSAGE,
@@ -154,8 +154,8 @@ describe('Task 3.1: Category Trip View & Role Price Visibility', () => {
 
   it('hides commercial price details from OPERATIONS_EXECUTIVE but shows to ADMIN', () => {
     const record = baseLiveTripRecord();
-    expect(mapCommercialForViewer(record, 'OPERATIONS_EXECUTIVE')).toBeNull();
-    expect(mapCommercialForViewer(record, 'ADMIN')).toEqual({
+    expect(mapCommercialForViewer(record, false)).toBeNull();
+    expect(mapCommercialForViewer(record, true)).toEqual({
       tripAmount: 1500,
       driverSplitPercent: 70,
       companySplitPercent: 30,
@@ -241,72 +241,18 @@ describe('Task 3.2: Pre-Start Trip Editing & Locking', () => {
     );
   });
 
-  it('allows editing an active ONGOING trip, records audit log, and notifies driver app', async () => {
-    const existing = {
-      id: 'trip-active-1',
-      code: 'TRP-ACTIVE-1',
-      status: 'ONGOING',
-      driverId: 'drv-1',
-      scheduledAt: new Date('2026-10-20T10:00:00Z'),
-      notes: null,
-      company: 'Acme Corp',
-      companyId: 'comp-1',
-      editAuditLog: [],
-      route: {
-        vehicleNeeded: 'Sedan',
-        pickupAddress: 'Old Pickup',
-        pickupLatitude: 10,
-        pickupLongitude: 76,
-        dropAddress: 'Old Drop',
-        destinationLatitude: 10.1,
-        destinationLongitude: 76.1,
-      },
-    };
-    const updated = {
-      ...existing,
-      route: { ...existing.route, dropAddress: 'Updated Drop Point' },
-    };
-
+  it('blocks post-start edits without writing or notifying the driver', async () => {
     const repo = {
-      findPreStartTripById: vi.fn().mockResolvedValue(existing),
-      applyPreStartTripEdit: vi.fn().mockResolvedValue(updated),
+      findPreStartTripById: vi.fn().mockResolvedValue({ id: 'trip-active-1', status: 'ONGOING' }),
+      applyPreStartTripEdit: vi.fn(),
     } as any;
     const notifier = makeNotifier();
     const service = new TripPreStartEditService(repo, {} as any, notifier as any);
-
-    const result = await service.editPreStartTrip(
-      'trip-active-1',
-      {
-        dropAddress: 'Updated Drop Point',
-        driverMessage: 'Client updated destination gate',
-        reason: 'Active route destination updated by client',
-      },
-      'admin-1',
-    );
-
-    expect(result.route?.dropAddress).toBe('Updated Drop Point');
-    expect(repo.applyPreStartTripEdit).toHaveBeenCalledWith(
-      'trip-active-1',
-      expect.objectContaining({ dropAddress: 'Updated Drop Point' }),
-      expect.arrayContaining([
-        expect.objectContaining({
-          action: 'TRIP_ACTIVE_EDITED',
-          editedByAdminId: 'admin-1',
-          reason: 'Active route destination updated by client',
-        }),
-      ]),
-    );
-    expect(notifier.sendToDriver).toHaveBeenCalledWith(
-      expect.objectContaining({
-        driverId: 'drv-1',
-        type: 'TRIP_ACTIVE_EDITED',
-        body: expect.stringContaining('Client updated destination gate'),
-        data: expect.objectContaining({
-          tripId: 'trip-active-1',
-          driverMessage: 'Client updated destination gate',
-        }),
-      }),
-    );
+    await expect(service.editPreStartTrip('trip-active-1', {
+      dropAddress: 'Updated Drop Point',
+    }, 'admin-1')).rejects.toThrow(PRESTART_EDIT_LOCKED_MESSAGE);
+    expect(repo.applyPreStartTripEdit).not.toHaveBeenCalled();
+    expect(notifier.sendToDriver).not.toHaveBeenCalled();
   });
 
   it('blocks edits with 409 ConflictError once trip is CLOSED or CANCELLED', async () => {

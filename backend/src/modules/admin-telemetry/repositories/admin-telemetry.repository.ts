@@ -6,7 +6,7 @@
  * ==============================================================================
  */
 
-import { ConcernStatus, PrismaClient, Prisma } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client';
 import { delayedTripCondition, isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util.js';
 import {
   IAdminTelemetryRepository,
@@ -99,9 +99,6 @@ const liveTripInclude = {
         },
       },
     },
-  },
-  _count: {
-    select: { concerns: { where: { status: ConcernStatus.PENDING_REVIEW } } },
   },
   concerns: {
     orderBy: { createdAt: 'desc' as const },
@@ -206,13 +203,6 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       where.driverId = query.driverId;
     }
 
-    // In-transit concern filter (concernPending column removed — use Concern rows)
-    if (typeof query.hasConcern === 'boolean') {
-      where.concerns = query.hasConcern
-        ? { some: { status: 'PENDING_REVIEW' } }
-        : { none: { status: 'PENDING_REVIEW' } };
-    }
-
     // Full-text search across relevant identifiers and text fields
     if (query.search && query.search.trim().length > 0) {
       const term = query.search.trim();
@@ -262,7 +252,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       orderId: row.orderId,
       driverId: row.driverId,
       status: row.status as LiveTripRecord['status'],
-      isDashboardDelayed: isDashboardTripDelayed(row.status, row.scheduledAt, Boolean(row._count?.concerns), now),
+      isDashboardDelayed: isDashboardTripDelayed(row.status, row.scheduledAt, now),
       scheduledAt: row.scheduledAt,
       pickupLatitude: route?.pickupLatitude ?? 0,
       pickupLongitude: route?.pickupLongitude ?? 0,
@@ -418,6 +408,8 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
         gearTypes: row.driver.gearTypes,
         status: row.driver.status,
       },
+      recoveryOrderId: row.recoveryOrderId,
+      requiresRescueDriver: (row.recoveryDetails as { requiresRescueDriver?: boolean } | null)?.requiresRescueDriver === true,
       order: row.order
         ? {
             id: row.order.id,
@@ -461,7 +453,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
   public async findLiveTrips(query: LiveTripsQueryDto): Promise<{
     records: LiveTripRecord[];
     total: number;
-    summary: { totalOngoing: number; totalAssigned: number; totalWithConcerns: number };
+    summary: { totalOngoing: number; totalAssigned: number };
     delayInputs: LiveTripDelayInput[];
   }> {
     const now = new Date();
@@ -476,7 +468,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     const orderBy = this.buildOrderBy(sortBy, sortOrder);
 
     // Execute queries in parallel — delayInputs are unpaginated so summary.totalDelayed is accurate
-    const [records, total, totalOngoing, totalAssigned, totalWithConcerns, delayRows] =
+    const [records, total, totalOngoing, totalAssigned, delayRows] =
       await Promise.all([
         this.prisma.trip.findMany({
           where,
@@ -488,12 +480,6 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
         this.prisma.trip.count({ where }),
         this.prisma.trip.count({ where: { status: 'ONGOING' } }),
         this.prisma.trip.count({ where: { status: 'ASSIGNED' } }),
-        this.prisma.trip.count({
-          where: {
-            status: { in: ['ONGOING', 'ASSIGNED'] },
-            concerns: { some: { status: 'PENDING_REVIEW' } },
-          },
-        }),
         this.prisma.trip.findMany({
           where: { status: { in: ['ONGOING', 'ASSIGNED'] } },
           select: {
@@ -518,7 +504,6 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       summary: {
         totalOngoing,
         totalAssigned,
-        totalWithConcerns,
       },
       delayInputs,
     };

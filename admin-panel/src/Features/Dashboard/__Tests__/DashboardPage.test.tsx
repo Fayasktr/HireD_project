@@ -177,7 +177,6 @@ describe('Phase 2 Role-Based Operations Dashboard', () => {
                 etaMinutes: 40,
                 status: 'ONGOING',
                 isDelayed: true,
-                hasOpenConcern: false,
                 isBackdated: false,
                 manualEvidence: false,
                 distanceVerificationStatus: 'AWAITING_READING',

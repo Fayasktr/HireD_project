@@ -3,7 +3,6 @@ import {
   Phone,
   Clock,
   AlertTriangle,
-  ShieldAlert,
   Eye,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui'
@@ -51,7 +50,6 @@ export function LiveTelemetryTable({
       {trips.map((trip) => {
         const telemetry = trip.telemetry
         const driver = trip.driver
-        const concern = trip.concern
         const origin = trip.origin
         const destination = trip.destination
 
@@ -117,19 +115,9 @@ export function LiveTelemetryTable({
               </Button>
             </div>
 
-            {/* Status Badges Row (Distress Alert & Delay severity badges) */}
-            {(concern?.hasConcern || isOnTime || isDelayed || isCritical) && (
+            {/* Delay severity badges */}
+            {(isOnTime || isDelayed || isCritical) && (
               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                {concern?.hasConcern && (
-                  <span
-                    role="alert"
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white shadow-2xs max-w-full"
-                  >
-                    <ShieldAlert className="w-3 h-3 shrink-0" />
-                    <span className="truncate">Distress Alert: {concern.reason}</span>
-                  </span>
-                )}
-
                 {isOnTime && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                     <Clock className="w-3 h-3 shrink-0" />

@@ -7,7 +7,6 @@ import {
   Clock,
   Truck,
   MapPin,
-  AlertTriangle,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Select } from '@/Components/Ui/Select'
@@ -17,7 +16,6 @@ export interface LiveTelemetryFilterValues {
   delayStatus: DelayStatusFilter
   vehicleType: string
   district: string
-  hasConcern?: boolean | undefined
 }
 
 export interface LiveTelemetryFilterDrawerProps {
@@ -52,7 +50,6 @@ const LiveTelemetryFilterDrawerContent: React.FC<LiveTelemetryFilterDrawerProps>
   const [draftDelayStatus, setDraftDelayStatus] = useState<DelayStatusFilter>(filters.delayStatus)
   const [draftVehicleType, setDraftVehicleType] = useState<string>(filters.vehicleType)
   const [draftDistrict, setDraftDistrict] = useState<string>(filters.district)
-  const [draftHasConcern, setDraftHasConcern] = useState<boolean | undefined>(filters.hasConcern)
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -67,15 +64,13 @@ const LiveTelemetryFilterDrawerContent: React.FC<LiveTelemetryFilterDrawerProps>
   const hasActiveFilters =
     draftDelayStatus !== 'ALL' ||
     draftVehicleType !== 'ALL' ||
-    Boolean(draftDistrict.trim()) ||
-    draftHasConcern !== undefined
+    Boolean(draftDistrict.trim())
 
   const handleApply = () => {
     onApply({
       delayStatus: draftDelayStatus,
       vehicleType: draftVehicleType,
       district: draftDistrict.trim(),
-      hasConcern: draftHasConcern,
     })
     onClose()
   }
@@ -84,7 +79,6 @@ const LiveTelemetryFilterDrawerContent: React.FC<LiveTelemetryFilterDrawerProps>
     setDraftDelayStatus('ALL')
     setDraftVehicleType('ALL')
     setDraftDistrict('')
-    setDraftHasConcern(undefined)
     onReset()
     onClose()
   }
@@ -236,41 +230,6 @@ const LiveTelemetryFilterDrawerContent: React.FC<LiveTelemetryFilterDrawerProps>
               />
             </div>
 
-            {/* 4. Concern Status Filter */}
-            <div className="space-y-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-primary" />
-                Driver Concern Status
-              </label>
-
-              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Concern Status">
-                <button
-                  type="button"
-                  onClick={() => setDraftHasConcern(undefined)}
-                  className={`p-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer flex items-center justify-between ${
-                    draftHasConcern === undefined
-                      ? 'border-primary bg-primary/10 text-primary shadow-xs'
-                      : 'border-border bg-surface text-text hover:bg-page'
-                  }`}
-                >
-                  <span>All Trips</span>
-                  {draftHasConcern === undefined && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setDraftHasConcern(true)}
-                  className={`p-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer flex items-center justify-between ${
-                    draftHasConcern === true
-                      ? 'border-rose-500 bg-rose-500/10 text-rose-600 shadow-xs'
-                      : 'border-border bg-surface text-text hover:bg-page'
-                  }`}
-                >
-                  <span>Active Concerns Only</span>
-                  {draftHasConcern === true && <Check className="w-3.5 h-3.5 text-rose-600 shrink-0" />}
-                </button>
-              </div>
-            </div>
           </div>
 
           {/* Drawer Footer Actions */}
@@ -307,7 +266,7 @@ export const LiveTelemetryFilterDrawer: React.FC<LiveTelemetryFilterDrawerProps>
   if (!props.isOpen) return null
   return (
     <LiveTelemetryFilterDrawerContent
-      key={`${props.filters.delayStatus}:${props.filters.vehicleType}:${props.filters.district}:${props.filters.hasConcern}`}
+      key={`${props.filters.delayStatus}:${props.filters.vehicleType}:${props.filters.district}`}
       {...props}
     />
   )

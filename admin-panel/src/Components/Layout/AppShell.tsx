@@ -6,7 +6,7 @@ import {
   Inbox,
   Truck,
   History,
-  ShieldAlert,
+  Activity,
   Users,
   UserPlus,
   Building2,
@@ -66,7 +66,7 @@ const baseNavSections: NavSection[] = [
       { label: 'Dashboard', icon: LayoutDashboard, path: DASHBOARD },
       { label: 'Orders Inbox', icon: Inbox, path: ORDERS, permission: 'orders:view' },
       { label: 'Trips Management', icon: Truck, path: TRIPS, permission: 'trips:view' },
-      { label: 'Concern Handling Desk', icon: ShieldAlert, path: LIVE_MONITOR, permission: 'live_monitor:view' },
+      { label: 'Live Monitor', icon: Activity, path: LIVE_MONITOR, permission: 'live_monitor:view' },
     ],
   },
   {

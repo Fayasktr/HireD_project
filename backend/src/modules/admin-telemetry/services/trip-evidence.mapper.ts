@@ -159,10 +159,10 @@ export async function buildTripEvidenceDto(
 
 export async function buildTripExpensesDto(
   record: LiveTripRecord,
-  viewerRole?: string,
+  showPrices: boolean,
   storage?: PrivateObjectStorage,
 ): Promise<LiveTripExpenseDto[]> {
-  if (viewerRole === 'OPERATIONS_EXECUTIVE' || !Array.isArray(record.expenses)) {
+  if (!showPrices || !Array.isArray(record.expenses)) {
     return [];
   }
   return Promise.all(
@@ -196,9 +196,9 @@ export function buildTripClosureDto(record: LiveTripRecord): LiveTripClosureDto 
 
 export function buildTripPayoutSnapshotDto(
   record: LiveTripRecord,
-  viewerRole?: string,
+  showPrices: boolean,
 ): LiveTripPayoutSnapshotDto | null {
-  if (viewerRole === 'OPERATIONS_EXECUTIVE' || !record.payoutSnapshot) {
+  if (!showPrices || !record.payoutSnapshot) {
     return null;
   }
   const snap = record.payoutSnapshot;

@@ -225,7 +225,7 @@ export const routes: RouteObject[] = [
                 element: <Navigate to={LIVE_MONITOR} replace />,
               },
               {
-                path: '/live-monitor',
+                path: '/concerns',
                 element: <Navigate to={LIVE_MONITOR} replace />,
               },
             ],

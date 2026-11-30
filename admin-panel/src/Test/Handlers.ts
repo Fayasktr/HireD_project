@@ -2212,14 +2212,12 @@ export const handlers = [
 
     let filtered = [...inMemoryOnboardingDrivers]
     if (status && status !== 'ALL') {
-      if (status === 'CORRECTIONS') {
-        filtered = filtered.filter(
-          (d) => d.status === 'PENDING_ONBOARDING' || d.documents?.some((doc) => doc.status === 'REJECTED')
-        )
-      } else if (status === 'APPROVED') {
-        filtered = filtered.filter(
-          (d) =>
-            Boolean(d.documents && d.documents.filter((doc) => doc.status === 'APPROVED').length >= 4)
+      if (status === 'CORRECTIONS' || status === 'REUPLOAD_PENDING') {
+        const documentStatus = status === 'CORRECTIONS' ? 'RE_UPLOADED' : 'REJECTED'
+        filtered = filtered.filter((d) => d.documents?.some((doc) => doc.status === documentStatus))
+      } else if (status === 'READY_FOR_ACTIVATION') {
+        filtered = filtered.filter((d) =>
+          d.documents?.filter((doc) => doc.documentType !== 'PASSBOOK' && doc.status === 'APPROVED').length === 6
         )
       } else {
         filtered = filtered.filter((d) => d.status === status)

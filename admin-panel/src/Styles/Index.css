@@ -16,9 +16,12 @@
 
   --color-page: #F6F5F8;
   --color-surface: #FFFFFF;
+  --color-surface-muted: #FAF9FC;
   --color-border: #E8E4EE;
   --color-text: #15111C;
   --color-text-muted: #6E687A;
+  --color-foreground: #15111C;
+  --color-foreground-muted: #6E687A;
 
   --color-success-bg: #ECFDF5;
   --color-success-text: #166534;

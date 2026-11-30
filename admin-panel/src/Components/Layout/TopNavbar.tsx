@@ -69,6 +69,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     if (p.startsWith('/trips')) {
       return 'Trips Management'
     }
+    if (p.startsWith('/trip-logs')) {
+      return 'Trip Logs'
+    }
     if (p.startsWith('/driver-onboarding')) {
       return 'Driver Onboarding Desk'
     }

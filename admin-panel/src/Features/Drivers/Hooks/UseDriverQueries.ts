@@ -160,9 +160,7 @@ export function useSubmitBatchReview() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: BatchReviewSubmitInput) => driverApi.submitBatchReview(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all }),
   })
 }
 

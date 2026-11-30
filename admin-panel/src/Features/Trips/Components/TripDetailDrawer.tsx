@@ -12,6 +12,7 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { Drawer } from '@/Components/Ui/Drawer'
 import { TRIPS } from '@/Lib/Constants'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { formatPhoneNumber } from '@/Components/Ui'
@@ -75,17 +76,10 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
 
   return (
     <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-xs z-40 transition-opacity"
-        onClick={onClose}
-      />
-
-      {/* Drawer */}
-      <aside
-        className="fixed top-0 right-0 bottom-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] bg-surface border-l border-border z-50 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200"
-        aria-modal="true"
-        role="dialog"
+      <Drawer
+        isOpen={isOpen && Boolean(trip)}
+        onClose={onClose}
+        ariaLabel={`Trip ${trip.tripCode}`}
       >
         {/* Header */}
         <div className="p-4 sm:p-6 border-b border-border bg-surface shrink-0 space-y-4">
@@ -396,7 +390,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
             )}
           </div>
         </div>
-      </aside>
+      </Drawer>
 
       {/* Edit Pre-Start Trip Modal */}
       {isEditPreStartOpen && (

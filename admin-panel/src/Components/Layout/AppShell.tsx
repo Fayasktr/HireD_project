@@ -257,6 +257,12 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-page flex font-sans">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-primary focus:text-white focus:text-xs focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       {/* Desktop Fixed Left Sidebar */}
       <aside className="hidden lg:flex fixed left-0 top-0 bottom-0 w-[252px] bg-surface border-r border-border flex-col justify-between z-20 select-none">
         <div className="flex-1 flex flex-col min-h-0">
@@ -311,7 +317,7 @@ export function AppShell() {
               : undefined
           }
         />
-        <main className="flex-1 min-w-0 p-3.5 sm:p-5 md:p-6">
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-3.5 sm:p-5 md:p-6 focus:outline-none">
           <Suspense fallback={<PageLoader />}>
             <Outlet />
           </Suspense>

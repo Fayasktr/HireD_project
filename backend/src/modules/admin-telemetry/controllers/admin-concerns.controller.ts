@@ -7,6 +7,8 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
+import { UnauthorizedError } from '@shared/errors/app.error.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import {
   IAdminConcernsController,
   IAdminConcernsService,
@@ -17,10 +19,24 @@ import { sendSuccess } from '../../../shared/utils/response.util.js';
 export class AdminConcernsController implements IAdminConcernsController {
   constructor(private readonly service: IAdminConcernsService) {}
 
+  public async acknowledgeConcern(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const actor = res.locals.user ?? (req as any).user;
+      const actorId = actor?.sub ?? actor?.id;
+      if (!actorId) throw new UnauthorizedError('Please sign in to continue.');
+      await this.service.acknowledgeConcern(req.params.id, actorId, resolveRegionScope(actor).regionIds);
+      res.sendStatus(204);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   public async getConcerns(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const query = (req.query ?? {}) as AdminConcernsQueryDto;
-      const result = await this.service.getConcerns(query);
+      const actor = res.locals.user ?? (req as any).user;
+      const regionIds = resolveRegionScope(actor).regionIds;
+      const result = await this.service.getConcerns(regionIds ? { ...query, regionIds } : query);
 
       sendSuccess(
         res,

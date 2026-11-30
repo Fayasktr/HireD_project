@@ -6,6 +6,7 @@
  * ==============================================================================
  */
 
+import { ConflictError } from '@shared/errors/app.error.js';
 import {
   PrismaClient,
   Prisma,
@@ -117,6 +118,7 @@ export class PrismaAdminConcernsRepository implements IAdminConcernsRepository {
       reason: row.reason,
       description: row.description,
       status: row.status,
+      acknowledgedAt: row.acknowledgedAt?.toISOString() ?? null,
       remark: row.remark,
       raisedAt: row.createdAt.toISOString(),
       latitude: row.latitude ? Number(row.latitude) : null,
@@ -148,7 +150,10 @@ export class PrismaAdminConcernsRepository implements IAdminConcernsRepository {
     const limit = Math.max(1, Math.min(100, Number(query.limit) || 10));
     const skip = (page - 1) * limit;
 
-    const where: Prisma.ConcernWhereInput = {};
+    const regionFilter: Prisma.ConcernWhereInput = query.regionIds
+      ? { trip: { pickupRegionId: { in: query.regionIds } } }
+      : {};
+    const where: Prisma.ConcernWhereInput = { ...regionFilter };
 
     if (query.status && query.status !== 'ALL') {
       where.status = query.status as ConcernStatus;
@@ -183,14 +188,14 @@ export class PrismaAdminConcernsRepository implements IAdminConcernsRepository {
           take: limit,
         }),
         this.prisma.concern.count({ where }),
-        this.prisma.concern.count(),
-        this.prisma.concern.count({ where: { status: ConcernStatus.PENDING_REVIEW } }),
-        this.prisma.concern.count({ where: { type: ConcernType.EMERGENCY } }),
-        this.prisma.concern.count({ where: { type: ConcernType.PRE_TRIP } }),
+        this.prisma.concern.count({ where: regionFilter }),
+        this.prisma.concern.count({ where: { ...regionFilter, status: ConcernStatus.PENDING_REVIEW } }),
+        this.prisma.concern.count({ where: { ...regionFilter, type: ConcernType.EMERGENCY } }),
+        this.prisma.concern.count({ where: { ...regionFilter, type: ConcernType.PRE_TRIP } }),
         this.prisma.concern.count({
-          where: { status: { in: [ConcernStatus.APPROVED, ConcernStatus.CLOSED_BY_ADMIN] } },
+          where: { ...regionFilter, status: { in: [ConcernStatus.APPROVED, ConcernStatus.CLOSED_BY_ADMIN] } },
         }),
-        this.prisma.concern.count({ where: { status: ConcernStatus.REJECTED } }),
+        this.prisma.concern.count({ where: { ...regionFilter, status: ConcernStatus.REJECTED } }),
       ]);
 
     const items = rows.map((r) => this.mapRowToDto(r));
@@ -209,6 +214,18 @@ export class PrismaAdminConcernsRepository implements IAdminConcernsRepository {
       total,
       summary,
     };
+  }
+
+  public async acknowledgeConcern(id: string, actorId: string, regionIds?: string[]): Promise<void> {
+    await this.prisma.concern.updateMany({
+      where: {
+        id,
+        status: ConcernStatus.PENDING_REVIEW,
+        acknowledgedAt: null,
+        ...(regionIds && { trip: { pickupRegionId: { in: regionIds } } }),
+      },
+      data: { acknowledgedAt: new Date(), acknowledgedById: actorId },
+    });
   }
 
   public async findConcernById(id: string): Promise<AdminConcernItemDto | null> {
@@ -236,7 +253,7 @@ export class PrismaAdminConcernsRepository implements IAdminConcernsRepository {
       });
 
       const updated = await tx.concern.update({
-        where: { id },
+        where: { id, status: ConcernStatus.PENDING_REVIEW },
         data: {
           status: ConcernStatus.APPROVED,
           ...(remark !== undefined ? { remark } : {}),
@@ -247,7 +264,11 @@ export class PrismaAdminConcernsRepository implements IAdminConcernsRepository {
       // close trip on emergency concern
       if (existing?.type === ConcernType.EMERGENCY && existing.tripId) {
         await tx.trip.update({
-          where: { id: existing.tripId },
+          where: {
+            id: existing.tripId,
+            recoveryOrderId: null,
+            status: { in: ['ONGOING', 'ISSUE_IN_BETWEEN_TRIP', 'DRIVER_REACHED_DESTINATION'] },
+          },
           data: {
             status: TripStatus.CLOSED,
             closure: {
@@ -280,6 +301,11 @@ export class PrismaAdminConcernsRepository implements IAdminConcernsRepository {
       }
 
       return this.mapRowToDto(updated);
+    }).catch((error: unknown) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new ConflictError('The incident or trip state changed. Refresh and try again.');
+      }
+      throw error;
     });
   }
 

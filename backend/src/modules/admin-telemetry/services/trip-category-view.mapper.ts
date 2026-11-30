@@ -1,13 +1,10 @@
 import { LiveTripCategoryViewDto, LiveTripCommercialDto, LiveTripRecord } from '../types/admin-telemetry.types.js';
 
-export const TRIP_EDIT_LOCK_MESSAGE = 'Completed or cancelled trips cannot be edited';
+export const TRIP_EDIT_LOCK_MESSAGE = 'Only trips that have not started can be edited';
 
 const EDITABLE_TRIP_STATUSES = new Set([
   'ASSIGNED',
   'DRIVER_REACHED_PICKUP',
-  'ONGOING',
-  'DRIVER_REACHED_DESTINATION',
-  'ISSUE_IN_BETWEEN_TRIP',
 ]);
 
 // build category-specific detail view for staff trip drawer
@@ -68,7 +65,7 @@ export function buildTripCategoryView(record: LiveTripRecord): LiveTripCategoryV
   return view;
 }
 
-// resolve editability state for pre-start and active trips
+// resolve pre-start editability
 export function resolveTripEditLock(status: string): { isEditable: boolean; editLockReason: string | null } {
   if (EDITABLE_TRIP_STATUSES.has(status)) {
     return { isEditable: true, editLockReason: null };
@@ -76,12 +73,12 @@ export function resolveTripEditLock(status: string): { isEditable: boolean; edit
   return { isEditable: false, editLockReason: TRIP_EDIT_LOCK_MESSAGE };
 }
 
-// hide price details from operations executive role
+// apply staff price visibility
 export function mapCommercialForViewer(
   record: LiveTripRecord,
-  viewerRole?: string,
+  showPrices: boolean,
 ): LiveTripCommercialDto | null {
-  if (viewerRole === 'OPERATIONS_EXECUTIVE') {
+  if (!showPrices) {
     return null;
   }
   if (!record.commercial) {

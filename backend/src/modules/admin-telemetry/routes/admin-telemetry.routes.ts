@@ -1,4 +1,5 @@
 import { Router, RequestHandler } from 'express';
+import { scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware.js';
 import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
 import {
   authenticateAdmin,
@@ -52,6 +53,8 @@ export function createAdminTelemetryRouter(
   const writeAuth = typeof vehicleReplacementControllerOrAuth === 'function' || typeof concernsControllerOrAuth === 'function'
     ? auth
     : authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE });
+  const adminOnlyAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.ADMIN_LEVEL });
+  const scopeConcern = scopeStaffTarget('concern');
   const tripDetailAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.TRIP_LOGS_READ });
 
   // list trips for Trips Management & Accounts completed-trip verification
@@ -76,17 +79,27 @@ export function createAdminTelemetryRouter(
     );
 
     router.patch(
-      '/concerns/:id/approve',
+      '/concerns/:id/acknowledge',
       writeAuth,
       validateParams(concernIdParamSchema),
+      scopeConcern,
+      (req, res, next) => concernsController!.acknowledgeConcern(req, res, next),
+    );
+
+    router.patch(
+      '/concerns/:id/approve',
+      adminOnlyAuth,
+      validateParams(concernIdParamSchema),
+      scopeConcern,
       validateBody(approveConcernBodySchema),
       (req, res, next) => concernsController!.approveConcern(req, res, next)
     );
 
     router.patch(
       '/concerns/:id/reject',
-      writeAuth,
+      adminOnlyAuth,
       validateParams(concernIdParamSchema),
+      scopeConcern,
       validateBody(rejectConcernBodySchema),
       (req, res, next) => concernsController!.rejectConcern(req, res, next)
     );
@@ -94,10 +107,18 @@ export function createAdminTelemetryRouter(
 
   // mid-transit vehicle replacement
   if (vehicleReplacementController) {
+    router.get(
+      '/:id/replacement-vehicles',
+      writeAuth,
+      validateParams(replaceVehicleParamSchema),
+      scopeStaffTarget('trip'),
+      (req, res, next) => vehicleReplacementController.listReplacementVehicles(req, res, next),
+    );
     router.patch(
       '/:id/replace-vehicle',
       writeAuth,
       validateParams(replaceVehicleParamSchema),
+      scopeStaffTarget('trip'),
       validateBody(replaceVehicleBodySchema),
       (req, res, next) => vehicleReplacementController.replaceVehicle(req, res, next)
     );

@@ -32,6 +32,8 @@ import { TripOdometerVerificationCard } from '../Components/TripOdometerVerifica
 import { TripEvidenceGalleryCard } from '../Components/TripEvidenceGalleryCard'
 import { TripExpensesCard } from '../Components/TripExpensesCard'
 import { TripClosureAndRatingCard } from '../Components/TripClosureAndRatingCard'
+import { TripRecoveryHistory } from '../Components/TripRecoveryHistory'
+import { TripRecoveryActions } from '../Components/TripRecoveryActions'
 import { useTripDetail } from '../Hooks/UseTripQueries'
 
 const statusStyles: Record<string, string> = {
@@ -106,8 +108,8 @@ export const TripDetailPage: React.FC = () => {
     )
   }
 
-  const isEditableStatus =
-    trip.status === 'UNASSIGNED' || trip.status === 'ASSIGNED' || trip.status === 'STARTED'
+  const isEditableStatus = trip.isEditable ?? trip.status === 'ASSIGNED'
+  const recoveryOrderId = trip.recoveryOrderId ?? trip.orderId
   const payoutAmount =
     trip.payoutSnapshot?.calculatedAmount ?? trip.outsourcedAmount ?? trip.driverShareAmount ?? 0
   const effectiveDriverType =
@@ -166,6 +168,7 @@ export const TripDetailPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {canEditTrip && !trip.isBackdated && <TripRecoveryActions key={trip.id} trip={trip} />}
             {isEditableStatus && canEditTrip && (
               <Button
                 type="button"
@@ -175,7 +178,7 @@ export const TripDetailPage: React.FC = () => {
                 className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5 mr-1.5" />
-                {trip.status === 'STARTED' ? 'Edit Active Trip' : 'Edit Pre-Start'}
+                Edit Pre-Start
               </Button>
             )}
 
@@ -237,6 +240,9 @@ export const TripDetailPage: React.FC = () => {
 
       {activeTab === 'logs' ? (
         <div className="bg-surface border border-border rounded-2xl p-5">
+          {recoveryOrderId && can('orders:view') && (
+            <TripRecoveryHistory orderId={recoveryOrderId} tripId={trip.id} />
+          )}
           <TripActivityTimeline tripId={trip.id} />
         </div>
       ) : (

@@ -37,7 +37,8 @@ interface AcceptOrderFormProps {
 }
 
 const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuccess }) => {
-  const { canViewPrices } = usePriceVisibility()
+  const { canViewPrices, role } = usePriceVisibility()
+  const canEditFare = canViewPrices && role !== 'OPERATIONS_EXECUTIVE'
   const isCreditHeld = order.status === 'HELD_FOR_CREDIT_APPROVAL'
   const existingFare = order.amount ?? order.fare ?? null
 
@@ -85,7 +86,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
   const parsedAmount = amount.trim() ? Number(amount.trim()) : NaN
   const isFareOverridden = Boolean(
     !isCreditHeld &&
-    canViewPrices &&
+    canEditFare &&
     baselineFare !== null &&
     Number.isFinite(parsedAmount) &&
     parsedAmount > 0 &&
@@ -93,14 +94,14 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
   )
 
   const missingChartForAdmin =
-    canViewPrices &&
+    canEditFare &&
     !isLoadingEstimate &&
     estimate !== undefined &&
     !estimate.clientEstimate &&
     !(existingFare && existingFare > 0)
 
   const missingChartForOps =
-    !canViewPrices &&
+    !canEditFare &&
     !isLoadingEstimate &&
     estimate !== undefined &&
     !estimate.hasEstimate &&
@@ -149,7 +150,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
       return
     }
 
-    if (canViewPrices) {
+    if (canEditFare) {
       const validationError = validateAmount(amount)
       if (validationError) {
         setAmountError(validationError)
@@ -184,7 +185,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
       toast.warning(msg)
       return
     }
-    const numericAmount = canViewPrices ? Number(amount.trim()) : undefined
+    const numericAmount = canEditFare ? Number(amount.trim()) : undefined
 
     try {
       if (isCreditHeld) {
@@ -261,7 +262,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
       )}
 
       <div>
-        {!canViewPrices ? (
+        {!canEditFare ? (
           <div className="p-3 bg-gray-50 border border-border rounded-xl">
             <span className="text-[11px] font-semibold text-text-muted uppercase block">
               Agreed Fare Amount
@@ -271,7 +272,9 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
                 ? 'Checking Corporate Price Chart...'
                 : missingChartForOps
                   ? 'Unavailable — No matching Client Price Chart'
-                  : '₹•••••• (Auto-calculated from Client Price Chart)'}
+                  : canViewPrices && baselineFare !== null
+                    ? `₹${baselineFare.toLocaleString('en-IN')} (Client Price Chart)`
+                    : '₹•••••• (Auto-calculated from Client Price Chart)'}
             </span>
           </div>
         ) : (
@@ -462,7 +465,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
         <Button
           type="submit"
           className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer inline-flex items-center gap-1.5"
-          disabled={isSubmitting || missingChartForOps || (!canViewPrices && isLoadingEstimate)}
+          disabled={isSubmitting || missingChartForOps || (!canEditFare && isLoadingEstimate)}
         >
           <CheckCircle2 className="w-4 h-4" />
           {isSubmitting

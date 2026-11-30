@@ -9,7 +9,10 @@
  * ==============================================================================
  */
 
+import { randomBytes } from 'node:crypto';
+import { type INotificationService, noopNotificationService } from '@modules/notifications/index.js';
 import {
+  AdminTripRecoveryEntity,
   IAdminRecoveryRepository,
   IAdminRecoveryService,
   InterruptTripDto,
@@ -26,7 +29,7 @@ import {
   RecoverTripDto,
   RecoveredTripResponseDto,
 } from '../types/admin-recovery.types.js';
-import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
+import { NotFoundError, BadRequestError, ConflictError, ForbiddenError } from '@shared/errors/app.error.js';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
@@ -36,7 +39,20 @@ export class AdminRecoveryService implements IAdminRecoveryService {
   constructor(
     private readonly repo: IAdminRecoveryRepository,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+    private readonly notifications: INotificationService = noopNotificationService,
   ) {}
+
+  private async notifyTripUpdate(trip: AdminTripRecoveryEntity, title: string): Promise<void> {
+    const body = `${title} for trip ${trip.code}.`;
+    const data = { type: 'TRIP_STATUS_UPDATED', tripId: trip.id, tripCode: trip.code };
+    const { companyId } = trip.order ?? {};
+    await Promise.allSettled([
+      this.notifications.sendToDriver({ driverId: trip.driverId, title, body, data }),
+      ...(companyId ? [this.notifications.sendToCompany({
+        companyId, title, body, data: { ...data, orderId: trip.order!.id },
+      })] : []),
+    ]);
+  }
 
   /**
    * Marks an active in-transit trip as INTERRUPTED (ADM-026 / US-062)
@@ -44,13 +60,20 @@ export class AdminRecoveryService implements IAdminRecoveryService {
   async interruptTrip(
     tripId: string,
     dto: InterruptTripDto,
-    adminId: string
+    adminId: string,
+    regionIds?: string[],
   ): Promise<InterruptedTripResponseDto> {
     // Invariant 1: Trip Existence Guard
     const trip = await this.repo.findTripById(tripId);
     if (!trip) {
       throw new NotFoundError('Trip not found');
     }
+
+    if (regionIds && (!trip.pickupRegionId || !regionIds.includes(trip.pickupRegionId))) {
+      throw new ForbiddenError('You do not have access to this trip region.');
+    }
+
+    if (trip.recoveryOrderId) throw new ConflictError('The trip already has a replacement attempt.');
 
     // Invariant 2: Trip Lifecycle In-Transit State Guard
     if (trip.status !== 'ONGOING') {
@@ -70,6 +93,8 @@ export class AdminRecoveryService implements IAdminRecoveryService {
 
     const repoInput: InterruptTripRepoInput = {
       adminId,
+      regionIds,
+      expectedStatus: trip.status,
       reason: cleanReason,
       latitude: dto.latitude,
       longitude: dto.longitude,
@@ -80,6 +105,7 @@ export class AdminRecoveryService implements IAdminRecoveryService {
     };
 
     const updated = await this.repo.interruptTrip(tripId, repoInput);
+    await this.notifyTripUpdate(updated, 'Trip interrupted');
 
     // Invariant 4: Sanitized Response Construction (Zero Credential Leakage)
     const strandedLat =
@@ -123,13 +149,20 @@ export class AdminRecoveryService implements IAdminRecoveryService {
   async failTrip(
     tripId: string,
     dto: FailTripDto,
-    adminId: string
+    adminId: string,
+    regionIds?: string[],
   ): Promise<FailedTripResponseDto> {
     // Invariant 1: Trip Existence Guard
     const trip = await this.repo.findTripById(tripId);
     if (!trip) {
       throw new NotFoundError('Trip not found');
     }
+
+    if (regionIds && (!trip.pickupRegionId || !regionIds.includes(trip.pickupRegionId))) {
+      throw new ForbiddenError('You do not have access to this trip region.');
+    }
+
+    if (trip.recoveryOrderId) throw new ConflictError('The trip already has a replacement attempt.');
 
     // Invariant 2: Lifecycle State Precondition Guard (Must be ONGOING or INTERRUPTED)
     if (trip.status !== 'ONGOING' && trip.status !== 'INTERRUPTED') {
@@ -147,6 +180,8 @@ export class AdminRecoveryService implements IAdminRecoveryService {
 
     const repoInput: FailTripRepoInput = {
       adminId,
+      regionIds,
+      expectedStatus: trip.status,
       reason: cleanReason,
       cargoStatus: dto.cargoStatus,
       notes: dto.notes,
@@ -155,6 +190,7 @@ export class AdminRecoveryService implements IAdminRecoveryService {
     };
 
     const updated = await this.repo.failTrip(tripId, repoInput);
+    await this.notifyTripUpdate(updated, 'Trip marked failed');
 
     const endedAtStr =
       updated.endedAt instanceof Date
@@ -184,13 +220,20 @@ export class AdminRecoveryService implements IAdminRecoveryService {
   async cancelTrip(
     tripId: string,
     dto: CancelTripDto,
-    adminId: string
+    adminId: string,
+    regionIds?: string[],
   ): Promise<CancelledTripResponseDto> {
     // Invariant 1: Trip Existence Guard
     const trip = await this.repo.findTripById(tripId);
     if (!trip) {
       throw new NotFoundError('Trip not found');
     }
+
+    if (regionIds && (!trip.pickupRegionId || !regionIds.includes(trip.pickupRegionId))) {
+      throw new ForbiddenError('You do not have access to this trip region.');
+    }
+
+    if (trip.recoveryOrderId) throw new ConflictError('The trip already has a replacement attempt.');
 
     // Invariant 2: Lifecycle State Precondition Guard (Must be ONGOING, ASSIGNED, or INTERRUPTED)
     if (
@@ -211,6 +254,8 @@ export class AdminRecoveryService implements IAdminRecoveryService {
 
     const repoInput: CancelTripRepoInput = {
       adminId,
+      regionIds,
+      expectedStatus: trip.status,
       dispositionCode: dto.dispositionCode,
       notes: dto.notes,
       auditEntry,
@@ -218,6 +263,7 @@ export class AdminRecoveryService implements IAdminRecoveryService {
     };
 
     const updated = await this.repo.cancelTrip(tripId, repoInput);
+    await this.notifyTripUpdate(updated, 'Trip cancelled');
 
     await this.activityLogger.recordSafe({
       tripId: updated.id,
@@ -250,27 +296,70 @@ export class AdminRecoveryService implements IAdminRecoveryService {
     };
   }
 
-  /**
-   * Spawns a replacement rescue recovery trip for an interrupted trip (ADM-029 / US-065).
-   * Soft-disabled: parentTripId / rescue linkage columns were removed from the schema.
-   * Route + DTO contract kept; no DB writes of removed columns.
-   */
   async recoverTrip(
     tripId: string,
     dto: RecoverTripDto,
-    adminId: string
+    adminId: string,
+    regionIds?: string[],
   ): Promise<RecoveredTripResponseDto> {
-    const parentTrip = await this.repo.findTripById(tripId);
-    if (!parentTrip) {
-      throw new NotFoundError('Trip not found');
+    const trip = await this.repo.findTripById(tripId);
+    if (!trip) throw new NotFoundError('Trip not found');
+    if (regionIds && (!trip.pickupRegionId || !regionIds.includes(trip.pickupRegionId))) {
+      throw new ForbiddenError('You do not have access to this trip region.');
+    }
+    if (!trip.orderId || !['INTERRUPTED', 'FAILED', 'CANCELLED'].includes(trip.status)) {
+      throw new BadRequestError('Only interrupted, failed or cancelled B2B attempts can be replaced.');
+    }
+    if (trip.status === 'INTERRUPTED' && !trip.requiresRescueDriver) {
+      throw new BadRequestError('This interruption does not require a rescue driver.');
+    }
+    if (dto.rescueDriverId === trip.driverId) {
+      throw new BadRequestError('Choose a different driver for the replacement attempt.');
+    }
+    const driver = await this.repo.findDriverById(dto.rescueDriverId);
+    if (driver?.status !== 'ACTIVE' || await this.repo.isDriverCurrentlyAssigned(dto.rescueDriverId)) {
+      throw new BadRequestError('Choose an active driver with no current trip.');
     }
 
-    // Keep request shape validated (dto.rescueDriverId) without writing removed parent/rescue FKs
-    void dto;
-    void adminId;
+    const spawnedAt = new Date();
+    const note = dto.notes?.trim() || 'Replacement driver dispatched';
+    const code = `TRP-R-${randomBytes(9).toString('hex')}`;
+    const { rescueTrip } = await this.repo.spawnRescueTrip(tripId, {
+      adminId,
+      regionIds,
+      expectedStatus: trip.status,
+      rescueDriverId: driver.id,
+      rescueTripCode: code,
+      parentAuditEntry: `[${spawnedAt.toISOString()}] Replacement ${code} created by ${adminId}. ${note}`,
+      rescueNotes: note.slice(0, 2000),
+      spawnedAt,
+    });
+    await this.notifyTripUpdate(rescueTrip, 'Replacement trip assigned');
+    return {
+      rescueTripId: rescueTrip.id,
+      rescueTripCode: rescueTrip.code,
+      parentTripId: trip.id,
+      parentTripCode: trip.code,
+      status: 'ASSIGNED',
+      rescueDriver: driver,
+      pickupAddress: rescueTrip.pickupAddress,
+      dropAddress: rescueTrip.dropAddress,
+      pickupCoordinates: { latitude: rescueTrip.pickupLatitude, longitude: rescueTrip.pickupLongitude },
+      destinationCoordinates: { latitude: rescueTrip.destinationLatitude, longitude: rescueTrip.destinationLongitude },
+      spawnedAt: spawnedAt.toISOString(),
+      spawnedBy: adminId,
+    };
+  }
 
-    throw new BadRequestError(
-      'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
-    );
+  async cancelOrderAfterAttempt(tripId: string, reason: string, adminId: string, regionIds?: string[]) {
+    if (!this.repo.cancelOrderAfterAttempt) throw new BadRequestError('Order cancellation is unavailable.');
+    const { orderId, orderCode, companyId } = await this.repo.cancelOrderAfterAttempt(tripId, reason, adminId, regionIds);
+    if (companyId) {
+      await Promise.allSettled([this.notifications.sendToCompany({
+        companyId, title: 'Order cancelled', body: `Order ${orderCode} was cancelled.`,
+        type: 'ORDER_CANCELLED', data: { orderId, orderCode, type: 'ORDER_CANCELLED' },
+      })]);
+    }
+    return { orderId };
   }
 }

@@ -19,6 +19,8 @@ import { AssignDriverModal } from '../Components/AssignDriverModal'
 import { ResolveOdometerModal } from '../Components/ResolveOdometerModal'
 import { useTripsList, useTripsSummary, usePendingBackdatedReviews } from '../Hooks/UseTripQueries'
 import { useDiscrepanciesList } from '../Hooks/UseOdometerQueries'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useDebounce } from '@/Hooks/UseDebounce'
 import type { Trip, TripStatus, TripCategory, DiscrepancyListItem } from '../Types'
@@ -73,13 +75,13 @@ export const TripsPage: React.FC = () => {
   const [assigningTrip, setAssigningTrip] = useState<Trip | null>(null)
   const [resolvingDiscrepancy, setResolvingDiscrepancy] = useState<DiscrepancyListItem | null>(null)
 
+  const { canViewPrices } = usePriceVisibility()
+  const { hasRole } = usePermission()
+  const canBookB2C = hasRole('SUPER_ADMIN', 'ADMIN')
   const canReviewBackdated =
-    Boolean(currentAdmin?.isSuperAdmin) ||
-    currentAdmin?.role === 'SUPER_ADMIN' ||
-    currentAdmin?.role === 'ADMIN' ||
+    canBookB2C ||
     Boolean(currentAdmin?.role === 'LEAD_HEAD' && currentAdmin.leadHeadApprovals?.includes('BACKDATED_TRIP'))
-  const canLogOfflineTrip =
-    (canReviewBackdated && currentAdmin?.role !== 'LEAD_HEAD') || currentAdmin?.role === 'OPERATIONS_EXECUTIVE'
+  const canLogOfflineTrip = canBookB2C || Boolean(currentAdmin?.canCreateBackdatedTrips)
 
   const { data: summaryData, isLoading: isLoadingSummary } = useTripsSummary()
   const { data: pendingReviewsData } = usePendingBackdatedReviews({ page: 1, limit: 10 })
@@ -208,7 +210,7 @@ export const TripsPage: React.FC = () => {
           </Button>
         )}
 
-        <Button
+        {canViewPrices && <Button
           type="button"
           variant="outline"
           onClick={() => setIsB2CPackagesOpen(true)}
@@ -217,7 +219,7 @@ export const TripsPage: React.FC = () => {
         >
           <Package className="w-3.5 h-3.5" />
           <span>B2C Packages</span>
-        </Button>
+        </Button>}
 
         {canReviewBackdated && (
           <Button
@@ -231,7 +233,7 @@ export const TripsPage: React.FC = () => {
           </Button>
         )}
 
-        <Button
+        {canBookB2C && <Button
           type="button"
           onClick={() => setIsB2CTripModalOpen(true)}
           size="sm"
@@ -239,9 +241,9 @@ export const TripsPage: React.FC = () => {
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Book B2C Trip</span>
-        </Button>
+        </Button>}
 
-        <Button
+        {canBookB2C && <Button
           type="button"
           onClick={() => setIsCreateModalOpen(true)}
           size="sm"
@@ -249,7 +251,7 @@ export const TripsPage: React.FC = () => {
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Create Trip</span>
-        </Button>
+        </Button>}
       </div>
 
       {/* KPI Stat Cards */}

@@ -27,6 +27,11 @@ export class AdminConcernsService implements IAdminConcernsService {
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
 
+  public async acknowledgeConcern(id: string, actorId: string, regionIds?: string[]): Promise<void> {
+    if (!this.repository.acknowledgeConcern) throw new BadRequestError('Incident acknowledgement is unavailable.');
+    await this.repository.acknowledgeConcern(id, actorId, regionIds);
+  }
+
   public async getConcerns(query: AdminConcernsQueryDto): Promise<AdminConcernsListResultDto> {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.max(1, Math.min(100, Number(query.limit) || 10));

@@ -22,6 +22,7 @@ interface RawAdminData {
   regionIds?: string[]
   regions?: Array<string | { id?: string; name?: string }>
   leadHeadApprovals?: string[]
+  canCreateBackdatedTrips?: boolean
   canViewPrices?: boolean
 }
 
@@ -56,6 +57,7 @@ function mapRawAdmin(raw: RawAdminData | undefined): AuthAdmin | undefined {
           .filter((name): name is string => Boolean(name))
       : undefined,
     leadHeadApprovals: raw.leadHeadApprovals,
+    canCreateBackdatedTrips: raw.canCreateBackdatedTrips,
     canViewPrices: typeof raw.canViewPrices === 'boolean' ? raw.canViewPrices : undefined,
   }
 }

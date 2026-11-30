@@ -418,6 +418,8 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
         gearTypes: row.driver.gearTypes,
         status: row.driver.status,
       },
+      recoveryOrderId: row.recoveryOrderId,
+      requiresRescueDriver: (row.recoveryDetails as { requiresRescueDriver?: boolean } | null)?.requiresRescueDriver === true,
       order: row.order
         ? {
             id: row.order.id,

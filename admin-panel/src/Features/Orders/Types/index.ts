@@ -162,6 +162,7 @@ export interface OrderDetailResponse {
 }
 
 export interface CreateManualOrderInput {
+  pickupRegionId?: string
   companyId: string
   source?: OrderSource
   pickupAddress: string

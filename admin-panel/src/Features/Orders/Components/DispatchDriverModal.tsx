@@ -40,7 +40,8 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { canViewPrices } = usePriceVisibility()
+  const { canViewPrices, role } = usePriceVisibility()
+  const canEditFare = canViewPrices && role !== 'OPERATIONS_EXECUTIVE'
   const [driverId, setDriverId] = useState<string>(preselectedDriver?.id || '')
   const [opsOverrideConfirm, setOpsOverrideConfirm] = useState<boolean>(false)
   const [amountOverride, setAmountOverride] = useState<string | null>(null)
@@ -77,7 +78,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
 
   const parsedAmount = amount.trim() ? Number(amount.trim()) : NaN
   const isFareChanged = Boolean(
-    canViewPrices &&
+    canEditFare &&
     baselineFare !== null &&
     Number.isFinite(parsedAmount) &&
     parsedAmount > 0 &&
@@ -99,7 +100,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
       return
     }
 
-    if (canViewPrices && amountOverride !== null) {
+    if (canEditFare && amountOverride !== null) {
       if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
         const msg = 'Fare amount must be greater than 0.'
         setAmountError(msg)
@@ -237,7 +238,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
         )}
       </div>
 
-      {canViewPrices && (
+      {canEditFare && (
         <div className="space-y-3">
           <div className="space-y-1.5">
             {baselineFare !== null && isFareChanged && (

@@ -273,6 +273,7 @@ export function normalizeConcernItem(raw: any): DriverConcernItem {
     description: String(raw.description || ''),
     status: raw.status || 'PENDING_REVIEW',
     remark: raw.remark ? formatConcernRemark(raw.remark) : null,
+    acknowledgedAt: raw.acknowledgedAt ?? null,
     raisedAt: raw.raisedAt || raw.createdAt || new Date().toISOString(),
     latitude: raw.latitude !== null && raw.latitude !== undefined ? Number(raw.latitude) : null,
     longitude: raw.longitude !== null && raw.longitude !== undefined ? Number(raw.longitude) : null,
@@ -606,6 +607,10 @@ export const telemetryApi = {
         hasPreviousPage: liveTripsRes.pagination.hasPreviousPage ?? page > 1,
       },
     }
+  },
+
+  acknowledgeConcern: async (id: string): Promise<void> => {
+    await httpClient.patch(TELEMETRY_ENDPOINTS.CONCERN_ACKNOWLEDGE(id))
   },
 
   approveConcern: async (id: string, remark?: string): Promise<{ success: boolean; concern: DriverConcernItem }> => {

@@ -44,6 +44,9 @@ const envSchema = z.object({
   AVAILABILITY_TIMEZONE: z.string().min(1).default('Asia/Kolkata'),
   AVAILABILITY_PROMPT_TIME: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Must be HH:MM (24h)').default('18:00'),
   OUTSOURCED_PAYOUT_APPROVAL_LIMIT: z.coerce.number().positive().max(99999999.99).default(1000),
+  OPS_BACKDATED_TRIP_CREATOR_IDS: z.string().default('')
+    .transform(value => value.split(',').map(item => item.trim()).filter(Boolean))
+    .pipe(z.array(z.string().uuid())),
   LEAD_HEAD_APPROVALS: z.string().default('COMPANY_CREDIT_LIMIT,CLIENT_PRICE_CHART,DRIVER_SALARY_CHANGE')
     .transform(value => value.split(',').map(item => item.trim()).filter(Boolean))
     .pipe(z.array(z.enum(['COMPANY_CREDIT_LIMIT', 'CLIENT_PRICE_CHART', 'DRIVER_SALARY_CHANGE', 'DISCREPANCY', 'BACKDATED_TRIP']))),

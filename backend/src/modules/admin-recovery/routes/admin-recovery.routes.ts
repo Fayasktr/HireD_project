@@ -22,6 +22,7 @@ import {
   failTripSchema,
   cancelTripSchema,
   recoverTripSchema,
+  cancelOrderAfterAttemptSchema,
 } from '../validations/admin-recovery.validation.js';
 
 export function createAdminRecoveryRouter(
@@ -77,6 +78,14 @@ export function createAdminRecoveryRouter(
     validateParams(tripIdParamSchema),
     validateBody(recoverTripSchema),
     (req, res, next) => controller.recoverTrip(req, res, next)
+  );
+
+  router.post(
+    '/:id/cancel-order',
+    adminAuth,
+    validateParams(tripIdParamSchema),
+    validateBody(cancelOrderAfterAttemptSchema),
+    (req, res, next) => controller.cancelOrderAfterAttempt(req, res, next),
   );
 
   return router;

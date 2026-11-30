@@ -248,6 +248,9 @@ export interface LiveTripDto {
   status: 'ASSIGNED' | 'ONGOING' | 'CLOSED' | 'CANCELLED';
   orderId: string | null;
   orderCode: string | null;
+  orderStatus?: string | null;
+  recoveryOrderId?: string | null;
+  requiresRescueDriver?: boolean;
   company: LiveTripCompanyDto;
   driver: LiveTripDriverDto;
   vehicle: LiveTripVehicleDto;
@@ -506,6 +509,8 @@ export interface LiveTripRecord {
     gearTypes: string[];
     status: string;
   };
+  requiresRescueDriver?: boolean;
+  recoveryOrderId?: string | null;
   order: {
     id: string;
     code: string;
@@ -564,8 +569,8 @@ export interface IAdminTelemetryRepository {
  * Service interface contract
  */
 export interface IAdminTelemetryService {
-  getLiveTrips(query: LiveTripsQueryDto): Promise<LiveTripsResponseData>;
-  getLiveTripById(tripId: string, viewerRole?: string, regionIds?: string[]): Promise<LiveTripDto>;
+  getLiveTrips(query: LiveTripsQueryDto, viewerRole?: string, canViewPrices?: boolean): Promise<LiveTripsResponseData>;
+  getLiveTripById(tripId: string, viewerRole?: string, regionIds?: string[], canViewPrices?: boolean): Promise<LiveTripDto>;
 }
 
 /**

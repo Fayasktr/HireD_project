@@ -1,3 +1,6 @@
+import { useMutation } from '@tanstack/react-query'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { telemetryApi } from '../Api/TelemetryApi'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   AlertTriangle,
@@ -83,6 +86,14 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
     limit,
   })
 
+  const { hasRole } = usePermission()
+  const canDecideConcern = hasRole('SUPER_ADMIN', 'ADMIN')
+  const canAcknowledge = canDecideConcern || hasRole('OPERATIONS_EXECUTIVE')
+  const acknowledge = useMutation({
+    mutationFn: telemetryApi.acknowledgeConcern,
+    onSuccess: () => { void refetch() },
+    onError: () => toast.error('Could not acknowledge the incident.'),
+  })
   const approveMutation = useApproveConcern()
   const rejectMutation = useRejectConcern()
 
@@ -580,7 +591,14 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
                 )}
 
                 {/* 6. Action Buttons Bar */}
-                {isPending && (
+                {isPending && isEmergency && canAcknowledge && (
+                  item.acknowledgedAt
+                    ? <p className="text-sm text-text-muted">Acknowledged</p>
+                    : <Button type="button" variant="outline" disabled={acknowledge.isPending} onClick={() => acknowledge.mutate(item.id)}>
+                        Acknowledge incident
+                      </Button>
+                )}
+                {isPending && canDecideConcern && (
                   <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
                     <Button
                       type="button"
@@ -605,7 +623,7 @@ export const DriverConcernsDesk: React.FC<DriverConcernsDeskProps> = ({ onRefres
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>
-                        {isEmergency ? 'Accept Incident' : 'Approve Leave'}
+                        {isEmergency ? 'Close Trip' : 'Approve Leave'}
                       </span>
                     </Button>
                   </div>

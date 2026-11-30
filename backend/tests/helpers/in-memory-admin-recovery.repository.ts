@@ -204,7 +204,8 @@ export class InMemoryAdminRecoveryRepository implements IAdminRecoveryRepository
     const rescueTrip: AdminTripRecoveryEntity = {
       id: rescueId,
       code: input.rescueTripCode,
-      orderId: null,
+      orderId: parent.orderId,
+      pickupRegionId: parent.pickupRegionId,
       parentTripId: parentTripId,
       driverId: input.rescueDriverId,
       status: 'ASSIGNED',
@@ -248,6 +249,7 @@ export class InMemoryAdminRecoveryRepository implements IAdminRecoveryRepository
 
     const updatedParent: AdminTripRecoveryEntity = {
       ...parent,
+      orderId: null,
       requiresRescueDriver: false,
       notes: parentCombinedNotes,
       updatedAt: new Date(),

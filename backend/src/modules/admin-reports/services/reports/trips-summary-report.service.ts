@@ -38,9 +38,12 @@ export class TripsSummaryReportService implements ITripsSummaryReportService {
       endDate = new Date(`${targetDateStr}T23:59:59.999Z`);
     }
 
-    const trips = await this.repository.findTripsForReports({ startDate, endDate });
-    const activeDriversOnline = await this.repository.countActiveDrivers();
-    const allDrivers = await this.repository.findDriversForReports({});
+    const scope = dto.regionIds ? { regionIds: dto.regionIds } : {};
+    const trips = await this.repository.findTripsForReports({ startDate, endDate, ...scope });
+    const activeDriversOnline = dto.regionIds
+      ? await this.repository.countActiveDrivers(dto.regionIds)
+      : await this.repository.countActiveDrivers();
+    const allDrivers = await this.repository.findDriversForReports(scope);
     const totalFleetSize = allDrivers.length;
 
     let todayOrders = trips.length;

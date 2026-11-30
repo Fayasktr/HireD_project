@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/Test/Setup'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { TripDetailDrawer } from '../Components/TripDetailDrawer'
@@ -104,7 +106,7 @@ describe('Trip Editing & Activity Log Recording (FR-1101, FR-1102, FR-1107)', ()
     expect(screen.getByText(/contactName:/i)).toBeInTheDocument()
   })
 
-  it('shows quick Edit button on TripsTable for ASSIGNED and STARTED trips and hides it for CLOSED or HR role', async () => {
+  it('shows quick Edit button on TripsTable for ASSIGNED trips and hides it after start or for HR', async () => {
     const user = userEvent.setup()
     const onEdit = vi.fn()
     const startedTrip: Trip = { ...SAMPLE_TRIP, id: 'trip-102', tripCode: 'TRP-1002', status: 'STARTED' }
@@ -121,7 +123,7 @@ describe('Trip Editing & Activity Log Recording (FR-1101, FR-1102, FR-1107)', ()
 
     const editBtn = screen.getByRole('button', { name: /Edit trip TRP-1001/i })
     expect(editBtn).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Edit trip TRP-1002/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Edit trip TRP-1002/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Edit trip TRP-1003/i })).not.toBeInTheDocument()
 
     await user.click(editBtn)
@@ -244,39 +246,23 @@ describe('Trip Editing & Activity Log Recording (FR-1101, FR-1102, FR-1107)', ()
     expect(editAmountBtn).toBeDisabled()
   })
 
-  it('allows editing an active STARTED trip with driver message and logs it in Activity Log', async () => {
-    const user = userEvent.setup()
-    const queryClient = createTestQueryClient()
-    const activeTrip: Trip = { ...SAMPLE_TRIP, id: 'trip-102', tripCode: 'TRP-1002', status: 'STARTED' }
-
-    render(
-      <MemoryRouter>
-        <QueryClientProvider client={queryClient}>
-          <TripDetailDrawer trip={activeTrip} isOpen={true} onClose={() => {}} onAssignDriver={() => {}} />
-        </QueryClientProvider>
-      </MemoryRouter>,
+  it('offers guided recovery and locks general editing on an active trip', async () => {
+    const recoveryPayload = vi.fn()
+    server.use(
+      http.get('/api/v1/staff/trips/trip-102', () =>
+        HttpResponse.json({ data: { trip: {
+          ...SAMPLE_TRIP,
+          id: 'trip-102',
+          status: 'ONGOING',
+          company: { name: SAMPLE_TRIP.clientName },
+          driver: { id: SAMPLE_TRIP.driverId, fullName: SAMPLE_TRIP.driverName },
+        } } }),
+      ),
+      http.post('/api/v1/staff/trips/trip-102/interrupt', async ({ request }) => {
+        recoveryPayload(await request.json())
+        return HttpResponse.json({ data: { status: 'INTERRUPTED' } })
+      }),
     )
-
-    await user.click(await screen.findByRole('button', { name: /Edit Active Trip/i }))
-    expect(await screen.findByRole('heading', { name: /Edit Active Trip Details — TRP-1002/i })).toBeInTheDocument()
-
-    const driverMsgInput = screen.getByLabelText(/Driver Audit \/ Message/i)
-    await user.type(driverMsgInput, 'Deliver to Gate 3 instead of Gate 1')
-
-    const reasonInput = screen.getByLabelText(/Edit Reason/i)
-    await user.type(reasonInput, 'Client requested gate change mid-trip')
-
-    await user.click(screen.getByRole('button', { name: /Save & Broadcast Changes/i }))
-
-    await waitFor(() => {
-      expect(screen.queryByRole('heading', { name: /Edit Active Trip Details/i })).not.toBeInTheDocument()
-    })
-
-    await user.click(screen.getByRole('button', { name: /Activity Log/i }))
-    expect(await screen.findByText(/Client requested gate change mid-trip/i)).toBeInTheDocument()
-  })
-
-  it('renders dedicated TripDetailPage at /trips/:id and allows editing active trip', async () => {
     const user = userEvent.setup()
     const queryClient = createTestQueryClient()
 
@@ -291,9 +277,10 @@ describe('Trip Editing & Activity Log Recording (FR-1101, FR-1102, FR-1107)', ()
     )
 
     expect(await screen.findByRole('button', { name: /Back to Trips/i })).toBeInTheDocument()
-    const editBtn = await screen.findByRole('button', { name: /Edit (Active Trip|Pre-Start)/i })
-    expect(editBtn).toBeInTheDocument()
-    await user.click(editBtn)
-    expect(await screen.findByRole('heading', { name: /Edit (Active Trip Details|Trip Details \(Pre-Start\))/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Edit Active Trip|Edit Pre-Start/i })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Interrupt trip' }))
+    await user.type(screen.getByLabelText('Reason'), 'Vehicle stopped in transit')
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(recoveryPayload).toHaveBeenCalledWith({ reason: 'Vehicle stopped in transit' }))
   })
 })

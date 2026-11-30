@@ -310,13 +310,15 @@ export const orderApi = {
 
   createOrder: async (payload: CreateManualOrderInput): Promise<Order> => {
     try {
-      const scheduledAt = `${payload.scheduledDate}T${payload.scheduledTime}:00.000Z`
+      const scheduledAt = new Date(`${payload.scheduledDate}T${payload.scheduledTime}:00+05:30`).toISOString()
       const fareAmount = payload.amount !== undefined && payload.amount !== null
         ? Number(payload.amount)
         : (payload.fare !== undefined && payload.fare !== null ? Number(payload.fare) : undefined)
 
       const backendPayload: Record<string, unknown> = {
         companyId: payload.companyId,
+        pickupRegionId: payload.pickupRegionId,
+        category: payload.category,
         source: payload.source || 'PHONE_WHATSAPP',
         pickupAddress: payload.pickupAddress,
         pickupLatitude: Number(payload.pickupLatitude),
@@ -357,6 +359,8 @@ export const orderApi = {
         ) {
           const strictPayload = {
             companyId: payload.companyId,
+            pickupRegionId: payload.pickupRegionId,
+            category: payload.category,
             source: payload.source || 'PHONE_WHATSAPP',
             pickupAddress: payload.pickupAddress,
             pickupLatitude: Number(payload.pickupLatitude),

@@ -65,6 +65,7 @@ export interface LiveTripConcern {
 }
 
 export interface DriverConcernItem {
+  acknowledgedAt?: string | null;
   id: string
   tripId: string
   tripCode: string

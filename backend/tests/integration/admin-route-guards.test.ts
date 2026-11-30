@@ -56,7 +56,7 @@ describe('staff route authentication & RBAC matrix', () => {
 
   it.each([
     ['post', '/api/v1/staff/orders', opsToken],
-    ['post', '/api/v1/staff/trips', opsToken],
+    ['post', '/api/v1/staff/trips', adminToken],
     ['post', '/api/v1/staff/drivers', hrToken],
     ['patch', '/api/v1/staff/drivers/not-an-id/status', hrToken],
     ['patch', '/api/v1/staff/orders/not-an-id/fare', accountsToken],

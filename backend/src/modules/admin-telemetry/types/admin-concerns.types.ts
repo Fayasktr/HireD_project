@@ -24,6 +24,7 @@ export type AdminConcernReason =
   | 'OTHER';
 
 export interface AdminConcernsQueryDto {
+  regionIds?: string[];
   type?: AdminConcernType;
   status?: AdminConcernStatus;
   search?: string;
@@ -59,6 +60,7 @@ export interface AdminConcernItemDto {
   description: string;
   status: string;
   remark?: string | null;
+  acknowledgedAt?: string | null;
   raisedAt: string;
   latitude?: number | null;
   longitude?: number | null;
@@ -99,6 +101,7 @@ export interface RejectConcernDto {
 }
 
 export interface IAdminConcernsRepository {
+  acknowledgeConcern?(id: string, actorId: string, regionIds?: string[]): Promise<void>;
   findConcerns(query: AdminConcernsQueryDto): Promise<{
     items: AdminConcernItemDto[];
     total: number;
@@ -110,12 +113,14 @@ export interface IAdminConcernsRepository {
 }
 
 export interface IAdminConcernsService {
+  acknowledgeConcern(id: string, actorId: string, regionIds?: string[]): Promise<void>;
   getConcerns(query: AdminConcernsQueryDto): Promise<AdminConcernsListResultDto>;
   approveConcern(id: string, dto: ApproveConcernDto, actorAdminId?: string): Promise<AdminConcernItemDto>;
   rejectConcern(id: string, dto: RejectConcernDto, actorAdminId?: string): Promise<AdminConcernItemDto>;
 }
 
 export interface IAdminConcernsController {
+  acknowledgeConcern(req: Request, res: Response, next: NextFunction): Promise<void>;
   getConcerns(req: Request, res: Response, next?: NextFunction): Promise<void>;
   approveConcern(req: Request, res: Response, next?: NextFunction): Promise<void>;
   rejectConcern(req: Request, res: Response, next?: NextFunction): Promise<void>;

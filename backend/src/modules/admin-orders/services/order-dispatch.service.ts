@@ -1,5 +1,5 @@
 import { env } from '@config/env.config.js';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
 import { NotFoundError, BadRequestError, ForbiddenError, ConflictError } from '@shared/errors/app.error.js';
 import { estimateTransit } from '@shared/utils/distance.util.js';
 import { logger } from '@shared/utils/logger.util.js';
@@ -194,7 +194,7 @@ export class OrderDispatchService {
   public async validateCandidateDriver(
     driverId: string,
     scheduledAt: Date,
-    options: Pickup & { isReplacement?: boolean; excludeTripId?: string; opsOverrideConfirm?: boolean } = {}
+    options: Pickup & { isReplacement?: boolean; excludeTripId?: string; opsOverrideConfirm?: boolean; pickupRegionId?: string | null } = {}
   ): Promise<{ driver: DispatchCandidateDriverDto; availabilityWarning?: AvailabilityWarningDto }> {
     const label = options.isReplacement ? 'Replacement driver' : 'Driver';
     const selectLabel = options.isReplacement ? 'Selected replacement driver' : 'Selected driver';
@@ -202,6 +202,10 @@ export class OrderDispatchService {
     const driver = await this.repo.findDriverForDispatch(driverId);
     if (!driver || driver.status !== 'ACTIVE') {
       throw new BadRequestError(`${selectLabel} is not active or not found`);
+    }
+
+    if (options.pickupRegionId && !driver.regionIds?.includes(options.pickupRegionId)) {
+      throw new ForbiddenError('The driver is not assigned to the trip pickup region.');
     }
 
     const scheduledDateStr = toLocalIsoDate(scheduledAt, env.AVAILABILITY_TIMEZONE);
@@ -293,7 +297,7 @@ export class OrderDispatchService {
 
     let fareUpdate: CreateTripFromOrderRepoInput['fareUpdate'];
     if (!acceptance && dto.amount !== undefined && dto.amount !== null) {
-      const canEditPrice = actor ? hasPriceVisibility(actor) : true;
+      const canEditPrice = !actor || STAFF_ROLE_GROUPS.FINANCE_WRITE.some((role) => role === actor.role);
       if (!canEditPrice) {
         throw new ForbiddenError('You do not have permission to edit order fares');
       }
@@ -331,6 +335,7 @@ export class OrderDispatchService {
       effectiveScheduledAt,
       {
         opsOverrideConfirm: dto.opsOverrideConfirm,
+        pickupRegionId: order.pickupRegionId,
         pickupLatitude: order.pickupLatitude,
         pickupLongitude: order.pickupLongitude,
       },
@@ -502,6 +507,7 @@ export class OrderDispatchService {
     const { availabilityWarning } = await this.validateCandidateDriver(dto.newDriverId, trip.scheduledAt, {
       isReplacement: true,
       excludeTripId: trip.id,
+      pickupRegionId: trip.pickupRegionId,
       pickupLatitude: trip.pickupLatitude,
       pickupLongitude: trip.pickupLongitude,
       opsOverrideConfirm: dto.opsOverrideConfirm,

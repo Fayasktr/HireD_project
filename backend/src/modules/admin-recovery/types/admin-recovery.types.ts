@@ -25,6 +25,8 @@ export interface AdminTripRecoveryEntity {
   id: string;
   code: string;
   orderId: string | null;
+  pickupRegionId?: string | null;
+  recoveryOrderId?: string | null;
   driverId: string;
   status: TripRecoveryStatus;
   scheduledAt: Date;
@@ -81,6 +83,8 @@ export interface InterruptTripDto {
  * Repository input payload for atomic trip interruption
  */
 export interface InterruptTripRepoInput {
+  regionIds?: string[];
+  expectedStatus?: TripRecoveryStatus;
   adminId: string;
   reason: string;
   latitude?: number | null;
@@ -129,6 +133,8 @@ export interface FailTripDto {
  * Repository input payload for atomic trip failure
  */
 export interface FailTripRepoInput {
+  regionIds?: string[];
+  expectedStatus?: TripRecoveryStatus;
   adminId: string;
   reason: string;
   cargoStatus: CargoStatus;
@@ -176,6 +182,8 @@ export interface CancelTripDto {
  * Repository input payload for atomic trip cancellation
  */
 export interface CancelTripRepoInput {
+  regionIds?: string[];
+  expectedStatus?: TripRecoveryStatus;
   adminId: string;
   dispositionCode: TripDispositionCode;
   notes?: string | null;
@@ -223,6 +231,8 @@ export interface RecoverTripDto {
  * Repository input payload for atomic rescue trip spawning
  */
 export interface RecoverTripRepoInput {
+  regionIds?: string[];
+  expectedStatus?: TripRecoveryStatus;
   adminId: string;
   rescueDriverId: string;
   rescueTripCode: string;
@@ -272,6 +282,7 @@ export interface IAdminRecoveryRepository {
   interruptTrip(tripId: string, input: InterruptTripRepoInput): Promise<AdminTripRecoveryEntity>;
   failTrip(tripId: string, input: FailTripRepoInput): Promise<AdminTripRecoveryEntity>;
   cancelTrip(tripId: string, input: CancelTripRepoInput): Promise<AdminTripRecoveryEntity>;
+  cancelOrderAfterAttempt?(tripId: string, reason: string, adminId: string, regionIds?: string[]): Promise<{ orderId: string; orderCode: string; companyId: string | null }>;
   spawnRescueTrip(
     parentTripId: string,
     input: RecoverTripRepoInput
@@ -282,18 +293,30 @@ export interface IAdminRecoveryRepository {
  * Abstract Service interface for Admin Recovery Module (Dependency Inversion)
  */
 export interface IAdminRecoveryService {
-  interruptTrip(tripId: string, dto: InterruptTripDto, adminId: string): Promise<InterruptedTripResponseDto>;
-  failTrip(tripId: string, dto: FailTripDto, adminId: string): Promise<FailedTripResponseDto>;
-  cancelTrip(tripId: string, dto: CancelTripDto, adminId: string): Promise<CancelledTripResponseDto>;
-  recoverTrip(tripId: string, dto: RecoverTripDto, adminId: string): Promise<RecoveredTripResponseDto>;
+  cancelOrderAfterAttempt(tripId: string, reason: string, adminId: string, regionIds?: string[]): Promise<{ orderId: string }>;
+  interruptTrip(tripId: string, dto: InterruptTripDto, adminId: string, regionIds?: string[]): Promise<InterruptedTripResponseDto>;
+  failTrip(tripId: string, dto: FailTripDto, adminId: string, regionIds?: string[]): Promise<FailedTripResponseDto>;
+  cancelTrip(tripId: string, dto: CancelTripDto, adminId: string, regionIds?: string[]): Promise<CancelledTripResponseDto>;
+  recoverTrip(tripId: string, dto: RecoverTripDto, adminId: string, regionIds?: string[]): Promise<RecoveredTripResponseDto>;
 }
 
 /**
  * Abstract Controller interface for Admin Recovery Module (Dependency Inversion)
  */
 export interface IAdminRecoveryController {
+  cancelOrderAfterAttempt(req: Request, res: Response, next: NextFunction): Promise<void>;
   interruptTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   failTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   cancelTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
   recoverTrip(req: Request, res: Response, next: NextFunction): Promise<void>;
+}
+
+export interface RecoveryDetails {
+  interruptionReason?: string;
+  interruptedAt?: string;
+  requiresRescueDriver?: boolean;
+  strandedLatitude?: number | null;
+  strandedLongitude?: number | null;
+  dispositionCode?: TripDispositionCode;
+  cargoStatus?: CargoStatus;
 }

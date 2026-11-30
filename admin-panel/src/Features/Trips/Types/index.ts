@@ -8,6 +8,8 @@ export type TripStatus =
   | 'COMPLETED'
   | 'CANCELLED'
   | 'CLOSED'
+  | 'FAILED'
+  | 'INTERRUPTED'
 
 export type VehicleRequirementType =
   | 'Car'
@@ -32,6 +34,10 @@ export interface Trip {
   tripCode: string
   orderCode?: string
   orderId?: string | null
+  operationalStatus?: string
+  orderStatus?: string | null
+  recoveryOrderId?: string | null
+  requiresRescueDriver?: boolean
   clientName: string
   contactPersonName: string
   contactPersonPhone: string
@@ -51,7 +57,7 @@ export interface Trip {
   driverSplitPercent?: number
   driverShareAmount: number
   companyShareAmount?: number
-  status: 'UNASSIGNED' | 'ASSIGNED' | 'STARTED' | 'COMPLETED' | 'CANCELLED' | 'CLOSED'
+  status: 'UNASSIGNED' | 'ASSIGNED' | 'STARTED' | 'COMPLETED' | 'CANCELLED' | 'CLOSED' | 'FAILED' | 'INTERRUPTED'
   otpCode: string
   driverId?: string | null
   driverName?: string | null
@@ -70,6 +76,7 @@ export interface Trip {
   b2cType?: B2CTripType | null
   b2cDetail?: B2CTripDetail | null
   pickupRegionId?: string | null
+  isEditable?: boolean
   isAmountEditable?: boolean
   amountEditLockReason?: string | null
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS'

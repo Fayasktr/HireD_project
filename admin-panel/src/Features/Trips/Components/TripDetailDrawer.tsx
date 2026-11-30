@@ -373,7 +373,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
 
-            {(trip.status === 'ASSIGNED' || trip.status === 'UNASSIGNED' || trip.status === 'STARTED') && canEditPreStart && (
+            {(trip.isEditable ?? trip.status === 'ASSIGNED') && canEditPreStart && (
               <Button
                 type="button"
                 variant="outline"
@@ -382,7 +382,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
                 className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" />
-                <span>{trip.status === 'STARTED' ? 'Edit Active Trip' : 'Edit Pre-Start'}</span>
+                <span>Edit Pre-Start</span>
               </Button>
             )}
 

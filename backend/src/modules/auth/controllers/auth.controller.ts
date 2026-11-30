@@ -226,6 +226,9 @@ export class AuthController implements IAuthController {
           user: {
             ...userJson,
             isSuperAdmin: user.role === 'SUPER_ADMIN',
+            ...(user.role === 'OPERATIONS_EXECUTIVE'
+              ? { canCreateBackdatedTrips: env.OPS_BACKDATED_TRIP_CREATOR_IDS.includes(user.id) }
+              : {}),
             ...(user.role === 'LEAD_HEAD' ? { leadHeadApprovals: env.LEAD_HEAD_APPROVALS } : {}),
           },
           name: userJson.name,

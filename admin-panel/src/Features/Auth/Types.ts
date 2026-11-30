@@ -11,6 +11,7 @@ export interface AuthAdmin {
   regions?: string[]
   regionIds?: string[]
   leadHeadApprovals?: string[]
+  canCreateBackdatedTrips?: boolean
   canViewPrices?: boolean
 }
 

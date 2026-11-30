@@ -1,3 +1,4 @@
+import { ConflictError } from '@shared/errors/app.error.js';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { adjustCompanyCreditDelta } from '@shared/credit/revolving-credit.helper.js';
 import {
@@ -115,6 +116,7 @@ export async function applyPreStartTripEdit(
       where: { id: tripId },
       select: {
         company: true,
+        updatedAt: true,
         contact: { select: { contactName: true, contactPhone: true } },
         b2cDetail: { select: { id: true } },
       },
@@ -124,7 +126,10 @@ export async function applyPreStartTripEdit(
       editAuditLog: updatedAuditLog as unknown as Prisma.InputJsonValue,
     };
     if (dto.driverId !== undefined) tripData.driver = { connect: { id: dto.driverId } };
-    if (dto.scheduledAt !== undefined) tripData.scheduledAt = dto.scheduledAt;
+    if (dto.scheduledAt !== undefined) {
+      tripData.scheduledAt = dto.scheduledAt;
+      tripData.pickupDelayAlertedAt = null;
+    }
     if (dto.notes !== undefined) tripData.notes = dto.notes;
     if (dto.company !== undefined) tripData.company = dto.company;
     if (dto.otpRequired !== undefined) tripData.otpRequired = dto.otpRequired;
@@ -155,7 +160,11 @@ export async function applyPreStartTripEdit(
     }
 
     const updated = await tx.trip.update({
-      where: { id: tripId },
+      where: {
+        id: tripId,
+        updatedAt: existing?.updatedAt,
+        status: { in: ['ASSIGNED', 'DRIVER_REACHED_PICKUP'] },
+      },
       data: {
         ...tripData,
         ...(Object.keys(routeData).length > 0 ? { route: { update: routeData } } : {}),
@@ -223,6 +232,11 @@ export async function applyPreStartTripEdit(
       await onBeforeCommit(tx, mapped);
     }
     return mapped;
+  }).catch((error: unknown) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+      throw new ConflictError('The trip changed before the edit could be saved. Refresh and try again.');
+    }
+    throw error;
   });
 }
 

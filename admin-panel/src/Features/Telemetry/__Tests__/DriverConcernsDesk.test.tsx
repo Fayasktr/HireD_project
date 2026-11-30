@@ -50,7 +50,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
         email: 'dispatch@hired.com',
         name: 'Chief Dispatcher',
         isSuperAdmin: false,
-        role: 'DISPATCHER',
+        role: 'ADMIN',
       },
     })
   })
@@ -446,7 +446,7 @@ describe('Driver Concerns Desk on Live Tracking Page (Emergency & Scheduled Trip
     expect(emergencyCard).toBeInTheDocument()
 
     // Click Accept Incident button
-    const acceptBtn = within(emergencyCard).getByRole('button', { name: /Accept Incident/i })
+    const acceptBtn = within(emergencyCard).getByRole('button', { name: /^Close Trip$/i })
     await user.click(acceptBtn)
 
     // Confirmation modal should open

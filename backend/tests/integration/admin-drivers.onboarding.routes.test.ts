@@ -10,7 +10,9 @@
  * ==============================================================================
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest';
+import type { Driver } from '@prisma/client';
+import { prisma } from '@shared/database/prisma.js';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
@@ -145,10 +147,44 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
     expect(general.body.data.drivers[0]).toHaveProperty('profileImageUrl');
   });
 
-  it.each(['SUPER_ADMIN', 'ADMIN', 'HR', 'LEAD_HEAD'])('allows %s to inspect onboarding', async (role) => {
+  it.each(['SUPER_ADMIN', 'ADMIN', 'HR', 'LEAD_HEAD'])('allows %s to list onboarding applications', async (role) => {
     const secured = createApp({ customAdminDriversModule: createAdminDriversModule(repository) });
     const token = jwt.sign({ sub: randomUUID(), role }, env.JWT_ACCESS_SECRET);
     await request(secured).get('/api/v1/staff/driver-onboarding').set('Authorization', `Bearer ${token}`).expect(200);
+  });
+
+  it('allows Lead/Head to read onboarding documents within their region only', async () => {
+    const regionId = randomUUID();
+    const driver = createDriverFixture({ regionId });
+    const document = seedDocumentFixture(driver.id, DriverDocumentType.PAN, DriverDocumentSide.SINGLE);
+    const findDriver = vi.spyOn(prisma.driver, 'findFirst')
+      .mockResolvedValueOnce({ id: driver.id } as Driver)
+      .mockResolvedValueOnce(null);
+    onTestFinished(() => { findDriver.mockRestore(); });
+    const secured = createApp({ customAdminDriversModule: createAdminDriversModule(repository) });
+    const path = `/api/v1/staff/driver-onboarding/${driver.id}`;
+    const tokenFor = (region: string) => jwt.sign(
+      { sub: randomUUID(), role: 'LEAD_HEAD', regionIds: [region] }, env.JWT_ACCESS_SECRET
+    );
+    const inRegion = tokenFor(regionId);
+    const otherRegionId = randomUUID();
+
+    const detail = await request(secured).get(`${path}/documents`).auth(inRegion, { type: 'bearer' }).expect(200);
+    expect(detail.body.data.driver.id).toBe(driver.id);
+    expect(detail.body.data.documents).toEqual([expect.objectContaining({ id: document.id })]);
+
+    const denied = await request(secured).get(`${path}/documents`)
+      .auth(tokenFor(otherRegionId), { type: 'bearer' }).expect(403);
+    expect(denied.body.error.code).toBe('FORBIDDEN');
+    const otherRegion = { in: [otherRegionId] };
+    expect(findDriver).toHaveBeenLastCalledWith({
+      where: { id: driver.id, OR: [{ regionId: otherRegion }, { assignedRegions: { some: { regionId: otherRegion } } }] },
+      select: { id: true },
+    });
+
+    for (const action of ['submit', 'review']) {
+      await request(secured).post(`${path}/${action}`).auth(inRegion, { type: 'bearer' }).send({}).expect(403);
+    }
   });
 
   it('blocks operations executive and accounts access to every onboarding endpoint', async () => {

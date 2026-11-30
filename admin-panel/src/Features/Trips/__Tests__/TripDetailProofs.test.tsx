@@ -21,6 +21,7 @@ function renderTripDetail(tripId = 'trip-proof-101') {
       <QueryClientProvider client={queryClient}>
         <Routes>
           <Route path="/trips/:id" element={<TripDetailPage />} />
+          <Route path="/drivers/drv-1" element={<h1>Driver Profile</h1>} />
         </Routes>
       </QueryClientProvider>
     </MemoryRouter>,
@@ -218,6 +219,15 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
     )
   })
 
+  it('shows the assigned driver name and opens that driver’s profile', async () => {
+    const user = userEvent.setup()
+    renderTripDetail()
+
+    expect(await screen.findByText('Vikram Nair')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'View Driver Details' }))
+    expect(await screen.findByRole('heading', { name: 'Driver Profile' })).toBeInTheDocument()
+  })
+
   it('renders selfies, 4-angle vehicle photos, checklists, odometer thumbnails, expenses, closure, rating, and Phase 2 payout without legacy split', async () => {
     const user = userEvent.setup()
     renderTripDetail('trip-proof-101')
@@ -315,5 +325,6 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
       'https://cdn.example.com/start-selfie.jpg',
     )
     expect(screen.queryByRole('button', { name: /Resolve Variance/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'View Driver Details' })).not.toBeInTheDocument()
   })
 })

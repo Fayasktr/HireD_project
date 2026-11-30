@@ -115,7 +115,7 @@ export function normalizeTrip(raw: unknown): Trip {
     isDashboardDelayed: r.isDashboardDelayed === true,
     otpCode: String(r.dropOtp || r.otpCode || ''),
     driverId: (driver.id as string) || (r.driverId as string) || null,
-    driverName: (driver.name as string) || (r.driverName as string) || null,
+    driverName: (driver.fullName as string) || (driver.name as string) || (r.driverName as string) || null,
     driverPhone: (driver.phone as string) || (r.driverPhone as string) || null,
     driverVehicleNumber: (vehicle.registrationNumber as string) || (r.driverVehicleNumber as string) || null,
     driverType: (driver.driverType as string) || (r.driverType as string) || null,

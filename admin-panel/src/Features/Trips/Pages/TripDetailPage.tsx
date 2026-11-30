@@ -20,6 +20,7 @@ import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { formatPhoneNumber } from '@/Components/Ui'
+import { DRIVERS } from '@/Lib/Constants'
 import { AssignDriverModal } from '../Components/AssignDriverModal'
 import { EditPreStartTripModal } from '../Components/EditPreStartTripModal'
 import { EditTripAmountModal } from '../Components/EditTripAmountModal'
@@ -324,10 +325,10 @@ export const TripDetailPage: React.FC = () => {
               </h2>
               {trip.driverId ? (
                 <div className="space-y-1.5 text-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 font-bold text-text">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2 font-bold text-text">
                       <UserCheck className="w-4 h-4 text-primary shrink-0" />
-                      <span>{trip.driverName || 'Assigned Driver'}</span>
+                      <span className="wrap-break-word min-w-0">{trip.driverName || 'Assigned Driver'}</span>
                     </div>
                     {effectiveDriverType && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-primary border border-purple-200 uppercase">
@@ -343,6 +344,17 @@ export const TripDetailPage: React.FC = () => {
                   )}
                   {trip.driverVehicleNumber && (
                     <p className="text-xs text-text-muted font-mono">{trip.driverVehicleNumber}</p>
+                  )}
+                  {can('drivers:view') && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      fullWidth
+                      className="mt-2"
+                      onClick={() => navigate(`${DRIVERS}/${trip.driverId}`)}
+                    >
+                      View Driver Details
+                    </Button>
                   )}
                 </div>
               ) : (

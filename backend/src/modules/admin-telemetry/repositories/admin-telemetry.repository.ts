@@ -537,6 +537,22 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       return null;
     }
 
-    return this.mapToLiveTripRecord(record);
+    const trip = this.mapToLiveTripRecord(record);
+    if (trip.driver.driverType !== 'OUTSOURCED') return trip;
+    if (!record.payoutSnapshot?.outsourcedAmount?.greaterThan(0)) {
+      return { ...trip, outsourcedShareStatus: 'MISSING' };
+    }
+
+    const proposal = await this.prisma.approvalRequest.findFirst({
+      where: { requestType: 'OUTSOURCED_PAYOUT', targetType: 'TRIP', targetId: tripId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { status: true, outsourcedReviewStage: true },
+    });
+    return {
+      ...trip,
+      outsourcedShareStatus: proposal?.status === 'PENDING' ? proposal.outsourcedReviewStage ?? undefined
+        : proposal?.status === 'REJECTED' ? 'REJECTED'
+        : 'AGREED',
+    };
   }
 }

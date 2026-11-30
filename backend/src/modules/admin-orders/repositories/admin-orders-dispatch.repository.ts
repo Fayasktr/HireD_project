@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Prisma, PrismaClient, TripPayoutStatus, TripStatus } from '@prisma/client';
-import { NotFoundError } from '@shared/errors/app.error.js';
+import { ConflictError, NotFoundError } from '@shared/errors/app.error.js';
+import { lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository.js';
 import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util.js';
 import { releaseReservedCredit, reserveCompanyCredit } from '@shared/credit/revolving-credit.helper.js';
 import { buildRouteShortLabel, extractShortPlaceName } from '@shared/location/short-place-name.util.js';
@@ -485,38 +486,56 @@ export async function reassignTripDriver(
     targetTripId = latest.id;
   }
 
-  const existing = await prisma.trip.findUniqueOrThrow({
-    where: { id: targetTripId },
-    select: { notes: true },
-  });
+  const { updated, driverFlat } = await prisma.$transaction(async (tx) => {
+    await lockOutsourcedTrip(tx, targetTripId);
+    const existing = await tx.trip.findUniqueOrThrow({
+      where: { id: targetTripId },
+      select: {
+        notes: true,
+        status: true,
+        driverId: true,
+        payoutSnapshot: { select: { driverType: true } },
+        commercial: { select: { payoutStatus: true, payoutCreditedAt: true, payoutBatchId: true } },
+      },
+    });
+    if (existing.status !== 'ASSIGNED' || existing.driverId === input.newDriverId) {
+      throw new ConflictError('This trip is no longer eligible for that driver assignment.');
+    }
 
-  const combinedNotes = existing.notes
-    ? `${existing.notes}\n${input.auditNote}`
-    : input.auditNote;
+    if (existing.payoutSnapshot?.driverType === 'OUTSOURCED') {
+      const { commercial } = existing;
+      if (commercial?.payoutCreditedAt || commercial?.payoutBatchId || commercial?.payoutStatus === 'CREDITED') {
+        throw new ConflictError('A driver cannot be reassigned after their payout has been credited.');
+      }
+      await tx.approvalRequest.updateMany({
+        where: { targetType: 'TRIP', targetId: targetTripId, requestType: 'OUTSOURCED_PAYOUT', status: 'PENDING' },
+        data: { status: 'REJECTED', rejectionReason: 'Driver was reassigned', reviewedAt: new Date() },
+      });
+      await tx.tripPayoutSnapshot.delete({ where: { tripId: targetTripId } });
+      await tx.tripCommercial.updateMany({
+        where: { tripId: targetTripId, appliedDriverType: 'OUTSOURCED', payoutCreditedAt: null },
+        data: { walletCreditAmount: null, appliedDriverType: null },
+      });
+    }
 
-  const updated = await prisma.trip.update({
-    where: { id: targetTripId },
-    data: {
-      driverId: input.newDriverId,
-      notes: combinedNotes,
-    },
-    include: {
-      closure: true,
-      driver: { select: driverUserSelect },
-    },
-  });
+    const updated = await tx.trip.update({
+      where: { id: targetTripId },
+      data: {
+        driverId: input.newDriverId,
+        notes: existing.notes ? `${existing.notes}\n${input.auditNote}` : input.auditNote,
+      },
+      include: { closure: true, driver: { select: driverUserSelect } },
+    });
 
-  const driverFlat = flattenDriverIdentity(updated.driver)!;
-
-  await prisma.concern.updateMany({
-    where: {
-      tripId: targetTripId,
-      status: { in: ['PENDING_REVIEW', 'APPROVED'] },
-    },
-    data: {
-      status: 'CLOSED_BY_ADMIN',
-      remark: `Relief driver reassigned: ${driverFlat.fullName} (${driverFlat.driverCode}). Reason: ${input.auditNote}`,
-    },
+    const driverFlat = flattenDriverIdentity(updated.driver)!;
+    await tx.concern.updateMany({
+      where: { tripId: targetTripId, status: { in: ['PENDING_REVIEW', 'APPROVED'] } },
+      data: {
+        status: 'CLOSED_BY_ADMIN',
+        remark: `Relief driver reassigned: ${driverFlat.fullName} (${driverFlat.driverCode}). Reason: ${input.auditNote}`,
+      },
+    });
+    return { updated, driverFlat };
   });
 
   return {

@@ -432,6 +432,7 @@ describe('LeaveRequestService', () => {
 
     const leave1 = await service.submitLeaveRequest('drv-r1', { forDate: '2026-11-24' });
     const leave2 = await service.submitLeaveRequest('drv-r2', { forDate: '2026-11-24' });
+    repo.rows.set(leave1.id, { ...leave1, createdAt: '2026-11-23T14:30:00.000Z' });
 
     // HR with no regions fails closed
     const emptyRes = await service.listLeaveRequests(
@@ -445,7 +446,9 @@ describe('LeaveRequestService', () => {
       { userId: 'hr-1', role: 'HR', regionIds: ['reg-1'] },
       {},
     );
-    expect(reg1Res.items.map((i) => i.id)).toEqual([leave1.id]);
+    expect(reg1Res.items.map((i) => ({ id: i.id, slaDueAt: i.slaDueAt }))).toEqual([
+      { id: leave1.id, slaDueAt: '2026-11-24T05:30:00.000Z' },
+    ]);
 
     // HR in reg-1 cannot review reg-2 leave
     await expect(

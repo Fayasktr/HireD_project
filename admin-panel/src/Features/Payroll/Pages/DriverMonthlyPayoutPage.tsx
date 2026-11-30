@@ -84,7 +84,7 @@ export function DriverMonthlyPayoutPage() {
   const currentMonthParam = searchParams.get('month') || getCurrentUtcMonth()
 
   const [selectedMonth, setSelectedMonth] = useState(currentMonthParam)
-  const { role } = usePermission()
+  const { can } = usePermission()
   const [isHoldModalOpen, setIsHoldModalOpen] = useState(false)
   const [holdReason, setHoldReason] = useState('')
 
@@ -253,7 +253,7 @@ export function DriverMonthlyPayoutPage() {
             />
           </div>
 
-          {role !== 'LEAD_HEAD' && (
+          {can('payroll:manage') && (
           <>
           <Button
             variant="outline"

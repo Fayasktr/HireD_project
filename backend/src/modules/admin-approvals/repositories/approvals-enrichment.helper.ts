@@ -79,7 +79,7 @@ export async function enrichApprovalRecords(
           select: {
             id: true,
             companyName: true,
-            regions: { select: { region: { select: { id: true, name: true } } }, take: 1 },
+            regions: { select: { region: { select: { id: true, name: true } } } },
           },
         })
       : [],
@@ -205,6 +205,7 @@ export async function enrichApprovalRecords(
       targetCode,
       regionId,
       regionName,
+      companyRegionIds: companyMap.get(record.targetId)?.regions.map(({ region }) => region.id),
     };
   });
 }

@@ -54,6 +54,7 @@ function createMockPrismaTx(record: any, overrides: Record<string, any> = {}) {
       }),
     },
     tripPayoutSnapshot: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       upsert: vi.fn().mockResolvedValue({}),
     },
     tripCommercial: {

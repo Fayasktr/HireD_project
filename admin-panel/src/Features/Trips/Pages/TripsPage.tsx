@@ -33,15 +33,17 @@ export const TripsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams()
   const [selectedStatus, setSelectedStatus] = useState<Exclude<TripsTabId, 'DELAYED'>>('ALL')
   const delayed = searchParams.get('delayed') === 'true'
-  const statusTab = delayed ? 'DELAYED' : selectedStatus
+  const varianceHolds = searchParams.get('tab') === 'variance-holds'
+  const statusTab = delayed ? 'DELAYED' : varianceHolds ? 'VARIANCE_HOLDS' : selectedStatus
   const regionId = delayed ? searchParams.get('regionId') || undefined : undefined
   const [delayedPage, setDelayedPage] = useState({ filterKey: '', number: 1 })
 
   const setStatusTab = (tab: TripsTabId) => {
     if (tab !== 'DELAYED') setSelectedStatus(tab)
-    if (delayed === (tab === 'DELAYED')) return
+    if (delayed === (tab === 'DELAYED') && !varianceHolds) return
 
     const next = new URLSearchParams(searchParams)
+    next.delete('tab')
     if (tab === 'DELAYED') {
       next.set('delayed', 'true')
       setDelayedPage({ filterKey: '', number: 1 })
@@ -136,6 +138,11 @@ export const TripsPage: React.FC = () => {
         item.trip.driver.driverCode.toLowerCase().includes(q)
     )
   }, [heldItems, debouncedSearch])
+
+  const handleTripCreated = (outsourcedTripId?: string) => {
+    void refetch()
+    if (outsourcedTripId) navigate(`/trips/${outsourcedTripId}`)
+  }
 
   const handleOpenTripFromHold = (tripId: string) => {
     navigate(`/trips/${tripId}`)
@@ -467,7 +474,7 @@ export const TripsPage: React.FC = () => {
         <CreateTripModal
           isOpen={isCreateModalOpen}
           onClose={() => setIsCreateModalOpen(false)}
-          onSuccess={() => refetch()}
+          onSuccess={handleTripCreated}
         />
       )}
 
@@ -476,7 +483,7 @@ export const TripsPage: React.FC = () => {
         <CreateB2CTripModal
           isOpen={isB2CTripModalOpen}
           onClose={() => setIsB2CTripModalOpen(false)}
-          onSuccess={() => refetch()}
+          onSuccess={handleTripCreated}
         />
       )}
 
@@ -493,7 +500,7 @@ export const TripsPage: React.FC = () => {
         <CreateBackdatedTripModal
           isOpen={isCreateBackdatedOpen}
           onClose={() => setIsCreateBackdatedOpen(false)}
-          onSuccess={() => refetch()}
+          onSuccess={handleTripCreated}
         />
       )}
 

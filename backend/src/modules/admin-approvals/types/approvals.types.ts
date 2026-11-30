@@ -12,6 +12,7 @@ export interface ApprovalEnrichment {
   targetName?: string | null;
   targetCode?: string | null;
   regionId?: string | null;
+  companyRegionIds?: string[];
   regionName?: string | null;
 }
 
@@ -123,7 +124,9 @@ export interface IApprovalsRepository {
   ): Promise<ApprovalRequestRecord>;
   findPendingUnescalated?(): Promise<ApprovalRequestRecord[]>;
   markEscalatedAtomic?(id: string, escalatedAt: Date, stage?: OutsourcedReviewStage): Promise<boolean>;
-  findEscalationRecipients?(regionId: string | null, excludeAdminId?: string): Promise<string[]>;
+  findEscalationRecipients?(
+    regionId: string | null, excludeAdminId?: string, signOff?: { confirmedById?: string | null },
+  ): Promise<string[]>;
 }
 
 export interface IApprovalsService {

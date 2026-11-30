@@ -24,14 +24,14 @@ interface DispatchDriverModalProps {
   preselectedDriver?: DriverSuggestion | null
   isOpen: boolean
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (outsourcedTripId?: string) => void
 }
 
 interface DispatchDriverFormProps {
   order: Order
   preselectedDriver?: DriverSuggestion | null
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (outsourcedTripId?: string) => void
 }
 
 const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
@@ -121,7 +121,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
     try {
       const dispatchScheduledIso = scheduledIso || new Date().toISOString()
 
-      await dispatchMutation.mutateAsync({
+      const result = await dispatchMutation.mutateAsync({
         id: order.id,
         payload: {
           driverId,
@@ -132,7 +132,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
       })
       toast.success(`Driver dispatched to order ${order.orderCode || order.id}`)
       onClose()
-      onSuccess?.()
+      onSuccess?.((selectedDriver ?? preselectedDriver)?.driverType === 'OUTSOURCED' ? result.trip.id : undefined)
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Failed to dispatch order.')
       setErrorMessage(msg)

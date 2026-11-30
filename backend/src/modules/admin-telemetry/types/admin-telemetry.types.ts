@@ -239,6 +239,8 @@ export interface LiveTripReviewDto {
 /**
  * Complete Live Trip Data Transfer Object (DTO)
  */
+type OutsourcedShareStatus = 'MISSING' | 'ADMIN_CONFIRMATION' | 'LEAD_HEAD_SIGN_OFF' | 'AGREED' | 'REJECTED';
+
 export interface LiveTripDto {
   isDashboardDelayed?: boolean;
   id: string;
@@ -286,6 +288,7 @@ export interface LiveTripDto {
   evidence?: LiveTripEvidenceDto;
   closure?: LiveTripClosureDto | null;
   expenses?: LiveTripExpenseDto[];
+  outsourcedShareStatus?: OutsourcedShareStatus;
   payoutSnapshot?: LiveTripPayoutSnapshotDto | null;
   review?: LiveTripReviewDto | null;
   createdAt: string;
@@ -456,6 +459,7 @@ export interface LiveTripRecord {
     closureNote: string | null;
     closureNotedAt: Date | null;
   } | null;
+  outsourcedShareStatus?: OutsourcedShareStatus;
   payoutSnapshot?: {
     driverType: string;
     distanceKm: DecimalLike;

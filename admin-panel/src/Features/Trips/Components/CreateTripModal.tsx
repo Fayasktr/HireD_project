@@ -19,7 +19,7 @@ import type { VehicleRequirementType, TripCategory } from '../Types'
 interface CreateTripModalProps {
   isOpen: boolean
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (outsourcedTripId?: string) => void
 }
 
 const VEHICLE_TYPE_OPTIONS: { value: VehicleRequirementType; label: string }[] = [
@@ -67,7 +67,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const [tripAmount, setTripAmount] = useState<number | ''>('')
   const [opsOverrideConfirm, setOpsOverrideConfirm] = useState(false)
   const [selectedDriverId, setSelectedDriverId] = useState<string>('')
-  const [outsourcedAmount, setOutsourcedAmount] = useState<number | ''>('')
   const [category, setCategory] = useState<TripCategory>('DELIVERY')
   const [otpRequired, setOtpRequired] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -180,7 +179,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     const finalPhone = cleanedPhone.startsWith('+') ? cleanedPhone : `${countryCode}${cleanedPhone}`
 
     try {
-      await createTripMutation.mutateAsync({
+      const trip = await createTripMutation.mutateAsync({
         clientName: trimmedClient,
         contactPersonName: contactPersonName.trim() || trimmedClient,
         contactPersonPhone: finalPhone,
@@ -198,13 +197,13 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         tripAmount: Number(tripAmount),
         driverId: selectedDriverId || undefined,
         ...(selectedCandidate?.requiresOverride && opsOverrideConfirm ? { opsOverrideConfirm: true } : {}),
-        outsourcedAmount: outsourcedAmount !== '' ? Number(outsourcedAmount) : undefined,
         category,
         otpRequired,
       })
 
       toast.success('Trip created and dispatched successfully')
-      onSuccess?.()
+      const isOutsourced = eligibleDrivers.some(driver => driver.id === selectedDriverId && driver.driverType === 'OUTSOURCED')
+      onSuccess?.(isOutsourced ? trip.id : undefined)
       onClose()
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Failed to create and dispatch trip.')
@@ -524,35 +523,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 </span>
               )}
 
-              {/* Outsourced Share configuration if outsourced driver selected */}
-              {(() => {
-                const selDriver = eligibleDrivers.find((d) => d.id === selectedDriverId)
-                if (selDriver?.driverType !== 'OUTSOURCED') return null
-
-                return (
-                  <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg space-y-1">
-                    <label className="text-[11px] font-semibold text-amber-900 block">
-                      Outsourced Agreed Share (₹)
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      step={10}
-                      value={outsourcedAmount}
-                      onChange={(e) =>
-                        setOutsourcedAmount(e.target.value === '' ? '' : Number(e.target.value))
-                      }
-                      placeholder="e.g. 800"
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg text-gray-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
-                    />
-                    {Number(outsourcedAmount) > 1000 && (
-                      <span className="text-[10px] text-amber-800 font-medium block">
-                        Amounts above ₹1,000 will be held for Lead/Head review.
-                      </span>
-                    )}
-                  </div>
-                )
-              })()}
             </div>
           </div>
         </div>

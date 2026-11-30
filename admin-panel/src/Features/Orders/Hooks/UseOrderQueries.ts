@@ -244,6 +244,7 @@ export function useReassignDriver() {
       orderApi.reassignDriver(tripId, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.all })
+      queryClient.invalidateQueries({ queryKey: ['trips'] })
     },
   })
 }

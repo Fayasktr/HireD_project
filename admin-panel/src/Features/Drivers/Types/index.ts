@@ -147,6 +147,7 @@ export interface LeaveRequestRecord {
   reviewReason?: string | null
   promptSentAt?: string | null
   escalatedAt?: string | null
+  slaDueAt?: string | null
   createdAt: string
   updatedAt: string
   driver?: {

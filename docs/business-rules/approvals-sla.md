@@ -9,7 +9,7 @@ This document explains how the **Approvals Queue SLA** and **Lead/Head escalatio
 - **Configuration (`backend/src/config/env.config.ts`):**
   - `OPERATING_HOURS_START` (default `09:00`)
   - `OPERATING_HOURS_END` (default `21:00`)
-  - `APP_TIMEZONE` (default `Asia/Kolkata`, IST `UTC+05:30`)
+  - `AVAILABILITY_TIMEZONE` (default `Asia/Kolkata`, IST `UTC+05:30`)
   - `LEAVE_ESCALATION_SLA_MINUTES` (default `180` — 3 hours)
 - **Calculation (`backend/src/shared/utils/operating-hours.util.ts`):**
   - `calculateOperatingElapsedMs(createdAt, now, config)` counts only elapsed time inside daily operating hours (`09:00–21:00 IST`).
@@ -43,9 +43,9 @@ This document explains how the **Approvals Queue SLA** and **Lead/Head escalatio
 
 ## Regional Lead/Head review
 
-- The Approvals Desk uses permissions returned by the server. An independent Lead/Head can decide regional company chart, credit-limit, and salaried-percentage requests when the corresponding entry is enabled in `LEAD_HEAD_APPROVALS`. The optional `DISCREPANCY` and `BACKDATED_TRIP` entries grant access to the dedicated trip review flows.
-- An Operations Executive's outsourced proposal starts with Admin confirmation. Amounts above `OUTSOURCED_PAYOUT_APPROVAL_LIMIT` also need a regional Lead/Head's sign-off. An Admin's above-limit proposal starts at Lead/Head sign-off. The proposal retains the limit in effect when it was submitted, and the Lead/Head stage gets a fresh operating-hours deadline.
+- The Approvals Desk uses permissions returned by the server. An independent Lead/Head can decide regional company chart, credit-limit, and salaried-percentage requests when the corresponding entry is enabled in `LEAD_HEAD_APPROVALS`. Company chart and credit-limit decisions require assignment to every region of the company. The optional `DISCREPANCY` and `BACKDATED_TRIP` entries grant access to the dedicated trip review flows.
+- Staff enter the outsourced share on the trip detail page after driver assignment. An Operations Executive's outsourced proposal starts with Admin confirmation. Amounts above `OUTSOURCED_PAYOUT_APPROVAL_LIMIT` also need a regional Lead/Head's sign-off. An Admin's above-limit proposal starts at Lead/Head sign-off. The proposal retains the limit in effect when it was submitted, and the Lead/Head stage gets a fresh operating-hours deadline.
 - Wallet credit requires an eligible completed trip and clearance of independent holds. An above-limit approval records both reviewers even if the trip is still held for evidence. A rejected proposal stays in the audit log when a revision is submitted.
-- Overdue leave, pending concerns and held odometer reviews notify active Lead/Head accounts for the affected region. Active Super Admins receive the fallback when the region has no eligible Lead/Head. Bell links open the corresponding staff queue.
+- Overdue leave, pending concerns and held odometer reviews notify active Lead/Head accounts for the affected region. Active Super Admins receive the fallback when the region has no eligible Lead/Head. An outsourced proposal awaiting final sign-off stays pending until a regional reviewer is assigned. Bell links open the corresponding staff queue.
 
 Confirm production operating hours and the outsourced-share limit with Operations and Accounts before rollout. Development and staging defaults are 09:00–21:00 IST and ₹1,000. Run the approval migration against a copy of production data first. It preserves completed approvals and ledger entries and requires conflicting or invalid pending outsourced proposals to be resolved before upgrading.

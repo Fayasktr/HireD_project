@@ -286,11 +286,11 @@ export class AdminDashboardService {
 
     for (const alert of [
       { count: counts.overdueConcerns ?? 0, label: 'driver concerns', route: '/concerns' },
-      { count: counts.overdueDiscrepancies ?? 0, label: 'odometer reviews', route: '/trips' },
+      { count: counts.overdueDiscrepancies ?? 0, label: 'odometer reviews', route: '/trips?tab=variance-holds' },
     ]) {
       if (!sections.governance || !alert.count) continue;
       items.push({
-        id: `overdue-${alert.route.slice(1)}`,
+        id: `overdue-${alert.route.slice(1).split('?')[0]}`,
         type: 'OVERDUE_DRIVER_REVIEW',
         severity: 'critical',
         category: 'governance',
@@ -310,7 +310,7 @@ export class AdminDashboardService {
         title: 'Overdue Driver SLA Escalations',
         description: `${counts.overdueEscalations} driver action${counts.overdueEscalations === 1 ? '' : 's'} exceeded the 3-hour resolution SLA`,
         count: counts.overdueEscalations,
-        route: '/drivers',
+        route: '/drivers?tab=availability',
       });
     }
 
@@ -323,7 +323,7 @@ export class AdminDashboardService {
         title: 'Pending Leave / Unavailability Requests',
         description: `${counts.pendingLeaveRequests} driver unavailability request${counts.pendingLeaveRequests === 1 ? '' : 's'} awaiting approval`,
         count: counts.pendingLeaveRequests,
-        route: '/drivers',
+        route: '/drivers?tab=availability',
       });
     }
 

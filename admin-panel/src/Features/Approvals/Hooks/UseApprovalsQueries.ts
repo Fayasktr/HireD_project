@@ -1,3 +1,4 @@
+import { TRIP_QUERY_KEYS } from '@/Features/Trips/Hooks/UseTripQueries'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { approvalsApi } from '../Api/ApprovalsApi'
 import { statementKeys } from '@/Features/Invoices/Hooks/UseStatementQueries'
@@ -85,6 +86,9 @@ export function useDecideApprovalMutation() {
     },
     onSuccess: (approval, variables) => {
       queryClient.invalidateQueries({ queryKey: APPROVAL_QUERY_KEYS.all })
+      if (approval.requestType === 'OUTSOURCED_PAYOUT') {
+        queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.detail(approval.targetId) })
+      }
       if (approval.targetType === 'STATEMENT') {
         queryClient.invalidateQueries({ queryKey: statementKeys.all })
       }

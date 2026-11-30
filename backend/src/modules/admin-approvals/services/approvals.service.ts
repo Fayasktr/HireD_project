@@ -227,6 +227,7 @@ export class ApprovalsService implements IApprovalsService {
       const recipients = await this.repository.findEscalationRecipients(
         record.regionId ?? null,
         record.requestedById,
+        ...(record.outsourcedReviewStage === 'LEAD_HEAD_SIGN_OFF' ? [{ confirmedById: record.confirmedById }] : []),
       );
       if (recipients.length === 0) return;
 
@@ -243,7 +244,10 @@ export class ApprovalsService implements IApprovalsService {
             userId,
             type: 'APPROVAL_SLA_ESCALATION',
             title: 'Approval SLA Breached',
-            body: `${requestLabel} for ${targetLabel} (by ${makerLabel}) has exceeded the 3-hour operating SLA.`,
+            body: `${requestLabel} for ${targetLabel} (by ${makerLabel}) has exceeded the 3-hour operating SLA.` +
+              (record.outsourcedReviewStage === 'LEAD_HEAD_SIGN_OFF' && record.regionName
+                ? ` Final sign-off requires an eligible Lead/Head in ${record.regionName}. Assign a reviewer if the region has none.`
+                : ''),
             data: {
               approvalId: record.id,
               requestType: record.requestType,

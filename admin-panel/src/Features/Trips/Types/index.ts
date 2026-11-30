@@ -59,6 +59,7 @@ export interface Trip {
   driverVehicleNumber?: string | null
   driverType?: 'SALARIED' | 'COMMISSION_FULL_TIME' | 'COMMISSION_PART_TIME' | 'OUTSOURCED' | string | null
   outsourcedAmount?: number | null
+  outsourcedShareStatus?: 'MISSING' | 'ADMIN_CONFIRMATION' | 'LEAD_HEAD_SIGN_OFF' | 'AGREED' | 'REJECTED'
   isHeldForReview?: boolean | null
   configuredByAdminId?: string | null
   configuredByAdminName?: string | null

@@ -2,6 +2,7 @@ import { AvailabilityResponseStatus, LeaveRequestStatus } from '@prisma/client';
 import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
 import { logger } from '@shared/utils/logger.util.js';
 import {
+  calculateOperatingDueAt,
   calculateOperatingElapsedMs,
   getTomorrowIsoDate,
   isAtOrPastLocalTime,
@@ -198,7 +199,12 @@ export class LeaveRequestService implements ILeaveRequestService {
     });
 
     return {
-      items,
+      items: items.map(item => ({
+        ...item,
+        slaDueAt: item.requestStatus === LeaveRequestStatus.PENDING
+          ? calculateOperatingDueAt(new Date(item.createdAt), this.escalationSlaMs, this.operatingHours).toISOString()
+          : null,
+      })),
       pagination: {
         page,
         limit,

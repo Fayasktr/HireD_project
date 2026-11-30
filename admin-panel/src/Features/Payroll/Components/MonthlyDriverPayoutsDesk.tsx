@@ -1,3 +1,4 @@
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { useState } from 'react'
 import {
   Search,
@@ -61,6 +62,7 @@ function getStatusBadge(status: MonthlyPayoutStatus) {
 
 export function MonthlyDriverPayoutsDesk() {
   const navigate = useNavigate()
+  const { can } = usePermission()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 300)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
@@ -374,6 +376,7 @@ export function MonthlyDriverPayoutsDesk() {
                         View Trips
                       </Button>
 
+                      {can('payroll:manage') && (<>
                       <Button
                         size="sm"
                         disabled={isSettled || isOnHold || outstandingNum <= 0 || isSettlingThis}
@@ -409,6 +412,7 @@ export function MonthlyDriverPayoutsDesk() {
                         <Ban className="w-3.5 h-3.5 mr-1" />
                         Hold
                       </Button>
+                      </>)}
                     </div>
                   </div>
                 </div>

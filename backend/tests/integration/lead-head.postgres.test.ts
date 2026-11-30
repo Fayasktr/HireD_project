@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { escalateDriverReviews } from '../../src/jobs/driver-review-escalation.js';
 import { calculateOperatingDueAt } from '@shared/utils/operating-hours.util.js';
 import { env } from '@config/env.config.js';
-import { createApprovalsModule } from '@modules/admin-approvals/index.js';
+import { ApprovalsService, PrismaApprovalsRepository, createApprovalsModule } from '@modules/admin-approvals/index.js';
 import { PriceChartsController } from '@modules/admin-price-charts/controllers/price-charts.controller.js';
 import { PrismaPriceChartsRepository } from '@modules/admin-price-charts/repositories/price-charts.repository.js';
 import { createStaffTripCommercialsRouter } from '@modules/admin-price-charts/routes/price-charts.routes.js';
@@ -15,6 +15,8 @@ import { PriceChartsService } from '@modules/admin-price-charts/services/price-c
 import { PrismaDriverTripsRepository } from '@modules/driver-trips/repositories/driver-trips.repository.js';
 import { TripOdometerRepository } from '@modules/trip-odometer/repositories/trip-odometer.repository.js';
 import { TripOdometerService } from '@modules/trip-odometer/services/trip-odometer.service.js';
+import { reassignTripDriver } from '@modules/admin-orders/repositories/admin-orders-dispatch.repository.js';
+import { PrismaAdminTelemetryRepository } from '@modules/admin-telemetry/repositories/admin-telemetry.repository.js';
 import { OUTSOURCED_PAYOUT_HOLD_THRESHOLD } from '@modules/admin-price-charts/services/price-charts.service.js';
 
 // Use an explicitly configured, migrated test database with synthetic fixtures.
@@ -77,7 +79,7 @@ async function fixture() {
   const decide = (staff: typeof lead, id: string, decision: 'APPROVE' | 'REJECT' = 'APPROVE') =>
     api.post(`/approvals/${id}/decide`).set(authorization(staff)).send({ decision, ...(decision === 'REJECT' ? { rejectionReason: 'Share needs correction' } : {}) });
   const ledger = () => database.financialTransaction.findMany({ where: { partyId: driver.id, category: 'TRIP_EARNING' } });
-  return { trip, admin, ops, lead, outside, unassigned, hr, authorization, propose, decide, api, ledger };
+  return { trip, admin, ops, lead, outside, unassigned, hr, actor, other, authorization, propose, decide, api, ledger };
 }
 
 describe.skipIf(!url)('Regional Lead/Head approvals on PostgreSQL', () => {
@@ -205,14 +207,15 @@ describe.skipIf(!url)('Regional Lead/Head approvals on PostgreSQL', () => {
     expect((await ledger()).map(entry => entry.amount.toNumber())).toEqual([700]);
   });
 
-  it('lets Lead/Head decide a regional credit limit proposal and reserves global charts for Admin', async () => {
-    const { trip, lead, outside, hr, authorization, decide, api } = await fixture();
+  it('requires full company coverage for a Lead/Head credit decision and reserves global charts for Admin', async () => {
+    const { trip, lead, outside, actor, other, hr, authorization, decide, api } = await fixture();
+    const sharedLead = await actor('LEAD_HEAD', [trip.pickupRegionId!, other.id]);
     const company = await db!.company.create({
       data: {
         companyName: 'Regional approval fixture', contactPerson: 'Test Contact', address: 'Test address',
         driverSplitPercent: 70, companySplitPercent: 30,
         user: { create: { email: `${randomUUID()}@example.test`, passwordHash: 'test-only' } },
-        regions: { create: { regionId: trip.pickupRegionId! } },
+        regions: { create: [{ regionId: trip.pickupRegionId! }, { regionId: other.id }] },
       },
     });
     const submit = (payload: object) => api.post('/approvals').set(authorization(hr)).send(payload);
@@ -222,7 +225,12 @@ describe.skipIf(!url)('Regional Lead/Head approvals on PostgreSQL', () => {
     });
     expect(credit.status).toBe(201);
     expect((await decide(outside, credit.body.data.id)).status).toBe(403);
-    expect((await decide(lead, credit.body.data.id)).body.data.status).toBe('APPROVED');
+    const overlap = await api.get(`/approvals/${credit.body.data.id}`).set(authorization(lead));
+    expect(overlap.body.data.allowedActions).toEqual([]);
+    expect((await decide(lead, credit.body.data.id)).status).toBe(403);
+    const fullScope = await api.get(`/approvals/${credit.body.data.id}`).set(authorization(sharedLead));
+    expect(fullScope.body.data.allowedActions).toEqual(['APPROVE', 'REJECT']);
+    expect((await decide(sharedLead, credit.body.data.id)).body.data.status).toBe('APPROVED');
     expect((await db!.companyCreditLimit.findUniqueOrThrow({ where: { companyId: company.id } })).creditLimit.toNumber()).toBe(5000);
 
     const chart = await submit({
@@ -231,6 +239,54 @@ describe.skipIf(!url)('Regional Lead/Head approvals on PostgreSQL', () => {
     });
     expect(chart.status).toBe(201);
     expect((await decide(lead, chart.body.data.id)).status).toBe(403);
+  });
+
+  it('alerts Super Admin to assign a Lead/Head and keeps the payout pending', async () => {
+    const { trip, lead, actor, propose, decide } = await fixture();
+    const superAdmin = await actor('SUPER_ADMIN', []);
+    await db!.adminRegion.deleteMany({ where: { adminId: lead.id } });
+    const response = await propose(superAdmin, OUTSOURCED_PAYOUT_HOLD_THRESHOLD + 1);
+    const id = response.body.data.approvalRequestId as string;
+    const sendToAdmin = vi.fn().mockResolvedValue(undefined);
+    const service = new ApprovalsService(new PrismaApprovalsRepository(db!), { notifier: { sendToAdmin } });
+    const stale = new Date('2026-11-25T04:00:00Z');
+    await db!.approvalRequest.update({ where: { id }, data: { createdAt: stale } });
+
+    await service.runEscalationSweep(new Date('2026-11-25T08:00:00Z'));
+
+    expect(sendToAdmin).toHaveBeenCalledWith(expect.objectContaining({
+      userId: superAdmin.id,
+      body: expect.stringContaining('Assign a reviewer'),
+      data: expect.objectContaining({ approvalId: id }),
+    }));
+    expect((await decide(superAdmin, id)).status).toBe(403);
+    expect(await db!.approvalRequest.findUnique({ where: { id } })).toMatchObject({ status: 'PENDING' });
+    const replacement = await actor('LEAD_HEAD', [trip.pickupRegionId!]);
+    expect((await decide(replacement, id)).body.data.status).toBe('APPROVED');
+  });
+
+  it('starts a new share after reassignment and retains the old proposal in history', async () => {
+    const { trip, ops, propose } = await fixture();
+    await db!.trip.update({ where: { id: trip.id }, data: { status: 'ASSIGNED' } });
+    const initial = await propose(ops, OUTSOURCED_PAYOUT_HOLD_THRESHOLD + 1);
+    const previousId = initial.body.data.approvalRequestId as string;
+    const replacement = await db!.driver.create({
+      data: {
+        driverType: 'OUTSOURCED',
+        driverCode: randomUUID().slice(0, 20),
+        user: { create: { email: `${randomUUID()}@example.test`, passwordHash: 'test-only' } },
+      },
+    });
+
+    await reassignTripDriver(db!, trip.id, { newDriverId: replacement.id, auditNote: 'Original driver unavailable' });
+    const detail = await new PrismaAdminTelemetryRepository(db!).findLiveTripById(trip.id);
+    expect(detail).toMatchObject({ outsourcedShareStatus: 'MISSING' });
+    expect(await db!.approvalRequest.findUnique({ where: { id: previousId } })).toMatchObject({
+      status: 'REJECTED', rejectionReason: 'Driver was reassigned',
+    });
+    expect((await propose(ops, OUTSOURCED_PAYOUT_HOLD_THRESHOLD)).body.data).toMatchObject({
+      reviewStage: 'ADMIN_CONFIRMATION',
+    });
   });
 
   it('escalates overdue regional driver concerns once across concurrent sweeps', async () => {

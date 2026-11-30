@@ -85,7 +85,10 @@ export const NotificationDropdown: React.FC = () => {
       navigate('/concerns')
       setIsOpen(false)
     } else if (item.data?.leaveRequestId) {
-      navigate('/drivers')
+      navigate('/drivers?tab=availability')
+      setIsOpen(false)
+    } else if (item.type === 'ODOMETER_REVIEW_ESCALATED' && item.data?.tripId) {
+      navigate(`/trips/${encodeURIComponent(String(item.data.tripId))}`)
       setIsOpen(false)
     } else if (item.data?.tripId || item.data?.tripCode) {
       navigate('/trips')

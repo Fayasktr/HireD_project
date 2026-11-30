@@ -127,8 +127,7 @@ describe('Staff NotificationDropdown Integration Suite', () => {
     const leaveNotif = within(dropdown).getByTestId('notification-item-notif-1')
     await user.click(leaveNotif)
 
-    // Navigates to /drivers
-    expect(mockedNavigate).toHaveBeenCalledWith('/drivers')
+    expect(mockedNavigate).toHaveBeenCalledWith('/drivers?tab=availability')
 
     // Badge updates to 1 unread
     await screen.findByText('1')

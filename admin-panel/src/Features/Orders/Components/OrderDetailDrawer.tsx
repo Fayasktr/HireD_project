@@ -1,3 +1,4 @@
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import React, { useState } from 'react'
 import { formatTime12h } from '@/Lib/Utils'
 import {
@@ -45,6 +46,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
   onEditOrder,
 }) => {
   const [copiedOtp, setCopiedOtp] = useState(false)
+  const { can, hasRole } = usePermission()
   const { data: detailData } = useOrderDetail(order?.id || '')
   const activeOrder = detailData?.order || order
   const suggestedDrivers = detailData?.suggestedDrivers || []
@@ -53,6 +55,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
 
   const isReceived = activeOrder.status === 'RECEIVED'
   const isCreditHeld = activeOrder.status === 'HELD_FOR_CREDIT_APPROVAL'
+  const canDecide = isCreditHeld ? hasRole('SUPER_ADMIN', 'ADMIN') : can('orders:manage')
   const isAccepted = activeOrder.status === 'ACCEPTED'
   const isAssigned = activeOrder.status === 'ASSIGNED'
   const isRejected = activeOrder.status === 'REJECTED'
@@ -112,7 +115,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
               </p>
             </div>
             <div className="flex items-center gap-2">
-              {activeOrder.source === 'PHONE_WHATSAPP' && onEditOrder && (
+              {can('orders:manage') && activeOrder.source === 'PHONE_WHATSAPP' && onEditOrder && (
                 <button
                   type="button"
                   onClick={() => onEditOrder(activeOrder)}
@@ -333,7 +336,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                     <span>Rate has not been confirmed yet.</span>
                   </div>
-                  {(isReceived || isCreditHeld) && (
+                  {canDecide && (isReceived || isCreditHeld) && (
                     <Button
                       size="sm"
                       className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
@@ -358,17 +361,19 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                     <p className="text-sm font-bold text-text">{activeOrder.driverName || '—'}</p>
                     <p className="text-xs text-text-muted mt-0.5">{activeOrder.driverPhone || '—'}</p>
                   </div>
-                  <Button
-                    size="sm"
-                    className="bg-primary hover:bg-primary-hover active:bg-primary-hover/90 text-white font-medium shadow-xs cursor-pointer"
-                    onClick={() => onReassignDriver(activeOrder)}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 mr-1" />
-                    Reassign Driver
-                  </Button>
+                  {can('orders:manage') && (
+                    <Button
+                      size="sm"
+                      className="bg-primary hover:bg-primary-hover active:bg-primary-hover/90 text-white font-medium shadow-xs cursor-pointer"
+                      onClick={() => onReassignDriver(activeOrder)}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                      Reassign Driver
+                    </Button>
+                  )}
                 </div>
               </div>
-            ) : suggestedDrivers.length > 0 && isAccepted ? (
+            ) : can('orders:manage') && suggestedDrivers.length > 0 && isAccepted ? (
               <div className="bg-surface rounded-xl p-4 border border-border shadow-2xs">
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-3 flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-indigo-700 font-semibold">
@@ -434,7 +439,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
 
           {/* Footer Action Bar */}
           <div className="p-4 border-t border-border bg-surface flex flex-wrap items-center justify-end gap-2.5">
-            {(isReceived || isCreditHeld) && (
+            {canDecide && (isReceived || isCreditHeld) && (
               <>
                 <Button
                   variant="secondary"
@@ -452,7 +457,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
               </>
             )}
 
-            {isAccepted && (
+            {isAccepted && can('orders:manage') && (
               <Button
                 className="bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
                 onClick={() => onDispatchOrder(activeOrder)}
@@ -461,7 +466,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
               </Button>
             )}
 
-            {isAssigned && (
+            {isAssigned && can('orders:manage') && (
               <Button
                 variant="secondary"
                 className="cursor-pointer"

@@ -15,13 +15,13 @@ interface ReassignDriverModalProps {
   order: Order | null
   isOpen: boolean
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (outsourcedTripId?: string) => void
 }
 
 interface ReassignDriverFormProps {
   order: Order
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (outsourcedTripId?: string) => void
 }
 
 const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose, onSuccess }) => {
@@ -75,7 +75,7 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
     setErrorMessage(null)
     try {
       const tripId = order.tripId || 'trp-current'
-      await reassignMutation.mutateAsync({
+      const result = await reassignMutation.mutateAsync({
         tripId,
         payload: {
           newDriverId,
@@ -85,7 +85,7 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
       })
       toast.edit(`Driver reassigned for trip successfully`)
       onClose()
-      onSuccess?.()
+      onSuccess?.(selectedDriver?.driverType === 'OUTSOURCED' ? result.tripId : undefined)
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Failed to reassign trip driver.')
       setErrorMessage(msg)

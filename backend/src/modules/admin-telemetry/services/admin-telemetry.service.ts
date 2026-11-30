@@ -296,6 +296,7 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       closure: buildTripClosureDto(record),
       expenses,
       payoutSnapshot: buildTripPayoutSnapshotDto(record, viewerRole),
+      outsourcedShareStatus: record.outsourcedShareStatus,
       review: buildTripReviewDto(record),
     };
   }

@@ -25,6 +25,7 @@ import { EditPreStartTripModal } from '../Components/EditPreStartTripModal'
 import { EditTripAmountModal } from '../Components/EditTripAmountModal'
 import { TripActivityTimeline } from '@/Features/TripLogs/Components/TripActivityTimeline'
 import { canEditPreStartRole, canEditTripAmountRole } from '../Utils/TripEditPermissions'
+import { OutsourcedShareCard } from '../Components/OutsourcedShareCard'
 import { TripB2CDetailsCard } from '../Components/TripB2CDetailsCard'
 import { TripOdometerVerificationCard } from '../Components/TripOdometerVerificationCard'
 import { TripEvidenceGalleryCard } from '../Components/TripEvidenceGalleryCard'
@@ -308,6 +309,7 @@ export const TripDetailPage: React.FC = () => {
               </div>
             )}
 
+            {effectiveDriverType === 'OUTSOURCED' && <OutsourcedShareCard key={trip.id} trip={trip} />}
             <TripEvidenceGalleryCard trip={trip} />
             <TripOdometerVerificationCard trip={trip} />
             <TripExpensesCard expenses={trip.expenses} />

@@ -79,6 +79,11 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
       return
     }
 
+    if (role === 'LEAD_HEAD' && !selectedRegionIds.length) {
+      setGeneralError('Assign at least one region to Lead/Head.')
+      return
+    }
+
     const finalPhone = trimmedPhone
       ? (trimmedPhone.startsWith('+') ? trimmedPhone : `${countryCode}${trimmedPhone}`)
       : null

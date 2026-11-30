@@ -223,12 +223,10 @@ export function useAssignTripDriver() {
       driverPhone?: string
       driverVehicleNumber?: string
       opsOverrideConfirm?: boolean
-      outsourcedAmount?: number
     }) => tripsApi.assignDriver(params),
-    onSuccess: (updatedTrip) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
       queryClient.invalidateQueries({ queryKey: ['drivers'] })
-      queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
     },
   })
 }
@@ -239,15 +237,18 @@ export function useUpdateTripOutsourcedShare() {
     mutationFn: (params: {
       tripId: string
       outsourcedAmount: number
-      reason?: string
+      notes?: string
     }) =>
       tripsApi.updateOutsourcedShare(params.tripId, {
         outsourcedAmount: params.outsourcedAmount,
-        reason: params.reason,
+        notes: params.notes,
       }),
-    onSuccess: (updatedTrip) => {
-      queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
-      queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all }),
+        queryClient.invalidateQueries({ queryKey: ['approvals'] }),
+        queryClient.invalidateQueries({ queryKey: ['trip-logs'] }),
+      ])
     },
   })
 }

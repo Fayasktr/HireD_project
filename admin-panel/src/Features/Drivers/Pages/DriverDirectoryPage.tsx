@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, Calendar, X, SlidersHorizontal } from 'lucide-react'
 import { Input } from '@/Components/Ui/Input'
 import { Button } from '@/Components/Ui/Button'
@@ -17,14 +17,20 @@ import type { DriverDirectorySummary } from '../Types'
 
 export const DriverDirectoryPage: React.FC = () => {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { role, isSuperAdmin } = usePermission()
   const isHR = !isSuperAdmin && role === 'HR'
   const showAvailabilityTab = !isHR
 
   const [search, setSearch] = useState<string>('')
   const debouncedSearch = useDebounce(search.trim(), 300)
-  const [mainTab, setMainTab] = useState<'FLEET' | 'AVAILABILITY'>('FLEET')
-  const currentTab = isHR ? 'FLEET' : mainTab
+  const currentTab = !isHR && searchParams.get('tab') === 'availability' ? 'AVAILABILITY' : 'FLEET'
+  const setMainTab = (tab: 'FLEET' | 'AVAILABILITY') => {
+    const next = new URLSearchParams(searchParams)
+    if (tab === 'AVAILABILITY') next.set('tab', 'availability')
+    else next.delete('tab')
+    setSearchParams(next)
+  }
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
   const [vehicleFilter, setVehicleFilter] = useState<string>('ALL')
   const [availabilityDate, setAvailabilityDate] = useState<string>('')

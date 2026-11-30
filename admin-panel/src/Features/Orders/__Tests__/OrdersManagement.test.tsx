@@ -111,6 +111,19 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     expect(screen.getByText(/Vehicle Details/i)).toBeInTheDocument()
   })
 
+  it('keeps order cards and the detail drawer read-only for Lead/Head', async () => {
+    const user = userEvent.setup()
+    const admin = useAuthStore.getState().admin!
+    useAuthStore.setState({ admin: { ...admin, role: 'LEAD_HEAD' } })
+    renderApp('/orders')
+
+    const details = await screen.findByRole('button', { name: /view details for ORD-261020-0012/i })
+    expect(screen.queryByRole('button', { name: /Approve Request|Credit Override/i })).not.toBeInTheDocument()
+    await user.click(details)
+    expect(await screen.findByText(/Route Details/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Approve Request|Decline Order|Credit Override/i })).not.toBeInTheDocument()
+  })
+
   it('approves an incoming trip request with valid commercial amount (ADM-015)', async () => {
     const user = userEvent.setup()
     renderApp('/orders')

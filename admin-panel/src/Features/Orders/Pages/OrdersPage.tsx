@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import React, { useState, useMemo } from 'react'
 import {
   ChevronLeft,
@@ -40,6 +41,7 @@ function formatStatusBadge(status?: string): string {
 }
 
 export const OrdersPage: React.FC = () => {
+  const navigate = useNavigate()
   const [page, setPage] = useState<number>(1)
   const [filterValues, setFilterValues] = useState<OrderFilterValues>({
     limit: 10,
@@ -140,6 +142,11 @@ export const OrdersPage: React.FC = () => {
   const handleOpenDispatchModal = (order: Order, driver?: DriverSuggestion) => {
     setDispatchingOrder(order)
     setDispatchDriver(driver || null)
+  }
+
+  const handleDriverAssigned = (outsourcedTripId?: string) => {
+    void refetch()
+    if (outsourcedTripId) navigate(`/trips/${outsourcedTripId}`)
   }
 
   const handleOpenReassignModal = (order: Order) => {
@@ -441,7 +448,7 @@ export const OrdersPage: React.FC = () => {
           setDispatchingOrder(null)
           setDispatchDriver(null)
         }}
-        onSuccess={() => refetch()}
+        onSuccess={handleDriverAssigned}
       />
 
       {/* Reassign Driver Modal */}
@@ -449,7 +456,7 @@ export const OrdersPage: React.FC = () => {
         order={reassigningOrder}
         isOpen={Boolean(reassigningOrder)}
         onClose={() => setReassigningOrder(null)}
-        onSuccess={() => refetch()}
+        onSuccess={handleDriverAssigned}
       />
 
       {/* Edit Phone/WhatsApp Booking Modal (Only for admin manual orders) */}

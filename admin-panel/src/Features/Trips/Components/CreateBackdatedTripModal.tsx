@@ -17,7 +17,7 @@ import type { TripCategory } from '../Types'
 interface CreateBackdatedTripModalProps {
   isOpen: boolean
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (outsourcedTripId?: string) => void
 }
 
 const CATEGORY_OPTIONS: { value: TripCategory; label: string }[] = [
@@ -122,7 +122,7 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
     const finalPhone = cleanPhone.startsWith('+') ? cleanPhone : `${countryCode}${cleanPhone}`
 
     try {
-      await createBackdatedMutation.mutateAsync({
+      const trip = await createBackdatedMutation.mutateAsync({
         scheduledAt: scheduledDateObj.toISOString(),
         driverId: selectedDriverId,
         clientName: clientName.trim(),
@@ -145,7 +145,8 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
       })
 
       toast.success('Offline trip logged and queued for second-admin verification (FR-1106)')
-      onSuccess?.()
+      const isOutsourced = activeDrivers.some(driver => driver.id === selectedDriverId && driver.driverType === 'OUTSOURCED')
+      onSuccess?.(isOutsourced ? trip.id : undefined)
       onClose()
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Failed to log offline trip.')

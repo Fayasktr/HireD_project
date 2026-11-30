@@ -4,13 +4,16 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/expenses/presentation/pages/log_expenses_screen.dart';
 import 'package:driver_app/features/support/presentation/pages/help_and_support_screen.dart';
+import 'package:driver_app/core/widgets/app_inline_banner.dart';
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/services/close_trip_payout_display.dart';
 import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
+import 'package:driver_app/features/trips/domain/usecases/get_driver_trips_usecase.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
+import 'package:driver_app/features/trips/presentation/notifications/trip_push_event_store.dart';
 import 'package:driver_app/features/trips/presentation/pages/evidence/trip_start_evidence_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_completed_screen.dart';
 import 'package:driver_app/features/trips/presentation/trip_close_flow.dart';
@@ -34,11 +37,15 @@ class TripDetailsScreen extends StatefulWidget {
     required this.trip,
     required this.onTripUpdated,
     this.actionsController,
+    this.getDriverTrips,
   });
 
   final Trip trip;
   final ValueChanged<Trip> onTripUpdated;
   final TripActionsController? actionsController;
+
+  /// Optional override for tests. Production uses [TripsInjector].
+  final GetDriverTripsUseCase? getDriverTrips;
 
   @override
   State<TripDetailsScreen> createState() => _TripDetailsScreenState();
@@ -49,9 +56,13 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   late Trip _trip;
   late final TripActionsController _actions;
+  late final TripPushEventStore _pushEvents;
+  late final GetDriverTripsUseCase _getDriverTrips;
   static const _timeFormatter = TripTimeFormatter();
 
   Timer? _startUnlockTimer;
+  bool _refreshInFlight = false;
+  int _mapRefreshToken = 0;
 
   @override
   void initState() {
@@ -59,13 +70,30 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     _trip = widget.trip;
     _actions =
         widget.actionsController ?? TripsInjector.tripActionsController();
+    _getDriverTrips =
+        widget.getDriverTrips ?? TripsInjector.getDriverTripsUseCase();
+    _pushEvents = TripsInjector.tripPushEventStore();
+    _pushEvents.addListener(_onPushEventsChanged);
     _scheduleStartUnlockRefresh();
   }
 
   @override
   void dispose() {
     _startUnlockTimer?.cancel();
+    _pushEvents.removeListener(_onPushEventsChanged);
     super.dispose();
+  }
+
+  void _onPushEventsChanged() {
+    if (!mounted) return;
+    final notice = _pushEvents.notice;
+    if (notice == null || notice.tripId != _trip.id) return;
+    if (notice.reassigned) {
+      AppSnackBar.info(context, notice.message);
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {});
   }
 
   /// Rebuild when the 1-hour start buffer opens so Start becomes enabled.
@@ -108,6 +136,53 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     widget.onTripUpdated(updated);
     _scheduleStartUnlockRefresh();
     setState(() {});
+  }
+
+  /// Pull-to-refresh: reload driver trips and apply the latest copy of this trip.
+  Future<void> _onRefresh() async {
+    if (_refreshInFlight) return;
+    _refreshInFlight = true;
+    try {
+      final result = await _getDriverTrips();
+      if (!mounted) return;
+
+      await result.fold(
+        (failure) async {
+          AppSnackBar.error(
+            context,
+            failure.message.isNotEmpty
+                ? failure.message
+                : TripsStrings.staleBannerMessage,
+          );
+        },
+        (trips) async {
+          final updated = _matchOpenTrip(trips, _trip.id);
+          if (updated == null) {
+            AppSnackBar.info(
+              context,
+              TripsStrings.tripReassignedBanner(_trip.code),
+            );
+            Navigator.of(context).pop();
+            return;
+          }
+          _mapRefreshToken++;
+          _emit(updated);
+        },
+      );
+    } finally {
+      _refreshInFlight = false;
+    }
+  }
+
+  /// Resolves the open trip from a fresh list (top-level or vehicle-change leg).
+  static Trip? _matchOpenTrip(List<Trip> trips, String openTripId) {
+    for (final trip in trips) {
+      if (trip.id == openTripId) return trip;
+      for (final leg in trip.legs) {
+        if (leg.id == openTripId) return trip.asLegTrip(leg);
+      }
+    }
+    return null;
   }
 
   Future<void> _openMaps() {
@@ -289,49 +364,68 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   Widget build(BuildContext context) {
     final draft = _draft;
     final sections = _buildContentSections(draft: draft);
+    final notice = _pushEvents.notice;
+    final showEditBanner =
+        notice != null && notice.tripId == _trip.id && !notice.reassigned;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: Column(
         children: [
           Expanded(
-            child: CustomScrollView(
-              slivers: [
-                TripDetailsMapHeader(
-                  trip: _trip,
-                  onBack: () => Navigator.pop(context, _trip),
-                  onHelp: () {
-                    Navigator.push<void>(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const HelpAndSupportScreen(),
-                      ),
-                    );
-                  },
-                  onOpenInMaps: _openMaps,
-                ),
-                SliverLayoutBuilder(
-                  builder: (context, constraints) {
-                    final horizontal = AppDimensions.screenPaddingH;
-                    final width = constraints.crossAxisExtent;
-                    final sideInset = width > _contentMaxWidth + (horizontal * 2)
-                        ? (width - _contentMaxWidth) / 2
-                        : horizontal;
+            child: RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: _onRefresh,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  TripDetailsMapHeader(
+                    trip: _trip,
+                    mapRefreshToken: _mapRefreshToken,
+                    onBack: () => Navigator.pop(context, _trip),
+                    onHelp: () {
+                      Navigator.push<void>(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const HelpAndSupportScreen(),
+                        ),
+                      );
+                    },
+                    onOpenInMaps: _openMaps,
+                  ),
+                  SliverToBoxAdapter(
+                    child: AppInlineBanner(
+                      visible: showEditBanner,
+                      message: notice?.message ?? '',
+                      icon: Icons.edit_notifications_outlined,
+                      actionLabel: 'Dismiss',
+                      onAction: _pushEvents.clearNotice,
+                    ),
+                  ),
+                  SliverLayoutBuilder(
+                    builder: (context, constraints) {
+                      final horizontal = AppDimensions.screenPaddingH;
+                      final width = constraints.crossAxisExtent;
+                      final sideInset =
+                          width > _contentMaxWidth + (horizontal * 2)
+                              ? (width - _contentMaxWidth) / 2
+                              : horizontal;
 
-                    return SliverPadding(
-                      padding: EdgeInsets.fromLTRB(
-                        sideInset,
-                        AppDimensions.space4,
-                        sideInset,
-                        AppDimensions.space24,
-                      ),
-                      sliver: SliverList(
-                        delegate: SliverChildListDelegate(sections),
-                      ),
-                    );
-                  },
-                ),
-              ],
+                      return SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          sideInset,
+                          AppDimensions.space4,
+                          sideInset,
+                          AppDimensions.space24,
+                        ),
+                        sliver: SliverList(
+                          delegate: SliverChildListDelegate(sections),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
           TripDetailsBottomBar(

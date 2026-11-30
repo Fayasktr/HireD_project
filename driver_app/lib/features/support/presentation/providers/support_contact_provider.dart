@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:driver_app/features/support/data/cache/support_contact_cache.dart';
 import 'package:driver_app/features/support/domain/entities/support_contact.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,10 +13,11 @@ final supportContactProvider =
 class SupportContactNotifier extends Notifier<SupportContact> {
   @override
   SupportContact build() {
-    return SupportContact.defaults;
+    return SupportContactCache.read() ?? SupportContact.defaults;
   }
 
   void updateContact(SupportContact contact) {
     state = contact;
+    unawaited(SupportContactCache.save(contact));
   }
 }

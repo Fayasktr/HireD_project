@@ -11,6 +11,9 @@ import 'package:flutter/material.dart';
 ///
 /// Expanded: full-bleed map with floating back / help buttons and a rounded
 /// sheet edge. Collapsed: map fades into a clean app bar showing the trip code.
+///
+/// Keeps a single [TripMapPreview] mounted so OSM tiles are not remounted
+/// (and re-requested) on every scroll-driven opacity branch change.
 class TripDetailsMapHeader extends StatelessWidget {
   const TripDetailsMapHeader({
     super.key,
@@ -18,12 +21,14 @@ class TripDetailsMapHeader extends StatelessWidget {
     required this.onBack,
     required this.onHelp,
     required this.onOpenInMaps,
+    this.mapRefreshToken = 0,
   });
 
   final Trip trip;
   final VoidCallback onBack;
   final VoidCallback onHelp;
   final VoidCallback onOpenInMaps;
+  final int mapRefreshToken;
 
   static const double _expandedHeight = 300;
   static const double _sheetOverlap = 28;
@@ -78,25 +83,21 @@ class TripDetailsMapHeader extends StatelessWidget {
           return Stack(
             fit: StackFit.expand,
             children: [
-              if (mapOpacity > 0.02)
-                (mapOpacity >= 0.98)
-                    ? TripMapPreview(
-                        pickup: trip.pickup,
-                        drop: trip.destination,
-                        onOpenInMaps: onOpenInMaps,
-                        height: double.infinity,
-                        bottomInset: _sheetOverlap,
-                      )
-                    : Opacity(
-                        opacity: mapOpacity,
-                        child: TripMapPreview(
-                          pickup: trip.pickup,
-                          drop: trip.destination,
-                          onOpenInMaps: onOpenInMaps,
-                          height: double.infinity,
-                          bottomInset: _sheetOverlap,
-                        ),
-                      ),
+              // Always mount one map; fade/ignore instead of remounting.
+              IgnorePointer(
+                ignoring: mapOpacity < 0.05,
+                child: Opacity(
+                  opacity: mapOpacity,
+                  child: TripMapPreview(
+                    pickup: trip.pickup,
+                    drop: trip.destination,
+                    onOpenInMaps: onOpenInMaps,
+                    height: double.infinity,
+                    bottomInset: _sheetOverlap,
+                    refreshToken: mapRefreshToken,
+                  ),
+                ),
+              ),
               // Soft top scrim so floating buttons stay legible on map tiles.
               Positioned(
                 top: 0,

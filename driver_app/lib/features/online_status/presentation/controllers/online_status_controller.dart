@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:driver_app/core/cache/duty_cache_keys.dart';
+import 'package:driver_app/core/cache/duty_cache_store.dart';
 import 'package:driver_app/features/online_status/domain/usecases/get_online_status_usecase.dart';
 import 'package:driver_app/features/online_status/domain/usecases/update_online_status_usecase.dart';
 import 'package:flutter/foundation.dart';
@@ -7,7 +11,9 @@ class OnlineStatusController extends ChangeNotifier {
   OnlineStatusController(
     this._getOnlineStatus,
     this._updateOnlineStatus,
-  );
+  ) {
+    _isOnline = _readCachedOnline() ?? false;
+  }
 
   final GetOnlineStatusUseCase _getOnlineStatus;
   final UpdateOnlineStatusUseCase _updateOnlineStatus;
@@ -37,17 +43,34 @@ class OnlineStatusController extends ChangeNotifier {
     final result = await _getOnlineStatus();
     result.fold(
       (failure) {
-        _isOnline = false;
+        // Keep last cached online flag when offline.
         _errorMessage = failure.message;
       },
       (status) {
         _isOnline = status.isOnline;
         _errorMessage = null;
+        _persistOnline(_isOnline);
       },
     );
 
     _isLoading = false;
     notifyListeners();
+  }
+
+  bool? _readCachedOnline() {
+    try {
+      return DutyCacheStore.instance.readBool(DutyCacheKeys.onlineStatus);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _persistOnline(bool value) {
+    try {
+      unawaited(
+        DutyCacheStore.instance.writeBool(DutyCacheKeys.onlineStatus, value),
+      );
+    } catch (_) {}
   }
 
   /// Applies the toggle. On failure, reverts and sets [errorMessage].
@@ -73,6 +96,7 @@ class OnlineStatusController extends ChangeNotifier {
         _isOnline = status.isOnline;
         _isUpdating = false;
         _errorMessage = null;
+        _persistOnline(_isOnline);
         notifyListeners();
         return true;
       },

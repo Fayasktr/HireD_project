@@ -28,6 +28,15 @@ abstract class TripRemoteDataSource {
     required String contentType,
   });
 
+  /// Upload a local evidence image (odometer / vehicle) to storage.
+  ///
+  /// Returns the S3 object key. Used by the offline evidence retry queue.
+  Future<String> uploadLocalEvidenceFile({
+    required String tripId,
+    required TripEvidenceType evidenceType,
+    required String localPath,
+  });
+
   Future<void> addExpense({
     required String tripId,
     required ExpenseType type,

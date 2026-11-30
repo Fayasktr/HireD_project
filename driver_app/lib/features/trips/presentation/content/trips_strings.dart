@@ -256,6 +256,17 @@ class TripsStrings {
       'Log your expenses first to close the trip.';
   static const String expensesLoggedPrefix = 'Expenses logged:';
 
+  static String tripEditedBanner(String tripCode, String? changedFields) {
+    final fields = changedFields?.trim();
+    if (fields != null && fields.isNotEmpty) {
+      return 'Trip $tripCode was updated ($fields). Pull to refresh for the latest details.';
+    }
+    return 'Trip $tripCode was updated. Pull to refresh for the latest details.';
+  }
+
+  static String tripReassignedBanner(String tripCode) =>
+      'Trip $tripCode was reassigned. It is no longer on your list.';
+
   static String greetingForHour(int hour) {
     if (hour < 12) return 'Good morning,';
     if (hour < 17) return 'Good afternoon,';

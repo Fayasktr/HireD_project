@@ -59,6 +59,7 @@ class TripModel {
     this.parentTripId,
     this.legIndex,
     this.legs = const [],
+    this.startLockedFromApi,
   });
 
   final String id;
@@ -106,6 +107,7 @@ class TripModel {
   final String? parentTripId;
   final int? legIndex;
   final List<TripLeg> legs;
+  final bool? startLockedFromApi;
 
   factory TripModel.fromJson(Map<String, dynamic> json) {
     final pickup = _coord(json['pickup']);
@@ -160,6 +162,7 @@ class TripModel {
       parentTripId: json['parentTripId'] as String?,
       legIndex: _asInt(json['legIndex']),
       legs: _legsFromJson(json['legs']),
+      startLockedFromApi: json['startLocked'] as bool?,
     );
   }
 
@@ -256,6 +259,7 @@ class TripModel {
       parentTripId: parentTripId,
       legIndex: legIndex,
       legs: legs,
+      startLockedFromApi: startLockedFromApi,
     );
   }
 
@@ -319,6 +323,7 @@ class TripModel {
       parentTripId: parentTripId,
       legIndex: legIndex,
       legs: legs ?? this.legs,
+      startLockedFromApi: startLockedFromApi,
     );
   }
 

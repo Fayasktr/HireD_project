@@ -570,50 +570,68 @@ describe('LeaveRequestService', () => {
     expect(repeatSweep).toEqual({ checkedCount: 0, escalatedCount: 0 });
   });
 
-  it('gates tomorrow shouldPrompt on 6 PM IST promptTime, promptSentAt, and existing first-week schedule', async () => {
+  it.each([
+    ['2026-11-30T18:29:59.000Z', '18:00', '2026-12-01'],
+    ['2026-11-30T18:30:00.000Z', '18:00', '2026-12-01'],
+    ['2026-12-01T12:29:59.000Z', '18:00', '2026-12-01'],
+    ['2026-12-01T12:30:00.000Z', '18:00', '2026-12-02'],
+    ['2026-12-01T12:30:00.000Z', '19:15', '2026-12-01'],
+    ['2026-12-01T13:45:00.000Z', '19:15', '2026-12-02'],
+  ])('matches calendar and undated responses at %s with cutoff %s', async (timestamp, promptTime, forDate) => {
     const repo = new InMemoryLeaveRequestRepository();
-    const notifications = createMockNotifications();
+    const now = new Date(timestamp);
+    const service = new LeaveRequestService(repo, createMockNotifications(), { now: () => now, promptTime });
     repo.drivers.set('drv-1', { id: 'drv-1', driverCode: 'DRV-1', fullName: 'Ravi', status: 'ACTIVE', regionId: 'reg-1' });
-    repo.drivers.set('drv-2', { id: 'drv-2', driverCode: 'DRV-2', fullName: 'Suresh', status: 'ACTIVE', regionId: 'reg-1' });
 
-    // 14:00 IST (before 18:00 promptTime) with no tomorrow row -> shouldPrompt is false
-    const beforeSixPm = new Date('2026-11-23T08:30:00.000Z');
-    const serviceBefore = new LeaveRequestService(repo, notifications, { now: () => beforeSixPm });
-    const calBefore = await serviceBefore.getDriverCalendar('drv-1');
-    expect(calBefore.tomorrow).toEqual({
-      forDate: '2026-11-24',
-      status: 'NOT_MARKED',
-      shouldPrompt: false,
-      promptSentAt: null,
-    });
-
-    // 18:05 IST (at/after 18:00 promptTime) with no tomorrow row -> shouldPrompt is true
-    const afterSixPm = new Date('2026-11-23T12:35:00.000Z');
-    const serviceAfter = new LeaveRequestService(repo, notifications, { now: () => afterSixPm });
-    const calAfter = await serviceAfter.getDriverCalendar('drv-1');
-    expect(calAfter.tomorrow).toEqual({
-      forDate: '2026-11-24',
+    const calendar = await service.getDriverCalendar('drv-1');
+    expect(calendar.tomorrow).toEqual({
+      forDate,
       status: 'NOT_MARKED',
       shouldPrompt: true,
       promptSentAt: null,
     });
 
-    // When promptSentAt is already set on a NOT_MARKED row, shouldPrompt is true even before 18:00
-    await repo.seedEveningPromptsForDate('2026-11-24');
-    const seededRow = await repo.findByDriverAndDate('drv-1', '2026-11-24');
-    expect(seededRow).not.toBeNull();
-    await repo.markPromptsSent([seededRow!.id], beforeSixPm);
-    const calSeeded = await serviceBefore.getDriverCalendar('drv-1');
-    expect(calSeeded.tomorrow.shouldPrompt).toBe(true);
-    expect(calSeeded.tomorrow.promptSentAt).toBe(beforeSixPm.toISOString());
+    const available = await service.markDriverAvailable('drv-1', {});
+    expect(available).toMatchObject({ forDate, responseStatus: 'YES' });
+    expect((await service.getDriverCalendar('drv-1')).tomorrow).toMatchObject({
+      forDate,
+      status: 'YES',
+      shouldPrompt: false,
+    });
 
-    // When first-week availability is already set (YES or UNAVAILABLE), shouldPrompt is false even after 18:00
-    await serviceAfter.setFirstWeekAvailability(
-      { userId: 'hr-1', role: 'HR', regionIds: ['reg-1'] },
-      { driverId: 'drv-2', entries: [{ forDate: '2026-11-24', available: true }] },
-    );
-    const calFirstWeek = await serviceAfter.getDriverCalendar('drv-2');
-    expect(calFirstWeek.tomorrow.status).toBe('YES');
-    expect(calFirstWeek.tomorrow.shouldPrompt).toBe(false);
+    const leave = await service.submitLeaveRequest('drv-1', {});
+    expect(leave).toMatchObject({ forDate, responseStatus: 'NO', requestStatus: 'PENDING' });
+    const updatedCalendar = await service.getDriverCalendar('drv-1');
+    expect(updatedCalendar.pendingLeaveDates).toEqual([forDate]);
+    expect(updatedCalendar.tomorrow).toMatchObject({ forDate, status: 'LEAVE_PENDING', shouldPrompt: false });
+  });
+
+  it('keeps the evening prompt after midnight and honors an explicitly selected date', async () => {
+    const repo = new InMemoryLeaveRequestRepository();
+    const evening = new Date('2026-11-30T12:30:00.000Z');
+    let now = evening;
+    const service = new LeaveRequestService(repo, createMockNotifications(), { now: () => now });
+    repo.drivers.set('drv-1', { id: 'drv-1', driverCode: 'DRV-1', fullName: 'Ravi', status: 'ACTIVE', regionId: 'reg-1' });
+    await service.runEveningAvailabilityPrompt();
+
+    now = new Date('2026-11-30T19:30:00.000Z');
+    expect((await service.getDriverCalendar('drv-1')).tomorrow).toEqual({
+      forDate: '2026-12-01',
+      status: 'NOT_MARKED',
+      shouldPrompt: true,
+      promptSentAt: evening.toISOString(),
+    });
+
+    now = new Date('2026-12-01T12:30:00.000Z');
+    const leave = await service.submitLeaveRequest('drv-1', { forDate: '2026-12-01' });
+    expect(leave.forDate).toBe('2026-12-01');
+    const calendar = await service.getDriverCalendar('drv-1');
+    expect(calendar.pendingLeaveDates).toEqual(['2026-12-01']);
+    expect(calendar.tomorrow).toEqual({
+      forDate: '2026-12-02',
+      status: 'NOT_MARKED',
+      shouldPrompt: true,
+      promptSentAt: null,
+    });
   });
 });

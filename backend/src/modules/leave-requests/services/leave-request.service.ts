@@ -62,19 +62,18 @@ export class LeaveRequestService implements ILeaveRequestService {
     this.clock = config.now ?? (() => new Date());
   }
 
-  // read driver calendar dates and tomorrow prompt status
+  // read driver calendar dates and active check-in status
   async getDriverCalendar(driverId: string): Promise<DriverCalendarData> {
     const driver = await this.requireDriver(driverId);
     const now = this.clock();
     const todayIso = toLocalIsoDate(now, this.operatingHours.timeZone);
-    const tomorrowIso = getTomorrowIsoDate(now, this.operatingHours.timeZone);
+    const checkInDate = this.getCheckInDate(now);
 
     const rows = await this.repository.findDriverCalendarRows(driverId, todayIso);
     const unavailableDates: string[] = [];
     const pendingLeaveDates: string[] = [];
     const rejectedLeaveDates: string[] = [];
-    let tomorrowStatus: TomorrowCalendarStatus = 'NOT_MARKED';
-    let tomorrowRow: LeaveRequestRecord | null = null;
+    let checkInRow: LeaveRequestRecord | null = null;
 
     for (const row of rows) {
       if (row.responseStatus === AvailabilityResponseStatus.NO) {
@@ -87,16 +86,12 @@ export class LeaveRequestService implements ILeaveRequestService {
         }
       }
 
-      if (row.forDate === tomorrowIso) {
-        tomorrowStatus = this.toTomorrowStatus(row);
-        tomorrowRow = row;
+      if (row.forDate === checkInDate) {
+        checkInRow = row;
       }
     }
 
-    const promptSentAt = tomorrowRow?.promptSentAt ?? null;
-    const isPastPromptTime = isAtOrPastLocalTime(now, this.promptTime, this.operatingHours.timeZone);
-    const shouldPrompt =
-      tomorrowStatus === 'NOT_MARKED' && (promptSentAt !== null || isPastPromptTime);
+    const status = checkInRow ? this.toTomorrowStatus(checkInRow) : 'NOT_MARKED';
 
     return {
       driverId: driver.id,
@@ -105,19 +100,20 @@ export class LeaveRequestService implements ILeaveRequestService {
       pendingLeaveDates,
       rejectedLeaveDates,
       tomorrow: {
-        forDate: tomorrowIso,
-        status: tomorrowStatus,
-        shouldPrompt,
-        promptSentAt,
+        forDate: checkInDate,
+        status,
+        shouldPrompt: status === 'NOT_MARKED',
+        promptSentAt: checkInRow?.promptSentAt ?? null,
       },
     };
   }
 
-  // driver taps YES for tomorrow (or target future date)
+  // driver taps YES for the active check-in or selected date
   async markDriverAvailable(driverId: string, dto: MarkAvailableDto): Promise<LeaveRequestRecord> {
     const driver = await this.requireActiveDriver(driverId);
-    const targetDate = this.resolveTargetDate(dto.forDate);
-    this.assertNotPastDate(targetDate);
+    const now = this.clock();
+    const targetDate = dto.forDate ?? this.getCheckInDate(now);
+    this.assertNotPastDate(targetDate, now);
 
     const existing = await this.repository.findByDriverAndDate(driver.id, targetDate);
     if (
@@ -134,8 +130,9 @@ export class LeaveRequestService implements ILeaveRequestService {
   // driver taps NO to submit a leave request
   async submitLeaveRequest(driverId: string, dto: SubmitLeaveRequestDto): Promise<LeaveRequestRecord> {
     const driver = await this.requireActiveDriver(driverId);
-    const targetDate = this.resolveTargetDate(dto.forDate);
-    this.assertNotPastDate(targetDate);
+    const now = this.clock();
+    const targetDate = dto.forDate ?? this.getCheckInDate(now);
+    this.assertNotPastDate(targetDate, now);
 
     const existing = await this.repository.findByDriverAndDate(driver.id, targetDate);
     if (
@@ -338,12 +335,15 @@ export class LeaveRequestService implements ILeaveRequestService {
     return driver;
   }
 
-  private resolveTargetDate(forDate?: string): string {
-    return forDate ?? getTomorrowIsoDate(this.clock(), this.operatingHours.timeZone);
+  private getCheckInDate(now: Date): string {
+    const { timeZone } = this.operatingHours;
+    return isAtOrPastLocalTime(now, this.promptTime, timeZone)
+      ? getTomorrowIsoDate(now, timeZone)
+      : toLocalIsoDate(now, timeZone);
   }
 
-  private assertNotPastDate(isoDate: string): void {
-    const todayIso = toLocalIsoDate(this.clock(), this.operatingHours.timeZone);
+  private assertNotPastDate(isoDate: string, now = this.clock()): void {
+    const todayIso = toLocalIsoDate(now, this.operatingHours.timeZone);
     if (isoDate < todayIso) {
       throw new BadRequestError(`Date ${isoDate} cannot be in the past`);
     }

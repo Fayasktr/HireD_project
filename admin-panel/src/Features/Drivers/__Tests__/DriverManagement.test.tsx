@@ -225,6 +225,31 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       })
     })
 
+    it('shows completed trips, the first two operating regions, and a count of the rest', async () => {
+      server.use(http.get(DRIVER_ENDPOINTS.ROSTER, () => HttpResponse.json({
+        data: {
+          drivers: [{
+            id: 'drv-101',
+            driverCode: 'DRV-1001',
+            fullName: 'Sunil Kulkarni',
+            status: 'ACTIVE',
+            zone: 'Kochi',
+            preferredZones: ['Kochi', 'Alappuzha', 'Thrissur', 'Angamaly'],
+            fleetStats: { hasOngoingTrip: true, activeTripsCount: 2, completedTripsCount: 37 },
+          }],
+        },
+      })))
+
+      renderApp('/drivers')
+
+      const card = within(await screen.findByRole('link', { name: 'Sunil Kulkarni (DRV-1001)' }))
+      expect(card.getByText('37 Trips')).toBeInTheDocument()
+      expect(card.getByText('Kochi')).toBeInTheDocument()
+      expect(card.getByText('Alappuzha')).toBeInTheDocument()
+      expect(card.getByText('+2')).toHaveAttribute('title', 'Thrissur, Angamaly')
+      expect(card.queryByText('Thrissur', { exact: true })).not.toBeInTheDocument()
+    })
+
     it('returns to the fleet directory from a driver profile', async () => {
       const user = userEvent.setup()
       const { router } = renderApp('/drivers/drv-101')
@@ -248,7 +273,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
         http.get(DRIVER_ENDPOINTS.DRIVER_BY_ID(driverId), () => HttpResponse.json({
           data: {
             driver: { id: driverId, fullName: 'Sunil Kulkarni', driverType: 'SALARIED', monthlySalary: '35000.00' },
-            fleetReadiness: { totalCompletedTripsCount: 37 },
+            fleetReadiness: { totalTripsCount: 42, totalCompletedTripsCount: 37, activeOngoingTripsCount: 1 },
           },
         })),
         http.get('/api/v1/staff/drivers/payouts/monthly/:id', ({ params, request }) => {
@@ -278,7 +303,9 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       expect(await screen.findByRole('heading', { name: 'Sunil Kulkarni' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { level: 1, name: 'Driver Details' })).toBeInTheDocument()
       expect(screen.getByText('₹35,000.00')).toBeInTheDocument()
-      expect(screen.getByText('37')).toBeInTheDocument()
+      expect(screen.getByText('Total Trips').parentElement).toHaveTextContent('42')
+      expect(screen.getByText('Completed Trips').parentElement).toHaveTextContent('37')
+      expect(screen.getByText('Ongoing Trips').parentElement).toHaveTextContent('1')
       expect(await screen.findByText('₹1,200.00')).toBeInTheDocument()
       expect(await screen.findByText('Aluva')).toBeInTheDocument()
       await user.click(screen.getByRole('link', { name: 'TRP-HISTORY' }))

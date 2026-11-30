@@ -16,6 +16,7 @@ import {
   UpdateDriverStatusPersistenceResult,
   ImpactedUpcomingTripDto,
   DriverOngoingTripDetailDto,
+  DriverTripCounts,
   SuspendDriverPersistenceInput,
   SuspendDriverPersistenceResult,
   DriverDirectoryQueryDto,
@@ -154,8 +155,8 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
     return this.statusRepo.findOngoingTripByDriverId(driverId);
   }
 
-  public countCompletedTripsByDriverId(driverId: string): Promise<number> {
-    return this.statusRepo.countCompletedTripsByDriverId(driverId);
+  public getDriverTripCounts(driverId: string): Promise<DriverTripCounts> {
+    return this.statusRepo.getDriverTripCounts(driverId);
   }
 
   public suspendDriverWithTripImpact(

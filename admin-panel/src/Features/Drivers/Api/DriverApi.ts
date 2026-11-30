@@ -50,6 +50,7 @@ export function normalizeDriver(raw: unknown): Driver {
   const tripAssignedDates = Array.isArray(r.tripAssignedDates)
     ? (r.tripAssignedDates as unknown[]).map(String)
     : []
+  const completedTripsCount = (r.fleetStats as { completedTripsCount?: unknown } | null)?.completedTripsCount
 
   const rawAssigned =
     (Array.isArray(r.assignedRegions) && r.assignedRegions) ||
@@ -93,6 +94,7 @@ export function normalizeDriver(raw: unknown): Driver {
     profileImageUrl,
     unavailableDates,
     tripAssignedDates,
+    totalTrips: typeof completedTripsCount === 'number' ? completedTripsCount : r.totalTrips,
     assignedRegions:
       assignedRegions.length > 0
         ? assignedRegions
@@ -280,7 +282,9 @@ export const driverApi = {
       const driver = normalizeDriver(detail?.driver || detail)
       return {
         ...driver,
-        totalTrips: detail?.fleetReadiness?.totalCompletedTripsCount ?? driver.totalTrips,
+        totalTrips: detail?.fleetReadiness?.totalTripsCount ?? driver.totalTrips,
+        completedTrips: detail?.fleetReadiness?.totalCompletedTripsCount ?? driver.completedTrips,
+        ongoingTrips: detail?.fleetReadiness?.activeOngoingTripsCount ?? driver.ongoingTrips,
       }
     } catch (err) {
       throw toApiError(err)

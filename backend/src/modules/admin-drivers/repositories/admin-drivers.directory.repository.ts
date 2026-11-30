@@ -180,7 +180,7 @@ export class AdminDriversDirectoryRepository {
         orderBy,
         include: {
           ...driverUserInclude,
-          ...(onboardingQueue ? driverPreferredZonesInclude : {}),
+          ...driverPreferredZonesInclude,
           documents: {
             select: {
               id: true,
@@ -223,7 +223,7 @@ export class AdminDriversDirectoryRepository {
     ]);
 
     const drivers: AdminDriverListItemDto[] = records.map((record: any) =>
-      this.mapDirectoryDriverRecord(record, onboardingQueue)
+      this.mapDirectoryDriverRecord(record)
     );
 
     const summary: DriverOnboardingSummaryDto = {
@@ -235,7 +235,7 @@ export class AdminDriversDirectoryRepository {
     return { drivers, total, summary };
   }
 
-  private mapDirectoryDriverRecord(record: any, onboardingQueue?: boolean): AdminDriverListItemDto {
+  private mapDirectoryDriverRecord(record: any): AdminDriverListItemDto {
     const docsBySlot = new Map<string, any>();
     for (const doc of record.documents || []) {
       docsBySlot.set(doc.documentType + '_' + doc.side, doc);
@@ -319,7 +319,7 @@ export class AdminDriversDirectoryRepository {
       verificationStage: record.verificationStage ?? 'SUBMITTED',
       zone: record.zone,
       regionId: record.regionId ?? null,
-      ...(onboardingQueue ? { preferredZones: mapDriverPreferredZones(record) } : {}),
+      preferredZones: mapDriverPreferredZones(record),
       pincode: record.pincode,
       locality: record.locality,
       vehicleType: fromVehicleTypes(record.vehicleTypes),

@@ -17,6 +17,7 @@ import type {
   DriverDocumentStatus,
   DriverDocumentType,
   DriverOngoingTripDetailDto,
+  DriverTripCounts,
   DriverStatus,
   ImpactedUpcomingTripDto,
   ReviewDriverBankDto,
@@ -109,7 +110,7 @@ export interface IAdminDriversRepository {
   findOngoingTripsCountByDriverId(driverId: string): Promise<number>;
   findUpcomingAssignedTripsByDriverId(driverId: string): Promise<ImpactedUpcomingTripDto[]>;
   findOngoingTripByDriverId(driverId: string): Promise<DriverOngoingTripDetailDto | null>;
-  countCompletedTripsByDriverId(driverId: string): Promise<number>;
+  getDriverTripCounts(driverId: string): Promise<DriverTripCounts>;
   suspendDriverWithTripImpact(
     input: SuspendDriverPersistenceInput
   ): Promise<SuspendDriverPersistenceResult>;

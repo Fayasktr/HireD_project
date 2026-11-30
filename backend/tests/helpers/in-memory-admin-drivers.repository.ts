@@ -28,6 +28,7 @@ import {
   UpdateDriverStatusPersistenceResult,
   ImpactedUpcomingTripDto,
   DriverOngoingTripDetailDto,
+  DriverTripCounts,
   SuspendDriverPersistenceInput,
   SuspendDriverPersistenceResult,
   DriverDirectoryQueryDto,
@@ -474,14 +475,15 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
     return null;
   }
 
-  public async countCompletedTripsByDriverId(driverId: string): Promise<number> {
-    let count = 0;
+  public async getDriverTripCounts(driverId: string): Promise<DriverTripCounts> {
+    const counts = { totalTripsCount: 0, activeOngoingTripsCount: 0, totalCompletedTripsCount: 0 };
     for (const trip of this.seededTrips.values()) {
-      if (trip.driverId === driverId && trip.status === 'CLOSED') {
-        count++;
-      }
+      if (trip.driverId !== driverId) continue;
+      counts.totalTripsCount++;
+      if (trip.status === 'ONGOING') counts.activeOngoingTripsCount++;
+      if (trip.status === 'CLOSED') counts.totalCompletedTripsCount++;
     }
-    return count;
+    return counts;
   }
 
   public async suspendDriverWithTripImpact(

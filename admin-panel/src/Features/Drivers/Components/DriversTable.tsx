@@ -65,16 +65,15 @@ export const DriversTable: React.FC<DriversTableProps> = ({
       {drivers.map((driver) => {
         const isSuspended = driver.status === 'SUSPENDED'
         const driverRegions = getDriverRegionNames(driver, availableRegions)
-        const regionDisplay =
-          driverRegions.length > 0
-            ? driverRegions.join(', ')
-            : driver.zone || driver.preferredZone || driver.district || '—'
+        const remainingRegions = driverRegions.slice(2)
+        const remainingRegionNames = remainingRegions.join(', ')
 
         return (
           <Link
             key={driver.id}
             to={`${DRIVERS}/${driver.id}`}
             aria-label={`${driver.fullName || 'Driver'} (${driver.driverCode})`}
+            aria-description={remainingRegionNames ? `More operating regions: ${remainingRegionNames}` : undefined}
             data-testid={`driver-card-${driver.id}`}
             className="w-full bg-surface border border-border hover:border-primary/40 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-2xl p-5 sm:p-6 transition-all grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-center"
           >
@@ -153,7 +152,7 @@ export const DriversTable: React.FC<DriversTableProps> = ({
                 <MapPin className="w-4 h-4 text-primary shrink-0" />
                 {driverRegions.length > 0 ? (
                   <div className="flex flex-wrap items-center md:justify-center gap-1">
-                    {driverRegions.map((regionName) => (
+                    {driverRegions.slice(0, 2).map((regionName) => (
                       <span
                         key={regionName}
                         className="text-xs font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-primary border border-purple-200"
@@ -161,9 +160,17 @@ export const DriversTable: React.FC<DriversTableProps> = ({
                         {regionName}
                       </span>
                     ))}
+                    {remainingRegions.length > 0 && (
+                      <span
+                        title={remainingRegionNames}
+                        className="text-xs font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-primary border border-purple-200"
+                      >
+                        +{remainingRegions.length}
+                      </span>
+                    )}
                   </div>
                 ) : (
-                  <span>{regionDisplay}</span>
+                  <span>{driver.zone || driver.preferredZone || driver.district || '—'}</span>
                 )}
               </div>
               {driver.locality && (

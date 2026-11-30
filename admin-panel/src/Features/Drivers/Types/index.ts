@@ -111,6 +111,8 @@ export interface Driver {
   vehicleModel?: string | null
   rating?: number
   totalTrips?: number
+  completedTrips?: number
+  ongoingTrips?: number
   walletBalance?: number
   isOnline?: boolean
   bankAccountNumber?: string | null

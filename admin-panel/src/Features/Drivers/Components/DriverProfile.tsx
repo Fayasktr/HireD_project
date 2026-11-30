@@ -392,20 +392,26 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
           {activeTab === 'OVERVIEW' && (
             <div className="space-y-6">
               {/* Quick Stat Tiles */}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-center">
-                  <span className="text-[10px] font-semibold uppercase text-text-muted">Total Trips</span>
-                  <p className="text-lg font-bold text-text mt-0.5">{driver.totalTrips ?? '—'}</p>
-                </div>
+              <dl className={`grid gap-3 ${canViewPrices && driver.walletBalance != null ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+                {[
+                  { label: 'Total Trips', count: driver.totalTrips },
+                  { label: 'Completed Trips', count: driver.completedTrips },
+                  { label: 'Ongoing Trips', count: driver.ongoingTrips },
+                ].map(({ label, count }) => (
+                  <div key={label} className="p-3.5 bg-gray-50 rounded-xl border border-border text-center">
+                    <dt className="text-[10px] font-semibold uppercase text-text-muted">{label}</dt>
+                    <dd className="text-lg font-bold text-text mt-0.5">{count?.toLocaleString('en-IN') ?? '—'}</dd>
+                  </div>
+                ))}
                 {canViewPrices && driver.walletBalance != null && (
                   <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-center">
-                    <span className="text-[10px] font-semibold uppercase text-text-muted">Wallet Balance</span>
-                    <p className="text-lg font-bold text-primary mt-0.5">
+                    <dt className="text-[10px] font-semibold uppercase text-text-muted">Wallet Balance</dt>
+                    <dd className="text-lg font-bold text-primary mt-0.5">
                       ₹{Number(driver.walletBalance).toLocaleString('en-IN')}
-                    </p>
+                    </dd>
                   </div>
                 )}
-              </div>
+              </dl>
 
               {/* Suspension Banner if Suspended */}
               {isSuspended && driver.suspensionReason && (

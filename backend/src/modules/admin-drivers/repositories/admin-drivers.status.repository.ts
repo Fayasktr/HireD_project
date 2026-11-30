@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import {
   AdminDriverEntity,
   DriverOngoingTripDetailDto,
+  DriverTripCounts,
   DriverStatus,
   ImpactedUpcomingTripDto,
   SuspendDriverPersistenceInput,
@@ -158,13 +159,18 @@ export class AdminDriversStatusRepository {
     };
   }
 
-  public async countCompletedTripsByDriverId(driverId: string): Promise<number> {
-    return await this.db.trip.count({
-      where: {
-        driverId,
-        status: 'CLOSED',
-      },
+  public async getDriverTripCounts(driverId: string): Promise<DriverTripCounts> {
+    const counts = await this.prisma.trip.groupBy({
+      by: ['status'],
+      where: { driverId },
+      _count: { _all: true },
     });
+
+    return {
+      totalTripsCount: counts.reduce((total, { _count }) => total + _count._all, 0),
+      activeOngoingTripsCount: counts.find(({ status }) => status === 'ONGOING')?._count._all ?? 0,
+      totalCompletedTripsCount: counts.find(({ status }) => status === 'CLOSED')?._count._all ?? 0,
+    };
   }
 
   public async suspendDriverWithTripImpact(

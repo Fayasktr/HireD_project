@@ -39,7 +39,7 @@ describe.skipIf(!url)('Financial ledger on PostgreSQL', () => {
   it('atomically records legacy credit and payout debit and replays an existing posting', async () => {
     const { trip, driver, input } = await fixture();
     const repository = new PrismaAdminDriversRepository(db!);
-    const batch = await repository.createPayoutBatch(input);
+    const { batch } = await repository.createPayoutBatch(input);
     expect((await db!.tripCommercial.findUniqueOrThrow({ where: { tripId: trip.id } })).payoutBatchId).toBe(batch.id);
     const rows = await db!.financialTransaction.findMany({ where: { partyId: driver.id } });
     expect(rows.map(r => r.type).sort()).toEqual(['CREDIT', 'DEBIT']);

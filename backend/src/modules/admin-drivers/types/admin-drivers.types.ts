@@ -40,6 +40,7 @@ import type {
   BatchReviewOnboardingSlotDto,
   BatchReviewPersistenceResult,
   CreatePayoutBatchPersistenceInput,
+  CreatePayoutBatchResult,
   DriverDirectoryQueryDto,
   DriverDirectoryResponseDto,
   DriverOnboardingBankDocumentDto,
@@ -144,7 +145,7 @@ export interface IAdminDriversRepository {
   findPendingCreditedTrips(driverIds?: string[]): Promise<PendingCreditedTripDto[]>;
   createPayoutBatch(
     input: CreatePayoutBatchPersistenceInput
-  ): Promise<DriverPayoutBatchWithRelations>;
+  ): Promise<CreatePayoutBatchResult>;
 
   findBankAccountByDriverId(driverId: string): Promise<AdminDriverBankAccountRecord | null>;
   updateBankVerification(

@@ -49,7 +49,9 @@ describe('Payout settlement persistence', () => {
   });
   it('records a batch and claims pending earnings in a serializable transaction', async () => {
     const { repository, prisma, tx, input } = setup();
-    expect((await repository.createPayoutBatch(input)).id).toBe('batch');
+    await expect(repository.createPayoutBatch(input)).resolves.toMatchObject({
+      batch: { id: 'batch' }, created: true,
+    });
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
     expect(tx.tripCommercial.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ payoutBatchId: null, walletCreditAmount: { gt: 0 } }),
@@ -84,7 +86,9 @@ describe('Payout settlement persistence', () => {
     const { repository, prisma, input, batch } = setup();
     prisma.$transaction.mockRejectedValue(new Prisma.PrismaClientKnownRequestError('race', { code, clientVersion: '5' }));
     prisma.driverPayoutBatch.findUnique.mockResolvedValue(batch);
-    expect((await repository.createPayoutBatch(input)).id).toBe('batch');
+    await expect(repository.createPayoutBatch(input)).resolves.toMatchObject({
+      batch: { id: 'batch' }, created: false,
+    });
     expect(prisma.driverPayoutBatch.findUnique).toHaveBeenCalledWith(expect.objectContaining({
       where: { idempotencyKey: input.idempotencyKey },
     }));

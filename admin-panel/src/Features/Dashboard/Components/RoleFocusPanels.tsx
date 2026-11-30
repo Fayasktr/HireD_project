@@ -61,8 +61,8 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
               {isRegionalAdmin
                 ? 'Regional Reviews'
                 : role === 'ACCOUNTS'
-                  ? 'Billing & Credit Controls'
-                  : 'Governance & Oversight'}
+                  ? 'Billing & Credit'
+                  : 'Pending Reviews'}
             </h3>
           </div>
           {summary.governance && (
@@ -80,30 +80,30 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
           {summary.governance && (
             <Link
               to={APPROVALS}
-              className="text-left rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
+              className="text-left rounded-lg bg-[#FAF9FC] hover:bg-page border border-border/60 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
               <p className="text-[11px] font-medium text-text-muted leading-snug">Pending Approvals</p>
-              <p className="text-lg font-bold text-text tabular-nums">{summary.governance.pendingApprovals}</p>
+              <p className="text-lg font-semibold text-text tabular-nums">{summary.governance.pendingApprovals}</p>
             </Link>
           )}
 
           {summary.governance && role !== 'ACCOUNTS' && (
             <Link
               to={TRIPS}
-              className="rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
+              className="rounded-lg bg-[#FAF9FC] hover:bg-page border border-border/60 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
-              <p className="text-[11px] font-medium text-text-muted leading-snug">Backdated Reviews</p>
-              <p className="text-lg font-bold text-text tabular-nums">{summary.governance.pendingBackdatedReviews}</p>
+              <p className="text-[11px] font-medium text-text-muted leading-snug">Old Trips to Check</p>
+              <p className="text-lg font-semibold text-text tabular-nums">{summary.governance.pendingBackdatedReviews}</p>
             </Link>
           )}
 
           {role === 'ACCOUNTS' && (
             <Link
               to={TRIP_LOGS}
-              className="rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
+              className="rounded-lg bg-[#FAF9FC] hover:bg-page border border-border/60 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
               <p className="text-[11px] font-medium text-text-muted leading-snug">Trip Billing Logs</p>
-              <p className="text-xs font-bold text-primary inline-flex items-center gap-1">
+              <p className="text-xs font-semibold text-primary inline-flex items-center gap-1">
                 <span>Audit Fares</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </p>
@@ -113,40 +113,40 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
           {isRegionalAdmin && summary.hr && (
             <Link
               to={DRIVER_ONBOARDING}
-              className="rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
+              className="rounded-lg bg-[#FAF9FC] hover:bg-page border border-border/60 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
               <p className="text-[11px] font-medium text-text-muted leading-snug">Driver Documents to Verify</p>
-              <p className="text-lg font-bold text-text tabular-nums">{summary.hr.pendingDocVerification}</p>
+              <p className="text-lg font-semibold text-text tabular-nums">{summary.hr.pendingDocVerification}</p>
             </Link>
           )}
 
           {isRegionalAdmin && summary.operations && (
             <Link
               to={ORDERS}
-              className="rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
+              className="rounded-lg bg-[#FAF9FC] hover:bg-page border border-border/60 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
               <p className="text-[11px] font-medium text-text-muted leading-snug">Orders Held for Credit Review</p>
-              <p className="text-lg font-bold text-text tabular-nums">{summary.operations.heldCreditOrders}</p>
+              <p className="text-lg font-semibold text-text tabular-nums">{summary.operations.heldCreditOrders}</p>
             </Link>
           )}
 
           {summary.finance && (
             <Link
               to={INVOICES}
-              className="rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
+              className="rounded-lg bg-[#FAF9FC] hover:bg-page border border-border/60 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
               <p className="text-[11px] font-medium text-text-muted leading-snug">Pending Statements</p>
-              <p className="text-lg font-bold text-text tabular-nums">{summary.finance.pendingStatements}</p>
+              <p className="text-lg font-semibold text-text tabular-nums">{summary.finance.pendingStatements}</p>
             </Link>
           )}
 
           {summary.finance && (
             <Link
               to={summary.finance.payoutsHeldCount > 0 ? PAYROLL : COMPANIES}
-              className="rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
+              className="rounded-lg bg-[#FAF9FC] hover:bg-page border border-border/60 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
               <p className="text-[11px] font-medium text-text-muted leading-snug">Payouts Held</p>
-              <p className="text-lg font-bold text-text tabular-nums">{summary.finance.payoutsHeldCount}</p>
+              <p className="text-lg font-semibold text-text tabular-nums">{summary.finance.payoutsHeldCount}</p>
             </Link>
           )}
         </div>

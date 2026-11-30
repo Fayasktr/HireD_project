@@ -43,7 +43,6 @@ describe('Phase 2 Role-Based Operations Dashboard', () => {
   })
 
   it('renders Super Admin command center with KPIs, alerts, Today Trips (completed hidden by default), and driver availability', async () => {
-    const user = userEvent.setup()
     renderDashboard({
       id: 'sa-1',
       email: 'superadmin@hired.com',
@@ -75,10 +74,6 @@ describe('Phase 2 Role-Based Operations Dashboard', () => {
       name: 'TRP-2026-101',
     })
     expect(tripLink).toHaveAttribute('href', '/trips/trip-active-1')
-
-    // Toggle "Include completed" to show closed trip
-    await user.click(screen.getByLabelText(/Include completed/i))
-    expect(await screen.findByTestId('trip-row-TRP-2026-102')).toBeInTheDocument()
 
     // Driver Availability Overview
     expect(await screen.findByTestId('avail-count-available')).toHaveTextContent('18')

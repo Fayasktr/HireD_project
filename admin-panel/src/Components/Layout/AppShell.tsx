@@ -70,7 +70,7 @@ const baseNavSections: NavSection[] = [
     ],
   },
   {
-    title: 'FLEET & GOVERNANCE',
+    title: 'DRIVERS & APPROVALS',
     items: [
       { label: 'Driver Directory', icon: Users, path: DRIVERS, permission: 'drivers:view' },
       { label: 'Driver Onboarding', icon: UserPlus, path: DRIVER_ONBOARDING, permission: 'drivers:onboard' },
@@ -79,7 +79,7 @@ const baseNavSections: NavSection[] = [
     ],
   },
   {
-    title: 'COMMERCIAL & FINANCE',
+    title: 'COMPANIES & BILLING',
     items: [
       { label: 'Companies', icon: Building2, path: COMPANIES, permission: 'companies:view' },
       { label: 'Invoices & Statements', icon: FileText, path: INVOICES, permission: 'invoices:view' },

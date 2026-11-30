@@ -32,6 +32,16 @@ const SEVERITY_STYLE: Record<
   },
 }
 
+const SHORT_ALERT_TITLES: Record<string, string> = {
+  'Pending Leave / Unavailability Requests': 'Pending Leave Requests',
+  'Orders Held for Credit Approval': 'Orders on Credit Hold',
+  'Overdue Driver SLA Escalations': 'Driver SLA Overdue',
+  'Overdue Approval SLA Escalations': 'Approval SLA Overdue',
+  'Payouts Held for Verification': 'Payouts Held',
+  'Backdated Trips Pending Review': 'Old Trips to Review',
+  'Driver Leads Awaiting Verification': 'Driver KYC Pending',
+}
+
 export const AttentionRequiredSection: React.FC<AttentionRequiredSectionProps> = ({
   alerts,
   isLoading,
@@ -50,13 +60,13 @@ export const AttentionRequiredSection: React.FC<AttentionRequiredSectionProps> =
   }
 
   const allItems = alerts?.items ?? []
-  const visibleItems = showAll ? allItems : allItems.slice(0, 4)
-  const hasMore = allItems.length > 4
+  const visibleItems = showAll ? allItems : allItems.slice(0, 3)
+  const hasMore = allItems.length > 3
 
   return (
     <section
       aria-labelledby="attention-required-heading"
-      className="bg-surface border border-border rounded-xl px-4 py-3.5 space-y-3 shadow-(--shadow-card)"
+      className="bg-[#FAF9FC] border border-border/90 rounded-xl px-4 py-3 space-y-2.5"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -64,7 +74,7 @@ export const AttentionRequiredSection: React.FC<AttentionRequiredSectionProps> =
             id="attention-required-heading"
             className="text-xs font-semibold text-text-muted"
           >
-            Attention Required
+            Needs Attention
           </h3>
           {alerts && alerts.totalAlerts > 0 && (
             <span className="px-1.5 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold tabular-nums">
@@ -78,20 +88,20 @@ export const AttentionRequiredSection: React.FC<AttentionRequiredSectionProps> =
             onClick={() => setShowAll((prev) => !prev)}
             className="text-xs font-semibold text-primary hover:underline cursor-pointer"
           >
-            {showAll ? 'Show top 4' : `Show all (${allItems.length})`}
+            {showAll ? 'Show top 3' : `Show all (${allItems.length})`}
           </button>
         )}
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 animate-pulse">
-          {[1, 2, 3, 4].map((i) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 animate-pulse">
+          {[1, 2, 3].map((i) => (
             <div key={i} className="h-11 rounded-lg bg-slate-100 border border-border" />
           ))}
         </div>
       ) : isError ? (
         <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 flex items-center justify-between gap-3">
-          <span className="text-xs text-red-800 font-medium">Failed to load operational alerts.</span>
+          <span className="text-xs text-red-800 font-medium">Could not load alerts.</span>
           <button
             type="button"
             onClick={onRetry}
@@ -103,10 +113,10 @@ export const AttentionRequiredSection: React.FC<AttentionRequiredSectionProps> =
       ) : allItems.length === 0 ? (
         <div className="flex items-center gap-2 text-xs text-emerald-700 py-0.5">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span className="font-medium">All clear — no pending operational exceptions or SLA alerts.</span>
+          <span className="font-medium">All clear — nothing needs your attention right now.</span>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {visibleItems.map((item) => {
             const style = SEVERITY_STYLE[item.severity]
             const Icon = style.icon
@@ -117,11 +127,13 @@ export const AttentionRequiredSection: React.FC<AttentionRequiredSectionProps> =
                 data-testid={`alert-item-${item.id}`}
                 title={item.description}
                 onClick={() => handleAlertClick(item)}
-                className={`group w-full text-left flex items-center justify-between gap-2 rounded-lg border border-border border-l-3 ${style.border} bg-page/60 hover:bg-page px-3 py-2 transition-colors cursor-pointer`}
+                className={`group w-full text-left flex items-center justify-between gap-2.5 rounded-lg border border-border border-l-3 ${style.border} bg-surface hover:bg-page/60 px-3 py-2.5 transition-colors cursor-pointer`}
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <Icon className="w-3.5 h-3.5 shrink-0 text-text-muted" />
-                  <span className="text-xs font-semibold text-text truncate">{item.title}</span>
+                  <span className="text-xs font-semibold text-text leading-snug">
+                    {SHORT_ALERT_TITLES[item.title] ?? item.title}
+                  </span>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span

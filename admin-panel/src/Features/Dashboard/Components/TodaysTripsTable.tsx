@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowUpRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -90,7 +91,7 @@ function verificationBadge(trip: DashboardTripItem) {
   }
   return (
     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
-      Awaiting Reading
+      No Reading Yet
     </span>
   )
 }
@@ -169,7 +170,7 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
                     : 'text-text-muted hover:text-text'
                 }`}
               >
-                All Active
+                Active
               </button>
               <button
                 type="button"
@@ -191,19 +192,9 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
                     : 'text-text-muted hover:text-text'
                 }`}
               >
-                Discrepancies
+                Distance Issues
               </button>
             </div>
-
-            <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-page text-xs font-medium text-text cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={filters.includeCompleted}
-                onChange={(e) => onFilterChange({ includeCompleted: e.target.checked, page: 1 })}
-                className="rounded accent-primary cursor-pointer"
-              />
-              <span>Include completed</span>
-            </label>
 
             <Link
               to={TRIPS}
@@ -215,77 +206,89 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
           </div>
         </div>
 
-        {/* Compact Secondary Filters */}
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filter by entity type"
-            value={filters.entityType ?? ''}
-            onChange={(e) =>
-              onFilterChange({
-                entityType: e.target.value as 'B2B' | 'B2C' | '',
-                category: '',
-                b2cType: '',
-                page: 1,
-              })
-            }
-            className="h-8 px-2.5 rounded-lg border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
-          >
-            <option value="">All Entities</option>
-            <option value="B2B">B2B</option>
-            <option value="B2C">B2C</option>
-          </select>
-
-          {filters.entityType === 'B2C' ? (
+        {/* Compact Weightless Filter Strip */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="relative">
             <select
-              aria-label="Filter by B2C trip type"
-              value={filters.b2cType ?? ''}
+              aria-label="Filter by entity type"
+              value={filters.entityType ?? ''}
               onChange={(e) =>
-                onFilterChange({ b2cType: e.target.value as DashboardTripsFilters['b2cType'], page: 1 })
+                onFilterChange({
+                  entityType: e.target.value as 'B2B' | 'B2C' | '',
+                  category: '',
+                  b2cType: '',
+                  page: 1,
+                })
               }
-              className="h-8 px-2.5 rounded-lg border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
+              className="h-7 appearance-none pl-2.5 pr-7 rounded-lg border border-transparent hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors cursor-pointer"
             >
-              <option value="">All B2C Types</option>
-              <option value="ONE_WAY">One Way</option>
-              <option value="ROUND_TRIP">Round Trip</option>
-            </select>
-          ) : (
-            <select
-              aria-label="Filter by trip category"
-              value={filters.category ?? ''}
-              onChange={(e) => onFilterChange({ category: e.target.value, page: 1 })}
-              className="h-8 px-2.5 rounded-lg border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
-            >
-              <option value="">All Categories</option>
-              <option value="DELIVERY">Delivery</option>
-              <option value="RETURN">Return</option>
-              <option value="VEHICLE_CHANGE">Vehicle Change</option>
-              <option value="OTHER_WORKS">Other Works</option>
+              <option value="">B2B &amp; B2C</option>
+              <option value="B2B">B2B</option>
               <option value="B2C">B2C</option>
             </select>
+            <ChevronDown className="w-3 h-3 text-text-muted pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+          </div>
+
+          {filters.entityType === 'B2C' ? (
+            <div className="relative">
+              <select
+                aria-label="Filter by B2C trip type"
+                value={filters.b2cType ?? ''}
+                onChange={(e) =>
+                  onFilterChange({ b2cType: e.target.value as DashboardTripsFilters['b2cType'], page: 1 })
+                }
+                className="h-7 appearance-none pl-2.5 pr-7 rounded-lg border border-transparent hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors cursor-pointer"
+              >
+                <option value="">All B2C Types</option>
+                <option value="ONE_WAY">One Way</option>
+                <option value="ROUND_TRIP">Round Trip</option>
+              </select>
+              <ChevronDown className="w-3 h-3 text-text-muted pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            </div>
+          ) : (
+            <div className="relative">
+              <select
+                aria-label="Filter by trip category"
+                value={filters.category ?? ''}
+                onChange={(e) => onFilterChange({ category: e.target.value, page: 1 })}
+                className="h-7 appearance-none pl-2.5 pr-7 rounded-lg border border-transparent hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors cursor-pointer"
+              >
+                <option value="">All Categories</option>
+                <option value="DELIVERY">Delivery</option>
+                <option value="RETURN">Return</option>
+                <option value="VEHICLE_CHANGE">Vehicle Change</option>
+                <option value="OTHER_WORKS">Other Works</option>
+                <option value="B2C">B2C</option>
+              </select>
+              <ChevronDown className="w-3 h-3 text-text-muted pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            </div>
           )}
 
-          <select
-            aria-label="Filter by trip status"
-            value={filters.status ?? ''}
-            onChange={(e) => onFilterChange({ status: e.target.value, page: 1 })}
-            className="h-8 px-2.5 rounded-lg border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
-          >
-            <option value="">All Statuses</option>
-            <option value="ASSIGNED">Assigned</option>
-            <option value="DRIVER_REACHED_PICKUP">Reached Pickup</option>
-            <option value="ONGOING">Ongoing</option>
-            <option value="DRIVER_REACHED_DESTINATION">Reached Destination</option>
-            <option value="ISSUE_IN_BETWEEN_TRIP">Issue in Trip</option>
-            <option value="CLOSED">Closed (Completed)</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
+          <div className="relative">
+            <select
+              aria-label="Filter by trip status"
+              value={filters.status ?? ''}
+              onChange={(e) => onFilterChange({ status: e.target.value, page: 1 })}
+              className="h-7 appearance-none pl-2.5 pr-7 rounded-lg border border-transparent hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors cursor-pointer"
+            >
+              <option value="">All Statuses</option>
+              <option value="ASSIGNED">Assigned</option>
+              <option value="DRIVER_REACHED_PICKUP">Reached Pickup</option>
+              <option value="ONGOING">Ongoing</option>
+              <option value="DRIVER_REACHED_DESTINATION">Reached Destination</option>
+              <option value="ISSUE_IN_BETWEEN_TRIP">Issue in Trip</option>
+              <option value="CLOSED">Closed (Completed)</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+            <ChevronDown className="w-3 h-3 text-text-muted pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+          </div>
 
           <input
             type="date"
             aria-label="Filter by trip date"
             value={filters.date}
             onChange={(e) => onFilterChange({ date: e.target.value, page: 1 })}
-            className="h-8 px-2.5 rounded-lg border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
+            className="h-7 px-2.5 rounded-lg border border-transparent hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors"
           />
         </div>
       </div>

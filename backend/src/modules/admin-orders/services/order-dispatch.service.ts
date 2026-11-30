@@ -527,6 +527,19 @@ export class OrderDispatchService {
       body: `Trip ${result.trip.code} has been reassigned.`,
       data: { type: 'TRIP_REASSIGNED', tripId: result.trip.id, tripCode: result.trip.code },
     });
+    if (trip.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: trip.companyId,
+        title: 'Driver Reassigned',
+        body: `Driver for trip ${result.trip.code} has been reassigned to ${result.newDriver.fullName ?? result.newDriver.driverCode}.`,
+        type: 'DRIVER_REASSIGNED',
+        data: {
+          tripId: result.trip.id,
+          tripCode: result.trip.code,
+          ...(result.trip.orderId ? { orderId: result.trip.orderId } : {}),
+        },
+      });
+    }
 
     await this.activityLogger.recordSafe({
       tripId: result.trip.id,

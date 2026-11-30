@@ -455,14 +455,14 @@ export async function findTripById(prisma: PrismaClient, tripId: string): Promis
     const trip = await prisma.trip.findFirst({
       where: { status: 'ASSIGNED' },
       orderBy: { updatedAt: 'desc' },
-      include: { closure: true, route: { select: { pickupLatitude: true, pickupLongitude: true } } },
+      include: { closure: true, route: { select: { pickupLatitude: true, pickupLongitude: true } }, order: { select: { companyId: true } } },
     });
     return trip ? toTripDomain(trip) : null;
   }
 
   const trip = await prisma.trip.findUnique({
     where: { id: tripId },
-    include: { closure: true, route: { select: { pickupLatitude: true, pickupLongitude: true } } },
+    include: { closure: true, route: { select: { pickupLatitude: true, pickupLongitude: true } }, order: { select: { companyId: true } } },
   });
   return trip ? toTripDomain(trip) : null;
 }

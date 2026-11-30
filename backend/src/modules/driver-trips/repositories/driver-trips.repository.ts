@@ -24,6 +24,7 @@ export interface TripRecord {
   id: string;
   code: string;
   orderId?: string | null;
+  companyId?: string | null;
   pickupRegionId?: string | null;
   driverId: string;
   status: string;

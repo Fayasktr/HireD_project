@@ -25,7 +25,7 @@ export const ACTIVE_TRIP_INCLUDE = {
   closure: true,
   commercial: true,
   order: {
-    select: { workType: true, pickupRegionId: true },
+    select: { workType: true, pickupRegionId: true, companyId: true },
   },
 
   concerns: {
@@ -155,6 +155,7 @@ export function toTripRecord(trip: any): TripRecord {
     id: trip.id,
     code: trip.code,
     orderId: trip.orderId ?? null,
+    companyId: trip.order?.companyId ?? null,
     pickupRegionId: trip.pickupRegionId ?? trip.order?.pickupRegionId ?? null,
     driverId: trip.driverId,
     status: trip.status,

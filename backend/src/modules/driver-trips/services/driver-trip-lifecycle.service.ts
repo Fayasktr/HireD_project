@@ -105,6 +105,19 @@ export class DriverTripLifecycleService {
         ...(dto.startOdometerReading !== undefined ? { startOdometerReading: dto.startOdometerReading } : {}),
       },
     });
+    if (startedTrip.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: startedTrip.companyId,
+        title: 'Trip Started',
+        body: `Driver has started trip ${startedTrip.code}.`,
+        type: 'TRIP_STARTED',
+        data: {
+          tripId: startedTrip.id,
+          tripCode: startedTrip.code,
+          ...(startedTrip.orderId ? { orderId: startedTrip.orderId } : {}),
+        },
+      });
+    }
     const supportContact = await this.supportContactResolver.resolveForRegion(startedTrip.pickupRegionId ?? null);
     return this.mapper.toDriverTrip(startedTrip, startedAt, supportContact);
   }
@@ -187,6 +200,21 @@ export class DriverTripLifecycleService {
     // notify accounts admins when a B2C trip completes
     if (closedTrip.entityType === 'B2C') {
       await this.notifyAccountsForB2cCompletion(closedTrip, crosscheck.odometerDistanceKm, crosscheck.payoutHoldStatus);
+    }
+
+    if (closedTrip.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: closedTrip.companyId,
+        title: 'Trip Completed',
+        body: `Trip ${closedTrip.code} has been completed (${crosscheck.odometerDistanceKm} km).`,
+        type: 'TRIP_COMPLETED',
+        data: {
+          tripId: closedTrip.id,
+          tripCode: closedTrip.code,
+          ...(closedTrip.orderId ? { orderId: closedTrip.orderId } : {}),
+          odometerDistanceKm: String(crosscheck.odometerDistanceKm),
+        },
+      });
     }
 
     const supportContact = await this.supportContactResolver.resolveForRegion(closedTrip.pickupRegionId ?? null);

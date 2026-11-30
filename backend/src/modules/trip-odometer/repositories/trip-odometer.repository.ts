@@ -2,6 +2,8 @@ import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payou
 import { Prisma, PrismaClient, TripOdometerVerification, TripPayoutStatus } from '@prisma/client';
 import { estimateClientCharge } from '@shared/credit/revolving-credit.helper.js';
 import { calculateChartPayout } from '@shared/payout/driver-chart-payout.calculator.js';
+import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
+import { ConflictError } from '@shared/errors/app.error.js';
 import { DiscrepancyQueryDto } from '../types/trip-odometer.types.js';
 
 export interface ITripOdometerRepository {
@@ -225,9 +227,19 @@ export class TripOdometerRepository implements ITripOdometerRepository {
   ): Promise<TripOdometerVerification> {
     return this.prisma.$transaction(async (tx) => {
       await lockOutsourcedTrip(tx, tripId);
-      const driver = await tx.trip.findUnique({
-        where: { id: tripId }, select: { driver: { select: { driverType: true } } },
+      const payout = await tx.trip.findUnique({
+        where: { id: tripId },
+        select: {
+          driverId: true,
+          driver: { select: { driverType: true } },
+          commercial: { select: { payoutBatchId: true, payoutCreditedAt: true } },
+          odometerVerification: { select: { isDiscrepancyHeld: true } },
+        },
       });
+      if (!payout?.odometerVerification?.isDiscrepancyHeld ||
+          payout.commercial?.payoutBatchId || payout.commercial?.payoutCreditedAt) {
+        throw new ConflictError('Trip has no unresolved odometer hold eligible for review');
+      }
       const updated = await tx.tripOdometerVerification.update({
         where: { tripId },
         data: {
@@ -335,7 +347,6 @@ export class TripOdometerRepository implements ITripOdometerRepository {
                 where: { tripId },
                 data: {
                   walletCreditAmount: calc.calculatedAmount,
-                  payoutHoldStatus: 'APPROVED',
                 },
               });
             }
@@ -350,8 +361,43 @@ export class TripOdometerRepository implements ITripOdometerRepository {
         }
       }
 
-      if (driver?.driver.driverType === 'OUTSOURCED') {
+      if (payout.driver.driverType === 'OUTSOURCED') {
         await creditEligibleOutsourcedShare(tx, tripId, params.resolvedAt);
+      } else {
+        const commercial = await tx.tripCommercial.findUnique({
+          where: { tripId },
+          select: { walletCreditAmount: true },
+        });
+        const amount = commercial?.walletCreditAmount;
+        const hasCredit = amount?.greaterThan(0) ?? false;
+        const released = await tx.tripCommercial.updateMany({
+          where: {
+            tripId,
+            payoutBatchId: null,
+            payoutCreditedAt: null,
+            trip: { status: 'CLOSED', OR: [{ isBackdated: false }, { backdatedApprovedById: { not: null } }] },
+            OR: [{ payoutHoldStatus: 'PENDING_REVIEW' }, { payoutStatus: 'HELD_FOR_REVIEW' }],
+          },
+          data: {
+            payoutHoldStatus: 'APPROVED',
+            payoutStatus: hasCredit ? 'CREDITED' : 'NONE',
+            payoutCreditedAt: hasCredit ? params.resolvedAt : null,
+          },
+        });
+        if (released.count === 1) {
+          if (amount && hasCredit) {
+            await postTripEarning(tx, { id: tripId, driverId: payout.driverId }, amount, params.resolvedAt);
+          }
+          await tx.tripPayoutSnapshot.updateMany({
+            where: { tripId, isHeldForReview: true },
+            data: {
+              isHeldForReview: false,
+              holdReason: null,
+              releasedById: params.resolvedById,
+              releasedAt: params.resolvedAt,
+            },
+          });
+        }
       }
       return updated;
     });

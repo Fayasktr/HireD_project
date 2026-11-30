@@ -438,6 +438,7 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
       orderId: null,
       commercial: { tripAmount: new Prisma.Decimal(2000), payoutStatus: 'NONE', payoutBatchId: null },
       driver: { driverType: 'OUTSOURCED', payoutRateConfig: { baseRate: 250, perKmRate: 10 } },
+      execution: { startOdometerReading: new Prisma.Decimal(1000), startOdometerPhotoPath: evidenceKey('8') },
       expenses: [{ id: 'exp-1' }],
       order: null,
     });
@@ -504,6 +505,19 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
     }));
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
+        odometerVerification: {
+          upsert: {
+            create: expect.objectContaining({
+              startOdometerReading: new Prisma.Decimal(1000),
+              startOdometerPhotoKey: evidenceKey('8'),
+              endOdometerReading: 1050,
+              endOdometerPhotoKey: evidenceKey('9'),
+              discrepancyPercent: 66.67,
+              isDiscrepancyHeld: true,
+            }),
+            update: expect.objectContaining({ isDiscrepancyHeld: true }),
+          },
+        },
         commercial: {
           upsert: {
             create: expect.objectContaining({

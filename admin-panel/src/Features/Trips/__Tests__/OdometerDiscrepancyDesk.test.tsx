@@ -3,7 +3,10 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/Test/Setup'
 import { TripDetailDrawer } from '../Components/TripDetailDrawer'
+import { TripOdometerVerificationCard } from '../Components/TripOdometerVerificationCard'
 import { ResolveOdometerModal } from '../Components/ResolveOdometerModal'
 import { TripsPage } from '../Pages/TripsPage'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
@@ -179,6 +182,26 @@ describe('Odometer vs. GPS Distance Variance Review Desk (Workstream 4: FR-601 t
       expect(handleSuccess).toHaveBeenCalled()
       expect(handleClose).toHaveBeenCalled()
     })
+  })
+
+  it('shows trip readings without a resolve action when the verification record is missing', async () => {
+    server.use(http.get('/api/v1/staff/odometer/:tripId', () => new HttpResponse(null, { status: 404 })))
+    const { queryClient } = renderWithClient(
+      <TripOdometerVerificationCard trip={{
+        ...mockTripWithHeldVariance,
+        startOdometerReading: 12400,
+        endOdometerReading: 12455,
+        evidence: { discrepancyPercent: 23.64 } as Trip['evidence'],
+      }} />
+    )
+
+    await waitFor(() => {
+      expect(queryClient.getQueryState(['trip-odometer', 'verification', 'trip-101'])?.status).toBe('error')
+    })
+    expect(screen.getByText('Evidence Recorded')).toBeInTheDocument()
+    expect(screen.getByText('12,400 km')).toBeInTheDocument()
+    expect(screen.getByText('23.6%')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Resolve Distance Variance/i })).not.toBeInTheDocument()
   })
 
   it('resolves variance with ADJUST action after validating authorized distance input', async () => {

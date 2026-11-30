@@ -356,7 +356,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         select: {
           id: true, orderId: true, commercial: true,
           driver: { select: { driverType: true, payoutRateConfig: true, salaryPayoutPercent: true } },
-          execution: { select: { startedAt: true } },
+          execution: { select: { startedAt: true, startOdometerReading: true, startOdometerPhotoPath: true } },
           expenses: { select: { id: true }, take: 1 },
           order: {
             select: {
@@ -436,6 +436,19 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       };
       const executionUpdate = buildCloseExecutionUpdateData(input);
       const closureData = { outcome: input.outcome, closedBy: input.closedBy };
+      const verification = input.payoutHoldStatus === 'PENDING_REVIEW' && trip.execution?.startOdometerReading != null
+        ? {
+            startOdometerReading: trip.execution.startOdometerReading,
+            startOdometerPhotoKey: trip.execution.startOdometerPhotoPath,
+            endOdometerReading: input.endOdometerReading,
+            endOdometerPhotoKey: input.endOdometerPhotoPath,
+            odometerDistanceKm: input.odometerDistanceKm,
+            gpsDistanceKm: input.gpsDistanceKm,
+            discrepancyPercent: input.discrepancyPercent,
+            driverExplanation: input.driverExplanation,
+            isDiscrepancyHeld: true,
+          }
+        : null;
 
       const closedTrip = await tx.trip.update({
         where: { id: trip.id },
@@ -449,6 +462,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           },
           closure: { upsert: { create: closureData, update: closureData } },
           commercial: { upsert: { create: commercial, update: commercial } },
+          ...(verification ? { odometerVerification: { upsert: { create: verification, update: verification } } } : {}),
         },
         include: ACTIVE_TRIP_INCLUDE,
       });
@@ -485,6 +499,10 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         where: { tripId },
         create: { tripId, driverExplanation: explanation },
         update: { driverExplanation: explanation },
+      });
+      await tx.tripOdometerVerification.updateMany({
+        where: { tripId, isDiscrepancyHeld: true },
+        data: { driverExplanation: explanation },
       });
       return true;
     });

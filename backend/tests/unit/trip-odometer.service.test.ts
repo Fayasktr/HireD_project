@@ -249,7 +249,7 @@ describe('TripOdometerService Unit Tests', () => {
   });
 
   describe('resolveDiscrepancy', () => {
-    it('resolves discrepancy with ACCEPT and releases payout to CREDITED', async () => {
+    it('resolves discrepancy with ACCEPT through the repository', async () => {
       (repository.findVerificationByTripId as any).mockResolvedValue({
         id: 'odo-uuid-1',
         tripId: 'trip-uuid-1',
@@ -274,9 +274,9 @@ describe('TripOdometerService Unit Tests', () => {
       });
 
       expect(result.isDiscrepancyHeld).toBe(false);
-      expect(repository.updateTripCommercialPayoutStatus).toHaveBeenCalledWith(
+      expect(repository.resolveDiscrepancy).toHaveBeenCalledWith(
         'trip-uuid-1',
-        TripPayoutStatus.CREDITED
+        expect.objectContaining({ resolvedById: 'admin-1', adjustedDistanceKm: undefined })
       );
     });
 
@@ -307,9 +307,9 @@ describe('TripOdometerService Unit Tests', () => {
       });
 
       expect(result.odometerDistanceKm).toBe(85);
-      expect(repository.updateTripCommercialPayoutStatus).toHaveBeenCalledWith(
+      expect(repository.resolveDiscrepancy).toHaveBeenCalledWith(
         'trip-uuid-1',
-        TripPayoutStatus.CREDITED
+        expect.objectContaining({ adjustedDistanceKm: 85 })
       );
     });
 

@@ -42,7 +42,7 @@ function buildFallbackOdometerData(trip: Trip): TripOdometerVerification | null 
     odometerDistanceKm,
     gpsDistanceKm: ev?.gpsDistanceKm ?? null,
     discrepancyPercent: ev?.discrepancyPercent ?? null,
-    isDiscrepancyHeld: Boolean(ev?.discrepancyPercent != null && ev.discrepancyPercent > 10),
+    isDiscrepancyHeld: false,
     driverExplanation: ev?.driverExplanation ?? null,
     resolvedById: null,
     resolutionNote: null,
@@ -134,7 +134,7 @@ export const TripOdometerVerificationCard: React.FC<TripOdometerVerificationCard
         ) : (
           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-700 border border-gray-300 flex items-center gap-1">
             <CheckCircle2 className="w-3 h-3 text-gray-500" />
-            Verified
+            {fetchedOdometerData ? 'Verified' : 'Evidence Recorded'}
           </span>
         )}
       </div>
@@ -263,7 +263,9 @@ export const TripOdometerVerificationCard: React.FC<TripOdometerVerificationCard
           <div className="flex items-start gap-2">
             <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
             <div className="text-xs text-amber-900 leading-snug">
-              <span className="font-bold block">Distance Variance Exceeds SLA Threshold (&gt; 10%)</span>
+              <span className="font-bold block">
+                {isHighVariance ? 'Distance Variance Exceeds SLA Threshold (> 10%)' : 'Distance Verification Requires Review'}
+              </span>
               Under PRD FR-609, driver wallet credit is held pending Operations/Admin review of physical odometer evidence.
             </div>
           </div>
@@ -304,7 +306,7 @@ export const TripOdometerVerificationCard: React.FC<TripOdometerVerificationCard
       )}
 
       {/* Resolve Modal */}
-      {isResolveModalOpen && (
+      {isResolveModalOpen && fetchedOdometerData?.isDiscrepancyHeld && (
         <ResolveOdometerModal
           tripId={trip.id}
           tripCode={trip.tripCode}

@@ -70,8 +70,10 @@ describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
         trip: {
           findUnique: vi.fn().mockResolvedValue({
             id: 'trip-1',
+            driverId: 'drv-1',
             editAuditLog: [],
             driver: { driverType: 'COMMISSION', salaryPayoutPercent: new Prisma.Decimal(25) },
+            odometerVerification: { isDiscrepancyHeld: true },
             execution: { startedAt: new Date('2026-11-24T05:00:00.000Z'), completedAt: null },
             payoutSnapshot: { id: 'snap-1' },
             commercial: { tripId: 'trip-1' },
@@ -93,9 +95,16 @@ describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
         },
         tripPayoutSnapshot: {
           upsert: vi.fn().mockResolvedValue({}),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         tripCommercial: {
+          findUnique: vi.fn().mockResolvedValue({ walletCreditAmount: new Prisma.Decimal(450) }),
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        },
+        financialTransaction: {
+          createMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findUnique: vi.fn().mockImplementation(async () =>
+            tx.financialTransaction.createMany.mock.calls[0][0].data[0]),
         },
       };
       const prisma: any = {
@@ -141,10 +150,17 @@ describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
           where: { tripId: 'trip-1' },
           data: expect.objectContaining({
             walletCreditAmount: new Prisma.Decimal(450),
-            payoutHoldStatus: 'APPROVED',
           }),
         }),
       );
+      expect(tx.tripCommercial.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ tripId: 'trip-1', payoutCreditedAt: null }),
+        data: expect.objectContaining({ payoutHoldStatus: 'APPROVED', payoutStatus: 'CREDITED' }),
+      }));
+      expect(tx.financialTransaction.createMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ category: 'TRIP_EARNING', driverId: 'drv-1', amount: '450.00' })],
+        skipDuplicates: true,
+      });
     });
 
     it('calculates client statement tripAmount from reviewed odometerDistanceKm when override is unset', () => {

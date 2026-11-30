@@ -14,6 +14,7 @@ import { createStaffTripCommercialsRouter } from '@modules/admin-price-charts/ro
 import { PriceChartsService } from '@modules/admin-price-charts/services/price-charts.service.js';
 import { PrismaDriverTripsRepository } from '@modules/driver-trips/repositories/driver-trips.repository.js';
 import { TripOdometerRepository } from '@modules/trip-odometer/repositories/trip-odometer.repository.js';
+import { TripOdometerService } from '@modules/trip-odometer/services/trip-odometer.service.js';
 import { OUTSOURCED_PAYOUT_HOLD_THRESHOLD } from '@modules/admin-price-charts/services/price-charts.service.js';
 
 // Use an explicitly configured, migrated test database with synthetic fixtures.
@@ -160,6 +161,48 @@ describe.skipIf(!url)('Regional Lead/Head approvals on PostgreSQL', () => {
     });
     expect((await decide(lead, approvalId)).body.data.status).toBe('APPROVED');
     expect((await ledger()).map(entry => entry.amount.toNumber())).toEqual([amount]);
+  });
+
+  it('reviews a driver-closed distance hold and posts the earning once', async () => {
+    const { trip, admin, ledger } = await fixture();
+    await db!.driver.update({ where: { id: trip.driverId }, data: { driverType: 'COMMISSION' } });
+    await db!.trip.update({
+      where: { id: trip.id },
+      data: {
+        status: 'ONGOING',
+        odometerVerification: { delete: true },
+        execution: { create: { dropOtp: '482193', startOdometerReading: 1000 } },
+        commercial: { create: { tripAmount: 1000, driverSplitPercent: 70 } },
+      },
+    });
+    const trips = new PrismaDriverTripsRepository(db!);
+    await trips.closeOngoingTrip({
+      tripId: trip.id, driverId: trip.driverId, otp: '482193', otpChannel: 'RECEIVER_OTP',
+      endOdometerReading: 1100, endOdometerPhotoPath: 'test-odometer.jpg', odometerDistanceKm: 100,
+      gpsDistanceKm: 5, discrepancyPercent: 1900, gpsSignalPoor: false, driverExplanation: null,
+      payoutHoldStatus: 'PENDING_REVIEW', payoutStatus: 'DECIDED_BY_ADMIN',
+      completedAt: new Date(), outcome: 'COMPLETED', closedBy: 'DRIVER', confirmZeroExpenses: true,
+    });
+    await trips.saveDiscrepancyExplanation(trip.id, trip.driverId, 'Confirmed detour.');
+
+    const service = new TripOdometerService(new TripOdometerRepository(db!));
+    expect(await service.getVerification(trip.id)).toMatchObject({
+      discrepancyPercent: 1900, isDiscrepancyHeld: true, driverExplanation: 'Confirmed detour.',
+    });
+    expect(await ledger()).toHaveLength(0);
+
+    const resolve = () => service.resolveDiscrepancy(admin.id, trip.id, {
+      action: 'ACCEPT', resolutionNotes: 'Reviewed driver evidence.',
+    });
+    const results = await Promise.allSettled([resolve(), resolve()]);
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find(result => result.status === 'rejected')).toMatchObject({
+      reason: { statusCode: 409 },
+    });
+    expect(await db!.tripCommercial.findUnique({ where: { tripId: trip.id } })).toMatchObject({
+      payoutStatus: 'CREDITED', payoutHoldStatus: 'APPROVED', payoutCreditedAt: expect.any(Date),
+    });
+    expect((await ledger()).map(entry => entry.amount.toNumber())).toEqual([700]);
   });
 
   it('lets Lead/Head decide a regional credit limit proposal and reserves global charts for Admin', async () => {

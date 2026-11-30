@@ -134,18 +134,12 @@ export class LeaveRequestService implements ILeaveRequestService {
     const targetDate = dto.forDate ?? this.getCheckInDate(now);
     this.assertNotPastDate(targetDate, now);
 
-    const existing = await this.repository.findByDriverAndDate(driver.id, targetDate);
-    if (
-      existing &&
-      existing.responseStatus === AvailabilityResponseStatus.NO &&
-      (existing.requestStatus === LeaveRequestStatus.PENDING ||
-        existing.requestStatus === LeaveRequestStatus.APPROVED)
-    ) {
-      return existing;
+    const { record, submitted } = await this.repository.upsertDriverLeaveRequest(
+      driver.id, targetDate, now, dto.reason,
+    );
+    if (submitted) {
+      await this.notifyStaffOfNewLeave(driver, record);
     }
-
-    const record = await this.repository.upsertDriverLeaveRequest(driver.id, targetDate, dto.reason);
-    await this.notifyStaffOfNewLeave(driver, record);
     return record;
   }
 
@@ -311,7 +305,7 @@ export class LeaveRequestService implements ILeaveRequestService {
 
       if (elapsedMs < this.escalationSlaMs) continue;
 
-      const claimed = await this.repository.markEscalatedAtomic(leave.id, now);
+      const claimed = await this.repository.markEscalatedAtomic(leave.id, leave.createdAt, now);
       if (!claimed) continue;
 
       escalatedCount += 1;

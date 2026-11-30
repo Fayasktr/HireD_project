@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AvailabilityResponseStatus, LeaveRequestStatus } from '@prisma/client';
+import { AvailabilityResponseStatus, LeaveRequestStatus, type PrismaClient } from '@prisma/client';
 import { BadRequestError, ForbiddenError } from '../../src/shared/errors/app.error.js';
+import { PrismaLeaveRequestRepository } from '@modules/leave-requests/repositories/leave-request.repository.js';
 import { LeaveRequestService } from '../../src/modules/leave-requests/services/leave-request.service.js';
 import {
   FirstWeekAvailabilityEntryDto,
@@ -90,9 +91,13 @@ class InMemoryLeaveRequestRepository implements ILeaveRequestRepository {
     return row;
   }
 
-  async upsertDriverLeaveRequest(driverId: string, forDate: string, reason?: string) {
+  async upsertDriverLeaveRequest(driverId: string, forDate: string, submittedAt: Date, reason?: string) {
     const existing = this.getByKey(driverId, forDate);
-    const nowIso = new Date().toISOString();
+    if (existing?.responseStatus === AvailabilityResponseStatus.NO &&
+      existing.requestStatus !== LeaveRequestStatus.REJECTED) {
+      return { record: existing, submitted: false };
+    }
+    const nowIso = submittedAt.toISOString();
     const driver = this.drivers.get(driverId);
     const row: LeaveRequestRecord = existing
       ? {
@@ -104,6 +109,7 @@ class InMemoryLeaveRequestRepository implements ILeaveRequestRepository {
           reviewedAt: null,
           reviewReason: null,
           escalatedAt: null,
+          createdAt: nowIso,
           updatedAt: nowIso,
         }
       : {
@@ -132,7 +138,7 @@ class InMemoryLeaveRequestRepository implements ILeaveRequestRepository {
             : undefined,
         };
     this.rows.set(row.id, row);
-    return row;
+    return { record: row, submitted: true };
   }
 
   async upsertFirstWeekAvailability(
@@ -310,9 +316,9 @@ class InMemoryLeaveRequestRepository implements ILeaveRequestRepository {
     );
   }
 
-  async markEscalatedAtomic(id: string, escalatedAt: Date) {
+  async markEscalatedAtomic(id: string, createdAt: string, escalatedAt: Date) {
     const row = this.rows.get(id);
-    if (!row || row.escalatedAt !== null || row.requestStatus !== LeaveRequestStatus.PENDING) {
+    if (!row || row.createdAt !== createdAt || row.escalatedAt !== null || row.requestStatus !== LeaveRequestStatus.PENDING) {
       return false;
     }
     this.rows.set(id, { ...row, escalatedAt: escalatedAt.toISOString() });
@@ -337,6 +343,41 @@ function createMockNotifications() {
     sendToAdmin: ReturnType<typeof vi.fn>;
   };
 }
+
+it('writes the submission time when a seeded availability row becomes a leave request', async () => {
+  const submittedAt = new Date('2026-11-23T14:30:00.000Z');
+  const forDate = new Date('2026-11-24T00:00:00.000Z');
+  const leaveRequest = {
+    createMany: vi.fn().mockResolvedValue({ count: 0 }),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    findUniqueOrThrow: vi.fn().mockResolvedValue({ forDate, createdAt: submittedAt, updatedAt: submittedAt }),
+  };
+  const prisma = {
+    $transaction: vi.fn((work: (tx: { leaveRequest: typeof leaveRequest }) => unknown) => work({ leaveRequest })),
+  };
+  const repo = new PrismaLeaveRequestRepository(prisma as unknown as PrismaClient);
+
+  const result = await repo.upsertDriverLeaveRequest('drv-1', '2026-11-24', submittedAt, 'Fever');
+
+  expect(leaveRequest.updateMany).toHaveBeenCalledWith({
+    where: {
+      driverId: 'drv-1',
+      forDate,
+      NOT: { responseStatus: 'NO', requestStatus: { in: ['PENDING', 'APPROVED'] } },
+    },
+    data: {
+      responseStatus: 'NO',
+      requestStatus: 'PENDING',
+      reason: 'Fever',
+      createdAt: submittedAt,
+      reviewedByAdminId: null,
+      reviewedAt: null,
+      reviewReason: null,
+      escalatedAt: null,
+    },
+  });
+  expect(result.submitted).toBe(true);
+});
 
 describe('LeaveRequestService', () => {
   it('runs 6 PM prompt with Option B first-week overlap and prevents duplicate pushes on retry', async () => {
@@ -543,13 +584,23 @@ describe('LeaveRequestService', () => {
     const repo = new InMemoryLeaveRequestRepository();
     const notifications = createMockNotifications();
     const submittedAt = new Date('2026-11-23T14:30:00.000Z'); // 20:00 IST (1h left in day)
-    const service = new LeaveRequestService(repo, notifications, { now: () => submittedAt });
+    let now = submittedAt;
+    const service = new LeaveRequestService(repo, notifications, { now: () => now });
 
     repo.drivers.set('drv-1', { id: 'drv-1', driverCode: 'DRV-1', fullName: 'Manoj', status: 'ACTIVE', regionId: 'reg-1' });
     repo.staffByRoleRegion.set('LEAD_HEAD:reg-1', ['lead-1']);
+    repo.staffByRoleRegion.set('HR,ADMIN:reg-1', ['hr-1']);
 
+    await repo.seedEveningPromptsForDate('2026-11-24');
+    const seeded = (await repo.findByDriverAndDate('drv-1', '2026-11-24'))!;
+    repo.rows.set(seeded.id, { ...seeded, createdAt: '2026-11-23T08:30:00.000Z' });
     const leave = await service.submitLeaveRequest('drv-1', { forDate: '2026-11-24' });
-    repo.rows.set(leave.id, { ...leave, createdAt: submittedAt.toISOString() });
+    expect(leave).toMatchObject({ id: seeded.id, createdAt: submittedAt.toISOString() });
+    now = new Date('2026-11-23T14:40:00.000Z');
+    expect(await service.submitLeaveRequest('drv-1', { forDate: '2026-11-24' })).toEqual(leave);
+    const list = await service.listLeaveRequests({ userId: 'hr-1', role: 'HR', regionIds: ['reg-1'] }, {});
+    expect(list.items).toMatchObject([{ id: leave.id, slaDueAt: '2026-11-24T05:30:00.000Z' }]);
+    expect(notifications.sendToAdmin).toHaveBeenCalledTimes(1);
 
     // Next morning 10:30 IST -> 1h + 1.5h = 2.5h operating time -> NOT escalated
     const earlySweep = await service.runEscalationSweep(new Date('2026-11-24T05:00:00.000Z'));

@@ -12,6 +12,7 @@ import 'package:driver_app/features/home/presentation/content/home_strings.dart'
 import 'package:driver_app/features/home/presentation/pages/home_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/driver_profile_screen.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/presentation/notifications/trip_push_host.dart';
 import 'package:driver_app/features/trips/presentation/pages/trips_screen.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
@@ -176,7 +177,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
         );
 
         if (!isActive) return shell;
-        return AvailabilityPromptHost(child: shell);
+        return AvailabilityPromptHost(
+          child: TripPushHost(child: shell),
+        );
       },
     );
   }

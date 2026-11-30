@@ -10,7 +10,7 @@ export function createStaffB2CRouter(
 ): Router {
   const router = Router();
   const adminOnlyAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.ADMIN_LEVEL });
-  const financeAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE });
+  const financeAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE_WRITE });
   const b2cReadAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.TRIP_LOGS_READ });
 
   // B2C packages

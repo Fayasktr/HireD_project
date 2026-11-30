@@ -78,7 +78,13 @@ export const NotificationDropdown: React.FC = () => {
     }
 
     // Optional contextual navigation
-    if (item.data?.leaveRequestId) {
+    if (item.data?.approvalId) {
+      navigate(`/approvals?approval=${encodeURIComponent(String(item.data.approvalId))}`)
+      setIsOpen(false)
+    } else if (item.data?.concernId) {
+      navigate('/concerns')
+      setIsOpen(false)
+    } else if (item.data?.leaveRequestId) {
       navigate('/drivers')
       setIsOpen(false)
     } else if (item.data?.tripId || item.data?.tripCode) {

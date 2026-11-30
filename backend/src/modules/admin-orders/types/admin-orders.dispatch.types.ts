@@ -297,6 +297,7 @@ export interface PreStartTripRecord {
   notes: string | null;
   company?: string;
   companyId: string | null;
+  orderId?: string | null;
   pickupRegionId?: string | null;
   editAuditLog: TripEditAuditEntry[];
   route: {

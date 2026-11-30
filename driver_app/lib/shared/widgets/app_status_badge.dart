@@ -60,10 +60,10 @@ class AppStatusBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: AppDimensions.iconXs, color: _fg),
-            const SizedBox(width: 4),
-          ],
+          // if (icon != null) ...[
+          //   Icon(icon, size: AppDimensions.iconXs, color: _fg),
+          //   const SizedBox(width: 4),
+          // ],
           Text(label, style: AppTextStyles.statusBadge(color: _fg)),
         ],
       ),

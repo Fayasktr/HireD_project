@@ -36,11 +36,19 @@ function formatRelativeTime(isoDate: string): string {
 
 function resolveNotificationRoute(item: CompanyNotificationItem): string | null {
   const upperType = (item.type || '').toUpperCase();
+  const orderId =
+    typeof item.data?.orderId === 'string' && item.data.orderId.trim().length > 0
+      ? item.data.orderId.trim()
+      : null;
+  const orderQuery = orderId ? `?orderId=${encodeURIComponent(orderId)}` : '';
+
   if (upperType.includes('CREDIT')) return ROUTES.DASHBOARD;
   if (upperType.includes('STATEMENT') || upperType.includes('INVOICE')) return ROUTES.INVOICES;
-  if (upperType.includes('ACTIVE') || upperType.includes('ONGOING')) return ROUTES.ACTIVE_TRIPS;
+  if (upperType.includes('ACTIVE') || upperType.includes('ONGOING')) {
+    return `${ROUTES.ACTIVE_TRIPS}${orderQuery}`;
+  }
   if (upperType.includes('TRIP') || upperType.includes('ORDER') || upperType.includes('DRIVER')) {
-    return ROUTES.MY_REQUESTS;
+    return `${ROUTES.MY_REQUESTS}${orderQuery}`;
   }
   return null;
 }

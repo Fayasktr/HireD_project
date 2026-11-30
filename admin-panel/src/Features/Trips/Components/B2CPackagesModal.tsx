@@ -21,8 +21,7 @@ export const B2CPackagesModal: React.FC<B2CPackagesModalProps> = ({ isOpen, onCl
     currentAdmin?.role === 'ADMIN'
   const canManagePackages =
     isDirectAdmin ||
-    currentAdmin?.role === 'ACCOUNTS' ||
-    currentAdmin?.role === 'LEAD_HEAD'
+    currentAdmin?.role === 'ACCOUNTS'
 
   const { data: packages = [], isLoading } = useB2CPackages(true, { enabled: isOpen })
   const createPackageMutation = useCreateB2CPackage()

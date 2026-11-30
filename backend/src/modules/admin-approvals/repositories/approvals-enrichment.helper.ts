@@ -190,7 +190,7 @@ export async function enrichApprovalRecords(
     const checkerName = checker ? nonEmptyString(checker.user.fullName) ?? checker.user.email : null;
     const makerRegionId = maker?.regions[0]?.region?.id ?? null;
     const makerRegion = maker?.regions[0]?.region?.name ?? null;
-    const regionId = targetRegionId ?? makerRegionId;
+    const regionId = targetRegionId ?? (record.targetType === 'GENERAL' ? makerRegionId : null);
     const regionName = nonEmptyString(payload.region) ?? targetRegion ?? makerRegion;
 
     return {

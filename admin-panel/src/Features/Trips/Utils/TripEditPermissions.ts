@@ -10,8 +10,7 @@ export function canEditPreStartRole(admin: AdminRoleLike | null | undefined): bo
     admin.role === 'SUPER_ADMIN' ||
     admin.role === 'ADMIN' ||
     admin.role === 'OPERATIONS_EXECUTIVE' ||
-    admin.role === 'OPS_EXECUTIVE' ||
-    admin.role === 'LEAD_HEAD'
+    admin.role === 'OPS_EXECUTIVE'
   )
 }
 
@@ -21,7 +20,6 @@ export function canEditTripAmountRole(admin: AdminRoleLike | null | undefined): 
     Boolean(admin.isSuperAdmin) ||
     admin.role === 'SUPER_ADMIN' ||
     admin.role === 'ADMIN' ||
-    admin.role === 'ACCOUNTS' ||
-    admin.role === 'LEAD_HEAD'
+    admin.role === 'ACCOUNTS'
   )
 }

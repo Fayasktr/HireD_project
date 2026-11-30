@@ -49,6 +49,9 @@ export function createAdminTelemetryRouter(
     }
   }
 
+  const writeAuth = typeof vehicleReplacementControllerOrAuth === 'function' || typeof concernsControllerOrAuth === 'function'
+    ? auth
+    : authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE });
   const tripDetailAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.TRIP_LOGS_READ });
 
   // list trips for Trips Management & Accounts completed-trip verification
@@ -74,7 +77,7 @@ export function createAdminTelemetryRouter(
 
     router.patch(
       '/concerns/:id/approve',
-      auth,
+      writeAuth,
       validateParams(concernIdParamSchema),
       validateBody(approveConcernBodySchema),
       (req, res, next) => concernsController!.approveConcern(req, res, next)
@@ -82,7 +85,7 @@ export function createAdminTelemetryRouter(
 
     router.patch(
       '/concerns/:id/reject',
-      auth,
+      writeAuth,
       validateParams(concernIdParamSchema),
       validateBody(rejectConcernBodySchema),
       (req, res, next) => concernsController!.rejectConcern(req, res, next)
@@ -93,7 +96,7 @@ export function createAdminTelemetryRouter(
   if (vehicleReplacementController) {
     router.patch(
       '/:id/replace-vehicle',
-      auth,
+      writeAuth,
       validateParams(replaceVehicleParamSchema),
       validateBody(replaceVehicleBodySchema),
       (req, res, next) => vehicleReplacementController.replaceVehicle(req, res, next)

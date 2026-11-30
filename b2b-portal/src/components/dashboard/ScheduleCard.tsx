@@ -12,7 +12,6 @@ import { SectionHeader } from './SectionHeader';
 import { StatusBadge, RouteDisplay, type StatusVariant } from './shared/DashboardPrimitives';
 import { DriverAvatar } from './shared/DriverBadge';
 import { isDriverAssignedStatus } from '../../utils/status';
-import { MOCK_SCHEDULED_DEPARTURES } from './__fixtures__/dashboardTestData';
 
 /**
  * Authoritative trip and order status enums from backend schema:
@@ -66,12 +65,6 @@ export interface ScheduleCardProps {
   onViewDetails?: (departure: ScheduledDeparture) => void;
   onRetry?: () => void;
 }
-
-/**
- * Retained for backwards-compatible test imports.
- * Production components must receive live records via props.
- */
-export const SCHEDULED_DEPARTURES = MOCK_SCHEDULED_DEPARTURES;
 
 /** Maps departure status to the shared StatusBadge variant */
 const STATUS_MAP: Record<string, StatusVariant> = {

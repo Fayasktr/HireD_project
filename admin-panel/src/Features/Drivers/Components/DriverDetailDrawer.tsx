@@ -1,3 +1,5 @@
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { useCreateApprovalMutation } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
 import React, { useState, useMemo } from 'react'
 import {
   X,
@@ -86,10 +88,24 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
     return getDriverRegionNames(effectiveDriver, availableRegionsList)
   }, [effectiveDriver, availableRegionsList])
 
+  const { role, isSuperAdmin } = usePermission()
+  const canEditCompensation = isSuperAdmin || role === 'ADMIN'
+  const canProposePercentage = (role === 'HR' || role === 'ACCOUNTS') && effectiveDriver?.driverType === 'SALARIED'
   const updateProfileMutation = useUpdateDriverProfile()
+  const proposePercentage = useCreateApprovalMutation()
+
+  const handleProposePercentage = () => {
+    if (!driver?.id || !canProposePercentage) return
+    proposePercentage.mutate({
+      requestType: 'DRIVER_SALARY_CHANGE',
+      targetType: 'DRIVER',
+      targetId: driver.id,
+      payloadJson: { salaryPayoutPercent: salaryPercentage },
+    })
+  }
 
   const handleSaveConfiguration = async () => {
-    if (!driver?.id) return
+    if (!driver?.id || !canEditCompensation) return
 
     let mappedType = selectedDriverType
     if (mappedType === 'COMMISSION_FULL_TIME' || mappedType === 'COMMISSION_PART_TIME') {
@@ -553,6 +569,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                           key={type.id}
                           type="button"
                           onClick={() => setSelectedDriverType(type.id)}
+                          disabled={!canEditCompensation}
                           className={`p-2.5 rounded-lg border text-left font-medium transition-all cursor-pointer ${
                             selectedDriverType === type.id
                               ? 'bg-purple-50 border-primary text-primary font-bold shadow-2xs'
@@ -576,6 +593,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                           <input
                             type="number"
                             value={salaryAmount}
+                            disabled={!canEditCompensation}
                             onChange={(e) => setSalaryAmount(e.target.value)}
                             placeholder="e.g. 25000"
                             className="w-full text-xs p-2 bg-white border border-border rounded-lg"
@@ -591,6 +609,7 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                               min="0"
                               max="100"
                               value={salaryPercentage}
+                              disabled={!canEditCompensation && !canProposePercentage}
                               onChange={(e) => setSalaryPercentage(Number(e.target.value))}
                               className="w-full text-xs p-2 bg-white border border-border rounded-lg"
                             />
@@ -637,18 +656,21 @@ export const DriverDetailDrawer: React.FC<DriverDetailDrawerProps> = ({
                     </p>
                   </div>
 
-                  {/* Save Configuration Button */}
+                  {(canEditCompensation || canProposePercentage) && (
                   <div className="pt-2 flex justify-end">
                     <Button
                       size="sm"
                       variant="primary"
-                      onClick={handleSaveConfiguration}
-                      disabled={updateProfileMutation.isPending}
+                      onClick={canProposePercentage ? handleProposePercentage : handleSaveConfiguration}
+                      disabled={updateProfileMutation.isPending || proposePercentage.isPending ||
+                        (canProposePercentage && (salaryPercentage < 0 || salaryPercentage > 100))}
                       className="text-xs font-semibold"
                     >
-                      {updateProfileMutation.isPending ? 'Saving...' : 'Save Profile Settings'}
+                      {updateProfileMutation.isPending || proposePercentage.isPending ? 'Saving…'
+                        : canProposePercentage ? 'Submit percentage for approval' : 'Save Profile Settings'}
                     </Button>
                   </div>
+                  )}
                 </div>
               </div>
             </div>

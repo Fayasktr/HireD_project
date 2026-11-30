@@ -268,30 +268,37 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
           )}
 
           {hasLocations && (
-            <div className="summary-detail-row items-start">
-              <span className="summary-detail-label flex items-center gap-1">
-                <IndianRupee size={12} className="text-[#6F2794]" />
-                <span>Estimated Fare</span>
-              </span>
-              <div className="text-right">
-                {!hasCoords ? (
-                  <span className="text-xs text-slate-400 italic">
-                    Select map pins for route &amp; fare estimate
-                  </span>
-                ) : isEstimatingFare ? (
-                  <span className="text-xs text-slate-400 inline-flex items-center gap-1">
-                    <Loader2 size={11} className="animate-spin" />
-                    Calculating...
-                  </span>
-                ) : fareEstimate && typeof fareEstimate.estimatedFare === 'number' ? (
-                  <div className="text-sm font-bold text-[#6F2794]">
-                    ₹{Math.round(fareEstimate.estimatedFare).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                  </div>
-                ) : (
-                  <span className="text-xs text-slate-400 italic">Fare estimate unavailable</span>
-                )}
+            <>
+              <div className="summary-detail-row items-start">
+                <span className="summary-detail-label flex items-center gap-1">
+                  <IndianRupee size={12} className="text-[#6F2794]" />
+                  <span>Estimated Fare</span>
+                </span>
+                <div className="text-right">
+                  {!hasCoords ? (
+                    <span className="text-xs text-slate-400 italic">
+                      Select map pins for route &amp; fare estimate
+                    </span>
+                  ) : isEstimatingFare ? (
+                    <span className="text-xs text-slate-400 inline-flex items-center gap-1">
+                      <Loader2 size={11} className="animate-spin" />
+                      Calculating...
+                    </span>
+                  ) : fareEstimate && typeof fareEstimate.estimatedFare === 'number' ? (
+                    <div className="text-sm font-bold text-[#6F2794]">
+                      ₹{Math.round(fareEstimate.estimatedFare).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                    </div>
+                  ) : (
+                    <span className="text-xs text-slate-400 italic">Fare estimate unavailable</span>
+                  )}
+                </div>
               </div>
-            </div>
+              {fareEstimate && typeof fareEstimate.estimatedFare === 'number' && (
+                <p className="text-[11px] leading-snug text-slate-500 mt-1">
+                  Estimated from route distance. Final billing uses verified odometer km.
+                </p>
+              )}
+            </>
           )}
           {hasConfiguredCreditLimit && creditStatus && (
             <div className="summary-detail-row items-start">

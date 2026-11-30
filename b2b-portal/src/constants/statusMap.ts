@@ -1,11 +1,4 @@
 import type { StatusVariant } from '../components/dashboard/shared/DashboardPrimitives';
-import { MOCK_RECENT_REQUESTS } from '../components/dashboard/__fixtures__/dashboardTestData';
-
-/**
- * Retained for backwards-compatible test imports.
- * Production components must receive live records via props.
- */
-export const RECENT_REQUESTS = MOCK_RECENT_REQUESTS;
 
 /**
  * Maps authoritative Prisma OrderStatus enum values to StatusBadge variants and human labels.

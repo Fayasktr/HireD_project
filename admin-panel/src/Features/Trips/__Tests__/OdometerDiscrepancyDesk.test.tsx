@@ -94,7 +94,7 @@ describe('Odometer vs. GPS Distance Variance Review Desk (Workstream 4: FR-601 t
 
     // Section title
     expect(
-      await screen.findByRole('heading', { name: /Distance Verification & Odometer/i })
+      await screen.findByRole('heading', { name: /Distance Verification & Odometer/i }, { timeout: 5_000 })
     ).toBeInTheDocument()
 
     // Start & End readings

@@ -158,7 +158,8 @@ export function TwoPersonSignOffModal({
               } ${isSelfApprovalBlocked ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>Verify & Approve</span>
+              <span>{item.rawRecord?.reviewStage === 'ADMIN_CONFIRMATION' ? 'Confirm share'
+                : item.rawRecord?.reviewStage === 'LEAD_HEAD_SIGN_OFF' ? 'Give final sign-off' : 'Verify & Approve'}</span>
             </button>
             <button
               type="button"

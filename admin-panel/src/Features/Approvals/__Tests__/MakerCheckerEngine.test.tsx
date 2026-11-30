@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/Test/Setup'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { ApprovalsTable } from '../Components/ApprovalsTable'
+import { mapApprovalRecordToItem } from '../Types'
 import { ApprovalBadge } from '../Components/ApprovalBadge'
 import { TwoPersonSignOffModal } from '../Components/TwoPersonSignOffModal'
 import { ApprovalDetailModal } from '../Components/ApprovalDetailModal'
@@ -72,6 +74,31 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
       accessToken: null,
       status: 'unauthenticated',
     })
+  })
+
+  it('shows the current outsourced review stage and uses server permissions for Review', () => {
+    const proposal: ApprovalRecord = {
+      ...sampleApprovalRecord,
+      requestType: 'OUTSOURCED_PAYOUT',
+      targetType: 'TRIP',
+      reviewStage: 'ADMIN_CONFIRMATION',
+      allowedActions: [],
+    }
+    const props = {
+      isLoading: false, isError: false, error: null, canDecide: true,
+      onRetry: vi.fn(), onInspect: vi.fn(), onReview: vi.fn(),
+    }
+    const { rerender } = render(<ApprovalsTable {...props} items={[mapApprovalRecordToItem(proposal)]} />)
+    expect(screen.getByText('Awaiting Admin confirmation')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument()
+
+    const finalStage = mapApprovalRecordToItem({
+      ...proposal, reviewStage: 'LEAD_HEAD_SIGN_OFF', allowedActions: ['APPROVE', 'REJECT'],
+    })
+    rerender(<ApprovalsTable {...props} items={[finalStage]} />)
+    expect(screen.getByText('Awaiting Lead/Head sign-off')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    expect(props.onReview).toHaveBeenCalledWith(finalStage)
   })
 
   describe('ApprovalBadge', () => {
@@ -216,7 +243,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <ApprovalsPage />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -248,7 +275,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <ApprovalsPage />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -302,7 +329,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <ApprovalsPage />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -368,7 +395,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <ApprovalsPage />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -440,7 +467,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <ApprovalsPage />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -474,7 +501,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <ApprovalsPage />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -865,7 +892,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <ApprovalsPage />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -935,7 +962,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
       const queryClient = createTestQueryClient()
       render(
         <QueryClientProvider client={queryClient}>
-          <ApprovalsPage />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -1015,7 +1042,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
       queryClient.setQueryData(statementList, [{ id: escalatedStatement.targetId, status: 'PENDING_VERIFICATION' }])
       render(
         <QueryClientProvider client={queryClient}>
-          <ApprovalsPage />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 

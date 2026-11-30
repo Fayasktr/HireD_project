@@ -72,7 +72,7 @@ export const TripOdometerVerificationCard: React.FC<TripOdometerVerificationCard
     currentAdmin?.role === 'ADMIN' ||
     currentAdmin?.role === 'OPERATIONS_EXECUTIVE' ||
     currentAdmin?.role === 'OPS_EXECUTIVE' ||
-    currentAdmin?.role === 'LEAD_HEAD'
+    Boolean(currentAdmin?.role === 'LEAD_HEAD' && currentAdmin.leadHeadApprovals?.includes('DISCREPANCY'))
 
   if (isLoading && !odometerData) {
     return (

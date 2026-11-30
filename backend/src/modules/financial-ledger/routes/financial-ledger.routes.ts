@@ -13,7 +13,7 @@ export function createFinancialLedgerRouters(controller: FinancialLedgerControll
   const adminRouter = Router();
   const companyRouter = Router();
   const driverRouter = Router();
-  adminRouter.get('/', authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE }), validateQuery(adminLedgerQuerySchema), asyncHandler(controller.admin.bind(controller)));
+  adminRouter.get('/', authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE_WRITE }), validateQuery(adminLedgerQuerySchema), asyncHandler(controller.admin.bind(controller)));
   companyRouter.get('/', createCompanyAuthMiddleware(), requireCompanyTenant(), validateQuery(tenantLedgerQuerySchema), asyncHandler(controller.company.bind(controller)));
   driverRouter.get('/', createDriverAccessTokenMiddleware(), validateQuery(tenantLedgerQuerySchema), asyncHandler(controller.driver.bind(controller)));
   return { adminRouter, companyRouter, driverRouter };

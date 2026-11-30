@@ -230,6 +230,8 @@ export interface IAdminDashboardRepository {
     pendingLeaveRequests: number;
     overdueEscalations: number;
     overdueApprovalEscalations?: number;
+    overdueConcerns?: number;
+    overdueDiscrepancies?: number;
     pendingApprovals: number;
     pendingBackdatedReviews: number;
     creditWarningCompanies: number;

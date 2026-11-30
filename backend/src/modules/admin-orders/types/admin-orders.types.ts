@@ -141,7 +141,7 @@ export interface IAdminOrdersRepository {
   approveBackdatedTrip(id: string, approverStaffId: string): Promise<BackdatedTripRecord>;
   rejectBackdatedTrip?(id: string, reviewerStaffId: string, reason: string): Promise<BackdatedTripRecord>;
   createBackdatedTrip?(dto: CreateBackdatedTripDto, creatorAdminId: string): Promise<BackdatedReviewItemDto>;
-  findPendingBackdatedReviews?(page: number, limit: number): Promise<{ items: BackdatedReviewItemDto[]; total: number }>;
+  findPendingBackdatedReviews?(page: number, limit: number, regionIds?: string[]): Promise<{ items: BackdatedReviewItemDto[]; total: number }>;
   findReviewerAdminUserIds?(excludeAdminId: string): Promise<string[]>;
   findPreStartTripById?(tripId: string): Promise<PreStartTripRecord | null>;
   applyPreStartTripEdit?(
@@ -222,7 +222,7 @@ export interface IAdminOrdersService {
     actor?: OrderActorContext,
   ): Promise<EditTripAmountResultDto>;
   createBackdatedTrip(dto: CreateBackdatedTripDto, creatorAdminId: string): Promise<BackdatedReviewItemDto>;
-  listPendingBackdatedReviews(page?: number, limit?: number): Promise<PendingBackdatedReviewsResponseDto>;
+  listPendingBackdatedReviews(page?: number, limit?: number, regionIds?: string[]): Promise<PendingBackdatedReviewsResponseDto>;
   approveBackdatedTrip(tripId: string, approverAdminId: string): Promise<BackdatedTripRecord>;
   rejectBackdatedTrip(tripId: string, reviewerAdminId: string, reason: string): Promise<BackdatedTripRecord>;
   decideCreditHold(orderId: string, dto: CreditDecisionDto, adminId: string): Promise<CreditDecisionResponseDto>;

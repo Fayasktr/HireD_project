@@ -47,7 +47,7 @@ export const TripsMetricsCards: React.FC<TripsMetricsCardsProps> = ({
   ]
 
   return (
-    <div className="grid grid-cols-2 min-[527px]:grid-cols-4 gap-2 sm:gap-2.5">
+    <div className="grid grid-cols-2 gap-2.5 @min-[40rem]:grid-cols-4">
       {cards.map((card) => {
         const Icon = card.icon
         return (
@@ -55,8 +55,8 @@ export const TripsMetricsCards: React.FC<TripsMetricsCardsProps> = ({
             key={card.title}
             className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border flex items-center justify-between gap-1.5 shadow-2xs hover:border-primary/30 transition-all min-w-0"
           >
-            <div className="min-w-0 flex-1">
-              <span className="text-[10px] sm:text-[11px] font-semibold text-text-muted uppercase tracking-wider block truncate">
+            <div className="flex min-w-0 flex-1 flex-col justify-between self-stretch">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
                 {card.title}
               </span>
               <p className="text-base sm:text-xl font-bold text-text mt-0.5">

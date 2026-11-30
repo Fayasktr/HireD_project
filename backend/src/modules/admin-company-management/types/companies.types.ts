@@ -317,9 +317,11 @@ export interface ListCompaniesQueryDto {
   isSuspended?: boolean;
   status?: 'ACTIVE' | 'PENDING' | 'SUSPENDED';
   regionId?: string;
+  regionIds?: string[];
 }
 
 export interface FindCompaniesQueryOptions {
+  regionIds?: string[];
   skip: number;
   take: number;
   search?: string;

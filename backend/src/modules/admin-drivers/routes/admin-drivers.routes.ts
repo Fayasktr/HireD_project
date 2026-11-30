@@ -1,3 +1,4 @@
+import { scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware.js';
 import { RequestHandler, Router } from 'express';
 import { IAdminDriversController } from '../types/admin-drivers.types.js';
 import { AdminDriversContractController } from '../controllers/admin-drivers.contract.controller.js';
@@ -34,6 +35,7 @@ export function createAdminDriversRouter(
   const router = Router();
   const readAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_DIRECTORY_READ });
+  const documentReadAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.HR_ONBOARDING });
   const manageAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_MANAGEMENT });
   const approvalAuth =
@@ -41,7 +43,8 @@ export function createAdminDriversRouter(
   const adminLevelAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.ADMIN_LEVEL });
   const financeAuth =
-    authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE });
+    authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE_WRITE });
+  const scopeDriver = scopeLeadHeadTarget('driver');
   const idParams = validateParams(driverIdParamSchema);
 
   // walk-in registration, directory & payout settlement
@@ -56,7 +59,7 @@ export function createAdminDriversRouter(
   );
 
   // documents & bank review
-  router.get('/:id/documents', manageAuth, idParams, (req, res, next) =>
+  router.get('/:id/documents', documentReadAuth, idParams, scopeDriver, (req, res, next) =>
     controller.getDriverDocuments(req, res, next)
   );
   router.patch(
@@ -67,7 +70,7 @@ export function createAdminDriversRouter(
     validateBody(reviewDriverDocumentSchema),
     (req, res, next) => controller.reviewDriverDocument(req, res, next)
   );
-  router.get('/:id/bank', manageAuth, idParams, (req, res, next) =>
+  router.get('/:id/bank', documentReadAuth, idParams, scopeDriver, (req, res, next) =>
     controller.getDriverBankDetails(req, res, next)
   );
   router.patch('/:id/bank', manageAuth, idParams, honeypotTrap, validateBody(reviewDriverBankSchema), (req, res, next) =>
@@ -92,7 +95,7 @@ export function createAdminDriversRouter(
   router.post('/:id/reactivate', adminLevelAuth, idParams, honeypotTrap, validateBody(activateDriverSchema), (req, res, next) =>
     controller.reactivateDriver(req, res, next)
   );
-  router.get('/:id/availability', readAuth, idParams, (req, res, next) =>
+  router.get('/:id/availability', readAuth, idParams, scopeDriver, (req, res, next) =>
     controller.getDriverAvailability(req, res, next)
   );
   if (contractController) {
@@ -105,7 +108,7 @@ export function createAdminDriversRouter(
       (req, res, next) => contractController.updateDriverContract(req, res, next)
     );
   }
-  router.get('/:id', readAuth, idParams, (req, res, next) =>
+  router.get('/:id', readAuth, idParams, scopeDriver, (req, res, next) =>
     controller.getDriverProfile(req, res, next)
   );
 
@@ -119,21 +122,23 @@ export function createAdminDriverOnboardingRouter(
   const router = Router();
   const adminAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.HR_ONBOARDING });
+  const writeAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_MANAGEMENT });
+  const scopeDriver = scopeLeadHeadTarget('driver');
   const idParams = validateParams(driverIdParamSchema);
   const batchBody = validateBody(batchReviewOnboardingDocumentsSchema);
 
   router.get('/', adminAuth, validateQuery(onboardingDirectoryQuerySchema), (req, res, next) =>
     controller.getOnboardingDirectory(req, res, next)
   );
-  router.get('/:id/documents', adminAuth, idParams, (req, res, next) =>
+  router.get('/:id/documents', adminAuth, idParams, scopeDriver, (req, res, next) =>
     controller.getOnboardingDocuments(req, res, next)
   );
 
   const handleBatchReview = (req: any, res: any, next: any) =>
     controller.batchReviewOnboardingDocuments(req, res, next);
 
-  router.post('/:id/submit', adminAuth, idParams, honeypotTrap, batchBody, handleBatchReview);
-  router.post('/:id/review', adminAuth, idParams, honeypotTrap, batchBody, handleBatchReview);
+  router.post('/:id/submit', writeAuth, idParams, honeypotTrap, batchBody, handleBatchReview);
+  router.post('/:id/review', writeAuth, idParams, honeypotTrap, batchBody, handleBatchReview);
 
   return router;
 }

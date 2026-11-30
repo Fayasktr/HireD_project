@@ -1,3 +1,4 @@
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { useState } from 'react'
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom'
 import {
@@ -83,6 +84,7 @@ export function DriverMonthlyPayoutPage() {
   const currentMonthParam = searchParams.get('month') || getCurrentUtcMonth()
 
   const [selectedMonth, setSelectedMonth] = useState(currentMonthParam)
+  const { role } = usePermission()
   const [isHoldModalOpen, setIsHoldModalOpen] = useState(false)
   const [holdReason, setHoldReason] = useState('')
 
@@ -251,7 +253,8 @@ export function DriverMonthlyPayoutPage() {
             />
           </div>
 
-          {/* Hold Button */}
+          {role !== 'LEAD_HEAD' && (
+          <>
           <Button
             variant="outline"
             size="sm"
@@ -266,7 +269,6 @@ export function DriverMonthlyPayoutPage() {
             Put On Hold
           </Button>
 
-          {/* Settle Button */}
           <Button
             size="sm"
             disabled={isSettled || isOnHold || outstandingNum <= 0 || settleMutation.isPending}
@@ -280,6 +282,8 @@ export function DriverMonthlyPayoutPage() {
             )}
             Approve & Settle
           </Button>
+          </>
+          )}
         </div>
       </div>
 

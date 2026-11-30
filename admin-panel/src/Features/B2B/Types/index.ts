@@ -130,11 +130,6 @@ export interface CompanyListResponse {
   }
 }
 
-export interface CompanyVehicle {
-  name: string
-  number: string
-}
-
 export interface CompanyPayoutSplit {
   driverPercent: number
   companyPercent: number
@@ -164,7 +159,6 @@ export interface CompanyDetails {
   cancelledOrders: number
   totalTripAmount: number
   averageTripAmount: number | null
-  vehicles: CompanyVehicle[]
 }
 
 export interface CompanyDetailsResponse {

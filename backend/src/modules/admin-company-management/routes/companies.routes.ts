@@ -1,3 +1,4 @@
+import { scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware.js';
 import { requireCompanyFinance } from '@shared/middleware/company-finance-access.middleware.js';
 /**
  * ==============================================================================
@@ -33,9 +34,10 @@ export function createCompaniesRouter(
   authMiddleware?: RequestHandler,
 ): Router {
   const router = Router();
+  const scopeCompany = scopeLeadHeadTarget('company');
   const readAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.ALL });
   const writeAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.COMPANY_WRITE });
-  const financeAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE });
+  const financeAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE_WRITE });
   const splitsAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.COMPANY_SPLITS });
 
   router.get(
@@ -57,6 +59,7 @@ export function createCompaniesRouter(
     '/:id/details',
     readAuth,
     validateParams(companyIdParamSchema),
+    scopeCompany,
     (req, res, next) => controller.getCompanyDetails(req, res, next)
   );
 
@@ -90,6 +93,7 @@ export function createCompaniesRouter(
     '/:id',
     readAuth,
     validateParams(companyIdParamSchema),
+    scopeCompany,
     (req, res, next) => controller.getCompanyById(req, res, next)
   );
 

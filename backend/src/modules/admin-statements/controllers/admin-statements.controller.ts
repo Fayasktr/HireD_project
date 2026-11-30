@@ -45,10 +45,10 @@ export class AdminStatementsController implements IAdminStatementsController {
     }
   }
 
-  private extractRegionScope(req: Request, res: Response): { regionIds?: string[]; empty: boolean } {
+  private extractRegionScope(req: Request, res: Response): { regionIds?: string[]; empty: boolean; requireAllCompanyRegions: boolean } {
     const user = (req as any).user || res.locals.user;
     if (!user) throw new UnauthorizedError('Please sign in to continue.');
-    return resolveRegionScope(user);
+    return { ...resolveRegionScope(user), requireAllCompanyRegions: user.role === 'LEAD_HEAD' };
   }
 
   /**
@@ -63,7 +63,7 @@ export class AdminStatementsController implements IAdminStatementsController {
         sendSuccess(res, { statements: [], total: 0, page, limit, totalPages: 1 }, 'Statements fetched successfully', 200);
         return;
       }
-      const query = scope.regionIds ? { ...(req.query as any), regionIds: scope.regionIds } : (req.query as any);
+      const query = scope.regionIds ? { ...(req.query as any), regionIds: scope.regionIds, requireAllCompanyRegions: scope.requireAllCompanyRegions } : (req.query as any);
       const result = await this.service.listStatements(query);
       sendSuccess(res, result, 'Statements fetched successfully', 200);
     } catch (error) {
@@ -80,7 +80,7 @@ export class AdminStatementsController implements IAdminStatementsController {
       if (scope.empty) {
         throw new ForbiddenError('You do not have access to any billing regions.');
       }
-      const result = await this.service.getStatementById(req.params.id, scope.regionIds);
+      const result = await this.service.getStatementById(req.params.id, scope.regionIds, scope.requireAllCompanyRegions);
       sendSuccess(res, result, 'Statement details fetched successfully', 200);
     } catch (error) {
       next(error);
@@ -92,7 +92,8 @@ export class AdminStatementsController implements IAdminStatementsController {
    */
   public async getStatementLineItems(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getStatementLineItems(req.params.id, req.query as any, this.extractRegionScope(req, res).regionIds);
+      const scope = this.extractRegionScope(req, res);
+      const result = await this.service.getStatementLineItems(req.params.id, req.query as any, scope.regionIds, scope.requireAllCompanyRegions);
       sendSuccess(res, result, 'Statement line items fetched successfully', 200);
     } catch (error) {
       next(error);
@@ -176,7 +177,8 @@ export class AdminStatementsController implements IAdminStatementsController {
   ): Promise<void> {
     try {
       const format = (formatOverride || req.query.format || 'pdf') as ExportFormat;
-      const result = await this.service.exportStatement(req.params.id, format, this.extractRegionScope(req, res).regionIds);
+      const scope = this.extractRegionScope(req, res);
+      const result = await this.service.exportStatement(req.params.id, format, scope.regionIds, scope.requireAllCompanyRegions);
 
       res.setHeader('Content-Type', result.contentType);
       res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
@@ -193,7 +195,8 @@ export class AdminStatementsController implements IAdminStatementsController {
   public async exportStatements(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const format = (req.query.format || 'csv') as ExportFormat;
-      const result = await this.service.exportStatements({ ...req.query as any, regionIds: this.extractRegionScope(req, res).regionIds }, format);
+      const { regionIds, requireAllCompanyRegions } = this.extractRegionScope(req, res);
+      const result = await this.service.exportStatements({ ...req.query as any, regionIds, requireAllCompanyRegions }, format);
 
       res.setHeader('Content-Type', result.contentType);
       res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);

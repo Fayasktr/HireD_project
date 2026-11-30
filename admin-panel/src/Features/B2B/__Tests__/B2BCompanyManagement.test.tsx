@@ -581,12 +581,6 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
               cancelledOrders: 2,
               totalTripAmount: 12500,
               averageTripAmount: 1562.5,
-              vehicles: [
-                {
-                  name: 'Toyota Innova Crysta',
-                  number: 'KL-07-AB-1234',
-                },
-              ],
             },
           },
         })
@@ -612,9 +606,8 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(screen.getByText(/12,500/)).toBeInTheDocument()
     expect(screen.getByText(/Avg.*1,562\.50\/trip/i)).toBeInTheDocument()
 
-    // Registered vehicle check
-    expect(screen.getByText('Toyota Innova Crysta')).toBeInTheDocument()
-    expect(screen.getByText('KL-07-AB-1234')).toBeInTheDocument()
+    expect(screen.queryByText('Fleet Roster')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Registered Fleet Vehicles' })).not.toBeInTheDocument()
 
     // Order distribution check
     expect(screen.getByText('Order Lifecycle Distribution')).toBeInTheDocument()

@@ -157,27 +157,17 @@ describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/st
       expect(res.body.data.totalAmount).toBe(500.0);
     });
 
-    it('should allow LEAD_HEAD to disperse driver payouts and reject OPERATIONS_EXECUTIVE', async () => {
+    it.each(['LEAD_HEAD', 'OPERATIONS_EXECUTIVE'] as const)('rejects direct payout settlement by %s', async role => {
       seedTrip('t1', 'TRP-101', driverId, 420.0);
-
-      const opsToken = generateToken(dispatcherId, 'OPERATIONS_EXECUTIVE', false);
-      await request(app)
+      const token = generateToken(dispatcherId, role, false);
+      const response = await request(app)
         .post('/api/v1/staff/drivers/payouts/settle')
-        .set('Authorization', `Bearer ${opsToken}`)
-        .send({ idempotencyKey: 'IDEMP-OPS-DENIED-001' })
+        .set('Authorization', `Bearer ${token}`)
+        .send({ idempotencyKey: 'IDEMP-SETTLEMENT-DENIED' })
         .expect(403);
 
-      const headToken = generateToken(dispatcherId, 'LEAD_HEAD', false);
-      const res = await request(app)
-        .post('/api/v1/staff/drivers/payouts/settle')
-        .set('Authorization', `Bearer ${headToken}`)
-        .send({
-          idempotencyKey: 'IDEMP-HEAD-001',
-        })
-        .expect(200);
-
-      expect(res.body.success).toBe(true);
-      expect(res.body.data.totalAmount).toBe(420.0);
+      expect(response.body.success).toBe(false);
+      expect(repository.seededTrips.get('t1')?.payoutStatus).toBe('CREDITED');
     });
 
     it('should settle only specified driverIds when provided', async () => {

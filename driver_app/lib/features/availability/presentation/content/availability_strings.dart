@@ -15,11 +15,12 @@ class AvailabilityStrings {
   static const String leavePending = 'Leave pending';
   static const String leaveRejected = 'Leave rejected';
   static const String tripAssigned = 'Trip assigned';
+  static const String available = 'Available';
 
   static const String tomorrowCtaTitle = 'Available tomorrow?';
   static const String tomorrowCtaSubtitle =
       'Tell HireD if you can take trips tomorrow.';
-  static const String tomorrowStatusYes = 'Marked available for tomorrow';
+  static String get tomorrowStatusYes => 'Marked available for tomorrow';
   static const String tomorrowStatusPending = 'Leave pending for tomorrow';
   static const String tomorrowStatusUnavailable = 'Unavailable tomorrow';
 

@@ -192,8 +192,9 @@ export class AdminOrdersService implements IAdminOrdersService {
   public listPendingBackdatedReviews(
     page = 1,
     limit = 20,
+    regionIds?: string[],
   ): Promise<PendingBackdatedReviewsResponseDto> {
-    return this.backdated.listPendingReviews(page, limit);
+    return this.backdated.listPendingReviews(page, limit, regionIds);
   }
 
   public approveBackdatedTrip(

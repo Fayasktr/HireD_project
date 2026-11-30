@@ -144,6 +144,24 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
       if (url.includes('/api/v1/company/vehicles')) {
         return jsonResponse({ success: true, data: { vehicles: vehiclesList } });
       }
+      if (url.includes('/api/v1/company/work-type-templates')) {
+        return jsonResponse({
+          success: true,
+          data: {
+            templates: [
+              {
+                id: 'tpl-1',
+                name: 'Workshop Service',
+                description: null,
+                checklistItems: [{ id: 'chk-1', label: 'Collect job card photo', required: false }],
+                otpRequired: false,
+                yardRuleRequired: true,
+                isActive: true,
+              },
+            ],
+          },
+        });
+      }
       if (url.includes('/api/v1/company/trip-requests/drafts')) {
         if (method === 'POST') {
           const parsedBody = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
@@ -303,7 +321,7 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     ).toBeInTheDocument();
   });
 
-  it('validates Other Works workType, checklist items, optional OTP/yard toggles, and submits cleanly', async () => {
+  it('validates Other Works workType, shows admin-configured checklist read-only, and submits cleanly', async () => {
     const { submittedBodies } = setupFetchMock();
     renderBookDriverPage();
 
@@ -319,16 +337,13 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     ).toBeInTheDocument();
     expect(submittedBodies).toHaveLength(0);
 
-    // Choose Work Type preset and build custom checklist
-    fireEvent.click(screen.getByRole('button', { name: 'Workshop Service' }));
-    fireEvent.click(screen.getByRole('button', { name: /Add Checklist Item/i }));
-    fireEvent.change(screen.getByLabelText('Checklist item 1'), {
-      target: { value: 'Collect job card photo' },
-    });
-    // Toggle checklist item to Optional
-    fireEvent.click(screen.getByRole('button', { name: 'Required' }));
-    // Enable 30-Min Early Arrival Rule (OTP already defaults OFF for Other Works)
-    fireEvent.click(screen.getByLabelText(/30-Min Early Arrival Rule/i));
+    // Company should not have a checklist builder button
+    expect(screen.queryByRole('button', { name: /Add Checklist Item/i })).not.toBeInTheDocument();
+
+    // Choose Admin-configured Work Type template and see read-only checklist preview
+    const workshopBtn = await screen.findByRole('button', { name: 'Workshop Service' });
+    fireEvent.click(workshopBtn);
+    expect(await screen.findByText('Collect job card photo')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
 
@@ -337,9 +352,7 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     expect(submittedBodies[0].workType).toBe('Workshop Service');
     expect(submittedBodies[0].otpRequired).toBe(false);
     expect(submittedBodies[0].yardRuleRequired).toBe(true);
-    expect(submittedBodies[0].customChecklistConfig).toEqual([
-      { label: 'Collect job card photo', required: false },
-    ]);
+    expect(submittedBodies[0].customChecklistConfig).toBeUndefined();
   });
 
   it('displays Credit Hold status cleanly when backend returns HELD_FOR_CREDIT_APPROVAL', async () => {

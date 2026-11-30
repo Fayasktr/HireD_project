@@ -1,3 +1,4 @@
+import { regionalApprovalWhere } from '@shared/utils/approval-region-scope.util.js';
 import {
   ApprovalStatus,
   AvailabilityResponseStatus,
@@ -43,7 +44,6 @@ const COMPLETED_TRIP_STATUSES: TripStatus[] = [
   TripStatus.INTERRUPTED,
 ];
 
-const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
 
 function driverRegionWhere(regionIds: string[] | undefined): Prisma.DriverWhereInput {
   if (!regionIds) return {};
@@ -251,25 +251,25 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
 
   public async getGovernanceSummary(
     regionIds: string[] | undefined,
-    now: Date
+    _now: Date
   ): Promise<GovernanceSummaryDto> {
     const tripBase = tripRegionWhere(regionIds);
     const driverBase = driverRegionWhere(regionIds);
-    const overdueCutoff = new Date(now.getTime() - THREE_HOURS_MS);
+    const approvalScope = regionIds ? await regionalApprovalWhere(this.prisma, regionIds) : {};
 
     const [pendingApprovals, overdueApprovalCount, overdueLeaveCount, pendingBackdatedReviews] = await Promise.all([
       this.prisma.approvalRequest.count({
-        where: { status: ApprovalStatus.PENDING },
+        where: { ...approvalScope, status: ApprovalStatus.PENDING },
       }),
       this.prisma.approvalRequest.count({
-        where: { status: ApprovalStatus.PENDING, slaEscalatedAt: { not: null } },
+        where: { ...approvalScope, status: ApprovalStatus.PENDING, slaEscalatedAt: { not: null } },
       }),
       this.prisma.leaveRequest.count({
         where: {
           responseStatus: AvailabilityResponseStatus.NO,
           requestStatus: LeaveRequestStatus.PENDING,
           driver: { status: DriverStatus.ACTIVE, ...driverBase },
-          OR: [{ escalatedAt: { not: null } }, { createdAt: { lt: overdueCutoff } }],
+          escalatedAt: { not: null },
         },
       }),
       this.prisma.trip.count({
@@ -299,7 +299,7 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
     const orderBase = orderRegionWhere(regionIds);
     const driverBase = driverRegionWhere(regionIds);
     const compBase = companyRegionWhere(regionIds);
-    const overdueCutoff = new Date(now.getTime() - THREE_HOURS_MS);
+    const approvalScope = sections.governance && regionIds ? await regionalApprovalWhere(this.prisma, regionIds) : {};
 
     const [
       delayedTrips,
@@ -307,6 +307,8 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
       awaitingDistanceVerification,
       missingGpsOrEvidence,
       openDriverConcerns,
+      overdueConcerns,
+      overdueDiscrepancies,
       pendingLeaveRequests,
       overdueEscalations,
       overdueApprovalEscalations,
@@ -343,6 +345,16 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
             where: { status: ConcernStatus.PENDING_REVIEW, trip: tripBase },
           })
         : Promise.resolve(0),
+      sections.governance
+        ? this.prisma.concern.count({
+            where: { status: ConcernStatus.PENDING_REVIEW, slaEscalatedAt: { not: null }, trip: tripBase },
+          })
+        : Promise.resolve(0),
+      sections.governance
+        ? this.prisma.tripOdometerVerification.count({
+            where: { isDiscrepancyHeld: true, resolvedAt: null, slaEscalatedAt: { not: null }, trip: tripBase },
+          })
+        : Promise.resolve(0),
       sections.hr || sections.governance
         ? this.prisma.leaveRequest.count({
             where: {
@@ -358,17 +370,17 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
               responseStatus: AvailabilityResponseStatus.NO,
               requestStatus: LeaveRequestStatus.PENDING,
               driver: { status: DriverStatus.ACTIVE, ...driverBase },
-              OR: [{ escalatedAt: { not: null } }, { createdAt: { lt: overdueCutoff } }],
+              escalatedAt: { not: null },
             },
           })
         : Promise.resolve(0),
       sections.governance
         ? this.prisma.approvalRequest.count({
-            where: { status: ApprovalStatus.PENDING, slaEscalatedAt: { not: null } },
+            where: { ...approvalScope, status: ApprovalStatus.PENDING, slaEscalatedAt: { not: null } },
           })
         : Promise.resolve(0),
       sections.governance
-        ? this.prisma.approvalRequest.count({ where: { status: ApprovalStatus.PENDING } })
+        ? this.prisma.approvalRequest.count({ where: { ...approvalScope, status: ApprovalStatus.PENDING } })
         : Promise.resolve(0),
       sections.governance
         ? this.prisma.trip.count({
@@ -422,6 +434,8 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
       awaitingDistanceVerification,
       missingGpsOrEvidence,
       openDriverConcerns,
+      overdueConcerns,
+      overdueDiscrepancies,
       pendingLeaveRequests,
       overdueEscalations,
       overdueApprovalEscalations,

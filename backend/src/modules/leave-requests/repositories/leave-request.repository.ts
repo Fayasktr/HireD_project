@@ -388,6 +388,7 @@ export class PrismaLeaveRequestRepository implements ILeaveRequestRepository {
       const regional = await this.prisma.admin.findMany({
         where: {
           role: { in: roleEnums },
+          user: { status: 'ACTIVE' },
           regions: { some: { regionId } },
         },
         select: { userId: true },
@@ -398,7 +399,7 @@ export class PrismaLeaveRequestRepository implements ILeaveRequestRepository {
     }
 
     const fallback = await this.prisma.admin.findMany({
-      where: { role: { in: [...roleEnums, AdminRole.SUPER_ADMIN] } },
+      where: { role: AdminRole.SUPER_ADMIN, user: { status: 'ACTIVE' } },
       select: { userId: true },
     });
     return [...new Set(fallback.map((a) => a.userId))];

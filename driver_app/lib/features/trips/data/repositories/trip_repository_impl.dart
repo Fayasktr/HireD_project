@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/trips/data/cache/trips_list_cache.dart';
 import 'package:driver_app/features/trips/data/datasources/trip_remote_datasource.dart';
 import 'package:driver_app/features/trips/data/exceptions/trip_remote_exceptions.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
@@ -28,6 +31,8 @@ class TripRepositoryImpl implements TripRepository {
       return Left(UnauthorizedFailure(e.message));
     } on ConflictException catch (e) {
       return Left(ConflictFailure(e.message));
+    } on TimeoutException catch (e) {
+      return Left(NetworkFailure(e.message ?? 'Request timed out'));
     } on NetworkException catch (e) {
       return Left(NetworkFailure(e.message));
     } on ServerException catch (e) {
@@ -38,7 +43,9 @@ class TripRepositoryImpl implements TripRepository {
       final message = e.toString().toLowerCase();
       if (message.contains('network') ||
           message.contains('internet') ||
-          message.contains('socket')) {
+          message.contains('socket') ||
+          message.contains('timed out') ||
+          message.contains('timeout')) {
         return const Left(NetworkFailure());
       }
       return Left(ServerFailure(e.toString()));
@@ -48,8 +55,17 @@ class TripRepositoryImpl implements TripRepository {
   }
 
   @override
-  Future<Either<Failure, List<Trip>>> getDriverTrips() {
-    return _guard(_remote.fetchDriverTrips);
+  Future<Either<Failure, List<Trip>>> getDriverTrips() async {
+    final result = await _guard(_remote.fetchDriverTrips);
+    return result.fold(
+      (failure) {
+        if (failure is! NetworkFailure) return Left(failure);
+        final cached = TripsListCache.readTrips();
+        if (cached.isEmpty) return Left(failure);
+        return Right(cached);
+      },
+      Right.new,
+    );
   }
 
   @override

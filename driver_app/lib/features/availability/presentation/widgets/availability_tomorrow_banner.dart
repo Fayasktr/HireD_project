@@ -130,7 +130,7 @@ class AvailabilityTomorrowBanner extends StatelessWidget {
 
   String _shortLabel(TomorrowAvailabilityStatus status) {
     return switch (status) {
-      TomorrowAvailabilityStatus.yes => 'Available',
+      TomorrowAvailabilityStatus.yes => AvailabilityStrings.available,
       TomorrowAvailabilityStatus.leavePending => AvailabilityStrings.leavePending,
       TomorrowAvailabilityStatus.unavailable => AvailabilityStrings.unavailable,
       TomorrowAvailabilityStatus.notMarked => '',

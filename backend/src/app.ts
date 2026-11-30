@@ -25,6 +25,7 @@ import { createDriverTripsModule } from './modules/driver-trips/index.js';
 import { createDriverWalletModule } from './modules/driver-wallet/index.js';
 import { createDriverDetailsModule } from './modules/driver-details/index.js';
 import { createSupportContactsModule } from './modules/support-contacts/index.js';
+import { createWorkTypeTemplatesModule } from './modules/work-type-templates/index.js';
 import { createCompanyTripRequestsModule, CompanyTripRequestsModule } from './modules/company-trip-requests/index.js';
 import { createCompanyVehiclesModule, CompanyVehiclesModule } from './modules/company-vehicles/index.js';
 import { createCompanyDashboardModule, CompanyDashboardModule } from './modules/company-dashboard/index.js';
@@ -235,6 +236,9 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/regions', regionsModule.publicRouter);
   app.use('/api/v1/staff/regions', regionsModule.router);
   app.use('/api/v1/staff/support-contact', supportContactsModule.adminRouter);
+  const workTypeTemplatesModule = createWorkTypeTemplatesModule(prismaService.client);
+  app.use('/api/v1/staff/work-type-templates', workTypeTemplatesModule.staffRouter);
+  app.use('/api/v1/company/work-type-templates', workTypeTemplatesModule.companyRouter);
 
   app.use('/api/v1/staff/approvals', approvalsModule.router);
   app.use('/api/v1/admin/approvals', approvalsModule.router);

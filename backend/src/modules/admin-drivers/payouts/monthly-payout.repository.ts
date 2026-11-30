@@ -5,9 +5,9 @@ import { postDriverPayout, postTripEarning } from '../../financial-ledger/reposi
 import { monthRange } from './monthly-payout.validation.js';
 export class MonthlyPayoutRepository {
     constructor(private readonly db: PrismaClient) { }
-    private async read(tx: Prisma.TransactionClient, driverId: string, month: string) {
+    private async read(tx: Prisma.TransactionClient, driverId: string, month: string, regionIds?: string[]) {
         const driver = await tx.driver.findUnique({
-            where: { id: driverId },
+            where: { id: driverId, ...(regionIds ? { AND: [this.driverScope(regionIds)] } : {}) },
             select: {
                 id: true,
                 driverType: true,
@@ -22,6 +22,7 @@ export class MonthlyPayoutRepository {
         const trips = await tx.trip.findMany({
             where: {
                 driverId,
+                ...(regionIds ? { pickupRegionId: { in: regionIds } } : {}),
                 status: 'CLOSED',
                 OR: [{ isBackdated: false }, { isBackdated: true, backdatedApprovedById: { not: null } }],
                 closure: { outcome: 'COMPLETED' },
@@ -36,17 +37,22 @@ export class MonthlyPayoutRepository {
             },
             orderBy: { execution: { completedAt: 'asc' } },
         });
-        const state = await tx.driverMonthlyPayout.findUnique({ where: { driverId_month: { driverId, month } } });
-        const salaryAccrual = (tx as any).driverSalaryAccrual?.findUnique
+        const state = regionIds ? null : await tx.driverMonthlyPayout.findUnique({ where: { driverId_month: { driverId, month } } });
+        const salaryAccrual = !regionIds && (tx as any).driverSalaryAccrual?.findUnique
             ? await tx.driverSalaryAccrual.findUnique({ where: { driverId_month: { driverId, month } } })
             : null;
-        const movement = await tx.financialTransaction.groupBy({ by: ['type'], where: { partyType: 'DRIVER', partyId: driverId }, _sum: { amount: true } });
+        const movement = regionIds ? [] : await tx.financialTransaction.groupBy({ by: ['type'], where: { partyType: 'DRIVER', partyId: driverId }, _sum: { amount: true } });
         const wallet = movement.reduce((sum, row) => row.type === 'CREDIT' ? sum.plus(row._sum.amount ?? 0) : sum.minus(row._sum.amount ?? 0), new Prisma.Decimal(0));
-        return { driver, trips, state, wallet, salaryAccrual };
+        return { driver, trips, state, wallet: regionIds ? null : wallet, salaryAccrual };
     }
-    async detail(driverId: string, month: string) { return this.db.$transaction(tx => this.read(tx, driverId, month), { isolationLevel: 'RepeatableRead' }); }
-    async driverIds(search?: string) {
-        return this.db.driver.findMany({ where: search ? { user: { fullName: { contains: search, mode: 'insensitive' } } } : {}, select: { id: true }, orderBy: [{ user: { fullName: 'asc' } }, { id: 'asc' }] });
+    async detail(driverId: string, month: string, regionIds?: string[]) { return this.db.$transaction(tx => this.read(tx, driverId, month, regionIds), { isolationLevel: 'RepeatableRead' }); }
+    private driverScope(regionIds?: string[]): Prisma.DriverWhereInput {
+        return regionIds ? {
+            OR: [{ regionId: { in: regionIds } }, { assignedRegions: { some: { regionId: { in: regionIds } } } }],
+        } : {};
+    }
+    async driverIds(search?: string, regionIds?: string[]) {
+        return this.db.driver.findMany({ where: { ...this.driverScope(regionIds), ...(search ? { user: { fullName: { contains: search, mode: 'insensitive' } } } : {}) }, select: { id: true }, orderBy: [{ user: { fullName: 'asc' } }, { id: 'asc' }] });
     }
     async action(driverId: string, month: string, adminId: string, hold: boolean, reason?: string) {
         for (let attempt = 0; attempt < 3; attempt++) {
@@ -55,7 +61,10 @@ export class MonthlyPayoutRepository {
                     const data = await this.read(tx, driverId, month);
                     if (!data.trips.length)
                         throw new BadRequestError('No completed trips exist for this payout period');
-                    const pending = data.trips.filter(t => !t.commercial?.payoutBatchId && t.commercial?.walletCreditAmount?.gt(0) && [null, 'CREDITED', 'DECIDED_BY_ADMIN'].includes(t.commercial.payoutStatus));
+                    const pending = data.trips.filter(t => !t.commercial?.payoutBatchId && t.commercial?.walletCreditAmount?.gt(0) &&
+                        (t.payoutSnapshot?.driverType === 'OUTSOURCED' || t.commercial.appliedDriverType === 'OUTSOURCED'
+                            ? t.commercial.payoutStatus === 'CREDITED' && Boolean(t.commercial.payoutCreditedAt)
+                            : [null, 'CREDITED', 'DECIDED_BY_ADMIN'].includes(t.commercial.payoutStatus)));
                     const settled = data.trips.some(t => !!t.commercial?.payoutBatchId);
                     if (hold) {
                         if (!pending.length && settled)

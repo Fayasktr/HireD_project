@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:driver_app/core/constants/api_constants.dart';
 import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/storage/token_manager.dart';
+import 'package:driver_app/core/sync/evidence_upload_queue.dart';
+import 'package:driver_app/features/trips/data/cache/trips_list_cache.dart';
 import 'package:driver_app/features/trips/data/datasources/trip_remote_datasource.dart';
 import 'package:driver_app/features/trips/data/exceptions/trip_remote_exceptions.dart';
 import 'package:driver_app/features/trips/data/models/trip_model.dart';
@@ -47,8 +50,14 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
     final rawTrips = data['trips'];
     if (rawTrips is! List) return const [];
 
-    return rawTrips
-        .whereType<Map<String, dynamic>>()
+    final maps = rawTrips
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList(growable: false);
+
+    await TripsListCache.saveRawMaps(maps);
+
+    return maps
         .map(TripModel.fromJson)
         .map((m) => m.toEntity())
         .toList(growable: false);
@@ -346,10 +355,25 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
     );
   }
 
+  @override
+  Future<String> uploadLocalEvidenceFile({
+    required String tripId,
+    required TripEvidenceType evidenceType,
+    required String localPath,
+  }) {
+    return _uploadEvidenceFile(
+      tripId: tripId,
+      evidenceType: evidenceType,
+      localPath: localPath,
+      enqueueOnNetworkFailure: false,
+    );
+  }
+
   Future<String> _uploadEvidenceFile({
     required String tripId,
     required TripEvidenceType evidenceType,
     required String localPath,
+    bool enqueueOnNetworkFailure = true,
   }) async {
     final path = localPath.trim();
     if (path.isEmpty) {
@@ -366,18 +390,54 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       return path;
     }
 
-    final contentType = _contentTypeForPath(path);
-    final upload = await requestEvidenceUploadUrl(
-      tripId: tripId,
-      evidenceType: evidenceType,
-      contentType: contentType,
-    );
-    await _uploadFileToS3(
-      uploadUrl: upload.uploadUrl,
-      file: File(path),
-      contentType: contentType,
-    );
-    return upload.objectKey;
+    try {
+      final contentType = _contentTypeForPath(path);
+      final upload = await requestEvidenceUploadUrl(
+        tripId: tripId,
+        evidenceType: evidenceType,
+        contentType: contentType,
+      );
+      await _uploadFileToS3(
+        uploadUrl: upload.uploadUrl,
+        file: File(path),
+        contentType: contentType,
+      );
+      return upload.objectKey;
+    } on NetworkException {
+      if (enqueueOnNetworkFailure) {
+        await _enqueueEvidenceQuietly(
+          tripId: tripId,
+          localPath: path,
+          evidenceType: evidenceType,
+        );
+      }
+      rethrow;
+    } on TimeoutException {
+      if (enqueueOnNetworkFailure) {
+        await _enqueueEvidenceQuietly(
+          tripId: tripId,
+          localPath: path,
+          evidenceType: evidenceType,
+        );
+      }
+      throw const NetworkException('Request timed out');
+    }
+  }
+
+  Future<void> _enqueueEvidenceQuietly({
+    required String tripId,
+    required String localPath,
+    required TripEvidenceType evidenceType,
+  }) async {
+    try {
+      await EvidenceUploadQueue.instance.enqueueUpload(
+        tripId: tripId,
+        localPath: localPath,
+        evidenceType: evidenceType.name,
+      );
+    } catch (e, st) {
+      debugPrint('Evidence queue enqueue failed: $e\n$st');
+    }
   }
 
   Future<VehiclePhotoSet> _uploadVehiclePhotoSet({

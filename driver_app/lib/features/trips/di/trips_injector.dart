@@ -17,6 +17,7 @@ import 'package:driver_app/features/trips/domain/usecases/verify_close_selfie_us
 import 'package:driver_app/features/trips/domain/usecases/verify_trip_otp_usecase.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_list_controller.dart';
+import 'package:driver_app/features/trips/presentation/notifications/trip_push_event_store.dart';
 
 /// Composition root for trip management (wires domain ports to data impls).
 class TripsInjector {
@@ -29,6 +30,7 @@ class TripsInjector {
   static TripRepository? _repository;
   static TripActionsController? _actions;
   static TripDeviceLocation? _deviceLocation;
+  static TripPushEventStore? _tripPushEvents;
 
   /// Allows tests / bootstrap to swap the remote (DIP).
   static void configure({
@@ -109,11 +111,16 @@ class TripsInjector {
     );
   }
 
+  static TripPushEventStore tripPushEventStore() {
+    return _tripPushEvents ??= TripPushEventStore();
+  }
+
   /// Resets singletons (tests / hot restart).
   static void reset() {
     _remote = null;
     _repository = null;
     _actions = null;
     _deviceLocation = null;
+    _tripPushEvents = null;
   }
 }

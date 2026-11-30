@@ -273,6 +273,11 @@ enum ApprovalRequestType {
   GENERAL
 }
 
+enum OutsourcedReviewStage {
+  ADMIN_CONFIRMATION
+  LEAD_HEAD_SIGN_OFF
+}
+
 enum ApprovalStatus {
   PENDING
   APPROVED
@@ -806,6 +811,7 @@ model Concern {
   remark      String?       @db.VarChar(2000)
   latitude    Decimal?      @db.Decimal(9, 6)
   longitude   Decimal?      @db.Decimal(9, 6)
+  slaEscalatedAt DateTime? @map("sla_escalated_at") @db.Timestamptz(6)
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
   trip   Trip   @relation(fields: [tripId], references: [id], onDelete: Restrict)
@@ -1452,6 +1458,10 @@ model ApprovalRequest {
   payloadJson     Json                @map("payload_json")
   rejectionReason String?             @map("rejection_reason") @db.VarChar(1000)
   reviewedAt      DateTime?           @map("reviewed_at") @db.Timestamptz(6)
+  outsourcedReviewStage OutsourcedReviewStage? @map("outsourced_review_stage")
+  outsourcedThreshold Decimal? @map("outsourced_threshold") @db.Decimal(10, 2)
+  confirmedById   String? @map("confirmed_by_id") @db.Uuid
+  confirmedAt     DateTime? @map("confirmed_at") @db.Timestamptz(6)
   slaEscalatedAt  DateTime?           @map("sla_escalated_at") @db.Timestamptz(6)
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1617,6 +1627,7 @@ model TripOdometerVerification {
   resolvedById          String?   @map("resolved_by_id") @db.Uuid
   resolutionNote        String?   @map("resolution_note") @db.VarChar(1000)
   resolvedAt            DateTime? @map("resolved_at") @db.Timestamptz(6)
+  slaEscalatedAt DateTime? @map("sla_escalated_at") @db.Timestamptz(6)
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1752,6 +1763,25 @@ model TripActivityLog {
   @@index([toDriverId])
   @@index([createdAt(sort: Desc)])
   @@map("trip_activity_logs")
+}
+
+// ------------------------------------------------------------------------------
+// Admin-managed Other Works checklist templates (FR-804)
+// ------------------------------------------------------------------------------
+
+model WorkTypeTemplate {
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String   @unique @db.VarChar(100)
+  description      String?  @db.VarChar(500)
+  checklistItems   Json     @default("[]") @map("checklist_items")
+  otpRequired      Boolean  @default(false) @map("otp_required")
+  yardRuleRequired Boolean  @default(false) @map("yard_rule_required")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([isActive, name])
+  @@map("work_type_templates")
 }
 
 

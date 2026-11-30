@@ -193,7 +193,8 @@ void main() {
 
         expect(controller.status, WalletStatus.loaded);
         expect(controller.snapshot?.summary.totalEarnedRupees, 48750);
-        expect(controller.transactionsErrorMessage, 'offline');
+        expect(controller.showingCachedOffline, isTrue);
+        expect(controller.transactionsErrorMessage, isNull);
       },
     );
   });

@@ -1,3 +1,4 @@
+import { requireLeadHeadReviewGrant, scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware.js';
 import { RequestHandler, Router } from 'express';
 import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
@@ -56,12 +57,15 @@ export function createStaffOdometerRouter(
   router.get(
     '/:tripId',
     readAuth,
+    scopeLeadHeadTarget('trip', 'tripId'),
     asyncHandler(controller.getVerification.bind(controller))
   );
 
   router.post(
     '/:tripId/resolve',
     resolveAuth,
+    requireLeadHeadReviewGrant('DISCREPANCY'),
+    scopeLeadHeadTarget('trip', 'tripId'),
     asyncHandler(controller.resolveDiscrepancy.bind(controller))
   );
 

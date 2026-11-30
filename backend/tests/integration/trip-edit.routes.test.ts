@@ -45,11 +45,11 @@ describe('Trip Edit & Trip Amount Routes RBAC and Validation', () => {
     return { app, service };
   };
 
-  it('PATCH /api/v1/staff/trips/:id allows LEAD_HEAD and accepts contact + region + reason', async () => {
+  it('PATCH /api/v1/staff/trips/:id allows Operations Executive pre-start edits', async () => {
     const { app, service } = buildApp();
     const res = await request(app)
       .patch(`/api/v1/staff/trips/${TRIP_ID}`)
-      .set('Authorization', `Bearer ${signStaffToken('LEAD_HEAD')}`)
+      .set('Authorization', `Bearer ${signStaffToken('OPERATIONS_EXECUTIVE')}`)
       .send({
         contactName: 'Ramesh Nair',
         contactPhone: '+919876543210',
@@ -66,6 +66,16 @@ describe('Trip Edit & Trip Amount Routes RBAC and Validation', () => {
       },
       ADMIN_ID,
     );
+  });
+
+  it('rejects direct trip edits by Lead/Head', async () => {
+    const { app, service } = buildApp();
+    await request(app)
+      .patch(`/api/v1/staff/trips/${TRIP_ID}`)
+      .set('Authorization', `Bearer ${signStaffToken('LEAD_HEAD')}`)
+      .send({ contactName: 'Ramesh Nair', reason: 'Updated contact person' })
+      .expect(403);
+    expect(service.editPreStartTrip).not.toHaveBeenCalled();
   });
 
   it('PATCH /api/v1/staff/trips/:id/amount enforces FR-1102 RBAC, strict Zod validation, and 409 lock', async () => {

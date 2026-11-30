@@ -79,8 +79,35 @@ function createDefaultCreditGuard(): CompanyCreditGuardPort {
   };
 }
 
+export interface WorkTypeTemplatePort {
+  findActiveByName(name: string): Promise<{
+    checklistItems: Array<{ id: string; label: string; required: boolean }>;
+    otpRequired: boolean;
+    yardRuleRequired: boolean;
+  } | null>;
+}
+
+function createDefaultWorkTypeTemplatePort(): WorkTypeTemplatePort {
+  return {
+    async findActiveByName(name: string) {
+      const row = await defaultPrisma.workTypeTemplate.findFirst({
+        where: { name: { equals: name.trim(), mode: 'insensitive' }, isActive: true },
+      });
+      if (!row) return null;
+      return {
+        checklistItems: Array.isArray(row.checklistItems)
+          ? (row.checklistItems as Array<{ id: string; label: string; required: boolean }>)
+          : [],
+        otpRequired: row.otpRequired,
+        yardRuleRequired: row.yardRuleRequired,
+      };
+    },
+  };
+}
+
 export class CompanyTripRequestsService {
   private readonly creditGuard?: CompanyCreditGuardPort;
+  private readonly workTypeTemplates?: WorkTypeTemplatePort;
 
   constructor(
     private readonly repository: ICompanyTripRequestsRepository,
@@ -89,11 +116,33 @@ export class CompanyTripRequestsService {
     private readonly orderCodeService: IOrderCodeGenerator,
     private readonly mutationPolicy: TripRequestMutationPolicy = tripRequestMutationPolicy,
     creditGuard?: CompanyCreditGuardPort,
-    private readonly routeDistanceProvider: IRouteDistanceProvider = new HaversineRouteDistanceProvider()
+    private readonly routeDistanceProvider: IRouteDistanceProvider = new HaversineRouteDistanceProvider(),
+    workTypeTemplates?: WorkTypeTemplatePort
   ) {
     this.creditGuard =
       creditGuard ??
       (repository instanceof PrismaCompanyTripRequestsRepository ? createDefaultCreditGuard() : undefined);
+    this.workTypeTemplates =
+      workTypeTemplates ??
+      (repository instanceof PrismaCompanyTripRequestsRepository
+        ? createDefaultWorkTypeTemplatePort()
+        : undefined);
+  }
+
+  private async applyWorkTypeTemplate<T extends { category?: string | null; workType?: string | null; otpRequired?: boolean | null; yardRuleRequired?: boolean | null; customChecklistConfig?: unknown }>(
+    dto: T
+  ): Promise<T> {
+    if (dto.category !== 'OTHER_WORKS' || !dto.workType?.trim() || !this.workTypeTemplates) {
+      return dto;
+    }
+    const template = await this.workTypeTemplates.findActiveByName(dto.workType);
+    if (!template) return dto;
+    return {
+      ...dto,
+      otpRequired: template.otpRequired,
+      yardRuleRequired: template.yardRuleRequired,
+      customChecklistConfig: template.checklistItems,
+    };
   }
 
   private async getCompanyVehicle(companyId: string, vehicleId: string, scheduledAt?: Date) {
@@ -267,9 +316,10 @@ export class CompanyTripRequestsService {
       await this.validateSecondaryVehicle(companyId, dto.vehicleId, dto.secondaryVehicleId, scheduledAt);
     }
 
+    const resolvedDto = await this.applyWorkTypeTemplate(dto);
     const input = buildCreateTripRequestInput(
       companyId,
-      { ...dto, ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}) },
+      { ...resolvedDto, ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}) },
       vehicle,
       scheduledAt
     );

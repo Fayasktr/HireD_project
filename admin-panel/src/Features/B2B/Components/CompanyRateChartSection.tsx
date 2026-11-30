@@ -10,7 +10,7 @@ interface CompanyRateChartSectionProps {
   priceChart: ClientPriceChart | null | undefined
   isLoading: boolean
   pendingApproval?: ApprovalRecord | null
-  onConfigure: () => void
+  onConfigure?: () => void
 }
 
 export function CompanyRateChartSection({
@@ -38,7 +38,8 @@ export function CompanyRateChartSection({
             {priceChart?.isDefault ? 'Global Default' : 'Custom Override'}
           </span>
         </div>
-        <Button
+        {onConfigure && (
+<Button
           variant="secondary"
           size="sm"
           onClick={onConfigure}
@@ -46,6 +47,7 @@ export function CompanyRateChartSection({
         >
           Configure Rate Chart
         </Button>
+)}
       </div>
 
       {pendingApproval && (

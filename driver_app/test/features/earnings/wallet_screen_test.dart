@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/core/widgets/app_inline_banner.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/domain/usecases/load_driver_wallet_usecase.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
@@ -254,6 +255,31 @@ void main() {
       expect(find.text('offline'), findsOneWidget);
       expect(find.text(EarningsStrings.retry), findsOneWidget);
     });
+
+    testWidgets(
+      'should keep the wallet card and show offline banner when refresh is offline',
+      (tester) async {
+        await pump(tester);
+        await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+        await tester.pump();
+
+        repository.earningsResult = const Left(NetworkFailure('offline'));
+        await controller.refresh(nowUtc: nowUtc, utcOffset: istOffset);
+        await tester.pump();
+        await tester.pumpAndSettle();
+
+        expect(find.text('₹4,105'), findsOneWidget);
+        expect(find.text('₹48,750'), findsOneWidget);
+        expect(controller.showingCachedOffline, isTrue);
+        expect(controller.transactionsErrorMessage, isNull);
+        expect(find.byType(AppInlineBanner), findsOneWidget);
+        final banner =
+            tester.widget<AppInlineBanner>(find.byType(AppInlineBanner));
+        expect(banner.visible, isTrue);
+        expect(banner.message, EarningsStrings.offlineBannerMessage);
+        expect(find.text('No internet connection'), findsNothing);
+      },
+    );
 
     testWidgets('should load again when retry is tapped', (tester) async {
       repository.earningsResult = const Left(NetworkFailure('offline'));

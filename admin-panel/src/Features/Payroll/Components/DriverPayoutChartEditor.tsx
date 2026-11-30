@@ -38,12 +38,13 @@ export const DriverPayoutChartEditor: React.FC<DriverPayoutChartEditorProps> = (
   const updateChartMutation = useUpdateDriverPayoutChart()
   const currentAdmin = useAuthStore((s) => s.admin)
 
+  const readOnly = currentAdmin?.role === 'LEAD_HEAD'
+
   // Direct edit vs maker-checker approval based on role (PRD FR-103)
   const isDirectApprover =
     Boolean(currentAdmin?.isSuperAdmin) ||
     currentAdmin?.role === 'SUPER_ADMIN' ||
-    currentAdmin?.role === 'ADMIN' ||
-    currentAdmin?.role === 'LEAD_HEAD'
+    currentAdmin?.role === 'ADMIN'
 
   const [chartName, setChartName] = useState('Standard Driver Per-Km Chart')
   const [bands, setBands] = useState<DistanceBand[]>(DEFAULT_PHASE2_BANDS)
@@ -237,9 +238,10 @@ export const DriverPayoutChartEditor: React.FC<DriverPayoutChartEditorProps> = (
   }
 
   return (
-    <form onSubmit={handleSave} noValidate className={`space-y-6 ${className}`}>
+    <form onSubmit={handleSave} noValidate>
+      <fieldset disabled={readOnly} className={`space-y-6 ${className}`}>
       {/* Role Notice Banner */}
-      {isDirectApprover ? (
+      {readOnly ? null : isDirectApprover ? (
         <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 flex items-start gap-3">
           <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
           <div className="text-xs">
@@ -486,6 +488,7 @@ export const DriverPayoutChartEditor: React.FC<DriverPayoutChartEditorProps> = (
           </Button>
         </div>
       </div>
+      </fieldset>
     </form>
   )
 }

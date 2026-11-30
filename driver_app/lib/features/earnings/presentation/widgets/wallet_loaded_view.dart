@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_inline_banner.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:driver_app/features/earnings/presentation/earnings_dummy_data.dart';
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_settlement_note.dart';
@@ -18,6 +19,7 @@ class WalletLoadedView extends StatelessWidget {
     required this.summary,
     this.interactionsEnabled = true,
     this.isTransactionsLoading = false,
+    this.showingCachedOffline = false,
     this.transactionsErrorMessage,
     this.onRetryTransactions,
     this.onRefresh,
@@ -27,6 +29,7 @@ class WalletLoadedView extends StatelessWidget {
   final WalletSummaryPreview summary;
   final bool interactionsEnabled;
   final bool isTransactionsLoading;
+  final bool showingCachedOffline;
   final String? transactionsErrorMessage;
   final VoidCallback? onRetryTransactions;
   final Future<void> Function()? onRefresh;
@@ -43,12 +46,26 @@ class WalletLoadedView extends StatelessWidget {
         AppDimensions.screenPaddingBottom,
       ),
       children: [
+        AppInlineBanner(
+          visible: showingCachedOffline,
+          message: EarningsStrings.offlineBannerMessage,
+          actionLabel: EarningsStrings.retry,
+          onAction: onRefresh == null
+              ? onRetryTransactions
+              : () {
+                  onRefresh!();
+                },
+        ),
         WalletSummaryCard(summary: summary),
         const SizedBox(height: AppDimensions.space16),
         WalletShareNotice(message: summary.shareNotice),
         const SizedBox(height: AppDimensions.space24),
         WalletTransactionsHeader(
-          recentCount: isTransactionsLoading ? 0 : summary.transactions.length,
+          recentCount: isTransactionsLoading
+              ? 0
+              : (showingCachedOffline && summary.transactions.isEmpty
+                  ? 0
+                  : summary.transactions.length),
         ),
         const SizedBox(height: AppDimensions.space16),
         ..._transactionsSection(),
@@ -84,6 +101,17 @@ class WalletLoadedView extends StatelessWidget {
             ),
           ),
         ),
+      ];
+    }
+
+    // Offline with saved card only (no ledger rows): calm empty copy.
+    if (showingCachedOffline && summary.transactions.isEmpty) {
+      return [
+        const _EmptyCopy(
+          title: EarningsStrings.offlineEmptyTitle,
+          body: EarningsStrings.offlineEmptyBody,
+        ),
+        const SizedBox(height: AppDimensions.space24),
       ];
     }
 

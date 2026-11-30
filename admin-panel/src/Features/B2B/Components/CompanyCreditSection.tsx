@@ -14,7 +14,7 @@ interface CompanyCreditSectionProps {
   canRecordAdjustment: boolean
   onOpenHistory: () => void
   onOpenAdjustment: () => void
-  onOpenLimit: () => void
+  onOpenLimit?: () => void
 }
 
 export function CompanyCreditSection({
@@ -68,7 +68,8 @@ export function CompanyCreditSection({
               Record Adjustment
             </Button>
           )}
-          <Button
+          {onOpenLimit && (
+<Button
             variant="secondary"
             size="sm"
             onClick={onOpenLimit}
@@ -76,6 +77,7 @@ export function CompanyCreditSection({
           >
             Adjust Limit
           </Button>
+)}
         </div>
       </div>
 

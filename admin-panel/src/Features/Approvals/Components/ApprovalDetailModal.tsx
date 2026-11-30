@@ -90,7 +90,7 @@ export function ApprovalDetailModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Approval Request Audit Details"
-      description="Two-person dual-control verification audit record."
+      description="Review history and request details."
     >
       <div className="space-y-4">
         {isLoading ? (
@@ -108,6 +108,13 @@ export function ApprovalDetailModal({
           </Alert>
         ) : record && item ? (
           <>
+            {record.confirmedAt && (
+              <p className="text-xs text-text-muted">
+                Admin confirmation recorded on {new Intl.DateTimeFormat('en-IN', {
+                  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
+                }).format(new Date(record.confirmedAt))}
+              </p>
+            )}
             {/* Header Status & Reference */}
             <div className="p-3.5 bg-surface-muted/60 border border-border rounded-xl space-y-2">
               <div className="flex items-start justify-between gap-2">
@@ -118,6 +125,7 @@ export function ApprovalDetailModal({
                   <h3 className="text-sm font-bold text-text mt-0.5">{item.title}</h3>
                 </div>
                 <ApprovalBadge status={item.status} />
+
               </div>
               <p className="text-xs text-text-muted">{item.description}</p>
             </div>
@@ -253,7 +261,7 @@ export function ApprovalDetailModal({
                     <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
                       Awaiting 2nd Reviewer
                     </span>
-                  ) : canReview ? (
+                  ) : (record.allowedActions?.includes('APPROVE') ?? canReview) ? (
                     <Button
                       type="button"
                       variant="primary"

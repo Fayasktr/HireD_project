@@ -82,6 +82,7 @@ export const API_ENDPOINTS = {
   TRANSACTIONS: {
     BASE: `${API_BASE_URL}/api/v1/company/transactions`,
   },
+  WORK_TYPE_TEMPLATES: `${API_BASE_URL}/api/v1/company/work-type-templates`,
 } as const;
 
 export default API_ENDPOINTS;

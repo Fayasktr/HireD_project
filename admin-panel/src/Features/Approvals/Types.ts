@@ -34,6 +34,10 @@ export interface ApprovalRecord {
   payloadJson: unknown
   rejectionReason: string | null
   reviewedAt: string | null
+  reviewStage?: 'ADMIN_CONFIRMATION' | 'LEAD_HEAD_SIGN_OFF' | null
+  confirmedById?: string | null
+  confirmedAt?: string | null
+  allowedActions?: ('APPROVE' | 'REJECT')[]
   slaDueAt?: string
   slaBreached?: boolean
   slaEscalatedAt?: string | null

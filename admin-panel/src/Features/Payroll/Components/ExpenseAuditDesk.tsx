@@ -8,6 +8,7 @@ interface ExpenseAuditDeskProps {
   isLoading?: boolean
   onReviewExpense: (id: string, payload: ReviewExpensePayload) => Promise<void>
   isReviewing?: boolean
+  canReview?: boolean
 }
 
 export function ExpenseAuditDesk({
@@ -15,6 +16,7 @@ export function ExpenseAuditDesk({
   isLoading,
   onReviewExpense,
   isReviewing,
+  canReview = true,
 }: ExpenseAuditDeskProps) {
   const [typeFilter, setTypeFilter] = useState<'ALL' | ExpenseType>('ALL')
   const [statusFilter, setStatusFilter] = useState<'ALL' | ExpenseStatus>('PENDING')
@@ -192,7 +194,7 @@ export function ExpenseAuditDesk({
                       )}
                     </td>
                     <td className="p-4 text-right">
-                      {expense.status === 'PENDING' ? (
+                      {expense.status === 'PENDING' && canReview ? (
                         <div className="flex items-center justify-end gap-2">
                           <Button
                             type="button"
@@ -218,7 +220,7 @@ export function ExpenseAuditDesk({
                           </Button>
                         </div>
                       ) : (
-                        <span className="text-xs text-foreground-muted italic">Reviewed</span>
+                        <span className="text-xs text-foreground-muted italic">{expense.status === 'PENDING' ? 'Awaiting review' : 'Reviewed'}</span>
                       )}
                     </td>
                   </tr>

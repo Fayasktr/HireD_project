@@ -58,6 +58,7 @@ describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
 
     it('preserves original odometer distance in editAuditLog and recalculates payout snapshot on ADJUST', async () => {
       const tx: any = {
+        $queryRaw: vi.fn(),
         tripOdometerVerification: {
           update: vi.fn().mockResolvedValue({
             id: 'odo-1',
@@ -286,12 +287,13 @@ describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
           id: 'trip-1',
           code: 'TRP-1',
           driverId: 'drv-1',
+          pickupRegionId: 'region-1',
           editAuditLog: [],
           driver: { id: 'drv-1', driverType: 'OUTSOURCED' },
           odometerVerification: { odometerDistanceKm: new Prisma.Decimal(45) },
           execution: { startedAt: new Date() },
         }),
-        saveOutsourcedShareUpdate: vi.fn().mockResolvedValue({ id: 'snap-1' }),
+        saveOutsourcedShareUpdate: vi.fn().mockResolvedValue({ snapshot: { id: 'snap-1' }, approvalRequestId: 'appr-1' }),
         saveStaffTripEvidence: vi.fn().mockResolvedValue({ id: 'odo-1' }),
       };
       const approvals: any = {
@@ -303,26 +305,24 @@ describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
       const held = await service.updateOutsourcedShare(
         'trip-1',
         { outsourcedAmount: 1200, notes: 'Long highway run' },
-        { sub: 'admin-1', role: 'ADMIN' },
+        { sub: 'admin-1', role: 'ADMIN', regionIds: ['region-1'] },
       );
       expect(held.isHeldForReview).toBe(true);
       expect(held.approvalRequestId).toBe('appr-1');
-      expect(approvals.createApprovalRequest).toHaveBeenCalledWith(
-        'admin-1',
-        expect.objectContaining({
-          requestType: 'OUTSOURCED_PAYOUT',
-          targetType: 'TRIP',
-          targetId: 'trip-1',
-        }),
-      );
+      expect(repo.saveOutsourcedShareUpdate).toHaveBeenCalledWith(expect.objectContaining({
+        tripId: 'trip-1',
+        reviewStage: 'LEAD_HEAD_SIGN_OFF',
+        editorAdminId: 'admin-1',
+      }));
 
       // non-outsourced driver rejected
       repo.findTripWithDriver.mockResolvedValueOnce({
         id: 'trip-2',
+        pickupRegionId: 'region-1',
         driver: { id: 'drv-2', driverType: 'COMMISSION' },
       });
       await expect(
-        service.updateOutsourcedShare('trip-2', { outsourcedAmount: 500 }, { sub: 'admin-1', role: 'ADMIN' }),
+        service.updateOutsourcedShare('trip-2', { outsourcedAmount: 500 }, { sub: 'admin-1', role: 'ADMIN', regionIds: ['region-1'] }),
       ).rejects.toThrow(BadRequestError);
 
       // staff evidence entry sets manualEvidence = true

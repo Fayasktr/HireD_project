@@ -142,7 +142,8 @@ export const estimateClientFareQuerySchema = z
 
 export const proposeOutsourcedShareSchema = z
   .object({
-    outsourcedAmount: z.number().positive('Outsourced payout amount must be greater than zero'),
+    outsourcedAmount: z.number().positive('Outsourced payout amount must be greater than zero').max(99999999.99)
+      .refine(value => /^\d+(\.\d{1,2})?$/.test(String(value)), 'Use at most two decimal places'),
     notes: z.string().max(1000).optional(),
   })
   .strict();

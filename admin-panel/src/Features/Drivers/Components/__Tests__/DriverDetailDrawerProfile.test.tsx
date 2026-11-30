@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { DriverDetailDrawer } from '../DriverDetailDrawer'
 import { driverApi } from '../../Api/DriverApi'
 import type { Driver } from '../../Types'
@@ -15,6 +16,8 @@ describe('DriverDetailDrawer Profile Tab', () => {
       },
     })
   })
+
+  afterEach(() => useAuthStore.setState({ admin: null }))
 
   const mockDriver: Driver = {
     id: 'drv-test-2',
@@ -139,6 +142,9 @@ describe('DriverDetailDrawer Profile Tab', () => {
   })
 
   it('calls PATCH /drivers/:id/profile without regionId or assignedRegions when Save Profile Settings is clicked', async () => {
+    useAuthStore.setState({
+      admin: { id: 'admin-profile-test', email: 'admin@example.test', name: 'Test Admin', role: 'ADMIN', isSuperAdmin: false },
+    })
     const onSuccess = vi.fn()
     const updateSpy = vi.spyOn(driverApi, 'updateDriverProfile')
 

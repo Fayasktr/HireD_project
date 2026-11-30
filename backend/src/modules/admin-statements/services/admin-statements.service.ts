@@ -121,25 +121,25 @@ export class AdminStatementsService implements IAdminStatementsService {
     };
   }
 
-  private async assertCompanyRegionAccess(companyId: string, regionIds?: string[]): Promise<void> {
-    if (regionIds && (!regionIds.length || !(await this.repository.companyHasRegionAccess(companyId, regionIds)))) {
+  private async assertCompanyRegionAccess(companyId: string, regionIds?: string[], requireAll = false): Promise<void> {
+    if (regionIds && (!regionIds.length || !(await this.repository.companyHasRegionAccess(companyId, regionIds, requireAll)))) {
       throw new ForbiddenError("You do not have access to this partner's billing regions.");
     }
   }
 
-  private async findAccessibleStatement(id: string, regionIds?: string[]): Promise<StatementDetailWithRelations> {
+  private async findAccessibleStatement(id: string, regionIds?: string[], requireAll = false): Promise<StatementDetailWithRelations> {
     const statement = await this.repository.findById(id);
     if (!statement) throw new NotFoundError('Statement', id);
-    await this.assertCompanyRegionAccess(statement.companyId, regionIds);
+    await this.assertCompanyRegionAccess(statement.companyId, regionIds, requireAll);
     return statement;
   }
 
-  public async getStatementById(id: string, regionIds?: string[]): Promise<StatementDetailDto> {
-    return this.mapToDetailDto(await this.findAccessibleStatement(id, regionIds));
+  public async getStatementById(id: string, regionIds?: string[], requireAll = false): Promise<StatementDetailDto> {
+    return this.mapToDetailDto(await this.findAccessibleStatement(id, regionIds, requireAll));
   }
 
-  public async getStatementLineItems(id: string, query?: ListLineItemsQueryDto, regionIds?: string[]): Promise<PaginatedLineItemsDto> {
-    await this.findAccessibleStatement(id, regionIds);
+  public async getStatementLineItems(id: string, query?: ListLineItemsQueryDto, regionIds?: string[], requireAll = false): Promise<PaginatedLineItemsDto> {
+    await this.findAccessibleStatement(id, regionIds, requireAll);
 
     const page = query?.page ?? 1;
     const limit = query?.limit ?? 50;
@@ -356,8 +356,8 @@ export class AdminStatementsService implements IAdminStatementsService {
     return mapStatementToDetailDto(entity);
   }
 
-  public async exportStatement(id: string, format: ExportFormat = 'pdf', regionIds?: string[]): Promise<ExportStatementResultDto> {
-    const statement = await this.findAccessibleStatement(id, regionIds);
+  public async exportStatement(id: string, format: ExportFormat = 'pdf', regionIds?: string[], requireAll = false): Promise<ExportStatementResultDto> {
+    const statement = await this.findAccessibleStatement(id, regionIds, requireAll);
     return buildSingleStatementExport(this.exportPresenter, statement, format);
   }
 

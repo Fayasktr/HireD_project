@@ -134,6 +134,7 @@ export interface ListStatementsQueryDto {
   regionIds?: string[];
   page?: number;
   limit?: number;
+  requireAllCompanyRegions?: boolean;
 }
 
 export interface StatementIdParamDto {
@@ -344,7 +345,7 @@ export interface StatementDetailWithRelations extends StatementEntity {
 export interface IAdminStatementsRepository {
   findByCompanyAndMonth(companyId: string, month: string): Promise<StatementEntity | null>;
   findById(id: string): Promise<StatementDetailWithRelations | null>;
-  companyHasRegionAccess(companyId: string, regionIds: string[]): Promise<boolean>;
+  companyHasRegionAccess(companyId: string, regionIds: string[], requireAll?: boolean): Promise<boolean>;
   findByUtrNumber(utrNumber: string): Promise<StatementEntity | null>;
   findCompanyById(companyId: string): Promise<CompanyBillingInfoEntity | null>;
   findEligibleTripsForBilling(
@@ -375,14 +376,14 @@ export interface IAdminStatementsService {
     regionIds?: string[]
   ): Promise<StatementDetailDto>;
   listStatements(query: ListStatementsQueryDto): Promise<PaginatedStatementsDto>;
-  getStatementById(id: string, regionIds?: string[]): Promise<StatementDetailDto>;
-  getStatementLineItems(id: string, query?: ListLineItemsQueryDto, regionIds?: string[]): Promise<PaginatedLineItemsDto>;
+  getStatementById(id: string, regionIds?: string[], requireAll?: boolean): Promise<StatementDetailDto>;
+  getStatementLineItems(id: string, query?: ListLineItemsQueryDto, regionIds?: string[], requireAll?: boolean): Promise<PaginatedLineItemsDto>;
   signOffStatement(id: string, creatorAdminId: string, dto: SignOffStatementDto, regionIds?: string[]): Promise<StatementDetailDto>;
   verifyStatement(id: string, verifierAdminId: string, dto: VerifyStatementDto, regionIds?: string[], approvalRequestId?: string): Promise<StatementDetailDto>;
   publishStatement(id: string, adminId: string, dto: PublishStatementDto, regionIds?: string[]): Promise<PublishStatementResultDto>;
   adjustStatement(id: string, actorId: string, input: AdjustStatementDto, regionIds?: string[]): Promise<StatementDetailDto>;
   settleBankPayment(id: string, adminId: string, dto: SettleBankPaymentDto, regionIds?: string[]): Promise<StatementDetailDto>;
-  exportStatement(id: string, format?: ExportFormat, regionIds?: string[]): Promise<ExportStatementResultDto>;
+  exportStatement(id: string, format?: ExportFormat, regionIds?: string[], requireAll?: boolean): Promise<ExportStatementResultDto>;
   exportStatements(query: ListStatementsQueryDto, format?: ExportFormat): Promise<ExportStatementResultDto>;
 }
 

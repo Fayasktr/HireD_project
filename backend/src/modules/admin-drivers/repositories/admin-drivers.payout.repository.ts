@@ -12,6 +12,18 @@ import { ConflictError } from '@shared/errors/app.error.js';
 import { driverNameSelect, mapPayoutBatchRecord } from './admin-drivers.repository.mapper.js';
 
 // driver wallet settlement and payout batch repository helpers
+const payableEarnings: Prisma.TripCommercialWhereInput = {
+  walletCreditAmount: { gt: 0 },
+  payoutBatchId: null,
+  OR: [
+    { payoutStatus: 'CREDITED', payoutCreditedAt: { not: null } },
+    {
+      trip: { driver: { driverType: { not: 'OUTSOURCED' } } },
+      OR: [{ payoutStatus: { in: ['CREDITED', 'DECIDED_BY_ADMIN'] } }, { payoutStatus: null }],
+    },
+  ],
+};
+
 export class AdminDriversPayoutRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -71,14 +83,7 @@ export class AdminDriversPayoutRepository {
         { isBackdated: false },
         { isBackdated: true, backdatedApprovedById: { not: null } },
       ],
-      commercial: {
-        walletCreditAmount: { gt: 0 },
-        payoutBatchId: null,
-        OR: [
-          { payoutStatus: { in: ['CREDITED', 'DECIDED_BY_ADMIN'] } },
-          { payoutStatus: null },
-        ],
-      },
+      commercial: payableEarnings,
     };
 
     if (driverIds && driverIds.length > 0) {
@@ -127,12 +132,7 @@ export class AdminDriversPayoutRepository {
           const earnings = await tx.tripCommercial.findMany({
             where: {
               tripId: { in: input.tripIds },
-              payoutBatchId: null,
-              walletCreditAmount: { gt: 0 },
-              OR: [
-                { payoutStatus: { in: ['CREDITED', 'DECIDED_BY_ADMIN'] } },
-                { payoutStatus: null },
-              ],
+              ...payableEarnings,
             },
             select: {
               tripId: true,

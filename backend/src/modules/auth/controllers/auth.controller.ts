@@ -1,3 +1,4 @@
+import { env } from '@config/env.config.js';
 import { Request, Response, NextFunction } from 'express';
 import { sendError, sendSuccess } from '@shared/utils/response.util.js';
 import { IAuthService } from '../services/auth.service.js';
@@ -222,7 +223,11 @@ export class AuthController implements IAuthController {
       sendSuccess(
         res,
         {
-          user: { ...userJson, isSuperAdmin: user.role === 'SUPER_ADMIN' },
+          user: {
+            ...userJson,
+            isSuperAdmin: user.role === 'SUPER_ADMIN',
+            ...(user.role === 'LEAD_HEAD' ? { leadHeadApprovals: env.LEAD_HEAD_APPROVALS } : {}),
+          },
           name: userJson.name,
         },
         'Profile retrieved successfully.',

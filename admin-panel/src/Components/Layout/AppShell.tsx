@@ -13,7 +13,8 @@ import {
   CreditCard,
   FileText,
   BarChart3,
-  ShieldCheck,
+  ClipboardCheck,
+  UserCog,
   X,
   User,
   type LucideIcon,
@@ -60,29 +61,29 @@ interface NavSection {
 
 const baseNavSections: NavSection[] = [
   {
-    title: 'OVERVIEW',
+    title: 'OPERATIONS',
     items: [
       { label: 'Dashboard', icon: LayoutDashboard, path: DASHBOARD },
-      { label: 'Trips Management', icon: Truck, path: TRIPS, permission: 'trips:view' },
       { label: 'Orders Inbox', icon: Inbox, path: ORDERS, permission: 'orders:view' },
+      { label: 'Trips Management', icon: Truck, path: TRIPS, permission: 'trips:view' },
+      { label: 'Concern Handling Desk', icon: ShieldAlert, path: LIVE_MONITOR, permission: 'live_monitor:view' },
     ],
   },
   {
-    title: 'OPERATIONS',
+    title: 'FLEET & GOVERNANCE',
     items: [
       { label: 'Driver Directory', icon: Users, path: DRIVERS, permission: 'drivers:view' },
       { label: 'Driver Onboarding', icon: UserPlus, path: DRIVER_ONBOARDING, permission: 'drivers:onboard' },
-      { label: 'Concern Handling Desk', icon: ShieldAlert, path: LIVE_MONITOR, permission: 'live_monitor:view' },
+      { label: 'Approvals', icon: ClipboardCheck, path: APPROVALS, showPendingBadge: true, permission: 'approvals:view' },
       { label: 'Trip Logs', icon: History, path: TRIP_LOGS, permission: 'trip_logs:view' },
-      { label: 'Approvals', icon: ShieldCheck, path: APPROVALS, showPendingBadge: true, permission: 'approvals:view' },
     ],
   },
   {
-    title: 'FINANCE',
+    title: 'COMMERCIAL & FINANCE',
     items: [
-      { label: 'Payroll Settings', icon: CreditCard, path: PAYROLL, permission: 'payroll:view' },
-      { label: 'Invoices & Statements', icon: FileText, path: INVOICES, permission: 'invoices:view' },
       { label: 'Companies', icon: Building2, path: COMPANIES, permission: 'companies:view' },
+      { label: 'Invoices & Statements', icon: FileText, path: INVOICES, permission: 'invoices:view' },
+      { label: 'Payroll Settings', icon: CreditCard, path: PAYROLL, permission: 'payroll:view' },
       { label: 'Reports', icon: BarChart3, path: REPORTS, permission: 'reports:view' },
     ],
   },
@@ -140,7 +141,7 @@ export function AppShell() {
 
     const adminItems = []
     if (isSuperAdmin || can('users:manage')) {
-      adminItems.push({ label: 'User Management', icon: ShieldCheck, path: USER_MANAGEMENT, permission: 'users:manage' as const })
+      adminItems.push({ label: 'User Management', icon: UserCog, path: USER_MANAGEMENT, permission: 'users:manage' as const })
     }
     if (isSuperAdmin) {
       adminItems.push({ label: 'Profile', icon: User, path: PROFILE })
@@ -184,21 +185,16 @@ export function AppShell() {
   const renderNavContent = (onItemClick?: () => void, isMobile?: boolean) => (
     <div
       className={cn(
-        'flex-1 overflow-y-auto',
-        isMobile ? 'px-3 py-3 space-y-3' : 'px-3.5 py-3 space-y-4'
+        'flex-1 overflow-y-auto px-3',
+        isMobile ? 'py-3 space-y-4' : 'py-3.5 space-y-5'
       )}
     >
       {navSections.map((section) => (
-        <div key={section.title} className="space-y-0.5">
-          <p
-            className={cn(
-              'font-extrabold uppercase tracking-[0.8px] text-[#94A3B8] px-2.5 select-none',
-              isMobile ? 'text-[9.5px] mt-2 mb-1' : 'text-[10px] mt-3 mb-1.5'
-            )}
-          >
+        <div key={section.title}>
+          <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400 select-none">
             {section.title}
           </p>
-          <div className="space-y-[3px]">
+          <div className="space-y-0.5">
             {section.items.map((item) => {
               const Icon = item.icon
               const isActive = isNavActive(item.path)
@@ -208,9 +204,9 @@ export function AppShell() {
                   <div
                     key={item.label}
                     aria-disabled="true"
-                    className="flex items-center min-h-[38px] px-3 py-2 rounded-[10px] text-[13px] font-medium text-slate-400 cursor-not-allowed opacity-60 gap-2.5 select-none"
+                    className="flex items-center min-h-[36px] px-3 py-1.5 rounded-lg text-[13px] font-medium text-slate-400 cursor-not-allowed opacity-60 gap-2.5 select-none"
                   >
-                    <Icon className="w-[17px] h-[17px] shrink-0" />
+                    <Icon className="w-4 h-4 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </div>
                 )
@@ -222,25 +218,31 @@ export function AppShell() {
                   to={item.path}
                   onClick={onItemClick}
                   className={cn(
-                    'sidebar-nav-item flex items-center justify-between w-full min-h-[38px] px-3 py-2 rounded-[10px] text-[13px] leading-5 transition-all group select-none',
+                    'sidebar-nav-item relative flex items-center justify-between w-full min-h-[36px] px-3 py-1.5 rounded-lg text-[13px] leading-5 transition-colors group select-none',
                     isActive
-                      ? 'active bg-[#F3E8FA] text-[#6F2794] font-semibold'
-                      : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A] font-medium'
+                      ? 'active bg-[#F3E8FA]/80 text-[#6F2794] font-semibold'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 font-medium'
                   )}
                 >
+                  {isActive && (
+                    <span
+                      className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-primary"
+                      aria-hidden="true"
+                    />
+                  )}
                   <div className="sidebar-nav-left flex items-center gap-2.5 min-w-0">
                     <Icon
                       className={cn(
-                        'w-[17px] h-[17px] shrink-0 transition-colors',
+                        'w-4 h-4 shrink-0 transition-colors',
                         isActive
                           ? 'text-[#6F2794]'
-                          : 'text-[#475569] group-hover:text-[#0F172A]'
+                          : 'text-slate-500 group-hover:text-slate-900'
                       )}
                     />
                     <span className="truncate">{item.label}</span>
                   </div>
                   {item.showPendingBadge && pendingApprovalsCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-primary text-white text-[10px] font-bold leading-none">
+                    <span className="min-w-[20px] text-center px-1.5 py-0.5 rounded-full bg-primary text-white text-[10px] font-bold leading-none tabular-nums">
                       {pendingApprovalsCount > 99 ? '99+' : pendingApprovalsCount}
                     </span>
                   )}
@@ -256,10 +258,10 @@ export function AppShell() {
   return (
     <div className="min-h-screen bg-page flex font-sans">
       {/* Desktop Fixed Left Sidebar */}
-      <aside className="hidden lg:flex fixed left-0 top-0 bottom-0 w-[260px] bg-surface border-r border-border flex-col justify-between z-20 select-none">
+      <aside className="hidden lg:flex fixed left-0 top-0 bottom-0 w-[252px] bg-surface border-r border-border flex-col justify-between z-20 select-none">
         <div className="flex-1 flex flex-col min-h-0">
-          <div className="h-16 px-6 flex items-center border-b border-border shrink-0">
-            <img src="/logo.png" alt="HireD" className="h-11 sm:h-12 w-auto object-contain" />
+          <div className="h-14 px-4 flex items-center border-b border-border shrink-0">
+            <img src="/logo.png" alt="HireD" className="h-8 w-auto object-contain" />
           </div>
           {renderNavContent()}
         </div>
@@ -296,7 +298,7 @@ export function AppShell() {
       )}
 
       {/* Main Content Area */}
-      <div className="lg:ml-[260px] ml-0 flex-1 min-h-screen flex flex-col min-w-0 bg-page transition-all">
+      <div className="lg:ml-[252px] ml-0 flex-1 min-h-screen flex flex-col min-w-0 bg-page transition-all">
         <TopNavbar
           admin={admin}
           onOpenChangePassword={() => setIsChangePasswordOpen(true)}

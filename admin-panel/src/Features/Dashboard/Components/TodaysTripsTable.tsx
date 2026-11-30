@@ -140,10 +140,10 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
   return (
     <section
       aria-labelledby="todays-trips-heading"
-      className="bg-surface border border-border rounded-2xl overflow-hidden"
+      className="bg-surface border border-border rounded-xl overflow-hidden shadow-(--shadow-card)"
     >
-      {/* Header & Filter Bar */}
-      <div className="p-4 sm:p-5 border-b border-border space-y-3">
+      {/* Header & Segmented Triage Bar */}
+      <div className="px-4 py-3.5 sm:px-5 border-b border-border space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Truck className="w-4 h-4 text-primary" />
@@ -151,20 +151,71 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
               Today&apos;s Trips
             </h3>
             {data && (
-              <span className="px-2 py-0.5 rounded-full bg-page border border-border text-[11px] font-semibold text-text-muted">
+              <span className="px-2 py-0.5 rounded-md bg-page border border-border text-[11px] font-semibold text-text-muted tabular-nums">
                 {data.total}
               </span>
             )}
           </div>
-          <Link
-            to={TRIPS}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-          >
-            <span>Open Total Trips</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
-          </Link>
+
+          {/* Segmented Quick-Triage Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-page border border-border">
+              <button
+                type="button"
+                onClick={() => onFilterChange({ delayedOnly: false, discrepancyOnly: false, page: 1 })}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  !filters.delayedOnly && !filters.discrepancyOnly
+                    ? 'bg-surface text-text shadow-xs'
+                    : 'text-text-muted hover:text-text'
+                }`}
+              >
+                All Active
+              </button>
+              <button
+                type="button"
+                onClick={() => onFilterChange({ delayedOnly: !filters.delayedOnly, discrepancyOnly: false, page: 1 })}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  filters.delayedOnly
+                    ? 'bg-red-50 text-red-700'
+                    : 'text-text-muted hover:text-text'
+                }`}
+              >
+                Delayed
+              </button>
+              <button
+                type="button"
+                onClick={() => onFilterChange({ discrepancyOnly: !filters.discrepancyOnly, delayedOnly: false, page: 1 })}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  filters.discrepancyOnly
+                    ? 'bg-amber-50 text-amber-800'
+                    : 'text-text-muted hover:text-text'
+                }`}
+              >
+                Discrepancies
+              </button>
+            </div>
+
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-page text-xs font-medium text-text cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={filters.includeCompleted}
+                onChange={(e) => onFilterChange({ includeCompleted: e.target.checked, page: 1 })}
+                className="rounded accent-primary cursor-pointer"
+              />
+              <span>Include completed</span>
+            </label>
+
+            <Link
+              to={TRIPS}
+              className="inline-flex items-center gap-1 pl-2 text-xs font-semibold text-primary hover:underline"
+            >
+              <span>Open Total Trips</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
 
+        {/* Compact Secondary Filters */}
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Filter by entity type"
@@ -177,9 +228,9 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
                 page: 1,
               })
             }
-            className="px-2.5 py-1.5 rounded-xl border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
+            className="h-8 px-2.5 rounded-lg border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
           >
-            <option value="">All Entities (B2B &amp; B2C)</option>
+            <option value="">All Entities</option>
             <option value="B2B">B2B</option>
             <option value="B2C">B2C</option>
           </select>
@@ -191,9 +242,9 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
               onChange={(e) =>
                 onFilterChange({ b2cType: e.target.value as DashboardTripsFilters['b2cType'], page: 1 })
               }
-              className="px-2.5 py-1.5 rounded-xl border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
+              className="h-8 px-2.5 rounded-lg border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
             >
-              <option value="">All B2C Trip Types</option>
+              <option value="">All B2C Types</option>
               <option value="ONE_WAY">One Way</option>
               <option value="ROUND_TRIP">Round Trip</option>
             </select>
@@ -202,7 +253,7 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
               aria-label="Filter by trip category"
               value={filters.category ?? ''}
               onChange={(e) => onFilterChange({ category: e.target.value, page: 1 })}
-              className="px-2.5 py-1.5 rounded-xl border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
+              className="h-8 px-2.5 rounded-lg border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
             >
               <option value="">All Categories</option>
               <option value="DELIVERY">Delivery</option>
@@ -217,9 +268,9 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
             aria-label="Filter by trip status"
             value={filters.status ?? ''}
             onChange={(e) => onFilterChange({ status: e.target.value, page: 1 })}
-            className="px-2.5 py-1.5 rounded-xl border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
+            className="h-8 px-2.5 rounded-lg border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
           >
-            <option value="">All Active Statuses</option>
+            <option value="">All Statuses</option>
             <option value="ASSIGNED">Assigned</option>
             <option value="DRIVER_REACHED_PICKUP">Reached Pickup</option>
             <option value="ONGOING">Ongoing</option>
@@ -234,38 +285,8 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
             aria-label="Filter by trip date"
             value={filters.date}
             onChange={(e) => onFilterChange({ date: e.target.value, page: 1 })}
-            className="px-2.5 py-1.5 rounded-xl border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
+            className="h-8 px-2.5 rounded-lg border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
           />
-
-          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-border bg-page text-xs font-medium text-text cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={filters.includeCompleted}
-              onChange={(e) => onFilterChange({ includeCompleted: e.target.checked, page: 1 })}
-              className="rounded accent-primary cursor-pointer"
-            />
-            <span>Include completed</span>
-          </label>
-
-          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-border bg-page text-xs font-medium text-text cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={filters.delayedOnly}
-              onChange={(e) => onFilterChange({ delayedOnly: e.target.checked, page: 1 })}
-              className="rounded accent-red-600 cursor-pointer"
-            />
-            <span>Delayed only</span>
-          </label>
-
-          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-border bg-page text-xs font-medium text-text cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={filters.discrepancyOnly}
-              onChange={(e) => onFilterChange({ discrepancyOnly: e.target.checked, page: 1 })}
-              className="rounded accent-amber-600 cursor-pointer"
-            />
-            <span>Discrepancies</span>
-          </label>
         </div>
       </div>
 
@@ -299,77 +320,73 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-border bg-page/70 text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                  <th className="py-2.5 px-4">Trip</th>
-                  <th className="py-2.5 px-3">Entity / Category</th>
-                  <th className="py-2.5 px-3">Company / Customer</th>
-                  <th className="py-2.5 px-3">Driver</th>
-                  <th className="py-2.5 px-3">Route</th>
-                  <th className="py-2.5 px-3">Schedule / ETA</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Verification &amp; Review</th>
-                  {canViewPrices && <th className="py-2.5 px-4 text-right">Amount</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border text-xs">
-                {items.map((trip) => {
-                  const rowHighlight = trip.isDelayed
-                    ? 'bg-red-50/40 hover:bg-red-50/70'
-                    : trip.distanceVerificationStatus === 'DISCREPANCY_HELD' ||
-                        trip.evidenceReviewStatus === 'HELD_FOR_REVIEW'
-                      ? 'bg-amber-50/40 hover:bg-amber-50/70'
-                      : 'hover:bg-page/60'
+          <div className={`p-4 grid grid-cols-1 ${items.length > 1 ? 'md:grid-cols-2' : ''} gap-3`}>
+            {items.map((trip) => {
+              const borderAccent = trip.isDelayed
+                ? 'border-l-3 border-l-red-500 bg-red-50/20 hover:border-red-300'
+                : trip.distanceVerificationStatus === 'DISCREPANCY_HELD' ||
+                    trip.evidenceReviewStatus === 'HELD_FOR_REVIEW'
+                  ? 'border-l-3 border-l-amber-500 bg-amber-50/20 hover:border-amber-300'
+                  : 'hover:border-primary/40'
 
-                  return (
-                    <tr
-                      key={trip.id}
-                      data-testid={`trip-row-${trip.code}`}
-                      onClick={() => navigate(`${TRIPS}/${trip.id}`)}
-                      className={`transition-colors cursor-pointer ${rowHighlight}`}
-                    >
-                      <td className="py-3 px-4 whitespace-nowrap">
+              const auditSignal =
+                trip.distanceVerificationStatus === 'DISCREPANCY_HELD' ||
+                trip.distanceVerificationStatus === 'GPS_UNAVAILABLE'
+                  ? verificationBadge(trip)
+                  : trip.evidenceReviewStatus !== 'COMPLETE'
+                    ? evidenceBadge(trip)
+                    : verificationBadge(trip)
+
+              return (
+                <div
+                  key={trip.id}
+                  data-testid={`trip-row-${trip.code}`}
+                  onClick={() => navigate(`${TRIPS}/${trip.id}`)}
+                  className={`rounded-xl border border-border bg-page/40 hover:bg-surface p-3.5 transition-all cursor-pointer flex flex-col justify-between gap-3 ${borderAccent}`}
+                >
+                  {/* Card Top: Code, Entity/Category, Status & Amount */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Link
                           to={`${TRIPS}/${trip.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="font-bold text-primary hover:underline block"
+                          className="text-xs font-bold text-primary hover:underline"
                         >
                           {trip.code}
                         </Link>
-                        {trip.pickupRegionName && (
-                          <span className="text-[10px] text-text-muted">{trip.pickupRegionName}</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[10px] mr-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[10px]">
                           {trip.entityType}
                         </span>
-                        <span className="text-text font-medium">{formatStatusLabel(trip.category)}</span>
-                      </td>
-                      <td className="py-3 px-3 max-w-[180px] truncate font-medium text-text">
+                        <span className="text-[11px] font-medium text-text-muted">
+                          {formatStatusLabel(trip.category)}
+                        </span>
+                      </div>
+                      <p className="text-xs font-semibold text-text mt-1 truncate">
                         {trip.companyName}
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <p className="font-medium text-text">{trip.driverName}</p>
-                        <p className="text-[10px] text-text-muted">{trip.driverCode}</p>
-                      </td>
-                      <td className="py-3 px-3 max-w-[220px]">
-                        <p className="truncate text-text" title={trip.pickupAddress ?? undefined}>
-                          {trip.pickupAddress || '—'}
-                        </p>
-                        <p className="truncate text-[10px] text-text-muted" title={trip.dropAddress ?? undefined}>
-                          → {trip.dropAddress || '—'}
-                        </p>
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <p className="font-medium text-text">{formatScheduledIst(trip.scheduledAt)}</p>
-                        {trip.etaMinutes !== null && (
-                          <p className="text-[10px] text-text-muted">ETA {trip.etaMinutes} min</p>
+                        {trip.pickupRegionName && (
+                          <span className="text-[11px] font-normal text-text-muted">
+                            {' '}({trip.pickupRegionName})
+                          </span>
                         )}
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap space-y-1">
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      {canViewPrices && (
+                        <span className="text-xs font-bold text-text tabular-nums">
+                          {trip.tripAmount !== null && trip.tripAmount !== undefined
+                            ? `₹${trip.tripAmount.toLocaleString('en-IN')}`
+                            : '—'}
+                        </span>
+                      )}
+                      <div className="flex items-center gap-1">
+                        {trip.isDelayed && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-800 text-[10px] font-bold">
+                            <Clock className="w-2.5 h-2.5" />
+                            Delayed
+                          </span>
+                        )}
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold ${statusBadgeClass(
                             trip.status
@@ -377,33 +394,43 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
                         >
                           {formatStatusLabel(trip.status)}
                         </span>
-                        {trip.isDelayed && (
-                          <div>
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-800 text-[10px] font-bold">
-                              <Clock className="w-2.5 h-2.5" />
-                              Delayed
-                            </span>
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="flex flex-col items-start gap-1">
-                          {verificationBadge(trip)}
-                          {evidenceBadge(trip)}
-                        </div>
-                      </td>
-                      {canViewPrices && (
-                        <td className="py-3 px-4 whitespace-nowrap text-right font-semibold text-text">
-                          {trip.tripAmount !== null && trip.tripAmount !== undefined
-                            ? `₹${trip.tripAmount.toLocaleString('en-IN')}`
-                            : '—'}
-                        </td>
-                      )}
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Card Middle: Route */}
+                  <div className="text-xs space-y-1 bg-surface rounded-lg border border-border/70 px-3 py-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-2 h-2 rounded-full border-2 border-primary shrink-0" aria-hidden="true" />
+                      <p className="truncate text-text" title={trip.pickupAddress ?? undefined}>
+                        {trip.pickupAddress || '—'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true" />
+                      <p className="truncate text-text-muted text-[11px]" title={trip.dropAddress ?? undefined}>
+                        {trip.dropAddress || '—'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Card Footer: Driver, Schedule & Unified Audit Signal */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center gap-3 text-text-muted min-w-0">
+                      <span className="font-medium text-text truncate">
+                        {trip.driverName}
+                        <span className="text-text-muted font-normal"> ({trip.driverCode})</span>
+                      </span>
+                      <span className="tabular-nums shrink-0">
+                        {formatScheduledIst(trip.scheduledAt)}
+                        {trip.etaMinutes !== null && ` (ETA ${trip.etaMinutes}m)`}
+                      </span>
+                    </div>
+                    <div className="shrink-0">{auditSignal}</div>
+                  </div>
+                </div>
+              )
+            })}
           </div>
 
           {/* Pagination */}

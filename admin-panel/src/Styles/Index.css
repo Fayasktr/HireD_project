@@ -14,11 +14,11 @@
   --color-brand-aubergine: #4A1566;
   --color-brand-electric: #9D4EDD;
 
-  --color-page: #F8FAFC;
+  --color-page: #F7F6F9;
   --color-surface: #FFFFFF;
-  --color-border: #E2E8F0;
-  --color-text: #0F172A;
-  --color-text-muted: #64748B;
+  --color-border: #E6E1EC;
+  --color-text: #18141F;
+  --color-text-muted: #645E70;
 
   --color-success-bg: #ECFDF5;
   --color-success-text: #166534;
@@ -42,7 +42,8 @@
   --radius-input: 0.75rem;
   --radius-button: 0.75rem;
 
-  --shadow-card: 0 4px 20px -2px rgba(74, 21, 102, 0.05), 0 2px 6px -1px rgba(74, 21, 102, 0.02);
+  --shadow-card: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
+  --shadow-card-hover: 0 6px 16px -4px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
   --shadow-glow: 0 0 20px -3px rgba(157, 78, 221, 0.25);
 }
 
@@ -50,4 +51,10 @@ body {
   background-color: var(--color-page);
   color: var(--color-text);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }

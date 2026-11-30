@@ -233,29 +233,38 @@ export const DashboardKpiCards: React.FC<DashboardKpiCardsProps> = ({
   const cards = buildCards(overview)
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div className="bg-surface border border-border rounded-2xl shadow-(--shadow-card) overflow-hidden grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border">
       {cards.map((card) => {
         const Icon = card.icon
+        const hasAlertAccent = card.tone === 'danger' || card.tone === 'warning'
         return (
           <Link
             key={card.id}
             to={card.route}
             data-testid={`kpi-card-${card.id}`}
-            className="group bg-surface border border-border hover:border-primary/40 rounded-2xl p-4 transition-colors flex flex-col justify-between gap-3"
+            className="group relative p-5 hover:bg-page/70 transition-colors flex flex-col justify-between gap-3"
           >
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-xs font-semibold text-text-muted">{card.label}</span>
-              <span className={`p-2 rounded-xl shrink-0 ${TONE_ICON_STYLES[card.tone]}`}>
-                <Icon className="w-4 h-4" />
+            {hasAlertAccent && (
+              <span
+                className={`absolute inset-x-0 top-0 h-[2px] ${
+                  card.tone === 'danger' ? 'bg-red-500' : 'bg-amber-500'
+                }`}
+                aria-hidden="true"
+              />
+            )}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-text-muted">{card.label}</span>
+              <span className={`p-1.5 rounded-lg shrink-0 ${TONE_ICON_STYLES[card.tone]}`}>
+                <Icon className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="flex items-end justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-2xl font-bold text-text tracking-tight leading-none">{card.value}</p>
-                <p className="text-[11px] text-text-muted mt-1.5 truncate">{card.context}</p>
-              </div>
-              <ArrowUpRight className="w-4 h-4 text-text-muted group-hover:text-primary shrink-0 transition-colors" />
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-[28px] font-bold text-text tracking-tight leading-none tabular-nums">
+                {card.value}
+              </p>
+              <ArrowUpRight className="w-3.5 h-3.5 text-text-muted/60 group-hover:text-primary shrink-0 transition-colors" />
             </div>
+            <p className="text-[11px] text-text-muted truncate">{card.context}</p>
           </Link>
         )
       })}

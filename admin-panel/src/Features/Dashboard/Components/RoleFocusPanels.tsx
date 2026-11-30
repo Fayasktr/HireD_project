@@ -15,7 +15,7 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
 
   if (role === 'HR' && summary.hr) {
     return (
-      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-5 space-y-3">
+      <section className="bg-surface border border-border rounded-xl p-4 sm:p-5 space-y-3 shadow-(--shadow-card)">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <UserPlus className="w-4 h-4 text-primary" />
@@ -25,22 +25,22 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
             to={DRIVER_ONBOARDING}
             className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
           >
-            <span>Open Driver Leads</span>
+            <span>Driver Leads</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="rounded-xl border border-border bg-page p-3">
-            <p className="text-text-muted font-medium">Total Active Leads</p>
-            <p className="text-lg font-bold text-text mt-1">{summary.hr.driverLeads}</p>
+        <div className="grid grid-cols-3 gap-3 text-xs">
+          <div className="rounded-lg bg-page px-3 py-2.5">
+            <p className="text-[11px] text-text-muted font-medium">Active Leads</p>
+            <p className="text-lg font-bold text-text mt-0.5 tabular-nums">{summary.hr.driverLeads}</p>
           </div>
-          <div className="rounded-xl border border-border bg-page p-3">
-            <p className="text-text-muted font-medium">Pending KYC Verification</p>
-            <p className="text-lg font-bold text-amber-800 mt-1">{summary.hr.pendingDocVerification}</p>
+          <div className="rounded-lg bg-page px-3 py-2.5">
+            <p className="text-[11px] text-text-muted font-medium">Pending KYC</p>
+            <p className="text-lg font-bold text-amber-800 mt-0.5 tabular-nums">{summary.hr.pendingDocVerification}</p>
           </div>
-          <div className="rounded-xl border border-border bg-page p-3">
-            <p className="text-text-muted font-medium">Submitted / Under Review</p>
-            <p className="text-lg font-bold text-primary mt-1">{summary.hr.underReviewLeads}</p>
+          <div className="rounded-lg bg-page px-3 py-2.5">
+            <p className="text-[11px] text-text-muted font-medium">Under Review</p>
+            <p className="text-lg font-bold text-primary mt-0.5 tabular-nums">{summary.hr.underReviewLeads}</p>
           </div>
         </div>
       </section>
@@ -49,7 +49,7 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
 
   if (summary.governance || summary.finance || (isRegionalAdmin && (summary.hr || summary.operations))) {
     return (
-      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+      <section className="bg-surface border border-border rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 shadow-(--shadow-card)">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {summary.finance && !isRegionalAdmin ? (
@@ -62,13 +62,13 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
                 ? 'Regional Reviews'
                 : role === 'ACCOUNTS'
                   ? 'Billing & Credit Controls'
-                  : 'Governance & Financial Oversight'}
+                  : 'Governance & Oversight'}
             </h3>
           </div>
           {summary.governance && (
             <Link
               to={APPROVALS}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline tabular-nums"
             >
               <span>Approvals Queue ({summary.governance.pendingApprovals})</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -80,82 +80,73 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
           {summary.governance && (
             <Link
               to={APPROVALS}
-              className="text-left rounded-xl border border-border bg-page hover:border-primary/40 p-3 transition-colors"
+              className="text-left rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
-              <p className="text-[11px] font-semibold text-text-muted">Pending Approvals</p>
-              <p className="text-lg font-bold text-text mt-1">{summary.governance.pendingApprovals}</p>
-              <p className="text-[10px] text-text-muted mt-0.5">Maker-checker queue</p>
+              <p className="text-[11px] font-medium text-text-muted leading-snug">Pending Approvals</p>
+              <p className="text-lg font-bold text-text tabular-nums">{summary.governance.pendingApprovals}</p>
             </Link>
           )}
 
           {summary.governance && role !== 'ACCOUNTS' && (
             <Link
               to={TRIPS}
-              className="rounded-xl border border-border bg-page hover:border-primary/40 p-3 transition-colors"
+              className="rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
-              <p className="text-[11px] font-semibold text-text-muted">Backdated Reviews</p>
-              <p className="text-lg font-bold text-text mt-1">{summary.governance.pendingBackdatedReviews}</p>
-              <p className="text-[10px] text-text-muted mt-0.5">Awaiting 2nd reviewer</p>
+              <p className="text-[11px] font-medium text-text-muted leading-snug">Backdated Reviews</p>
+              <p className="text-lg font-bold text-text tabular-nums">{summary.governance.pendingBackdatedReviews}</p>
             </Link>
           )}
 
           {role === 'ACCOUNTS' && (
             <Link
               to={TRIP_LOGS}
-              className="rounded-xl border border-border bg-page hover:border-primary/40 p-3 transition-colors"
+              className="rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
-              <p className="text-[11px] font-semibold text-text-muted">Trip Billing Logs</p>
-              <p className="text-sm font-bold text-primary mt-1.5 inline-flex items-center gap-1">
+              <p className="text-[11px] font-medium text-text-muted leading-snug">Trip Billing Logs</p>
+              <p className="text-xs font-bold text-primary inline-flex items-center gap-1">
                 <span>Audit Fares</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </p>
-              <p className="text-[10px] text-text-muted mt-0.5">Review completed trip amounts</p>
             </Link>
           )}
 
           {isRegionalAdmin && summary.hr && (
             <Link
               to={DRIVER_ONBOARDING}
-              className="rounded-xl border border-border bg-page hover:border-primary/40 p-3 transition-colors"
+              className="rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
-              <p className="text-[11px] font-semibold text-text-muted">Driver Documents to Verify</p>
-              <p className="text-lg font-bold text-text mt-1">{summary.hr.pendingDocVerification}</p>
+              <p className="text-[11px] font-medium text-text-muted leading-snug">Driver Documents to Verify</p>
+              <p className="text-lg font-bold text-text tabular-nums">{summary.hr.pendingDocVerification}</p>
             </Link>
           )}
 
           {isRegionalAdmin && summary.operations && (
             <Link
               to={ORDERS}
-              className="rounded-xl border border-border bg-page hover:border-primary/40 p-3 transition-colors"
+              className="rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
-              <p className="text-[11px] font-semibold text-text-muted">Orders Held for Credit Review</p>
-              <p className="text-lg font-bold text-text mt-1">{summary.operations.heldCreditOrders}</p>
+              <p className="text-[11px] font-medium text-text-muted leading-snug">Orders Held for Credit Review</p>
+              <p className="text-lg font-bold text-text tabular-nums">{summary.operations.heldCreditOrders}</p>
             </Link>
           )}
 
           {summary.finance && (
             <Link
               to={INVOICES}
-              className="rounded-xl border border-border bg-page hover:border-primary/40 p-3 transition-colors"
+              className="rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
-              <p className="text-[11px] font-semibold text-text-muted">Pending Statements</p>
-              <p className="text-lg font-bold text-text mt-1">{summary.finance.pendingStatements}</p>
-              <p className="text-[10px] text-text-muted mt-0.5">
-                {summary.finance.unbilledB2cTrips} unbilled B2C
-              </p>
+              <p className="text-[11px] font-medium text-text-muted leading-snug">Pending Statements</p>
+              <p className="text-lg font-bold text-text tabular-nums">{summary.finance.pendingStatements}</p>
             </Link>
           )}
 
           {summary.finance && (
             <Link
               to={summary.finance.payoutsHeldCount > 0 ? PAYROLL : COMPANIES}
-              className="rounded-xl border border-border bg-page hover:border-primary/40 p-3 transition-colors"
+              className="rounded-lg bg-page hover:bg-slate-100/80 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
             >
-              <p className="text-[11px] font-semibold text-text-muted">Payouts Held / Credit</p>
-              <p className="text-lg font-bold text-text mt-1">{summary.finance.payoutsHeldCount}</p>
-              <p className="text-[10px] text-text-muted mt-0.5">
-                {summary.finance.creditExceededCompanies + summary.finance.creditWarningCompanies} credit alerts
-              </p>
+              <p className="text-[11px] font-medium text-text-muted leading-snug">Payouts Held</p>
+              <p className="text-lg font-bold text-text tabular-nums">{summary.finance.payoutsHeldCount}</p>
             </Link>
           )}
         </div>

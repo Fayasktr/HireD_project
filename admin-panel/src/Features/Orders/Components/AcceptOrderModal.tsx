@@ -225,24 +225,28 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
-      <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-xs space-y-2">
-        <div className="flex justify-between">
-          <span className="text-text-muted">Corporate Client:</span>
-          <span className="font-bold text-text">{order.companyName}</span>
+      <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-xs space-y-2 wrap-anywhere">
+        <div className="flex justify-between gap-2">
+          <span className="text-text-muted">Order Code:</span>
+          <span className="font-medium text-text text-right">{order.orderCode}</span>
         </div>
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-2">
+          <span className="text-text-muted">Corporate Client:</span>
+          <span className="font-bold text-text text-right">{order.companyName}</span>
+        </div>
+        <div className="flex justify-between gap-2">
           <span className="text-text-muted">Route:</span>
-          <span className="font-medium text-text">
+          <span className="font-medium text-text text-right">
             {order.pickupAddress.split(',')[0]} → {order.dropAddress.split(',')[0]}
           </span>
         </div>
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-2">
           <span className="text-text-muted">Vehicle Requested:</span>
-          <span className="font-medium text-text">{order.vehicleNeeded.replace(/_/g, ' ')}</span>
+          <span className="font-medium text-text text-right">{order.vehicleNeeded.replace(/_/g, ' ')}</span>
         </div>
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-2">
           <span className="text-text-muted">Schedule & Distance:</span>
-          <span className="font-medium text-text">
+          <span className="font-medium text-text text-right">
             {order.scheduledDate} at {formatTime12h(order.scheduledTime)}
             {order.distanceKm > 0 ? ` • ${order.distanceKm} km` : ''}
           </span>
@@ -384,6 +388,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
           options={driverOptions}
           disabled={isLoadingDrivers || isSubmitting}
           searchable={drivers.length > 5}
+          inlineMenu
           searchPlaceholder="Search driver..."
           placeholder="Leave Unassigned (Assign Later in Trips)"
           size="md"
@@ -491,9 +496,8 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Approve Trip Request ${order.orderCode}`}
+      title="Approve Trip Request"
       description="Review order specifications, confirm commercial fare, and approve for transit"
-      className="max-w-md"
     >
       <AcceptOrderForm key={order.id} order={order} onClose={onClose} onSuccess={onSuccess} />
     </Modal>

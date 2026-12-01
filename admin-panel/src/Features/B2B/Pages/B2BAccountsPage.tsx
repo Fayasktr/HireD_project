@@ -13,6 +13,7 @@ import { EditCompanyModal } from '@/Features/B2B/Components/EditCompanyModal'
 import { SuspendCompanyModal } from '@/Features/B2B/Components/SuspendCompanyModal'
 import { ClientPriceChartModal } from '@/Features/B2B/Components/ClientPriceChartModal'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
+import { QueryErrorState } from '@/Components/Ui/QueryErrorState'
 import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import type { Company, CompanyStatus } from '@/Features/B2B/Types'
@@ -41,7 +42,7 @@ export function B2BAccountsPage() {
   }, [searchInput])
 
   // Query Companies
-  const { data, isLoading, refetch } = useCompanies({
+  const { data, isLoading, isError, refetch } = useCompanies({
     search: debouncedSearch.trim() || undefined,
     status: statusFilter === 'ALL' ? undefined : statusFilter,
     regionId: regionFilter || undefined,
@@ -220,15 +221,23 @@ export function B2BAccountsPage() {
       </div>
 
       {/* company cards list */}
-      <B2BTable
-        companies={companiesList}
-        isLoading={isLoading}
-        canManageCompanies={canManageCompanies}
-        onSelectCompany={handleSelectCompany}
-        onEditCompany={handleEditClick}
-        onConfigurePriceChart={(company) => setPriceChartCompany(company)}
-        onToggleStatus={handleStatusClick}
-      />
+      {isError ? (
+        <QueryErrorState
+          title="Failed to load companies"
+          message="Could not fetch corporate partner accounts. Please try again."
+          onRetry={() => void refetch()}
+        />
+      ) : (
+        <B2BTable
+          companies={companiesList}
+          isLoading={isLoading}
+          canManageCompanies={canManageCompanies}
+          onSelectCompany={handleSelectCompany}
+          onEditCompany={handleEditClick}
+          onConfigurePriceChart={(company) => setPriceChartCompany(company)}
+          onToggleStatus={handleStatusClick}
+        />
+      )}
 
       {/* Pagination Footer */}
       <div className="p-4 sm:px-6 bg-surface rounded-2xl border border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted shadow-2xs">

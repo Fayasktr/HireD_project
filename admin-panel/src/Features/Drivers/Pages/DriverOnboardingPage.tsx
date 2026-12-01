@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { Input } from '@/Components/Ui/Input'
 import { Button } from '@/Components/Ui/Button'
+import { QueryErrorState } from '@/Components/Ui/QueryErrorState'
 import { RegionFilterDropdown } from '@/Components/Ui/RegionFilterDropdown'
 import { useDebounce } from '@/Hooks/UseDebounce'
 import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
@@ -62,7 +63,7 @@ export const DriverOnboardingPage: React.FC = () => {
     setPage(1)
   }
 
-  const { data, isLoading, refetch } = useOnboardingApplications({
+  const { data, isLoading, isError, refetch } = useOnboardingApplications({
     page,
     limit,
     search: debouncedSearch.trim() || undefined,
@@ -296,11 +297,19 @@ export const DriverOnboardingPage: React.FC = () => {
         )}
 
         {/* Tabular Leads View */}
-        <DriverOnboardingTable
-          drivers={paginatedApplications}
-          isLoading={isLoading}
-          onSelectDriver={handleSelectDriver}
-        />
+        {isError ? (
+          <QueryErrorState
+            title="Failed to load onboarding applications"
+            message="Could not fetch driver onboarding records. Please try again."
+            onRetry={() => void refetch()}
+          />
+        ) : (
+          <DriverOnboardingTable
+            drivers={paginatedApplications}
+            isLoading={isLoading}
+            onSelectDriver={handleSelectDriver}
+          />
+        )}
 
         {/* Pagination Bar */}
         {total > 0 && (

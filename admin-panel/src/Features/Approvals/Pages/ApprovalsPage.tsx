@@ -307,6 +307,7 @@ export function ApprovalsPage() {
 
       {/* Modals */}
       <TwoPersonSignOffModal
+        key={selectedItem?.id || 'sign-off-modal'}
         isOpen={Boolean(selectedItem)}
         onClose={() => setSelectedItem(null)}
         item={selectedItem}

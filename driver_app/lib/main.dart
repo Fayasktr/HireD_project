@@ -5,7 +5,7 @@ import 'package:driver_app/core/sync/evidence_upload_queue.dart';
 import 'package:driver_app/features/splash/presentation/pages/splash_screen.dart';
 import 'package:driver_app/shared/auth/auth_injector.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

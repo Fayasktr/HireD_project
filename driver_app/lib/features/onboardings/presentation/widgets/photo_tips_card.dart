@@ -3,7 +3,7 @@ import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/shared/widgets/check_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Checklist of tips for taking a readable document photo.
 class PhotoTipsCard extends StatelessWidget {

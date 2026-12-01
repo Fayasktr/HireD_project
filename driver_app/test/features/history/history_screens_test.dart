@@ -13,7 +13,7 @@ import 'package:driver_app/features/history/presentation/pages/widgets/history_f
 import 'package:driver_app/features/history/presentation/pages/widgets/outcome_badge.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/trip_history_card.dart';
 import 'package:driver_app/features/history/presentation/view_models/history_trip_view_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 

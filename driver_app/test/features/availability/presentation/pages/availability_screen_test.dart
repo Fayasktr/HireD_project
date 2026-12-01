@@ -6,7 +6,7 @@ import 'package:driver_app/features/availability/domain/usecases/submit_leave_re
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
 import 'package:driver_app/features/availability/presentation/controllers/availability_controller.dart';
 import 'package:driver_app/features/availability/presentation/pages/availability_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -59,7 +59,7 @@ void main() {
       (tester) async {
     await pumpScreen(tester);
 
-    expect(find.text(AvailabilityStrings.tomorrowCtaTitle), findsOneWidget);
+    expect(find.text(AvailabilityStrings.tomorrowCtaTitle(false)), findsOneWidget);
     expect(find.text(AvailabilityStrings.promptYes), findsOneWidget);
     expect(find.text(AvailabilityStrings.promptNo), findsOneWidget);
   });
@@ -73,6 +73,6 @@ void main() {
     await pumpScreen(tester);
 
     expect(find.text(AvailabilityStrings.promptYes), findsNothing);
-    expect(find.text(AvailabilityStrings.tomorrowStatusYes), findsOneWidget);
+    expect(find.text(AvailabilityStrings.tomorrowStatusYes(false)), findsOneWidget);
   });
 }

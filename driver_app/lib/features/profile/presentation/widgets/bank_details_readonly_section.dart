@@ -7,7 +7,7 @@ import 'package:driver_app/features/profile/presentation/content/profile_strings
 import 'package:driver_app/features/profile/presentation/widgets/bank_verification_status_chip.dart';
 import 'package:driver_app/features/profile/presentation/widgets/document_image_viewer.dart';
 import 'package:driver_app/features/profile/presentation/widgets/personal_info_detail_row.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Read-only bank details layout matching Profile → Bank details design.
 class BankDetailsReadonlySection extends StatelessWidget {

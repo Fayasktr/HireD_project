@@ -6,7 +6,8 @@ import 'package:driver_app/features/availability/presentation/content/availabili
 import 'package:driver_app/features/availability/presentation/widgets/availability_surface_card.dart';
 import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/app_status_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:fpdart/fpdart.dart';
 
 /// Tomorrow check-in CTA or compact status chip on the Availability tab.
 class AvailabilityTomorrowBanner extends StatelessWidget {
@@ -26,6 +27,7 @@ class AvailabilityTomorrowBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = tomorrow?.status;
+    final bool isToday = tomorrow!.forDate.eqvDay(DateTime.now());
     if (status == null) return const SizedBox.shrink();
 
     if (status == TomorrowAvailabilityStatus.notMarked) {
@@ -36,7 +38,7 @@ class AvailabilityTomorrowBanner extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                AvailabilityStrings.tomorrowCtaTitle,
+                AvailabilityStrings.tomorrowCtaTitle(isToday),
                 style: AppTextStyles.titleSmall(
                   color: AppColors.textPrimary,
                   fontWeight: FontWeight.w700,
@@ -49,7 +51,7 @@ class AvailabilityTomorrowBanner extends StatelessWidget {
               ),
               const SizedBox(height: AppDimensions.space4),
               Text(
-                AvailabilityStrings.tomorrowCtaSubtitle,
+                AvailabilityStrings.tomorrowCtaSubtitle(isToday),
                 style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
               ),
               const SizedBox(height: AppDimensions.space16),
@@ -84,17 +86,17 @@ class AvailabilityTomorrowBanner extends StatelessWidget {
 
     final (label, tone, icon) = switch (status) {
       TomorrowAvailabilityStatus.yes => (
-          AvailabilityStrings.tomorrowStatusYes,
+          AvailabilityStrings.tomorrowStatusYes(isToday),
           AppStatusTone.success,
           Icons.check_circle_outline_rounded,
         ),
       TomorrowAvailabilityStatus.leavePending => (
-          AvailabilityStrings.tomorrowStatusPending,
+          AvailabilityStrings.tomorrowStatusPending(isToday),
           AppStatusTone.warning,
           Icons.hourglass_top_rounded,
         ),
       TomorrowAvailabilityStatus.unavailable => (
-          AvailabilityStrings.tomorrowStatusUnavailable,
+          AvailabilityStrings.tomorrowStatusUnavailable(isToday),
           AppStatusTone.error,
           Icons.event_busy_outlined,
         ),

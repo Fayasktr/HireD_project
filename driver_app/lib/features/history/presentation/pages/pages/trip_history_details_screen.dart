@@ -12,7 +12,7 @@ import 'package:driver_app/features/history/presentation/pages/widgets/details/h
 import 'package:driver_app/features/history/presentation/pages/widgets/history_error_view.dart';
 import 'package:driver_app/features/history/presentation/view_models/history_error_presentation.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Read-only Trip History details — one screen, conditional cards.
 ///

@@ -4,7 +4,7 @@ import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_pill.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Entity / category / B2C type chips for trip details.
 ///

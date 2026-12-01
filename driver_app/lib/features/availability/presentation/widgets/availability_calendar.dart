@@ -4,7 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/availability/presentation/availability_day.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_surface_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Read-only month calendar. Blank leading cells keep the week starting on Monday.
 class AvailabilityCalendar extends StatelessWidget {

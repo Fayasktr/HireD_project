@@ -7,7 +7,7 @@ import 'package:driver_app/features/trips/domain/services/trip_next_action.dart'
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_dual_route_timeline.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_route_timeline.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Route section: pickup → drop timeline with distance and ETA stats.
 class TripRouteCard extends StatelessWidget {

@@ -6,7 +6,7 @@ import 'package:driver_app/features/onboardings/presentation/pages/profile_pictu
 import 'package:driver_app/features/onboardings/presentation/pages/vehicle_details_screen.dart';
 import 'package:driver_app/features/splash/domain/entities/startup_destination.dart';
 import 'package:driver_app/main_shell_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Maps a [StartupDestination] to the root screen widget.
 Widget pageForStartupDestination(StartupDestination destination) {

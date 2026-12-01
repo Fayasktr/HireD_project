@@ -1,17 +1,21 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/home/presentation/content/home_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Home app-bar row: avatar + greeting (no Online toggle).
 class HomeGreetingHeader extends StatelessWidget {
   const HomeGreetingHeader({
     super.key,
     this.driverName = 'Driver',
+    this.profileUrl,
   });
 
   final String driverName;
+  final String? profileUrl;
+  bool get isProfilePresent => profileUrl == null ? false : true;
 
   @override
   Widget build(BuildContext context) {
@@ -32,17 +36,22 @@ class HomeGreetingHeader extends StatelessWidget {
               color: AppColors.brandLight,
               borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
               border: Border.all(color: AppColors.borderBrand),
+              image: isProfilePresent
+                  ? DecorationImage(
+                      image: CachedNetworkImageProvider(profileUrl!),fit: BoxFit.cover
+                    )
+                  : null,
             ),
             child: SizedBox.square(
               dimension: AppDimensions.iconTileSize - 12,
               child: Center(
-                child: Text(
+                child: !isProfilePresent ? Text(
                   initials,
                   style: AppTextStyles.titleMedium(
                     color: AppColors.primary,
                     fontWeight: FontWeight.w700,
                   ),
-                ),
+                ): null,
               ),
             ),
           ),

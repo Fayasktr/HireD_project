@@ -22,7 +22,7 @@ import 'package:driver_app/features/history/presentation/view_models/history_emp
 import 'package:driver_app/features/history/presentation/view_models/history_error_presentation.dart';
 import 'package:driver_app/features/history/presentation/view_models/history_list_row.dart';
 import 'package:driver_app/features/history/presentation/view_models/history_period_option.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Trip history tab — filterable, paginated list of past trips.
 ///

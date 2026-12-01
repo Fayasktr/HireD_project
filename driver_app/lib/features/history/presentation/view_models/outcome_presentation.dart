@@ -2,7 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/features/history/domain/value_objects/trip_outcome.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:driver_app/shared/widgets/app_status_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Label + colors for an outcome badge (list + details).
 class OutcomePresentation {

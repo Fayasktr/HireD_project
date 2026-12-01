@@ -7,7 +7,7 @@ import 'package:driver_app/features/onboardings/presentation/widgets/encryption_
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_hero.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/photo_tips_card.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/why_we_need_this_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Scrollable content shared by the four document upload steps.
 class DocumentUploadBody extends StatelessWidget {

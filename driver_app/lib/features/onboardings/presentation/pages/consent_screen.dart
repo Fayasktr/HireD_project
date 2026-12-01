@@ -8,7 +8,7 @@ import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_progress.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Document consent step — review shared documents, then continue to bank.
 ///

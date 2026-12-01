@@ -1,7 +1,7 @@
 import 'package:driver_app/core/widgets/state_message_view.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:driver_app/features/history/presentation/view_models/history_error_presentation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Full-area error for History screens. The tone and the action follow the
 /// failure: offline/server errors retry, not-found goes back.

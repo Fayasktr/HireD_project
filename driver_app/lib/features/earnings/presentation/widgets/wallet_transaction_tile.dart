@@ -5,7 +5,7 @@ import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:driver_app/features/earnings/presentation/earnings_dummy_data.dart';
 import 'package:driver_app/shared/widgets/app_status_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One recent trip credit, salary accrual, payout, or held trip line.
 class WalletTransactionTile extends StatelessWidget {

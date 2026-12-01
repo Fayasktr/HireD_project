@@ -13,7 +13,7 @@ import 'package:driver_app/features/profile/presentation/widgets/personal_info_d
 import 'package:driver_app/features/profile/presentation/widgets/profile_state_views.dart';
 import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Profile → Residential address (view + edit for ACTIVE drivers).
 class ResidentialAddressScreen extends StatefulWidget {

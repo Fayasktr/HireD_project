@@ -2,7 +2,7 @@ import 'package:driver_app/config/theme/app_theme.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/view_models/trips_body_state.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trips_list/trips_error_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _pump(

@@ -11,7 +11,7 @@ import 'package:driver_app/features/onboardings/presentation/widgets/photo_tips_
 import 'package:driver_app/features/onboardings/presentation/widgets/required_field_label.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/upload_format_note.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/why_we_need_this_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// Scrollable bank / passbook form matching document-upload styling.

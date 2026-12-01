@@ -4,7 +4,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/shared/widgets/dashed_border.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Square evidence photo slot — empty dashed / filled with retake.
 class EvidencePhotoSlot extends StatelessWidget {

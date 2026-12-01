@@ -11,7 +11,7 @@ import 'package:driver_app/features/profile/presentation/widgets/bank_payout_for
 import 'package:driver_app/features/profile/presentation/widgets/profile_state_views.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Profile → Bank details (read-only view; edit via Update CTA).
 class BankDetailsScreen extends StatefulWidget {

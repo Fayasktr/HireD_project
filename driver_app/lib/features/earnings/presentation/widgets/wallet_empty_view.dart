@@ -6,7 +6,7 @@ import 'package:driver_app/features/earnings/presentation/widgets/wallet_settlem
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_share_notice.dart';
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_summary_card.dart';
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_transactions_header.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Empty state: totals with no recent credits.
 class WalletEmptyView extends StatelessWidget {

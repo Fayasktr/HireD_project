@@ -13,7 +13,7 @@ import 'package:driver_app/features/onboardings/presentation/widgets/cancel_onbo
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:driver_app/shared/widgets/step_progress_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../widgets/verification_content.dart';
 

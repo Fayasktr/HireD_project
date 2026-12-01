@@ -5,7 +5,7 @@ import 'package:driver_app/features/trips/presentation/widgets/common/trip_dual_
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_details_bottom_bar.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_progress_stepper.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_type_chips.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../fixtures/backend_driver_trip_payloads.dart';

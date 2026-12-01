@@ -12,7 +12,7 @@ import 'package:driver_app/features/trips/domain/usecases/verify_close_selfie_us
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_details/trip_details_screen.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_details_header.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 

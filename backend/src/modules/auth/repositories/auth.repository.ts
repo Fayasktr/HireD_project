@@ -52,6 +52,7 @@ export interface IAuthRepository extends IBaseRepository<UserEntity, string> {
   invalidateAdminPasswordResetTokens(userId: string): Promise<void>;
   createAdminPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void>;
   resetAdminPassword(tokenHash: string, passwordHash: string, now?: Date): Promise<boolean>;
+  changeAdminPassword(userId: string, currentHash: string, newHash: string): Promise<boolean>;
 
   // Refresh token operations
   createRefreshToken(
@@ -332,6 +333,26 @@ export class PrismaAuthRepository extends BasePrismaRepository<UserEntity, strin
       await tx.adminPasswordResetToken.updateMany({
         where: { userId: token.userId, usedAt: null },
         data: { usedAt: now },
+      });
+      return true;
+    });
+  }
+
+  public async changeAdminPassword(userId: string, currentHash: string, newHash: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const changed = await tx.user.updateMany({
+        where: { id: userId, passwordHash: currentHash, status: 'ACTIVE', admin: { isNot: null } },
+        data: { passwordHash: newHash },
+      });
+      if (changed.count !== 1) return false;
+
+      await tx.refreshToken.updateMany({
+        where: { userId, isRevoked: false },
+        data: { isRevoked: true },
+      });
+      await tx.adminPasswordResetToken.updateMany({
+        where: { userId, usedAt: null },
+        data: { usedAt: new Date() },
       });
       return true;
     });

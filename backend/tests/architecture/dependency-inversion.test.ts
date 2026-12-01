@@ -105,6 +105,15 @@ class InMemoryAuthRepository implements IAuthRepository {
     this.resetTokens.set(tokenHash, { userId, expiresAt, usedAt: null });
   }
 
+  public async changeAdminPassword(userId: string, currentHash: string, newHash: string): Promise<boolean> {
+    const user = this.users.get(userId);
+    if (!user?.isStaffRole() || !user.isActive() || user.passwordHash !== currentHash) return false;
+    await this.update(userId, { passwordHash: newHash });
+    await this.revokeAllUserTokens(userId);
+    await this.invalidateAdminPasswordResetTokens(userId);
+    return true;
+  }
+
   public async resetAdminPassword(tokenHash: string, passwordHash: string, now = new Date()): Promise<boolean> {
     const token = this.resetTokens.get(tokenHash);
     if (!token || token.usedAt || token.expiresAt <= now) return false;

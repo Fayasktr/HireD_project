@@ -32,6 +32,8 @@ class ProfileStrings {
   static const String addressNotFoundTitle = 'Address not found';
   static const String addressNotFoundBody =
       'No residential address is saved for this account yet.';
+  static const String profileReadOnlyWhileReview =
+      'These details are read-only while your account is under review.';
   static const String editCta = 'Edit';
   static const String cancelCta = 'Cancel';
   static const String saveCta = 'Save';

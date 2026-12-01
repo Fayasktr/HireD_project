@@ -22,6 +22,7 @@ import 'package:driver_app/features/profile/presentation/pages/vehicle_profile_s
 import 'package:driver_app/features/profile/presentation/widgets/driver_online_status_chip.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_header_card.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_menu_section.dart';
+import 'package:driver_app/shared/auth/domain/entities/authenticated_driver.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
@@ -158,12 +159,20 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
     );
   }
 
+  bool _canEditProfileDetails(AuthenticatedDriver? driver) {
+    if (driver == null) return true;
+    return driver.isActive || driver.isPendingOnboarding;
+  }
+
   Future<void> _openVehicleProfile() async {
+    final driver = context.read<AuthUserBloc>().state.driverOrNull;
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (_) => VehicleProfileScreen(
-          controller: ProfileInjector.createVehicleProfileController(),
+          controller: ProfileInjector.createVehicleProfileController(
+            canEdit: _canEditProfileDetails(driver),
+          ),
         ),
       ),
     );
@@ -290,7 +299,9 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                           MaterialPageRoute<void>(
                             builder: (_) => ResidentialAddressScreen(
                               controller: ProfileInjector
-                                  .createAddressDetailsController(),
+                                  .createAddressDetailsController(
+                                canEdit: _canEditProfileDetails(driver),
+                              ),
                             ),
                           ),
                         );

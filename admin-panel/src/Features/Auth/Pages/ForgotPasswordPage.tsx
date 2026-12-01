@@ -95,11 +95,11 @@ export function ForgotPasswordPage() {
             <h1 className="text-xl font-bold text-text">
               {isSubmitted ? 'Check Your Email' : 'Reset Admin Password'}
             </h1>
-            <p className="text-sm text-text-muted mt-1.5">
-              {isSubmitted
-                ? 'We have sent password reset instructions to your address.'
-                : 'Enter your administrator email address and we will send you a secure password reset link.'}
-            </p>
+            {!isSubmitted && (
+              <p className="text-sm text-text-muted mt-1.5">
+                Enter your email and we&apos;ll send a reset link.
+              </p>
+            )}
           </div>
 
           {isSubmitted ? (
@@ -108,12 +108,12 @@ export function ForgotPasswordPage() {
                 <CheckCircle2 className="h-7 w-7" />
               </div>
 
-              <div className="rounded-xl bg-surface-alt border border-border p-4 text-left space-y-2">
+              <div className="rounded-xl bg-surface-alt border border-border p-4 text-center space-y-1.5">
                 <p className="text-sm text-text font-medium">
-                  If an account is associated with <span className="font-semibold text-text">{email}</span>, password reset instructions have been sent.
+                  If an account is associated with <span className="font-semibold text-text">{email}</span>, we&apos;ve sent a reset link.
                 </p>
                 <p className="text-xs text-text-muted">
-                  The password reset link will expire in 15 minutes. Check your spam folder if you do not receive it shortly.
+                  Link expires in 15 min. Check your spam folder if needed.
                 </p>
               </div>
 

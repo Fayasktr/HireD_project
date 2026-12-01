@@ -278,8 +278,8 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     await user.click(suspendBtn)
 
     expect(await screen.findByRole('heading', { name: /Suspend Corporate Partner/i })).toBeInTheDocument()
-    expect(screen.getByText(/Operational Suspension Impact/i)).toBeInTheDocument()
-    expect(screen.getByText(/Existing in-flight trips will continue unaffected to OTP fulfillment/i)).toBeInTheDocument()
+    expect(screen.getByText(/What happens when suspended/i)).toBeInTheDocument()
+    expect(screen.getByText(/New bookings will be blocked\. Ongoing trips will still finish normally\./i)).toBeInTheDocument()
 
     const reasonInput = screen.getByLabelText(/Suspension Reason/i)
     const confirmBtn = screen.getByRole('button', { name: /Confirm Suspension/i })

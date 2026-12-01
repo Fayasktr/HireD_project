@@ -50,6 +50,14 @@ abstract class OnboardingRemoteDataSource {
     required String token,
   });
 
+  /// `GET /driver-onboarding/profile/operational-details`
+  ///
+  /// Returns zone + vehicle/fuel/gear capability arrays. May also include
+  /// `regionId` / `regionIds` once the backend enriches the payload.
+  Future<Map<String, dynamic>> getOperationalDetails({
+    required String token,
+  });
+
   /// `PUT /driver-onboarding/profile/vehicle` — full vehicle-capabilities save.
   Future<void> saveVehicleDetails({
     required String token,
@@ -244,6 +252,23 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
       fallbackMessage: 'Failed to load residential address',
     );
     return DriverResidentialAddressModel.fromJson(decoded);
+  }
+
+  @override
+  Future<Map<String, dynamic>> getOperationalDetails({
+    required String token,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'GET',
+      path: ApiConstants.onboardingOperationalDetails,
+      token: token,
+      body: const {},
+      fallbackMessage: 'Failed to load operational details',
+    );
+    final data = decoded['data'];
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return decoded;
   }
 
   @override

@@ -67,6 +67,13 @@ export class CompanyAuthService implements ICompanyAuthService {
       new CompanyPasswordResetService(repository, emailService, passwordHasher);
   }
 
+  private async verifyLoginPassword(hash: string, password: string): Promise<boolean> {
+    if (await this.passwordHasher.verify(hash, password)) return true;
+
+    const trimmedPassword = password.trim();
+    return password !== trimmedPassword && this.passwordHasher.verify(hash, trimmedPassword);
+  }
+
   public async loginWithPassword(
     input: CompanyLoginInput,
     ip?: string,
@@ -80,12 +87,7 @@ export class CompanyAuthService implements ICompanyAuthService {
       throw new InvalidCredentialsError('Invalid email or password.');
     }
 
-    let isPasswordValid = await this.passwordHasher.verify(company.passwordHash, input.password);
-    if (!isPasswordValid && input.password !== input.password.trim()) {
-      isPasswordValid = await this.passwordHasher.verify(company.passwordHash, input.password.trim());
-    }
-
-    if (!isPasswordValid) {
+    if (!(await this.verifyLoginPassword(company.passwordHash, input.password))) {
       throw new InvalidCredentialsError('Invalid email or password.');
     }
 
@@ -174,8 +176,7 @@ export class CompanyAuthService implements ICompanyAuthService {
       throw new AccountSuspendedError('Account suspended. Please contact operations.');
     }
 
-    const isCurrentValid = await this.passwordHasher.verify(company.passwordHash, input.currentPassword);
-    if (!isCurrentValid) {
+    if (!(await this.verifyLoginPassword(company.passwordHash, input.currentPassword))) {
       throw new InvalidCredentialsError('Current password is incorrect.');
     }
 

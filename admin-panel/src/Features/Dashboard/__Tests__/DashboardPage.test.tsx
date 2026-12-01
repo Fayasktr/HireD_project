@@ -107,13 +107,13 @@ describe('Phase 2 Role-Based Operations Dashboard', () => {
     await user.click(await screen.findByTestId('kpi-card-delayed-trips'))
 
     expect(router.state.location.search).toBe('?delayed=true')
-    expect(await screen.findByRole('button', { name: 'Delayed', pressed: true })).toBeInTheDocument()
+    expect(await screen.findByText('Status: Delayed')).toBeInTheDocument()
     expect(await screen.findByText('TRP-LATE')).toBeInTheDocument()
     expect(screen.getByTestId('trip-card-late-trip')).toHaveTextContent('Delayed')
     expect(screen.queryByText('TRP-ON-TIME')).not.toBeInTheDocument()
     expect(requestedFilters).toContain('true')
 
-    await user.click(screen.getByRole('button', { name: 'All Trips' }))
+    await user.click(screen.getByRole('button', { name: 'Clear status filter' }))
     await waitFor(() => expect(router.state.location.search).toBe(''))
     await waitFor(() => expect(requestedFilters.at(-1)).toBeNull())
     expect(await screen.findByText('TRP-ON-TIME')).toBeInTheDocument()

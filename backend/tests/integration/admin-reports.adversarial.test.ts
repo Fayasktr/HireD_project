@@ -536,6 +536,8 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
         excessiveExpensesCount: 0,
         splitMismatchesCount: 0,
         adminClosuresCount: 0,
+        distanceDiscrepanciesCount: 0,
+        manualEvidenceHoldsCount: 0,
       });
       expect(resBilling.body.data.items).toEqual([]);
       expect(resBilling.body.data.pagination.total).toBe(0);

@@ -64,26 +64,46 @@ class StartTripPayloadValidator {
     required List<CustomChecklistConfigItem>? config,
     required List<CustomChecklistItemCompletion>? completions,
   }) {
-    final requiredIds = (config ?? const [])
-        .where((c) => c.required)
-        .map((c) => c.id)
-        .where((id) => id.isNotEmpty)
-        .toSet();
-
-    if (requiredIds.isEmpty) {
+    final items = (config ?? const [])
+        .where((c) => c.id.isNotEmpty)
+        .toList(growable: false);
+    if (items.isEmpty) {
       return null;
     }
+
+    final hasRequired = items.any((c) => c.required);
     if (completions == null) {
-      return 'Custom checklist items are required';
+      return hasRequired ? 'Custom checklist items are required' : null;
     }
 
     final byId = {
       for (final item in completions) item.id: item,
     };
-    for (final id in requiredIds) {
-      final row = byId[id];
-      if (row == null || !row.completed) {
+
+    for (final cfg in items) {
+      final row = byId[cfg.id];
+      if (cfg.required && (row == null || !row.completed)) {
         return 'All required checklist items must be completed';
+      }
+      if (row == null || !row.completed) continue;
+
+      switch (cfg.type) {
+        case CustomChecklistItemType.checkbox:
+          break;
+        case CustomChecklistItemType.photo:
+          if (row.photoPath == null || row.photoPath!.trim().isEmpty) {
+            return 'Upload a photo for checklist item "${cfg.label}"';
+          }
+        case CustomChecklistItemType.number:
+          final val = row.value;
+          if (val is! num || !val.isFinite) {
+            return 'Enter a valid number for checklist item "${cfg.label}"';
+          }
+        case CustomChecklistItemType.text:
+          final val = row.value;
+          if (val is! String || val.trim().isEmpty) {
+            return 'Enter details for checklist item "${cfg.label}"';
+          }
       }
     }
     return null;

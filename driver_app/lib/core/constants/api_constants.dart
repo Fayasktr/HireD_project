@@ -45,6 +45,10 @@ class ApiConstants {
   /// Residential KYC address during onboarding (`GET` / `PUT`).
   static const String onboardingAddress = '$driverOnboarding/profile/address';
 
+  /// Operating zone + vehicle capabilities during onboarding (`GET` / `PUT` / `PATCH`).
+  static const String onboardingOperationalDetails =
+      '$driverOnboarding/profile/operational-details';
+
   /// `GET /regions` — public active operating regions (no auth).
   static const String regions = '/regions';
 

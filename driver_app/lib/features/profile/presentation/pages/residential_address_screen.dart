@@ -156,7 +156,8 @@ class _ResidentialAddressScreenState extends State<ResidentialAddressScreen> {
             backgroundColor: AppColors.background,
             scrolledUnderElevation: 0,
             actions: [
-              if (controller.phase == ProfileLoadPhase.loaded &&
+              if (controller.canEdit &&
+                  controller.phase == ProfileLoadPhase.loaded &&
                   !controller.isEditing)
                 Padding(
                   padding: const EdgeInsets.only(right: AppDimensions.space8),
@@ -192,18 +193,39 @@ class _ResidentialAddressScreenState extends State<ResidentialAddressScreen> {
                 title: ProfileStrings.addressNotFoundTitle,
                 body: ProfileStrings.addressNotFoundBody,
               ),
-            ProfileLoadPhase.loaded => controller.isEditing
-                ? _EditBody(
-                    permanent: _permanent,
-                    current: _current,
-                    sameAsPermanent: _sameAsPermanent,
-                    isSaving: controller.isSaving,
-                    onSameAsPermanentChanged: _onSameAsPermanentChanged,
-                    onChanged: _onFieldsChanged,
-                    onCancel: controller.cancelEditing,
-                    onSave: _onSave,
-                  )
-                : _ReadOnlyBody(address: controller.address!),
+            ProfileLoadPhase.loaded => Column(
+                children: [
+                  if (!controller.canEdit)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppDimensions.screenPaddingH,
+                        AppDimensions.space12,
+                        AppDimensions.screenPaddingH,
+                        0,
+                      ),
+                      child: Text(
+                        ProfileStrings.profileReadOnlyWhileReview,
+                        style: AppTextStyles.bodySmall(
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: controller.isEditing
+                        ? _EditBody(
+                            permanent: _permanent,
+                            current: _current,
+                            sameAsPermanent: _sameAsPermanent,
+                            isSaving: controller.isSaving,
+                            onSameAsPermanentChanged: _onSameAsPermanentChanged,
+                            onChanged: _onFieldsChanged,
+                            onCancel: controller.cancelEditing,
+                            onSave: _onSave,
+                          )
+                        : _ReadOnlyBody(address: controller.address!),
+                  ),
+                ],
+              ),
           },
         );
       },

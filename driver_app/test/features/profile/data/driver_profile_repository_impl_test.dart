@@ -4,12 +4,20 @@ import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/data/datasources/document_image_compressor.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
+import 'package:driver_app/features/onboardings/data/models/driver_residential_address_model.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/onboardings/domain/entities/fuel_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/gear_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
 import 'package:driver_app/features/profile/data/repositories/driver_profile_repository_impl.dart';
 import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document_side.dart';
+import 'package:driver_app/shared/auth/domain/driver_session_context.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fakes.dart';
+import 'fake_onboarding_remote.dart';
 
 class _PassthroughCompressor implements DocumentImageCompressor {
   @override
@@ -18,17 +26,21 @@ class _PassthroughCompressor implements DocumentImageCompressor {
 
 void main() {
   late FakeDriverProfileRemoteDataSource remote;
+  late FakeOnboardingRemoteDataSource onboardingRemote;
   late FakeTokenManager tokens;
   late DriverProfileRepositoryImpl repository;
   late Directory tempDir;
   late File jpegFile;
 
   setUp(() async {
+    DriverSessionContext.clear();
     remote = FakeDriverProfileRemoteDataSource();
+    onboardingRemote = FakeOnboardingRemoteDataSource();
     tokens = FakeTokenManager();
     repository = DriverProfileRepositoryImpl(
       remote: remote,
       tokens: tokens,
+      onboardingRemote: onboardingRemote,
       compressor: _PassthroughCompressor(),
     );
     tempDir = await Directory.systemTemp.createTemp('doc_upload_');
@@ -369,6 +381,102 @@ void main() {
 
       expect(result.fold((f) => f, (_) => null), isA<UnauthorizedFailure>());
       expect(remote.requestDocumentUploadUrlCalls, 0);
+    });
+  });
+
+  group('pending onboarding profile routing', () {
+    setUp(() {
+      DriverSessionContext.updateStatus('PENDING_ONBOARDING');
+      tokens.onboardingToken = 'test-onboarding-token';
+      onboardingRemote.address = const DriverResidentialAddressModel(
+        entity: DriverResidentialAddress(
+          sameAsPermanent: true,
+          permanent: ResidentialAddressFields(
+            houseName: 'Rose Villa',
+            addressLine: 'MG Road',
+            district: 'Ernakulam',
+            state: 'Kerala',
+            pinCode: '682030',
+          ),
+          current: ResidentialAddressFields(
+            houseName: 'Rose Villa',
+            addressLine: 'MG Road',
+            district: 'Ernakulam',
+            state: 'Kerala',
+            pinCode: '682030',
+          ),
+        ),
+      );
+    });
+
+    tearDown(DriverSessionContext.clear);
+
+    test('getAddress uses onboarding endpoint', () async {
+      final result = await repository.getAddress();
+
+      expect(result.isRight(), isTrue);
+      expect(onboardingRemote.getAddressCalls, 1);
+      expect(onboardingRemote.lastToken, 'test-onboarding-token');
+      expect(remote.addressCalls, 0);
+    });
+
+    test('updateAddress uses onboarding endpoint', () async {
+      final address = onboardingRemote.address!.entity;
+      final result = await repository.updateAddress(address);
+
+      expect(result.isRight(), isTrue);
+      expect(onboardingRemote.saveAddressCalls, 1);
+      expect(remote.updateAddressCalls, 0);
+    });
+
+    test('getVehicleCapabilities uses operational-details', () async {
+      final result = await repository.getVehicleCapabilities();
+
+      expect(result.isRight(), isTrue);
+      expect(onboardingRemote.operationalDetailsCalls, 1);
+      expect(remote.vehicleCapabilitiesCalls, 0);
+      result.fold((_) => fail('expected capabilities'), (caps) {
+        expect(caps.vehicleTypes, contains(VehicleType.car));
+        expect(caps.fuelTypes, contains(FuelType.fuel));
+        expect(caps.gearTypes, contains(GearType.manual));
+      });
+    });
+
+    test('updateLocation uses onboarding endpoint', () async {
+      final result = await repository.updateLocation(
+        zone: 'Kochi',
+        regionId: 'reg-1',
+        regionIds: const ['reg-1', 'reg-2'],
+      );
+
+      expect(result.isRight(), isTrue);
+      expect(onboardingRemote.saveLocationCalls, 1);
+      expect(onboardingRemote.lastRegionIds, ['reg-1', 'reg-2']);
+      expect(remote.updateLocationCalls, 0);
+    });
+
+    test('updateVehicleCapabilities uses onboarding endpoint', () async {
+      final result = await repository.updateVehicleCapabilities(
+        const DriverVehicleCapabilities(
+          vehicleTypes: {VehicleType.car},
+          fuelTypes: {FuelType.fuel},
+          gearTypes: {GearType.manual},
+        ),
+      );
+
+      expect(result.isRight(), isTrue);
+      expect(onboardingRemote.saveVehicleCalls, 1);
+      expect(remote.updateVehicleCapabilitiesCalls, 0);
+    });
+
+    test('PENDING_REVIEW blocks address mutations', () async {
+      DriverSessionContext.updateStatus('PENDING_REVIEW');
+      final address = onboardingRemote.address!.entity;
+
+      final result = await repository.updateAddress(address);
+
+      expect(result.fold((f) => f, (_) => null), isA<ConflictFailure>());
+      expect(onboardingRemote.saveAddressCalls, 0);
     });
   });
 }

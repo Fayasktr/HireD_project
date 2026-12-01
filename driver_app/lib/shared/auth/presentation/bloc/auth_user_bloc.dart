@@ -1,5 +1,6 @@
 import 'package:driver_app/features/authentication/domain/entities/login_result.dart';
 import 'package:driver_app/shared/auth/data/models/authenticated_driver_model.dart';
+import 'package:driver_app/shared/auth/domain/driver_session_context.dart';
 import 'package:driver_app/shared/auth/domain/entities/authenticated_driver.dart';
 import 'package:driver_app/shared/auth/domain/repositories/driver_me_repository.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
@@ -23,6 +24,7 @@ class AuthUserBloc extends Bloc<AuthUserEvent, AuthUserState> {
     Emitter<AuthUserState> emit,
   ) async {
     final seed = _seedFromLogin(event.loginResult);
+    DriverSessionContext.updateStatus(seed.status);
     emit(AuthUserLoading(driver: seed));
     await _loadMe(emit, fallback: seed);
   }
@@ -47,10 +49,12 @@ class AuthUserBloc extends Bloc<AuthUserEvent, AuthUserState> {
     AuthUserDriverUpdated event,
     Emitter<AuthUserState> emit,
   ) {
+    DriverSessionContext.updateStatus(event.driver.status);
     emit(AuthUserLoaded(event.driver));
   }
 
   void _onCleared(AuthUserCleared event, Emitter<AuthUserState> emit) {
+    DriverSessionContext.clear();
     emit(const AuthUserInitial());
   }
 
@@ -62,6 +66,7 @@ class AuthUserBloc extends Bloc<AuthUserEvent, AuthUserState> {
     result.fold(
       (failure) {
         if (fallback != null) {
+          DriverSessionContext.updateStatus(fallback.status);
           emit(AuthUserFailure(failure.message, driver: fallback));
         } else {
           emit(AuthUserFailure(failure.message));
@@ -71,9 +76,12 @@ class AuthUserBloc extends Bloc<AuthUserEvent, AuthUserState> {
         // Onboarding status can report APPROVED before `/me` flips to
         // ACTIVE. Do not downgrade an already-active shell snapshot.
         if (fallback != null && fallback.isActive && !driver.isActive) {
-          emit(AuthUserLoaded(driver.copyWith(status: fallback.status)));
+          final kept = driver.copyWith(status: fallback.status);
+          DriverSessionContext.updateStatus(kept.status);
+          emit(AuthUserLoaded(kept));
           return;
         }
+        DriverSessionContext.updateStatus(driver.status);
         emit(AuthUserLoaded(driver));
       },
     );

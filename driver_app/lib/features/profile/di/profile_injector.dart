@@ -54,6 +54,7 @@ class ProfileInjector {
     return _repository ??= DriverProfileRepositoryImpl(
       remote: createRemoteDataSource(),
       tokens: _tokens,
+      onboardingRemote: OnboardingInjector.createRemoteDataSource(),
     );
   }
 
@@ -108,18 +109,24 @@ class ProfileInjector {
   static PersonalInfoController createPersonalInfoController() =>
       PersonalInfoController(createGetDriverPersonalInfo());
 
-  static AddressDetailsController createAddressDetailsController() =>
+  static AddressDetailsController createAddressDetailsController({
+    bool? canEdit,
+  }) =>
       AddressDetailsController(
         getAddress: createGetDriverAddress(),
         updateAddress: createUpdateDriverAddress(),
+        canEdit: canEdit ?? true,
       );
 
-  static VehicleProfileController createVehicleProfileController() =>
+  static VehicleProfileController createVehicleProfileController({
+    bool? canEdit,
+  }) =>
       VehicleProfileController(
         getVehicleProfile: createGetDriverVehicleProfile(),
         getVehicleCapabilities: createGetDriverVehicleCapabilities(),
         updateVehicleCapabilities: createUpdateDriverVehicleCapabilities(),
         updateLocation: createUpdateDriverLocation(),
+        canEdit: canEdit ?? true,
         officeZonesDataSource:
             OnboardingInjector.createOfficeZonesDataSource(),
       );

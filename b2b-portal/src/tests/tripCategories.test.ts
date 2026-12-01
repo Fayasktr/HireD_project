@@ -151,8 +151,7 @@ describe('tripCategories constants & helpers', () => {
         'veh-1',
         2
       )
-    ).toMatchObject({
-      workType: expect.any(String),
+    ).toEqual({
       customChecklist: expect.any(String),
     });
 
@@ -160,7 +159,21 @@ describe('tripCategories constants & helpers', () => {
       validateTripCategoryConfig(
         {
           ...createDefaultTripCategoryConfig('OTHER_WORKS'),
-          workType: 'Workshop Service',
+          workType: 'A',
+          customChecklistItems: [],
+        },
+        'veh-1',
+        2
+      )
+    ).toEqual({
+      workType: expect.any(String),
+    });
+
+    expect(
+      validateTripCategoryConfig(
+        {
+          ...createDefaultTripCategoryConfig('OTHER_WORKS'),
+          workType: '',
           otpRequired: false,
           yardRuleRequired: false,
           customChecklistItems: [{ id: '1', label: 'Job card photo', required: true }],

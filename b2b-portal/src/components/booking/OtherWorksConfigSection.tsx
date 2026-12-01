@@ -65,8 +65,17 @@ export const OtherWorksConfigSection: React.FC<OtherWorksConfigSectionProps> = (
     if (tpl) {
       onOtpRequiredChange(tpl.otpRequired);
       onYardRuleRequiredChange(tpl.yardRuleRequired);
-      onChecklistItemsChange(tpl.checklistItems);
+      onChecklistItemsChange(tpl.checklistItems.map((item) => ({ ...item })));
     }
+  };
+
+  const handleTogglePreset = (preset: string) => {
+    const isActive = workType.trim().toLowerCase() === preset.toLowerCase();
+    if (isActive) {
+      onWorkTypeChange('');
+      return;
+    }
+    handleSelectWorkType(preset);
   };
 
   const handleAddStep = () => {
@@ -87,8 +96,6 @@ export const OtherWorksConfigSection: React.FC<OtherWorksConfigSectionProps> = (
     onChecklistItemsChange(checklistItems.filter((item) => item.id !== id));
   };
 
-  const displayedChecklist = matchedTemplate ? matchedTemplate.checklistItems : checklistItems;
-
   return (
     <section className="booking-section-card" aria-labelledby="section-other-works-title">
       <div className="booking-section-header">
@@ -97,18 +104,18 @@ export const OtherWorksConfigSection: React.FC<OtherWorksConfigSectionProps> = (
             Other Works Configuration
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Select the service work type. Driver checklists are managed by Operations Admin.
+            Optionally choose a work type preset or add custom driver checklist steps.
           </p>
         </div>
       </div>
 
       <div className="booking-section-body space-y-4">
-        {/* Work Type Input & Admin Presets */}
+        {/* Work Type Input & Presets */}
         <div className="form-field-group">
           <div className="form-field-header">
             <label htmlFor="other-works-type-input" className="form-field-label">
               <span>WORK TYPE</span>
-              <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
+              <span className="text-slate-400 ml-1 font-normal normal-case">(Optional)</span>
             </label>
             <span className="text-[11px] text-slate-400 font-medium">
               {workType.length} / {TRIP_CATEGORY_LIMITS.MAX_WORK_TYPE_LENGTH}
@@ -123,7 +130,7 @@ export const OtherWorksConfigSection: React.FC<OtherWorksConfigSectionProps> = (
               value={workType}
               maxLength={TRIP_CATEGORY_LIMITS.MAX_WORK_TYPE_LENGTH}
               onChange={(e) => handleSelectWorkType(e.target.value)}
-              placeholder="e.g., Workshop Service, RTO Inspection, Detailing..."
+              placeholder="Optional — e.g., Workshop Service, RTO Inspection, Detailing..."
               className="font-medium"
             />
           </div>
@@ -141,7 +148,7 @@ export const OtherWorksConfigSection: React.FC<OtherWorksConfigSectionProps> = (
                 <button
                   key={preset}
                   type="button"
-                  onClick={() => handleSelectWorkType(preset)}
+                  onClick={() => handleTogglePreset(preset)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer ${
                     isActive
                       ? 'bg-[#6F2794] text-white border-[#6F2794]'
@@ -155,16 +162,16 @@ export const OtherWorksConfigSection: React.FC<OtherWorksConfigSectionProps> = (
           </div>
         </div>
 
-        {/* Custom Driver Checklist Steps (Company-defined or Admin Template) */}
+        {/* Driver Checklist Steps */}
         <div className="booking-field-row-divider space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <ListChecks size={14} className="text-[#6F2794] shrink-0" />
               <span className="form-field-label">
-                {matchedTemplate ? 'ADMIN-CONFIGURED DRIVER CHECKLIST' : 'CUSTOM DRIVER CHECKLIST STEPS (OPTIONAL)'}
+                {matchedTemplate ? 'DRIVER CHECKLIST STEPS (CUSTOMIZABLE)' : 'CUSTOM DRIVER CHECKLIST STEPS (OPTIONAL)'}
               </span>
             </div>
-            {!matchedTemplate && checklistItems.length < TRIP_CATEGORY_LIMITS.MAX_CHECKLIST_ITEMS && (
+            {checklistItems.length < TRIP_CATEGORY_LIMITS.MAX_CHECKLIST_ITEMS && (
               <button
                 type="button"
                 onClick={handleAddStep}
@@ -176,20 +183,7 @@ export const OtherWorksConfigSection: React.FC<OtherWorksConfigSectionProps> = (
             )}
           </div>
 
-          {matchedTemplate && displayedChecklist.length > 0 && (
-            <ul className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-              {displayedChecklist.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-2 text-xs text-slate-700">
-                  <span>{item.label}</span>
-                  <span className="text-[11px] font-medium text-slate-500">
-                    {(item.type ?? 'checkbox').toUpperCase()} · {item.required ? 'Required' : 'Optional'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {!matchedTemplate && checklistItems.length > 0 && (
+          {checklistItems.length > 0 && (
             <div className="space-y-2">
               {checklistItems.map((item, idx) => (
                 <div
@@ -205,7 +199,7 @@ export const OtherWorksConfigSection: React.FC<OtherWorksConfigSectionProps> = (
                     className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 shrink-0"
                   >
                     <option value="checkbox">Checkbox</option>
-                    <option value="photo">Photo</option>
+                    <option value="photo">Photo (driver captures at trip start)</option>
                     <option value="number">Number</option>
                     <option value="text">Text</option>
                   </select>
@@ -254,9 +248,8 @@ export const OtherWorksConfigSection: React.FC<OtherWorksConfigSectionProps> = (
             <input
               type="checkbox"
               checked={otpRequired}
-              disabled={Boolean(matchedTemplate)}
               onChange={(e) => onOtpRequiredChange(e.target.checked)}
-              className="mt-0.5 accent-[#6F2794] cursor-pointer disabled:opacity-60"
+              className="mt-0.5 accent-[#6F2794] cursor-pointer"
             />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
@@ -275,9 +268,8 @@ export const OtherWorksConfigSection: React.FC<OtherWorksConfigSectionProps> = (
             <input
               type="checkbox"
               checked={yardRuleRequired}
-              disabled={Boolean(matchedTemplate)}
               onChange={(e) => onYardRuleRequiredChange(e.target.checked)}
-              className="mt-0.5 accent-[#6F2794] cursor-pointer disabled:opacity-60"
+              className="mt-0.5 accent-[#6F2794] cursor-pointer"
             />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">

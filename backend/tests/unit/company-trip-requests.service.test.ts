@@ -1088,17 +1088,14 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       expect(draft.category).toBe('OTHER_WORKS');
       expect(draft.yardRuleRequired).toBe(false);
 
-      await expect(service.submitDraft(companyId, draft.id)).rejects.toThrow(BadRequestError);
-
       const submitted = await service.submitDraft(companyId, draft.id, {
-        workType: 'Service',
         otpRequired: false,
         customChecklistConfig: [{ label: 'Collect job card', required: true }],
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
       });
       expect(submitted.status).toBe(OrderStatus.RECEIVED);
-      expect(submitted.workType).toBe('Service');
+      expect(submitted.workType).toBeNull();
       expect(submitted.otpRequired).toBe(false);
       expect(submitted.yardRuleRequired).toBe(false);
       expect(submitted.customChecklistConfig).toEqual([{ label: 'Collect job card', required: true }]);

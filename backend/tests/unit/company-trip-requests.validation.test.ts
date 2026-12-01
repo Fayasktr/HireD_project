@@ -294,7 +294,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
     };
     expect(
       createCompanyTripRequestSchema.safeParse({ ...base, category: 'OTHER_WORKS' }).success
-    ).toBe(false);
+    ).toBe(true);
     expect(
       createCompanyTripRequestSchema.safeParse({
         ...base,

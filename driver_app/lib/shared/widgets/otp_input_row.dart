@@ -48,13 +48,22 @@ class _OtpInputRowState extends State<OtpInputRow> {
     if (mounted) setState(() {});
   }
 
+  /// Reopens the IME when focus was kept after the keyboard was dismissed.
+  void _ensureKeyboard() {
+    if (_focusNode.hasFocus) {
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+      return;
+    }
+    _focusNode.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     final value = widget.controller.text;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: _focusNode.requestFocus,
+      onTap: _ensureKeyboard,
       child: Stack(
         alignment: Alignment.center,
         children: [

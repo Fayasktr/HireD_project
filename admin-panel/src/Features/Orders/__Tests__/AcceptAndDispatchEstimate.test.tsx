@@ -407,11 +407,13 @@ describe('AcceptOrderModal & DispatchDriverModal Fare Estimation & Payout Previe
   it('shows the busy driver’s expected finish and pickup arrival and requires confirmation before assigning', async () => {
     const user = userEvent.setup()
     let capturedDispatchPayload: Record<string, unknown> | null = null
-    const acceptedOrder: Order = { ...baseOrder, status: 'ACCEPTED', amount: 290 }
+    const pickupRegionId = '10000000-0000-0000-0000-000000000001'
+    const acceptedOrder: Order = { ...baseOrder, status: 'ACCEPTED', amount: 290, pickupRegionId }
 
     server.use(
-      http.get('/api/v1/staff/orders/candidate-drivers', () =>
-        HttpResponse.json({
+      http.get('/api/v1/staff/orders/candidate-drivers', ({ request }) => {
+        expect(new URL(request.url).searchParams.get('regionId')).toBe(pickupRegionId)
+        return HttpResponse.json({
           status: 'success',
           data: {
             drivers: [
@@ -459,8 +461,8 @@ describe('AcceptOrderModal & DispatchDriverModal Fare Estimation & Payout Previe
               },
             ],
           },
-        }),
-      ),
+        })
+      }),
       http.post('/api/v1/staff/orders/:id/dispatch', async ({ request }) => {
         capturedDispatchPayload = (await request.json()) as Record<string, unknown>
         return HttpResponse.json({

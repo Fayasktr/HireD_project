@@ -155,6 +155,7 @@ export interface OrderAnalyticsRange {
 
 export interface AdminOrderResponseDto {
   id: string;
+  pickupRegionId?: string | null;
   code: string;
   status: OrderStatus;
   source: OrderSource;
@@ -285,6 +286,7 @@ export class AdminOrderEntity {
     const p = this.props;
     return {
       id: p.id, code: p.code, status: p.status, source: p.source, companyId: p.companyId,
+      pickupRegionId: this.pickupRegionId,
       pickupAddress: p.pickupAddress, pickupLatitude: p.pickupLatitude, pickupLongitude: p.pickupLongitude,
       dropAddress: p.dropAddress, dropLatitude: p.dropLatitude, dropLongitude: p.dropLongitude,
       scheduledAt: p.scheduledAt.toISOString(), vehicleNeeded: p.vehicleNeeded, automatic: p.automatic,

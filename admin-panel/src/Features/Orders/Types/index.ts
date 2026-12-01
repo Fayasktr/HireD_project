@@ -59,6 +59,7 @@ export interface OrderVehicle {
 
 export interface Order {
   id: string
+  pickupRegionId?: string | null
   orderCode: string
   companyId: string
   companyName: string

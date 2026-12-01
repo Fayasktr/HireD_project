@@ -25,6 +25,7 @@ lib/features/trips/trips_api_brief.md
 .history
 .svn/
 .swiftpm/
+.widget_preview/
 migrate_working_dir/
 android/key.properties
 

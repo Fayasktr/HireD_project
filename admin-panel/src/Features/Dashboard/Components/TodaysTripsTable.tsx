@@ -157,7 +157,7 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
             )}
           </div>
           <Link
-            to={TRIPS}
+            to={filters.regionId ? `${TRIPS}?regionId=${encodeURIComponent(filters.regionId)}` : TRIPS}
             className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
           >
             <span>Open Total Trips</span>

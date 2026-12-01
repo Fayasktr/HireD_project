@@ -1,6 +1,6 @@
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { useState } from 'react'
-import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import {
   ArrowLeft,
   Calendar,
@@ -80,6 +80,8 @@ export function DriverMonthlyPayoutPage() {
   const { driverId = '' } = useParams<{ driverId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  const backTarget = (location.state as { from?: string } | null)?.from || PAYROLL
 
   const currentMonthParam = searchParams.get('month') || getCurrentUtcMonth()
 
@@ -174,7 +176,7 @@ export function DriverMonthlyPayoutPage() {
           {error instanceof Error ? error.message : 'Driver payout record could not be loaded.'}
         </p>
         <div className="flex items-center justify-center gap-3 pt-2">
-          <Button variant="outline" size="sm" onClick={() => navigate(PAYROLL)} className="rounded-xl">
+          <Button variant="outline" size="sm" onClick={() => navigate(backTarget)} className="rounded-xl">
             <ArrowLeft className="w-4 h-4 mr-1.5" />
             Back to Payroll Desk
           </Button>
@@ -201,7 +203,7 @@ export function DriverMonthlyPayoutPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => navigate(PAYROLL)}
+            onClick={() => navigate(backTarget)}
             className="h-9 px-3 text-xs text-text-muted hover:text-text rounded-xl border-border"
           >
             <ArrowLeft className="w-4 h-4 mr-1.5" />

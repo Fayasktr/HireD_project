@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useQueryParamsUpdater } from '@/Hooks/UseQueryParamsUpdater'
+import { QueryErrorState } from '@/Components/Ui/QueryErrorState'
 import { ReportsHeader } from '../Components/ReportsHeader'
 import { ReportsTabs } from '../Components/ReportsTabs'
 import { FleetOverviewReportView } from '../Components/FleetOverviewReportView'
@@ -21,9 +23,17 @@ import {
 import type { ReportTab, BillingIssueType, DelaySeverity, PayoutStatusFilter } from '../Types'
 
 export function ReportsPage() {
-  const [activeTab, setActiveTab] = useState<ReportTab>('FLEET_OVERVIEW')
-  const [startDate, setStartDate] = useState<string>('')
-  const [endDate, setEndDate] = useState<string>('')
+  const [searchParams, updateParams] = useQueryParamsUpdater()
+  const activeTab = (searchParams.get('tab') as ReportTab) || 'FLEET_OVERVIEW'
+  const startDate = searchParams.get('from') || ''
+  const endDate = searchParams.get('to') || ''
+
+  const setActiveTab = (tab: ReportTab) => {
+    updateParams((next) => {
+      if (tab === 'FLEET_OVERVIEW') next.delete('tab')
+      else next.set('tab', tab)
+    })
+  }
 
   // Sub-report filters
   const [billingIssueType, setBillingIssueType] = useState<BillingIssueType>('ALL')
@@ -175,6 +185,15 @@ export function ReportsPage() {
     (activeTab === 'DRIVER_PAYOUTS' && driverPayoutsQuery.isLoading) ||
     (activeTab === 'DRIVER_WORK' && driverWorkActivityQuery.isLoading)
 
+  const isCurrentError =
+    (activeTab === 'FLEET_OVERVIEW' && tripsSummaryQuery.isError) ||
+    (activeTab === 'ORDERS_CHANNELS' && ordersSummaryQuery.isError) ||
+    (activeTab === 'BILLING_ISSUES' && billingIssuesQuery.isError) ||
+    (activeTab === 'DRIVER_DELAYS' && driverDelaysQuery.isError) ||
+    (activeTab === 'CLIENT_PERFORMANCE' && clientPerformanceQuery.isError) ||
+    (activeTab === 'DRIVER_PAYOUTS' && driverPayoutsQuery.isError) ||
+    (activeTab === 'DRIVER_WORK' && driverWorkActivityQuery.isError)
+
   return (
     <div className="space-y-6">
       {/* Header with Global Date Range Filter & Export */}
@@ -182,8 +201,12 @@ export function ReportsPage() {
         startDate={startDate}
         endDate={endDate}
         onDateChange={(s, e) => {
-          setStartDate(s)
-          setEndDate(e)
+          updateParams((next) => {
+            if (s) next.set('from', s)
+            else next.delete('from')
+            if (e) next.set('to', e)
+            else next.delete('to')
+          })
         }}
         onRefresh={handleRefresh}
         onExport={handleExport}
@@ -195,6 +218,14 @@ export function ReportsPage() {
 
       {/* Report View Panel */}
       <div className="pt-2">
+        {isCurrentError ? (
+          <QueryErrorState
+            title="Failed to load report"
+            message="Could not fetch report data from the server. Please try again."
+            onRetry={handleRefresh}
+          />
+        ) : (
+          <>
         {activeTab === 'FLEET_OVERVIEW' && (
           <FleetOverviewReportView
             data={tripsSummaryQuery.data}
@@ -256,6 +287,8 @@ export function ReportsPage() {
             vehicleFilter={vehicleFilter}
             onVehicleFilterChange={setVehicleFilter}
           />
+        )}
+          </>
         )}
       </div>
     </div>

@@ -171,9 +171,9 @@ export function BillingIssuesReportView({
                   </td>
                 </tr>
               ) : (
-                items.map((item) => (
+                items.map((item, index) => (
                   <tr
-                    key={item.tripId}
+                    key={`${item.tripId}-${item.issueType}-${index}`}
                     data-testid={`billing-issue-row-${item.tripId}`}
                     className="hover:bg-page/40 transition-colors"
                   >

@@ -576,11 +576,17 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
       expect(resPayouts.body.data.summary).toEqual({
         totalDriversActive: 0,
         totalTripsCompleted: 0,
+        totalFixedSalaries: 0,
         totalGrossEarnings: 0,
         totalExpensesApproved: 0,
         totalNetPayable: 0,
         totalPaidOut: 0,
         totalPendingSettlement: 0,
+        breakdownByType: {
+          salaried: 0,
+          commission: 0,
+          outsourced: 0,
+        },
       });
 
       // 5. Verify trips summary dashboard clean zero overview

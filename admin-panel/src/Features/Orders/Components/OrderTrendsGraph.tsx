@@ -112,26 +112,21 @@ export const OrderTrendsGraph: React.FC<OrderTrendsGraphProps> = ({
   return (
     <section
       data-testid="order-trends-graph-section"
-      className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-6 shadow-2xs transition-all duration-200"
+      className="rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-5 shadow-2xs transition-all duration-200"
     >
-      {/* 1. Header Bar: Title, Subtitle, & Timeframe Selector */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-100/70 text-[#6F2794]">
-              <Layers size={16} />
-            </div>
-            <h2 className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
-              Order Intake &amp; Fulfillment Trends
-            </h2>
-            <span className="hidden items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700 sm:inline-flex">
-              <Sparkles size={11} />
-              Live Fleet Analytics
-            </span>
+      {/* 1. Header Bar: Title & Timeframe Selector */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3">
+        <div className="flex items-center gap-2">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-100/70 text-[#6F2794] shrink-0">
+            <Layers size={15} />
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Real-time multi-series breakdown of pending requests, confirmed schedules, and completed trips.
-          </p>
+          <h2 className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
+            Order Intake &amp; Fulfillment Trends
+          </h2>
+          <span className="hidden items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700 sm:inline-flex">
+            <Sparkles size={11} />
+            Live Fleet Analytics
+          </span>
         </div>
 
         {/* Timeframe Selector Pill Group */}
@@ -174,7 +169,7 @@ export const OrderTrendsGraph: React.FC<OrderTrendsGraphProps> = ({
       {/* 3. Recharts Graph Canvas */}
       <div className="relative mt-2 w-full pt-1">
         {isLoading && points.length === 0 ? (
-          <div className="flex h-72 w-full items-center justify-center rounded-xl bg-slate-50/50">
+          <div className="flex h-48 sm:h-60 w-full items-center justify-center rounded-xl bg-slate-50/50">
             <div className="flex flex-col items-center gap-2 text-slate-400">
               <RefreshCw size={24} className="animate-spin text-[#6F2794]" />
               <span className="text-xs font-medium">Loading fleet order curves...</span>
@@ -183,7 +178,7 @@ export const OrderTrendsGraph: React.FC<OrderTrendsGraphProps> = ({
         ) : isError ? (
           <div
             data-testid="order-analytics-error-state"
-            className="flex h-72 w-full sm:h-80 flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50/60 p-6 text-center"
+            className="flex h-48 w-full sm:h-60 flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50/60 p-6 text-center"
           >
             {/* Simple, standard error indicator */}
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-rose-50 text-rose-600 border border-rose-200">
@@ -210,7 +205,7 @@ export const OrderTrendsGraph: React.FC<OrderTrendsGraphProps> = ({
             </button>
           </div>
         ) : (
-          <div className="h-72 w-full sm:h-80">
+          <div className="h-48 w-full sm:h-60">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={points}

@@ -75,7 +75,7 @@ const baseNavSections: NavSection[] = [
   {
     title: 'DRIVERS & APPROVALS',
     items: [
-      { label: 'Driver Directory', icon: Users, path: DRIVERS, permission: 'drivers:view' },
+      { label: 'Drivers', icon: Users, path: DRIVERS, permission: 'drivers:view' },
       { label: 'Driver Onboarding', icon: UserPlus, path: DRIVER_ONBOARDING, permission: 'drivers:onboard' },
       { label: 'Approvals', icon: ClipboardCheck, path: APPROVALS, showPendingBadge: true, permission: 'approvals:view' },
       { label: 'Trip Logs', icon: History, path: TRIP_LOGS, permission: 'trip_logs:view' },

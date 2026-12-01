@@ -155,7 +155,7 @@ export function DriverDetailPage() {
   return (
     <div className="space-y-5">
       <Link to={DRIVERS} className={`${linkClass} text-sm`}>
-        <ArrowLeft size={16} aria-hidden="true" /> Back to Fleet Directory
+        <ArrowLeft size={16} aria-hidden="true" /> Back to Drivers
       </Link>
       {isPending && <Spinner ariaLabel="Loading driver profile" />}
       {isError && <LoadError title="Could not load driver profile" retry={() => void refetch()} />}

@@ -79,7 +79,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       return 'Driver Details'
     }
     if (p === DRIVERS || p === `${DRIVERS}/`) {
-      return 'Driver Fleet Directory'
+      return 'Drivers'
     }
     if (p.startsWith('/companies') || p.startsWith('/b2b-accounts')) {
       return 'Companies'

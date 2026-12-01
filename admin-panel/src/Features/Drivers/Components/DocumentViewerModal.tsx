@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import {
@@ -41,6 +41,12 @@ const QUICK_REJECTION_REASONS = [
   'Police clearance certificate older than 6 months',
 ]
 
+const MIN_ZOOM = 0.5
+const MAX_ZOOM = 2.5
+const ZOOM_STEP = 0.25
+
+const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(z.toFixed(2))))
+
 export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   documentItem,
   driverName,
@@ -53,30 +59,133 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 }) => {
   const [zoomLevel, setZoomLevel] = useState<number>(1)
   const [rotation, setRotation] = useState<number>(0)
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
+  const [isDragging, setIsDragging] = useState<boolean>(false)
   const [isRejecting, setIsRejecting] = useState<boolean>(false)
   const [rejectionReason, setRejectionReason] = useState<string>('')
 
+  const docViewKey = `${isOpen}:${documentItem?.id ?? ''}`
+  const [prevDocViewKey, setPrevDocViewKey] = useState(docViewKey)
+  if (docViewKey !== prevDocViewKey) {
+    setPrevDocViewKey(docViewKey)
+    setZoomLevel(1)
+    setRotation(0)
+    setPan({ x: 0, y: 0 })
+    setIsDragging(false)
+    setIsRejecting(false)
+    setRejectionReason('')
+  }
+
+  const canvasRef = useRef<HTMLDivElement | null>(null)
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
+  const dragOriginRef = useRef<{ x: number; y: number } | null>(null)
+  const pinchStartRef = useRef<{ distance: number; zoom: number } | null>(null)
+
+  useEffect(() => {
+    const el = canvasRef.current
+    if (!el || !isOpen) return
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      if (e.ctrlKey || e.metaKey) {
+        // Trackpad pinch-to-zoom or Ctrl+wheel
+        const delta = -e.deltaY * 0.01
+        setZoomLevel((z) => clampZoom(z + delta))
+      } else {
+        // Two-finger trackpad pan
+        setPan((p) => ({
+          x: p.x - e.deltaX,
+          y: p.y - e.deltaY,
+        }))
+      }
+    }
+
+    el.addEventListener('wheel', handleWheel, { passive: false })
+    return () => el.removeEventListener('wheel', handleWheel)
+  }, [isOpen, documentItem?.id])
+
   if (!isOpen || !documentItem) return null
 
-  const isPassbook =
-    documentItem.documentType === 'PASSBOOK' ||
-    documentItem.documentType.toUpperCase().includes('PASSBOOK')
+  const isProfilePhoto = documentItem.id === 'profile-photo'
 
-  const docTitle = isPassbook
-    ? `Bank Passbook (${documentItem.side || 'SINGLE'})`
-    : `${documentItem.documentType.replace(/_/g, ' ')} (${documentItem.side})`
+  const isPassbook =
+    !isProfilePhoto &&
+    (documentItem.documentType === 'PASSBOOK' ||
+      documentItem.documentType.toUpperCase().includes('PASSBOOK'))
+
+  const docTitle = isProfilePhoto
+    ? 'Profile Photo'
+    : isPassbook
+      ? `Bank Passbook (${documentItem.side || 'SINGLE'})`
+      : `${documentItem.documentType.replace(/_/g, ' ')} (${documentItem.side})`
 
   const isImage =
     documentItem.contentType?.startsWith('image/') ||
     documentItem.viewUrl?.includes('unsplash') ||
     documentItem.originalFileName?.match(/\.(jpg|jpeg|png|webp|avif)$/i)
 
-  const handleZoomIn = () => setZoomLevel((z) => Math.min(2.5, z + 0.25))
-  const handleZoomOut = () => setZoomLevel((z) => Math.max(0.5, z - 0.25))
+  const handleZoomIn = () => setZoomLevel((z) => clampZoom(z + ZOOM_STEP))
+  const handleZoomOut = () => setZoomLevel((z) => clampZoom(z - ZOOM_STEP))
   const handleRotate = () => setRotation((r) => (r + 90) % 360)
   const handleResetView = () => {
     setZoomLevel(1)
     setRotation(0)
+    setPan({ x: 0, y: 0 })
+  }
+
+  const isMaxZoom = zoomLevel >= MAX_ZOOM
+  const isMinZoom = zoomLevel <= MIN_ZOOM
+  const isDefaultView = zoomLevel === 1 && rotation === 0 && pan.x === 0 && pan.y === 0
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+
+    if (activePointersRef.current.size === 2) {
+      const pts = Array.from(activePointersRef.current.values())
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+      pinchStartRef.current = { distance: dist || 1, zoom: zoomLevel }
+      dragOriginRef.current = null
+      setIsDragging(true)
+    } else if (activePointersRef.current.size === 1) {
+      dragOriginRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y }
+      setIsDragging(true)
+    }
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!activePointersRef.current.has(e.pointerId)) return
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+
+    if (activePointersRef.current.size === 2 && pinchStartRef.current) {
+      const pts = Array.from(activePointersRef.current.values())
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+      const ratio = dist / pinchStartRef.current.distance
+      setZoomLevel(clampZoom(pinchStartRef.current.zoom * ratio))
+    } else if (activePointersRef.current.size === 1 && dragOriginRef.current) {
+      setPan({
+        x: e.clientX - dragOriginRef.current.x,
+        y: e.clientY - dragOriginRef.current.y,
+      })
+    }
+  }
+
+  const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.delete(e.pointerId)
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+    if (activePointersRef.current.size < 2) {
+      pinchStartRef.current = null
+    }
+    if (activePointersRef.current.size === 1) {
+      const remaining = Array.from(activePointersRef.current.values())[0]
+      dragOriginRef.current = { x: remaining.x - pan.x, y: remaining.y - pan.y }
+    } else if (activePointersRef.current.size === 0) {
+      dragOriginRef.current = null
+      setIsDragging(false)
+    }
   }
 
   const handleConfirmReject = () => {
@@ -124,77 +233,45 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={docTitle}
-      description={driverName ? `Verified document for driver ${driverName}` : 'KYC Compliance Document'}
+      description={
+        isProfilePhoto
+          ? driverName
+            ? `Profile picture for driver ${driverName}`
+            : 'Driver Profile Photo'
+          : driverName
+            ? `Verified document for driver ${driverName}`
+            : 'KYC Compliance Document'
+      }
       className="max-w-3xl p-3.5 sm:p-6"
     >
       <div className="space-y-3 sm:space-y-4">
         {/* Document Details Header Bar */}
-        <div className="p-3 sm:p-3.5 bg-gray-50 border border-border rounded-xl text-xs flex flex-wrap items-center justify-between gap-2">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-text">Document Status:</span>
-              {renderDocStatusBadge(documentItem.status)}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-text-muted text-[10px] sm:text-[11px]">
-              {documentItem.sizeBytes && (
-                <span>Size: {(documentItem.sizeBytes / 1024).toFixed(0)} KB</span>
+        {(!isProfilePhoto || documentItem.sizeBytes || documentItem.reviewedAt || documentItem.rejectionReason) && (
+          <div className="p-3 sm:p-3.5 bg-gray-50 border border-border rounded-xl text-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-1 min-w-0">
+              {!isProfilePhoto && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-text">Document Status:</span>
+                  {renderDocStatusBadge(documentItem.status)}
+                </div>
               )}
-              {documentItem.reviewedAt && (
-                <span>Verified: {new Date(documentItem.reviewedAt).toLocaleDateString('en-IN')}</span>
-              )}
-              {documentItem.rejectionReason && (
-                <span className={documentItem.status === 'RE_UPLOADED' ? 'text-indigo-700 font-medium' : 'text-rose-600 font-medium'}>
-                  {documentItem.status === 'RE_UPLOADED' ? 'Previous Reason: ' : 'Reason: '}
-                  {documentItem.rejectionReason}
-                </span>
-              )}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-text-muted text-[10px] sm:text-[11px]">
+                {documentItem.sizeBytes && (
+                  <span>Size: {(documentItem.sizeBytes / 1024).toFixed(0)} KB</span>
+                )}
+                {documentItem.reviewedAt && (
+                  <span>Verified: {new Date(documentItem.reviewedAt).toLocaleDateString('en-IN')}</span>
+                )}
+                {documentItem.rejectionReason && (
+                  <span className={documentItem.status === 'RE_UPLOADED' ? 'text-indigo-700 font-medium' : 'text-rose-600 font-medium'}>
+                    {documentItem.status === 'RE_UPLOADED' ? 'Previous Reason: ' : 'Reason: '}
+                    {documentItem.rejectionReason}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
-
-          {/* Image Inspection Zoom & Rotate Controls */}
-          {isImage && documentItem.viewUrl && (
-            <div className="flex items-center gap-1 bg-white border border-border rounded-lg p-1 shadow-2xs">
-              <button
-                type="button"
-                onClick={handleZoomIn}
-                className="p-1.5 text-text-muted hover:text-text hover:bg-slate-50 rounded cursor-pointer"
-                title="Zoom In"
-                aria-label="Zoom In"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleZoomOut}
-                className="p-1.5 text-text-muted hover:text-text hover:bg-slate-50 rounded cursor-pointer"
-                title="Zoom Out"
-                aria-label="Zoom Out"
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleRotate}
-                className="p-1.5 text-text-muted hover:text-text hover:bg-slate-50 rounded cursor-pointer"
-                title="Rotate 90 degrees"
-                aria-label="Rotate 90 degrees"
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-              </button>
-              {(zoomLevel !== 1 || rotation !== 0) && (
-                <button
-                  type="button"
-                  onClick={handleResetView}
-                  className="p-1.5 text-text-muted hover:text-text hover:bg-slate-50 rounded cursor-pointer"
-                  title="Reset Zoom & Rotation"
-                  aria-label="Reset View"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+        )}
 
         {/* If document is Re-uploaded, show informative banner with previous rejection context */}
         {documentItem.status === 'RE_UPLOADED' && documentItem.rejectionReason && (
@@ -249,20 +326,86 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
         )}
 
         {/* Document Preview Display Canvas */}
-        <div className="p-2 sm:p-4 bg-gray-100/60 border border-border rounded-xl sm:rounded-2xl flex flex-col items-center justify-center min-h-[180px] sm:min-h-[280px] max-h-[42vh] sm:max-h-[55vh] overflow-hidden relative">
+        <div className="p-2 sm:p-4 bg-gray-100/60 border border-border rounded-xl sm:rounded-2xl flex flex-col items-center justify-center min-h-[220px] sm:min-h-[300px] h-[42vh] sm:h-[52vh] overflow-hidden relative">
           {documentItem.viewUrl ? (
             isImage ? (
-              <div className="w-full h-full flex items-center justify-center overflow-auto max-h-[38vh] sm:max-h-[50vh]">
-                <img
-                  src={documentItem.viewUrl}
-                  alt={docTitle}
-                  style={{
-                    transform: `scale(${zoomLevel}) rotate(${rotation}deg)`,
-                    transition: 'transform 0.15s ease-out',
+              <>
+                <div
+                  ref={canvasRef}
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUpOrCancel}
+                  onPointerCancel={handlePointerUpOrCancel}
+                  onDoubleClick={() => {
+                    if (zoomLevel > 1) {
+                      setZoomLevel(1)
+                      setPan({ x: 0, y: 0 })
+                    } else {
+                      setZoomLevel(2)
+                    }
                   }}
-                  className="max-h-[36vh] sm:max-h-[48vh] max-w-full rounded-lg sm:rounded-xl object-contain shadow-xs border border-border bg-white"
-                />
-              </div>
+                  className={`w-full h-full flex items-center justify-center overflow-hidden touch-none select-none ${
+                    isDragging ? 'cursor-grabbing' : 'cursor-grab'
+                  }`}
+                >
+                  <img
+                    src={documentItem.viewUrl}
+                    alt={docTitle}
+                    draggable={false}
+                    style={{
+                      transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoomLevel}) rotate(${rotation}deg)`,
+                      transition: isDragging ? 'none' : 'transform 0.15s ease-out',
+                    }}
+                    className="max-h-[36vh] sm:max-h-[46vh] max-w-full rounded-lg sm:rounded-xl object-contain shadow-xs border border-border bg-white pointer-events-none"
+                  />
+                </div>
+
+                {/* Image Inspection Zoom, Rotate & Reset Controls (Bottom-Right) */}
+                <div
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="absolute bottom-3 right-3 z-10 flex items-center gap-1 bg-white/95 backdrop-blur-xs border border-border rounded-lg p-1 shadow-sm"
+                >
+                  <button
+                    type="button"
+                    onClick={handleZoomIn}
+                    disabled={isMaxZoom}
+                    className="p-1.5 text-text-muted hover:text-text hover:bg-slate-100 rounded cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-text-muted"
+                    title="Zoom In"
+                    aria-label="Zoom In"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleZoomOut}
+                    disabled={isMinZoom}
+                    className="p-1.5 text-text-muted hover:text-text hover:bg-slate-100 rounded cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-text-muted"
+                    title="Zoom Out"
+                    aria-label="Zoom Out"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRotate}
+                    className="p-1.5 text-text-muted hover:text-text hover:bg-slate-100 rounded cursor-pointer"
+                    title="Rotate 90 degrees"
+                    aria-label="Rotate 90 degrees"
+                  >
+                    <RotateCw className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetView}
+                    disabled={isDefaultView}
+                    className="p-1.5 text-text-muted hover:text-text hover:bg-slate-100 rounded cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-text-muted"
+                    title="Reset Zoom, Pan & Rotation"
+                    aria-label="Reset View"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </>
             ) : (
               <div className="text-center p-4 sm:p-6 md:p-8 space-y-3 sm:space-y-4 bg-white rounded-xl sm:rounded-2xl border border-border shadow-xs max-w-md w-full">
                 <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-purple-50 border border-purple-200 text-primary flex items-center justify-center mx-auto">

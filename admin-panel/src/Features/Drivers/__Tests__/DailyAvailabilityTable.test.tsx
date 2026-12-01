@@ -89,7 +89,7 @@ describe('Daily Availability & Leave Requests Desk (FR-401 to FR-406)', () => {
     // The overnight request is still within operating-hours SLA.
     expect(screen.getByText(/remaining/i)).toBeInTheDocument()
 
-    expect(screen.getByText(/^SLA BREACHED$/i)).toBeInTheDocument()
+    expect(screen.getByText(/^Overdue$/i)).toBeInTheDocument()
     expect(screen.queryByText(/ESCALATED TO HEAD/i)).not.toBeInTheDocument()
   })
 
@@ -124,8 +124,8 @@ describe('Daily Availability & Leave Requests Desk (FR-401 to FR-406)', () => {
 
     expect(await screen.findByText('Anil Kumar')).toBeInTheDocument()
 
-    const approveButtons = screen.getAllByRole('button', { name: /^Approve$/i })
-    await user.click(approveButtons[0])
+    await user.click(screen.getByRole('button', { name: 'Actions for Anil Kumar' }))
+    await user.click(screen.getByRole('button', { name: /^Approve$/i }))
 
     expect(driverApi.reviewLeaveRequest).toHaveBeenCalledWith(
       'req-1',
@@ -149,8 +149,8 @@ describe('Daily Availability & Leave Requests Desk (FR-401 to FR-406)', () => {
 
     expect(await screen.findByText('Anil Kumar')).toBeInTheDocument()
 
-    const rejectButtons = screen.getAllByRole('button', { name: /^Reject$/i })
-    await user.click(rejectButtons[0])
+    await user.click(screen.getByRole('button', { name: 'Actions for Anil Kumar' }))
+    await user.click(screen.getByRole('button', { name: /^Reject$/i }))
 
     expect(screen.getByText(/Reject Driver Leave Request/i)).toBeInTheDocument()
 

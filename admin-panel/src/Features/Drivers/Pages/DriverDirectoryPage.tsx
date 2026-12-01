@@ -96,7 +96,7 @@ export const DriverDirectoryPage: React.FC = () => {
               : 'border-transparent text-text-muted hover:text-text'
           }`}
         >
-          Fleet Directory
+          All Drivers
         </button>
         <button
           type="button"

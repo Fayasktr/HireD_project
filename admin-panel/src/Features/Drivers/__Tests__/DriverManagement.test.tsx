@@ -62,7 +62,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
     it('renders fleet directory with KPI summary cards and driver table', async () => {
       renderApp('/drivers')
 
-      expect(await screen.findByRole('heading', { name: /Driver Fleet Directory/i })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: /^Drivers$/i })).toBeInTheDocument()
 
       // KPI Metrics Cards
       expect(screen.getByText('Total Fleet Drivers')).toBeInTheDocument()
@@ -112,9 +112,9 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       renderApp('/drivers')
       await user.click(await screen.findByRole('button', { name: 'Daily Availability & Leave Requests' }))
 
-      const row = await screen.findByRole('row', { name: /Sunil Kulkarni.*Family appointment/i })
-      expect(within(row).getAllByText('Awaiting Admin')).toHaveLength(2)
-      expect(within(row).queryByRole('button', { name: /^(Approve|Reject)$/i })).not.toBeInTheDocument()
+      const card = await screen.findByRole('article', { name: /Sunil Kulkarni.*Family appointment/i })
+      expect(within(card).getByText('Awaiting Admin')).toBeInTheDocument()
+      expect(within(card).queryByRole('button', { name: /^(Approve|Reject)$/i })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Configure Schedule' })).toBeInTheDocument()
     })
 
@@ -272,7 +272,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       const user = userEvent.setup()
       const { router } = renderApp('/drivers/drv-101')
 
-      await user.click(await screen.findByRole('link', { name: /Back to Fleet Directory/i }))
+      await user.click(await screen.findByRole('link', { name: /Back to Drivers/i }))
 
       expect(router.state.location.pathname).toBe('/drivers')
       expect(await screen.findByRole('link', { name: 'Sunil Kulkarni (DRV-1001)' })).toBeInTheDocument()
@@ -447,7 +447,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       await user.click(submitBtn)
 
       await screen.findByRole('button', { name: 'Reactivate Driver' })
-      await user.click(screen.getByRole('link', { name: /Back to Fleet Directory/i }))
+      await user.click(screen.getByRole('link', { name: /Back to Drivers/i }))
 
       // Verify the refreshed directory status
       await waitFor(() => {
@@ -471,7 +471,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       await user.click(confirmBtn)
 
       await screen.findByRole('button', { name: 'Suspend Account' })
-      await user.click(screen.getByRole('link', { name: /Back to Fleet Directory/i }))
+      await user.click(screen.getByRole('link', { name: /Back to Drivers/i }))
 
       // Verify the refreshed directory status
       await waitFor(() => {
@@ -869,7 +869,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       const confirmRejectBtn = screen.getByRole('button', { name: /Confirm Rejection/i })
       expect(confirmRejectBtn).toBeDisabled()
 
-      const reasonInput = screen.getByLabelText(/Mandatory Rejection Justification/i)
+      const reasonInput = screen.getByLabelText(/Rejection Reason/i)
       await user.type(reasonInput, 'Blur')
       expect(confirmRejectBtn).toBeDisabled()
 

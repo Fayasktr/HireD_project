@@ -1,4 +1,5 @@
 import 'package:driver_app/features/trips/data/models/trip_model.dart';
+import 'package:driver_app/features/trips/domain/entities/closure_progress.dart';
 import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
@@ -256,6 +257,59 @@ void main() {
 
       final vc = trips.firstWhere((t) => t.category == TripCategory.vehicleChange);
       expect(resolver.resolve(vc).legIndex, 2);
+    });
+  });
+
+  group('resumable closureProgress', () {
+    test('parses all nextStep and emailRequestStatus states and unlocks close', () {
+      final atEvidence = TripModel.fromJson(
+        ongoingResumableClosurePayload(
+          zeroExpensesConfirmed: true,
+          hasCloseSelfie: true,
+          nextStep: 'CLOSURE_EVIDENCE',
+        ),
+      ).toEntity();
+
+      expect(atEvidence.hasCloseSelfie, isTrue);
+      expect(atEvidence.closureProgress, isNotNull);
+      expect(atEvidence.closureProgress!.zeroExpensesConfirmed, isTrue);
+      expect(atEvidence.closureProgress!.expensesUnlocked, isTrue);
+      expect(atEvidence.closureProgress!.nextStep, ClosureNextStep.closureEvidence);
+      expect(resolver.resolve(atEvidence).kind, TripNextActionKind.closeTrip);
+
+      final atRequestOtp = TripModel.fromJson(
+        ongoingResumableClosurePayload(
+          savedExpenseCount: 2,
+          closureEvidenceSubmitted: true,
+          emailRequestStatus: 'FAILED',
+          nextStep: 'REQUEST_OTP',
+        ),
+      ).toEntity();
+      expect(atRequestOtp.closureProgress!.savedExpenseCount, 2);
+      expect(atRequestOtp.closureProgress!.emailRequestStatus, ClosureEmailStatus.failed);
+      expect(atRequestOtp.closureProgress!.canResumeAtOtp, isTrue);
+
+      final atEnterOtp = TripModel.fromJson(
+        ongoingResumableClosurePayload(
+          closureEvidenceSubmitted: true,
+          emailRequestStatus: 'SENT',
+          nextStep: 'ENTER_OTP',
+        ),
+      ).toEntity();
+      expect(atEnterOtp.closureProgress!.emailRequestStatus, ClosureEmailStatus.sent);
+      expect(atEnterOtp.closureProgress!.nextStep, ClosureNextStep.enterOtp);
+
+      final readyToClose = TripModel.fromJson(
+        ongoingResumableClosurePayload(
+          category: 'OTHER_WORKS',
+          otpRequired: false,
+          zeroExpensesConfirmed: true,
+          closureEvidenceSubmitted: true,
+          nextStep: 'READY_TO_CLOSE',
+        ),
+      ).toEntity();
+      expect(readyToClose.closureProgress!.isReadyToClose, isTrue);
+      expect(readyToClose.closureProgress!.otpRequired, isFalse);
     });
   });
 }

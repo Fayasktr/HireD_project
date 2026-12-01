@@ -4,10 +4,12 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
+import 'package:driver_app/features/trips/domain/entities/closure_progress.dart';
 import 'package:driver_app/features/trips/domain/entities/evidence_capture_source.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/services/end_odometer_input_validation.dart';
+import 'package:driver_app/features/trips/domain/services/trip_device_location.dart';
 import 'package:driver_app/features/trips/domain/services/trip_gps_distance.dart';
 import 'package:driver_app/features/trips/domain/services/trip_otp_resolution.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
@@ -34,10 +36,16 @@ class TripCloseEvidenceScreen extends StatefulWidget {
     super.key,
     required this.trip,
     this.actionsController,
+    this.capturePhoto,
+    this.captureSelfie,
+    this.deviceLocation,
   });
 
   final Trip trip;
   final TripActionsController? actionsController;
+  final Future<String?> Function(BuildContext context)? capturePhoto;
+  final Future<String?> Function(BuildContext context)? captureSelfie;
+  final TripDeviceLocation? deviceLocation;
 
   @override
   State<TripCloseEvidenceScreen> createState() =>
@@ -51,6 +59,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   final ValueNotifier<String?> _odometerError = ValueNotifier<String?>(null);
   bool _gpsSignalPoor = false;
   bool _isAdvancing = false;
+  bool _resumedDirectly = false;
 
   @override
   void initState() {
@@ -58,6 +67,46 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     _actions = widget.actionsController ?? TripsInjector.tripActionsController();
     _flow = TripEvidenceFlowController(trip: widget.trip)
       ..startOdometerReading = widget.trip.startOdometerReading;
+    _odometerController = TextEditingController();
+    _odometerController.addListener(_revalidateOdometerInput);
+
+    final progress = widget.trip.closureProgress;
+    final resumeAtOtp = (progress?.canResumeAtOtp ?? false) ||
+        _actions.hasClosureEvidence(widget.trip);
+    final resumeReadyToClose = progress?.isReadyToClose ?? false;
+
+    if (resumeReadyToClose) {
+      _resumedDirectly = true;
+      _flow.closeSelfieVerified = true;
+      _flow.goTo(TripEvidenceFlowStep.completed);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _resumeReadyToClose();
+      });
+      return;
+    }
+
+    if (resumeAtOtp) {
+      _resumedDirectly = true;
+      _flow.closeSelfieVerified = true;
+      if (TripOtpResolution.isRequired(widget.trip)) {
+        _flow.goTo(TripEvidenceFlowStep.otp);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _resumeAtOtp(
+            requestEmail: progress?.nextStep == ClosureNextStep.requestOtp,
+          );
+        });
+      } else {
+        _flow.goTo(TripEvidenceFlowStep.completed);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _resumeReadyToClose();
+        });
+      }
+      return;
+    }
+
     // Jump to first close-phase step (skip start/execution steps in the plan).
     if (_flow.plan.contains(TripEvidenceFlowStep.closeSelfie)) {
       _flow.goTo(TripEvidenceFlowStep.closeSelfie);
@@ -72,8 +121,6 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
         _flow.advance();
       }
     }
-    _odometerController = TextEditingController();
-    _odometerController.addListener(_revalidateOdometerInput);
   }
 
   @override
@@ -98,11 +145,11 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   }
 
   Future<void> _captureAndVerifyCloseSelfie() async {
-    final selfie = await captureTripSelfie(
-      context,
-      purpose: TripSelfiePurpose.close,
-    );
-    if (selfie == null || !mounted) return;
+    final selfiePath = widget.captureSelfie != null
+        ? await widget.captureSelfie!(context)
+        : (await captureTripSelfie(context, purpose: TripSelfiePurpose.close))
+            ?.path;
+    if (selfiePath == null || !mounted) return;
 
     showTripProcessingDialog(
       context,
@@ -111,7 +158,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     );
     final upload = await _actions.verifyCloseSelfie(
       trip: widget.trip,
-      selfiePath: selfie.path,
+      selfiePath: selfiePath,
     );
     if (mounted) {
       Navigator.of(context, rootNavigator: true).pop();
@@ -129,11 +176,13 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   }
 
   Future<void> _captureSlot(String slot) async {
-    final file = await captureTripEvidencePhoto(context);
-    if (file == null || !mounted) return;
+    final path = widget.capturePhoto != null
+        ? await widget.capturePhoto!(context)
+        : (await captureTripEvidencePhoto(context))?.path;
+    if (path == null || !mounted) return;
     _flow.setEvidencePhoto(
       slot: slot,
-      path: file.path,
+      path: path,
       source: EvidenceCaptureSource.camera,
     );
   }
@@ -162,7 +211,9 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
 
     setState(() => _isAdvancing = true);
     try {
-      final gps = await TripsInjector.deviceLocation().currentPosition();
+      final gps =
+          await (widget.deviceLocation ?? TripsInjector.deviceLocation())
+              .currentPosition();
       final gpsDistanceKm = TripGpsDistance.startToEndKm(
         start: widget.trip.startLocation,
         end: gps.location,
@@ -175,15 +226,88 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
       _flow.gpsSignalPoor = gpsSignalPoor;
       _gpsSignalPoor = gpsSignalPoor;
 
+      final evidenceRequest = _closeRequest(location: gps.location);
+      if (!mounted) return;
+      if (_actions.submitClosureEvidenceUseCase != null) {
+        showTripProcessingDialog(
+          context,
+          title: TripsStrings.savingEvidenceTitle,
+          subtitle: TripsStrings.closeProcessingSubtitle,
+        );
+        final saved = await _actions.submitClosureEvidence(
+          trip: widget.trip,
+          request: evidenceRequest,
+        );
+        if (mounted) {
+          Navigator.of(context, rootNavigator: true).pop();
+        }
+        if (!mounted) return;
+        final saveError = saved.fold((f) => f.message, (_) => null);
+        if (saveError != null) {
+          AppSnackBar.error(context, saveError);
+          return;
+        }
+        if (!_flow.advance()) return;
+        if (_flow.step == TripEvidenceFlowStep.otp) {
+          await _requestOtpAndOpenScreen(requestEmail: true);
+        } else if (_flow.step == TripEvidenceFlowStep.completed) {
+          await _closeStagedWithoutOtp();
+        }
+        return;
+      }
+
       if (!_flow.advance()) return;
       if (_flow.step == TripEvidenceFlowStep.otp) {
-        await _runOtpAndClose(location: gps.location);
+        await _runOtpAndClose(location: gps.location, staged: false);
       } else if (_flow.step == TripEvidenceFlowStep.completed) {
-        await _closeWithoutOtp(location: gps.location);
+        await _closeWithoutOtp(location: gps.location, staged: false);
       }
     } finally {
       if (mounted) setState(() => _isAdvancing = false);
     }
+  }
+
+  Future<void> _resumeAtOtp({required bool requestEmail}) async {
+    await _requestOtpAndOpenScreen(requestEmail: requestEmail);
+  }
+
+  Future<void> _resumeReadyToClose() async {
+    await _closeStagedWithoutOtp();
+  }
+
+  Future<void> _requestOtpAndOpenScreen({required bool requestEmail}) async {
+    if (requestEmail && _actions.requestClosureOtpUseCase != null) {
+      showTripProcessingDialog(
+        context,
+        title: TripsStrings.requestingOtpTitle,
+        subtitle: TripsStrings.closeProcessingSubtitle,
+      );
+      final dispatch = await _actions.requestClosureOtp(trip: widget.trip);
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+      if (!mounted) return;
+      dispatch.fold(
+        (_) => AppSnackBar.info(context, TripsStrings.otpEmailFallbackHint),
+        (_) => AppSnackBar.success(context, TripsStrings.otpEmailSent),
+      );
+    }
+    await _runOtpAndClose(location: null, staged: true);
+  }
+
+  Future<void> _closeStagedWithoutOtp() async {
+    await _closeWithoutOtp(location: null, staged: true);
+  }
+
+  void _handleResendOtpEmail() {
+    if (_actions.requestClosureOtpUseCase == null) return;
+    _actions.requestClosureOtp(trip: widget.trip).then((dispatch) {
+      if (!mounted) return;
+      dispatch.fold(
+        (failure) => AppSnackBar.error(context, failure.message),
+        (_) => AppSnackBar.success(context, TripsStrings.otpEmailSent),
+      );
+    });
   }
 
   CloseTripRequest _closeRequest({
@@ -203,7 +327,10 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     );
   }
 
-  Future<void> _runOtpAndClose({required TripLocation? location}) async {
+  Future<void> _runOtpAndClose({
+    required TripLocation? location,
+    required bool staged,
+  }) async {
     final label =
         TripOtpResolution.labelFor(widget.trip) ?? TripsStrings.verifyOtp;
     CloseTripResult? closeResult;
@@ -214,10 +341,16 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
           title: label,
           subtitle: TripsStrings.otpSubtitleFor(widget.trip),
           supportPhone: widget.trip.contactPhone,
+          onResend:
+              staged && _actions.requestClosureOtpUseCase != null
+                  ? _handleResendOtpEmail
+                  : null,
           onVerify: (otp) async {
             final outcome = await _actions.closeTrip(
               trip: widget.trip,
-              request: _closeRequest(location: location, otp: otp),
+              request: staged
+                  ? CloseTripRequest.stagedClose(otp: otp)
+                  : _closeRequest(location: location, otp: otp),
             );
             return outcome.fold(
               (failure) => failure.message.isNotEmpty
@@ -235,10 +368,15 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     if (!mounted) return;
     if (verified == true && closeResult != null) {
       await _finishAfterClose(closeResult!);
+    } else if (_resumedDirectly) {
+      Navigator.of(context).pop();
     }
   }
 
-  Future<void> _closeWithoutOtp({required TripLocation? location}) async {
+  Future<void> _closeWithoutOtp({
+    required TripLocation? location,
+    required bool staged,
+  }) async {
     showTripProcessingDialog(
       context,
       title: TripsStrings.closingTripTitle,
@@ -246,14 +384,21 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     );
     final outcome = await _actions.closeTrip(
       trip: widget.trip,
-      request: _closeRequest(location: location),
+      request: staged
+          ? const CloseTripRequest.stagedClose()
+          : _closeRequest(location: location),
     );
     if (mounted) {
       Navigator.of(context, rootNavigator: true).pop();
     }
     if (!mounted) return;
     await outcome.fold(
-      (failure) async => AppSnackBar.error(context, failure.message),
+      (failure) async {
+        AppSnackBar.error(context, failure.message);
+        if (_resumedDirectly && mounted) {
+          Navigator.of(context).pop();
+        }
+      },
       (close) => _finishAfterClose(close),
     );
   }
@@ -361,6 +506,16 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
       listenable: _flow,
       builder: (context, _) {
         final step = _flow.step;
+        if (step == TripEvidenceFlowStep.otp ||
+            step == TripEvidenceFlowStep.completed) {
+          return Scaffold(
+            backgroundColor: AppColors.bg,
+            appBar: AppBar(
+              title: Text(TripsStrings.closeTrip, style: AppTextStyles.titleMedium()),
+            ),
+            body: const SizedBox.shrink(),
+          );
+        }
         return Scaffold(
           backgroundColor: AppColors.bg,
           appBar: AppBar(

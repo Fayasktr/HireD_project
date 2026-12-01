@@ -14,6 +14,7 @@ import 'package:driver_app/features/trips/data/models/trip_upload_url_model.dart
 import 'package:driver_app/features/trips/data/trip_management_endpoint_manager.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
+import 'package:driver_app/features/trips/domain/entities/closure_otp_dispatch_result.dart';
 import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
@@ -227,6 +228,17 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
   }
 
   @override
+  Future<void> confirmZeroExpenses({
+    required String tripId,
+  }) async {
+    await _sendJson(
+      method: 'PUT',
+      path: TripManagementEndpointManager.tripZeroExpensesApiEndpoint(tripId),
+      fallbackMessage: 'Failed to confirm zero expenses',
+    );
+  }
+
+  @override
   Future<void> verifyCloseSelfie({
     required String tripId,
     required String selfiePath,
@@ -251,13 +263,16 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       path: TripManagementEndpointManager.tripCloseSelfieVerifyApiEndpoint(
         tripId,
       ),
-      body: {'selfiePath': upload.objectKey},
+      body: {
+        'selfiePath': upload.objectKey,
+        'deferOtpEmail': true,
+      },
       fallbackMessage: 'Failed to verify close selfie',
     );
   }
 
   @override
-  Future<CloseTripResult> closeTrip({
+  Future<void> submitClosureEvidence({
     required String tripId,
     required CloseTripRequest request,
   }) async {
@@ -280,13 +295,70 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       endOdometerReading: request.endOdometerReading,
       endOdometerPhotoPath: endOdoKey,
       vehiclePhotos: vehicleKeys,
-      otp: request.otp,
       gpsDistanceKm: request.gpsDistanceKm,
       gpsSignalPoor: request.gpsSignalPoor,
       driverExplanation: request.driverExplanation,
-      confirmZeroExpenses: request.confirmZeroExpenses,
       location: request.location,
-    ).toJson();
+    ).toClosureEvidenceJson();
+
+    await _sendJson(
+      method: 'PUT',
+      path: TripManagementEndpointManager.tripClosureEvidenceApiEndpoint(
+        tripId,
+      ),
+      body: body,
+      fallbackMessage: 'Failed to save closure evidence',
+    );
+  }
+
+  @override
+  Future<ClosureOtpDispatchResult> requestClosureOtp({
+    required String tripId,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: TripManagementEndpointManager.tripClosureOtpApiEndpoint(tripId),
+      fallbackMessage: 'Failed to request closure OTP email',
+    );
+    return ClosureOtpDispatchResult.fromJson(_dataMap(decoded));
+  }
+
+  @override
+  Future<CloseTripResult> closeTrip({
+    required String tripId,
+    required CloseTripRequest request,
+  }) async {
+    final Map<String, dynamic> body;
+    if (request.staged) {
+      body = request.toStagedCloseJson();
+    } else {
+      final endOdoKey = await _uploadEvidenceFile(
+        tripId: tripId,
+        evidenceType: TripEvidenceType.endOdometer,
+        localPath: request.endOdometerPhotoPath,
+      );
+      final vehicleKeys = request.vehiclePhotos == null
+          ? null
+          : await _uploadVehiclePhotoSet(
+              tripId: tripId,
+              photos: request.vehiclePhotos!,
+              front: TripEvidenceType.vehicleFront,
+              back: TripEvidenceType.vehicleBack,
+              left: TripEvidenceType.vehicleLeft,
+              right: TripEvidenceType.vehicleRight,
+            );
+      body = CloseTripRequest(
+        endOdometerReading: request.endOdometerReading,
+        endOdometerPhotoPath: endOdoKey,
+        vehiclePhotos: vehicleKeys,
+        otp: request.otp,
+        gpsDistanceKm: request.gpsDistanceKm,
+        gpsSignalPoor: request.gpsSignalPoor,
+        driverExplanation: request.driverExplanation,
+        confirmZeroExpenses: request.confirmZeroExpenses,
+        location: request.location,
+      ).toJson();
+    }
 
     final decoded = await _sendJson(
       method: 'POST',

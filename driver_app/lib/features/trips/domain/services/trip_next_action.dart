@@ -54,7 +54,9 @@ class TripNextActionResolver {
     }
 
     if (trip.isOngoing) {
-      if (!expensesReady) {
+      final unlocked =
+          expensesReady || (trip.closureProgress?.expensesUnlocked ?? false);
+      if (!unlocked) {
         return TripNextAction(
           kind: TripNextActionKind.addExpenses,
           targetTripId: trip.id,

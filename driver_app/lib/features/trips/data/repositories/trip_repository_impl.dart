@@ -7,6 +7,7 @@ import 'package:driver_app/features/trips/data/datasources/trip_remote_datasourc
 import 'package:driver_app/features/trips/data/exceptions/trip_remote_exceptions.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
+import 'package:driver_app/features/trips/domain/entities/closure_otp_dispatch_result.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
@@ -124,6 +125,16 @@ class TripRepositoryImpl implements TripRepository {
   }
 
   @override
+  Future<Either<Failure, Unit>> confirmZeroExpenses({
+    required String tripId,
+  }) {
+    return _guard(() async {
+      await _remote.confirmZeroExpenses(tripId: tripId);
+      return unit;
+    });
+  }
+
+  @override
   Future<Either<Failure, Unit>> verifyCloseSelfie({
     required String tripId,
     required String selfiePath,
@@ -135,6 +146,27 @@ class TripRepositoryImpl implements TripRepository {
       );
       return unit;
     });
+  }
+
+  @override
+  Future<Either<Failure, Unit>> submitClosureEvidence({
+    required String tripId,
+    required CloseTripRequest request,
+  }) {
+    return _guard(() async {
+      await _remote.submitClosureEvidence(
+        tripId: tripId,
+        request: request,
+      );
+      return unit;
+    });
+  }
+
+  @override
+  Future<Either<Failure, ClosureOtpDispatchResult>> requestClosureOtp({
+    required String tripId,
+  }) {
+    return _guard(() => _remote.requestClosureOtp(tripId: tripId));
   }
 
   @override

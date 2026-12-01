@@ -92,7 +92,7 @@ export function CompanyDetailPage() {
   const { role, isSuperAdmin, can } = usePermission()
   const canRecordCreditAdjustment =
     isSuperAdmin || role === 'ADMIN' || role === 'ACCOUNTS'
-  const canEditCompany = role !== 'LEAD_HEAD'
+  const canEditCompany = can('companies:manage')
   const canViewApprovals = can('approvals:view')
 
   const { data: pendingApprovalsData } = useApprovals(

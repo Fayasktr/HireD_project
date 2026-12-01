@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PrismaClient } from '@prisma/client';
 import { PrismaAdminDriversRepository } from '../../src/modules/admin-drivers/repositories/admin-drivers.repository.js';
-import { ONBOARDING_DOCUMENT_SLOTS } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+import { REQUIRED_KYC_SLOTS } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
 
 const query = { page: 1, limit: 10, sortBy: 'createdAt' as const, sortOrder: 'desc' as const };
@@ -12,14 +12,20 @@ function setup() {
 }
 
 describe('admin driver directory eligibility', () => {
-  it('filters before pagination and counting for active drivers with every required slot approved', async () => {
+  it('filters before pagination and counting for active/suspended drivers with required KYC slots approved (excluding PASSBOOK)', async () => {
     const { db, repository } = setup();
     await repository.findDriversDirectory(query);
     const where = db.driver.findMany.mock.calls[0][0].where;
     expect(where.AND).toEqual([
-      { status: 'ACTIVE' },
-      { documents: { every: { status: 'APPROVED' } } },
-      ...ONBOARDING_DOCUMENT_SLOTS.map(slot => ({ documents: { some: { ...slot, status: 'APPROVED' } } })),
+      { status: { in: ['ACTIVE', 'SUSPENDED'] } },
+      {
+        documents: {
+          every: {
+            OR: [{ documentType: 'PASSBOOK' }, { status: 'APPROVED' }],
+          },
+        },
+      },
+      ...REQUIRED_KYC_SLOTS.map(slot => ({ documents: { some: { ...slot, status: 'APPROVED' } } })),
     ]);
     expect(db.driver.count.mock.calls[0][0].where).toEqual(where);
   });

@@ -6,8 +6,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/Test/Setup'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { OrdersPage } from '@/Features/Orders/Pages/OrdersPage'
 import { TripDetailPage } from '../Pages/TripDetailPage'
 import { TRIP_ENDPOINTS, ODOMETER_ENDPOINTS } from '../Api/Endpoints'
+
+const linkedOrderId = 'bc689706-498e-493a-9d14-218f0f950c6d'
 
 function renderTripDetail(tripId = 'trip-proof-101') {
   const queryClient = new QueryClient({
@@ -22,6 +25,7 @@ function renderTripDetail(tripId = 'trip-proof-101') {
         <Routes>
           <Route path="/trips/:id" element={<TripDetailPage />} />
           <Route path="/drivers/drv-1" element={<h1>Driver Profile</h1>} />
+          <Route path="/orders" element={<OrdersPage />} />
         </Routes>
       </QueryClientProvider>
     </MemoryRouter>,
@@ -50,6 +54,7 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
           data: {
             id: 'trip-proof-101',
             code: 'TRP-PROOF-101',
+            orderId: linkedOrderId,
             orderCode: 'ORD-9001',
             status: 'CLOSED',
             entityType: 'B2B',
@@ -243,6 +248,40 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
     expect(await screen.findByRole('heading', { name: 'Driver Profile' })).toBeInTheDocument()
   })
 
+  it('opens the linked order even when it is absent from the orders list', async () => {
+    server.use(
+      http.get(`/api/v1/staff/orders/${linkedOrderId}`, () =>
+        HttpResponse.json({
+          status: 'success',
+          data: { order: { id: linkedOrderId, code: 'ORD-9001', status: 'ASSIGNED' } },
+        }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderTripDetail()
+
+    await user.click(await screen.findByRole('link', { name: 'Order ORD-9001' }))
+
+    expect(await screen.findByText('ORD-9001')).toBeInTheDocument()
+    await user.click(screen.getByTitle('Close'))
+    expect(screen.queryByText('ORD-9001')).not.toBeInTheDocument()
+  })
+
+  it('omits the order link for a standalone trip', async () => {
+    server.use(
+      http.get(TRIP_ENDPOINTS.TRIP('trip-proof-101'), () =>
+        HttpResponse.json({
+          status: 'success',
+          data: { id: 'trip-proof-101', code: 'TRP-PROOF-101', route: {}, orderId: null },
+        }),
+      ),
+    )
+    renderTripDetail()
+
+    expect(await screen.findByText('TRP-PROOF-101')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /order/i })).not.toBeInTheDocument()
+  })
+
   it('shows the trip instructions without appended reassignment history', async () => {
     renderTripDetail()
 
@@ -360,5 +399,7 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
     expect(screen.getByRole('img', { name: 'Job card' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Resolve Variance/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'View Driver Details' })).not.toBeInTheDocument()
+    expect(screen.getByText('Order ORD-9001')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Order ORD-9001' })).not.toBeInTheDocument()
   })
 })

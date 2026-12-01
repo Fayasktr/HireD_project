@@ -23,6 +23,7 @@ import { TripB2CDetailsCard } from './TripB2CDetailsCard'
 import { EditPreStartTripModal } from './EditPreStartTripModal'
 import { EditTripAmountModal } from './EditTripAmountModal'
 import { TripOdometerVerificationCard } from './TripOdometerVerificationCard'
+import { TripOrderLink } from './TripOrderLink'
 import { TripActivityTimeline } from '@/Features/TripLogs/Components/TripActivityTimeline'
 import { canEditPreStartRole, canEditTripAmountRole } from '../Utils/TripEditPermissions'
 import type { Trip } from '../Types'
@@ -85,10 +86,11 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
         <div className="p-4 sm:p-6 border-b border-border bg-surface shrink-0 space-y-4">
           <div className="flex items-start justify-between">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
                   {trip.tripCode}
                 </span>
+                <TripOrderLink trip={trip} canViewOrders={can('orders:view')} />
               {trip.entityType === 'B2C' && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300 uppercase tracking-wider">
                   B2C Retail

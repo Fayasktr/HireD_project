@@ -19,13 +19,16 @@ import {
 import { Button } from '@/Components/Ui/Button'
 import { Drawer } from '@/Components/Ui/Drawer'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
+import { Modal } from '@/Components/Ui/Modal'
 import { formatPhoneNumber } from '@/Components/Ui'
 import { useOrderDetail } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
 import { getVehicleCardLabel } from '../Utils/OrderFormatters'
 
 interface OrderDetailDrawerProps {
   order: Order | null
+  linkedOrderId: string | null
   isOpen: boolean
   onClose: () => void
   onAcceptOrder: (order: Order) => void
@@ -38,6 +41,7 @@ interface OrderDetailDrawerProps {
 
 export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
   order,
+  linkedOrderId,
   isOpen,
   onClose,
   onAcceptOrder,
@@ -48,11 +52,34 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
 }) => {
   const [copiedOtp, setCopiedOtp] = useState(false)
   const { can, hasRole } = usePermission()
-  const { data: detailData } = useOrderDetail(order?.id || '')
-  const activeOrder = detailData?.order || order
+  const isLinkedOrder = linkedOrderId !== null
+  const isInvalidLink = isLinkedOrder && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(linkedOrderId)
+  const { data: detailData, isError, error, refetch, isFetching } = useOrderDetail(
+    isInvalidLink ? '' : linkedOrderId ?? order?.id ?? '',
+  )
+  const activeOrder = detailData?.order ?? (isLinkedOrder ? null : order)
   const suggestedDrivers = detailData?.suggestedDrivers || []
 
-  if (!isOpen || !activeOrder) return null
+  if (!isOpen) return null
+
+  if (!activeOrder) {
+    return isLinkedOrder && (
+      <Modal isOpen onClose={onClose} title="Order details">
+        {isInvalidLink ? (
+          <p role="alert" className="text-sm text-text">This order link is invalid.</p>
+        ) : isError ? (
+          <div className="space-y-3">
+            <p role="alert" className="text-sm text-text">{getApiErrorMessage(error, 'Could not load this order.')}</p>
+            <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </div>
+        ) : (
+          <p role="status" className="text-sm text-text-muted">Loading order details…</p>
+        )}
+      </Modal>
+    )
+  }
 
   const isReceived = activeOrder.status === 'RECEIVED'
   const isCreditHeld = activeOrder.status === 'HELD_FOR_CREDIT_APPROVAL'

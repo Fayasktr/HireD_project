@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import React, { useState, useMemo } from 'react'
 import {
   ChevronLeft,
@@ -42,6 +42,8 @@ function formatStatusBadge(status?: string): string {
 
 export const OrdersPage: React.FC = () => {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const linkedOrderId = searchParams.get('orderId')
   const [page, setPage] = useState<number>(1)
   const [filterValues, setFilterValues] = useState<OrderFilterValues>({
     limit: 10,
@@ -49,7 +51,6 @@ export const OrdersPage: React.FC = () => {
 
   // Modal & Drawer states
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
-  const [isDetailDrawerOpen, setIsDetailDrawerOpen] = useState<boolean>(false)
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false)
   const [acceptingOrder, setAcceptingOrder] = useState<Order | null>(null)
   const [rejectingOrder, setRejectingOrder] = useState<Order | null>(null)
@@ -126,9 +127,13 @@ export const OrdersPage: React.FC = () => {
     setPage(1)
   }
 
-  const handleSelectOrder = (order: Order) => {
-    setSelectedOrder(order)
-    setIsDetailDrawerOpen(true)
+  const closeOrderDetails = () => {
+    setSelectedOrder(null)
+    if (linkedOrderId !== null) {
+      const nextParams = new URLSearchParams(searchParams)
+      nextParams.delete('orderId')
+      setSearchParams(nextParams, { replace: true })
+    }
   }
 
   const handleOpenAcceptModal = (order: Order) => {
@@ -339,7 +344,7 @@ export const OrdersPage: React.FC = () => {
       <OrdersTable
         orders={orders}
         isLoading={isLoading}
-        onSelectOrder={handleSelectOrder}
+        onSelectOrder={setSelectedOrder}
         onAcceptOrder={handleOpenAcceptModal}
         onRejectOrder={handleOpenRejectModal}
         onDispatchOrder={handleOpenDispatchModal}
@@ -397,25 +402,23 @@ export const OrdersPage: React.FC = () => {
       {/* Slide-over Inspection Drawer */}
       <OrderDetailDrawer
         order={selectedOrder}
-        isOpen={isDetailDrawerOpen}
-        onClose={() => {
-          setIsDetailDrawerOpen(false)
-          setSelectedOrder(null)
-        }}
+        linkedOrderId={linkedOrderId}
+        isOpen={selectedOrder !== null || linkedOrderId !== null}
+        onClose={closeOrderDetails}
         onAcceptOrder={(ord) => {
-          setIsDetailDrawerOpen(false)
+          closeOrderDetails()
           handleOpenAcceptModal(ord)
         }}
         onRejectOrder={(ord) => {
-          setIsDetailDrawerOpen(false)
+          closeOrderDetails()
           handleOpenRejectModal(ord)
         }}
         onDispatchOrder={(ord, drv) => {
-          setIsDetailDrawerOpen(false)
+          closeOrderDetails()
           handleOpenDispatchModal(ord, drv)
         }}
         onReassignDriver={(ord) => {
-          setIsDetailDrawerOpen(false)
+          closeOrderDetails()
           handleOpenReassignModal(ord)
         }}
         onEditOrder={(ord) => {

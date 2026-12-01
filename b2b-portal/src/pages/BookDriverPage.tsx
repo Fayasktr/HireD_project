@@ -58,7 +58,7 @@ import {
   validateRequiredContactName,
   validateRequiredContactPhone,
   validateAdditionalPhones,
-  validateOptionalContactEmail,
+  validateRequiredContactEmail,
   normalizeInternationalPhone,
   validateTripCategoryConfig,
 } from '@/constants/tripCategories';
@@ -605,7 +605,7 @@ export const BookDriverPage: React.FC = () => {
               .filter(Boolean),
           }
         : {}),
-      ...(contactEmail.trim() ? { contactEmail: contactEmail.trim() } : {}),
+      contactEmail: contactEmail.trim(),
     };
   };
 
@@ -837,7 +837,7 @@ export const BookDriverPage: React.FC = () => {
       newErrors.customChecklist = categoryErrors.customChecklist;
     }
 
-    // 8. Mandatory receiver contact name & phone
+    // 8. Mandatory receiver contact details
     const contactNameErr = validateRequiredContactName(contactName);
     if (contactNameErr) {
       newErrors.contactName = contactNameErr;
@@ -850,7 +850,7 @@ export const BookDriverPage: React.FC = () => {
     if (altPhonesErr) {
       newErrors.additionalPhones = altPhonesErr;
     }
-    const emailErr = validateOptionalContactEmail(contactEmail);
+    const emailErr = validateRequiredContactEmail(contactEmail);
     if (emailErr) {
       newErrors.contactEmail = emailErr;
     }
@@ -1366,7 +1366,7 @@ export const BookDriverPage: React.FC = () => {
                     if (errors.contactEmail) {
                       setErrors((prev) => ({
                         ...prev,
-                        contactEmail: validateOptionalContactEmail(val),
+                        contactEmail: validateRequiredContactEmail(val),
                       }));
                     }
                   }}

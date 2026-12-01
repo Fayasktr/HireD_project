@@ -188,14 +188,14 @@ export interface CategoryReceiverSectionProps {
   additionalPhones?: string[];
   onAdditionalPhonesChange?: (phones: string[]) => void;
   additionalPhonesError?: string;
-  contactEmail?: string;
-  onContactEmailChange?: (val: string) => void;
+  contactEmail: string;
+  onContactEmailChange: (val: string) => void;
   contactEmailError?: string;
 }
 
 /**
  * Mandatory Receiver / Yard Receiver Contact card (FR-802, FR-832, FR-1107).
- * Supports primary contactName/contactPhone plus optional additionalPhones & contactEmail.
+ * The contact email receives the trip closure OTP link.
  */
 export const CategoryReceiverSection: React.FC<CategoryReceiverSectionProps> = ({
   category,
@@ -208,7 +208,7 @@ export const CategoryReceiverSection: React.FC<CategoryReceiverSectionProps> = (
   additionalPhones = [],
   onAdditionalPhonesChange,
   additionalPhonesError,
-  contactEmail = '',
+  contactEmail,
   onContactEmailChange,
   contactEmailError,
 }) => {
@@ -305,78 +305,80 @@ export const CategoryReceiverSection: React.FC<CategoryReceiverSectionProps> = (
           </div>
         </div>
 
-        {(additionalPhones.length > 0 || onContactEmailChange) && (
-          <div className="mt-3 pt-3 border-t border-slate-100 space-y-3">
-            {additionalPhones.length > 0 && (
-              <div className="space-y-2">
-                <div className="form-field-label">
-                  <span>ALTERNATE PHONE NUMBERS</span>
-                  <span className="text-[11px] font-medium text-slate-400 ml-1.5">Optional</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {additionalPhones.map((phoneVal, idx) => (
-                    <div key={idx} className="flex items-center gap-1.5">
-                      <div className="flex-1 min-w-0">
-                        <InternationalPhoneInput
-                          id={`receiver-alt-phone-input-${idx}`}
-                          selectAriaLabel={`Alternate phone ${idx + 1} country code`}
-                          value={phoneVal}
-                          onChange={(val) => handleUpdateAdditionalPhone(idx, val)}
-                          hasError={Boolean(additionalPhonesError)}
-                          placeholder={`Alternate #${idx + 1}`}
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveAdditionalPhone(idx)}
-                        aria-label={`Remove alternate phone ${idx + 1}`}
-                        className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
-                      >
-                        <X size={14} />
-                      </button>
+        <div className="mt-3 pt-3 border-t border-slate-100 space-y-3">
+          {additionalPhones.length > 0 && (
+            <div className="space-y-2">
+              <div className="form-field-label">
+                <span>ALTERNATE PHONE NUMBERS</span>
+                <span className="text-[11px] font-medium text-slate-400 ml-1.5">Optional</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {additionalPhones.map((phoneVal, idx) => (
+                  <div key={idx} className="flex items-center gap-1.5">
+                    <div className="flex-1 min-w-0">
+                      <InternationalPhoneInput
+                        id={`receiver-alt-phone-input-${idx}`}
+                        selectAriaLabel={`Alternate phone ${idx + 1} country code`}
+                        value={phoneVal}
+                        onChange={(val) => handleUpdateAdditionalPhone(idx, val)}
+                        hasError={Boolean(additionalPhonesError)}
+                        placeholder={`Alternate #${idx + 1}`}
+                      />
                     </div>
-                  ))}
-                </div>
-                {additionalPhonesError && (
-                  <p className="field-error-message">
-                    <AlertCircle size={12} /> {additionalPhonesError}
-                  </p>
-                )}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAdditionalPhone(idx)}
+                      aria-label={`Remove alternate phone ${idx + 1}`}
+                      className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
               </div>
-            )}
+              {additionalPhonesError && (
+                <p className="field-error-message">
+                  <AlertCircle size={12} /> {additionalPhonesError}
+                </p>
+              )}
+            </div>
+          )}
 
-            {onContactEmailChange && (
-              <div className="form-field-group sm:max-w-md">
-                <div className="form-field-header">
-                  <label htmlFor="receiver-contact-email-input" className="form-field-label">
-                    <span>CONTACT EMAIL</span>
-                    <span className="text-[11px] font-medium text-slate-400 ml-1.5">Optional</span>
-                  </label>
-                </div>
-                <div className={`form-input-container ${contactEmailError ? 'has-error' : ''}`}>
-                  <Mail
-                    size={15}
-                    className={contactEmailError ? 'text-rose-500 shrink-0' : 'text-slate-400 shrink-0'}
-                  />
-                  <input
-                    id="receiver-contact-email-input"
-                    type="email"
-                    maxLength={255}
-                    value={contactEmail}
-                    onChange={(e) => onContactEmailChange(e.target.value)}
-                    placeholder="e.g., receiver@company.com"
-                    className="font-medium"
-                  />
-                </div>
-                {contactEmailError && (
-                  <p className="field-error-message">
-                    <AlertCircle size={12} /> {contactEmailError}
-                  </p>
-                )}
-              </div>
-            )}
+          <div className="form-field-group sm:max-w-md">
+            <div className="form-field-header">
+              <label htmlFor="receiver-contact-email-input" className="form-field-label">
+                <span>CONTACT EMAIL</span>
+                <span className="required-star">*</span>
+              </label>
+            </div>
+            <div className={`form-input-container ${contactEmailError ? 'has-error' : ''}`}>
+              <Mail
+                size={15}
+                className={contactEmailError ? 'text-rose-500 shrink-0' : 'text-slate-400 shrink-0'}
+              />
+              <input
+                id="receiver-contact-email-input"
+                type="email"
+                required
+                aria-invalid={Boolean(contactEmailError)}
+                aria-describedby="receiver-contact-email-hint"
+                maxLength={255}
+                value={contactEmail}
+                onChange={(e) => onContactEmailChange(e.target.value)}
+                placeholder="e.g., receiver@company.com"
+                className="font-medium"
+              />
+            </div>
+            <p
+              id="receiver-contact-email-hint"
+              className={contactEmailError ? 'field-error-message' : 'text-xs text-slate-500'}
+            >
+              {contactEmailError
+                ? <><AlertCircle size={12} /> {contactEmailError}</>
+                : 'If trip closure requires an OTP, its link will be sent to this email.'}
+            </p>
           </div>
-        )}
+        </div>
       </div>
     </section>
   );

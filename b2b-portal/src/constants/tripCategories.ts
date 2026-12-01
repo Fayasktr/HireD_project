@@ -468,9 +468,9 @@ export function validateRequiredContactPhone(rawPhone: string): string | undefin
   return undefined;
 }
 
-export function validateOptionalContactEmail(rawEmail: string): string | undefined {
+export function validateRequiredContactEmail(rawEmail: string): string | undefined {
   const trimmed = (rawEmail || '').trim();
-  if (!trimmed) return undefined;
+  if (!trimmed) return 'Receiver contact email is required.';
   if (trimmed.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
     return 'Enter a valid email address.';
   }

@@ -499,6 +499,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       isElectric: true,
       contactName: 'Rahul Menon',
       contactPhone: '+919876543210',
+      contactEmail: 'receiver@example.com',
       note: 'Executive transfer',
     });
 
@@ -858,6 +859,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         isElectric: false,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
 
       expect(submitted.status).toBe(OrderStatus.HELD_FOR_CREDIT_APPROVAL);
@@ -1093,6 +1095,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         customChecklistConfig: [{ label: 'Collect job card', required: true }],
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
       expect(submitted.status).toBe(OrderStatus.RECEIVED);
       expect(submitted.workType).toBeNull();
@@ -1233,6 +1236,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         estimatedAmount: 520,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
       expect(submitted.status).toBe(OrderStatus.RECEIVED);
       expect(submitted.estimatedAmount).toBe(680);
@@ -1476,6 +1480,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         isElectric: false,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
 
       expect(getAlternativeRoutes).toHaveBeenCalledTimes(1);
@@ -1597,6 +1602,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         time: schedule.time,
         contactName: 'Rahul',
         contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
         newVehicle: {
           makeAndModel: 'Suzuki Baleno',
           registrationNumber: 'kl 32 f 4565',
@@ -1624,6 +1630,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         time: nextSchedule.time,
         contactName: 'Rahul',
         contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
         newVehicle: {
           makeAndModel: 'Different Model Input',
           registrationNumber: 'KL-32-F-4565',
@@ -1664,6 +1671,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
           time: '23:59',
           contactName: 'Rahul',
           contactPhone: '+919845011223',
+          contactEmail: 'receiver@example.com',
           newVehicle: {
             makeAndModel: 'BMW X1',
             registrationNumber: 'KL-32-GH-3435',
@@ -1686,6 +1694,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         time: future.time,
         contactName: 'Rahul',
         contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
         newVehicle: {
           makeAndModel: 'Kia Seltos',
           registrationNumber: '22-BH-1234-AA',
@@ -1707,6 +1716,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
           time: future.time,
           contactName: 'Rahul',
           contactPhone: '+919845011223',
+          contactEmail: 'receiver@example.com',
           newVehicle: {
             makeAndModel: 'Kia Seltos',
             registrationNumber: '22-BH-1234-AA',
@@ -1733,6 +1743,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         time: future.time,
         contactName: 'Rahul',
         contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
         newVehicle: {
           makeAndModel: 'Maruti Swift',
           registrationNumber: 'KL-01-AA-1111',
@@ -1769,6 +1780,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
           time: future2.time,
           contactName: 'Rahul',
           contactPhone: '+919845011223',
+          contactEmail: 'receiver@example.com',
           vehicleId: swapOrder.vehicleId!,
           newSecondaryVehicle: {
             makeAndModel: 'Maruti Swift',
@@ -1795,6 +1807,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         time: future.time,
         contactName: 'Rahul',
         contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
         newVehicle: {
           makeAndModel: 'Tata Nexon EV',
           registrationNumber: 'KL-07-EV-0101',

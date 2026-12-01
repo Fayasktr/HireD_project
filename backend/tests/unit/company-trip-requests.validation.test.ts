@@ -3,6 +3,7 @@ import {
   createCompanyTripRequestSchema,
   listCompanyTripRequestsSchema,
   saveCompanyTripRequestDraftSchema,
+  updateCompanyTripRequestSchema,
 } from '../../src/modules/company-trip-requests/validations/company-trip-requests.validation.js';
 
 describe('Company Trip Request Validation Tests', () => {
@@ -31,6 +32,7 @@ describe('Company Trip Request Validation Tests', () => {
     isElectric: true,
     contactName: 'Arjun Menon',
     contactPhone: '+919845011223',
+    contactEmail: 'receiver@example.com',
   };
 
   it('preserves supplied ETA in minutes and distance in kilometres', () => {
@@ -235,6 +237,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
       vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
       contactName: 'Arjun Menon',
       contactPhone: '+919845011223',
+      contactEmail: 'receiver@example.com',
     };
     const delivery = createCompanyTripRequestSchema.parse(base);
     expect(delivery.category).toBe('DELIVERY');
@@ -261,6 +264,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
       vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
       contactName: 'Arjun Menon',
       contactPhone: '+919845011223',
+      contactEmail: 'receiver@example.com',
       category: 'VEHICLE_CHANGE',
     };
     expect(createCompanyTripRequestSchema.safeParse(base).success).toBe(false);
@@ -291,6 +295,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
       vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
       contactName: 'Arjun Menon',
       contactPhone: '+919845011223',
+      contactEmail: 'receiver@example.com',
     };
     expect(
       createCompanyTripRequestSchema.safeParse({ ...base, category: 'OTHER_WORKS' }).success
@@ -346,6 +351,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
       vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
       contactName: 'Arjun Menon',
       contactPhone: '+919845011223',
+      contactEmail: 'receiver@example.com',
     };
     expect(createCompanyTripRequestSchema.parse({ ...base, estimatedAmount: 0 }).estimatedAmount).toBe(0);
     expect(createCompanyTripRequestSchema.parse({ ...base, estimatedAmount: 575 }).estimatedAmount).toBe(575);
@@ -364,7 +370,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
     }
   });
 
-  it('requires contactName and contactPhone for non-draft create requests', () => {
+  it('requires the receiver name and phone for non-draft create requests', () => {
     const base = {
       pickupAddress: 'Elamkulam, Ernakulam',
       pickupLatitude: 9.9612,
@@ -377,12 +383,12 @@ describe('Company Trip Request Draft Validation Tests', () => {
       vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
     };
     expect(createCompanyTripRequestSchema.safeParse(base).success).toBe(false);
-    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactName: 'A', contactPhone: '+919845011223' }).success).toBe(false);
-    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactName: 'Arjun', contactPhone: '' }).success).toBe(false);
+    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactName: 'A', contactPhone: '+919845011223', contactEmail: 'receiver@example.com' }).success).toBe(false);
+    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactName: 'Arjun', contactPhone: '', contactEmail: 'receiver@example.com' }).success).toBe(false);
     expect(createCompanyTripRequestSchema.safeParse({ ...base, draft: true }).success).toBe(true);
   });
 
-  it('validates additionalPhones and optional contactEmail (FR-1107)', () => {
+  it('validates additional phones and requires a valid email for submission', () => {
     const base = {
       pickupAddress: 'Elamkulam, Ernakulam',
       pickupLatitude: 9.9612,
@@ -395,6 +401,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
       vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
       contactName: 'Arjun Menon',
       contactPhone: '+919845011223',
+      contactEmail: 'receiver@example.com',
     };
 
     const valid = createCompanyTripRequestSchema.parse({
@@ -405,10 +412,16 @@ describe('Company Trip Request Draft Validation Tests', () => {
     expect(valid.additionalPhones).toEqual(['+919876543210', '+971501234567']);
     expect(valid.contactEmail).toBe('arjun@company.com');
 
-    // Empty email normalizes to null
-    expect(createCompanyTripRequestSchema.parse({ ...base, contactEmail: '' }).contactEmail).toBeNull();
-    // Invalid email rejected
-    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactEmail: 'not-an-email' }).success).toBe(false);
+    for (const contactEmail of [undefined, null, '', '   ', 'not-an-email']) {
+      const result = createCompanyTripRequestSchema.safeParse({ ...base, contactEmail });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues).toContainEqual(expect.objectContaining({ path: ['contactEmail'] }));
+      }
+    }
+    expect(updateCompanyTripRequestSchema.safeParse({ contactEmail: null }).success).toBe(false);
+    expect(updateCompanyTripRequestSchema.parse({ contactEmail: ' arjun@company.com ' }).contactEmail)
+      .toBe('arjun@company.com');
     // Duplicate of primary phone rejected
     expect(createCompanyTripRequestSchema.safeParse({ ...base, additionalPhones: ['+919845011223'] }).success).toBe(false);
     // Invalid Indian number in additionalPhones rejected
@@ -434,6 +447,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
       time: '10:30',
       contactName: 'Arjun Menon',
       contactPhone: '+919845011223',
+      contactEmail: 'receiver@example.com',
     };
 
     const validInline = createCompanyTripRequestSchema.parse({

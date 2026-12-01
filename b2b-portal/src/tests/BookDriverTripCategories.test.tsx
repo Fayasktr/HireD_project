@@ -274,6 +274,9 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     fireEvent.change(screen.getByLabelText(/CONTACT PHONE NUMBER/i), {
       target: { value: '9845011223' },
     });
+    fireEvent.change(screen.getByLabelText(/CONTACT EMAIL/i), {
+      target: { value: 'receiver@company.com' },
+    });
   }
 
   it('defaults to Delivery and updates labels cleanly for Return with Yard Receiver contact', async () => {
@@ -535,6 +538,9 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     fireEvent.change(screen.getByLabelText(/CONTACT PHONE NUMBER/i), {
       target: { value: '501234567' },
     });
+    fireEvent.change(screen.getByLabelText(/CONTACT EMAIL/i), {
+      target: { value: 'receiver@company.com' },
+    });
 
     fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
     await waitFor(() => {
@@ -544,7 +550,7 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     expect(submittedBodies[0].contactPhone).toBe('+971501234567');
   });
 
-  it('enforces Indian phone rules and supports additionalPhones and optional contactEmail (FR-1107)', async () => {
+  it('enforces Indian phone rules and requires a valid contact email', async () => {
     const { submittedBodies } = setupFetchMock();
     renderBookDriverPage();
 
@@ -584,9 +590,18 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     fireEvent.change(screen.getByPlaceholderText(/Alternate #1/i), {
       target: { value: '9876543210' },
     });
-    fireEvent.change(screen.getByLabelText(/CONTACT EMAIL/i), {
-      target: { value: 'arjun@company.com' },
-    });
+    const email = screen.getByLabelText(/CONTACT EMAIL/i);
+    expect(email).toBeRequired();
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+    expect(screen.getByText(/Receiver contact email is required/i)).toBeInTheDocument();
+    expect(submittedBodies).toHaveLength(0);
+
+    fireEvent.change(email, { target: { value: 'invalid-email' } });
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+    expect(screen.getByText(/Enter a valid email address/i)).toBeInTheDocument();
+    expect(submittedBodies).toHaveLength(0);
+
+    fireEvent.change(email, { target: { value: 'arjun@company.com' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
     await waitFor(() => {

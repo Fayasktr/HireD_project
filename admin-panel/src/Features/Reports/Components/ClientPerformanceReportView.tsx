@@ -1,4 +1,6 @@
+import { Link } from 'react-router-dom'
 import { Building2, IndianRupee, Users } from 'lucide-react'
+import { COMPANIES } from '@/Lib/Constants'
 import type { ClientPerformanceReportResponse } from '../Types'
 
 interface ClientPerformanceReportViewProps {
@@ -6,6 +8,7 @@ interface ClientPerformanceReportViewProps {
   isLoading?: boolean
   minOrders: number | undefined
   onMinOrdersChange: (min: number | undefined) => void
+  canViewPrices?: boolean
 }
 
 export function ClientPerformanceReportView({
@@ -13,6 +16,7 @@ export function ClientPerformanceReportView({
   isLoading,
   minOrders,
   onMinOrdersChange,
+  canViewPrices = true,
 }: ClientPerformanceReportViewProps) {
   if (isLoading) {
     return (
@@ -34,52 +38,63 @@ export function ClientPerformanceReportView({
   }
 
   const { summary, items } = data
+  const totalOrders = summary.totalOrdersAllClients ?? summary.totalOrdersPlaced ?? 0
+  const completedOrders = summary.totalCompletedAllClients ?? 0
+  const avgOrderValue =
+    summary.averageOrderValue ??
+    (completedOrders > 0 ? (summary.totalPlatformRevenue ?? 0) / completedOrders : 0)
 
   return (
     <div className="space-y-6">
       {/* Platform Level Client KPI Cards */}
-      <div className="grid grid-cols-2 min-[527px]:grid-cols-5 gap-2 sm:gap-2.5">
-        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
-          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Corporate Partners</span>
-          <span className="text-lg sm:text-xl font-bold text-text tracking-tight">
-            {summary.totalClientsCount}
+      <div className={`grid grid-cols-2 sm:grid-cols-3 ${canViewPrices ? 'lg:grid-cols-5' : 'lg:grid-cols-3'} gap-3`}>
+        <div className="p-3.5 rounded-2xl bg-surface border border-border shadow-2xs">
+          <span className="text-xs font-semibold text-text-muted block mb-1 truncate">Corporate Partners</span>
+          <span className="text-lg sm:text-xl font-bold text-text tracking-tight tabular-nums">
+            {summary.totalClientsCount ?? 0}
           </span>
-          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Active enterprise accounts</p>
+          <p className="text-[11px] text-text-muted mt-0.5 truncate">Active enterprise accounts</p>
         </div>
 
-        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
-          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Total Platform Revenue</span>
-          <span className="text-lg sm:text-xl font-bold text-text tracking-tight flex items-center">
-            <IndianRupee className="w-3.5 h-3.5 text-text-muted mr-0.5 shrink-0" />
-            <span className="truncate">{summary.totalPlatformRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+        {canViewPrices && (
+          <div className="p-3.5 rounded-2xl bg-surface border border-border shadow-2xs">
+            <span className="text-xs font-semibold text-text-muted block mb-1 truncate">Total Platform Revenue</span>
+            <span className="text-lg sm:text-xl font-bold text-text tracking-tight flex items-center tabular-nums">
+              <IndianRupee className="w-3.5 h-3.5 text-text-muted mr-0.5 shrink-0" />
+              <span className="truncate">
+                {(summary.totalPlatformRevenue ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </span>
+            </span>
+            <p className="text-[11px] text-text-muted mt-0.5 truncate">Gross client bookings</p>
+          </div>
+        )}
+
+        <div className="p-3.5 rounded-2xl bg-surface border border-border shadow-2xs">
+          <span className="text-xs font-semibold text-text-muted block mb-1 truncate">Orders Placed</span>
+          <span className="text-lg sm:text-xl font-bold text-primary tracking-tight tabular-nums">
+            {totalOrders}
           </span>
-          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Gross client bookings</p>
+          <p className="text-[11px] text-text-muted mt-0.5 truncate">Total demand volume</p>
         </div>
 
-        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
-          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Orders Placed</span>
-          <span className="text-lg sm:text-xl font-bold text-primary tracking-tight">
-            {summary.totalOrdersPlaced}
+        <div className="p-3.5 rounded-2xl bg-surface border border-border shadow-2xs">
+          <span className="text-xs font-semibold text-text-muted block mb-1 truncate">Completion Rate</span>
+          <span className="text-lg sm:text-xl font-bold text-emerald-600 tracking-tight tabular-nums">
+            {summary.overallPlatformCompletionRate ?? 0}%
           </span>
-          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Total demand volume</p>
+          <p className="text-[11px] text-text-muted mt-0.5 truncate">On-time fulfillment ratio</p>
         </div>
 
-        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
-          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Completion Rate</span>
-          <span className="text-lg sm:text-xl font-bold text-emerald-600 tracking-tight">
-            {summary.overallPlatformCompletionRate}%
-          </span>
-          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">On-time fulfillment ratio</p>
-        </div>
-
-        <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
-          <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Avg Order Value (AOV)</span>
-          <span className="text-lg sm:text-xl font-bold text-text tracking-tight flex items-center">
-            <IndianRupee className="w-3.5 h-3.5 text-text-muted mr-0.5 shrink-0" />
-            <span className="truncate">{summary.averageOrderValue.toFixed(2)}</span>
-          </span>
-          <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Per-trip client spend</p>
-        </div>
+        {canViewPrices && (
+          <div className="p-3.5 rounded-2xl bg-surface border border-border shadow-2xs">
+            <span className="text-xs font-semibold text-text-muted block mb-1 truncate">Avg Order Value (AOV)</span>
+            <span className="text-lg sm:text-xl font-bold text-text tracking-tight flex items-center tabular-nums">
+              <IndianRupee className="w-3.5 h-3.5 text-text-muted mr-0.5 shrink-0" />
+              <span className="truncate">{avgOrderValue.toFixed(2)}</span>
+            </span>
+            <p className="text-[11px] text-text-muted mt-0.5 truncate">Per-trip client spend</p>
+          </div>
+        )}
       </div>
 
       {/* Corporate Clients Table */}
@@ -113,14 +128,14 @@ export function ClientPerformanceReportView({
                 <th className="py-3 px-4 text-center">Completed</th>
                 <th className="py-3 px-4 text-center">Cancelled</th>
                 <th className="py-3 px-4 text-right">Completion Rate</th>
-                <th className="py-3 px-4 text-right">Total Client Spend</th>
-                <th className="py-3 px-4 text-right">Average Order Value</th>
+                {canViewPrices && <th className="py-3 px-4 text-right">Total Client Spend</th>}
+                {canViewPrices && <th className="py-3 px-4 text-right">Average Order Value</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-text">
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-16 text-text-muted">
+                  <td colSpan={canViewPrices ? 7 : 5} className="text-center py-16 text-text-muted">
                     <div className="flex flex-col items-center justify-center">
                       <Users className="w-8 h-8 text-text-muted/40 mb-2" />
                       <p className="font-semibold text-text">No corporate partners found</p>
@@ -143,7 +158,12 @@ export function ClientPerformanceReportView({
                           <Building2 className="w-4 h-4" />
                         </div>
                         <div>
-                          <span className="font-bold text-text text-xs block">{item.companyName}</span>
+                          <Link
+                            to={`${COMPANIES}/${item.companyId}`}
+                            className="font-bold text-text hover:text-primary transition-colors text-xs block"
+                          >
+                            {item.companyName}
+                          </Link>
                           <span className="text-[10px] text-text-muted font-mono">{item.companyId}</span>
                         </div>
                       </div>
@@ -172,12 +192,16 @@ export function ClientPerformanceReportView({
                         </span>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-bold text-text text-xs">
-                      ₹{item.totalSpend.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono text-text-muted text-xs">
-                      ₹{item.averageOrderValue.toFixed(2)}
-                    </td>
+                    {canViewPrices && (
+                      <td className="py-3 px-4 text-right font-mono font-bold text-text text-xs">
+                        ₹{item.totalSpend.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
+                    )}
+                    {canViewPrices && (
+                      <td className="py-3 px-4 text-right font-mono text-text-muted text-xs">
+                        ₹{item.averageOrderValue.toFixed(2)}
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

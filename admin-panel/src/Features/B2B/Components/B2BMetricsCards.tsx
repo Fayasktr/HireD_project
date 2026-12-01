@@ -1,9 +1,10 @@
 import React from 'react'
-import { Building2, Users, Mail, PauseCircle } from 'lucide-react'
+import { Building2, Users, Mail, PauseCircle, PowerOff } from 'lucide-react'
 
 interface B2BMetricsCardsProps {
   totalCompanies?: number
   activeCompanies?: number
+  inactiveCompanies?: number
   pendingCompanies?: number
   suspendedCompanies?: number
   isLoading?: boolean
@@ -12,6 +13,7 @@ interface B2BMetricsCardsProps {
 export const B2BMetricsCards: React.FC<B2BMetricsCardsProps> = ({
   totalCompanies = 0,
   activeCompanies = 0,
+  inactiveCompanies = 0,
   pendingCompanies = 0,
   suspendedCompanies = 0,
   isLoading = false,
@@ -30,6 +32,12 @@ export const B2BMetricsCards: React.FC<B2BMetricsCardsProps> = ({
       iconBg: 'bg-info-bg text-primary border-info-border/70',
     },
     {
+      label: 'INACTIVE',
+      value: inactiveCompanies,
+      icon: PowerOff,
+      iconBg: 'bg-info-bg text-primary border-info-border/70',
+    },
+    {
       label: 'INVITED',
       value: pendingCompanies,
       icon: Mail,
@@ -44,7 +52,7 @@ export const B2BMetricsCards: React.FC<B2BMetricsCardsProps> = ({
   ]
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
       {cards.map((card) => {
         const Icon = card.icon
         return (

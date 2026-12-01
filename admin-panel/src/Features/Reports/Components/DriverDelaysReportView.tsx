@@ -48,7 +48,7 @@ export function DriverDelaysReportView({
   return (
     <div className="space-y-6">
       {/* SLA Compliance KPI Cards */}
-      <div className="grid grid-cols-2 min-[527px]:grid-cols-5 gap-2 sm:gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs">
           <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">SLA Breach Rate</span>
           <span className="text-lg sm:text-xl font-bold text-rose-600 tracking-tight">

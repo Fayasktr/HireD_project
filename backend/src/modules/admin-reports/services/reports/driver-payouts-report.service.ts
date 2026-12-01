@@ -9,9 +9,10 @@ import {
   DriverPayoutsQueryDto,
   DriverPayoutsReportDto,
   DriverPayoutItemDto,
+  DriverPayoutTripItemDto,
   DriverPayoutsSummaryDto,
 } from '../../types/admin-reports.types.js';
-import { round2, paginate, parseDateRange } from '../../../../shared/reporting/index.js';
+import { round2, paginate, parseDateRange, resolveEffectiveRegions } from '../../../../shared/reporting/index.js';
 
 export class DriverPayoutsReportService implements IDriverPayoutsReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}
@@ -19,7 +20,9 @@ export class DriverPayoutsReportService implements IDriverPayoutsReportService {
 
   public async getDriverPayoutsReport(dto: DriverPayoutsQueryDto): Promise<DriverPayoutsReportDto> {
     const { startDate, endDate } = parseDateRange(dto);
+    const effectiveRegions = resolveEffectiveRegions(dto.regionId, dto.regionIds);
     const drivers = await this.repository.findDriversForReports({
+      ...(effectiveRegions && { regionIds: effectiveRegions }),
       driverId: dto.driverId,
       startDate,
       endDate,
@@ -28,6 +31,11 @@ export class DriverPayoutsReportService implements IDriverPayoutsReportService {
     const items: DriverPayoutItemDto[] = [];
 
     for (const driver of drivers) {
+      const driverType = driver.driverType ?? 'COMMISSION';
+      if (dto.driverType && dto.driverType !== 'ALL' && driverType !== dto.driverType) {
+        continue;
+      }
+
       let tripsCompleted = 0;
       let grossTripEarnings = 0;
       let paidAmount = 0;
@@ -61,6 +69,7 @@ export class DriverPayoutsReportService implements IDriverPayoutsReportService {
 
       const roundedGross = round2(grossTripEarnings);
       const roundedExpenses = round2(expensesReimbursed);
+      const fixedSalary = driverType === 'SALARIED' ? round2(driver.monthlySalary ?? 0) : 0;
       const netPayable = round2(roundedGross + roundedExpenses);
       const roundedPaid = round2(paidAmount);
       const pendingBalance = round2(Math.max(0, netPayable - roundedPaid));
@@ -77,7 +86,9 @@ export class DriverPayoutsReportService implements IDriverPayoutsReportService {
         driverId: driver.id,
         driverCode: driver.driverCode,
         driverName: driver.fullName,
+        driverType,
         phone: driver.phone,
+        fixedSalary,
         tripsCompleted,
         grossTripEarnings: roundedGross,
         expensesReimbursed: roundedExpenses,
@@ -107,20 +118,29 @@ export class DriverPayoutsReportService implements IDriverPayoutsReportService {
 
     const totalDriversActive = items.filter((d) => d.tripsCompleted > 0).length;
     const totalTripsCompleted = items.reduce((acc, d) => acc + d.tripsCompleted, 0);
+    const totalFixedSalaries = round2(items.reduce((acc, d) => acc + (d.fixedSalary ?? 0), 0));
     const totalGrossEarnings = round2(items.reduce((acc, d) => acc + d.grossTripEarnings, 0));
     const totalExpensesApproved = round2(items.reduce((acc, d) => acc + d.expensesReimbursed, 0));
     const totalNetPayable = round2(items.reduce((acc, d) => acc + d.netPayable, 0));
     const totalPaidOut = round2(items.reduce((acc, d) => acc + d.paidAmount, 0));
     const totalPendingSettlement = round2(items.reduce((acc, d) => acc + d.pendingBalance, 0));
 
+    const breakdownByType = {
+      salaried: round2(items.filter((d) => d.driverType === 'SALARIED').reduce((acc, d) => acc + d.netPayable, 0)),
+      commission: round2(items.filter((d) => d.driverType === 'COMMISSION').reduce((acc, d) => acc + d.netPayable, 0)),
+      outsourced: round2(items.filter((d) => d.driverType === 'OUTSOURCED').reduce((acc, d) => acc + d.netPayable, 0)),
+    };
+
     const summary: DriverPayoutsSummaryDto = {
       totalDriversActive,
       totalTripsCompleted,
+      totalFixedSalaries,
       totalGrossEarnings,
       totalExpensesApproved,
       totalNetPayable,
       totalPaidOut,
       totalPendingSettlement,
+      breakdownByType,
     };
 
     const { paginatedItems, pagination } = paginate(items, dto.page, dto.limit);
@@ -130,5 +150,64 @@ export class DriverPayoutsReportService implements IDriverPayoutsReportService {
       pagination,
       items: paginatedItems,
     };
+  }
+
+  public async getDriverPayoutTrips(dto: {
+    driverId: string;
+    startDate?: string;
+    endDate?: string;
+    regionId?: string;
+    regionIds?: string[];
+  }): Promise<DriverPayoutTripItemDto[]> {
+    const { startDate, endDate } = parseDateRange(dto);
+    const effectiveRegions = resolveEffectiveRegions(dto.regionId, dto.regionIds);
+    const drivers = await this.repository.findDriversForReports({
+      ...(effectiveRegions && { regionIds: effectiveRegions }),
+      driverId: dto.driverId,
+      startDate,
+      endDate,
+    });
+
+    const driver = drivers[0];
+    if (!driver) return [];
+
+    const driverType = driver.driverType ?? 'COMMISSION';
+    return driver.trips
+      .filter((t) => t.status === TripStatus.CLOSED || t.outcome === TripOutcome.COMPLETED)
+      .map((t) => {
+        const snapshot = t.payoutSnapshot ?? {};
+        const chartVersion =
+          typeof snapshot.chartVersion === 'string'
+            ? snapshot.chartVersion
+            : typeof snapshot.chartName === 'string'
+              ? snapshot.chartName
+              : null;
+        const timeBand = typeof snapshot.timeBand === 'string' ? snapshot.timeBand : null;
+        const appliedSharePercent =
+          typeof snapshot.percentage === 'number'
+            ? snapshot.percentage
+            : t.driverSplitPercent ?? null;
+
+        return {
+          tripId: t.id,
+          tripCode: t.code,
+          scheduledAt: t.scheduledAt.toISOString(),
+          completedAt: (t.completedAt || t.endedAt)?.toISOString() ?? null,
+          driverType,
+          startOdometerReading: t.startOdometerReading ?? null,
+          endOdometerReading: t.endOdometerReading ?? null,
+          odometerDistanceKm: t.odometerDistanceKm ?? null,
+          gpsDistanceKm: t.gpsDistanceKm ?? null,
+          discrepancyPercent: t.discrepancyPercent ?? null,
+          isDiscrepancyHeld: Boolean(t.isDiscrepancyHeld),
+          chartVersion,
+          timeBand,
+          appliedSharePercent,
+          walletCreditAmount: round2(t.walletCreditAmount ?? 0),
+          expensesAmount: round2(t.expenses.reduce((acc, e) => acc + e.amount, 0)),
+          payoutStatus: t.payoutStatus,
+          payoutHoldStatus: t.payoutHoldStatus ?? null,
+        };
+      });
   }
 }

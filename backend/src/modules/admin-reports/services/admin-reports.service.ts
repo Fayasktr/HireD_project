@@ -18,12 +18,15 @@ import {
   ClientPerformanceReportDto,
   DriverPayoutsQueryDto,
   DriverPayoutsReportDto,
+  DriverPayoutTripItemDto,
   TripsSummaryQueryDto,
   TripsSummaryDashboardDto,
   OrdersSummaryQueryDto,
   OrdersSummaryReportDto,
   DriverWorkActivityQueryDto,
   DriverWorkActivityReportDto,
+  RevenueSummaryQueryDto,
+  RevenueSummaryReportDto,
 } from '../types/admin-reports.types.js';
 import {
   BillingIssuesReportService,
@@ -33,6 +36,7 @@ import {
   TripsSummaryReportService,
   OrdersSummaryReportService,
   DriverWorkActivityReportService,
+  RevenueSummaryReportService,
 } from './reports/index.js';
 
 /** Re-export shared helpers for existing unit-test import paths. */
@@ -52,6 +56,7 @@ export class AdminReportsService implements IAdminReportsService {
   private readonly tripsSummary: TripsSummaryReportService;
   private readonly ordersSummary: OrdersSummaryReportService;
   private readonly driverWorkActivity: DriverWorkActivityReportService;
+  private readonly revenueSummary: RevenueSummaryReportService;
 
   constructor(repository: IAdminReportsRepository) {
     this.billingIssues = new BillingIssuesReportService(repository);
@@ -61,6 +66,7 @@ export class AdminReportsService implements IAdminReportsService {
     this.tripsSummary = new TripsSummaryReportService(repository);
     this.ordersSummary = new OrdersSummaryReportService(repository);
     this.driverWorkActivity = new DriverWorkActivityReportService(repository);
+    this.revenueSummary = new RevenueSummaryReportService(repository);
   }
 
   public getBillingIssuesReport(dto: BillingIssuesQueryDto): Promise<BillingIssuesReportDto> {
@@ -79,6 +85,16 @@ export class AdminReportsService implements IAdminReportsService {
     return this.driverPayouts.getDriverPayoutsReport(dto);
   }
 
+  public getDriverPayoutTrips(dto: {
+    driverId: string;
+    startDate?: string;
+    endDate?: string;
+    regionId?: string;
+    regionIds?: string[];
+  }): Promise<DriverPayoutTripItemDto[]> {
+    return this.driverPayouts.getDriverPayoutTrips(dto);
+  }
+
   public getTripsSummaryReport(dto: TripsSummaryQueryDto): Promise<TripsSummaryDashboardDto> {
     return this.tripsSummary.getTripsSummaryReport(dto);
   }
@@ -89,5 +105,9 @@ export class AdminReportsService implements IAdminReportsService {
 
   public getDriverWorkActivityReport(dto: DriverWorkActivityQueryDto): Promise<DriverWorkActivityReportDto> {
     return this.driverWorkActivity.getDriverWorkActivityReport(dto);
+  }
+
+  public getRevenueSummaryReport(dto: RevenueSummaryQueryDto): Promise<RevenueSummaryReportDto> {
+    return this.revenueSummary.getRevenueSummaryReport(dto);
   }
 }

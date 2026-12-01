@@ -3,6 +3,7 @@ import { DriverStatus, OrderSource, OrderStatus, TripStatus } from '@prisma/clie
 export * from './admin-reports.raw.types.js';
 
 export interface DateRangeFilterDto {
+  regionId?: string;
   regionIds?: string[];
   includePrices?: boolean;
   startDate?: string;
@@ -25,7 +26,9 @@ export type BillingIssueType =
   | 'FARE_OVERRIDE'
   | 'EXPENSE_OVER_THRESHOLD'
   | 'SPLIT_MISMATCH'
-  | 'ADMIN_CLOSED_PAYOUT';
+  | 'ADMIN_CLOSED_PAYOUT'
+  | 'DISTANCE_DISCREPANCY'
+  | 'MANUAL_EVIDENCE_HOLD';
 
 export interface BillingIssuesQueryDto extends DateRangeFilterDto, PaginationQueryDto {
   companyId?: string;
@@ -61,6 +64,8 @@ export interface BillingIssuesSummaryDto {
   excessiveExpensesCount: number;
   splitMismatchesCount: number;
   adminClosuresCount: number;
+  distanceDiscrepanciesCount?: number;
+  manualEvidenceHoldsCount?: number;
 }
 
 export interface BillingIssuesReportDto {
@@ -155,6 +160,7 @@ export interface ClientPerformanceReportDto {
 export interface DriverPayoutsQueryDto extends DateRangeFilterDto, PaginationQueryDto {
   driverId?: string;
   payoutStatus?: 'ALL' | 'CREDITED' | 'PENDING';
+  driverType?: 'ALL' | 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
   sortBy?: 'grossEarnings' | 'tripsCompleted' | 'netPayable' | 'driverName';
   sortOrder?: 'asc' | 'desc';
 }
@@ -163,7 +169,9 @@ export interface DriverPayoutItemDto {
   driverId: string;
   driverCode: string;
   driverName: string;
+  driverType: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
   phone: string;
+  fixedSalary?: number;
   tripsCompleted: number;
   grossTripEarnings: number;
   expensesReimbursed: number;
@@ -173,14 +181,89 @@ export interface DriverPayoutItemDto {
   lastTripCompletedAt: string | null;
 }
 
+export interface DriverPayoutTripItemDto {
+  tripId: string;
+  tripCode: string;
+  scheduledAt: string;
+  completedAt: string | null;
+  driverType: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
+  startOdometerReading: number | null;
+  endOdometerReading: number | null;
+  odometerDistanceKm: number | null;
+  gpsDistanceKm: number | null;
+  discrepancyPercent: number | null;
+  isDiscrepancyHeld: boolean;
+  chartVersion: string | null;
+  timeBand: string | null;
+  appliedSharePercent: number | null;
+  walletCreditAmount: number;
+  expensesAmount: number;
+  payoutStatus: string | null;
+  payoutHoldStatus: string | null;
+}
+
 export interface DriverPayoutsSummaryDto {
   totalDriversActive: number;
   totalTripsCompleted: number;
+  totalFixedSalaries?: number;
   totalGrossEarnings: number;
   totalExpensesApproved: number;
   totalNetPayable: number;
   totalPaidOut: number;
   totalPendingSettlement: number;
+  breakdownByType?: {
+    salaried: number;
+    commission: number;
+    outsourced: number;
+  };
+}
+
+export interface RevenueSummaryQueryDto extends DateRangeFilterDto {
+  regionId?: string;
+}
+
+export interface RevenueTrendPointDto {
+  date: string;
+  grossRevenue: number;
+  driverPayouts: number;
+  expenses: number;
+  netMargin: number;
+  tripsCount: number;
+}
+
+export interface RevenueChannelSplitDto {
+  channel: 'B2B' | 'B2C';
+  label: string;
+  revenue: number;
+  tripsCount: number;
+  percentage: number;
+}
+
+export interface TopRevenueClientDto {
+  companyId: string;
+  companyName: string;
+  revenue: number;
+  tripsCount: number;
+  sharePercent: number;
+}
+
+export interface RevenueSummaryReportDto {
+  summary: {
+    grossRevenue: number;
+    b2bRevenue: number;
+    b2cRevenue: number;
+    driverPayouts: number;
+    approvedExpenses: number;
+    netMargin: number;
+    marginPercent: number;
+    billedTripsCount: number;
+    averageRevenuePerTrip: number;
+    disbursedPayouts: number;
+    pendingPayouts: number;
+  };
+  trend: RevenueTrendPointDto[];
+  channelSplit: RevenueChannelSplitDto[];
+  topClients: TopRevenueClientDto[];
 }
 
 export interface DriverPayoutsReportDto {

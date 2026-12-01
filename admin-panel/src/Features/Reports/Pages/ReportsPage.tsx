@@ -1,118 +1,109 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
+import { ChevronLeft, ChevronRight, Lock } from 'lucide-react'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { ReportsHeader } from '../Components/ReportsHeader'
 import { ReportsTabs } from '../Components/ReportsTabs'
-import { FleetOverviewReportView } from '../Components/FleetOverviewReportView'
-import { OrdersChannelsReportView } from '../Components/OrdersChannelsReportView'
-import { BillingIssuesReportView } from '../Components/BillingIssuesReportView'
-import { DriverDelaysReportView } from '../Components/DriverDelaysReportView'
+import { RevenueOverviewReportView } from '../Components/RevenueOverviewReportView'
 import { ClientPerformanceReportView } from '../Components/ClientPerformanceReportView'
 import { DriverPayoutsReportView } from '../Components/DriverPayoutsReportView'
-import { DriverWorkActivityReportView } from '../Components/DriverWorkActivityReportView'
+import { BillingIssuesReportView } from '../Components/BillingIssuesReportView'
 import { exportToCsv } from '../Utils/ExportCsv'
 import {
-  useTripsSummaryReport,
-  useOrdersSummaryReport,
-  useBillingIssuesReport,
-  useDriverDelaysReport,
+  useRevenueSummaryReport,
   useClientPerformanceReport,
   useDriverPayoutsReport,
-  useDriverWorkActivityReport,
+  useBillingIssuesReport,
 } from '../Hooks/UseReportQueries'
-import type { ReportTab, BillingIssueType, DelaySeverity, PayoutStatusFilter } from '../Types'
+import type { ReportTab, BillingIssueType, PayoutStatusFilter, DriverTypeFilter } from '../Types'
+
+const REPORT_PAGE_LIMIT = 20
 
 export function ReportsPage() {
-  const [activeTab, setActiveTab] = useState<ReportTab>('FLEET_OVERVIEW')
+  const { role, isSuperAdmin } = usePermission()
+  const { canViewPrices } = usePriceVisibility()
+
+  const allowedTabs = useMemo<ReportTab[]>(() => {
+    if (isSuperAdmin || role === 'ADMIN' || role === 'ACCOUNTS' || role === 'LEAD_HEAD') {
+      return ['REVENUE_OVERVIEW', 'CLIENT_PERFORMANCE', 'DRIVER_PAYOUTS', 'BILLING_ISSUES']
+    }
+    return []
+  }, [isSuperAdmin, role])
+
+  const [selectedTab, setSelectedTab] = useState<ReportTab>('REVENUE_OVERVIEW')
+  const activeTab: ReportTab | undefined = allowedTabs.includes(selectedTab) ? selectedTab : allowedTabs[0]
+
   const [startDate, setStartDate] = useState<string>('')
   const [endDate, setEndDate] = useState<string>('')
+  const [regionId, setRegionId] = useState<string>('')
+  const [page, setPage] = useState<number>(1)
 
   // Sub-report filters
-  const [billingIssueType, setBillingIssueType] = useState<BillingIssueType>('ALL')
-  const [minVariance, setMinVariance] = useState<number | undefined>(undefined)
-  const [delaySeverity, setDelaySeverity] = useState<DelaySeverity>('ALL')
-  const [hasIncidentOnly, setHasIncidentOnly] = useState<boolean>(false)
   const [minOrders, setMinOrders] = useState<number | undefined>(undefined)
   const [payoutStatus, setPayoutStatus] = useState<PayoutStatusFilter>('ALL')
-  const [vehicleFilter, setVehicleFilter] = useState<string>('')
+  const [driverType, setDriverType] = useState<DriverTypeFilter>('ALL')
+  const [billingIssueType, setBillingIssueType] = useState<BillingIssueType>('ALL')
+  const [minVariance, setMinVariance] = useState<number | undefined>(undefined)
 
-  // Queries - only fetch the active tab's dataset to avoid redundant network calls
-  const tripsSummaryQuery = useTripsSummaryReport(endDate || undefined, {
-    enabled: activeTab === 'FLEET_OVERVIEW',
-  })
-  const ordersSummaryQuery = useOrdersSummaryReport(
-    {
-      startDate: startDate || undefined,
-      endDate: endDate || undefined,
-    },
-    {
-      enabled: activeTab === 'ORDERS_CHANNELS',
-    }
+  const handleSelectTab = (tab: ReportTab) => {
+    setSelectedTab(tab)
+    setPage(1)
+  }
+
+  // Queries — fetch only the active tab's dataset
+  const revenueSummaryQuery = useRevenueSummaryReport(
+    startDate || endDate || regionId
+      ? {
+          startDate: startDate || undefined,
+          endDate: endDate || undefined,
+          regionId: regionId || undefined,
+        }
+      : undefined,
+    { enabled: activeTab === 'REVENUE_OVERVIEW' }
   )
-  const billingIssuesQuery = useBillingIssuesReport(
-    {
-      startDate: startDate || undefined,
-      endDate: endDate || undefined,
-      issueType: billingIssueType,
-      minVariance,
-    },
-    {
-      enabled: activeTab === 'BILLING_ISSUES',
-    }
-  )
-  const driverDelaysQuery = useDriverDelaysReport(
-    {
-      startDate: startDate || undefined,
-      endDate: endDate || undefined,
-      severity: delaySeverity,
-      hasIncident: hasIncidentOnly ? true : undefined,
-    },
-    {
-      enabled: activeTab === 'DRIVER_DELAYS',
-    }
-  )
+
   const clientPerformanceQuery = useClientPerformanceReport(
     {
       startDate: startDate || undefined,
       endDate: endDate || undefined,
+      regionId: regionId || undefined,
       minOrders,
+      page,
+      limit: REPORT_PAGE_LIMIT,
     },
-    {
-      enabled: activeTab === 'CLIENT_PERFORMANCE',
-    }
+    { enabled: activeTab === 'CLIENT_PERFORMANCE' }
   )
+
   const driverPayoutsQuery = useDriverPayoutsReport(
     {
       startDate: startDate || undefined,
       endDate: endDate || undefined,
+      regionId: regionId || undefined,
       payoutStatus,
+      driverType,
+      page,
+      limit: REPORT_PAGE_LIMIT,
     },
-    {
-      enabled: activeTab === 'DRIVER_PAYOUTS',
-    }
+    { enabled: activeTab === 'DRIVER_PAYOUTS' }
   )
-  const driverWorkActivityQuery = useDriverWorkActivityReport(
+
+  const billingIssuesQuery = useBillingIssuesReport(
     {
       startDate: startDate || undefined,
       endDate: endDate || undefined,
-      vehicleType: vehicleFilter || undefined,
+      regionId: regionId || undefined,
+      issueType: billingIssueType,
+      minVariance,
+      page,
+      limit: REPORT_PAGE_LIMIT,
     },
-    {
-      enabled: activeTab === 'DRIVER_WORK',
-    }
+    { enabled: activeTab === 'BILLING_ISSUES' }
   )
 
   const handleRefresh = () => {
     switch (activeTab) {
-      case 'FLEET_OVERVIEW':
-        tripsSummaryQuery.refetch()
-        break
-      case 'ORDERS_CHANNELS':
-        ordersSummaryQuery.refetch()
-        break
-      case 'BILLING_ISSUES':
-        billingIssuesQuery.refetch()
-        break
-      case 'DRIVER_DELAYS':
-        driverDelaysQuery.refetch()
+      case 'REVENUE_OVERVIEW':
+        revenueSummaryQuery.refetch()
         break
       case 'CLIENT_PERFORMANCE':
         clientPerformanceQuery.refetch()
@@ -120,114 +111,135 @@ export function ReportsPage() {
       case 'DRIVER_PAYOUTS':
         driverPayoutsQuery.refetch()
         break
-      case 'DRIVER_WORK':
-        driverWorkActivityQuery.refetch()
+      case 'BILLING_ISSUES':
+        billingIssuesQuery.refetch()
         break
     }
   }
 
   const handleExport = () => {
     switch (activeTab) {
-      case 'FLEET_OVERVIEW':
-        if (tripsSummaryQuery.data?.hourlyActivity) {
-          exportToCsv('fleet_hourly_throughput', tripsSummaryQuery.data.hourlyActivity)
-        }
-        break
-      case 'ORDERS_CHANNELS':
-        if (ordersSummaryQuery.data?.channels) {
-          exportToCsv('intake_channel_attribution', ordersSummaryQuery.data.channels)
-        }
-        break
-      case 'BILLING_ISSUES':
-        if (billingIssuesQuery.data?.items) {
-          exportToCsv('billing_discrepancies_audit', billingIssuesQuery.data.items)
-        }
-        break
-      case 'DRIVER_DELAYS':
-        if (driverDelaysQuery.data?.items) {
-          exportToCsv('driver_sla_delays', driverDelaysQuery.data.items)
+      case 'REVENUE_OVERVIEW':
+        if (revenueSummaryQuery.data?.trend) {
+          exportToCsv('revenue_daily_trend', revenueSummaryQuery.data.trend, [
+            { key: 'date', label: 'Date (IST)' },
+            { key: 'tripsCount', label: 'Billed Trips' },
+            { key: 'grossRevenue', label: 'Gross Revenue' },
+            { key: 'driverPayouts', label: 'Driver Payouts' },
+            { key: 'expenses', label: 'Approved Expenses' },
+            { key: 'netMargin', label: 'Net Margin' },
+          ])
         }
         break
       case 'CLIENT_PERFORMANCE':
         if (clientPerformanceQuery.data?.items) {
-          exportToCsv('corporate_clients_volume', clientPerformanceQuery.data.items)
+          exportToCsv('corporate_clients_revenue', clientPerformanceQuery.data.items, [
+            { key: 'companyName', label: 'Company' },
+            { key: 'totalOrders', label: 'Total Orders' },
+            { key: 'completedOrders', label: 'Completed' },
+            { key: 'cancelledOrders', label: 'Cancelled' },
+            { key: 'completionRate', label: 'Completion Rate (%)' },
+            ...(canViewPrices
+              ? ([
+                  { key: 'totalSpend', label: 'Total Spend' },
+                  { key: 'averageOrderValue', label: 'Average Order Value' },
+                ] as const)
+              : []),
+          ])
         }
         break
       case 'DRIVER_PAYOUTS':
         if (driverPayoutsQuery.data?.items) {
-          exportToCsv('driver_payouts_ledger', driverPayoutsQuery.data.items)
+          exportToCsv('driver_payouts_ledger', driverPayoutsQuery.data.items, [
+            { key: 'driverCode', label: 'Driver Code' },
+            { key: 'driverName', label: 'Driver' },
+            { key: 'driverType', label: 'Driver Model' },
+            { key: 'tripsCompleted', label: 'Trips Completed' },
+            { key: 'grossTripEarnings', label: 'Gross Earnings' },
+            { key: 'expensesReimbursed', label: 'Approved Expenses' },
+            { key: 'netPayable', label: 'Net Payable' },
+            { key: 'paidAmount', label: 'Paid Amount' },
+            { key: 'pendingBalance', label: 'Pending Amount' },
+          ])
         }
         break
-      case 'DRIVER_WORK':
-        if (driverWorkActivityQuery.data?.items) {
-          exportToCsv('driver_staff_shift_work', driverWorkActivityQuery.data.items)
+      case 'BILLING_ISSUES':
+        if (billingIssuesQuery.data?.items) {
+          exportToCsv('billing_discrepancies_audit', billingIssuesQuery.data.items, [
+            { key: 'tripCode', label: 'Trip Code' },
+            { key: 'orderCode', label: 'Order Code' },
+            { key: 'companyName', label: 'Company' },
+            { key: 'driverName', label: 'Driver' },
+            { key: 'issueType', label: 'Issue Type' },
+            { key: 'recordedAmount', label: 'Recorded Fare' },
+            { key: 'expectedAmount', label: 'Expected Fare' },
+            { key: 'varianceAmount', label: 'Variance' },
+            { key: 'description', label: 'Description' },
+          ])
         }
         break
     }
   }
 
+  if (allowedTabs.length === 0 || !activeTab) {
+    return (
+      <div className="py-20 flex flex-col items-center justify-center text-center bg-surface rounded-2xl border border-border p-8">
+        <Lock className="w-8 h-8 text-text-muted mb-3" />
+        <h2 className="text-base font-bold text-text">Financial Reports Restricted</h2>
+        <p className="text-xs text-text-muted mt-1 max-w-md">
+          Revenue, margin, payout, and billing audit reports are restricted to Super Admin, Admin, Accounts, and Lead Head roles.
+        </p>
+      </div>
+    )
+  }
+
+  const activePagination =
+    activeTab === 'CLIENT_PERFORMANCE'
+      ? clientPerformanceQuery.data?.pagination
+      : activeTab === 'DRIVER_PAYOUTS'
+        ? driverPayoutsQuery.data?.pagination
+        : activeTab === 'BILLING_ISSUES'
+          ? billingIssuesQuery.data?.pagination
+          : undefined
+
   const isCurrentLoading =
-    (activeTab === 'FLEET_OVERVIEW' && tripsSummaryQuery.isLoading) ||
-    (activeTab === 'ORDERS_CHANNELS' && ordersSummaryQuery.isLoading) ||
-    (activeTab === 'BILLING_ISSUES' && billingIssuesQuery.isLoading) ||
-    (activeTab === 'DRIVER_DELAYS' && driverDelaysQuery.isLoading) ||
+    (activeTab === 'REVENUE_OVERVIEW' && revenueSummaryQuery.isLoading) ||
     (activeTab === 'CLIENT_PERFORMANCE' && clientPerformanceQuery.isLoading) ||
     (activeTab === 'DRIVER_PAYOUTS' && driverPayoutsQuery.isLoading) ||
-    (activeTab === 'DRIVER_WORK' && driverWorkActivityQuery.isLoading)
+    (activeTab === 'BILLING_ISSUES' && billingIssuesQuery.isLoading)
 
   return (
     <div className="space-y-6">
-      {/* Header with Global Date Range Filter & Export */}
       <ReportsHeader
         startDate={startDate}
         endDate={endDate}
+        regionId={regionId}
         onDateChange={(s, e) => {
           setStartDate(s)
           setEndDate(e)
+          setPage(1)
+        }}
+        onRegionChange={(r) => {
+          setRegionId(r)
+          setPage(1)
         }}
         onRefresh={handleRefresh}
         onExport={handleExport}
         isRefreshing={isCurrentLoading}
       />
 
-      {/* Tabs Navigation */}
-      <ReportsTabs activeTab={activeTab} onSelectTab={setActiveTab} />
+      <ReportsTabs
+        activeTab={activeTab}
+        allowedTabs={allowedTabs}
+        onSelectTab={handleSelectTab}
+      />
 
-      {/* Report View Panel */}
       <div className="pt-2">
-        {activeTab === 'FLEET_OVERVIEW' && (
-          <FleetOverviewReportView
-            data={tripsSummaryQuery.data}
-            isLoading={tripsSummaryQuery.isLoading}
-          />
-        )}
-
-        {activeTab === 'ORDERS_CHANNELS' && (
-          <OrdersChannelsReportView
-            data={ordersSummaryQuery.data}
-            isLoading={ordersSummaryQuery.isLoading}
-          />
-        )}
-
-        {activeTab === 'BILLING_ISSUES' && (
-          <BillingIssuesReportView
-            data={billingIssuesQuery.data}
-            isLoading={billingIssuesQuery.isLoading}
-            selectedType={billingIssueType}
-            onSelectType={setBillingIssueType}
-            minVariance={minVariance}
-            onMinVarianceChange={setMinVariance}
-          />
-        )}
-
-        {activeTab === 'DRIVER_DELAYS' && (
-          <DriverDelaysReportView
-            data={driverDelaysQuery.data}
-            isLoading={driverDelaysQuery.isLoading}
-            selectedSeverity={delaySeverity}
-            onSelectSeverity={setDelaySeverity}
-            hasIncidentOnly={hasIncidentOnly}
-            onToggleIncidentOnly={setHasIncidentOnly}
+        {activeTab === 'REVENUE_OVERVIEW' && (
+          <RevenueOverviewReportView
+            data={revenueSummaryQuery.data}
+            isLoading={revenueSummaryQuery.isLoading}
+            canViewPrices={canViewPrices}
           />
         )}
 
@@ -236,7 +248,11 @@ export function ReportsPage() {
             data={clientPerformanceQuery.data}
             isLoading={clientPerformanceQuery.isLoading}
             minOrders={minOrders}
-            onMinOrdersChange={setMinOrders}
+            onMinOrdersChange={(val) => {
+              setMinOrders(val)
+              setPage(1)
+            }}
+            canViewPrices={canViewPrices}
           />
         )}
 
@@ -245,20 +261,69 @@ export function ReportsPage() {
             data={driverPayoutsQuery.data}
             isLoading={driverPayoutsQuery.isLoading}
             selectedStatus={payoutStatus}
-            onSelectStatus={setPayoutStatus}
+            onSelectStatus={(status) => {
+              setPayoutStatus(status)
+              setPage(1)
+            }}
+            selectedDriverType={driverType}
+            onSelectDriverType={(dt) => {
+              setDriverType(dt)
+              setPage(1)
+            }}
+            startDate={startDate || undefined}
+            endDate={endDate || undefined}
+            regionId={regionId || undefined}
           />
         )}
 
-        {activeTab === 'DRIVER_WORK' && (
-          <DriverWorkActivityReportView
-            data={driverWorkActivityQuery.data}
-            isLoading={driverWorkActivityQuery.isLoading}
-            vehicleFilter={vehicleFilter}
-            onVehicleFilterChange={setVehicleFilter}
+        {activeTab === 'BILLING_ISSUES' && (
+          <BillingIssuesReportView
+            data={billingIssuesQuery.data}
+            isLoading={billingIssuesQuery.isLoading}
+            selectedType={billingIssueType}
+            onSelectType={(type) => {
+              setBillingIssueType(type)
+              setPage(1)
+            }}
+            minVariance={minVariance}
+            onMinVarianceChange={(val) => {
+              setMinVariance(val)
+              setPage(1)
+            }}
           />
+        )}
+
+        {activePagination && activePagination.totalPages > 1 && (
+          <div className="mt-4 flex items-center justify-between px-4 py-3 rounded-2xl border border-border bg-surface text-xs">
+            <span className="text-text-muted font-medium">
+              Page <strong className="text-text">{activePagination.page}</strong> of{' '}
+              <strong className="text-text">{activePagination.totalPages}</strong> ({activePagination.total} records)
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                aria-label="Previous page"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-border bg-surface text-text font-semibold hover:bg-page disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Prev</span>
+              </button>
+              <button
+                type="button"
+                disabled={page >= activePagination.totalPages}
+                onClick={() => setPage((p) => Math.min(activePagination.totalPages, p + 1))}
+                aria-label="Next page"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-border bg-surface text-text font-semibold hover:bg-page disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+              >
+                <span>Next</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
         )}
       </div>
     </div>
   )
 }
-

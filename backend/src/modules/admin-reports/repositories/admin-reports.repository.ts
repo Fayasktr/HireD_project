@@ -46,6 +46,7 @@ const tripReportInclude = {
   execution: true,
   closure: true,
   commercial: true,
+  odometerVerification: true,
   order: {
     include: {
       company: {
@@ -122,6 +123,44 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
         commercial?.companySplitPercent != null ? Number(commercial.companySplitPercent) : null,
       closedBy: closure?.closedBy ?? null,
       payoutStatus: commercial?.payoutStatus ?? null,
+      payoutHoldStatus: commercial?.payoutHoldStatus ?? null,
+      payoutSnapshot:
+        commercial?.payoutSnapshot && typeof commercial.payoutSnapshot === 'object'
+          ? (commercial.payoutSnapshot as Record<string, unknown>)
+          : null,
+      isBackdated: t.isBackdated,
+      manualEvidence: t.manualEvidence,
+      startOdometerReading:
+        t.odometerVerification?.startOdometerReading != null
+          ? Number(t.odometerVerification.startOdometerReading)
+          : execution?.startOdometerReading != null
+            ? Number(execution.startOdometerReading)
+            : null,
+      endOdometerReading:
+        t.odometerVerification?.endOdometerReading != null
+          ? Number(t.odometerVerification.endOdometerReading)
+          : execution?.endOdometerReading != null
+            ? Number(execution.endOdometerReading)
+            : null,
+      odometerDistanceKm:
+        t.odometerVerification?.odometerDistanceKm != null
+          ? Number(t.odometerVerification.odometerDistanceKm)
+          : execution?.odometerDistanceKm != null
+            ? Number(execution.odometerDistanceKm)
+            : null,
+      gpsDistanceKm:
+        t.odometerVerification?.gpsDistanceKm != null
+          ? Number(t.odometerVerification.gpsDistanceKm)
+          : execution?.gpsDistanceKm != null
+            ? Number(execution.gpsDistanceKm)
+            : null,
+      discrepancyPercent:
+        t.odometerVerification?.discrepancyPercent != null
+          ? Number(t.odometerVerification.discrepancyPercent)
+          : execution?.discrepancyPercent != null
+            ? Number(execution.discrepancyPercent)
+            : null,
+      isDiscrepancyHeld: t.odometerVerification?.isDiscrepancyHeld ?? false,
       closureNote: closure?.closureNote ?? null,
       pickupAddress: route?.pickupAddress ?? '',
       dropAddress: route?.dropAddress ?? '',
@@ -320,6 +359,8 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
       fullName: d.user?.fullName ?? '',
       phone: d.user?.phone ?? '',
       status: d.status,
+      driverType: d.driverType,
+      monthlySalary: d.monthlySalary != null ? Number(d.monthlySalary) : null,
       vehicleType: d.vehicleTypes.length > 0 ? d.vehicleTypes.join(', ') : null,
       vehicleNumber: null,
       createdAt: d.createdAt,

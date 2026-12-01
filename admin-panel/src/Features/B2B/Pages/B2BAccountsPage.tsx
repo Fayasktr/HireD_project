@@ -70,6 +70,8 @@ export function B2BAccountsPage() {
   const metrics = data?.summary || {
     totalCompanies: total,
     activeCompanies: companiesList.filter((c) => c.status === 'ACTIVE').length,
+    inactiveCompanies: 0,
+    invitedCompanies: companiesList.filter((c) => c.status === 'PENDING').length,
     pendingCompanies: companiesList.filter((c) => c.status === 'PENDING').length,
     suspendedCompanies: companiesList.filter((c) => c.status === 'SUSPENDED').length,
   }
@@ -116,11 +118,12 @@ export function B2BAccountsPage() {
         )}
       </div>
 
-      {/* 4 Metric Cards */}
+      {/* 5 Metric Cards */}
       <B2BMetricsCards
         totalCompanies={metrics.totalCompanies}
         activeCompanies={metrics.activeCompanies}
-        pendingCompanies={metrics.pendingCompanies ?? 0}
+        inactiveCompanies={metrics.inactiveCompanies ?? 0}
+        pendingCompanies={metrics.invitedCompanies ?? metrics.pendingCompanies ?? 0}
         suspendedCompanies={metrics.suspendedCompanies}
         isLoading={isLoading}
       />

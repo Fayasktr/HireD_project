@@ -62,6 +62,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     // KPI Cards
     expect(screen.getByText('TOTAL COMPANIES')).toBeInTheDocument()
     expect(screen.getByText('ACTIVE')).toBeInTheDocument()
+    expect(screen.getByText('INACTIVE')).toBeInTheDocument()
     expect(screen.getByText('INVITED')).toBeInTheDocument()
     expect(screen.getByText('SUSPENDED')).toBeInTheDocument()
 

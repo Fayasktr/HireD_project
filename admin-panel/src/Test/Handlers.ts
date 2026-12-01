@@ -28,10 +28,12 @@ import { REFERENCE_ORDERS, REFERENCE_DRIVERS as ORDER_REFERENCE_DRIVERS } from '
 import { REFERENCE_TRIPS } from '@/Features/Trips/Api/ReferenceTrips'
 import { REFERENCE_STATEMENTS } from '@/Features/Invoices/Api/ReferenceStatements'
 import {
+  REFERENCE_REVENUE_SUMMARY,
   REFERENCE_BILLING_ISSUES,
   REFERENCE_DRIVER_DELAYS,
   REFERENCE_CLIENT_PERFORMANCE,
   REFERENCE_DRIVER_PAYOUTS,
+  REFERENCE_DRIVER_PAYOUT_TRIPS,
   REFERENCE_TRIPS_SUMMARY,
   REFERENCE_ORDERS_SUMMARY,
   REFERENCE_DRIVER_WORK_ACTIVITY,
@@ -4309,7 +4311,10 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })
   }),
 
-  // --- OPERATIONAL REPORTS DESK ---
+  // --- FINANCIAL & REVENUE REPORTS DESK ---
+  http.get('/api/v1/staff/reports/revenue-summary', () => {
+    return HttpResponse.json({ status: 'success', data: REFERENCE_REVENUE_SUMMARY })
+  }),
   http.get('/api/v1/staff/reports/trips-summary', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_TRIPS_SUMMARY })
   }),
@@ -4363,12 +4368,19 @@ export const handlers = [
   http.get('/api/v1/staff/reports/client-volumes', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_CLIENT_PERFORMANCE })
   }),
+  http.get('/api/v1/staff/reports/driver-payouts/:driverId/trips', () => {
+    return HttpResponse.json({ status: 'success', data: REFERENCE_DRIVER_PAYOUT_TRIPS })
+  }),
   http.get('/api/v1/staff/reports/driver-payouts', ({ request }) => {
     const url = new URL(request.url)
     const payoutStatus = url.searchParams.get('payoutStatus')
+    const driverType = url.searchParams.get('driverType')
     let items = [...REFERENCE_DRIVER_PAYOUTS.items]
     if (payoutStatus && payoutStatus !== 'ALL') {
       items = items.filter((it) => it.payoutStatus === payoutStatus)
+    }
+    if (driverType && driverType !== 'ALL') {
+      items = items.filter((it) => it.driverType === driverType)
     }
     return HttpResponse.json({
       status: 'success',

@@ -280,7 +280,7 @@ export function CompanyDetailPage() {
             <span>Account Suspended</span>
           </div>
           <p className="text-xs text-rose-600 leading-relaxed">
-            New transport order creation is blocked. Existing in-flight trips will continue unaffected until fulfillment.
+            New bookings are blocked. Ongoing trips will still finish normally.
           </p>
         </div>
       )}

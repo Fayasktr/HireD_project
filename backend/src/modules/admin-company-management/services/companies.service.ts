@@ -306,19 +306,23 @@ export class CompaniesService implements ICompaniesService {
   public async listCompanies(query: ListCompaniesQueryDto): Promise<PaginatedResult<CompanyPublicDto>> {
     const page = query.page && query.page > 0 ? Number(query.page) : 1;
     const limit = query.limit && query.limit > 0 ? Math.min(Number(query.limit), 100) : 10;
-    const { items, total } = await this.companiesRepository.findAndCountAll({
-      skip: (page - 1) * limit,
-      take: limit,
-      search: query.search,
-      isActive: query.isActive,
-      isSuspended: query.isSuspended,
-      status: query.status,
-      regionId: query.regionId,
-      ...(query.regionIds ? { regionIds: query.regionIds } : {}),
-    });
+    const [{ items, total }, summary] = await Promise.all([
+      this.companiesRepository.findAndCountAll({
+        skip: (page - 1) * limit,
+        take: limit,
+        search: query.search,
+        isActive: query.isActive,
+        isSuspended: query.isSuspended,
+        status: query.status,
+        regionId: query.regionId,
+        ...(query.regionIds ? { regionIds: query.regionIds } : {}),
+      }),
+      this.companiesRepository.countStatusSummary?.(query.regionIds),
+    ]);
     return {
       items: items.map((company) => company.toJSON()),
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 0 },
+      ...(summary ? { summary } : {}),
     };
   }
 

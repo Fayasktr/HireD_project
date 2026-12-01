@@ -1,12 +1,13 @@
 import React, { useState, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, Search, Package, ShieldAlert, History, Filter, RotateCcw, ListChecks } from 'lucide-react'
+import { Plus, Search, Package, ShieldAlert, History, SlidersHorizontal, ListChecks, MoreHorizontal, X } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { DropdownMenu, type DropdownMenuItem } from '@/Components/Ui/Dropdown'
 import { Input } from '@/Components/Ui/Input'
-import { Select } from '@/Components/Ui/Select'
 import { TripsMetricsCards } from '../Components/TripsMetricsCards'
 import { TripsTable } from '../Components/TripsTable'
 import { DiscrepancyHoldsTable } from '../Components/DiscrepancyHoldsTable'
+import { TripFilterDrawer, type TripFilterValues, type TripsTabId } from '../Components/TripFilterDrawer'
 import { CreateTripModal } from '../Components/CreateTripModal'
 import { CreateB2CTripModal } from '../Components/CreateB2CTripModal'
 import { B2CPackagesModal } from '../Components/B2CPackagesModal'
@@ -23,9 +24,21 @@ import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useDebounce } from '@/Hooks/UseDebounce'
-import type { Trip, TripStatus, TripCategory, DiscrepancyListItem } from '../Types'
+import type { Trip, TripStatus, DiscrepancyListItem } from '../Types'
 
-type TripsTabId = TripStatus | 'DELAYED' | 'VARIANCE_HOLDS'
+const STATUS_LABELS: Record<TripsTabId, string> = {
+  ALL: 'All Trips',
+  UNASSIGNED: 'Unassigned',
+  ASSIGNED: 'Assigned',
+  STARTED: 'Active',
+  DELAYED: 'Delayed',
+  COMPLETED: 'Completed',
+  CLOSED: 'Closed',
+  CANCELLED: 'Cancelled',
+  FAILED: 'Failed',
+  INTERRUPTED: 'Interrupted',
+  VARIANCE_HOLDS: 'Variance Holds',
+}
 
 export const TripsPage: React.FC = () => {
   const navigate = useNavigate()
@@ -56,12 +69,15 @@ export const TripsPage: React.FC = () => {
     setSearchParams(next)
   }
 
-  // Phase 2 Filter States (FR-901 to FR-905)
-  const [entityType, setEntityType] = useState<'ALL' | 'B2B' | 'B2C'>('ALL')
-  const [category, setCategory] = useState<TripCategory | 'ALL'>('ALL')
-  const [b2cType, setB2cType] = useState<'ALL' | 'ONE_WAY' | 'ROUND_TRIP'>('ALL')
-  const [selectedDate, setSelectedDate] = useState<string>('')
-  const [includeCompleted, setIncludeCompleted] = useState<boolean>(false)
+  // Phase 2 Applied Filter State (updated only on Apply/Reset)
+  const [appliedFilters, setAppliedFilters] = useState<Omit<TripFilterValues, 'statusTab'>>({
+    entityType: 'ALL',
+    category: 'ALL',
+    b2cType: 'ALL',
+    selectedDate: '',
+    includeCompleted: false,
+  })
+  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false)
 
   // Modal States
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -87,7 +103,14 @@ export const TripsPage: React.FC = () => {
   const { data: pendingReviewsData } = usePendingBackdatedReviews({ page: 1, limit: 10 })
   const pendingReviewsCount = pendingReviewsData?.pagination?.total ?? pendingReviewsData?.items?.length ?? 0
 
-  const filterKey = JSON.stringify([regionId, debouncedSearch, entityType, category, b2cType, selectedDate])
+  const filterKey = JSON.stringify([
+    regionId,
+    debouncedSearch,
+    appliedFilters.entityType,
+    appliedFilters.category,
+    appliedFilters.b2cType,
+    appliedFilters.selectedDate,
+  ])
   const page = delayed && delayedPage.filterKey === filterKey ? delayedPage.number : 1
 
   // Standard trips list (when not viewing variance holds)
@@ -103,11 +126,11 @@ export const TripsPage: React.FC = () => {
     delayed: delayed || undefined,
     regionId,
     page: delayed ? page : undefined,
-    entityType,
-    category,
-    b2cType,
-    date: selectedDate || undefined,
-    includeCompleted: statusTab === 'COMPLETED' ? true : includeCompleted,
+    entityType: appliedFilters.entityType,
+    category: appliedFilters.category,
+    b2cType: appliedFilters.b2cType,
+    date: appliedFilters.selectedDate || undefined,
+    includeCompleted: statusTab === 'COMPLETED' ? true : appliedFilters.includeCompleted,
     limit: 25,
   })
 
@@ -150,149 +173,137 @@ export const TripsPage: React.FC = () => {
     navigate(`/trips/${tripId}`)
   }
 
-  const tabs: { id: TripsTabId; label: string; badge?: number }[] = [
-    { id: 'ALL', label: 'All Trips' },
-    { id: 'UNASSIGNED', label: 'Unassigned' },
-    { id: 'ASSIGNED', label: 'Assigned' },
-    { id: 'STARTED', label: 'Active' },
-    { id: 'DELAYED', label: 'Delayed' },
-    { id: 'COMPLETED', label: 'Completed' },
-    { id: 'VARIANCE_HOLDS', label: 'Variance Holds', badge: heldCount },
-  ]
+  const activeFilterCount =
+    (statusTab !== 'ALL' ? 1 : 0) +
+    (appliedFilters.entityType !== 'ALL' ? 1 : 0) +
+    (appliedFilters.category !== 'ALL' ? 1 : 0) +
+    (appliedFilters.b2cType !== 'ALL' ? 1 : 0) +
+    (appliedFilters.selectedDate ? 1 : 0) +
+    (appliedFilters.includeCompleted ? 1 : 0)
 
-  const hasAdvancedFilters =
-    entityType !== 'ALL' ||
-    category !== 'ALL' ||
-    b2cType !== 'ALL' ||
-    Boolean(selectedDate) ||
-    includeCompleted
+  const hasAdvancedFilters = activeFilterCount > 0
 
   const handleResetFilters = () => {
-    setEntityType('ALL')
-    setCategory('ALL')
-    setB2cType('ALL')
-    setSelectedDate('')
-    setIncludeCompleted(false)
+    setStatusTab('ALL')
+    setAppliedFilters({
+      entityType: 'ALL',
+      category: 'ALL',
+      b2cType: 'ALL',
+      selectedDate: '',
+      includeCompleted: false,
+    })
   }
 
+  const secondaryActionItems: DropdownMenuItem[] = [
+    ...(canReviewBackdated
+      ? [
+          {
+            id: 'offline-reviews',
+            label: 'Offline Reviews',
+            icon: <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />,
+            badge: pendingReviewsCount > 0 ? String(pendingReviewsCount) : undefined,
+            onClick: () => setIsPendingReviewsOpen(true),
+          },
+        ]
+      : []),
+    ...(canLogOfflineTrip
+      ? [
+          {
+            id: 'log-offline-trip',
+            label: 'Log Offline Trip',
+            icon: <History className="w-3.5 h-3.5 text-primary" />,
+            onClick: () => setIsCreateBackdatedOpen(true),
+          },
+        ]
+      : []),
+    ...(canViewPrices
+      ? [
+          {
+            id: 'b2c-packages',
+            label: 'B2C Packages',
+            icon: <Package className="w-3.5 h-3.5 text-primary" />,
+            onClick: () => setIsB2CPackagesOpen(true),
+          },
+        ]
+      : []),
+    ...(canReviewBackdated
+      ? [
+          {
+            id: 'work-type-checklists',
+            label: 'Work Type Checklists',
+            icon: <ListChecks className="w-3.5 h-3.5 text-primary" />,
+            onClick: () => setIsWorkTypeTemplatesOpen(true),
+          },
+        ]
+      : []),
+  ]
+
   return (
-    <div className="@container space-y-6">
-      {/* Action Header */}
-      <div className="flex flex-wrap items-center gap-2.5 sm:justify-end">
-        {canReviewBackdated && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setIsPendingReviewsOpen(true)}
-            size="sm"
-            className="h-9 border-amber-300 text-amber-800 hover:bg-amber-50 font-semibold"
-          >
-            <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-            <span>Offline Reviews</span>
-            {pendingReviewsCount > 0 && (
-              <span className="bg-amber-600 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full ml-0.5">
-                {pendingReviewsCount}
-              </span>
-            )}
-          </Button>
-        )}
+    <div className="@container space-y-5">
+      {/* Action Header: 1 Primary CTA + Secondary Menu */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-text-muted">
+          Monitor active dispatches, triage unassigned bookings, and resolve odometer variance holds.
+        </p>
 
-        {canLogOfflineTrip && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setIsCreateBackdatedOpen(true)}
-            size="sm"
-            className="h-9 border-purple-200 text-primary hover:bg-purple-50 font-semibold"
-          >
-            <History className="w-3.5 h-3.5" />
-            <span>Log Offline Trip</span>
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
+          {secondaryActionItems.length > 0 && (
+            <DropdownMenu
+              align="right"
+              items={secondaryActionItems}
+              trigger={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 font-semibold"
+                >
+                  <MoreHorizontal className="w-4 h-4 text-text-muted" />
+                  <span>Tools</span>
+                  {pendingReviewsCount > 0 && canReviewBackdated && (
+                    <span className="bg-amber-600 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full tabular-nums">
+                      {pendingReviewsCount}
+                    </span>
+                  )}
+                </Button>
+              }
+            />
+          )}
 
-        {canViewPrices && <Button
-          type="button"
-          variant="outline"
-          onClick={() => setIsB2CPackagesOpen(true)}
-          size="sm"
-          className="h-9 border-purple-200 text-primary hover:bg-purple-50 font-semibold"
-        >
-          <Package className="w-3.5 h-3.5" />
-          <span>B2C Packages</span>
-        </Button>}
+          {canBookB2C && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsB2CTripModalOpen(true)}
+              size="sm"
+              className="h-9 border-purple-200 text-primary hover:bg-purple-50 font-semibold"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Book B2C Trip</span>
+            </Button>
+          )}
 
-        {canReviewBackdated && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setIsWorkTypeTemplatesOpen(true)}
-            className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
-          >
-            <ListChecks className="w-3.5 h-3.5" />
-            <span>Work Type Checklists</span>
-          </Button>
-        )}
-
-        {canBookB2C && <Button
-          type="button"
-          onClick={() => setIsB2CTripModalOpen(true)}
-          size="sm"
-          className="h-9 bg-purple-700 hover:bg-purple-800 font-semibold"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Book B2C Trip</span>
-        </Button>}
-
-        {canBookB2C && <Button
-          type="button"
-          onClick={() => setIsCreateModalOpen(true)}
-          size="sm"
-          className="h-9 font-semibold"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Create Trip</span>
-        </Button>}
+          {canBookB2C && (
+            <Button
+              type="button"
+              onClick={() => setIsCreateModalOpen(true)}
+              size="sm"
+              className="h-9 font-semibold"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Create Trip</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* KPI Stat Cards */}
       <TripsMetricsCards summary={summaryData} isLoading={isLoadingSummary} />
 
-      {/* Filter and Search Bar */}
-      <div className="@container p-4 bg-surface border border-border rounded-2xl space-y-3 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Status Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {tabs.map((tab) => {
-              const isActive = statusTab === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => setStatusTab(tab.id)}
-                  className={`h-8 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
-                    isActive
-                      ? 'bg-primary text-white shadow-xs'
-                      : 'bg-page text-text-muted hover:text-text hover:bg-gray-200/60'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  {tab.badge !== undefined && tab.badge > 0 && (
-                    <span
-                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                        isActive ? 'bg-white text-primary' : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Search Input */}
-          <div className="w-full @min-[54rem]:w-80">
+      {/* Search & Filter Toolbar */}
+      <div className="@container p-3.5 sm:p-4 bg-surface border border-border rounded-2xl space-y-3 shadow-2xs">
+        <div className="flex items-center gap-2.5 w-full">
+          <div className="flex-1 min-w-0">
             <Input
               type="search"
               aria-label="Search trips"
@@ -300,115 +311,126 @@ export const TripsPage: React.FC = () => {
               placeholder="Search code, client, phone, location..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-10 text-xs bg-page"
+              className="h-9 text-xs bg-page"
             />
           </div>
-        </div>
 
-        {/* Phase 2 Filter Controls Row (FR-901 to FR-905) */}
-        <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1.5 text-text-muted font-semibold text-[11px] uppercase mr-1">
-              <Filter className="w-3.5 h-3.5" />
-              <span>Filters:</span>
-            </div>
-
-            {/* Entity Filter (FR-903) */}
-            <div className="w-32">
-              <Select
-                id="filter-entity-type"
-                value={entityType}
-                onChange={(val) => {
-                  setEntityType(val as 'ALL' | 'B2B' | 'B2C')
-                  if (val === 'B2B') setB2cType('ALL')
-                  if (val === 'B2C') setCategory('ALL')
-                }}
-                options={[
-                  { value: 'ALL', label: 'All Entities' },
-                  { value: 'B2B', label: 'B2B Corporate' },
-                  { value: 'B2C', label: 'B2C Retail' },
-                ]}
-              />
-            </div>
-
-            {/* B2B Category Filter (FR-903) */}
-            {entityType !== 'B2C' && (
-              <div className="w-40">
-                <Select
-                  id="filter-category"
-                  value={category}
-                  onChange={(val) => setCategory(val as TripCategory | 'ALL')}
-                  options={[
-                    { value: 'ALL', label: 'All Categories' },
-                    { value: 'DELIVERY', label: 'Delivery' },
-                    { value: 'RETURN', label: 'Return' },
-                    { value: 'VEHICLE_CHANGE', label: 'Vehicle Change' },
-                    { value: 'OTHER_WORKS', label: 'Other Works' },
-                  ]}
-                />
-              </div>
-            )}
-
-            {/* B2C Trip Type Filter (FR-903) */}
-            {entityType !== 'B2B' && (
-              <div className="w-36">
-                <Select
-                  id="filter-b2c-type"
-                  value={b2cType}
-                  onChange={(val) => setB2cType(val as 'ALL' | 'ONE_WAY' | 'ROUND_TRIP')}
-                  options={[
-                    { value: 'ALL', label: 'All B2C Types' },
-                    { value: 'ONE_WAY', label: 'One Way' },
-                    { value: 'ROUND_TRIP', label: 'Round Trip' },
-                  ]}
-                />
-              </div>
-            )}
-
-            {/* Date Filter (FR-903) */}
-            <div className="w-36">
-              <Input
-                id="filter-trip-date"
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="h-10 text-xs bg-page"
-                title="Filter by execution date"
-              />
-            </div>
-
-            {/* FR-901: Hide/Show Completed Trips for Today */}
-            {statusTab !== 'COMPLETED' && !delayed && (
-              <label
-                htmlFor="toggle-include-completed"
-                className="flex h-10 items-center gap-1.5 text-xs text-text-muted hover:text-text cursor-pointer select-none bg-page px-2.5 rounded-xl border border-border"
+          <Button
+            type="button"
+            variant={isFilterDrawerOpen || hasAdvancedFilters ? 'primary' : 'outline'}
+            size="sm"
+            aria-expanded={isFilterDrawerOpen}
+            aria-label="Filters"
+            onClick={() => setIsFilterDrawerOpen(true)}
+            className="h-9 px-3.5 text-xs font-semibold shrink-0"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Filters</span>
+            {activeFilterCount > 0 && (
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums ${
+                  isFilterDrawerOpen || hasAdvancedFilters
+                    ? 'bg-white text-primary'
+                    : 'bg-primary text-white'
+                }`}
               >
-                <input
-                  id="toggle-include-completed"
-                  type="checkbox"
-                  checked={includeCompleted}
-                  onChange={(e) => setIncludeCompleted(e.target.checked)}
-                  className="rounded border-gray-300 text-primary focus:ring-primary h-3.5 w-3.5"
-                />
-                <span>Include Completed</span>
-              </label>
+                {activeFilterCount}
+              </span>
             )}
-          </div>
-
-          {/* Reset Filters */}
-          {hasAdvancedFilters && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleResetFilters}
-              className="h-10 text-text-muted hover:text-text"
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>Reset Filters</span>
-            </Button>
-          )}
+          </Button>
         </div>
+
+        {/* Active Filter Chips */}
+        {hasAdvancedFilters && (
+          <div className="pt-2.5 border-t border-border flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-[11px] font-semibold text-text-muted">Active:</span>
+            {statusTab !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-page border border-border font-medium">
+                <span>Status: {STATUS_LABELS[statusTab]}</span>
+                <button
+                  type="button"
+                  onClick={() => setStatusTab('ALL')}
+                  aria-label="Clear status filter"
+                  className="hover:text-rose-600 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {appliedFilters.entityType !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-page border border-border font-medium">
+                <span>Entity: {appliedFilters.entityType}</span>
+                <button
+                  type="button"
+                  onClick={() => setAppliedFilters((prev) => ({ ...prev, entityType: 'ALL' }))}
+                  aria-label="Clear entity filter"
+                  className="hover:text-rose-600 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {appliedFilters.category !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-page border border-border font-medium">
+                <span>Category: {appliedFilters.category}</span>
+                <button
+                  type="button"
+                  onClick={() => setAppliedFilters((prev) => ({ ...prev, category: 'ALL' }))}
+                  aria-label="Clear category filter"
+                  className="hover:text-rose-600 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {appliedFilters.b2cType !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-page border border-border font-medium">
+                <span>B2C: {appliedFilters.b2cType}</span>
+                <button
+                  type="button"
+                  onClick={() => setAppliedFilters((prev) => ({ ...prev, b2cType: 'ALL' }))}
+                  aria-label="Clear B2C type filter"
+                  className="hover:text-rose-600 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {appliedFilters.selectedDate && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-page border border-border font-medium">
+                <span>Date: {appliedFilters.selectedDate}</span>
+                <button
+                  type="button"
+                  onClick={() => setAppliedFilters((prev) => ({ ...prev, selectedDate: '' }))}
+                  aria-label="Clear date filter"
+                  className="hover:text-rose-600 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {appliedFilters.includeCompleted && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-page border border-border font-medium">
+                <span>Include Completed</span>
+                <button
+                  type="button"
+                  onClick={() => setAppliedFilters((prev) => ({ ...prev, includeCompleted: false }))}
+                  aria-label="Clear completed filter"
+                  className="hover:text-rose-600 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="text-[11px] font-semibold text-primary hover:underline ml-auto cursor-pointer"
+            >
+              Reset all
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Content View: Standard Table vs. Variance Holds Queue */}
@@ -573,6 +595,18 @@ export const TripsPage: React.FC = () => {
           onClose={() => setIsWorkTypeTemplatesOpen(false)}
         />
       )}
+
+      <TripFilterDrawer
+        isOpen={isFilterDrawerOpen}
+        onClose={() => setIsFilterDrawerOpen(false)}
+        filters={{ statusTab, ...appliedFilters }}
+        heldCount={heldCount}
+        onApply={({ statusTab: nextStatus, ...rest }) => {
+          setStatusTab(nextStatus)
+          setAppliedFilters(rest)
+        }}
+        onReset={handleResetFilters}
+      />
     </div>
   )
 }

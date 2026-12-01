@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { DriversTable } from '../DriversTable'
 import { DriverProfile } from '../DriverProfile'
-import { DriverOnboardingTable } from '../DriverOnboardingTable'
+import { DriverOnboardingCards } from '../DriverOnboardingCards'
 import { DriverOnboardingDrawer } from '../DriverOnboardingDrawer'
 import { DriverLeadsTable } from '../DriverLeadsTable'
 import { getDriverRegionNames, formatDriverRegions } from '../../Utils/DriverRegionUtils'
@@ -152,21 +152,18 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
     })
   })
 
-  describe('DriverOnboardingTable', () => {
+  describe('DriverOnboardingCards', () => {
     it('displays multiple operating regions for applicant with multiple regions', () => {
       render(
         <QueryClientProvider client={queryClient}>
-          <DriverOnboardingTable
+          <DriverOnboardingCards
             drivers={[onboardingApplicant]}
-            isLoading={false}
             onSelectDriver={vi.fn()}
           />
         </QueryClientProvider>
       )
 
-      expect(screen.getByText('Operating Regions')).toBeInTheDocument()
-      expect(screen.getByText('Bengaluru')).toBeInTheDocument()
-      expect(screen.getByText('Mysuru')).toBeInTheDocument()
+      expect(screen.getByText('Bengaluru, Mysuru')).toBeInTheDocument()
     })
   })
 

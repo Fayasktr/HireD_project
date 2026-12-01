@@ -3,7 +3,6 @@ import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { useCreateApprovalMutation } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
 import React, { useState } from 'react'
 import {
-  CreditCard,
   ShieldCheck,
   Calendar,
   Clock,
@@ -14,8 +13,22 @@ import {
   Briefcase,
   MapPin,
   RotateCcw,
+  Phone,
+  Mail,
+  LayoutGrid,
+  Car,
+  CheckCircle2,
+  Play,
+  Copy,
+  Check,
+  Landmark,
+  Wallet,
+  User,
+  CreditCard,
+  Pencil,
 } from 'lucide-react'
 import { Alert, Button, Spinner } from '@/Components/Ui'
+import { formatOnboardingDate } from '../Utils/OnboardingReview'
 import { SuspendDriverModal } from './SuspendDriverModal'
 import { ReactivateDriverModal } from './ReactivateDriverModal'
 import { DocumentViewerModal } from './DocumentViewerModal'
@@ -45,6 +58,15 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
   const [isReactivateModalOpen, setIsReactivateModalOpen] = useState(false)
   const [viewingDoc, setViewingDoc] = useState<DriverDocumentItem | null>(null)
   const [isDocModalOpen, setIsDocModalOpen] = useState(false)
+  const [copiedField, setCopiedField] = useState<'account' | 'ifsc' | null>(null)
+  const [isEditingEmployment, setIsEditingEmployment] = useState(false)
+
+  const handleCopy = (field: 'account' | 'ifsc', value?: string | null) => {
+    if (!value) return
+    void navigator.clipboard?.writeText(value)
+    setCopiedField(field)
+    window.setTimeout(() => setCopiedField(null), 1500)
+  }
 
   // Driver Type & Compensation Configuration State (Phase 2 FR-501, FR-504)
   const [selectedDriverType, setSelectedDriverType] = useState<string>(
@@ -68,14 +90,38 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
   const updateProfileMutation = useUpdateDriverProfile()
   const proposePercentage = useCreateApprovalMutation()
 
+  const driverTypeOptions = [
+    { id: 'SALARIED', label: 'Salaried + %' },
+    { id: 'COMMISSION_FULL_TIME', label: 'Commission (Full-Time)' },
+    { id: 'COMMISSION_PART_TIME', label: 'Commission (Part-Time)' },
+    { id: 'OUTSOURCED', label: 'Outsourced / Partner' },
+  ] as const
+
+  const selectedDriverTypeLabel =
+    driverTypeOptions.find((t) => t.id === selectedDriverType)?.label ?? 'Commission (Full-Time)'
+
+  const handleCancelEmploymentEdit = () => {
+    setSelectedDriverType(
+      (driver.driverType === 'COMMISSION' ? 'COMMISSION_FULL_TIME' : driver.driverType) || 'COMMISSION_FULL_TIME'
+    )
+    setSalaryAmount(driver.monthlySalary != null ? String(driver.monthlySalary) : '')
+    setSalaryPercentage(Number(driver.salaryPayoutPercent ?? driver.salaryPercentageOverride ?? 25))
+    setIsEditingEmployment(false)
+  }
+
   const handleProposePercentage = () => {
     if (!canProposePercentage) return
-    proposePercentage.mutate({
-      requestType: 'DRIVER_SALARY_CHANGE',
-      targetType: 'DRIVER',
-      targetId: driver.id,
-      payloadJson: { salaryPayoutPercent: salaryPercentage },
-    })
+    proposePercentage.mutate(
+      {
+        requestType: 'DRIVER_SALARY_CHANGE',
+        targetType: 'DRIVER',
+        targetId: driver.id,
+        payloadJson: { salaryPayoutPercent: salaryPercentage },
+      },
+      {
+        onSuccess: () => setIsEditingEmployment(false),
+      }
+    )
   }
 
   const handleSaveConfiguration = async () => {
@@ -105,6 +151,7 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
         },
       })
       toast.success('Driver profile settings saved.')
+      setIsEditingEmployment(false)
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to save driver profile settings.'))
     }
@@ -291,14 +338,44 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
 
   const initials = (driver.fullName?.trim() || 'DR').slice(0, 2).toUpperCase()
   const location = [driver.locality, driver.district, driver.pincode].filter(Boolean).join(', ')
+  const rawBankDocStatus = String(
+    bankDetails?.passbookDocumentStatus ||
+      bankVerificationStatus ||
+      passbookDoc?.status ||
+      'Not provided'
+  )
+  const isBankApprovedStatus = rawBankDocStatus.toUpperCase() === 'APPROVED' || rawBankDocStatus.toUpperCase() === 'VERIFIED'
 
   return (
     <>
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-2xs">
-        {/* Header */}
-        <div className="p-4 sm:p-6 border-b border-border flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-3 sm:gap-4 min-w-0">
-            <div className="relative w-12 h-12 rounded-2xl overflow-hidden bg-primary text-white font-bold text-base flex items-center justify-center shadow-xs shrink-0">
+      <div className="space-y-5">
+        {/* Hero Profile Banner */}
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-r from-surface via-[#FAF7FF] to-[#EADCFD] p-5 sm:p-6 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* Decorative layered lavender & frosted shades on the right */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 520 180"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-y-0 right-0 h-full w-3/4 sm:w-1/2 max-w-[540px]"
+          >
+            <defs>
+              <linearGradient id="heroShadePrimary" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#9D4EDD" stopOpacity="0.06" />
+                <stop offset="100%" stopColor="#7C3AED" stopOpacity="0.18" />
+              </linearGradient>
+              <linearGradient id="heroShadeDeep" x1="20%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#C4B5FD" stopOpacity="0.14" />
+                <stop offset="100%" stopColor="#9D4EDD" stopOpacity="0.24" />
+              </linearGradient>
+            </defs>
+            <path d="M90,180 C180,115 260,40 365,0 L520,0 L520,180 Z" fill="url(#heroShadePrimary)" />
+            <path d="M175,180 C255,130 335,72 455,0 L520,0 L520,68 C425,112 340,152 245,180 Z" fill="#FFFFFF" fillOpacity="0.48" />
+            <path d="M270,180 C345,142 425,95 520,58 L520,180 Z" fill="url(#heroShadeDeep)" />
+            <path d="M350,180 C410,155 465,126 520,104 L520,180 Z" fill="#FFFFFF" fillOpacity="0.22" />
+          </svg>
+
+          <div className="relative z-10 flex items-start sm:items-center gap-4 min-w-0">
+            <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden bg-gradient-to-br from-info-bg to-primary/15 border border-primary/20 text-primary font-bold text-lg flex items-center justify-center shadow-2xs shrink-0">
               {driver.profileImageUrl ? (
                 <img
                   src={driver.profileImageUrl}
@@ -316,106 +393,144 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
               </span>
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs font-semibold text-primary bg-info-bg px-2.5 py-0.5 rounded-lg border border-info-border shrink-0">
                   {driver.driverCode}
                 </span>
                 <span
-                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider shrink-0 ${
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider shrink-0 inline-flex items-center gap-1 ${
                     driver.status === 'ACTIVE'
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      ? 'bg-success-bg text-success-text border border-success-border'
                       : driver.status === 'SUSPENDED'
-                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      ? 'bg-danger-bg text-danger-text border border-danger-border'
+                      : 'bg-warning-bg text-warning-text border border-warning-border'
                   }`}
                 >
+                  {driver.status === 'ACTIVE' && <CheckCircle2 className="w-3 h-3" />}
                   {(driver.status || 'UNKNOWN').replace(/_/g, ' ')}
                 </span>
                 {driver.isOnline && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full shrink-0">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     Online
                   </span>
                 )}
               </div>
-              <h2 className="text-lg sm:text-xl font-bold text-text mt-1 truncate">{displayName}</h2>
-              <p className="text-xs text-text-muted mt-0.5 font-mono truncate">
-                {driver.phone} {driver.email ? `• ${driver.email}` : ''}
-              </p>
-              {location && <p className="mt-1 text-sm text-text-muted">{location}</p>}
+              <h2 className="text-lg sm:text-xl font-bold text-text mt-1.5 tracking-tight truncate">{displayName}</h2>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted mt-1">
+                <span className="inline-flex items-center gap-1 font-mono">
+                  <Phone className="w-3 h-3 text-primary/70 shrink-0" />
+                  {driver.phone}
+                </span>
+                {driver.email && (
+                  <span className="inline-flex items-center gap-1 truncate">
+                    <Mail className="w-3 h-3 text-primary/70 shrink-0" />
+                    <span className="truncate">{driver.email}</span>
+                  </span>
+                )}
+                {location && (
+                  <span className="inline-flex items-center gap-1 truncate">
+                    <MapPin className="w-3 h-3 text-primary/70 shrink-0" />
+                    <span className="truncate">{location}</span>
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
-          {isSuspended ? (
-            canEditCompensation && (
-              <Button variant="outline" size="sm" onClick={() => setIsReactivateModalOpen(true)}>
-                Reactivate Driver
-              </Button>
-            )
-          ) : (
-            canManageDriver && (
-              <Button variant="danger" size="sm" onClick={() => setIsSuspendModalOpen(true)}>
-                Suspend Account
-              </Button>
-            )
-          )}
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center gap-4 lg:gap-6 shrink-0">
+            {/* Compact 2-in-a-row Borderless Inline Metrics */}
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-2.5 lg:border-l lg:border-border/70 lg:pl-6">
+              {[
+                { label: 'Total Trips', value: driver.totalTrips?.toLocaleString('en-IN') ?? '—', icon: Car },
+                { label: 'Completed Trips', value: driver.completedTrips?.toLocaleString('en-IN') ?? '—', icon: CheckCircle2 },
+                { label: 'Ongoing Trips', value: driver.ongoingTrips?.toLocaleString('en-IN') ?? '—', icon: Play },
+                { label: 'Joined On', value: driver.createdAt ? formatOnboardingDate(driver.createdAt) : '—', icon: Calendar },
+              ].map(({ label, value, icon: StatIcon }) => (
+                <div key={label} className="min-w-[105px] flex items-start gap-2">
+                  <StatIcon className="w-3.5 h-3.5 text-primary/80 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <dt className="text-[11px] font-medium text-text-muted whitespace-nowrap">
+                      {label}
+                    </dt>
+                    <dd className="text-base sm:text-lg font-bold text-text tabular-nums leading-tight mt-0.5">
+                      {value}
+                    </dd>
+                  </div>
+                </div>
+              ))}
+              {canViewPrices && driver.walletBalance != null && (
+                <div className="col-span-2 pt-1 border-t border-border/50 flex items-baseline justify-between gap-3">
+                  <dt className="flex items-center gap-1.5 text-[11px] font-medium text-text-muted">
+                    <Wallet className="w-3.5 h-3.5 text-primary/80 shrink-0" aria-hidden="true" />
+                    <span>Wallet Balance</span>
+                  </dt>
+                  <dd className="text-sm font-bold text-primary tabular-nums">
+                    ₹{Number(driver.walletBalance).toLocaleString('en-IN')}
+                  </dd>
+                </div>
+              )}
+            </dl>
+
+            <div className="shrink-0 self-start sm:self-center">
+              {isSuspended ? (
+                canEditCompensation && (
+                  <Button variant="outline" size="sm" onClick={() => setIsReactivateModalOpen(true)}>
+                    Reactivate Driver
+                  </Button>
+                )
+              ) : (
+                canManageDriver && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsSuspendModalOpen(true)}
+                    className="border-danger-border bg-white/85 backdrop-blur-xs text-danger-text hover:bg-danger-bg hover:border-danger/40 font-semibold shadow-2xs"
+                  >
+                    <XCircle className="w-3.5 h-3.5" />
+                    Suspend Account
+                  </Button>
+                )
+              )}
+            </div>
+          </div>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex border-b border-border bg-gray-50/70 px-4 sm:px-6 overflow-x-auto scrollbar-none shrink-0">
+        {/* Pill Tab Navigation */}
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none">
           {([
-            { id: 'OVERVIEW', label: 'Profile' },
-            ...(canReadKyc ? [{ id: 'KYC', label: 'KYC Documents' } as const] : []),
-            { id: 'CALENDAR', label: 'Availability & Shifts' },
+            { id: 'OVERVIEW', label: 'Profile', icon: LayoutGrid },
+            ...(canReadKyc ? [{ id: 'KYC', label: 'KYC Documents', icon: FileText } as const] : []),
+            { id: 'CALENDAR', label: 'Availability & Shifts', icon: Calendar },
           ] as const).map((tab) => {
             const isActive = activeTab === tab.id
+            const TabIcon = tab.icon
             return (
               <button
                 key={tab.id}
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => setActiveTab(tab.id)}
-                className={`py-3 px-4 text-xs font-bold transition-all border-b-2 cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   isActive
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-text-muted hover:text-text'
+                    ? 'bg-primary text-white shadow-xs'
+                    : 'bg-surface border border-border text-text-muted hover:text-text hover:border-primary/30'
                 }`}
               >
-                {tab.label}
+                <TabIcon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
               </button>
             )
           })}
         </div>
 
         {/* Tab Contents */}
-        <div className="p-4 sm:p-6">
+        <div>
           {activeTab === 'OVERVIEW' && (
-            <div className="space-y-6">
-              {/* Quick Stat Tiles */}
-              <dl className={`grid gap-3 ${canViewPrices && driver.walletBalance != null ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
-                {[
-                  { label: 'Total Trips', count: driver.totalTrips },
-                  { label: 'Completed Trips', count: driver.completedTrips },
-                  { label: 'Ongoing Trips', count: driver.ongoingTrips },
-                ].map(({ label, count }) => (
-                  <div key={label} className="p-3.5 bg-gray-50 rounded-xl border border-border text-center">
-                    <dt className="text-[10px] font-semibold uppercase text-text-muted">{label}</dt>
-                    <dd className="text-lg font-bold text-text mt-0.5">{count?.toLocaleString('en-IN') ?? '—'}</dd>
-                  </div>
-                ))}
-                {canViewPrices && driver.walletBalance != null && (
-                  <div className="p-3.5 bg-gray-50 rounded-xl border border-border text-center">
-                    <dt className="text-[10px] font-semibold uppercase text-text-muted">Wallet Balance</dt>
-                    <dd className="text-lg font-bold text-primary mt-0.5">
-                      ₹{Number(driver.walletBalance).toLocaleString('en-IN')}
-                    </dd>
-                  </div>
-                )}
-              </dl>
-
+            <div className="space-y-5">
               {/* Suspension Banner if Suspended */}
               {isSuspended && driver.suspensionReason && (
-                <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-950 space-y-1">
+                <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-950 space-y-1">
                   <div className="flex items-center gap-2 font-bold text-rose-900">
                     <AlertTriangle className="w-4 h-4 text-rose-600" />
                     Account Suspended on {driver.suspendedAt ? new Date(driver.suspendedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Recent'}
@@ -424,58 +539,105 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
                 </div>
               )}
 
-              <div className={`grid items-start gap-6 ${canReadKyc ? 'lg:grid-cols-2' : ''}`}>
+              <div className={`grid items-stretch gap-5 ${canReadKyc ? 'lg:grid-cols-2' : ''}`}>
                 {/* Banking & Settlement */}
                 {canReadKyc && (
-                  <div className="space-y-3">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
-                      <CreditCard className="w-4 h-4 text-gray-400" />
-                      Direct Settlement Details
-                    </h3>
+                  <div className="rounded-2xl border border-border bg-surface p-5 shadow-2xs flex flex-col space-y-4">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-xl bg-info-bg text-primary border border-info-border/70 flex items-center justify-center shrink-0">
+                        <Landmark className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-text tracking-tight">
+                          Direct Settlement Details
+                        </h3>
+                        <p className="text-[11px] text-text-muted">
+                          Driver&apos;s bank account for payouts and settlements.
+                        </p>
+                      </div>
+                    </div>
                     {bank.isLoading && <Spinner ariaLabel="Loading bank details" />}
                     {bank.isError && (
                       <Alert variant="error" title="Could not load bank details">
                         <Button variant="outline" size="sm" className="mt-2" onClick={() => void bank.refetch()}>Retry</Button>
                       </Alert>
                     )}
-                    <div className="p-4 bg-surface rounded-xl border border-border grid grid-cols-2 gap-4 text-xs">
-                      <div>
-                        <span className="text-text-muted">Bank Account Name:</span>
-                        <p className="font-medium text-text mt-0.5">
+                    <div className="divide-y divide-border/70 text-xs flex-1">
+                      <div className="py-3 flex items-center justify-between gap-4">
+                        <span className="inline-flex items-center gap-2 text-text-muted">
+                          <User className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                          <span>Bank Account Name:</span>
+                        </span>
+                        <span className="font-semibold text-text text-right">
                           {bankDetails?.accountHolderName || driver.bankAccountName || 'Not provided'}
-                        </p>
+                        </span>
                       </div>
-                      <div>
-                        <span className="text-text-muted">Account Number:</span>
-                        <p className="font-mono font-bold text-text mt-0.5">
-                          {bankDetails?.accountNumber ||
-                            (typeof driver.bankAccountNumber === 'string' &&
-                            driver.bankAccountNumber.length > 0
-                              ? `•••• •••• ${driver.bankAccountNumber.slice(-4)}`
-                              : 'Not provided')}
-                        </p>
+                      <div className="py-3 flex items-center justify-between gap-4">
+                        <span className="inline-flex items-center gap-2 text-text-muted">
+                          <CreditCard className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                          <span>Account Number:</span>
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-text tabular-nums">
+                            {bankDetails?.accountNumber ||
+                              (typeof driver.bankAccountNumber === 'string' &&
+                              driver.bankAccountNumber.length > 0
+                                ? `•••• •••• ${driver.bankAccountNumber.slice(-4)}`
+                                : 'Not provided')}
+                          </span>
+                          {(bankDetails?.accountNumber || driver.bankAccountNumber) && (
+                            <button
+                              type="button"
+                              aria-label="Copy account number"
+                              onClick={() => handleCopy('account', bankDetails?.accountNumber || driver.bankAccountNumber)}
+                              className="p-1.5 rounded-lg border border-border bg-page hover:bg-surface-muted text-text-muted hover:text-primary transition-colors cursor-pointer"
+                            >
+                              {copiedField === 'account' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div>
-                        <span className="text-text-muted">IFSC Code:</span>
-                        <p className="font-mono font-medium text-text mt-0.5">
-                          {bankDetails?.ifscCode || driver.bankIfscCode || 'Not provided'}
-                        </p>
+                      <div className="py-3 flex items-center justify-between gap-4">
+                        <span className="inline-flex items-center gap-2 text-text-muted">
+                          <Landmark className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                          <span>IFSC Code:</span>
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-semibold text-text">
+                            {bankDetails?.ifscCode || driver.bankIfscCode || 'Not provided'}
+                          </span>
+                          {(bankDetails?.ifscCode || driver.bankIfscCode) && (
+                            <button
+                              type="button"
+                              aria-label="Copy IFSC code"
+                              onClick={() => handleCopy('ifsc', bankDetails?.ifscCode || driver.bankIfscCode)}
+                              className="p-1.5 rounded-lg border border-border bg-page hover:bg-surface-muted text-text-muted hover:text-primary transition-colors cursor-pointer"
+                            >
+                              {copiedField === 'ifsc' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div>
-                        <span className="text-text-muted">Document status:</span>
-                        <p className="font-medium text-text mt-0.5">
-                          {String(
-                            bankDetails?.passbookDocumentStatus ||
-                              bankVerificationStatus ||
-                              passbookDoc?.status ||
-                              'Not provided'
-                          ).replace(/_/g, ' ')}
-                        </p>
+                      <div className="py-3 flex items-center justify-between gap-4">
+                        <span className="inline-flex items-center gap-2 text-text-muted">
+                          <ShieldCheck className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                          <span>Document status:</span>
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                            isBankApprovedStatus
+                              ? 'bg-success-bg text-success-text border-success-border'
+                              : 'bg-page text-text-muted border-border'
+                          }`}
+                        >
+                          {isBankApprovedStatus && <CheckCircle2 className="w-3 h-3" />}
+                          {rawBankDocStatus.replace(/_/g, ' ')}
+                        </span>
                       </div>
                       {canManageDriver && bankVerificationStatus &&
                         bankVerificationStatus !== 'APPROVED' &&
                         bankVerificationStatus !== 'UNDER_REVIEW' && (
-                          <div className="col-span-2 flex flex-wrap gap-2 pt-1">
+                          <div className="pt-3 flex flex-wrap gap-2">
                             <Button
                               size="sm"
                               variant="secondary"
@@ -519,80 +681,134 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
                 )}
 
                 {/* Driver Type & Employment Configuration (Phase 2 FR-501, FR-504) */}
-                <div className="space-y-3">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
-                    <Briefcase className="w-4 h-4 text-gray-400" />
-                    Driver Type & Employment Configuration
-                  </h3>
-                  <div className="p-4 bg-surface rounded-xl border border-border space-y-4 text-xs">
-                    {/* Driver Type Selector */}
-                    <div>
-                      <label className="text-text-muted block font-medium mb-1.5">Employment & Payout Model:</label>
-                      <div className="grid grid-cols-2 gap-2">
-                        {[
-                          { id: 'SALARIED', label: 'Salaried + %' },
-                          { id: 'COMMISSION_FULL_TIME', label: 'Commission (Full-Time)' },
-                          { id: 'COMMISSION_PART_TIME', label: 'Commission (Part-Time)' },
-                          { id: 'OUTSOURCED', label: 'Outsourced / Partner' },
-                        ].map((type) => (
-                          <button
-                            key={type.id}
-                            type="button"
-                            onClick={() => setSelectedDriverType(type.id)}
-                            disabled={!canEditCompensation}
-                            className={`p-2.5 rounded-lg border text-left font-medium transition-all cursor-pointer ${
-                              selectedDriverType === type.id
-                                ? 'bg-purple-50 border-primary text-primary font-bold shadow-2xs'
-                                : 'border-border bg-page hover:bg-surface text-text'
-                            }`}
-                          >
-                            {type.label}
-                          </button>
-                        ))}
+                <div className="rounded-2xl border border-border bg-surface p-5 shadow-2xs space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-xl bg-info-bg text-primary border border-info-border/70 flex items-center justify-center shrink-0">
+                        <Briefcase className="w-4 h-4" />
                       </div>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-text tracking-tight">
+                          Driver Type & Employment Configuration
+                        </h3>
+                        <p className="text-[11px] text-text-muted">
+                          Define how the driver is employed and paid.
+                        </p>
+                      </div>
+                    </div>
+                    {(canEditCompensation || canProposePercentage) && !isEditingEmployment && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setIsEditingEmployment(true)}
+                        className="text-xs font-semibold shrink-0"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        Edit
+                      </Button>
+                    )}
+                  </div>
+                  <div className="space-y-4 text-xs">
+                    {/* Driver Type Display / Selector */}
+                    <div>
+                      <label className="text-text-muted block font-medium mb-2">Employment & Payout Model:</label>
+                      {!isEditingEmployment ? (
+                        <div className="p-3 rounded-xl border border-info-border bg-info-bg/50 text-primary font-semibold inline-flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
+                          <span>{selectedDriverTypeLabel}</span>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {driverTypeOptions.map((type) => {
+                            const isSelected = selectedDriverType === type.id
+                            return (
+                              <button
+                                key={type.id}
+                                type="button"
+                                onClick={() => setSelectedDriverType(type.id)}
+                                disabled={!canEditCompensation}
+                                className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
+                                  isSelected
+                                    ? 'bg-info-bg/70 border-primary text-primary font-semibold shadow-2xs'
+                                    : 'border-border bg-page/60 hover:bg-surface text-text font-medium'
+                                }`}
+                              >
+                                <span
+                                  className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                    isSelected ? 'border-primary' : 'border-text-muted/40'
+                                  }`}
+                                >
+                                  {isSelected && <span className="w-2 h-2 rounded-full bg-primary" />}
+                                </span>
+                                <span className="truncate">{type.label}</span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
                     </div>
 
                     {/* Salaried Configuration */}
                     {selectedDriverType === 'SALARIED' && (canViewPrices || canProposePercentage) && (
-                      <div className="p-3 bg-purple-50/50 border border-purple-200/80 rounded-lg space-y-3">
-                        <div className="grid grid-cols-2 gap-3">
+                      !isEditingEmployment ? (
+                        <div className="p-3 bg-info-bg/40 border border-info-border/70 rounded-xl grid grid-cols-2 gap-3">
                           {canViewPrices && (
                             <div>
-                              <label className="text-[11px] text-text-muted font-medium block mb-1">
-                                Monthly Base Salary (₹)
-                              </label>
-                              <input
-                                type="number"
-                                value={salaryAmount}
-                                disabled={!canEditCompensation}
-                                onChange={(e) => setSalaryAmount(e.target.value)}
-                                placeholder="e.g. 25000"
-                                className="w-full text-xs p-2 bg-white border border-border rounded-lg"
-                              />
+                              <span className="text-[11px] text-text-muted font-medium block">Monthly Base Salary</span>
+                              <span className="text-sm font-bold text-text tabular-nums mt-0.5 block">
+                                {salaryAmount ? `₹${Number(salaryAmount).toLocaleString('en-IN')}` : 'Not set'}
+                              </span>
                             </div>
                           )}
                           <div>
-                            <label className="text-[11px] text-text-muted font-medium block mb-1">
-                              Trip Payout % Override (FR-504)
-                            </label>
-                            <div className="flex items-center gap-1.5">
-                              <input
-                                type="number"
-                                min="0"
-                                max="100"
-                                value={salaryPercentage}
-                                disabled={!canEditCompensation && !canProposePercentage}
-                                onChange={(e) => setSalaryPercentage(Number(e.target.value))}
-                                className="w-full text-xs p-2 bg-white border border-border rounded-lg"
-                              />
-                              <span className="font-bold text-text-muted">%</span>
-                            </div>
+                            <span className="text-[11px] text-text-muted font-medium block">Trip Payout % Override</span>
+                            <span className="text-sm font-bold text-text tabular-nums mt-0.5 block">
+                              {salaryPercentage}%
+                            </span>
                           </div>
                         </div>
-                        <p className="text-[10px] text-text-muted">
-                          Default is 25% of driver per-km rate chart plus fixed monthly salary.
-                        </p>
-                      </div>
+                      ) : (
+                        <div className="p-3 bg-purple-50/50 border border-purple-200/80 rounded-lg space-y-3">
+                          <div className="grid grid-cols-2 gap-3">
+                            {canViewPrices && (
+                              <div>
+                                <label className="text-[11px] text-text-muted font-medium block mb-1">
+                                  Monthly Base Salary (₹)
+                                </label>
+                                <input
+                                  type="number"
+                                  value={salaryAmount}
+                                  disabled={!canEditCompensation}
+                                  onChange={(e) => setSalaryAmount(e.target.value)}
+                                  placeholder="e.g. 25000"
+                                  className="w-full text-xs p-2 bg-white border border-border rounded-lg"
+                                />
+                              </div>
+                            )}
+                            <div>
+                              <label className="text-[11px] text-text-muted font-medium block mb-1">
+                                Trip Payout % Override (FR-504)
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="100"
+                                  value={salaryPercentage}
+                                  disabled={!canEditCompensation && !canProposePercentage}
+                                  onChange={(e) => setSalaryPercentage(Number(e.target.value))}
+                                  className="w-full text-xs p-2 bg-white border border-border rounded-lg"
+                                />
+                                <span className="font-bold text-text-muted">%</span>
+                              </div>
+                            </div>
+                          </div>
+                          <p className="text-[10px] text-text-muted">
+                            Default is 25% of driver per-km rate chart plus fixed monthly salary.
+                          </p>
+                        </div>
+                      )
                     )}
 
                     {/* Operating Regions (Driver's Choice & Preference - Read-Only) */}
@@ -628,8 +844,18 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
                       </p>
                     </div>
 
-                    {(canEditCompensation || canProposePercentage) && (
-                    <div className="pt-2 flex justify-end">
+                    {isEditingEmployment && (canEditCompensation || canProposePercentage) && (
+                    <div className="pt-2 flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleCancelEmploymentEdit}
+                        disabled={updateProfileMutation.isPending || proposePercentage.isPending}
+                        className="text-xs font-semibold"
+                      >
+                        Cancel
+                      </Button>
                       <Button
                         size="sm"
                         variant="primary"
@@ -651,7 +877,7 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
           )}
 
           {activeTab === 'KYC' && canReadKyc && (
-            <div className="space-y-4">
+            <div className="rounded-2xl border border-border bg-surface p-5 shadow-2xs space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -773,7 +999,7 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
           )}
 
           {activeTab === 'CALENDAR' && (
-            <div className="space-y-5">
+            <div className="rounded-2xl border border-border bg-surface p-5 shadow-2xs space-y-5">
               <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-gray-400" />
                 Availability Schedule & Reserved Shifts

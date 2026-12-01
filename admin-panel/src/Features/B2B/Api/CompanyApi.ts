@@ -179,10 +179,12 @@ export const companyApi = {
             totalPages: data?.totalPages ?? data?.pagination?.totalPages ?? 1,
           },
           summary: data?.summary || {
-          totalCompanies: data?.pagination?.total ?? items.length,
-          activeCompanies: items.filter((c: Company) => c.status === 'ACTIVE').length,
-          pendingCompanies: items.filter((c: Company) => c.status === 'PENDING').length,
-          suspendedCompanies: items.filter((c: Company) => c.status === 'SUSPENDED').length,
+            totalCompanies: data?.pagination?.total ?? items.length,
+            activeCompanies: items.filter((c: Company) => c.status === 'ACTIVE').length,
+            inactiveCompanies: 0,
+            invitedCompanies: items.filter((c: Company) => c.status === 'PENDING').length,
+            pendingCompanies: items.filter((c: Company) => c.status === 'PENDING').length,
+            suspendedCompanies: items.filter((c: Company) => c.status === 'SUSPENDED').length,
           avgDriverSplit:
             items.length > 0
               ? Math.round(

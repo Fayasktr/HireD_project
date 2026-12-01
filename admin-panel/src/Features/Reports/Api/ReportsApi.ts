@@ -2,6 +2,8 @@ import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { REPORT_ENDPOINTS } from './Endpoints'
 import type {
+  RevenueSummaryReportResponse,
+  RevenueSummaryQueryParams,
   BillingIssuesReportResponse,
   BillingIssuesQueryParams,
   DriverDelaysReportResponse,
@@ -10,6 +12,8 @@ import type {
   ClientPerformanceQueryParams,
   DriverPayoutReportResponse,
   DriverPayoutQueryParams,
+  DriverPayoutTripItem,
+  DateRangeFilter,
   TripsSummaryReportResponse,
   OrdersSummaryReportResponse,
   OrdersSummaryQueryParams,
@@ -18,6 +22,16 @@ import type {
 } from '../Types'
 
 export const reportsApi = {
+  // 0. Revenue & Margin Summary
+  getRevenueSummary: async (params?: RevenueSummaryQueryParams): Promise<RevenueSummaryReportResponse> => {
+    try {
+      const res = await httpClient.get(REPORT_ENDPOINTS.REVENUE_SUMMARY, { params })
+      return res.data?.data || res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
   // 1. Billing Issues & Discrepancies
   getBillingIssues: async (params?: BillingIssuesQueryParams): Promise<BillingIssuesReportResponse> => {
     try {
@@ -58,12 +72,23 @@ export const reportsApi = {
     }
   },
 
-  // 5. Central Operational Trip Dashboard (Overview)
-  getTripsSummary: async (date?: string): Promise<TripsSummaryReportResponse> => {
+  // 4b. Trip-Level Driver Payout Breakdown (FR-703)
+  getDriverPayoutTrips: async (
+    driverId: string,
+    params?: DateRangeFilter
+  ): Promise<DriverPayoutTripItem[]> => {
     try {
-      const res = await httpClient.get(REPORT_ENDPOINTS.TRIPS_SUMMARY, {
-        params: date ? { date } : undefined,
-      })
+      const res = await httpClient.get(REPORT_ENDPOINTS.DRIVER_PAYOUT_TRIPS(driverId), { params })
+      return res.data?.data || res.data || []
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  // 5. Central Operational Trip Dashboard (Overview)
+  getTripsSummary: async (params?: { date?: string; startDate?: string; endDate?: string }): Promise<TripsSummaryReportResponse> => {
+    try {
+      const res = await httpClient.get(REPORT_ENDPOINTS.TRIPS_SUMMARY, { params })
       return res.data?.data || res.data
     } catch (err) {
       throw toApiError(err)

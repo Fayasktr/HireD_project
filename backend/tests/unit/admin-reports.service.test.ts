@@ -953,4 +953,248 @@ describe('AdminReportsService Unit Tests (EPIC-17)', () => {
       expect(reportVehicle.items).toHaveLength(1);
     });
   });
+
+  // ============================================================================
+  // Revenue & Margin Summary Report
+  // ============================================================================
+  describe('Revenue & Margin Summary Report', () => {
+    it('aggregates gross B2B/B2C revenue, driver payouts, approved expenses, net margin, and top clients', async () => {
+      const b2bTrip: RawTripReportEntity = {
+        id: 't-rev-1',
+        code: 'TRP-REV-1',
+        status: TripStatus.CLOSED,
+        outcome: TripOutcome.COMPLETED,
+        tripAmount: 5000,
+        actualTripAmount: 5000,
+        walletCreditAmount: 3500,
+        payoutStatus: 'CREDITED',
+        scheduledAt: new Date('2026-10-21T10:00:00Z'),
+        completedAt: new Date('2026-10-21T12:00:00Z'),
+        createdAt: new Date('2026-10-21T09:00:00Z'),
+        driver: {
+          id: 'drv-rev-1',
+          driverCode: 'DRV-R1',
+          fullName: 'Ramesh Nair',
+          phone: '+919876543211',
+          vehicleType: 'Sedan',
+          vehicleNumber: 'KL-07-AA-1001',
+          status: DriverStatus.ACTIVE,
+        },
+        order: {
+          id: 'ord-rev-1',
+          code: 'ORD-REV-1',
+          status: OrderStatus.ACCEPTED,
+          source: OrderSource.B2B_PORTAL,
+          companyId: 'comp-rev-1',
+          scheduledAt: new Date('2026-10-21T10:00:00Z'),
+          createdAt: new Date('2026-10-21T09:00:00Z'),
+          company: {
+            id: 'comp-rev-1',
+            companyName: 'FastTrack Logistics',
+            contactPerson: 'Suresh',
+            contactEmail: 'ops@fasttrack.com',
+          },
+          trip: null,
+        },
+        expenses: [
+          {
+            id: 'exp-rev-1',
+            type: 'TOLL',
+            amount: 200,
+            status: 'APPROVED',
+            description: 'NH Toll',
+            createdAt: new Date('2026-10-21T11:00:00Z'),
+          },
+        ],
+        concerns: [],
+      };
+
+      const b2cTrip: RawTripReportEntity = {
+        id: 't-rev-2',
+        code: 'TRP-REV-2',
+        status: TripStatus.CLOSED,
+        outcome: TripOutcome.COMPLETED,
+        tripAmount: 2000,
+        actualTripAmount: 2000,
+        walletCreditAmount: 1400,
+        payoutStatus: 'PENDING',
+        scheduledAt: new Date('2026-10-21T14:00:00Z'),
+        completedAt: new Date('2026-10-21T15:30:00Z'),
+        createdAt: new Date('2026-10-21T13:30:00Z'),
+        driver: null,
+        order: {
+          id: 'ord-rev-2',
+          code: 'ORD-REV-2',
+          status: OrderStatus.ACCEPTED,
+          source: OrderSource.PHONE_WHATSAPP,
+          companyId: null,
+          scheduledAt: new Date('2026-10-21T14:00:00Z'),
+          createdAt: new Date('2026-10-21T13:30:00Z'),
+          company: null,
+          trip: null,
+        },
+        expenses: [],
+        concerns: [],
+      };
+
+      repository.seedTrips([b2bTrip, b2cTrip]);
+
+      const report = await service.getRevenueSummaryReport({});
+      expect(report.summary.grossRevenue).toBe(7000);
+      expect(report.summary.b2bRevenue).toBe(5000);
+      expect(report.summary.b2cRevenue).toBe(2000);
+      expect(report.summary.driverPayouts).toBe(4900);
+      expect(report.summary.approvedExpenses).toBe(200);
+      expect(report.summary.netMargin).toBe(1900);
+      expect(report.summary.billedTripsCount).toBe(2);
+      expect(report.summary.disbursedPayouts).toBe(3500);
+      expect(report.summary.pendingPayouts).toBe(1400);
+      expect(report.topClients).toHaveLength(1);
+      expect(report.topClients[0].companyName).toBe('FastTrack Logistics');
+    });
+  });
+
+  // ============================================================================
+  // Phase 2 PRD Gap Closures: FR-502, FR-506, FR-607, FR-703, FR-1106
+  // ============================================================================
+  describe('Phase 2 PRD Financial & Audit Extensions', () => {
+    it('returns fixedSalary for salaried drivers and trip-level odometer/chart breakdown (FR-506 / FR-703)', async () => {
+      const salariedDriver: RawDriverReportEntity = {
+        id: 'drv-sal-1',
+        driverCode: 'DRV-S1',
+        fullName: 'Kiran Menon',
+        phone: '+919876543255',
+        status: DriverStatus.ACTIVE,
+        driverType: 'SALARIED',
+        monthlySalary: 22000,
+        vehicleType: 'Sedan',
+        vehicleNumber: null,
+        createdAt: new Date('2026-01-01'),
+        tripExpenses: [],
+        trips: [
+          {
+            id: 't-sal-1',
+            code: 'TRP-SAL-1',
+            orderId: null,
+            driverId: 'drv-sal-1',
+            status: TripStatus.CLOSED,
+            outcome: TripOutcome.COMPLETED,
+            scheduledAt: new Date('2026-10-21T10:00:00Z'),
+            startedAt: new Date('2026-10-21T10:05:00Z'),
+            completedAt: new Date('2026-10-21T11:30:00Z'),
+            endedAt: new Date('2026-10-21T11:30:00Z'),
+            etaMinutes: 60,
+            distanceKm: 30,
+            tripAmount: 2000,
+            walletCreditAmount: 300,
+            companyShareAmount: 1700,
+            driverSplitPercent: 25,
+            companySplitPercent: 75,
+            closedBy: 'DRIVER',
+            payoutStatus: 'CREDITED',
+            payoutHoldStatus: 'NONE',
+            payoutSnapshot: { chartVersion: 'v2-Salaried', timeBand: 'DAY', percentage: 25 },
+            odometerDistanceKm: 31.5,
+            gpsDistanceKm: 30.0,
+            discrepancyPercent: 5,
+            isDiscrepancyHeld: false,
+            closureNote: null,
+            pickupAddress: 'Kochi',
+            dropAddress: 'Aluva',
+            routeShortLabel: 'Kochi-Aluva',
+            company: 'Direct',
+            driver: {
+              id: 'drv-sal-1',
+              driverCode: 'DRV-S1',
+              fullName: 'Kiran Menon',
+              phone: '+919876543255',
+              vehicleType: 'Sedan',
+              vehicleNumber: null,
+              status: DriverStatus.ACTIVE,
+            },
+            order: null,
+            expenses: [],
+            concerns: [],
+          },
+        ],
+      };
+
+      repository.seedDrivers([salariedDriver]);
+
+      const payouts = await service.getDriverPayoutsReport({});
+      expect(payouts.summary.totalFixedSalaries).toBe(22000);
+      expect(payouts.items[0].fixedSalary).toBe(22000);
+
+      const trips = await service.getDriverPayoutTrips({ driverId: 'drv-sal-1' });
+      expect(trips).toHaveLength(1);
+      expect(trips[0].chartVersion).toBe('v2-Salaried');
+      expect(trips[0].timeBand).toBe('DAY');
+      expect(trips[0].appliedSharePercent).toBe(25);
+      expect(trips[0].odometerDistanceKm).toBe(31.5);
+      expect(trips[0].gpsDistanceKm).toBe(30);
+    });
+
+    it('flags DISTANCE_DISCREPANCY and MANUAL_EVIDENCE_HOLD in Billing Audit (FR-607 / FR-1106)', async () => {
+      const distTrip: RawTripReportEntity = {
+        id: 't-dist-1',
+        code: 'TRP-DIST-1',
+        orderId: null,
+        driverId: 'drv-1',
+        status: TripStatus.CLOSED,
+        outcome: TripOutcome.COMPLETED,
+        scheduledAt: new Date('2026-10-21T10:00:00Z'),
+        startedAt: null,
+        completedAt: new Date('2026-10-21T12:00:00Z'),
+        endedAt: null,
+        etaMinutes: 60,
+        distanceKm: 50,
+        tripAmount: 3000,
+        walletCreditAmount: 2100,
+        companyShareAmount: 900,
+        driverSplitPercent: 70,
+        companySplitPercent: 30,
+        closedBy: null,
+        payoutStatus: 'PENDING',
+        odometerDistanceKm: 70,
+        gpsDistanceKm: 50,
+        discrepancyPercent: 40,
+        isDiscrepancyHeld: true,
+        closureNote: null,
+        pickupAddress: 'A',
+        dropAddress: 'B',
+        routeShortLabel: null,
+        company: 'Alpha',
+        driver: {
+          id: 'drv-1',
+          driverCode: 'DRV-1',
+          fullName: 'Driver One',
+          phone: '+919876543200',
+          vehicleType: 'Sedan',
+          vehicleNumber: null,
+          status: DriverStatus.ACTIVE,
+        },
+        order: null,
+        expenses: [],
+        concerns: [],
+      };
+
+      const manualTrip: RawTripReportEntity = {
+        ...distTrip,
+        id: 't-man-1',
+        code: 'TRP-MAN-1',
+        odometerDistanceKm: 50,
+        gpsDistanceKm: 50,
+        discrepancyPercent: 0,
+        isDiscrepancyHeld: false,
+        isBackdated: true,
+        manualEvidence: true,
+      };
+
+      repository.seedTrips([distTrip, manualTrip]);
+
+      const report = await service.getBillingIssuesReport({});
+      expect(report.summary.distanceDiscrepanciesCount).toBe(1);
+      expect(report.summary.manualEvidenceHoldsCount).toBe(1);
+    });
+  });
 });

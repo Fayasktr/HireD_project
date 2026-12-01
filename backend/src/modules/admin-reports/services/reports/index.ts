@@ -9,3 +9,4 @@ export { DriverPayoutsReportService } from './driver-payouts-report.service.js';
 export { TripsSummaryReportService } from './trips-summary-report.service.js';
 export { OrdersSummaryReportService } from './orders-summary-report.service.js';
 export { DriverWorkActivityReportService } from './driver-work-activity-report.service.js';
+export { RevenueSummaryReportService } from './revenue-summary-report.service.js';

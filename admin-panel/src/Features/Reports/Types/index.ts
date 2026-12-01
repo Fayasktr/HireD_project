@@ -1,11 +1,8 @@
 export type ReportTab =
-  | 'FLEET_OVERVIEW'
-  | 'ORDERS_CHANNELS'
-  | 'BILLING_ISSUES'
-  | 'DRIVER_DELAYS'
+  | 'REVENUE_OVERVIEW'
   | 'CLIENT_PERFORMANCE'
   | 'DRIVER_PAYOUTS'
-  | 'DRIVER_WORK'
+  | 'BILLING_ISSUES'
 
 export interface PaginationMeta {
   page: number
@@ -17,6 +14,56 @@ export interface PaginationMeta {
 export interface DateRangeFilter {
   startDate?: string
   endDate?: string
+  regionId?: string
+}
+
+// 0. Revenue & Margin Overview
+export type RevenueSummaryQueryParams = DateRangeFilter
+
+export interface RevenueTrendPoint {
+  date: string
+  grossRevenue: number
+  driverPayouts: number
+  expenses: number
+  netMargin: number
+  tripsCount: number
+}
+
+export interface RevenueChannelSplit {
+  channel: 'B2B' | 'B2C'
+  label: string
+  revenue: number
+  tripsCount: number
+  percentage: number
+}
+
+export interface TopRevenueClient {
+  companyId: string
+  companyName: string
+  revenue: number
+  tripsCount: number
+  sharePercent: number
+}
+
+export interface RevenueSummaryStats {
+  grossRevenue: number
+  b2bRevenue: number
+  b2cRevenue: number
+  driverPayouts: number
+  approvedExpenses: number
+  netMargin: number
+  marginPercent: number
+  billedTripsCount: number
+  averageRevenuePerTrip: number
+  disbursedPayouts: number
+  pendingPayouts: number
+}
+
+export interface RevenueSummaryReportResponse {
+  summary: RevenueSummaryStats
+  trend: RevenueTrendPoint[]
+  channelSplit: RevenueChannelSplit[]
+  topClients: TopRevenueClient[]
 }
 
 // 1. Billing Issues Report (ADM-040 / US-089)
@@ -26,6 +73,8 @@ export type BillingIssueType =
   | 'EXPENSE_OVER_THRESHOLD'
   | 'SPLIT_MISMATCH'
   | 'ADMIN_CLOSED_PAYOUT'
+  | 'DISTANCE_DISCREPANCY'
+  | 'MANUAL_EVIDENCE_HOLD'
 
 export interface BillingIssueItem {
   tripId: string
@@ -48,6 +97,8 @@ export interface BillingIssuesSummary {
   expensesOverThresholdCount: number
   splitMismatchesCount: number
   adminClosedPayoutsCount: number
+  distanceDiscrepanciesCount?: number
+  manualEvidenceHoldsCount?: number
 }
 
 export interface BillingIssuesReportResponse {
@@ -124,10 +175,13 @@ export interface ClientPerformanceItem {
 
 export interface ClientPerformanceSummary {
   totalClientsCount: number
-  totalOrdersPlaced: number
+  totalOrdersAllClients?: number
+  totalCompletedAllClients?: number
+  totalCancelledAllClients?: number
+  totalOrdersPlaced?: number
   overallPlatformCompletionRate: number
   totalPlatformRevenue: number
-  averageOrderValue: number
+  averageOrderValue?: number
 }
 
 export interface ClientPerformanceReportResponse {
@@ -147,11 +201,14 @@ export interface ClientPerformanceQueryParams extends DateRangeFilter {
 
 // 4. Driver Payout & Earnings (ADM-043 / US-092)
 export type PayoutStatusFilter = 'ALL' | 'CREDITED' | 'PENDING'
+export type DriverTypeFilter = 'ALL' | 'SALARIED' | 'COMMISSION' | 'OUTSOURCED'
 
 export interface DriverPayoutItem {
   driverId: string
   driverCode: string
   driverName: string
+  driverType: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED'
+  fixedSalary?: number
   tripsCompleted: number
   grossTripEarnings: number
   expensesReimbursed: number
@@ -161,14 +218,46 @@ export interface DriverPayoutItem {
   payoutStatus: 'CREDITED' | 'PENDING'
 }
 
+export interface DriverPayoutTripItem {
+  tripId: string
+  tripCode: string
+  scheduledAt: string
+  completedAt: string | null
+  driverType: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED'
+  startOdometerReading: number | null
+  endOdometerReading: number | null
+  odometerDistanceKm: number | null
+  gpsDistanceKm: number | null
+  discrepancyPercent: number | null
+  isDiscrepancyHeld: boolean
+  chartVersion: string | null
+  timeBand: string | null
+  appliedSharePercent: number | null
+  walletCreditAmount: number
+  expensesAmount: number
+  payoutStatus: string | null
+  payoutHoldStatus: string | null
+}
+
+export interface DriverPayoutBreakdownByType {
+  salaried: number
+  commission: number
+  outsourced: number
+}
+
 export interface DriverPayoutSummary {
   totalDriversActive: number
   totalTripsCompleted: number
-  grossPlatformTripEarnings: number
-  totalApprovedExpenses: number
+  totalFixedSalaries?: number
+  totalGrossEarnings?: number
+  totalExpensesApproved?: number
+  totalPaidOut?: number
+  grossPlatformTripEarnings?: number
+  totalApprovedExpenses?: number
   totalNetPayable: number
-  totalPaidAmount: number
+  totalPaidAmount?: number
   totalPendingSettlement: number
+  breakdownByType?: DriverPayoutBreakdownByType
 }
 
 export interface DriverPayoutReportResponse {
@@ -179,6 +268,7 @@ export interface DriverPayoutReportResponse {
 
 export interface DriverPayoutQueryParams extends DateRangeFilter {
   driverId?: string
+  driverType?: DriverTypeFilter
   payoutStatus?: PayoutStatusFilter
   sortBy?: 'grossEarnings' | 'tripsCompleted' | 'netPayable' | 'driverName'
   sortOrder?: 'asc' | 'desc'

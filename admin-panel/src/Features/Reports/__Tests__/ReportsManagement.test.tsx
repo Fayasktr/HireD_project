@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ClientPerformanceReportView } from '../Components/ClientPerformanceReportView'
+import { ReportsPage } from '../Pages/ReportsPage'
 import { routes } from '@/App/Router'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 
@@ -31,231 +33,224 @@ function renderApp(initialPath = '/reports') {
   }
 }
 
-describe('Admin Operational Reports & Executive Analytics Suite (PRD A-13 / ADM-040 to ADM-046)', () => {
+describe('HireD Revenue & Financial Intelligence Center (/reports)', () => {
   beforeEach(() => {
     useAuthStore.getState().clearSession()
 
-    // Sign in active operations / analytics admin
     useAuthStore.getState().setSession({
       accessToken: 'valid_admin_token',
       expiresIn: 900,
       admin: {
-        id: 'adm_ops_001',
-        email: 'operations@hired.com',
-        name: 'Operations Admin',
+        id: 'adm_fin_001',
+        email: 'finance@hired.com',
+        name: 'Finance Admin',
         isSuperAdmin: true,
         role: 'SUPER_ADMIN',
       },
     })
   })
 
-  it('1. renders Operational Reports dashboard header, time horizon toolbar, and all 7 report tabs', async () => {
+  it('1. renders Revenue & Financial header, time horizon toolbar, and all 4 revenue tabs', async () => {
     renderApp('/reports')
 
     expect(await screen.findByText('Operational Reports & Analytics')).toBeInTheDocument()
-    expect(screen.getByText('PRD A-13')).toBeInTheDocument()
-    expect(screen.getByText(/Time Horizon:/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /All Time/i })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /Filter by region/i })).toBeInTheDocument()
 
-    // Verify presence of all 7 tabs
-    expect(screen.getByRole('button', { name: /^Fleet Overview$/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Order Channels$/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Billing Discrepancies/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Driver SLA Breaches$/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Client Performance$/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Driver Settlements$/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Staff Productivity$/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Revenue & Margin/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Client Revenue/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Driver Payouts/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Billing Audit/i })).toBeInTheDocument()
+
+    // Operational trip-tracking tabs are no longer part of /reports
+    expect(screen.queryByRole('button', { name: /Fleet Overview/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Driver SLA Breaches/i })).not.toBeInTheDocument()
   })
 
-  it('2. displays Fleet Overview (ADM-044 / US-093) with today orders, in-transit, assigned, completed, and hourly throughput', async () => {
+  it('2. loads Revenue & Margin Overview by default with Gross Revenue, Net Margin, Channel Split, and Top Clients', async () => {
     renderApp('/reports')
 
-    expect(await screen.findByText('Today Orders Placed')).toBeInTheDocument()
-    expect(screen.getByText('In-Transit Freight')).toBeInTheDocument()
-    expect(screen.getByText('Dispatched & Assigned')).toBeInTheDocument()
-    expect(screen.getByText('Completed Today')).toBeInTheDocument()
-    expect(screen.getByText('Fleet Utilization Rate')).toBeInTheDocument()
-
-    // Hourly throughput table
-    expect(screen.getByText('Hourly Rush & Delivery Pacing')).toBeInTheDocument()
-    expect(screen.getByText('08:00')).toBeInTheDocument()
-    expect(screen.getByText('10:00')).toBeInTheDocument()
-
-    // Status distribution
-    expect(screen.getByText('Trip Status Breakdown')).toBeInTheDocument()
-    expect(screen.getByText('CLOSED')).toBeInTheDocument()
+    expect(await screen.findByText('FastTrack Logistics Pvt Ltd')).toBeInTheDocument()
+    expect(screen.getByText(/₹5,40,000\.00/)).toBeInTheDocument()
+    expect(screen.getByText('Net Platform Margin')).toBeInTheDocument()
+    expect(screen.getByText(/₹1,50,500\.00/)).toBeInTheDocument()
   })
 
-  it('3. displays Order Intake Channels Report (ADM-045 / US-094) comparing B2B Portal vs Phone/WhatsApp dispatch', async () => {
+  it('3. switches to Client Revenue tab and renders corporate partner billing & drill-down links', async () => {
     const user = userEvent.setup()
     renderApp('/reports')
 
-    const channelsTab = await screen.findByRole('button', { name: /^Order Channels$/i })
-    await user.click(channelsTab)
+    const clientTabBtn = await screen.findByRole('button', { name: /Client Revenue/i })
+    await user.click(clientTabBtn)
 
-    expect(await screen.findByText('B2B Self-Service Portal')).toBeInTheDocument()
-    expect(screen.getByText('Manual Dispatch (Phone / WhatsApp)')).toBeInTheDocument()
-    expect(screen.getByText(/Direct client online order placement/i)).toBeInTheDocument()
-    expect(screen.getByText(/Commercial Orders Status Distribution/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Platform Revenue/i)).toBeInTheDocument()
+    expect(screen.getByText(/FastTrack Logistics Pvt Ltd/i)).toBeInTheDocument()
+    expect(screen.getByText(/Delta Freight Logistics/i)).toBeInTheDocument()
+
+    const link = screen.getByRole('link', { name: /FastTrack Logistics Pvt Ltd/i })
+    expect(link).toHaveAttribute('href', '/companies/comp-001')
   })
 
-  it('4. audits Billing Issues & Discrepancies (ADM-040 / US-089) with issue type filters and variance thresholds', async () => {
+  it('4. switches to Driver Payouts tab, displays driver model breakdown, and filters by driverType and payoutStatus', async () => {
     const user = userEvent.setup()
     renderApp('/reports')
 
-    const billingTab = await screen.findByRole('button', { name: /Billing Discrepancies/i })
-    await user.click(billingTab)
+    const payoutsTabBtn = await screen.findByRole('button', { name: /Driver Payouts/i })
+    await user.click(payoutsTabBtn)
 
-    // Summary cards
-    expect(await screen.findByText('Total Discrepancies')).toBeInTheDocument()
-    expect(screen.getByText('Total Variance Amount')).toBeInTheDocument()
-    expect(screen.getAllByText('Fare Overrides')[0]).toBeInTheDocument()
-    expect(screen.getByText(/Excess Expenses/i)).toBeInTheDocument()
-    expect(screen.queryByText('Split Mismatches')).not.toBeInTheDocument()
+    expect(await screen.findByText(/Salaried Drivers/i)).toBeInTheDocument()
+    expect(screen.getByText(/Fixed Salary: ₹25,000\.00/i)).toBeInTheDocument()
+    expect(screen.getByText(/Commission Drivers/i)).toBeInTheDocument()
+    expect(screen.getByText(/Outsourced Drivers/i)).toBeInTheDocument()
+    expect(screen.getByText(/Rajesh Kumar/i)).toBeInTheDocument()
 
-    // Table rows
-    expect(screen.getByText('TRP-2026-0042')).toBeInTheDocument()
-    expect(screen.getByText('Acme Logistics Ltd')).toBeInTheDocument()
+    // Expand trip-level breakdown (FR-703)
+    const expandBtn = screen.getByRole('button', { name: /Toggle trip breakdown for Rajesh Kumar/i })
+    await user.click(expandBtn)
+    expect(await screen.findByText('TRP-2026-0042')).toBeInTheDocument()
+    expect(screen.getByText(/v2\.1-Kerala/i)).toBeInTheDocument()
 
-    // Filter by issue type: Fare Overrides
-    const fareOverrideFilter = screen.getByRole('button', { name: /^Fare Overrides$/i })
-    await user.click(fareOverrideFilter)
+    // Filter by Outsourced model
+    const outsourcedBtn = screen.getByRole('button', { name: /^Outsourced$/i })
+    await user.click(outsourcedBtn)
+
+    await waitFor(() => {
+      expect(screen.getByText(/Anand Verma/i)).toBeInTheDocument()
+      expect(screen.queryByText(/Suresh Babu/i)).not.toBeInTheDocument()
+    })
+
+    // Reset model to All Models and filter by CREDITED status
+    await user.click(screen.getByRole('button', { name: /All Models/i }))
+    await user.click(screen.getByRole('button', { name: /Settled & Credited/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText(/Suresh Babu/i)).toBeInTheDocument()
+      expect(screen.queryByText(/Rajesh Kumar/i)).not.toBeInTheDocument()
+    })
+  })
+
+  it('5. switches to Billing Audit tab and filters discrepancy items by issue type', async () => {
+    const user = userEvent.setup()
+    renderApp('/reports')
+
+    const billingTabBtn = await screen.findByRole('button', { name: /Billing Audit/i })
+    await user.click(billingTabBtn)
+
+    expect(await screen.findByText('TRP-2026-0042')).toBeInTheDocument()
+    expect(screen.getByText('TRP-2026-0056')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Distance Mismatch/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Manual \/ Back-Dated Hold/i })).toBeInTheDocument()
+
+    const overrideBtn = screen.getByRole('button', { name: /Fare Overrides/i })
+    await user.click(overrideBtn)
 
     await waitFor(() => {
       expect(screen.getByText('TRP-2026-0042')).toBeInTheDocument()
-      expect(screen.queryByText('TRP-2026-0056')).not.toBeInTheDocument() // filtered out (was EXPENSE_OVER_THRESHOLD)
+      expect(screen.queryByText('TRP-2026-0056')).not.toBeInTheDocument()
     })
   })
 
-  it('5. audits Driver Delays & SLA Breaches (ADM-041 / US-090) with severity filtering and emergency incident correlation', async () => {
+  it('6. handles time horizon preset switching and triggers CSV export cleanly', async () => {
     const user = userEvent.setup()
     renderApp('/reports')
 
-    const delaysTab = await screen.findByRole('button', { name: /^Driver SLA Breaches$/i })
-    await user.click(delaysTab)
+    expect(await screen.findByText('FastTrack Logistics Pvt Ltd')).toBeInTheDocument()
 
-    // Summary cards
-    expect(await screen.findByText('SLA Breach Rate')).toBeInTheDocument()
-    expect(screen.getByText('Average Delay')).toBeInTheDocument()
-    expect(screen.getByText('Critical SLA Breaches')).toBeInTheDocument()
-    expect(screen.getByText('Incidents Correlated')).toBeInTheDocument()
+    const last7Btn = screen.getByRole('button', { name: /Last 7 Days/i })
+    await user.click(last7Btn)
 
-    // Row check
-    expect(screen.getByText('TRP-2026-0089')).toBeInTheDocument()
-    expect(screen.getByText(/Traffic congestion on national highway/i)).toBeInTheDocument()
+    const dateInputs = document.querySelectorAll('input[type="date"]')
+    expect(dateInputs.length).toBe(2)
+    const startVal = (dateInputs[0] as HTMLInputElement).value
+    const endVal = (dateInputs[1] as HTMLInputElement).value
+    expect(startVal).not.toBe('')
+    expect(endVal).not.toBe('')
 
-    // Filter by Critical Breaches
-    const criticalFilter = screen.getByRole('button', { name: /Critical Breaches/i })
-    await user.click(criticalFilter)
+    const originalCreateObjectURL = URL.createObjectURL
+    const originalRevokeObjectURL = URL.revokeObjectURL
+    const mockCreateObjectURL = vi.fn(() => 'blob:http://localhost/csv-mock')
+    const mockRevokeObjectURL = vi.fn()
+    URL.createObjectURL = mockCreateObjectURL
+    URL.revokeObjectURL = mockRevokeObjectURL
 
-    await waitFor(() => {
-      expect(screen.getByText('TRP-2026-0089')).toBeInTheDocument()
-      expect(screen.queryByText('TRP-2026-0104')).not.toBeInTheDocument() // filtered out (was MODERATE)
-    })
-  })
-
-  it('6. tracks Client Volume & Account Performance (ADM-042 / US-091) with order count and spend ledgers', async () => {
-    const user = userEvent.setup()
-    renderApp('/reports')
-
-    const clientTab = await screen.findByRole('button', { name: /^Client Performance$/i })
-    await user.click(clientTab)
-
-    // KPI cards
-    expect(await screen.findByText('Corporate Partners')).toBeInTheDocument()
-    expect(screen.getByText('Total Platform Revenue')).toBeInTheDocument()
-    expect(screen.getByText('Avg Order Value (AOV)')).toBeInTheDocument()
-
-    // Clients
-    expect(screen.getByText('FastTrack Logistics Pvt Ltd')).toBeInTheDocument()
-    expect(screen.getByText('Delta Freight Logistics')).toBeInTheDocument()
-  })
-
-  it('7. audits Driver Payout & Earnings Settlement Ledger (ADM-043 / US-092) with status filtering', async () => {
-    const user = userEvent.setup()
-    renderApp('/reports')
-
-    const payoutsTab = await screen.findByRole('button', { name: /^Driver Settlements$/i })
-    await user.click(payoutsTab)
-
-    // Summary cards
-    expect(await screen.findByText('Gross Trip Earnings')).toBeInTheDocument()
-    expect(screen.getByText('Approved Expenses')).toBeInTheDocument()
-    expect(screen.getByText('Total Net Payable')).toBeInTheDocument()
-    expect(screen.getAllByText('Pending Settlement')[0]).toBeInTheDocument()
-
-    // Drivers
-    expect(screen.getByText('Rajesh Kumar')).toBeInTheDocument()
-    expect(screen.getByText('Suresh Babu')).toBeInTheDocument()
-
-    // Filter by Settled & Credited
-    const creditedFilter = screen.getByRole('button', { name: /^Settled & Credited$/i })
-    await user.click(creditedFilter)
-
-    await waitFor(() => {
-      expect(screen.getByText('Suresh Babu')).toBeInTheDocument()
-      expect(screen.queryByText('Rajesh Kumar')).not.toBeInTheDocument() // filtered out (was PENDING)
-    })
-  })
-
-  it('8. monitors Driver Staff Shift Work & Fleet Mileage (ADM-046 / US-095) with vehicle category filter', async () => {
-    const user = userEvent.setup()
-    renderApp('/reports')
-
-    const workTab = await screen.findByRole('button', { name: /^Staff Productivity$/i })
-    await user.click(workTab)
-
-    // Summary cards
-    expect(await screen.findByText('Drivers Audited')).toBeInTheDocument()
-    expect(screen.getByText('Logged Duty Hours')).toBeInTheDocument()
-    expect(screen.getByText('Total Distance Hauled')).toBeInTheDocument()
-    expect(screen.getByText('Trip Success Rate')).toBeInTheDocument()
-    expect(screen.getByText('On-Time Arrival Rate')).toBeInTheDocument()
-
-    // Table rows
-    expect(screen.getByText('Rajesh Kumar')).toBeInTheDocument()
-    expect(screen.getByText('Executive Sedan')).toBeInTheDocument()
-
-    // Filter vehicle category
-    const vehicleInput = screen.getByPlaceholderText(/e\.g\. Sedan, SUV, Van/i)
-    fireEvent.change(vehicleInput, { target: { value: 'SUV' } })
-
-    await waitFor(() => {
-      expect(screen.getByText('Suresh Babu')).toBeInTheDocument()
-      expect(screen.queryByText('Executive Sedan')).not.toBeInTheDocument()
-    })
-  })
-
-  it('9. triggers CSV export download for active operational report', async () => {
-    const user = userEvent.setup()
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    globalThis.URL.createObjectURL = vi.fn(() => 'blob:mock-url')
-    globalThis.URL.revokeObjectURL = vi.fn()
 
-    renderApp('/reports')
+    const exportBtn = screen.getByRole('button', { name: /Export report to CSV/i })
+    fireEvent.click(exportBtn)
 
-    expect(await screen.findByText('Hourly Rush & Delivery Pacing')).toBeInTheDocument()
-
-    const exportBtn = screen.getByRole('button', { name: /export report to csv/i })
-    await user.click(exportBtn)
-
+    expect(mockCreateObjectURL).toHaveBeenCalled()
     expect(clickSpy).toHaveBeenCalled()
+
+    URL.createObjectURL = originalCreateObjectURL
+    URL.revokeObjectURL = originalRevokeObjectURL
     clickSpy.mockRestore()
   })
 
-  it('10. handles date preset filters (Today, Last 7 Days, Month-to-Date, All Time)', async () => {
-    const user = userEvent.setup()
-    renderApp('/reports')
+  it('7. restricts financial reports view for non-finance roles (e.g. OPERATIONS_EXECUTIVE)', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'valid_ops_token',
+      expiresIn: 900,
+      admin: {
+        id: 'adm_ops_002',
+        email: 'ops.exec@hired.com',
+        name: 'Ops Executive',
+        isSuperAdmin: false,
+        role: 'OPERATIONS_EXECUTIVE',
+      },
+    })
 
-    const todayPreset = await screen.findByRole('button', { name: /^Today$/i })
-    await user.click(todayPreset)
+    const testQueryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
 
-    const fromInput = screen.getByLabelText(/From:/i) as HTMLInputElement
-    const todayStr = new Date().toISOString().split('T')[0]
-    expect(fromInput.value).toBe(todayStr)
+    render(
+      <QueryClientProvider client={testQueryClient}>
+        <MemoryRouter>
+          <ReportsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
 
-    const allTimePreset = screen.getByRole('button', { name: /^All Time$/i })
-    await user.click(allTimePreset)
+    expect(await screen.findByText(/Financial Reports Restricted/i)).toBeInTheDocument()
+  })
 
-    expect(fromInput.value).toBe('')
+  it('8. hides revenue financials in ClientPerformanceReportView when canViewPrices is false', () => {
+    render(
+      <MemoryRouter>
+        <ClientPerformanceReportView
+          canViewPrices={false}
+          minOrders={undefined}
+          onMinOrdersChange={vi.fn()}
+          data={{
+            summary: {
+              totalClientsCount: 2,
+              totalOrdersPlaced: 50,
+              overallPlatformCompletionRate: 90,
+              totalPlatformRevenue: 150000,
+              averageOrderValue: 3000,
+            },
+            pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+            items: [
+              {
+                companyId: 'comp-1',
+                companyName: 'Alpha Logistics',
+                totalOrders: 50,
+                completedOrders: 45,
+                cancelledOrders: 5,
+                inProgressOrders: 0,
+                completionRate: 90,
+                cancellationRate: 10,
+                totalSpend: 150000,
+                averageOrderValue: 3000,
+              },
+            ],
+          }}
+        />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByText('Corporate Partners')).toBeInTheDocument()
+    expect(screen.queryByText('Platform Revenue')).not.toBeInTheDocument()
+    expect(screen.queryByText(/₹1,50,000/)).not.toBeInTheDocument()
   })
 })

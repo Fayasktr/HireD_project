@@ -12,6 +12,7 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { Drawer } from '@/Components/Ui/Drawer'
 import { TRIPS } from '@/Lib/Constants'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { formatPhoneNumber } from '@/Components/Ui'
@@ -22,6 +23,7 @@ import { TripB2CDetailsCard } from './TripB2CDetailsCard'
 import { EditPreStartTripModal } from './EditPreStartTripModal'
 import { EditTripAmountModal } from './EditTripAmountModal'
 import { TripOdometerVerificationCard } from './TripOdometerVerificationCard'
+import { TripOrderLink } from './TripOrderLink'
 import { TripActivityTimeline } from '@/Features/TripLogs/Components/TripActivityTimeline'
 import { canEditPreStartRole, canEditTripAmountRole } from '../Utils/TripEditPermissions'
 import type { Trip } from '../Types'
@@ -75,26 +77,20 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
 
   return (
     <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-xs z-40 transition-opacity"
-        onClick={onClose}
-      />
-
-      {/* Drawer */}
-      <aside
-        className="fixed top-0 right-0 bottom-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] bg-surface border-l border-border z-50 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200"
-        aria-modal="true"
-        role="dialog"
+      <Drawer
+        isOpen={isOpen && Boolean(trip)}
+        onClose={onClose}
+        ariaLabel={`Trip ${trip.tripCode}`}
       >
         {/* Header */}
         <div className="p-4 sm:p-6 border-b border-border bg-surface shrink-0 space-y-4">
           <div className="flex items-start justify-between">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
                   {trip.tripCode}
                 </span>
+                <TripOrderLink trip={trip} canViewOrders={can('orders:view')} />
               {trip.entityType === 'B2C' && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300 uppercase tracking-wider">
                   B2C Retail
@@ -396,7 +392,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
             )}
           </div>
         </div>
-      </aside>
+      </Drawer>
 
       {/* Edit Pre-Start Trip Modal */}
       {isEditPreStartOpen && (

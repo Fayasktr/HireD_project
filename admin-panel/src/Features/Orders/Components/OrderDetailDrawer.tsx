@@ -17,14 +17,18 @@ import {
   Pencil,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { Drawer } from '@/Components/Ui/Drawer'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
+import { Modal } from '@/Components/Ui/Modal'
 import { formatPhoneNumber } from '@/Components/Ui'
 import { useOrderDetail } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
 import { getVehicleCardLabel } from '../Utils/OrderFormatters'
 
 interface OrderDetailDrawerProps {
   order: Order | null
+  linkedOrderId: string | null
   isOpen: boolean
   onClose: () => void
   onAcceptOrder: (order: Order) => void
@@ -37,6 +41,7 @@ interface OrderDetailDrawerProps {
 
 export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
   order,
+  linkedOrderId,
   isOpen,
   onClose,
   onAcceptOrder,
@@ -47,11 +52,34 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
 }) => {
   const [copiedOtp, setCopiedOtp] = useState(false)
   const { can, hasRole } = usePermission()
-  const { data: detailData } = useOrderDetail(order?.id || '')
-  const activeOrder = detailData?.order || order
+  const isLinkedOrder = linkedOrderId !== null
+  const isInvalidLink = isLinkedOrder && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(linkedOrderId)
+  const { data: detailData, isError, error, refetch, isFetching } = useOrderDetail(
+    isInvalidLink ? '' : linkedOrderId ?? order?.id ?? '',
+  )
+  const activeOrder = detailData?.order ?? (isLinkedOrder ? null : order)
   const suggestedDrivers = detailData?.suggestedDrivers || []
 
-  if (!isOpen || !activeOrder) return null
+  if (!isOpen) return null
+
+  if (!activeOrder) {
+    return isLinkedOrder && (
+      <Modal isOpen onClose={onClose} title="Order details">
+        {isInvalidLink ? (
+          <p role="alert" className="text-sm text-text">This order link is invalid.</p>
+        ) : isError ? (
+          <div className="space-y-3">
+            <p role="alert" className="text-sm text-text">{getApiErrorMessage(error, 'Could not load this order.')}</p>
+            <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </div>
+        ) : (
+          <p role="status" className="text-sm text-text-muted">Loading order details…</p>
+        )}
+      </Modal>
+    )
+  }
 
   const isReceived = activeOrder.status === 'RECEIVED'
   const isCreditHeld = activeOrder.status === 'HELD_FOR_CREDIT_APPROVAL'
@@ -67,16 +95,12 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden font-sans">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-2xs transition-opacity animate-in fade-in duration-200"
-        onClick={onClose}
-      />
-
-      <div className="fixed inset-y-0 right-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] flex">
-        <div className="w-full bg-surface border-l border-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-250">
-          {/* Header */}
+    <Drawer
+      isOpen={isOpen && Boolean(activeOrder)}
+      onClose={onClose}
+      ariaLabel={`Order ${activeOrder.orderCode}`}
+    >
+      {/* Header */}
           <div className="p-4 sm:p-6 border-b border-border bg-page/50 flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
@@ -480,8 +504,6 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
               Close
             </Button>
           </div>
-        </div>
-      </div>
-    </div>
+    </Drawer>
   )
 }

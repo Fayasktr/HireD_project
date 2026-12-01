@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { ArrowLeft, ArrowUpRight } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Wallet, Calendar, MapPin, Route } from 'lucide-react'
 import { Link, generatePath, useParams } from 'react-router-dom'
-import { Alert, Badge, Button, Spinner } from '@/Components/Ui'
+import { Alert, Badge, Button, Select, Spinner } from '@/Components/Ui'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { useMonthlyDriverPayoutDetail } from '@/Features/Payroll/Hooks/UsePayrollQueries'
@@ -57,49 +57,69 @@ function DriverTrips({ driverId }: { driverId: string }) {
   return (
     <section className={panelClass} aria-labelledby="driver-trips">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="driver-trips" className="font-semibold text-text">Trip history</h2>
-        <select
-          aria-label="Trip status"
-          value={cancelled ? 'cancelled' : 'current'}
-          onChange={(event) => {
-            setCancelled(event.target.value === 'cancelled')
-            setPage(1)
-          }}
-          className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
-        >
-          <option value="current">Current and completed</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-info-bg text-primary border border-info-border/70 flex items-center justify-center shrink-0">
+            <Route className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 id="driver-trips" className="text-sm font-bold text-text tracking-tight">Trip history</h2>
+            <p className="text-[11px] text-text-muted">All trips assigned to this driver.</p>
+          </div>
+        </div>
+        <div className="w-48">
+          <Select
+            size="sm"
+            value={cancelled ? 'cancelled' : 'current'}
+            onChange={(val) => {
+              setCancelled(val === 'cancelled')
+              setPage(1)
+            }}
+            options={[
+              { value: 'current', label: 'Current and completed' },
+              { value: 'cancelled', label: 'Cancelled' },
+            ]}
+          />
+        </div>
       </div>
 
       {trips.isPending && <Spinner ariaLabel="Loading driver trips" />}
       {trips.isError && <LoadError title="Could not load trips" retry={() => void trips.refetch()} />}
       {trips.data?.data.length === 0 && <p className="text-sm text-text-muted">No trips found.</p>}
       {!!trips.data?.data.length && (
-        <div className="overflow-x-auto">
-          <table aria-label="Driver trips" className="w-full min-w-[36rem] text-left text-sm">
-            <thead className="border-y border-border text-text-muted">
+        <div className="overflow-x-auto rounded-xl border border-border">
+          <table aria-label="Driver trips" className="w-full min-w-[36rem] text-left text-xs sm:text-sm">
+            <thead className="bg-page/70 border-b border-border text-text-muted text-xs">
               <tr>
-                <th scope="col" className="py-3 pr-4 font-medium">Trip</th>
-                <th scope="col" className="py-3 pr-4 font-medium">Scheduled (IST)</th>
-                <th scope="col" className="py-3 pr-4 font-medium">Route</th>
-                <th scope="col" className="py-3 font-medium">Status</th>
+                <th scope="col" className="py-3 px-4 font-semibold">Trip</th>
+                <th scope="col" className="py-3 px-4 font-semibold">Scheduled (IST)</th>
+                <th scope="col" className="py-3 px-4 font-semibold">Route</th>
+                <th scope="col" className="py-3 px-4 font-semibold">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-border bg-surface">
               {trips.data.data.map((trip) => (
-                <tr key={trip.id}>
-                  <td className="whitespace-nowrap py-3 pr-4">
-                    <Link to={`${TRIPS}/${trip.id}`} className={linkClass}>
+                <tr key={trip.id} className="hover:bg-page/40 transition-colors">
+                  <td className="whitespace-nowrap py-3.5 px-4">
+                    <Link to={`${TRIPS}/${trip.id}`} className={`${linkClass} font-mono text-xs`}>
                       {trip.tripCode || 'View trip'} <ArrowUpRight size={14} aria-hidden="true" />
                     </Link>
                   </td>
-                  <td className="whitespace-nowrap py-3 pr-4 text-text">{formatTripDate(trip.scheduledDatetime)}</td>
-                  <td className="py-3 pr-4 text-text">
-                    <div>{trip.pickupAddress || '—'}</div>
-                    <div className="text-text-muted">{trip.dropAddress || '—'}</div>
+                  <td className="whitespace-nowrap py-3.5 px-4 text-text tabular-nums text-xs">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-text-muted shrink-0" aria-hidden="true" />
+                      {formatTripDate(trip.scheduledDatetime)}
+                    </span>
                   </td>
-                  <td className="py-3">
+                  <td className="py-3.5 px-4 text-text text-xs">
+                    <div className="flex items-start gap-1.5 font-medium">
+                      <MapPin className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{trip.pickupAddress || '—'}</span>
+                    </div>
+                    <div className="flex items-start gap-1.5 text-text-muted mt-0.5 pl-5">
+                      <span>{trip.dropAddress || '—'}</span>
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-4">
                     <Badge variant={trip.status === 'COMPLETED' ? 'success' : 'neutral'}>
                       {trip.status === 'STARTED' ? 'In progress' : trip.status}
                     </Badge>
@@ -142,29 +162,59 @@ export function DriverDetailPage() {
       {driver && !isError && (
         <DriverProfile key={driverId} driver={driver}>
           {canViewPrices && (driver.driverType === 'SALARIED' || canViewPayroll) && (
-            <section className={panelClass} aria-labelledby="driver-pay">
-              <h2 id="driver-pay" className="font-semibold text-text">Compensation</h2>
-              <dl className="mt-4 grid grid-cols-2 gap-4">
-                {driver.driverType === 'SALARIED' && (
-                  <>
-                    <Field label="Fixed monthly salary" value={formatCurrency(driver.monthlySalary ?? null)} />
-                    {driver.salaryPayoutPercent != null && (
-                      <Field label="Salaried trip payout rate" value={`${Number(driver.salaryPayoutPercent)}%`} />
-                    )}
-                  </>
+            <section className="rounded-2xl border border-border bg-gradient-to-r from-surface via-surface to-info-bg/70 p-5 shadow-2xs" aria-labelledby="driver-pay">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-info-bg text-primary border border-info-border/70 flex items-center justify-center shrink-0">
+                    <Wallet className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 id="driver-pay" className="text-sm font-bold text-text tracking-tight">Compensation</h2>
+                    <p className="text-[11px] text-text-muted">Earnings and payout configuration for this driver.</p>
+                  </div>
+                </div>
+
+                <dl className="flex flex-wrap items-center gap-x-8 gap-y-3">
+                  {driver.driverType === 'SALARIED' && (
+                    <>
+                      <Field label="Fixed monthly salary" value={formatCurrency(driver.monthlySalary ?? null)} />
+                      {driver.salaryPayoutPercent != null && (
+                        <Field label="Salaried trip payout rate" value={`${Number(driver.salaryPayoutPercent)}%`} />
+                      )}
+                    </>
+                  )}
+                  {payout.data && !payout.isError && (
+                    <Field label={`Trip earnings · ${formatPeriodHuman(month)}`} value={formatCurrency(payout.data.totalTripEarnings)} />
+                  )}
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-muted">Payout Model</dt>
+                    <dd className="mt-1">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-info-bg text-primary border border-info-border">
+                        {driver.driverType === 'SALARIED'
+                          ? 'Salaried + %'
+                          : driver.driverType === 'OUTSOURCED'
+                            ? 'Outsourced / Partner'
+                            : driver.driverType === 'COMMISSION_PART_TIME'
+                              ? 'Commission (Part-Time)'
+                              : 'Commission (Full-Time)'}
+                      </span>
+                    </dd>
+                  </div>
+                </dl>
+
+                {canViewPayroll && (
+                  <Link
+                    to={`${generatePath(PAYROLL_MONTHLY_DRIVER, { driverId })}?month=${month}`}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-surface text-xs font-semibold text-text hover:border-primary/40 hover:text-primary transition-colors shadow-2xs shrink-0"
+                  >
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                    View monthly payroll
+                  </Link>
                 )}
-                {payout.data && !payout.isError && (
-                  <Field label={`Trip earnings · ${formatPeriodHuman(month)}`} value={formatCurrency(payout.data.totalTripEarnings)} />
-                )}
-              </dl>
+              </div>
               {canViewPayroll && payout.isPending && <Spinner ariaLabel="Loading driver earnings" className="mt-3" />}
               {canViewPayroll && payout.isError && (
                 <LoadError title="Could not load trip earnings" retry={() => void payout.refetch()} />
-              )}
-              {canViewPayroll && (
-                <Link to={`${generatePath(PAYROLL_MONTHLY_DRIVER, { driverId })}?month=${month}`} className={`${linkClass} mt-4 text-sm`}>
-                  View monthly payroll <ArrowUpRight size={14} aria-hidden="true" />
-                </Link>
               )}
             </section>
           )}

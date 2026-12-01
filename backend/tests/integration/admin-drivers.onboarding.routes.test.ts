@@ -307,6 +307,25 @@ describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
       });
     });
 
+    it('filters rejected documents separately from replacements and keeps ready drivers visible without a passbook', async () => {
+      const ready = createDriverFixture({ status: DriverStatus.PENDING_REVIEW });
+      seedAllSixDocuments(ready.id, DriverDocumentStatus.APPROVED);
+      const replaced = createDriverFixture({ status: DriverStatus.PENDING_REVIEW });
+      seedDocumentFixture(replaced.id, DriverDocumentType.PAN, DriverDocumentSide.SINGLE, DriverDocumentStatus.RE_UPLOADED);
+      const rejected = createDriverFixture({ status: DriverStatus.PENDING_REVIEW });
+      seedDocumentFixture(rejected.id, DriverDocumentType.PAN, DriverDocumentSide.SINGLE, DriverDocumentStatus.REJECTED);
+
+      const [waiting, verified] = await Promise.all([
+        request(app).get('/api/v1/staff/driver-onboarding?status=REUPLOAD_PENDING&limit=1').expect(200),
+        request(app).get('/api/v1/staff/driver-onboarding?status=READY_FOR_ACTIVATION&limit=1').expect(200),
+      ]);
+
+      expect(waiting.body.data.drivers.map((driver: { id: string }) => driver.id)).toEqual([rejected.id]);
+      expect(waiting.body.data.pagination.total).toBe(1);
+      expect(verified.body.data.drivers.map((driver: { id: string }) => driver.id)).toEqual([ready.id]);
+      expect(verified.body.data.pagination.total).toBe(1);
+    });
+
     it('should filter by search and zone', async () => {
       createDriverFixture({
         fullName: 'Manoharan Krishnan',

@@ -21,6 +21,7 @@ import {
   CompanyDirectoryMetrics,
   CompanyDirectoryVehicle,
   CompanyDirectoryItemDto,
+  CompanyStatusSummary,
   UpdateCompanyDetailsDto,
   CompanyCreditAdjustmentDto,
   CompanyCreditLedgerEntryDto,
@@ -218,6 +219,43 @@ export class PrismaCompaniesRepository
       return {
         items: records.map((r) => this.toDomain(r)),
         total,
+      };
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
+  public async countStatusSummary(regionIds?: string[]): Promise<CompanyStatusSummary> {
+    try {
+      const baseWhere: Prisma.CompanyWhereInput = regionIds
+        ? { regions: { some: { regionId: { in: regionIds } } } }
+        : {};
+
+      const [
+        totalCompanies,
+        activeCompanies,
+        invitedCompanies,
+        inactiveCompanies,
+        suspendedCompanies,
+      ] = await this.prisma.$transaction([
+        this.prisma.company.count({ where: baseWhere }),
+        this.prisma.company.count({ where: { ...baseWhere, isActive: true, isSuspended: false } }),
+        this.prisma.company.count({
+          where: { ...baseWhere, isActive: false, isSuspended: false, mustChangePassword: true },
+        }),
+        this.prisma.company.count({
+          where: { ...baseWhere, isActive: false, isSuspended: false, mustChangePassword: false },
+        }),
+        this.prisma.company.count({ where: { ...baseWhere, isSuspended: true } }),
+      ]);
+
+      return {
+        totalCompanies,
+        activeCompanies,
+        inactiveCompanies,
+        invitedCompanies,
+        pendingCompanies: invitedCompanies + inactiveCompanies,
+        suspendedCompanies,
       };
     } catch (error) {
       this.handleError(error);

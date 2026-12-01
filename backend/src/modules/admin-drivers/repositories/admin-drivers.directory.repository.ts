@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, type Prisma } from '@prisma/client';
 import {
   AdminDriverListItemDto,
   DriverDirectoryQueryDto,
@@ -10,6 +10,7 @@ import {
   DriverStatus,
   ONBOARDING_DOCUMENT_SLOTS,
   ONBOARDING_QUEUE_STATUSES,
+  REQUIRED_KYC_SLOTS,
 } from '../types/admin-drivers.types.js';
 import {
   DRIVER_VEHICLE_CAPABILITIES,
@@ -52,9 +53,18 @@ export class AdminDriversDirectoryRepository {
     const where: any = {};
 
     if (onboardingQueue) {
-      if (status === 'CORRECTIONS') {
+      if (status === 'READY_FOR_ACTIVATION') {
         where.status = { in: [...ONBOARDING_QUEUE_STATUSES] };
-        where.documents = { some: { status: DriverDocumentStatus.RE_UPLOADED } };
+        where.AND = REQUIRED_KYC_SLOTS.map((slot) => ({
+          documents: { some: { ...slot, status: DriverDocumentStatus.APPROVED } },
+        }));
+      } else if (status === 'CORRECTIONS' || status === 'REUPLOAD_PENDING') {
+        where.status = { in: [...ONBOARDING_QUEUE_STATUSES] };
+        where.documents = {
+          some: {
+            status: status === 'CORRECTIONS' ? DriverDocumentStatus.RE_UPLOADED : DriverDocumentStatus.REJECTED,
+          },
+        };
       } else if (status) {
         where.status = status;
       } else {
@@ -68,9 +78,18 @@ export class AdminDriversDirectoryRepository {
 
     if (!onboardingQueue) {
       where.AND = [
-        { status: DriverStatus.ACTIVE },
-        { documents: { every: { status: DriverDocumentStatus.APPROVED } } },
-        ...ONBOARDING_DOCUMENT_SLOTS.map((slot) => ({
+        ...(status ? [] : [{ status: { in: [DriverStatus.ACTIVE, DriverStatus.SUSPENDED] } }]),
+        {
+          documents: {
+            every: {
+              OR: [
+                { documentType: 'PASSBOOK' },
+                { status: DriverDocumentStatus.APPROVED },
+              ],
+            },
+          },
+        },
+        ...REQUIRED_KYC_SLOTS.map((slot) => ({
           documents: { some: { ...slot, status: DriverDocumentStatus.APPROVED } },
         })),
       ];
@@ -91,6 +110,7 @@ export class AdminDriversDirectoryRepository {
       where.verificationStage = verificationStage;
     }
 
+    const regionFilters: Prisma.DriverWhereInput[] = [];
     const scopedRegionIds = query.regionId
       ? [query.regionId]
       : query.regionIds && query.regionIds.length > 0
@@ -98,10 +118,7 @@ export class AdminDriversDirectoryRepository {
         : [];
 
     if (scopedRegionIds.length > 0) {
-      if (!where.AND) {
-        where.AND = [];
-      }
-      where.AND.push({
+      regionFilters.push({
         OR: [
           { regionId: { in: scopedRegionIds } },
           { assignedRegions: { some: { regionId: { in: scopedRegionIds } } } },
@@ -141,11 +158,12 @@ export class AdminDriversDirectoryRepository {
       }
 
       if (regionOrConditions.length > 0) {
-        if (!where.AND) {
-          where.AND = [];
-        }
-        where.AND.push({ OR: regionOrConditions });
+        regionFilters.push({ OR: regionOrConditions });
       }
+    }
+
+    if (regionFilters.length) {
+      where.AND = [...(where.AND ?? []), ...regionFilters];
     }
 
     if (search && search.trim().length > 0) {
@@ -161,8 +179,9 @@ export class AdminDriversDirectoryRepository {
     const orderBy =
       sortBy === 'fullName' ? { user: { fullName: sortOrder } } : { [sortBy]: sortOrder };
 
-    const summaryRegionFilter =
-      scopedRegionIds.length > 0
+    const summaryFilter = onboardingQueue
+      ? { AND: regionFilters, OR: where.OR }
+      : scopedRegionIds.length > 0
         ? {
             OR: [
               { regionId: { in: scopedRegionIds } },
@@ -208,14 +227,14 @@ export class AdminDriversDirectoryRepository {
         },
       }),
       this.db.driver.count({
-        where: { ...summaryRegionFilter, status: DriverStatus.PENDING_REVIEW },
+        where: { ...summaryFilter, status: DriverStatus.PENDING_REVIEW },
       }),
       this.db.driver.count({
-        where: { ...summaryRegionFilter, status: DriverStatus.PENDING_ONBOARDING },
+        where: { ...summaryFilter, status: DriverStatus.PENDING_ONBOARDING },
       }),
       this.db.driver.count({
         where: {
-          ...summaryRegionFilter,
+          ...summaryFilter,
           status: { in: [...ONBOARDING_QUEUE_STATUSES] },
           documents: { some: { status: DriverDocumentStatus.REJECTED } },
         },

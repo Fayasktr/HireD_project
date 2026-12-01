@@ -144,10 +144,10 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
       className="bg-surface border border-border rounded-xl overflow-hidden shadow-(--shadow-card)"
     >
       {/* Header & Segmented Triage Bar */}
-      <div className="px-4 py-3.5 sm:px-5 border-b border-border space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="px-3.5 py-3 sm:px-5 border-b border-border space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Truck className="w-4 h-4 text-primary" />
+            <Truck className="w-4 h-4 text-primary shrink-0" />
             <h3 id="todays-trips-heading" className="text-sm font-bold text-text">
               Today&apos;s Trips
             </h3>
@@ -158,138 +158,137 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
             )}
           </div>
 
-          {/* Segmented Quick-Triage Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="inline-flex items-center p-0.5 rounded-lg bg-page border border-border">
-              <button
-                type="button"
-                onClick={() => onFilterChange({ delayedOnly: false, discrepancyOnly: false, page: 1 })}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                  !filters.delayedOnly && !filters.discrepancyOnly
-                    ? 'bg-surface text-text shadow-xs'
-                    : 'text-text-muted hover:text-text'
-                }`}
-              >
-                Active
-              </button>
-              <button
-                type="button"
-                onClick={() => onFilterChange({ delayedOnly: !filters.delayedOnly, discrepancyOnly: false, page: 1 })}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                  filters.delayedOnly
-                    ? 'bg-red-50 text-red-700'
-                    : 'text-text-muted hover:text-text'
-                }`}
-              >
-                Delayed
-              </button>
-              <button
-                type="button"
-                onClick={() => onFilterChange({ discrepancyOnly: !filters.discrepancyOnly, delayedOnly: false, page: 1 })}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                  filters.discrepancyOnly
-                    ? 'bg-amber-50 text-amber-800'
-                    : 'text-text-muted hover:text-text'
-                }`}
-              >
-                Distance Issues
-              </button>
-            </div>
-
-            <Link
-              to={TRIPS}
-              className="inline-flex items-center gap-1 pl-2 text-xs font-semibold text-primary hover:underline"
-            >
-              <span>Open Total Trips</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
+          <Link
+            to={TRIPS}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline shrink-0"
+          >
+            <span>Open Total Trips</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
 
-        {/* Compact Weightless Filter Strip */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="relative">
-            <select
-              aria-label="Filter by entity type"
-              value={filters.entityType ?? ''}
-              onChange={(e) =>
-                onFilterChange({
-                  entityType: e.target.value as 'B2B' | 'B2C' | '',
-                  category: '',
-                  b2cType: '',
-                  page: 1,
-                })
-              }
-              className="h-7 appearance-none pl-2.5 pr-7 rounded-lg border border-transparent hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors cursor-pointer"
+        {/* Segmented Quick-Triage Tabs + Compact 2x2 Filter Strip */}
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+          <div className="inline-flex items-center self-start p-0.5 rounded-lg bg-page border border-border">
+            <button
+              type="button"
+              onClick={() => onFilterChange({ delayedOnly: false, discrepancyOnly: false, page: 1 })}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                !filters.delayedOnly && !filters.discrepancyOnly
+                  ? 'bg-surface text-text shadow-xs'
+                  : 'text-text-muted hover:text-text'
+              }`}
             >
-              <option value="">B2B &amp; B2C</option>
-              <option value="B2B">B2B</option>
-              <option value="B2C">B2C</option>
-            </select>
-            <ChevronDown className="w-3 h-3 text-text-muted pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              Active
+            </button>
+            <button
+              type="button"
+              onClick={() => onFilterChange({ delayedOnly: !filters.delayedOnly, discrepancyOnly: false, page: 1 })}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                filters.delayedOnly
+                  ? 'bg-red-50 text-red-700'
+                  : 'text-text-muted hover:text-text'
+              }`}
+            >
+              Delayed
+            </button>
+            <button
+              type="button"
+              onClick={() => onFilterChange({ discrepancyOnly: !filters.discrepancyOnly, delayedOnly: false, page: 1 })}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                filters.discrepancyOnly
+                  ? 'bg-amber-50 text-amber-800'
+                  : 'text-text-muted hover:text-text'
+              }`}
+            >
+              Distance Issues
+            </button>
           </div>
 
-          {filters.entityType === 'B2C' ? (
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5">
             <div className="relative">
               <select
-                aria-label="Filter by B2C trip type"
-                value={filters.b2cType ?? ''}
+                aria-label="Filter by entity type"
+                value={filters.entityType ?? ''}
                 onChange={(e) =>
-                  onFilterChange({ b2cType: e.target.value as DashboardTripsFilters['b2cType'], page: 1 })
+                  onFilterChange({
+                    entityType: e.target.value as 'B2B' | 'B2C' | '',
+                    category: '',
+                    b2cType: '',
+                    page: 1,
+                  })
                 }
-                className="h-7 appearance-none pl-2.5 pr-7 rounded-lg border border-transparent hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors cursor-pointer"
+                className="w-full sm:w-auto h-7 appearance-none pl-2.5 pr-6 rounded-lg border border-border/60 hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors cursor-pointer truncate"
               >
-                <option value="">All B2C Types</option>
-                <option value="ONE_WAY">One Way</option>
-                <option value="ROUND_TRIP">Round Trip</option>
-              </select>
-              <ChevronDown className="w-3 h-3 text-text-muted pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
-            </div>
-          ) : (
-            <div className="relative">
-              <select
-                aria-label="Filter by trip category"
-                value={filters.category ?? ''}
-                onChange={(e) => onFilterChange({ category: e.target.value, page: 1 })}
-                className="h-7 appearance-none pl-2.5 pr-7 rounded-lg border border-transparent hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors cursor-pointer"
-              >
-                <option value="">All Categories</option>
-                <option value="DELIVERY">Delivery</option>
-                <option value="RETURN">Return</option>
-                <option value="VEHICLE_CHANGE">Vehicle Change</option>
-                <option value="OTHER_WORKS">Other Works</option>
+                <option value="">B2B &amp; B2C</option>
+                <option value="B2B">B2B</option>
                 <option value="B2C">B2C</option>
               </select>
               <ChevronDown className="w-3 h-3 text-text-muted pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
             </div>
-          )}
 
-          <div className="relative">
-            <select
-              aria-label="Filter by trip status"
-              value={filters.status ?? ''}
-              onChange={(e) => onFilterChange({ status: e.target.value, page: 1 })}
-              className="h-7 appearance-none pl-2.5 pr-7 rounded-lg border border-transparent hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors cursor-pointer"
-            >
-              <option value="">All Statuses</option>
-              <option value="ASSIGNED">Assigned</option>
-              <option value="DRIVER_REACHED_PICKUP">Reached Pickup</option>
-              <option value="ONGOING">Ongoing</option>
-              <option value="DRIVER_REACHED_DESTINATION">Reached Destination</option>
-              <option value="ISSUE_IN_BETWEEN_TRIP">Issue in Trip</option>
-              <option value="CLOSED">Closed (Completed)</option>
-              <option value="CANCELLED">Cancelled</option>
-            </select>
-            <ChevronDown className="w-3 h-3 text-text-muted pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            {filters.entityType === 'B2C' ? (
+              <div className="relative">
+                <select
+                  aria-label="Filter by B2C trip type"
+                  value={filters.b2cType ?? ''}
+                  onChange={(e) =>
+                    onFilterChange({ b2cType: e.target.value as DashboardTripsFilters['b2cType'], page: 1 })
+                  }
+                  className="w-full sm:w-auto h-7 appearance-none pl-2.5 pr-6 rounded-lg border border-border/60 hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors cursor-pointer truncate"
+                >
+                  <option value="">All B2C Types</option>
+                  <option value="ONE_WAY">One Way</option>
+                  <option value="ROUND_TRIP">Round Trip</option>
+                </select>
+                <ChevronDown className="w-3 h-3 text-text-muted pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              </div>
+            ) : (
+              <div className="relative">
+                <select
+                  aria-label="Filter by trip category"
+                  value={filters.category ?? ''}
+                  onChange={(e) => onFilterChange({ category: e.target.value, page: 1 })}
+                  className="w-full sm:w-auto h-7 appearance-none pl-2.5 pr-6 rounded-lg border border-border/60 hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors cursor-pointer truncate"
+                >
+                  <option value="">All Categories</option>
+                  <option value="DELIVERY">Delivery</option>
+                  <option value="RETURN">Return</option>
+                  <option value="VEHICLE_CHANGE">Vehicle Change</option>
+                  <option value="OTHER_WORKS">Other Works</option>
+                  <option value="B2C">B2C</option>
+                </select>
+                <ChevronDown className="w-3 h-3 text-text-muted pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              </div>
+            )}
+
+            <div className="relative">
+              <select
+                aria-label="Filter by trip status"
+                value={filters.status ?? ''}
+                onChange={(e) => onFilterChange({ status: e.target.value, page: 1 })}
+                className="w-full sm:w-auto h-7 appearance-none pl-2.5 pr-6 rounded-lg border border-border/60 hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors cursor-pointer truncate"
+              >
+                <option value="">All Statuses</option>
+                <option value="ASSIGNED">Assigned</option>
+                <option value="DRIVER_REACHED_PICKUP">Reached Pickup</option>
+                <option value="ONGOING">Ongoing</option>
+                <option value="DRIVER_REACHED_DESTINATION">Reached Destination</option>
+                <option value="ISSUE_IN_BETWEEN_TRIP">Issue in Trip</option>
+                <option value="CLOSED">Closed (Completed)</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
+              <ChevronDown className="w-3 h-3 text-text-muted pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            </div>
+
+            <input
+              type="date"
+              aria-label="Filter by trip date"
+              value={filters.date}
+              onChange={(e) => onFilterChange({ date: e.target.value, page: 1 })}
+              className="w-full sm:w-auto h-7 px-2 rounded-lg border border-border/60 hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors"
+            />
           </div>
-
-          <input
-            type="date"
-            aria-label="Filter by trip date"
-            value={filters.date}
-            onChange={(e) => onFilterChange({ date: e.target.value, page: 1 })}
-            className="h-7 px-2.5 rounded-lg border border-transparent hover:border-border bg-page/80 text-[11px] font-medium text-text focus:outline-none focus:border-primary transition-colors"
-          />
         </div>
       </div>
 

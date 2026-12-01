@@ -19,12 +19,15 @@ import { ClientPriceChartModal } from '@/Features/B2B/Components/ClientPriceChar
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
 export function B2BAccountsPage() {
   const navigate = useNavigate()
-  const { can } = usePermission()
+  const { can, role } = usePermission()
+  const { canViewPrices } = usePriceVisibility()
   const canManageCompanies = can('companies:manage')
+  const canViewGlobalPriceChart = canViewPrices || role === 'HR'
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<CompanyStatus | 'ALL'>('ALL')
@@ -95,15 +98,17 @@ export function B2BAccountsPage() {
     <div className="space-y-5 font-sans">
       {/* Page Action Header */}
       <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5">
-        <button
-          type="button"
-          aria-label="Global Client Price Chart"
-          onClick={() => setIsGlobalPriceChartModalOpen(true)}
-          className="h-8 sm:h-9 lg:h-10 bg-surface hover:bg-page border border-border text-text px-2.5 sm:px-3 lg:px-4 rounded-lg sm:rounded-xl font-semibold text-[11px] sm:text-xs flex items-center gap-1.5 lg:gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer whitespace-nowrap"
-        >
-          <IndianRupee className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-primary shrink-0" />
-          <span>Global Client Price Chart</span>
-        </button>
+        {canViewGlobalPriceChart && (
+          <button
+            type="button"
+            aria-label="Global Client Price Chart"
+            onClick={() => setIsGlobalPriceChartModalOpen(true)}
+            className="h-8 sm:h-9 lg:h-10 bg-surface hover:bg-page border border-border text-text px-2.5 sm:px-3 lg:px-4 rounded-lg sm:rounded-xl font-semibold text-[11px] sm:text-xs flex items-center gap-1.5 lg:gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer whitespace-nowrap"
+          >
+            <IndianRupee className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-primary shrink-0" />
+            <span>Global Client Price Chart</span>
+          </button>
+        )}
 
         {canManageCompanies && (
           <button

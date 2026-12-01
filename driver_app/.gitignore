@@ -69,3 +69,5 @@ app.*.map.json
 
 # Concern local planning assets (not shipped with the app)
 /lib/features/concern/presentation/ref_images/
+
+pubspec.lock

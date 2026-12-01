@@ -3,6 +3,7 @@ import 'package:driver_app/features/expenses/presentation/content/expenses_strin
 import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
+import 'package:driver_app/features/trips/domain/entities/closure_otp_dispatch_result.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
@@ -11,7 +12,10 @@ import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/close_trip_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/confirm_zero_expenses_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/request_closure_otp_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/submit_closure_evidence_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/submit_discrepancy_explanation_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/upload_start_selfie_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/verify_close_selfie_usecase.dart';
@@ -42,17 +46,24 @@ class TripActionsController {
     required this.verifyCloseSelfieUseCase,
     required this.closeTripUseCase,
     required this.submitDiscrepancyExplanationUseCase,
+    this.confirmZeroExpensesUseCase,
+    this.submitClosureEvidenceUseCase,
+    this.requestClosureOtpUseCase,
   });
 
   final StartTripUseCase startTripUseCase;
   final UploadStartSelfieUseCase uploadStartSelfieUseCase;
   final AddTripExpenseUseCase addExpenseUseCase;
+  final ConfirmZeroExpensesUseCase? confirmZeroExpensesUseCase;
   final VerifyCloseSelfieUseCase verifyCloseSelfieUseCase;
+  final SubmitClosureEvidenceUseCase? submitClosureEvidenceUseCase;
+  final RequestClosureOtpUseCase? requestClosureOtpUseCase;
   final CloseTripUseCase closeTripUseCase;
   final SubmitDiscrepancyExplanationUseCase submitDiscrepancyExplanationUseCase;
 
   final Map<String, TripExpenseDraft> _expenseDrafts = {};
   final Set<String> _closeSelfiesVerified = {};
+  final Set<String> _closureEvidenceSubmitted = {};
 
   TripExpenseDraft expenseDraftFor(String tripId) {
     return _expenseDrafts[tripId] ?? const TripExpenseDraft();
@@ -63,20 +74,44 @@ class TripActionsController {
   }
 
   bool hasCloseSelfie(Trip trip) =>
-      trip.hasCloseSelfie || _closeSelfiesVerified.contains(trip.id);
+      trip.hasCloseSelfie ||
+      _closeSelfiesVerified.contains(trip.id) ||
+      hasClosureEvidence(trip);
 
   void markCloseSelfieVerified(String tripId) {
     _closeSelfiesVerified.add(tripId);
+  }
+
+  bool hasClosureEvidence(Trip trip) =>
+      (trip.closureProgress?.closureEvidenceSubmitted ?? false) ||
+      _closureEvidenceSubmitted.contains(trip.id);
+
+  void markClosureEvidenceSubmitted(String tripId) {
+    _closureEvidenceSubmitted.add(tripId);
+  }
+
+  bool expensesReadyFor(Trip trip) {
+    if (trip.isVehicleChangeExchange) {
+      final leg = trip.activeLeg;
+      if (leg == null) return false;
+      return expenseDraftFor(leg.id).isReady ||
+          leg.hasExpenses ||
+          (trip.closureProgress?.expensesUnlocked ?? false);
+    }
+    return expenseDraftFor(trip.id).isReady ||
+        (trip.closureProgress?.expensesUnlocked ?? false);
   }
 
   bool canCloseTrip(Trip trip) {
     if (trip.isVehicleChangeExchange) {
       final leg = trip.activeLeg;
       if (leg == null || !leg.isOngoing) return false;
-      return expenseDraftFor(leg.id).isReady || leg.hasExpenses;
+      return expenseDraftFor(leg.id).isReady ||
+          leg.hasExpenses ||
+          (trip.closureProgress?.expensesUnlocked ?? false);
     }
     if (!trip.isOngoing) return false;
-    return expenseDraftFor(trip.id).isReady;
+    return expensesReadyFor(trip);
   }
 
   /// Trip id used for expense drafts / start / close (active leg when VC).
@@ -115,6 +150,11 @@ class TripActionsController {
     required bool hadNoExpenses,
   }) async {
     if (hadNoExpenses) {
+      if (confirmZeroExpensesUseCase != null) {
+        final confirmed = await confirmZeroExpensesUseCase!(trip: trip);
+        final failure = confirmed.fold((f) => f, (_) => null);
+        if (failure != null) return Left(failure);
+      }
       setExpenseDraft(
         trip.id,
         TripExpenseDraft(expenses: expenses, hadNoExpenses: true),
@@ -157,17 +197,47 @@ class TripActionsController {
     return result;
   }
 
+  Future<Either<Failure, Unit>> submitClosureEvidence({
+    required Trip trip,
+    required CloseTripRequest request,
+  }) async {
+    final useCase = submitClosureEvidenceUseCase;
+    if (useCase == null) {
+      return const Left(
+        ValidationFailure('Closure evidence use case not configured'),
+      );
+    }
+    final result = await useCase(trip: trip, request: request);
+    result.fold((_) {}, (_) => markClosureEvidenceSubmitted(trip.id));
+    return result;
+  }
+
+  Future<Either<Failure, ClosureOtpDispatchResult>> requestClosureOtp({
+    required Trip trip,
+  }) async {
+    final useCase = requestClosureOtpUseCase;
+    if (useCase == null) {
+      return const Left(
+        ValidationFailure('Closure OTP use case not configured'),
+      );
+    }
+    return useCase(trip: trip);
+  }
+
   Future<Either<Failure, CloseTripResult>> closeTrip({
     required Trip trip,
     required CloseTripRequest request,
   }) async {
-    final draft = expenseDraftFor(trip.id);
-    final zeroExpenses = request.confirmZeroExpenses ||
-        draft.hadNoExpenses ||
-        draft.expenses.isEmpty;
-    final result = await closeTripUseCase(
-      trip: trip,
-      request: CloseTripRequest(
+    final CloseTripRequest outgoing;
+    if (request.staged) {
+      outgoing = CloseTripRequest.stagedClose(otp: request.otp);
+    } else {
+      final draft = expenseDraftFor(trip.id);
+      final zeroExpenses = request.confirmZeroExpenses ||
+          draft.hadNoExpenses ||
+          draft.expenses.isEmpty ||
+          (trip.closureProgress?.zeroExpensesConfirmed ?? false);
+      outgoing = CloseTripRequest(
         endOdometerReading: request.endOdometerReading,
         endOdometerPhotoPath: request.endOdometerPhotoPath,
         vehiclePhotos: request.vehiclePhotos,
@@ -177,10 +247,15 @@ class TripActionsController {
         driverExplanation: request.driverExplanation,
         confirmZeroExpenses: zeroExpenses,
         location: request.location,
-      ),
+      );
+    }
+    final result = await closeTripUseCase(
+      trip: trip,
+      request: outgoing,
     );
     result.fold((_) {}, (_) {
       _closeSelfiesVerified.remove(trip.id);
+      _closureEvidenceSubmitted.remove(trip.id);
       _expenseDrafts.remove(trip.id);
     });
     return result;

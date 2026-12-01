@@ -1,3 +1,4 @@
+import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/validators/close_trip_payload_validator.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,5 +93,29 @@ void main() {
       sampleCloseRequest(confirmZeroExpenses: true).toJson()['confirmZeroExpenses'],
       isTrue,
     );
+  });
+
+  test('stagedClose validates OTP when required and allows empty body when optional', () {
+    const reqWithOtp = CloseTripRequest.stagedClose(otp: '123456');
+    expect(validator.validate(sampleTrip(), reqWithOtp), isNull);
+    expect(reqWithOtp.toJson(), {'otp': '123456'});
+
+    expect(
+      validator.validate(
+        sampleTrip(),
+        const CloseTripRequest.stagedClose(otp: '12'),
+      ),
+      contains('OTP'),
+    );
+
+    const optionalReq = CloseTripRequest.stagedClose();
+    expect(
+      validator.validate(
+        sampleTrip(category: TripCategory.otherWorks, otpRequired: false),
+        optionalReq,
+      ),
+      isNull,
+    );
+    expect(optionalReq.toJson(), isEmpty);
   });
 }

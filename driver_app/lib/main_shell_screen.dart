@@ -147,28 +147,31 @@ class _MainShellScreenState extends State<MainShellScreen> {
                     Border(top: BorderSide(color: AppColors.borderDefault)),
               ),
               child: SafeArea(
-                child: SizedBox(
-                  height: AppDimensions.bottomNavHeight,
-                  child: ListenableBuilder(
-                    listenable: _availabilityActions,
-                    builder: (context, _) {
-                      return Row(
-                        children: [
-                          for (final key in tabs)
-                            Expanded(
-                              child: _NavItem(
-                                icon: _iconFor(key, selected: false),
-                                selectedIcon: _iconFor(key, selected: true),
-                                label: _labelFor(key),
-                                selected: selectedKey == key,
-                                showActionDot: key == ShellTabKey.availability &&
-                                    _availabilityActions.needsAction,
-                                onTap: () => _selectTab(key),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: SizedBox(
+                    height: AppDimensions.bottomNavHeight,
+                    child: ListenableBuilder(
+                      listenable: _availabilityActions,
+                      builder: (context, _) {
+                        return Row(
+                          children: [
+                            for (final key in tabs)
+                              Expanded(
+                                child: _NavItem(
+                                  icon: _iconFor(key, selected: false),
+                                  selectedIcon: _iconFor(key, selected: true),
+                                  label: _labelFor(key),
+                                  selected: selectedKey == key,
+                                  showActionDot: key == ShellTabKey.availability &&
+                                      _availabilityActions.needsAction,
+                                  onTap: () => _selectTab(key),
+                                ),
                               ),
-                            ),
-                        ],
-                      );
-                    },
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),

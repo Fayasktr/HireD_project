@@ -29,6 +29,10 @@ class TripManagementEndpointManager {
   static String tripExpenseAddingApiEndpoint(String tripId) =>
       '$_base/$tripId/expenses';
 
+  /// `PUT /api/v1/driver/trips/:tripId/expenses/zero`
+  static String tripZeroExpensesApiEndpoint(String tripId) =>
+      '$_base/$tripId/expenses/zero';
+
   /// `POST /api/v1/driver/trips/:tripId/close-selfie/upload-url`
   static String tripCloseSelfieUploadUrlApiEndpoint(String tripId) =>
       '$_base/$tripId/close-selfie/upload-url';
@@ -36,6 +40,14 @@ class TripManagementEndpointManager {
   /// `POST /api/v1/driver/trips/:tripId/close-selfie/verify`
   static String tripCloseSelfieVerifyApiEndpoint(String tripId) =>
       '$_base/$tripId/close-selfie/verify';
+
+  /// `PUT /api/v1/driver/trips/:tripId/closure-evidence`
+  static String tripClosureEvidenceApiEndpoint(String tripId) =>
+      '$_base/$tripId/closure-evidence';
+
+  /// `POST /api/v1/driver/trips/:tripId/closure-otp`
+  static String tripClosureOtpApiEndpoint(String tripId) =>
+      '$_base/$tripId/closure-otp';
 
   /// `POST /api/v1/driver/trips/:tripId/close`
   static String tripClosingApiEndpoint(String tripId) =>

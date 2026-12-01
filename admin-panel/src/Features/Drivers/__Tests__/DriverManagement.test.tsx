@@ -77,12 +77,8 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       expect(screen.getByText('Rajesh Varma')).toBeInTheDocument()
     })
 
-    it('hides Daily Availability & Leave Requests tab for HR role, and displays it for ADMIN', async () => {
-      const { unmount } = renderApp('/drivers')
-      expect(await screen.findByRole('heading', { name: /Driver Fleet Directory/i })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /Daily Availability & Leave Requests/i })).toBeInTheDocument()
-      unmount()
-
+    it('shows HR driver leave requests with scheduling access and admin-only review', async () => {
+      const user = userEvent.setup()
       useAuthStore.getState().setSession({
         accessToken: 'valid_hr_token',
         expiresIn: 900,
@@ -94,11 +90,32 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
           isSuperAdmin: false,
         },
       })
+      server.use(
+        http.get(DRIVER_ENDPOINTS.LEAVE_REQUESTS, () => HttpResponse.json({
+          data: {
+            items: [{
+              id: 'leave-1',
+              driverId: 'drv-101',
+              forDate: '2026-12-03',
+              responseStatus: 'NO',
+              requestStatus: 'PENDING',
+              reason: 'Family appointment',
+              createdAt: '2026-12-02T10:00:00.000Z',
+              updatedAt: '2026-12-02T10:00:00.000Z',
+              driver: { id: 'drv-101', driverCode: 'DRV-1001', fullName: 'Sunil Kulkarni' },
+            }],
+            pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+          },
+        })),
+      )
 
       renderApp('/drivers')
-      expect(await screen.findByRole('heading', { name: /Driver Fleet Directory/i })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Fleet Directory' })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /Daily Availability & Leave Requests/i })).not.toBeInTheDocument()
+      await user.click(await screen.findByRole('button', { name: 'Daily Availability & Leave Requests' }))
+
+      const row = await screen.findByRole('row', { name: /Sunil Kulkarni.*Family appointment/i })
+      expect(within(row).getAllByText('Awaiting Admin')).toHaveLength(2)
+      expect(within(row).queryByRole('button', { name: /^(Approve|Reject)$/i })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Configure Schedule' })).toBeInTheDocument()
     })
 
     it('filters drivers by search query', async () => {

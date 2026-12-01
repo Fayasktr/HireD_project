@@ -18,13 +18,10 @@ import type { DriverDirectorySummary } from '../Types'
 export const DriverDirectoryPage: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { role, isSuperAdmin } = usePermission()
-  const isHR = !isSuperAdmin && role === 'HR'
-  const showAvailabilityTab = !isHR
-
+  const { isSuperAdmin } = usePermission()
   const [search, setSearch] = useState<string>('')
   const debouncedSearch = useDebounce(search.trim(), 300)
-  const currentTab = !isHR && searchParams.get('tab') === 'availability' ? 'AVAILABILITY' : 'FLEET'
+  const currentTab = searchParams.get('tab') === 'availability' ? 'AVAILABILITY' : 'FLEET'
   const setMainTab = (tab: 'FLEET' | 'AVAILABILITY') => {
     const next = new URLSearchParams(searchParams)
     if (tab === 'AVAILABILITY') next.set('tab', 'availability')
@@ -101,20 +98,18 @@ export const DriverDirectoryPage: React.FC = () => {
         >
           Fleet Directory
         </button>
-        {showAvailabilityTab && (
-          <button
-            type="button"
-            onClick={() => setMainTab('AVAILABILITY')}
-            className={`px-4 py-2 text-xs font-bold transition-all border-b-2 cursor-pointer flex items-center gap-1.5 ${
-              currentTab === 'AVAILABILITY'
-                ? 'border-primary text-primary'
-                : 'border-transparent text-text-muted hover:text-text'
-            }`}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Daily Availability & Leave Requests</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setMainTab('AVAILABILITY')}
+          className={`px-4 py-2 text-xs font-bold transition-all border-b-2 cursor-pointer flex items-center gap-1.5 ${
+            currentTab === 'AVAILABILITY'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-text-muted hover:text-text'
+          }`}
+        >
+          <Calendar className="w-3.5 h-3.5" />
+          <span>Daily Availability & Leave Requests</span>
+        </button>
       </div>
 
       {currentTab === 'FLEET' ? (

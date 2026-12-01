@@ -38,6 +38,8 @@ function formatScheduledIst(iso: string): string {
 }
 
 function formatStatusLabel(status: string): string {
+  if (status === 'ONGOING') return 'Active'
+  if (status === 'CLOSED') return 'Completed'
   return status
     .toLowerCase()
     .split('_')
@@ -222,10 +224,10 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
             <option value="">All Active Statuses</option>
             <option value="ASSIGNED">Assigned</option>
             <option value="DRIVER_REACHED_PICKUP">Reached Pickup</option>
-            <option value="ONGOING">Ongoing</option>
+            <option value="ONGOING">Active</option>
             <option value="DRIVER_REACHED_DESTINATION">Reached Destination</option>
             <option value="ISSUE_IN_BETWEEN_TRIP">Issue in Trip</option>
-            <option value="CLOSED">Closed (Completed)</option>
+            <option value="CLOSED">Completed</option>
             <option value="CANCELLED">Cancelled</option>
           </select>
 

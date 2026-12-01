@@ -25,11 +25,11 @@ export interface OrderFilterDrawerProps {
 
 const STATUS_OPTIONS: { id: 'ALL_TRIAGE' | OrderStatus | ''; label: string; description: string }[] = [
   { id: '', label: 'All Statuses', description: 'Show orders in any stage' },
-  { id: 'RECEIVED', label: 'New (Received)', description: 'Pending operations review' },
+  { id: 'RECEIVED', label: 'New', description: 'Pending operations review' },
   { id: 'HELD_FOR_CREDIT_APPROVAL', label: 'Credit Held', description: 'Credit limit exceeded, awaiting approval' },
-  { id: 'ACCEPTED', label: 'Confirmed (Accepted)', description: 'Ready for driver assignment' },
+  { id: 'ACCEPTED', label: 'Confirmed', description: 'Ready for driver assignment' },
   { id: 'ASSIGNED', label: 'Assigned', description: 'Driver assigned, en route' },
-  { id: 'REJECTED', label: 'Declined (Rejected)', description: 'Rejected or cancelled by operations' },
+  { id: 'REJECTED', label: 'Declined', description: 'Rejected or cancelled by operations' },
   { id: 'CANCELLED', label: 'Cancelled', description: 'Cancelled by customer/client' },
 ]
 

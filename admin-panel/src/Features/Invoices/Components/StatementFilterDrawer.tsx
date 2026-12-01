@@ -48,8 +48,8 @@ const STATUS_OPTIONS: {
   description: string;
 }[] = [
   { id: '', label: 'All Statuses', description: 'Show statements in any lifecycle stage' },
-  { id: 'DRAFT', label: 'Draft', description: 'Generated draft awaiting creator sign-off' },
-  { id: 'PENDING_VERIFICATION', label: 'Pending 2nd Verify', description: 'Signed off; awaiting secondary admin audit' },
+  { id: 'DRAFT', label: 'Pending My Verification', description: 'Generated draft awaiting creator sign-off' },
+  { id: 'PENDING_VERIFICATION', label: 'Pending 2nd Verification', description: 'Signed off; awaiting secondary admin audit' },
   { id: 'PUBLISHED', label: 'Approved for Settlement', description: 'Dual-verified and published to partner' },
   { id: 'PAID', label: 'Settled', description: 'Bank payment released with UTR reference' },
   { id: 'REJECTED', label: 'Rejected', description: 'Statements rejected during audit' },

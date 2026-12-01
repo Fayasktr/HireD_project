@@ -78,9 +78,9 @@ describe('Orders Filter Drawer & Query Parameters', () => {
     const filterBtn = await screen.findByRole('button', { name: /filters/i })
     await user.click(filterBtn)
 
-    // Select status: "Confirmed (Accepted)"
+    // Select status: "Confirmed"
     const confirmedStatusBtn = await screen.findByRole('button', {
-      name: /confirmed \(accepted\)/i,
+      name: /^confirmed/i,
     })
     await user.click(confirmedStatusBtn)
 

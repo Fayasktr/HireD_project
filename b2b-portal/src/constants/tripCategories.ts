@@ -418,9 +418,7 @@ export function validateTripCategoryConfig(
 
   if (config.category === 'OTHER_WORKS') {
     const trimmedWorkType = config.workType.trim();
-    if (!trimmedWorkType) {
-      errors.workType = 'Work type is required for Other Works trips.';
-    } else if (trimmedWorkType.length < TRIP_CATEGORY_LIMITS.MIN_WORK_TYPE_LENGTH) {
+    if (trimmedWorkType.length > 0 && trimmedWorkType.length < TRIP_CATEGORY_LIMITS.MIN_WORK_TYPE_LENGTH) {
       errors.workType = `Work type must be at least ${TRIP_CATEGORY_LIMITS.MIN_WORK_TYPE_LENGTH} characters.`;
     } else if (trimmedWorkType.length > TRIP_CATEGORY_LIMITS.MAX_WORK_TYPE_LENGTH) {
       errors.workType = `Work type cannot exceed ${TRIP_CATEGORY_LIMITS.MAX_WORK_TYPE_LENGTH} characters.`;

@@ -324,7 +324,7 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     expect(secondTabList).toBeInTheDocument();
   });
 
-  it('validates Other Works workType, shows admin-configured checklist read-only, and submits cleanly', async () => {
+  it('allows optional Other Works workType, lets users add custom checklist steps even after selecting a preset, and submits cleanly', async () => {
     const { submittedBodies } = setupFetchMock();
     renderBookDriverPage();
 
@@ -333,29 +333,51 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
 
     await fillCommonRouteAndSchedule();
 
-    // Missing workType should block submission
-    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
-    expect(
-      await screen.findByText(/Work type is required for Other Works trips/i)
-    ).toBeInTheDocument();
-    expect(submittedBodies).toHaveLength(0);
-
-    // Company should not have a checklist builder button
-    expect(screen.queryByRole('button', { name: /Add Checklist Item/i })).not.toBeInTheDocument();
-
-    // Choose Admin-configured Work Type template and see read-only checklist preview
-    const workshopBtn = await screen.findByRole('button', { name: 'Workshop Service' });
-    fireEvent.click(workshopBtn);
-    expect(await screen.findByText('Collect job card photo')).toBeInTheDocument();
+    // Work type is optional; add a custom checklist step without selecting a work type
+    fireEvent.click(screen.getByRole('button', { name: /Add Step/i }));
+    const stepInput = screen.getByPlaceholderText(/Step 1 instruction/i);
+    fireEvent.change(stepInput, { target: { value: 'Upload fuel bill' } });
+    expect(screen.getByRole('option', { name: 'Photo (driver captures at trip start)' })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Step 1 type' }), { target: { value: 'photo' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
 
     await waitFor(() => expect(submittedBodies).toHaveLength(1));
     expect(submittedBodies[0].category).toBe('OTHER_WORKS');
-    expect(submittedBodies[0].workType).toBe('Workshop Service');
+    expect(submittedBodies[0].workType).toBeUndefined();
     expect(submittedBodies[0].otpRequired).toBe(false);
-    expect(submittedBodies[0].yardRuleRequired).toBe(true);
-    expect(submittedBodies[0].customChecklistConfig).toBeUndefined();
+    expect(submittedBodies[0].yardRuleRequired).toBe(false);
+    expect(submittedBodies[0].customChecklistConfig).toEqual([
+      expect.objectContaining({ label: 'Upload fuel bill', type: 'photo', required: true }),
+    ]);
+
+    // Dismiss modal and verify selecting an admin preset still allows adding custom checklist steps
+    const closeBtn = await screen.findByRole('button', { name: /Book Another Driver|Done|Close/i });
+    fireEvent.click(closeBtn);
+
+    fireEvent.click(await screen.findByRole('radio', { name: /Other Works/i }));
+    await fillCommonRouteAndSchedule();
+
+    const workshopBtn = await screen.findByRole('button', { name: 'Workshop Service' });
+    fireEvent.click(workshopBtn);
+    expect(await screen.findByDisplayValue('Collect job card photo')).toBeInTheDocument();
+
+    // Add an extra custom step on top of the pre-filled template
+    fireEvent.click(screen.getByRole('button', { name: /Add Step/i }));
+    const step2Input = screen.getByPlaceholderText(/Step 2 instruction/i);
+    fireEvent.change(step2Input, { target: { value: 'Verify spare tyre' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Submit Driver Request/i }));
+
+    await waitFor(() => expect(submittedBodies).toHaveLength(2));
+    expect(submittedBodies[1].category).toBe('OTHER_WORKS');
+    expect(submittedBodies[1].workType).toBe('Workshop Service');
+    expect(submittedBodies[1].otpRequired).toBe(false);
+    expect(submittedBodies[1].yardRuleRequired).toBe(true);
+    expect(submittedBodies[1].customChecklistConfig).toEqual([
+      expect.objectContaining({ label: 'Collect job card photo', required: false }),
+      expect.objectContaining({ label: 'Verify spare tyre', type: 'checkbox', required: true }),
+    ]);
   });
 
   it('displays Credit Hold status cleanly when backend returns HELD_FOR_CREDIT_APPROVAL', async () => {

@@ -687,6 +687,7 @@ model Trip {
   route                 TripRoute?
   contact               TripContact?
   execution             TripExecution?
+  otpEmail                TripOtpEmail?
   closure               TripClosure?
   commercial            TripCommercial?
   odometerVerification  TripOdometerVerification?
@@ -705,6 +706,31 @@ model Trip {
   @@index([category])
   @@index([isBackdated])
   @@map("trips")
+}
+
+enum TripOtpEmailStatus {
+  PENDING
+  SENDING
+  ACCEPTED
+  FAILED
+  UNCERTAIN
+  EXPIRED
+}
+
+model TripOtpEmail {
+  id            String           @id @default(uuid()) @db.Uuid
+  tripId        String           @unique @map("trip_id") @db.Uuid
+  email         String?          @db.VarChar(255)
+  status        TripOtpEmailStatus @default(PENDING)
+  attempts      Int              @default(0)
+  expiresAt     DateTime         @map("expires_at") @db.Timestamptz(6)
+  nextAttemptAt DateTime         @map("next_attempt_at") @db.Timestamptz(6)
+  messageId     String?          @map("message_id")
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@map("trip_otp_email")
 }
 
 model TripRoute {

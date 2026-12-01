@@ -31,6 +31,8 @@ const envSchema = z.object({
   TWILIO_ACCOUNT_SID: z.string().min(1, 'TWILIO_ACCOUNT_SID is required'),
   TWILIO_AUTH_TOKEN: z.string().min(1, 'TWILIO_AUTH_TOKEN is required'),
   TWILIO_VERIFY_SERVICE_SID: z.string().min(1, 'TWILIO_VERIFY_SERVICE_SID is required'),
+  TRIP_OTP_PUBLIC_ORIGIN: z.string().url().regex(/^https:\/\/[^/?#@\\\s]+\/?$/i, 'Must be an HTTPS origin').optional(),
+  TRIP_OTP_LINK_SECRET: z.string().min(32).optional(),
   BREVO_API_KEY: z.string().default('mock_brevo_api_key_for_testing'),
   BREVO_SENDER_EMAIL: z.string().email().default('software.venkitesh.in@gmail.com'),
   BREVO_SENDER_NAME: z.string().default('HireD Operations Desk'),
@@ -54,6 +56,12 @@ const envSchema = z.object({
   OPERATING_HOURS_END: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Must be HH:MM (24h)').default('21:00'),
   LEAVE_ESCALATION_SLA_MINUTES: z.coerce.number().int().min(1).max(1440).default(180),
 }).superRefine((value, context) => {
+  const tripOtpFields = ['TRIP_OTP_PUBLIC_ORIGIN', 'TRIP_OTP_LINK_SECRET'] as const;
+  if (tripOtpFields.some((field) => value[field])) {
+    for (const field of tripOtpFields) {
+      if (!value[field]) context.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} is required to enable trip OTP email` });
+    }
+  }
   if (value.NODE_ENV !== 'production') return;
   for (const field of ['ONBOARDING_JWT_SECRET', 'AWS_REGION', 'S3_DRIVER_DOCUMENTS_BUCKET', 'S3_DRIVER_PROFILE_BUCKET'] as const) {
     if (!value[field]) context.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} is required in production` });

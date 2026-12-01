@@ -206,7 +206,7 @@ export const BookingSummarySidebar: React.FC<BookingSummarySidebarProps> = ({
                 <span className="summary-detail-label">Work Type</span>
                 <span className="summary-detail-value font-medium max-w-[180px] truncate">
                   {categoryConfig.workType.trim() || (
-                    <span className="text-slate-400 italic">Required</span>
+                    <span className="text-slate-400 italic">Optional</span>
                   )}
                 </span>
               </div>

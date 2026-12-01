@@ -15,6 +15,11 @@ import { DriverTripsController } from './controllers/driver-trips.controller.js'
 import { PrismaDriverTripsRepository } from './repositories/driver-trips.repository.js';
 import { createDriverTripHistoryRouter, createDriverTripsRouter } from './routes/driver-trips.routes.js';
 import { DriverTripsService } from './services/driver-trips.service.js';
+import { TripOtpEmailRepository } from './repositories/trip-otp-email.repository.js';
+import { createTripOtpLinkRouter } from './routes/trip-otp-link.routes.js';
+
+export { TripOtpEmailRepository };
+export { signTripOtpLink } from './services/trip-otp-link.service.js';
 
 export type DriverTripsModuleDeps = {
   storage?: PrivateObjectStorage;
@@ -28,7 +33,7 @@ export function createDriverTripsModule(
   db: PrismaClient = defaultPrisma,
   deps: DriverTripsModuleDeps = {},
 ) {
-  const repository = new PrismaDriverTripsRepository(db);
+  const repository = new PrismaDriverTripsRepository(db, undefined, Boolean(env.TRIP_OTP_LINK_SECRET));
   const storage = deps.storage ?? new S3DriverDocumentStorage();
   const notifier = deps.notificationService ?? defaultNotificationService;
   const mapsApiKey = (env.MAP_API ?? env.GOOGLE_MAPS_API_KEY)?.trim();
@@ -50,6 +55,9 @@ export function createDriverTripsModule(
     router: createDriverTripsRouter(controller),
     historyRouter: createDriverTripHistoryRouter(controller),
     driverRouter: createDriverDriverRouter(controller),
+    otpLinkRouter: env.TRIP_OTP_LINK_SECRET
+      ? createTripOtpLinkRouter(new TripOtpEmailRepository(db), env.TRIP_OTP_LINK_SECRET)
+      : null,
   };
 }
 

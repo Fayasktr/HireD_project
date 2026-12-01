@@ -162,6 +162,14 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
               },
               customChecklistItems: [
                 { id: 'chk-1', label: 'Fuel level verified', completed: true },
+                {
+                  id: 'chk-2',
+                  label: 'Job card',
+                  completed: true,
+                  photo: { key: 'job-card', viewUrl: 'https://cdn.example.com/job-card.jpg' },
+                },
+                { id: 'chk-3', label: 'Workshop notes', completed: true, value: 'Front left tyre replaced.' },
+                { id: 'chk-4', label: 'Missing tools', completed: true, value: 0 },
               ],
               startCoordinates: { latitude: 10.0261, longitude: 76.3125 },
               endCoordinates: { latitude: 10.0102, longitude: 76.3639 },
@@ -280,7 +288,17 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
 
     // Handover & Custom checklist
     expect(screen.getByText(/Handed spare key to yard supervisor/i)).toBeInTheDocument()
-    expect(screen.getByText('Fuel level verified')).toBeInTheDocument()
+    const checklist = within(screen.getByRole('list', { name: 'Work Type Checklist' }))
+    expect(checklist.getByText('Fuel level verified')).toBeInTheDocument()
+    expect(checklist.getAllByText('Driver response', { selector: 'dt' })).toHaveLength(2)
+    expect(checklist.getByText('Front left tyre replaced.', { selector: 'dd' })).toBeInTheDocument()
+    expect(checklist.getByText('0', { selector: 'dd' })).toBeInTheDocument()
+    expect(checklist.queryByRole('img', { name: 'Fuel level verified' })).not.toBeInTheDocument()
+    expect(checklist.getByRole('img', { name: 'Job card' })).toHaveAttribute('src', 'https://cdn.example.com/job-card.jpg')
+    await user.click(checklist.getByRole('button', { name: /Job card/ }))
+    const photoDialog = await screen.findByRole('dialog')
+    expect(within(photoDialog).getByAltText('Job card')).toHaveAttribute('src', 'https://cdn.example.com/job-card.jpg')
+    await user.click(within(photoDialog).getByRole('button', { name: /^Close$/i }))
 
     // Odometer inline photos & readings
     expect(await screen.findByText('10,200 km')).toBeInTheDocument()
@@ -339,6 +357,7 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
       'src',
       'https://cdn.example.com/start-selfie.jpg',
     )
+    expect(screen.getByRole('img', { name: 'Job card' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Resolve Variance/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'View Driver Details' })).not.toBeInTheDocument()
   })

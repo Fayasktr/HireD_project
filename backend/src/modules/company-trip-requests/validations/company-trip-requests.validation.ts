@@ -143,14 +143,6 @@ export const createCompanyTripRequestSchema = z
       }
     }
 
-    if (data.category === 'OTHER_WORKS' && (!data.workType || data.workType.trim().length === 0)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Work type is required for other works requests',
-        path: ['workType'],
-      });
-    }
-
     if (data.category !== 'OTHER_WORKS') {
       if (data.otpRequired === false) {
         ctx.addIssue({

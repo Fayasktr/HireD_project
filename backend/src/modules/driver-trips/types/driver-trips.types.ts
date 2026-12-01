@@ -122,6 +122,7 @@ export interface DriverTrip {
   explanationRequired?: boolean;
   walletCreditAmount: number | null;
   hasCloseSelfie: boolean;
+  closureProgress: TripClosureProgress | null;
   pickupRegionId: string | null;
   supportContact: TripSupportContact | null;
 }
@@ -141,16 +142,39 @@ export interface StartTripDto {
   location?: Coordinates | null;
 }
 
-export interface CloseTripDto {
-  otp?: string | null;
+export interface ClosureEvidenceDto {
   endOdometerReading: number;
   endOdometerPhotoPath: string;
   vehiclePhotos?: VehicleAnglePhotosDto;
   gpsDistanceKm?: number | null;
   gpsSignalPoor?: boolean;
   driverExplanation?: string | null;
-  confirmZeroExpenses?: boolean;
   location?: Coordinates | null;
+}
+
+export interface CloseTripDto extends ClosureEvidenceDto {
+  otp?: string | null;
+  confirmZeroExpenses?: boolean;
+}
+
+export interface StagedCloseTripDto {
+  otp?: string | null;
+  confirmZeroExpenses?: never;
+}
+
+export interface TripClosureEmailDelivery {
+  status: 'PENDING' | 'SENDING' | 'ACCEPTED' | 'FAILED' | 'UNCERTAIN' | 'EXPIRED';
+  expiresAt: Date;
+}
+
+export interface TripClosureProgress {
+  expenseCount: number;
+  zeroExpensesConfirmed: boolean;
+  evidenceSubmitted: boolean;
+  otpRequired: boolean;
+  emailStatus: TripClosureEmailDelivery['status'] | 'NOT_REQUESTED' | 'UNAVAILABLE' | 'NOT_REQUIRED';
+  emailLinkExpiresAt: string | null;
+  nextStep: 'EXPENSES' | 'CLOSURE_EVIDENCE' | 'REQUEST_OTP' | 'ENTER_OTP' | 'READY_TO_CLOSE';
 }
 
 export interface RequestTripEvidenceUploadDto {
@@ -205,6 +229,7 @@ export interface CloseSelfieUploadResult {
 
 export interface VerifyCloseSelfieDto {
   selfiePath: string;
+  deferOtpEmail?: boolean;
 }
 
 export interface SubmitDiscrepancyExplanationDto {

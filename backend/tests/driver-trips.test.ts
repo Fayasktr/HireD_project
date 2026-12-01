@@ -61,6 +61,9 @@ const assignedTrip: TripRecord = {
   startedAt: null,
   completedAt: null,
   walletCreditAmount: null,
+  closureWorkflow: {
+    staged: false, expenseCount: 0, zeroExpensesConfirmed: false, evidence: null, emailAvailable: false, email: null,
+  },
 };
 
 const ACTIVE_TRIP_INCLUDE = {
@@ -69,8 +72,11 @@ const ACTIVE_TRIP_INCLUDE = {
   execution: true,
   closure: true,
   commercial: true,
+  _count: { select: { expenses: true } },
+  b2cDetail: { select: { customerEmail: true } },
+  otpEmail: { select: { status: true, expiresAt: true } },
   order: {
-    select: { workType: true, pickupRegionId: true },
+    select: { workType: true, pickupRegionId: true, contact: { select: { contactEmail: true } } },
   },
 
   concerns: {
@@ -142,6 +148,9 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     findByIdForDriver: vi.fn().mockResolvedValue(null),
     findRegionContextForDriver: vi.fn().mockResolvedValue(null),
     setCloseSelfiePath: vi.fn().mockResolvedValue(true),
+    confirmZeroExpenses: vi.fn(),
+    saveClosureEvidence: vi.fn(),
+    requestClosureOtp: vi.fn(),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
     closeOngoingTrip: vi.fn().mockResolvedValue(null),
     findDriverConcernById: vi.fn().mockResolvedValue(null),
@@ -345,6 +354,7 @@ describe('Get my trips', () => {
         payoutHoldStatus: 'NONE',
         walletCreditAmount: null,
         hasCloseSelfie: false,
+        closureProgress: null,
         pickupRegionId: null,
         supportContact: null,
       },
@@ -833,6 +843,7 @@ describe('Close trip', () => {
         id: assignedTrip.id,
         driverId: assignedTrip.driverId,
         status: 'ONGOING',
+        stagedClosure: false,
         execution: {
           dropOtp: otpDto.otp,
         },
@@ -1278,7 +1289,7 @@ describe('Close trip', () => {
     );
 
     expect(storage.getObjectMetadata).toHaveBeenCalledWith(selfiePath);
-    expect(repository.setCloseSelfiePath).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, selfiePath);
+    expect(repository.setCloseSelfiePath).toHaveBeenCalledWith(assignedTrip.id, assignedTrip.driverId, selfiePath, undefined);
   });
 
   it('rejects an unissued or unverifiable close selfie', async () => {

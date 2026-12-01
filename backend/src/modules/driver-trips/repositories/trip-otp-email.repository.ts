@@ -1,9 +1,21 @@
+import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient, TripOtpEmailStatus } from '@prisma/client';
 import { generateSixDigitOtp, normalizeSixDigitOtp, tripClosureOtpField } from '@shared/utils/otp.util.js';
 import { z } from 'zod';
 
 const LINK_LIFETIME_MS = 24 * 60 * 60 * 1000;
+const FAILED_RETRY_COOLDOWN_MS = 60_000;
 const recipientEmailSchema = z.string().trim().email().max(255);
+
+export function tripOtpRecipient(trip: {
+  entityType: string;
+  b2cDetail?: { customerEmail: string | null } | null;
+  order?: { contact?: { contactEmail: string | null } | null } | null;
+}): string | null {
+  const contact = trip.entityType === 'B2C' ? trip.b2cDetail?.customerEmail : trip.order?.contact?.contactEmail;
+  const parsed = recipientEmailSchema.safeParse(contact);
+  return parsed.success ? parsed.data : null;
+}
 
 export class TripOtpEmailRepository {
   constructor(private readonly db: PrismaClient) {}
@@ -67,14 +79,16 @@ export class TripOtpEmailRepository {
   }
 }
 
-export async function enqueueTripOtpEmail(tx: Prisma.TransactionClient, tripId: string, now: Date): Promise<void> {
+export async function enqueueTripOtpEmail(
+  tx: Prisma.TransactionClient, tripId: string, now: Date, explicit = false,
+): Promise<void> {
   const trip = await tx.trip.findUniqueOrThrow({
     where: { id: tripId },
     select: {
       entityType: true,
       category: true,
       otpRequired: true,
-      otpEmail: { select: { id: true } },
+      otpEmail: { select: { status: true, expiresAt: true, nextAttemptAt: true } },
       execution: { select: { dropOtp: true, yardReceiverOtp: true, b2cLinkOtp: true } },
       b2cDetail: { select: { customerEmail: true } },
       order: {
@@ -87,7 +101,13 @@ export async function enqueueTripOtpEmail(tx: Prisma.TransactionClient, tripId: 
     },
   });
   const field = tripClosureOtpField(trip);
-  if (!field || trip.otpEmail) return;
+  const recipient = tripOtpRecipient(trip);
+  if (!field || (explicit && !recipient)) return;
+  if (trip.otpEmail) {
+    const { status, expiresAt, nextAttemptAt } = trip.otpEmail;
+    const failedCanRetry = status === 'FAILED' && now.getTime() >= nextAttemptAt.getTime() + FAILED_RETRY_COOLDOWN_MS;
+    if (!explicit || (expiresAt > now && status !== 'EXPIRED' && !failedCanRetry)) return;
+  }
 
   const orderOtp = field === 'yardReceiverOtp'
     ? trip.order?.yardReceiverOtp ?? trip.order?.deliveryOtp
@@ -99,18 +119,16 @@ export async function enqueueTripOtpEmail(tx: Prisma.TransactionClient, tripId: 
     await tx.tripExecution.update({ where: { tripId }, data: { [storedField]: otp } });
   }
 
-  const contact = trip.entityType === 'B2C'
-    ? trip.b2cDetail?.customerEmail
-    : trip.order?.contact?.contactEmail;
-  const recipient = recipientEmailSchema.safeParse(contact);
-  await tx.tripOtpEmail.create({
-    data: {
-      tripId,
-      email: recipient.success ? recipient.data : null,
-      status: recipient.success ? 'PENDING' : 'FAILED',
-      expiresAt: new Date(now.getTime() + LINK_LIFETIME_MS),
-      nextAttemptAt: now,
-    },
+  const delivery = {
+    email: recipient,
+    status: recipient ? 'PENDING' as const : 'FAILED' as const,
+    expiresAt: new Date(now.getTime() + LINK_LIFETIME_MS),
+    nextAttemptAt: now,
+  };
+  await tx.tripOtpEmail.upsert({
+    where: { tripId },
+    create: { tripId, ...delivery },
+    update: { id: randomUUID(), ...delivery, attempts: 0, messageId: null },
   });
 }
 

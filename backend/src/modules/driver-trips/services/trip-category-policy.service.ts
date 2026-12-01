@@ -1,7 +1,8 @@
 import { BadRequestError } from '@shared/errors/app.error.js';
 import { tripClosureOtpField } from '@shared/utils/otp.util.js';
 import {
-  CloseTripDto,
+  ClosureEvidenceDto,
+  StagedCloseTripDto,
   CustomChecklistConfigItem,
   StartTripDto,
   TripCategory,
@@ -106,7 +107,7 @@ export class TripCategoryPolicyService {
   }
 
   // validate close evidence and return vehicle photo keys to verify in S3
-  validateCloseEvidence(trip: CategoryPolicyTripContext, dto: CloseTripDto): string[] {
+  validateCloseEvidence(trip: CategoryPolicyTripContext, dto: ClosureEvidenceDto): string[] {
     const evidenceKeys: string[] = [dto.endOdometerPhotoPath];
 
     if (trip.entityType === 'B2C') {
@@ -136,7 +137,7 @@ export class TripCategoryPolicyService {
   }
 
   // resolve and verify category-specific closure OTP
-  validateCloseOtp(trip: CategoryPolicyTripContext, dto: CloseTripDto): OtpValidationResult {
+  validateCloseOtp(trip: CategoryPolicyTripContext, dto: Pick<StagedCloseTripDto, 'otp'>): OtpValidationResult {
     const field = tripClosureOtpField(trip);
     if (!field) {
       return { otpRequired: false, otpChannel: 'NONE', expectedOtp: null };

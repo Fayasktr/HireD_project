@@ -196,33 +196,33 @@ export const DailyAvailabilityTable: React.FC<DailyAvailabilityTableProps> = ({
   return (
     <div className="space-y-4">
       {/* Overview Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="p-4 bg-surface rounded-2xl border border-border shadow-2xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Pending Approvals</p>
-            <p className="text-2xl font-extrabold text-primary mt-0.5">{pendingCount}</p>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+        <div className="p-3 sm:p-4 bg-surface rounded-2xl border border-border shadow-2xs flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[10px] sm:text-[11px] font-bold text-text-muted uppercase tracking-wider truncate">Pending Approvals</p>
+            <p className="text-xl sm:text-2xl font-extrabold text-primary mt-0.5 tabular-nums">{pendingCount}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-purple-50 text-primary flex items-center justify-center">
-            <Clock className="w-5 h-5" />
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-purple-50 text-primary flex items-center justify-center shrink-0">
+            <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </div>
 
-        <div className="p-4 bg-surface rounded-2xl border border-border shadow-2xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider">3h SLA Breaches / Urgent</p>
-            <p className={`text-2xl font-extrabold mt-0.5 ${urgentCount > 0 ? 'text-rose-600' : 'text-text'}`}>
+        <div className="p-3 sm:p-4 bg-surface rounded-2xl border border-border shadow-2xs flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[10px] sm:text-[11px] font-bold text-text-muted uppercase tracking-wider truncate">3h SLA Breaches / Urgent</p>
+            <p className={`text-xl sm:text-2xl font-extrabold mt-0.5 tabular-nums ${urgentCount > 0 ? 'text-rose-600' : 'text-text'}`}>
               {urgentCount}
             </p>
           </div>
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${urgentCount > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-500'}`}>
-            <AlertTriangle className="w-5 h-5" />
+          <div className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${urgentCount > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-500'}`}>
+            <AlertTriangle className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </div>
 
         {canSetSchedule && (
-          <div className="p-4 bg-surface rounded-2xl border border-border shadow-2xs flex items-center justify-between">
+          <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 bg-surface rounded-2xl border border-border shadow-2xs flex items-center justify-between gap-2">
             <div>
-              <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider">First-Week Setup</p>
+              <p className="text-[10px] sm:text-[11px] font-bold text-text-muted uppercase tracking-wider">First-Week Setup</p>
               <Button
                 variant="outline"
                 size="sm"
@@ -233,23 +233,23 @@ export const DailyAvailabilityTable: React.FC<DailyAvailabilityTableProps> = ({
                 <span>Configure Schedule</span>
               </Button>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <Calendar className="w-5 h-5" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <Calendar className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
         )}
       </div>
 
       {/* Toolbar: Status Filter Tabs, Region Filter & Refresh */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-surface p-3 rounded-2xl border border-border shadow-2xs">
+      <div className="flex items-center justify-between gap-2 bg-surface p-2 sm:p-3 rounded-2xl border border-border shadow-2xs">
         {/* Status Filter Tabs */}
-        <div className="flex items-center gap-1 p-1 bg-page rounded-xl border border-border overflow-x-auto">
+        <div className="flex items-center gap-1 p-1 bg-page rounded-xl border border-border overflow-x-auto min-w-0">
           {(['PENDING', 'ALL', 'APPROVED', 'REJECTED'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setActiveFilter(tab)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer capitalize flex items-center gap-1.5 ${
+              className={`px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer capitalize flex items-center gap-1.5 shrink-0 ${
                 activeFilter === tab
                   ? 'bg-primary text-white shadow-xs font-bold'
                   : 'text-text-muted hover:text-text hover:bg-surface'
@@ -266,7 +266,7 @@ export const DailyAvailabilityTable: React.FC<DailyAvailabilityTableProps> = ({
         </div>
 
         {/* Region Filter & Refresh */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           <RegionFilterDropdown
             selectedRegionIds={selectedRegionIds}
             onChange={setSelectedRegionIds}

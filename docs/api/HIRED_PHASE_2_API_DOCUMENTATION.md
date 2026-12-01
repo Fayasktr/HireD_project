@@ -333,6 +333,7 @@
 * **Method:** `GET`
 * **Endpoint:** `/api/v1/staff/price-charts/driver`
 * **Access Control:** `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `HR`, `ACCOUNTS`, `LEAD_HEAD`
+* When no driver payout chart is active, the endpoint returns HTTP 200 with `"data": null`.
 * **Response (200 OK):**
 ```json
 {

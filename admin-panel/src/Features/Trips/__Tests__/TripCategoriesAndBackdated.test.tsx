@@ -8,6 +8,8 @@ import { CreateBackdatedTripModal } from '../Components/CreateBackdatedTripModal
 import { PendingBackdatedReviewsModal } from '../Components/PendingBackdatedReviewsModal'
 import { TripDetailDrawer } from '../Components/TripDetailDrawer'
 import { TripsPage } from '../Pages/TripsPage'
+import { tripsApi } from '../Api/TripsApi'
+import { TRIP_QUERY_KEYS } from '../Hooks/UseTripQueries'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { resetTestDatabase } from '@/Test/Handlers'
 import type { Trip } from '../Types'
@@ -307,6 +309,51 @@ describe('Workstream 6 & 7: Trip Categories, Phase 2 Filters, Pre-Start Edits & 
   })
 
   describe('5. Two-Person Maker-Checker Review Desk (FR-1106, FR-1202)', () => {
+    it.each([
+      { role: 'OPERATIONS_EXECUTIVE', leadHeadApprovals: [], canReview: false },
+      { role: 'LEAD_HEAD', leadHeadApprovals: [], canReview: false },
+      { role: 'LEAD_HEAD', leadHeadApprovals: ['BACKDATED_TRIP'], canReview: true },
+      { role: 'ADMIN', leadHeadApprovals: [], canReview: true },
+    ] as const)('fetches the review count only when $role can review ($canReview)', async ({
+      role,
+      leadHeadApprovals,
+      canReview,
+    }) => {
+      useAuthStore.getState().setSession({
+        accessToken: 'valid_staff_token',
+        expiresIn: 900,
+        admin: {
+          id: 'adm_001',
+          email: 'staff@hired.com',
+          name: 'Staff User',
+          role,
+          isSuperAdmin: false,
+          leadHeadApprovals: [...leadHeadApprovals],
+        },
+      })
+
+      const queryClient = createTestQueryClient()
+      const getPendingReviews = vi.spyOn(tripsApi, 'getPendingBackdatedReviews')
+      try {
+        render(
+          <MemoryRouter>
+            <QueryClientProvider client={queryClient}>
+              <TripsPage />
+            </QueryClientProvider>
+          </MemoryRouter>
+        )
+
+        await waitFor(() => expect(queryClient.getQueryState(TRIP_QUERY_KEYS.summary())?.status).toBe('success'))
+        if (canReview) {
+          expect(getPendingReviews).toHaveBeenCalledWith({ page: 1, limit: 10 })
+        } else {
+          expect(getPendingReviews).not.toHaveBeenCalled()
+        }
+      } finally {
+        getPendingReviews.mockRestore()
+      }
+    })
+
     it('enforces anti-self-approval rule when creator attempts to approve their own offline trip (FR-1202)', async () => {
       // Current active admin is 'adm_001' (creator of bdr-001 in test data)
       const queryClient = createTestQueryClient()

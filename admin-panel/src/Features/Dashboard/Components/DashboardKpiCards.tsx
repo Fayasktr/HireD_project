@@ -195,7 +195,7 @@ export const DashboardKpiCards: React.FC<DashboardKpiCardsProps> = ({
 }) => {
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" aria-busy="true">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-4 gap-3 sm:gap-4" aria-busy="true">
         {[1, 2, 3, 4].map((i) => (
           <div key={i} className="bg-surface border border-border rounded-2xl p-4 space-y-3 animate-pulse">
             <div className="flex items-center justify-between">
@@ -233,7 +233,7 @@ export const DashboardKpiCards: React.FC<DashboardKpiCardsProps> = ({
   const cards = buildCards(overview)
 
   return (
-    <div className="bg-border border border-border rounded-xl shadow-(--shadow-card) overflow-hidden grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-px">
+    <div className="bg-border border border-border rounded-xl shadow-(--shadow-card) overflow-hidden grid grid-cols-2 min-[527px]:grid-cols-4 gap-px">
       {cards.map((card) => {
         const Icon = card.icon
         return (
@@ -241,7 +241,7 @@ export const DashboardKpiCards: React.FC<DashboardKpiCardsProps> = ({
             key={card.id}
             to={card.route}
             data-testid={`kpi-card-${card.id}`}
-            className="group bg-surface hover:bg-[#FAF9FC] p-5 transition-colors flex flex-col justify-between gap-3.5"
+            className="group bg-surface hover:bg-[#FAF9FC] p-3.5 sm:p-5 transition-colors flex flex-col justify-between gap-2.5 sm:gap-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-text-muted">{card.label}</span>

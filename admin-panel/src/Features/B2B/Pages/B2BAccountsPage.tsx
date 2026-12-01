@@ -19,12 +19,15 @@ import { ClientPriceChartModal } from '@/Features/B2B/Components/ClientPriceChar
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
 export function B2BAccountsPage() {
   const navigate = useNavigate()
-  const { can } = usePermission()
+  const { can, role } = usePermission()
+  const { canViewPrices } = usePriceVisibility()
   const canManageCompanies = can('companies:manage')
+  const canViewGlobalPriceChart = canViewPrices || role === 'HR'
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<CompanyStatus | 'ALL'>('ALL')
@@ -92,18 +95,20 @@ export function B2BAccountsPage() {
   }
 
   return (
-    <div className="space-y-5 font-sans">
+    <div className="space-y-4 sm:space-y-5 font-sans">
       {/* Page Action Header */}
       <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5">
-        <button
-          type="button"
-          aria-label="Global Client Price Chart"
-          onClick={() => setIsGlobalPriceChartModalOpen(true)}
-          className="h-8 sm:h-9 lg:h-10 bg-surface hover:bg-page border border-border text-text px-2.5 sm:px-3 lg:px-4 rounded-lg sm:rounded-xl font-semibold text-[11px] sm:text-xs flex items-center gap-1.5 lg:gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer whitespace-nowrap"
-        >
-          <IndianRupee className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-primary shrink-0" />
-          <span>Global Client Price Chart</span>
-        </button>
+        {canViewGlobalPriceChart && (
+          <button
+            type="button"
+            aria-label="Global Client Price Chart"
+            onClick={() => setIsGlobalPriceChartModalOpen(true)}
+            className="h-8 sm:h-9 lg:h-10 bg-surface hover:bg-page border border-border text-text px-2.5 sm:px-3 lg:px-4 rounded-lg sm:rounded-xl font-semibold text-[11px] sm:text-xs flex items-center gap-1.5 lg:gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer whitespace-nowrap"
+          >
+            <IndianRupee className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-primary shrink-0" />
+            <span>Global Client Price Chart</span>
+          </button>
+        )}
 
         {canManageCompanies && (
           <button
@@ -129,7 +134,7 @@ export function B2BAccountsPage() {
       />
 
       {/* Search & Filter Controls Bar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
         {/* Search Input on the LEFT */}
         <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -139,7 +144,7 @@ export function B2BAccountsPage() {
             placeholder="Search by company, contact or email..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full h-10 bg-surface border border-border rounded-xl pl-10 pr-9 text-xs text-text placeholder:text-text-muted/70 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors shadow-2xs"
+            className="w-full h-9 sm:h-10 bg-surface border border-border rounded-xl pl-10 pr-9 text-xs text-text placeholder:text-text-muted/70 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors shadow-2xs"
           />
           {searchInput && (
             <button
@@ -154,9 +159,9 @@ export function B2BAccountsPage() {
         </div>
 
         {/* Region, Status & Filter Drawer Controls on the RIGHT */}
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0 text-xs font-medium">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5 shrink-0 text-xs font-medium">
           {activeRegions.length > 0 && (
-            <div className="relative">
+            <div className="relative min-w-0">
               <MapPin className="w-3.5 h-3.5 text-primary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <select
                 aria-label="Filter by region"
@@ -165,7 +170,7 @@ export function B2BAccountsPage() {
                   setRegionFilter(e.target.value)
                   setPage(1)
                 }}
-                className="appearance-none h-10 bg-surface border border-border rounded-xl pl-8 pr-8 text-xs font-semibold text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-2xs cursor-pointer"
+                className="w-full sm:w-auto sm:max-w-[190px] appearance-none h-9 sm:h-10 bg-surface border border-border rounded-xl pl-8 pr-7 text-xs font-semibold text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-2xs cursor-pointer truncate"
               >
                 <option value="">All Regions</option>
                 {activeRegions.map((region) => (
@@ -178,7 +183,7 @@ export function B2BAccountsPage() {
             </div>
           )}
 
-          <div className="relative">
+          <div className={`relative min-w-0 ${activeRegions.length === 0 ? 'col-span-2 sm:col-span-1' : ''}`}>
             <LayoutGrid className="w-3.5 h-3.5 text-primary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <select
               aria-label="Filter by status"
@@ -187,7 +192,7 @@ export function B2BAccountsPage() {
                 setStatusFilter(e.target.value as CompanyStatus | 'ALL')
                 setPage(1)
               }}
-              className="appearance-none h-10 bg-surface border border-border rounded-xl pl-8 pr-8 text-xs font-semibold text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-2xs cursor-pointer"
+              className="w-full sm:w-auto appearance-none h-9 sm:h-10 bg-surface border border-border rounded-xl pl-8 pr-7 text-xs font-semibold text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-2xs cursor-pointer truncate"
             >
               <option value="ALL">All Status ({metrics.totalCompanies})</option>
               <option value="ACTIVE">Active ({metrics.activeCompanies})</option>

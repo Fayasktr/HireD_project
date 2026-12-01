@@ -21,10 +21,10 @@ import {
 } from 'lucide-react'
 import type { DistanceBand } from '../Types'
 
-const DEFAULT_PHASE2_BANDS: DistanceBand[] = [
-  { minDistanceKm: 0, maxDistanceKm: 10, standardRate: 200, afterEightRate: 300 },
-  { minDistanceKm: 10, maxDistanceKm: 15, standardRate: 250, afterEightRate: 350 },
-  { minDistanceKm: 15, maxDistanceKm: null, standardRate: 350, afterEightRate: 450 },
+const INITIAL_BANDS: DistanceBand[] = [
+  { minDistanceKm: 0, maxDistanceKm: 10, standardRate: NaN, afterEightRate: NaN },
+  { minDistanceKm: 10, maxDistanceKm: 15, standardRate: NaN, afterEightRate: NaN },
+  { minDistanceKm: 15, maxDistanceKm: null, standardRate: NaN, afterEightRate: NaN },
 ]
 
 interface DriverPayoutChartEditorProps {
@@ -47,7 +47,7 @@ export const DriverPayoutChartEditor: React.FC<DriverPayoutChartEditorProps> = (
     currentAdmin?.role === 'ADMIN'
 
   const [chartName, setChartName] = useState('Standard Driver Per-Km Chart')
-  const [bands, setBands] = useState<DistanceBand[]>(DEFAULT_PHASE2_BANDS)
+  const [bands, setBands] = useState<DistanceBand[]>(INITIAL_BANDS)
   const [validationError, setValidationError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
@@ -119,7 +119,7 @@ export const DriverPayoutChartEditor: React.FC<DriverPayoutChartEditorProps> = (
       const lastBand = prevBands[prevBands.length - 1]
 
       if (!lastBand) {
-        return [{ minDistanceKm: 0, maxDistanceKm: null, standardRate: 200, afterEightRate: 300 }]
+        return [{ minDistanceKm: 0, maxDistanceKm: null, standardRate: NaN, afterEightRate: NaN }]
       }
 
       // If last band is open-ended, close it and add new open-ended band
@@ -132,8 +132,8 @@ export const DriverPayoutChartEditor: React.FC<DriverPayoutChartEditorProps> = (
         const newBand: DistanceBand = {
           minDistanceKm: closedMax,
           maxDistanceKm: null,
-          standardRate: lastBand.standardRate + 50,
-          afterEightRate: lastBand.afterEightRate + 50,
+          standardRate: NaN,
+          afterEightRate: NaN,
         }
         return [...prevBands.slice(0, -1), updatedLastBand, newBand]
       }
@@ -142,8 +142,8 @@ export const DriverPayoutChartEditor: React.FC<DriverPayoutChartEditorProps> = (
       const newBand: DistanceBand = {
         minDistanceKm: lastBand.maxDistanceKm,
         maxDistanceKm: null,
-        standardRate: lastBand.standardRate + 50,
-        afterEightRate: lastBand.afterEightRate + 50,
+        standardRate: NaN,
+        afterEightRate: NaN,
       }
       return [...prevBands, newBand]
     })
@@ -237,9 +237,16 @@ export const DriverPayoutChartEditor: React.FC<DriverPayoutChartEditorProps> = (
     )
   }
 
+  if (chartData === null && readOnly) {
+    return <Alert variant="info">No active driver payout chart has been configured.</Alert>
+  }
+
   return (
     <form onSubmit={handleSave} noValidate>
       <fieldset disabled={readOnly} className={`space-y-6 ${className}`}>
+      {chartData === null && (
+        <Alert variant="info">No active driver payout chart. Enter the rates for each distance band to set up the first chart.</Alert>
+      )}
       {/* Role Notice Banner */}
       {readOnly ? null : isDirectApprover ? (
         <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 flex items-start gap-3">
@@ -432,9 +439,9 @@ export const DriverPayoutChartEditor: React.FC<DriverPayoutChartEditorProps> = (
                         type="number"
                         min={0}
                         step={10}
-                        value={band.standardRate}
+                        value={Number.isNaN(band.standardRate) ? '' : band.standardRate}
                         onChange={(e) =>
-                          handleUpdateBand(idx, 'standardRate', Number(e.target.value))
+                          handleUpdateBand(idx, 'standardRate', e.target.valueAsNumber)
                         }
                         helperText="6:00 AM – 8:00 PM"
                         required
@@ -449,9 +456,9 @@ export const DriverPayoutChartEditor: React.FC<DriverPayoutChartEditorProps> = (
                         type="number"
                         min={0}
                         step={10}
-                        value={band.afterEightRate}
+                        value={Number.isNaN(band.afterEightRate) ? '' : band.afterEightRate}
                         onChange={(e) =>
-                          handleUpdateBand(idx, 'afterEightRate', Number(e.target.value))
+                          handleUpdateBand(idx, 'afterEightRate', e.target.valueAsNumber)
                         }
                         helperText="8:00 PM – 6:00 AM"
                         required

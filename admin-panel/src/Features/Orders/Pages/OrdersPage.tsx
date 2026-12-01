@@ -159,7 +159,7 @@ export const OrdersPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
 
       {/* Orders Intake & Fulfillment Trends Chart with Stats Cards */}
       <OrderTrendsGraph />

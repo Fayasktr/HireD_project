@@ -80,6 +80,7 @@ export function extractMinimalAdmin(admin: AuthAdmin | null | undefined): AuthAd
     regions: admin.regions,
     regionIds: admin.regionIds,
     canViewPrices: Boolean(admin.canViewPrices),
+    leadHeadApprovals: admin.leadHeadApprovals,
   }
 }
 

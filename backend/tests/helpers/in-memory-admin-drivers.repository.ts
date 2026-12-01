@@ -592,13 +592,21 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
       list = list.filter((d) =>
         (ONBOARDING_QUEUE_STATUSES as readonly DriverStatus[]).includes(d.status)
       );
-      if (query.status === 'CORRECTIONS') {
-        const reUploadedDriverIds = new Set(
-          Array.from(this.documents.values())
-            .filter((d) => d.status === DriverDocumentStatus.RE_UPLOADED)
-            .map((d) => d.driverId)
+      if (query.status === 'CORRECTIONS' || query.status === 'REUPLOAD_PENDING') {
+        const status = query.status === 'CORRECTIONS'
+          ? DriverDocumentStatus.RE_UPLOADED
+          : DriverDocumentStatus.REJECTED;
+        const affectedDriverIds = new Set(
+          Array.from(this.documents.values()).filter((document) => document.status === status)
+            .map((document) => document.driverId)
         );
-        list = list.filter((d) => reUploadedDriverIds.has(d.id));
+        list = list.filter((driver) => affectedDriverIds.has(driver.id));
+      } else if (query.status === 'READY_FOR_ACTIVATION') {
+        const documents = Array.from(this.documents.values());
+        list = list.filter((driver) => REQUIRED_KYC_SLOTS.every((slot) => documents.some((document) =>
+          document.driverId === driver.id && document.status === DriverDocumentStatus.APPROVED &&
+          document.documentType === slot.documentType && document.side === slot.side
+        )));
       } else if (query.status) {
         list = list.filter((d) => d.status === query.status);
       }

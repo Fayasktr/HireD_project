@@ -17,16 +17,21 @@ interface DriverOnboardingFilterDrawerProps {
   onApply: (filters: DriverOnboardingFilterValues) => void
 }
 
-export function DriverOnboardingFilterDrawer({ isOpen, ...props }: DriverOnboardingFilterDrawerProps) {
-  return isOpen ? <FilterDrawerContent {...props} /> : null
-}
-
-function FilterDrawerContent({ onClose, filters, onApply }: Omit<DriverOnboardingFilterDrawerProps, 'isOpen'>) {
+export function DriverOnboardingFilterDrawer({ isOpen, onClose, filters, onApply }: DriverOnboardingFilterDrawerProps) {
   const [draft, setDraft] = useState(filters)
+  const [wasOpen, setWasOpen] = useState(isOpen)
+
+  if (isOpen && !wasOpen) {
+    setWasOpen(true)
+    setDraft(filters)
+  } else if (!isOpen && wasOpen) {
+    setWasOpen(false)
+  }
+
   const status = STATUS_FILTER_OPTIONS.find((option) => option.value === draft.status)
 
   return (
-    <Drawer isOpen onClose={onClose} ariaLabel="Filter applications">
+    <Drawer isOpen={isOpen} onClose={onClose} ariaLabel="Filter applications" widthClassName="w-full sm:w-[440px]">
       <div className="flex items-center justify-between border-b border-border px-4 py-3 sm:px-6">
         <h2 className="text-base font-semibold text-text">Filter Applications</h2>
         <Button variant="ghost" size="sm" aria-label="Close filter drawer" onClick={onClose}>

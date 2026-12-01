@@ -468,11 +468,22 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                 <span className="text-[11px] font-medium text-text-muted block">
                   {driverRegions.length > 1 ? 'Operating Regions' : 'Preferred Zone'}
                 </span>
-                <p className="text-xs font-bold text-text truncate mt-0.5">
-                  {driverRegions.length > 0
-                    ? driverRegions.join(', ')
-                    : activeDriver.zone || activeDriver.preferredZone || activeDriver.district || '—'}
-                </p>
+                {driverRegions.length > 1 ? (
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {driverRegions.map((reg) => (
+                      <span
+                        key={reg}
+                        className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-info-bg text-primary border border-info-border"
+                      >
+                        {reg}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs font-bold text-text truncate mt-0.5">
+                    {driverRegions[0] || activeDriver.zone || activeDriver.preferredZone || activeDriver.district || '—'}
+                  </p>
+                )}
               </div>
             </div>
           </div>

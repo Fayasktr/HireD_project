@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import {
   X,
   SlidersHorizontal,
@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { Drawer } from '@/Components/Ui/Drawer'
 import { Select } from '@/Components/Ui/Select'
 import { STATUS_OPTIONS, VEHICLE_OPTIONS } from '../Constants/FilterOptions'
 
@@ -26,27 +27,26 @@ export interface DriverDirectoryFilterDrawerProps {
   onReset: () => void
 }
 
-const DriverDirectoryFilterDrawerContent: React.FC<DriverDirectoryFilterDrawerProps> = ({
+export const DriverDirectoryFilterDrawer: React.FC<DriverDirectoryFilterDrawerProps> = ({
+  isOpen,
   onClose,
   filters,
   onApply,
   onReset,
 }) => {
-  // Local draft state
   const [draftStatus, setDraftStatus] = useState<string>(filters.status || 'ALL')
   const [draftVehicleType, setDraftVehicleType] = useState<string>(filters.vehicleType || 'ALL')
   const [draftAvailableDate, setDraftAvailableDate] = useState<string>(filters.availableDate || '')
+  const [wasOpen, setWasOpen] = useState(isOpen)
 
-  // Escape key handler
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  if (isOpen && !wasOpen) {
+    setWasOpen(true)
+    setDraftStatus(filters.status || 'ALL')
+    setDraftVehicleType(filters.vehicleType || 'ALL')
+    setDraftAvailableDate(filters.availableDate || '')
+  } else if (!isOpen && wasOpen) {
+    setWasOpen(false)
+  }
 
   const hasActiveFilters =
     draftStatus !== 'ALL' || draftVehicleType !== 'ALL' || Boolean(draftAvailableDate)
@@ -69,17 +69,7 @@ const DriverDirectoryFilterDrawerContent: React.FC<DriverDirectoryFilterDrawerPr
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden font-sans" role="dialog" aria-modal="true">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-2xs transition-opacity animate-in fade-in duration-200"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Slide-over Panel */}
-      <div className="fixed inset-y-0 right-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] flex">
-        <div className="w-full bg-white border-l border-slate-200 shadow-2xl flex flex-col animate-in slide-in-from-right duration-250">
+    <Drawer isOpen={isOpen} onClose={onClose} ariaLabel="Filter Fleet" widthClassName="w-full sm:w-[440px]">
           {/* Drawer Header */}
           <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -220,19 +210,7 @@ const DriverDirectoryFilterDrawerContent: React.FC<DriverDirectoryFilterDrawerPr
               Apply Filters
             </Button>
           </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export const DriverDirectoryFilterDrawer: React.FC<DriverDirectoryFilterDrawerProps> = (props) => {
-  if (!props.isOpen) return null
-  return (
-    <DriverDirectoryFilterDrawerContent
-      key={`${props.filters.status}:${props.filters.vehicleType}:${props.filters.availableDate}`}
-      {...props}
-    />
+    </Drawer>
   )
 }
 

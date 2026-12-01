@@ -28,16 +28,22 @@ export interface StatementFilterDrawerProps {
   companies?: { id: string; name: string }[]
 }
 
-const MONTH_OPTIONS = [
-  { value: '', label: 'All Months' },
-  { value: '2026-10', label: 'Oct 2026' },
-  { value: '2026-09', label: 'Sep 2026' },
-  { value: '2026-08', label: 'Aug 2026' },
-  { value: '2026-07', label: 'Jul 2026' },
-]
+function buildRecentMonthOptions() {
+  const options = [{ value: '', label: 'All Months' }]
+  const now = new Date()
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    const label = d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+    options.push({ value, label })
+  }
+  return options
+}
+
+const MONTH_OPTIONS = buildRecentMonthOptions()
 
 const STATUS_OPTIONS: {
-  id: BackendStatementStatus | '';
+  id: BackendStatementStatus | StatementWorkflowTab | '';
   label: string;
   description: string;
 }[] = [
@@ -46,6 +52,7 @@ const STATUS_OPTIONS: {
   { id: 'PENDING_VERIFICATION', label: 'Pending 2nd Verify', description: 'Signed off; awaiting secondary admin audit' },
   { id: 'PUBLISHED', label: 'Approved for Settlement', description: 'Dual-verified and published to partner' },
   { id: 'PAID', label: 'Settled', description: 'Bank payment released with UTR reference' },
+  { id: 'REJECTED', label: 'Rejected', description: 'Statements rejected during audit' },
   { id: 'VERIFIED', label: 'Verified (Legacy)', description: 'Historical 2-stage verified records' },
 ]
 

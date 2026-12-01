@@ -119,7 +119,7 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
       errors.endOdo = 'End odometer reading must be greater than start odometer reading.'
     }
     if (!justification.trim() || justification.trim().length < 10) {
-      errors.justification = 'Mandatory audit justification is required (minimum 10 characters per FR-1106).'
+      errors.justification = 'Mandatory audit justification is required (minimum 10 characters).'
     }
 
     if (Object.keys(errors).length > 0) {
@@ -155,7 +155,7 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
         category,
       })
 
-      toast.success('Offline trip logged and queued for second-admin verification (FR-1106)')
+      toast.success('Offline trip logged and queued for second-admin verification')
       const isOutsourced = activeDrivers.some(driver => driver.id === selectedDriverId && driver.driverType === 'OUTSOURCED')
       onSuccess?.(isOutsourced ? trip.id : undefined)
       onClose()
@@ -171,7 +171,7 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
       isOpen={isOpen}
       onClose={onClose}
       title="Log Back-Dated (Offline) Trip"
-      description="Record manual physical trip sheets with odometer proof; queued for second-admin approval (FR-1105)"
+      description="Record manual physical trip sheets with odometer proof; queued for second-admin approval"
       className="max-w-3xl"
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
@@ -191,7 +191,7 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
         <div className="p-3.5 bg-amber-50/80 border border-amber-200 rounded-xl flex items-start gap-2.5 text-xs text-amber-900">
           <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
           <div>
-            <strong>Maker-Checker Governance (FR-1106 & FR-1202):</strong> Back-dated trips cannot record live GPS tracking. Manual odometer readings and audit reason are mandatory. The trip will be held in <strong>Pending Verification</strong> until reviewed by a second authorized administrator.
+            <strong>Maker-Checker Governance:</strong> Back-dated trips cannot record live GPS tracking. Manual odometer readings and audit reason are mandatory. The trip will be held in <strong>Pending Verification</strong> until reviewed by a second authorized administrator.
           </div>
         </div>
 
@@ -382,7 +382,7 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-text">
               <Gauge className="w-4 h-4 text-primary" />
-              <span>Manual Odometer Verification (FR-1106)</span>
+              <span>Manual Odometer Verification</span>
             </div>
             {computedDistance > 0 && (
               <span className="text-xs font-bold text-primary bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">

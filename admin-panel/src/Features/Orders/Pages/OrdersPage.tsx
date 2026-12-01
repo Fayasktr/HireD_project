@@ -59,7 +59,7 @@ export const OrdersPage: React.FC = () => {
   const [editingOrder, setEditingOrder] = useState<Order | null>(null)
 
   // Fetch companies to map company ID to company name on active filter tags
-  const { data: companiesData } = useCompanies({ limit: 10 })
+  const { data: companiesData } = useCompanies({ limit: 100 })
   const companiesMap = useMemo(() => {
     const map: Record<string, string> = {}
     if (companiesData?.items) {

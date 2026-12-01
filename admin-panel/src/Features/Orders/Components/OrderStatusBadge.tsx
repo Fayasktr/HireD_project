@@ -11,19 +11,19 @@ export const OrderStatusBadge: React.FC<OrderStatusBadgeProps> = ({ status, isMo
     case 'RECEIVED':
       return (
         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F3E8FF] text-[#7E22CE] border border-[#E9D5FF] tracking-wide whitespace-nowrap">
-          {isMobile ? 'New' : 'New Request'}
+          New
         </span>
       )
     case 'ACCEPTED':
       return (
         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0] tracking-wide whitespace-nowrap">
-          Approved
+          Confirmed
         </span>
       )
     case 'ASSIGNED':
       return (
         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] tracking-wide whitespace-nowrap">
-          Driver Assigned
+          Assigned
         </span>
       )
     case 'REJECTED':

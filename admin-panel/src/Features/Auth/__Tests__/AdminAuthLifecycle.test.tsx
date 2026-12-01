@@ -245,6 +245,26 @@ describe('Admin Authentication Lifecycle & Route Modernization Suite', () => {
     expect(admin.isSuperAdmin).toBe(true)
   })
 
+  it('sends the staff bearer token with the password change request', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'staff_access_token',
+      expiresIn: 900,
+      admin: { id: 'adm_001', email: 'admin@hired.com', name: 'Admin', isSuperAdmin: false },
+    })
+
+    const payload = { currentPassword: 'Current123!', newPassword: 'Updated456!' }
+    const received = vi.fn()
+    server.use(
+      http.post('/api/v1/staff/auth/change-password', async ({ request }) => {
+        received(request.headers.get('Authorization'), await request.json())
+        return HttpResponse.json({ success: true, message: 'Password changed successfully.', data: null })
+      })
+    )
+
+    await expect(authApi.changePassword(payload)).resolves.toEqual({ message: 'Password changed successfully.' })
+    expect(received).toHaveBeenCalledExactlyOnceWith('Bearer staff_access_token', payload)
+  })
+
   it('7. restores session cleanly via useSessionRestore without exposing refresh token in localStorage', async () => {
     server.use(
       http.post(AUTH_ENDPOINTS.REFRESH, () => {

@@ -1,5 +1,4 @@
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
-import 'package:driver_app/features/trips/data/datasources/dummy_trip_remote_datasource.dart';
 import 'package:driver_app/features/trips/data/datasources/trip_remote_datasource.dart';
 import 'package:driver_app/features/trips/data/datasources/trip_remote_datasource_impl.dart';
 import 'package:driver_app/features/trips/data/repositories/trip_repository_impl.dart';
@@ -23,9 +22,6 @@ import 'package:driver_app/features/trips/presentation/notifications/trip_push_e
 class TripsInjector {
   TripsInjector._();
 
-  /// Default driver id for [DummyTripRemoteDataSource] / tests.
-  static const String defaultDriverId = 'driver-1';
-
   static TripRemoteDataSource? _remote;
   static TripRepository? _repository;
   static TripActionsController? _actions;
@@ -46,17 +42,12 @@ class TripsInjector {
     }
   }
 
-  /// Live backend remote (keeps [DummyTripRemoteDataSource] available for tests).
+  /// Live backend remote.
   static TripRemoteDataSource remoteDataSource() {
     return _remote ??= TripRemoteDataSourceImpl(
       tokens: OnboardingInjector.createTokenManager(),
       client: OnboardingInjector.createApiClient(),
     );
-  }
-
-  /// In-memory remote used by unit tests / local demos.
-  static TripRemoteDataSource dummyRemoteDataSource() {
-    return DummyTripRemoteDataSource();
   }
 
   static TripRepository repository() {

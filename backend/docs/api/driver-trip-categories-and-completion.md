@@ -15,7 +15,7 @@ Every `Trip` (and `Order`) carries classification fields that drive dynamic star
 | `category` | `DELIVERY` \| `RETURN` \| `VEHICLE_CHANGE` \| `OTHER_WORKS` | `DELIVERY` | Operational workflow category |
 | `b2cType` | `ONE_WAY` \| `ROUND_TRIP` \| `null` | `null` | Required when `entityType = B2C` |
 | `otpRequired` | `boolean` | `true` | Configurable per trip; only `B2B` + `OTHER_WORKS` may set `false` |
-| `customChecklistConfig` | `Array<{ id: string; label: string; required: boolean }>` \| `null` | `null` | Admin-configured checklist items for `OTHER_WORKS` |
+| `customChecklistConfig` | `Array<{ id: string; label: string; type?: 'checkbox' \| 'photo' \| 'number' \| 'text'; required: boolean }>` \| `null` | `null` | Typed checklist steps for `OTHER_WORKS` (`type` defaults to `'checkbox'`) |
 
 ### Category Rules Summary
 
@@ -50,7 +50,7 @@ Content-Type: application/json
 
 | Field | Type | Constraints |
 | --- | --- | --- |
-| `evidenceType` | `string` | One of: `START_ODOMETER`, `END_ODOMETER`, `VEHICLE_FRONT`, `VEHICLE_BACK`, `VEHICLE_LEFT`, `VEHICLE_RIGHT`, `SECONDARY_VEHICLE_FRONT`, `SECONDARY_VEHICLE_BACK`, `SECONDARY_VEHICLE_LEFT`, `SECONDARY_VEHICLE_RIGHT` |
+| `evidenceType` | `string` | One of: `START_ODOMETER`, `END_ODOMETER`, `VEHICLE_FRONT`, `VEHICLE_BACK`, `VEHICLE_LEFT`, `VEHICLE_RIGHT`, `SECONDARY_VEHICLE_FRONT`, `SECONDARY_VEHICLE_BACK`, `SECONDARY_VEHICLE_LEFT`, `SECONDARY_VEHICLE_RIGHT`, `CUSTOM_STEP` |
 | `contentType` | `string` | One of: `image/jpeg`, `image/png`, `image/webp` |
 
 ### Response (`200 OK`)
@@ -124,7 +124,7 @@ Content-Type: application/json
 | `vehiclePhotos` | `{ front, back, left, right }` | `DELIVERY`, `RETURN`, `VEHICLE_CHANGE`, `B2C` | 4 S3 object keys for primary vehicle angles |
 | `secondaryVehiclePhotos` | `{ front, back, left, right }` | `VEHICLE_CHANGE` | 4 S3 object keys for the replacement/exchanged vehicle |
 | `handoverChecklist` | `{ keyHandoverConfirmed: boolean, notes?: string \| null }` | `VEHICLE_CHANGE` | `keyHandoverConfirmed` must be `true` |
-| `customChecklistItems` | `Array<{ id: string, label: string, completed: boolean }>` | `OTHER_WORKS` | Every item marked `required: true` in `trip.customChecklistConfig` must have `completed: true` |
+| `customChecklistItems` | `Array<{ id: string, label: string, type?: 'checkbox' \| 'photo' \| 'number' \| 'text', completed: boolean, value?: string \| number \| null, photoPath?: string \| null }>` | `OTHER_WORKS` | Every item marked `required: true` in `trip.customChecklistConfig` must have `completed: true` plus `photoPath` (for `photo`), finite number `value` (for `number`), or non-empty string `value` (for `text`) |
 | `selfiePath` | `string \| null` | Optional | Optional driver start selfie key (`trip-start-selfies/<driverId>/<tripId>/<uuid>`) |
 | `location` | `{ latitude: number, longitude: number } \| null` | Optional | Pickup GPS coordinates |
 
@@ -176,8 +176,9 @@ Content-Type: application/json
   "startOdometerReading": 55200,
   "startOdometerPhotoPath": "trip-evidence/<driverId>/<tripId>/<uuid-1>",
   "customChecklistItems": [
-    { "id": "chk-1", "label": "Inspect service bay job card", "completed": true },
-    { "id": "chk-2", "label": "Confirm fuel level >= 25%", "completed": true }
+    { "id": "chk-1", "label": "Inspect service bay job card", "type": "checkbox", "completed": true },
+    { "id": "chk-2", "label": "Upload fuel bill photo", "type": "photo", "completed": true, "photoPath": "trips/trip-1/custom_step/bill.jpg" },
+    { "id": "chk-3", "label": "Liters filled", "type": "number", "completed": true, "value": 25.5 }
   ],
   "location": { "latitude": 9.9772, "longitude": 76.2756 }
 }
@@ -214,12 +215,15 @@ Content-Type: application/json
 | --- | --- | --- | --- |
 | `endOdometerReading` | `number` | **Yes** | Finite number `>= startOdometerReading`, max 2 decimal places |
 | `endOdometerPhotoPath` | `string` | **Yes** | Valid S3 object key under `trip-evidence/<driverId>/<tripId>/<uuid>` |
+| `vehiclePhotos` | `{ front, back, left, right }` | Conditional | Required for `DELIVERY`, `RETURN`, `VEHICLE_CHANGE`, and `B2C`. Optional for `OTHER_WORKS`. Persisted as `TripExecution.closeVehiclePhotos` (does not overwrite start `vehiclePhotos`). |
 | `otp` | `string \| null` | Conditional | 6-digit string (`^\d{6}$`). Required for `DELIVERY`, `RETURN`, `VEHICLE_CHANGE`, `B2C`, and `OTHER_WORKS` when `otpRequired === true`. Optional/omitted when `OTHER_WORKS` has `otpRequired === false`. |
 | `gpsDistanceKm` | `number \| null` | Optional | Tracked GPS distance in km (`>= 0`). If omitted or `<= 0` when `odometerDistance > 0`, treated as missing/poor GPS. |
 | `gpsSignalPoor` | `boolean` | Optional | Explicitly flags degraded/dropped GPS signal during the trip |
 | `driverExplanation` | `string \| null` | Conditional | Trimmed string (10–1000 chars). **Mandatory** if `discrepancy > 10%` or GPS signal was poor/missing. |
 | `confirmZeroExpenses` | `boolean` | Conditional | Must be `true` if the driver has recorded zero expenses on the trip |
 | `location` | `{ latitude: number, longitude: number } \| null` | Optional | Drop-off GPS coordinates |
+
+> **Prerequisite:** Close selfie must already be uploaded and verified via `POST .../close-selfie/upload-url` + `POST .../close-selfie/verify` before `/close`. Start selfie (`selfiePath`) is required on `/start`.
 
 ### Dynamic OTP Resolution Rules
 
@@ -263,6 +267,12 @@ Calculated atomically inside the close transaction using `Decimal(12, 2)` precis
   "otp": "482193",
   "endOdometerReading": 42145.5,
   "endOdometerPhotoPath": "trip-evidence/<driverId>/<tripId>/<uuid-10>",
+  "vehiclePhotos": {
+    "front": "trip-evidence/<driverId>/<tripId>/<uuid-11>",
+    "back": "trip-evidence/<driverId>/<tripId>/<uuid-12>",
+    "left": "trip-evidence/<driverId>/<tripId>/<uuid-13>",
+    "right": "trip-evidence/<driverId>/<tripId>/<uuid-14>"
+  },
   "gpsDistanceKm": 44.0,
   "confirmZeroExpenses": true,
   "location": { "latitude": 10.0067, "longitude": 76.3626 }
@@ -355,8 +365,9 @@ Both `POST /api/v1/staff/orders` and `POST /api/v1/staff/trips` accept optional 
   "b2cType": null,
   "otpRequired": false,
   "customChecklistConfig": [
-    { "id": "chk-1", "label": "Inspect service bay job card", "required": true },
-    { "id": "chk-2", "label": "Confirm fuel level >= 25%", "required": true }
+    { "id": "chk-1", "label": "Inspect service bay job card", "type": "checkbox", "required": true },
+    { "id": "chk-2", "label": "Upload fuel bill photo", "type": "photo", "required": true },
+    { "id": "chk-3", "label": "Liters filled", "type": "number", "required": true }
   ]
 }
 ```

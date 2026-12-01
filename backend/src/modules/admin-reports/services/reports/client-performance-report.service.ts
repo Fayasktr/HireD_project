@@ -20,6 +20,7 @@ export class ClientPerformanceReportService implements IClientPerformanceReportS
   public async getClientPerformanceReport(dto: ClientPerformanceQueryDto): Promise<ClientPerformanceReportDto> {
     const { startDate, endDate } = parseDateRange(dto);
     const companies = await this.repository.findCompaniesForReports({
+      ...(dto.regionIds && { regionIds: dto.regionIds }),
       companyId: dto.companyId,
       startDate,
       endDate,
@@ -53,7 +54,7 @@ export class ClientPerformanceReportService implements IClientPerformanceReportS
 
         if (isCompleted) {
           completedOrders++;
-          totalSpend += order.trip?.tripAmount ?? 0;
+          if (dto.includePrices !== false) totalSpend += order.trip?.tripAmount ?? 0;
         } else if (isCancelled) {
           cancelledOrders++;
         }

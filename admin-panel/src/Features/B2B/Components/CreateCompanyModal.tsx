@@ -1,15 +1,21 @@
 import React, { useState } from 'react'
-import { UserCheck, Percent, ArrowRight, ArrowLeft } from 'lucide-react'
+import { UserCheck, CreditCard, ArrowRight, ArrowLeft, Plus, Trash2, IndianRupee } from 'lucide-react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { PhoneInput } from '@/Components/Ui/PhoneInput'
 import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
-import { createCompanySchema, type CreateCompanyFormValues } from '@/Features/B2B/Schemas/CompanySchemas'
+import { RegionMultiSelect } from '@/Features/B2B/Components/RegionMultiSelect'
+import {
+  createCompanySchema,
+  formatInternationalPhone,
+  type CreateCompanyFormValues,
+} from '@/Features/B2B/Schemas/CompanySchemas'
 import { useCreateCompany } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
+import type { ClientPriceChartBand } from '@/Features/B2B/Types'
 
 interface CreateCompanyModalProps {
   isOpen: boolean
@@ -17,22 +23,32 @@ interface CreateCompanyModalProps {
   onSuccess?: () => void
 }
 
+const DEFAULT_CUSTOM_BANDS: ClientPriceChartBand[] = [
+  { minDistanceKm: 0, maxDistanceKm: 10, baseFare: 300, ratePerKm: 0 },
+  { minDistanceKm: 10, maxDistanceKm: null, baseFare: 400, ratePerKm: 20 },
+]
+
 export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
 }) => {
   const [step, setStep] = useState<1 | 2>(1)
-  const [simulationAmount, setSimulationAmount] = useState<number>(10000)
+  const [countryCode, setCountryCode] = useState('+91')
   const [formData, setFormData] = useState<CreateCompanyFormValues>({
     name: '',
     billingAddress: '',
     spocName: '',
     spocEmail: '',
     spocPhone: '',
-    driverSharePct: 30,
-    hiredSharePct: 70,
     notes: '',
+    creditLimit: 0,
+    regionIds: [],
+    useCustomPriceChart: false,
+    clientPriceChart: {
+      name: '',
+      bands: DEFAULT_CUSTOM_BANDS,
+    },
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [apiError, setApiError] = useState<string | null>(null)
@@ -41,16 +57,21 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
 
   const resetForm = () => {
     setStep(1)
-    setSimulationAmount(10000)
+    setCountryCode('+91')
     setFormData({
       name: '',
       billingAddress: '',
       spocName: '',
       spocEmail: '',
       spocPhone: '',
-      driverSharePct: 30,
-      hiredSharePct: 70,
       notes: '',
+      creditLimit: 0,
+      regionIds: [],
+      useCustomPriceChart: false,
+      clientPriceChart: {
+        name: '',
+        bands: DEFAULT_CUSTOM_BANDS,
+      },
     })
     setErrors({})
     setApiError(null)
@@ -61,33 +82,24 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
     onClose()
   }
 
-  const handleDriverSplitChange = (val: number) => {
-    const clamped = Math.max(0, Math.min(100, Math.round(val * 100) / 100))
-    const hired = Math.round((100 - clamped) * 100) / 100
-    setFormData((prev) => ({
-      ...prev,
-      driverSharePct: clamped,
-      hiredSharePct: hired,
-    }))
-  }
-
   const validateStep1 = (): boolean => {
-    const partialData = {
+    const partialData: CreateCompanyFormValues = {
       name: formData.name,
       billingAddress: formData.billingAddress,
       spocName: formData.spocName,
       spocEmail: formData.spocEmail,
       spocPhone: formData.spocPhone,
-      driverSharePct: 30,
-      hiredSharePct: 70,
       notes: formData.notes,
+      creditLimit: 0,
+      regionIds: [],
+      useCustomPriceChart: false,
     }
     const result = createCompanySchema.safeParse(partialData)
     if (!result.success) {
       const fieldErrors: Record<string, string> = {}
       result.error.issues.forEach((issue) => {
         const path = issue.path[0]?.toString()
-        if (path && path !== 'driverSharePct' && path !== 'hiredSharePct') {
+        if (path && ['name', 'billingAddress', 'spocName', 'spocEmail', 'spocPhone'].includes(path)) {
           fieldErrors[path] = issue.message
         }
       })
@@ -111,7 +123,29 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
     e.preventDefault()
     setApiError(null)
 
-    const result = createCompanySchema.safeParse(formData)
+    const payloadToValidate: CreateCompanyFormValues = {
+      ...formData,
+      creditLimit: Number(formData.creditLimit ?? 0),
+      regionIds: formData.regionIds ?? [],
+      clientPriceChart: formData.useCustomPriceChart
+        ? {
+            name:
+              formData.clientPriceChart?.name?.trim() ||
+              `${formData.name.trim() || 'Company'} Custom Rate Chart`,
+            bands: (formData.clientPriceChart?.bands || DEFAULT_CUSTOM_BANDS).map((b) => ({
+              minDistanceKm: Number(b.minDistanceKm),
+              maxDistanceKm:
+                b.maxDistanceKm !== null && b.maxDistanceKm !== undefined
+                  ? Number(b.maxDistanceKm)
+                  : null,
+              ratePerKm: Number(b.ratePerKm),
+              baseFare: Number(b.baseFare),
+            })),
+          }
+        : undefined,
+    }
+
+    const result = createCompanySchema.safeParse(payloadToValidate)
 
     if (!result.success) {
       const fieldErrors: Record<string, string> = {}
@@ -135,15 +169,17 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
 
     try {
       await createCompanyMutation.mutateAsync({
-        ...formData,
-        name: formData.name.trim(),
-        billingAddress: formData.billingAddress.trim(),
-        spocName: formData.spocName.trim(),
-        spocEmail: formData.spocEmail.trim(),
-        spocPhone: formData.spocPhone.trim(),
-        notes: formData.notes?.trim() || undefined,
+        name: payloadToValidate.name.trim(),
+        billingAddress: payloadToValidate.billingAddress.trim(),
+        spocName: payloadToValidate.spocName.trim(),
+        spocEmail: payloadToValidate.spocEmail.trim(),
+        spocPhone: formatInternationalPhone(countryCode, payloadToValidate.spocPhone),
+        notes: payloadToValidate.notes?.trim() || undefined,
+        creditLimit: payloadToValidate.creditLimit,
+        regionIds: payloadToValidate.regionIds,
+        clientPriceChart: payloadToValidate.clientPriceChart,
       })
-      toast.success(`Corporate account for "${formData.name.trim()}" onboarded successfully`)
+      toast.success(`Corporate account for "${payloadToValidate.name.trim()}" onboarded successfully`)
       handleClose()
       onSuccess?.()
     } catch (err: unknown) {
@@ -153,12 +189,61 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
     }
   }
 
+  const customBands = formData.clientPriceChart?.bands || DEFAULT_CUSTOM_BANDS
+
+  const updateBandField = (
+    idx: number,
+    field: keyof ClientPriceChartBand,
+    rawValue: string
+  ) => {
+    const nextBands = customBands.map((band, i) => {
+      if (i !== idx) return band
+      if (field === 'maxDistanceKm') {
+        return { ...band, maxDistanceKm: rawValue.trim() === '' ? null : Number(rawValue) }
+      }
+      return { ...band, [field]: Number(rawValue) || 0 }
+    })
+    setFormData((prev) => ({
+      ...prev,
+      clientPriceChart: {
+        name: prev.clientPriceChart?.name || '',
+        bands: nextBands,
+      },
+    }))
+  }
+
+  const addCustomBand = () => {
+    const last = customBands[customBands.length - 1]
+    const nextMin = last?.maxDistanceKm ?? (last ? last.minDistanceKm + 10 : 0)
+    setFormData((prev) => ({
+      ...prev,
+      clientPriceChart: {
+        name: prev.clientPriceChart?.name || '',
+        bands: [
+          ...customBands,
+          { minDistanceKm: nextMin, maxDistanceKm: null, baseFare: 0, ratePerKm: 18 },
+        ],
+      },
+    }))
+  }
+
+  const removeCustomBand = (idx: number) => {
+    if (customBands.length <= 1) return
+    setFormData((prev) => ({
+      ...prev,
+      clientPriceChart: {
+        name: prev.clientPriceChart?.name || '',
+        bands: customBands.filter((_, i) => i !== idx),
+      },
+    }))
+  }
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
       title="Onboard Corporate Partner"
-      description="Register a new commercial fleet partner with baseline contract rates."
+      description="Register a new commercial fleet partner with credit limits and operating regions."
       className="max-w-3xl"
     >
       {/* Wizard Step Stepper */}
@@ -167,7 +252,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
           <div
             className={`flex items-center justify-center w-9 h-9 rounded-full font-bold text-xs transition-colors shadow-2xs ${
               step >= 1
-                ? 'bg-[#4F46E5] text-white'
+                ? 'bg-[#6F2794] text-white'
                 : 'bg-gray-100 text-gray-500'
             }`}
           >
@@ -185,15 +270,15 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
           <div
             className={`flex items-center justify-center w-9 h-9 rounded-full font-bold text-xs transition-colors shadow-2xs ${
               step === 2
-                ? 'bg-[#4F46E5] text-white'
+                ? 'bg-[#6F2794] text-white'
                 : 'bg-gray-100 text-gray-500'
             }`}
           >
             2
           </div>
           <div>
-            <p className="text-sm font-semibold text-gray-900">Contract Payout Split</p>
-            <p className="text-xs text-gray-400">Driver & platform revenue share</p>
+            <p className="text-sm font-semibold text-gray-900">Credit, Regions & Tariff</p>
+            <p className="text-xs text-gray-400">Revolving credit & operating hubs</p>
           </div>
         </div>
       </div>
@@ -229,7 +314,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
             {/* SPOC Card Container */}
             <div className="p-6 bg-slate-50/60 border border-gray-200/80 rounded-2xl space-y-4.5">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-[#4F46E5] shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[#F3E8FA] border border-[#E9D5FF] flex items-center justify-center text-[#6F2794] shrink-0">
                   <UserCheck className="w-4 h-4" />
                 </div>
                 <div>
@@ -265,6 +350,8 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
                 <PhoneInput
                   label="Phone Number"
                   placeholder="e.g. 9876543201"
+                  countryCode={countryCode}
+                  onCountryCodeChange={setCountryCode}
                   value={formData.spocPhone}
                   onChange={(e) => {
                     const digits = e.target.value.replace(/\D/g, '').slice(0, 10)
@@ -290,8 +377,8 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
               <Button type="button" variant="secondary" onClick={handleClose}>
                 Cancel
               </Button>
-              <Button type="button" onClick={handleNext} className="gap-2 bg-[#4F46E5] hover:bg-[#4338CA] text-white">
-                <span>Next: Configure Split</span>
+              <Button type="button" onClick={handleNext} className="gap-2 bg-[#6F2794] hover:bg-[#5E207E] text-white">
+                <span>Next: Credit &amp; Regions</span>
                 <ArrowRight className="w-4 h-4" />
               </Button>
             </div>
@@ -300,148 +387,175 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
 
         {step === 2 && (
           <div className="space-y-6">
-            <div className="p-6 sm:p-7 bg-indigo-50/30 border border-indigo-100 rounded-2xl space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            {/* Revolving Credit Limit */}
+            <div className="p-5 bg-[#FAF5FF] border border-[#E9D5FF] rounded-2xl space-y-4">
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h4 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                    <Percent className="w-4 h-4 text-[#4F46E5]" />
-                    <span>Mandatory Contract Revenue Split</span>
+                  <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-[#6F2794]" />
+                    <span>Initial Revolving Credit Limit (₹)</span>
                   </h4>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Invariant: Driver Share + HireD Share must equal exactly 100.00%.
+                    Set to ₹0 to disable credit-hold enforcement, or enter a limit to enable revolving credit checks.
                   </p>
                 </div>
-                <span className="font-mono text-xs font-bold px-3 py-1.5 rounded-lg bg-indigo-100 text-indigo-700 self-start sm:self-auto">
-                  Total: {(formData.driverSharePct + formData.hiredSharePct).toFixed(2)}%
-                </span>
               </div>
 
-              {/* Preset Split Pills */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-xs text-gray-500 font-semibold mr-1">Quick Presets:</span>
-                {[
-                  { label: '20 / 80', driver: 20 },
-                  { label: '30 / 70', driver: 30 },
-                  { label: '35 / 65', driver: 35 },
-                  { label: '40 / 60', driver: 40 },
-                  { label: '50 / 50', driver: 50 },
-                ].map((preset) => (
+              <Input
+                label="Revolving Credit Limit (INR)"
+                type="number"
+                min={0}
+                max={1000000000}
+                step={1000}
+                placeholder="e.g. 150000"
+                value={String(formData.creditLimit ?? 0)}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    creditLimit: Math.max(0, Number(e.target.value) || 0),
+                  }))
+                }
+                error={errors.creditLimit}
+              />
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-semibold text-gray-500">Quick Limits:</span>
+                {[0, 50000, 150000, 500000].map((preset) => (
                   <button
-                    key={preset.driver}
+                    key={preset}
                     type="button"
-                    onClick={() => handleDriverSplitChange(preset.driver)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                      formData.driverSharePct === preset.driver
-                        ? 'bg-[#4F46E5] text-white shadow-2xs'
-                        : 'bg-white border border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50'
+                    onClick={() => setFormData((prev) => ({ ...prev, creditLimit: preset }))}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                      formData.creditLimit === preset
+                        ? 'bg-[#6F2794] text-white border-[#6F2794]'
+                        : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
                     }`}
                   >
-                    {preset.label}
+                    {preset === 0 ? '₹0 (No Limit)' : `₹${preset.toLocaleString('en-IN')}`}
                   </button>
                 ))}
               </div>
+            </div>
 
-              {/* Dual Percentage Controls */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                <div className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-2xs space-y-2">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-500">
-                    Driver Share (%)
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.5"
-                      value={formData.driverSharePct}
-                      onChange={(e) => handleDriverSplitChange(parseFloat(e.target.value) || 0)}
-                      className="w-full px-4 py-2.5 text-xl font-bold rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                    />
-                    <span className="absolute right-4 top-3 text-sm text-gray-400 font-bold">%</span>
-                  </div>
-                </div>
+            {/* Operating Regions */}
+            <div className="p-5 bg-slate-50/60 border border-gray-200/80 rounded-2xl">
+              <RegionMultiSelect
+                selectedIds={formData.regionIds || []}
+                onChange={(regionIds) => setFormData((prev) => ({ ...prev, regionIds }))}
+                error={errors.regionIds}
+              />
+            </div>
 
-                <div className="bg-gray-50/80 p-5 rounded-2xl border border-gray-200/70 space-y-2">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-400">
-                    HireD Platform Share (%)
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.5"
-                      value={formData.hiredSharePct}
-                      disabled
-                      className="w-full px-4 py-2.5 text-xl font-bold rounded-xl border border-gray-200 bg-gray-100/70 text-gray-500 cursor-not-allowed"
-                    />
-                    <span className="absolute right-4 top-3 text-sm text-gray-400 font-bold">%</span>
-                  </div>
+            {/* Optional Custom Client Price Chart */}
+            <div className="p-5 bg-white border border-gray-200/80 rounded-2xl space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
+                    <IndianRupee className="w-3.5 h-3.5 text-[#6F2794]" />
+                    <span>Client Price Chart</span>
+                  </h4>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Uses Global Default Rate Card unless a custom override is configured below.
+                  </p>
                 </div>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.useCustomPriceChart)}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        useCustomPriceChart: e.target.checked,
+                      }))
+                    }
+                    className="rounded border-gray-300 text-[#6F2794] accent-[#6F2794] focus:ring-[#6F2794]"
+                  />
+                  <span>Configure Custom Rate Card Now</span>
+                </label>
               </div>
 
-              {/* Visual Split Range Slider */}
-              <div className="space-y-2.5">
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="0.5"
-                  value={formData.driverSharePct}
-                  onChange={(e) => handleDriverSplitChange(parseFloat(e.target.value))}
-                  className="w-full h-2.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#4F46E5]"
-                />
-                <div className="flex justify-between text-xs font-semibold text-gray-400 px-1">
-                  <span>0% (Driver)</span>
-                  <span>50 / 50</span>
-                  <span>100% (Driver)</span>
-                </div>
-              </div>
+              {formData.useCustomPriceChart && (
+                <div className="space-y-3 pt-2 border-t border-gray-100">
+                  <Input
+                    label="Custom Chart Name"
+                    placeholder={`e.g. ${formData.name || 'Partner'} Custom Tariff`}
+                    value={formData.clientPriceChart?.name || ''}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        clientPriceChart: {
+                          name: e.target.value,
+                          bands: prev.clientPriceChart?.bands || DEFAULT_CUSTOM_BANDS,
+                        },
+                      }))
+                    }
+                  />
 
-              {/* Sample Order Simulation Preview */}
-              <div className="p-5 bg-white rounded-2xl border border-indigo-100/90 shadow-2xs space-y-3.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                      Simulated Sample Order Settlement (Order: ₹{simulationAmount.toLocaleString('en-IN')} Gross)
-                    </p>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Illustrative benchmark. Actual order payouts are dynamically calculated based on the specific freight fare.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1.5 self-start sm:self-auto">
-                    <span className="text-[11px] text-gray-400 font-medium">Test Value:</span>
-                    {[5000, 10000, 25000].map((amt) => (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-gray-600">Distance Bands</span>
                       <button
-                        key={amt}
                         type="button"
-                        onClick={() => setSimulationAmount(amt)}
-                        className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all cursor-pointer ${
-                          simulationAmount === amt
-                            ? 'bg-indigo-100 text-indigo-700'
-                            : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                        }`}
+                        onClick={addCustomBand}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#6F2794] hover:underline cursor-pointer"
                       >
-                        ₹{amt / 1000}k
+                        <Plus className="w-3.5 h-3.5" />
+                        Add Band
                       </button>
+                    </div>
+
+                    {customBands.map((band, idx) => (
+                      <div key={idx} className="grid grid-cols-5 gap-2 items-center">
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder="Min km"
+                          aria-label={`Band ${idx + 1} min km`}
+                          value={band.minDistanceKm}
+                          onChange={(e) => updateBandField(idx, 'minDistanceKm', e.target.value)}
+                          className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder="Max (empty=∞)"
+                          aria-label={`Band ${idx + 1} max km`}
+                          value={band.maxDistanceKm ?? ''}
+                          onChange={(e) => updateBandField(idx, 'maxDistanceKm', e.target.value)}
+                          className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder="Base ₹"
+                          aria-label={`Band ${idx + 1} base fare`}
+                          value={band.baseFare}
+                          onChange={(e) => updateBandField(idx, 'baseFare', e.target.value)}
+                          className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder="₹/km"
+                          aria-label={`Band ${idx + 1} rate per km`}
+                          value={band.ratePerKm}
+                          onChange={(e) => updateBandField(idx, 'ratePerKm', e.target.value)}
+                          className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeCustomBand(idx)}
+                          disabled={customBands.length <= 1}
+                          aria-label={`Remove band ${idx + 1}`}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg disabled:opacity-30 justify-self-center cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     ))}
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-100">
-                    <span className="text-xs font-medium text-emerald-700">Driver Payout ({formData.driverSharePct}%)</span>
-                    <p className="text-2xl font-extrabold text-emerald-900 mt-1">
-                      ₹{Math.round(simulationAmount * (formData.driverSharePct / 100)).toLocaleString('en-IN')}
-                    </p>
-                  </div>
-                  <div className="p-4 rounded-xl bg-indigo-50/80 border border-indigo-100">
-                    <span className="text-xs font-medium text-indigo-700">HireD Revenue ({formData.hiredSharePct}%)</span>
-                    <p className="text-2xl font-extrabold text-indigo-900 mt-1">
-                      ₹{Math.round(simulationAmount * (formData.hiredSharePct / 100)).toLocaleString('en-IN')}
-                    </p>
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
 
             <div className="flex items-center justify-between pt-5 border-t border-gray-100">
@@ -456,7 +570,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
                 <Button
                   type="submit"
                   isLoading={createCompanyMutation.isPending}
-                  className="bg-[#4F46E5] hover:bg-[#4338CA] text-white"
+                  className="bg-[#6F2794] hover:bg-[#5E207E] text-white"
                 >
                   Complete Onboarding
                 </Button>

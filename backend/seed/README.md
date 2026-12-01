@@ -18,7 +18,7 @@ These credentials are for local/development data only. Never use them for produc
 
 | Account type | Login | Password source | Seeded state / purpose |
 | --- | --- | --- | --- |
-| Driver 1 | `drv-0001@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Active; ongoing trip; close-trip OTP `123456` |
+| Driver 1 | `drv-0001@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Active; ongoing trip (start odometer `12500`); close-trip OTP `123456` |
 | Driver 2 | `drv-0002@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Active; assigned trip |
 | Driver 3 | `drv-0003@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Active; completed trip, wallet, expense, and resolved concern |
 | Driver 4 | `drv-0004@seed.hired.local` | `SEED_DRIVER_PASSWORD`, otherwise `DummySeed@2026` | Active; no trips |

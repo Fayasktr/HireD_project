@@ -82,6 +82,16 @@ const InvoicesPage = React.lazy(() =>
     import('../pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage }))
   )
 );
+const RateCardPage = React.lazy(() =>
+  loadWithLoaderTransition(() =>
+    import('../pages/RateCardPage').then((m) => ({ default: m.RateCardPage }))
+  )
+);
+const CompanyProfilePage = React.lazy(() =>
+  loadWithLoaderTransition(() =>
+    import('../pages/CompanyProfilePage').then((m) => ({ default: m.CompanyProfilePage }))
+  )
+);
 const NotFoundPage = React.lazy(() =>
   loadWithLoaderTransition(() =>
     import('../pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
@@ -183,6 +193,9 @@ export const AppRoutes: React.FC = () => {
           {/* Invoices & Settlement Statements */}
           <Route path={ROUTES.INVOICES} element={<InvoicesPage />} />
           <Route path="/invoices/*" element={<InvoicesPage />} />
+          <Route path={ROUTES.RATE_CARD} element={<RateCardPage />} />
+          <Route path={ROUTES.PROFILE} element={<CompanyProfilePage />} />
+          <Route path="/company-profile" element={<Navigate to={ROUTES.PROFILE} replace />} />
           <Route path="/statements" element={<Navigate to={ROUTES.INVOICES} replace />} />
           <Route path="/dashboard/invoices" element={<Navigate to={ROUTES.INVOICES} replace />} />
           {/* Wildcard nested support for future dashboard sub-views */}

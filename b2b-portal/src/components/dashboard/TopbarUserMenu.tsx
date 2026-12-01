@@ -1,8 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, KeyRound, LogOut } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Building2, ChevronDown, KeyRound, LogOut } from 'lucide-react';
 import { SignOutConfirmationModal } from './SignOutConfirmationModal';
 import { PasswordResetModal } from './PasswordResetModal';
 import { resolveCompanyName } from '../../utils/companyName';
+import { ROUTES } from '../../routes/paths';
 
 export interface TopbarUserMenuProps {
   companyName: string;
@@ -23,6 +25,7 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
   onSignOut,
   isSigningOut = false,
 }) => {
+  const navigate = useNavigate();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showSignOutModal, setShowSignOutModal] = useState(false);
   const [showPasswordResetModal, setShowPasswordResetModal] = useState(false);
@@ -81,6 +84,19 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
             </div>
 
             <div className="profile-dropdown-items">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowProfileMenu(false);
+                  navigate(ROUTES.PROFILE);
+                }}
+                className="profile-dropdown-item"
+                role="menuitem"
+              >
+                <Building2 size={15} className="profile-dropdown-item-icon text-[#6F2794]" />
+                <span>Company Profile</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => {

@@ -17,6 +17,7 @@ import 'package:driver_app/features/onboardings/domain/usecases/pick_profile_pic
 import 'package:driver_app/features/onboardings/domain/usecases/resolve_profile_driver_name_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_bank_details_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/save_residential_address_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/submit_onboarding_documents_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/upload_profile_picture_usecase.dart';
@@ -56,6 +57,9 @@ class OnboardingInjector {
       local,
     );
   }
+
+  static SaveResidentialAddressUseCase createSaveResidentialAddressUseCase() =>
+      SaveResidentialAddressUseCase(createProfileRepository());
 
   static SaveVehicleDetailsUseCase createSaveVehicleDetailsUseCase() =>
       SaveVehicleDetailsUseCase(createProfileRepository());

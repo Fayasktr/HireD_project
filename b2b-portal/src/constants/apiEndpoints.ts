@@ -36,6 +36,7 @@ export const API_ENDPOINTS = {
     BASE: `${API_BASE_URL}/api/v1/company/trip-requests`,
     ACTIVE_TRIPS: `${API_BASE_URL}/api/v1/company/trip-requests/active-trips`,
     BY_ID: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/${id}`,
+    OTP: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/${id}/otp`,
     DRAFTS: `${API_BASE_URL}/api/v1/company/trip-requests/drafts`,
     DRAFT_BY_ID: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/drafts/${id}`,
     SUBMIT_DRAFT: (id: string) => `${API_BASE_URL}/api/v1/company/trip-requests/drafts/${id}/submit`,
@@ -48,6 +49,41 @@ export const API_ENDPOINTS = {
     SPENDING: (timeframe: string) =>
       `${API_BASE_URL}/api/v1/company/analytics/spending?timeframe=${encodeURIComponent(timeframe)}`,
   },
+  RATE_CARD: {
+    BASE: `${API_BASE_URL}/api/v1/company/rate-card`,
+    ESTIMATE: (
+      params:
+        | number
+        | { distanceKm: number }
+        | { pickupLat: number; pickupLng: number; dropLat: number; dropLng: number }
+    ) => {
+      const search = new URLSearchParams();
+      if (typeof params === 'number') {
+        search.set('distanceKm', String(params));
+      } else if ('distanceKm' in params) {
+        search.set('distanceKm', String(params.distanceKm));
+      } else {
+        search.set('pickupLat', String(params.pickupLat));
+        search.set('pickupLng', String(params.pickupLng));
+        search.set('dropLat', String(params.dropLat));
+        search.set('dropLng', String(params.dropLng));
+      }
+      return `${API_BASE_URL}/api/v1/company/rate-card/estimate?${search.toString()}`;
+    },
+    CREDIT_STATUS: `${API_BASE_URL}/api/v1/company/rate-card/credit-status`,
+  },
+  NOTIFICATIONS: {
+    BASE: `${API_BASE_URL}/api/v1/company/notifications`,
+    UNREAD: `${API_BASE_URL}/api/v1/company/notifications/unread`,
+    MARK_READ: (id: string) =>
+      `${API_BASE_URL}/api/v1/company/notifications/${encodeURIComponent(id)}/read`,
+    MARK_ALL_READ: `${API_BASE_URL}/api/v1/company/notifications/mark-all-read`,
+    DEVICE_TOKEN: `${API_BASE_URL}/api/v1/company/notifications/device-token`,
+  },
+  TRANSACTIONS: {
+    BASE: `${API_BASE_URL}/api/v1/company/transactions`,
+  },
+  WORK_TYPE_TEMPLATES: `${API_BASE_URL}/api/v1/company/work-type-templates`,
 } as const;
 
 export default API_ENDPOINTS;

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   createCompanyTripRequestSchema,
+  listCompanyTripRequestsSchema,
   saveCompanyTripRequestDraftSchema,
 } from '../../src/modules/company-trip-requests/validations/company-trip-requests.validation.js';
 
@@ -16,7 +17,6 @@ describe('Company Trip Request Validation Tests', () => {
   const schedule = getFutureSchedule();
 
   const validPayload = {
-    tripType: 'point to point',
     pickupAddress: 'Infopark Phase 2, Kakkanad, Kochi',
     pickupLatitude: 9.9312,
     pickupLongitude: 76.2673,
@@ -29,6 +29,8 @@ describe('Company Trip Request Validation Tests', () => {
     vehicleType: 'car',
     automatic: true,
     isElectric: true,
+    contactName: 'Arjun Menon',
+    contactPhone: '+919845011223',
   };
 
   it('preserves supplied ETA in minutes and distance in kilometres', () => {
@@ -217,5 +219,309 @@ describe('Company Trip Request Draft Validation Tests', () => {
       note: '###',
     });
     expect(result.success).toBe(false);
+  });
+
+  it('defaults category to DELIVERY on create and accepts RETURN', () => {
+    const schedule = { date: '2099-12-05', time: '10:30' };
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: schedule.date,
+      time: schedule.time,
+      vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+      contactName: 'Arjun Menon',
+      contactPhone: '+919845011223',
+    };
+    const delivery = createCompanyTripRequestSchema.parse(base);
+    expect(delivery.category).toBe('DELIVERY');
+
+    const ret = createCompanyTripRequestSchema.safeParse({
+      ...base,
+      category: 'RETURN',
+      otpRequired: true,
+      yardRuleRequired: true,
+    });
+    expect(ret.success).toBe(true);
+  });
+
+  it('validates VEHICLE_CHANGE secondaryVehicleId requirements', () => {
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: '2099-12-05',
+      time: '10:30',
+      vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+      contactName: 'Arjun Menon',
+      contactPhone: '+919845011223',
+      category: 'VEHICLE_CHANGE',
+    };
+    expect(createCompanyTripRequestSchema.safeParse(base).success).toBe(false);
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        secondaryVehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+      }).success
+    ).toBe(false);
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        secondaryVehicleId: '5adb428d-d541-4b0d-9d1e-1ddfe04fe50b',
+      }).success
+    ).toBe(true);
+  });
+
+  it('validates OTHER_WORKS workType, otpRequired=false, and customChecklistConfig', () => {
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: '2099-12-05',
+      time: '10:30',
+      vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+      contactName: 'Arjun Menon',
+      contactPhone: '+919845011223',
+    };
+    expect(
+      createCompanyTripRequestSchema.safeParse({ ...base, category: 'OTHER_WORKS' }).success
+    ).toBe(false);
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        category: 'DELIVERY',
+        otpRequired: false,
+      }).success
+    ).toBe(false);
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        category: 'DELIVERY',
+        customChecklistConfig: [{ label: 'Job card', required: true }],
+      }).success
+    ).toBe(false);
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        category: 'OTHER_WORKS',
+        workType: 'Service',
+        otpRequired: false,
+        yardRuleRequired: false,
+        customChecklistConfig: [{ label: 'Collect service job card', required: true }],
+      }).success
+    ).toBe(true);
+  });
+
+  it('allows partial nullable category fields on drafts', () => {
+    const result = saveCompanyTripRequestDraftSchema.safeParse({
+      category: 'OTHER_WORKS',
+      workType: null,
+      secondaryVehicleId: null,
+      otpRequired: false,
+      yardRuleRequired: false,
+      customChecklistConfig: null,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('validates estimatedAmount on create and draft schemas', () => {
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: '2099-12-05',
+      time: '10:30',
+      vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+      contactName: 'Arjun Menon',
+      contactPhone: '+919845011223',
+    };
+    expect(createCompanyTripRequestSchema.parse({ ...base, estimatedAmount: 0 }).estimatedAmount).toBe(0);
+    expect(createCompanyTripRequestSchema.parse({ ...base, estimatedAmount: 575 }).estimatedAmount).toBe(575);
+    expect(createCompanyTripRequestSchema.parse({ ...base, estimatedAmount: 99999999.99 }).estimatedAmount).toBe(99999999.99);
+
+    for (const bad of [-1, '575', null, Infinity, 100000000]) {
+      expect(createCompanyTripRequestSchema.safeParse({ ...base, estimatedAmount: bad }).success).toBe(false);
+    }
+
+    expect(saveCompanyTripRequestDraftSchema.parse({ estimatedAmount: 420.5 }).estimatedAmount).toBe(420.5);
+    expect(saveCompanyTripRequestDraftSchema.parse({ estimatedAmount: null }).estimatedAmount).toBeNull();
+    expect(saveCompanyTripRequestDraftSchema.parse({}).estimatedAmount).toBeUndefined();
+
+    for (const bad of [-5, '420', Infinity, 100000000]) {
+      expect(saveCompanyTripRequestDraftSchema.safeParse({ estimatedAmount: bad }).success).toBe(false);
+    }
+  });
+
+  it('requires contactName and contactPhone for non-draft create requests', () => {
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: '2099-12-05',
+      time: '10:30',
+      vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+    };
+    expect(createCompanyTripRequestSchema.safeParse(base).success).toBe(false);
+    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactName: 'A', contactPhone: '+919845011223' }).success).toBe(false);
+    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactName: 'Arjun', contactPhone: '' }).success).toBe(false);
+    expect(createCompanyTripRequestSchema.safeParse({ ...base, draft: true }).success).toBe(true);
+  });
+
+  it('validates additionalPhones and optional contactEmail (FR-1107)', () => {
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: '2099-12-05',
+      time: '10:30',
+      vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+      contactName: 'Arjun Menon',
+      contactPhone: '+919845011223',
+    };
+
+    const valid = createCompanyTripRequestSchema.parse({
+      ...base,
+      additionalPhones: ['+919876543210', '+971501234567'],
+      contactEmail: 'arjun@company.com',
+    });
+    expect(valid.additionalPhones).toEqual(['+919876543210', '+971501234567']);
+    expect(valid.contactEmail).toBe('arjun@company.com');
+
+    // Empty email normalizes to null
+    expect(createCompanyTripRequestSchema.parse({ ...base, contactEmail: '' }).contactEmail).toBeNull();
+    // Invalid email rejected
+    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactEmail: 'not-an-email' }).success).toBe(false);
+    // Duplicate of primary phone rejected
+    expect(createCompanyTripRequestSchema.safeParse({ ...base, additionalPhones: ['+919845011223'] }).success).toBe(false);
+    // Invalid Indian number in additionalPhones rejected
+    expect(createCompanyTripRequestSchema.safeParse({ ...base, additionalPhones: ['+911234567890'] }).success).toBe(false);
+    // More than 3 additionalPhones rejected
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        additionalPhones: ['+919876543210', '+919876543211', '+919876543212', '+919876543213'],
+      }).success
+    ).toBe(false);
+  });
+
+  it('validates inline newVehicle / newSecondaryVehicle and mutual exclusivity rules', () => {
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: '2099-12-05',
+      time: '10:30',
+      contactName: 'Arjun Menon',
+      contactPhone: '+919845011223',
+    };
+
+    const validInline = createCompanyTripRequestSchema.parse({
+      ...base,
+      newVehicle: {
+        makeAndModel: 'Toyota Innova Hycross',
+        registrationNumber: 'kl 32 f 4565',
+        vehicleType: 'car',
+        transmission: 'automatic',
+        fuelType: 'petrol',
+      },
+    });
+    expect(validInline.newVehicle?.registrationNumber).toBe('KL-32-F-4565');
+
+    // Mutual exclusivity between saved vehicleId and inline newVehicle
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+        newVehicle: validInline.newVehicle,
+      }).success
+    ).toBe(false);
+
+    // Reject temporary registration format
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        newVehicle: {
+          makeAndModel: 'Tata Nexon',
+          registrationNumber: 'T-0326-KL-01-1234',
+          vehicleType: 'car',
+          transmission: 'manual',
+          fuelType: 'petrol',
+        },
+      }).success
+    ).toBe(false);
+
+    // VEHICLE_CHANGE accepts two distinct inline vehicles
+    const swapValid = createCompanyTripRequestSchema.safeParse({
+      ...base,
+      category: 'VEHICLE_CHANGE',
+      newVehicle: {
+        makeAndModel: 'Honda City',
+        registrationNumber: 'KL-32-GH-3435',
+        vehicleType: 'car',
+        transmission: 'manual',
+        fuelType: 'petrol',
+      },
+      newSecondaryVehicle: {
+        makeAndModel: 'MG ZS EV',
+        registrationNumber: '22 BH 1234 AA',
+        vehicleType: 'car',
+        transmission: 'automatic',
+        fuelType: 'electric',
+      },
+    });
+    expect(swapValid.success).toBe(true);
+
+    // Reject identical normalized plates for VEHICLE_CHANGE
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        category: 'VEHICLE_CHANGE',
+        newVehicle: validInline.newVehicle,
+        newSecondaryVehicle: {
+          ...validInline.newVehicle!,
+          registrationNumber: 'kl-32-f-4565',
+        },
+      }).success
+    ).toBe(false);
+  });
+
+  it('validates HELD_FOR_CREDIT_APPROVAL status and B2B category query filters on list schema', () => {
+    for (const category of ['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS']) {
+      const ok = listCompanyTripRequestsSchema.safeParse({
+        page: '1',
+        limit: '10',
+        status: 'HELD_FOR_CREDIT_APPROVAL',
+        category,
+      });
+      expect(ok.success).toBe(true);
+    }
+
+    expect(
+      listCompanyTripRequestsSchema.safeParse({ category: 'B2C' }).success
+    ).toBe(false);
+    expect(
+      listCompanyTripRequestsSchema.safeParse({ category: 'OTHER_OPS' }).success
+    ).toBe(false);
   });
 });

@@ -14,6 +14,7 @@ class EarningsStrings {
   static const String monthTripEarnings = 'Trip earnings';
   static const String payrollBadge = 'Payroll';
   static const String onHoldBadge = 'On hold';
+  static const String notCreditedBadge = 'Not credited';
   static const String payoutBadge = 'Payout';
   static const String notInWalletBalance = 'Not in wallet';
   static const String agreedShare = 'Agreed share';
@@ -31,6 +32,8 @@ class EarningsStrings {
   static const String shareNoticeOutsourced =
       'Your agreed trip share credits here when a trip closes. HireD settles your balance offline.';
   static const String transactions = 'Transactions';
+  static const String allTransactionsTitle = 'All transactions';
+  static const String viewMore = 'View more';
   static const String today = 'Today';
   static const String thisWeek = 'This week';
   static const String thisMonth = 'This month';
@@ -51,6 +54,11 @@ class EarningsStrings {
       'When a trip closes, your earnings show up here.';
   static const String emptyBodySalaried =
       'Trip credits appear when trips close. Your monthly salary is shown above for reference.';
+  static const String offlineBannerMessage =
+      'Showing saved wallet. Connect to load transactions.';
+  static const String offlineEmptyTitle = 'Transactions unavailable offline';
+  static const String offlineEmptyBody =
+      'Your wallet totals above are from the last sync. Pull to refresh when you are back online.';
   static const String unavailable = 'Not yet';
   static const String errorTitle = 'Could not load wallet';
   static const String errorBody = 'Check your connection and try again.';

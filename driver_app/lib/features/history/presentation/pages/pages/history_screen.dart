@@ -84,7 +84,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   void _onControllerChanged() {
-    if (mounted) setState(() {});
+    // List body rebuilds via ListenableBuilder.
   }
 
   @override
@@ -152,11 +152,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final showStaleBanner = _controller.refreshFailed &&
-        _controller.phase == TripHistoryListPhase.loaded;
-
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -168,22 +165,36 @@ class _HistoryScreenState extends State<HistoryScreen> {
               onPeriodTap: _openPeriodSheet,
             ),
             const SizedBox(height: AppDimensions.space12),
-            HistoryFilterChips(
-              selected: _controller.filter,
-              onSelected: _onFilterSelected,
-            ),
-            const SizedBox(height: AppDimensions.space12),
-            AppInlineBanner(
-              visible: showStaleBanner,
-              message: HistoryStrings.listRefreshFailed,
-              actionLabel: HistoryStrings.refreshRetry,
-              onAction: _controller.refresh,
-            ),
-            Expanded(
-              child: AppStateSwitcher(
-                stateKey: _bodyKey(),
-                child: _buildBody(),
-              ),
+            ListenableBuilder(
+              listenable: _controller,
+              builder: (context, _) {
+                final showStaleBanner = _controller.refreshFailed &&
+                    _controller.phase == TripHistoryListPhase.loaded;
+                return Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      HistoryFilterChips(
+                        selected: _controller.filter,
+                        onSelected: _onFilterSelected,
+                      ),
+                      const SizedBox(height: AppDimensions.space12),
+                      AppInlineBanner(
+                        visible: showStaleBanner,
+                        message: HistoryStrings.listRefreshFailed,
+                        actionLabel: HistoryStrings.refreshRetry,
+                        onAction: _controller.refresh,
+                      ),
+                      Expanded(
+                        child: AppStateSwitcher(
+                          stateKey: _bodyKey(),
+                          child: _buildBody(),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           ],
         ),

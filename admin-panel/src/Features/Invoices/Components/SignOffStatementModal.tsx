@@ -3,6 +3,7 @@ import { AlertCircle, ShieldCheck } from 'lucide-react'
 import { Modal, Button, Alert } from '@/Components/Ui'
 import { toast } from '@/Store/UseToastStore'
 import { useSignOffStatement } from '../Hooks/UseStatementQueries'
+import { StatementLineItemsPreview } from './StatementLineItemsPreview'
 import type { Statement } from '../Types'
 
 interface SignOffStatementModalProps {
@@ -81,11 +82,14 @@ export function SignOffStatementModal({ isOpen, onClose, statement }: SignOffSta
             <span className="font-bold text-text">
               ₹{(
                 Number(statement.totalTripAmount || 0) +
-                Number(statement.submittedExpenses ?? statement.totalExpenses ?? 0)
+                Number(statement.invoiceTotal != null ? statement.invoiceTotal - statement.totalTripAmount : statement.totalExpenses ?? 0)
               ).toLocaleString('en-IN')}
             </span>
           </div>
         </div>
+
+        {/* Trip Breakdown & Inspect Links Before Signing Off */}
+        <StatementLineItemsPreview statement={statement} onNavigate={onClose} />
 
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-1.5">

@@ -2,6 +2,13 @@ import { NextFunction, Request, Response } from 'express';
 import { AppError } from '../../../shared/errors/app.error.js';
 import { sendError, sendSuccess } from '../../../shared/utils/response.util.js';
 import { PriceChartsService } from '../services/price-charts.service.js';
+import { EstimateClientFareQuery } from '../types/price-charts.types.js';
+
+function parseOptionalQueryNumber(val: unknown): number | undefined {
+  if (val === undefined || val === null || val === '') return undefined;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : undefined;
+}
 
 export class PriceChartsController {
   constructor(private readonly service: PriceChartsService) {}
@@ -34,7 +41,7 @@ export class PriceChartsController {
 
   upsertClientPriceChart = (req: Request, res: Response, next: NextFunction) => {
     const user = (req as any).user;
-    const companyId = (req.body.companyId || req.params.id) as string | null;
+    const companyId = (req.params.id || req.body.companyId || null) as string | null;
     return this.execute(
       res,
       next,
@@ -91,6 +98,27 @@ export class PriceChartsController {
       next,
       () => this.service.getClientPriceChart(companyId),
       'Price chart retrieved successfully.'
+    );
+  };
+
+  estimateCompanyTripFare = (req: Request, res: Response, next: NextFunction) => {
+    const companyId =
+      res.locals.companyId ??
+      (req as any).company?.companyId ??
+      (req as any).company?.sub ??
+      (req as any).user?.companyId;
+    const query: EstimateClientFareQuery = {
+      distanceKm: parseOptionalQueryNumber(req.query.distanceKm),
+      pickupLat: parseOptionalQueryNumber(req.query.pickupLat),
+      pickupLng: parseOptionalQueryNumber(req.query.pickupLng),
+      dropLat: parseOptionalQueryNumber(req.query.dropLat),
+      dropLng: parseOptionalQueryNumber(req.query.dropLng),
+    };
+    return this.execute(
+      res,
+      next,
+      () => this.service.estimateCompanyTripFare(companyId, query),
+      'Trip fare estimated successfully.'
     );
   };
 

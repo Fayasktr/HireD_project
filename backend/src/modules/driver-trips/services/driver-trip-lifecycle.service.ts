@@ -2,6 +2,15 @@ import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/ap
 import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import { logger } from '@shared/utils/logger.util.js';
 import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
+import {
+  ITripSupportContactResolver,
+  noopTripSupportContactResolver,
+  TripSupportContact,
+} from '@shared/ports/trip-support-contact.port.js';
 import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
 import {
   CloseTripDto,
@@ -30,12 +39,29 @@ export class DriverTripLifecycleService {
     private readonly odometerCrosscheck: TripOdometerCrosscheckService = tripOdometerCrosscheckService,
     private readonly notificationService: INotificationService = noopNotificationService,
     private readonly routeDistanceProvider?: IRouteDistanceProvider,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+    private readonly supportContactResolver: ITripSupportContactResolver = noopTripSupportContactResolver,
   ) {}
 
   async getMyTrips(driverId: string): Promise<DriverTripsResult> {
     const now = this.now();
     const records = await this.repository.findActiveByDriverId(driverId);
-    return { trips: records.map((record) => this.mapper.toDriverTrip(record, now)) };
+    const contactsByRegion = await this.supportContactResolver.resolveForRegions(
+      records.map((record) => record.pickupRegionId ?? null),
+    );
+    const fallback = contactsByRegion.get('__fallback__') ?? null;
+    return {
+      trips: records.map((record) => {
+        const contact = (record.pickupRegionId ? contactsByRegion.get(record.pickupRegionId) : undefined) ?? fallback;
+        return this.mapper.toDriverTrip(record, now, contact);
+      }),
+    };
+  }
+
+  async getTripSupportContact(driverId: string, tripId: string): Promise<TripSupportContact | null> {
+    const trip = await this.repository.findRegionContextForDriver(tripId, driverId);
+    if (!trip) throw new NotFoundError('Trip', tripId);
+    return this.supportContactResolver.resolveForRegion(trip.pickupRegionId);
   }
 
   async startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip> {
@@ -52,18 +78,12 @@ export class DriverTripLifecycleService {
       await this.selfieService.verifyEvidenceObject(key, driverId, tripId);
     }
 
-    if (dto.selfiePath) {
-      const uploadId = dto.selfiePath.split('/').at(-1) ?? '';
-      if (dto.selfiePath !== `trip-start-selfies/${driverId}/${tripId}/${uploadId}` || !UUID_V4_REGEX.test(uploadId)) {
-        throw new BadRequestError('Start selfie object key does not belong to this driver and trip');
-      }
-      await this.selfieService.verifySelfieObject(dto.selfiePath);
-    }
+    await this.selfieService.verifyStartSelfieObject(dto.selfiePath, driverId, tripId);
 
     const startedTrip = await this.repository.startAssignedTrip({
       tripId,
       driverId,
-      selfiePath: dto.selfiePath ?? null,
+      selfiePath: dto.selfiePath,
       startOdometerReading: dto.startOdometerReading,
       startOdometerPhotoPath: dto.startOdometerPhotoPath,
       vehiclePhotos: dto.vehiclePhotos ?? null,
@@ -75,7 +95,30 @@ export class DriverTripLifecycleService {
       location: dto.location,
     });
     if (!startedTrip) throw new ConflictError('Trip is no longer available to start');
-    return this.mapper.toDriverTrip(startedTrip, startedAt);
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'TRIP_STARTED',
+      actorType: 'DRIVER',
+      toDriverId: driverId,
+      summary: `Driver started trip ${startedTrip.code}`,
+      metadata: {
+        ...(dto.startOdometerReading !== undefined ? { startOdometerReading: dto.startOdometerReading } : {}),
+      },
+    });
+    if (startedTrip.orderId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notifyCompanyForTrip(startedTrip.orderId, {
+        title: 'Trip Started',
+        body: `Driver has started trip ${startedTrip.code}.`,
+        type: 'TRIP_STARTED',
+        data: {
+          tripId: startedTrip.id,
+          tripCode: startedTrip.code,
+          orderId: startedTrip.orderId,
+        },
+      });
+    }
+    const supportContact = await this.supportContactResolver.resolveForRegion(startedTrip.pickupRegionId ?? null);
+    return this.mapper.toDriverTrip(startedTrip, startedAt, supportContact);
   }
 
   async closeTrip(driverId: string, tripId: string, dto: CloseTripDto): Promise<DriverTrip> {
@@ -86,8 +129,16 @@ export class DriverTripLifecycleService {
     // validate category-specific OTP
     const otpCheck = this.categoryPolicy.validateCloseOtp(trip, dto);
 
-    // verify end odometer photo in S3
-    await this.selfieService.verifyEvidenceObject(dto.endOdometerPhotoPath, driverId, tripId);
+    // verify end selfie was uploaded and verified prior to closing
+    if (!trip.closeSelfiePath) {
+      throw new BadRequestError('End selfie must be uploaded and verified before closing the trip');
+    }
+
+    // verify end odometer + close vehicle photos in S3
+    const closeEvidenceKeys = this.categoryPolicy.validateCloseEvidence(trip, dto);
+    for (const key of closeEvidenceKeys) {
+      await this.selfieService.verifyEvidenceObject(key, driverId, tripId);
+    }
 
     // fetch alternative route distances when route provider is configured
     let routeDistancesKm: number[] | null = null;
@@ -116,6 +167,7 @@ export class DriverTripLifecycleService {
       selfiePath: trip.closeSelfiePath ?? null,
       endOdometerReading: dto.endOdometerReading,
       endOdometerPhotoPath: dto.endOdometerPhotoPath,
+      closeVehiclePhotos: dto.vehiclePhotos ?? null,
       odometerDistanceKm: crosscheck.odometerDistanceKm,
       gpsDistanceKm: crosscheck.gpsDistanceKm,
       discrepancyPercent: crosscheck.discrepancyPercent,
@@ -130,12 +182,41 @@ export class DriverTripLifecycleService {
     });
     if (!closedTrip) throw new ConflictError('Trip is no longer available to close');
 
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'TRIP_CLOSED',
+      actorType: 'DRIVER',
+      toDriverId: driverId,
+      summary: `Driver closed trip ${closedTrip.code} (${crosscheck.odometerDistanceKm} km)`,
+      metadata: {
+        odometerDistanceKm: crosscheck.odometerDistanceKm,
+        gpsDistanceKm: crosscheck.gpsDistanceKm,
+        discrepancyPercent: crosscheck.discrepancyPercent,
+        payoutHoldStatus: crosscheck.payoutHoldStatus,
+      },
+    });
+
     // notify accounts admins when a B2C trip completes
     if (closedTrip.entityType === 'B2C') {
       await this.notifyAccountsForB2cCompletion(closedTrip, crosscheck.odometerDistanceKm, crosscheck.payoutHoldStatus);
     }
 
-    const presented = this.mapper.toDriverTrip(closedTrip, completedAt);
+    if (closedTrip.orderId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notifyCompanyForTrip(closedTrip.orderId, {
+        title: 'Trip Completed',
+        body: `Trip ${closedTrip.code} has been completed (${crosscheck.odometerDistanceKm} km).`,
+        type: 'TRIP_COMPLETED',
+        data: {
+          tripId: closedTrip.id,
+          tripCode: closedTrip.code,
+          orderId: closedTrip.orderId,
+          odometerDistanceKm: String(crosscheck.odometerDistanceKm),
+        },
+      });
+    }
+
+    const supportContact = await this.supportContactResolver.resolveForRegion(closedTrip.pickupRegionId ?? null);
+    const presented = this.mapper.toDriverTrip(closedTrip, completedAt, supportContact);
     return {
       ...presented,
       explanationRequired: crosscheck.flagged && !crosscheck.driverExplanation,
@@ -160,6 +241,15 @@ export class DriverTripLifecycleService {
     if (!saved) {
       throw new ConflictError('Trip is no longer in PENDING_REVIEW hold status');
     }
+
+    await this.activityLogger.recordSafe({
+      tripId: trip.id,
+      eventType: 'ODOMETER_EXPLANATION_SUBMITTED',
+      actorType: 'DRIVER',
+      toDriverId: driverId,
+      summary: `Driver submitted odometer discrepancy explanation`,
+      reason: explanation,
+    });
 
     return {
       tripId: trip.id,
@@ -220,6 +310,25 @@ export class DriverTripLifecycleService {
       );
     } catch (err) {
       logger.error({ err, tripId: trip.id }, 'Failed to notify accounts admins for completed B2C trip');
+    }
+  }
+
+  private async notifyCompanyForTrip(
+    orderId: string,
+    payload: { title: string; body: string; type: string; data: Record<string, string> },
+  ): Promise<void> {
+    if (typeof this.repository.findCompanyIdByOrderId !== 'function') {
+      return;
+    }
+    try {
+      const companyId = await this.repository.findCompanyIdByOrderId(orderId);
+      if (!companyId) return;
+      await this.notificationService.sendToCompany({
+        companyId,
+        ...payload,
+      });
+    } catch (err) {
+      logger.warn({ err, orderId, type: payload.type }, 'Failed to send company trip lifecycle notification');
     }
   }
 }

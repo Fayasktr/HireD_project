@@ -53,7 +53,6 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       status: props.status,
       source: OrderSource.B2B_PORTAL,
       companyId: props.companyId || randomUUID(),
-      tripType: 'POINT_TO_POINT',
       pickupAddress: '100 Gateway Blvd, Infopark',
       pickupLatitude: 9.9312,
       pickupLongitude: 76.2673,

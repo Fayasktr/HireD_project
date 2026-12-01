@@ -20,6 +20,8 @@ export function createStaffLeaveRequestsRouter(
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_DIRECTORY_READ });
   const manageAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_ADMIN_APPROVAL });
+  const firstWeekAuth =
+    authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_MANAGEMENT });
 
   router.get(
     '/',
@@ -30,7 +32,7 @@ export function createStaffLeaveRequestsRouter(
 
   router.put(
     '/first-week',
-    manageAuth,
+    firstWeekAuth,
     validateBody(firstWeekAvailabilitySchema),
     asyncHandler(controller.setFirstWeek.bind(controller)),
   );

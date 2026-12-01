@@ -1,3 +1,4 @@
+import { requireLeadHeadReviewGrant, scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware.js';
 import { RequestHandler, Router } from 'express';
 import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
@@ -39,25 +40,32 @@ export function createDriverOdometerRouter(controller: TripOdometerController): 
 
 export function createStaffOdometerRouter(
   controller: TripOdometerController,
-  authMiddleware: RequestHandler = authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS })
+  authMiddleware?: RequestHandler
 ): Router {
   const router = Router();
+  const readAuth =
+    authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.TRIP_LOGS_READ });
+  const resolveAuth =
+    authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS });
 
   router.get(
     '/discrepancies',
-    authMiddleware,
+    readAuth,
     asyncHandler(controller.listDiscrepancies.bind(controller))
   );
 
   router.get(
     '/:tripId',
-    authMiddleware,
+    readAuth,
+    scopeLeadHeadTarget('trip', 'tripId'),
     asyncHandler(controller.getVerification.bind(controller))
   );
 
   router.post(
     '/:tripId/resolve',
-    authMiddleware,
+    resolveAuth,
+    requireLeadHeadReviewGrant('DISCREPANCY'),
+    scopeLeadHeadTarget('trip', 'tripId'),
     asyncHandler(controller.resolveDiscrepancy.bind(controller))
   );
 

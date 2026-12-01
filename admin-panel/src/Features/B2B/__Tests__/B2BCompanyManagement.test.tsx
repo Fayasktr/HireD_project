@@ -62,11 +62,12 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     // KPI Cards
     expect(screen.getByText('TOTAL COMPANIES')).toBeInTheDocument()
     expect(screen.getByText('ACTIVE')).toBeInTheDocument()
-    expect(screen.getByText('INACTIVE')).toBeInTheDocument()
+    expect(screen.getByText('INVITED')).toBeInTheDocument()
+    expect(screen.getByText('SUSPENDED')).toBeInTheDocument()
 
     // Table rows
     expect(await screen.findByText('Metro Retail Pvt Ltd')).toBeInTheDocument()
-    expect(screen.getByText('29ABCDE1234F1Z5')).toBeInTheDocument()
+    expect(screen.queryByText('29ABCDE1234F1Z5')).not.toBeInTheDocument()
     expect(screen.getByText('ops@metroretail.com')).toBeInTheDocument()
     expect(screen.getByText('QuickCart Hyperlocal Pvt Ltd')).toBeInTheDocument()
     expect(screen.getByText('Zenith Logistics India')).toBeInTheDocument()
@@ -110,6 +111,41 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
       expect(screen.getByText('Metro Retail Pvt Ltd')).toBeInTheDocument()
       expect(screen.getByText('Zenith Logistics India')).toBeInTheDocument()
     })
+
+    // Verify newly created pending company renders as Invited (not Suspended)
+    server.use(
+      http.get(COMPANY_ENDPOINTS.COMPANIES, () => {
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            items: [
+              {
+                id: 'cmp_pending_1',
+                companyName: 'New Pending Logistics',
+                contactPerson: 'Sam',
+                contactEmail: 'sam@pending.com',
+                contactPhone: '+919876543210',
+                address: 'Kochi',
+                driverSplitPercent: 70,
+                companySplitPercent: 30,
+                isActive: false,
+                isSuspended: false,
+                mustChangePassword: true,
+                createdAt: new Date().toISOString(),
+              },
+            ],
+            pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+          },
+        })
+      })
+    )
+    const invitedTab = screen.getByRole('button', { name: 'INVITED' })
+    await user.click(invitedTab)
+    expect(await screen.findByText('New Pending Logistics')).toBeInTheDocument()
+    const pendingCard = screen.getByTestId('company-card-cmp_pending_1')
+    expect(within(pendingCard).getByText(/Invited/i)).toBeInTheDocument()
+    expect(within(pendingCard).queryByText(/Pending Login/i)).not.toBeInTheDocument()
+    expect(within(pendingCard).queryByText(/Suspended/i)).not.toBeInTheDocument()
   })
 
   it('renders onboarding form without GSTN input and validates remaining required fields', async () => {
@@ -127,7 +163,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(within(modal).queryByText(/GSTIN|GSTN/i)).not.toBeInTheDocument()
 
     // Try clicking next with empty fields
-    const nextBtn = screen.getByRole('button', { name: /Next: Configure Split/i })
+    const nextBtn = screen.getByRole('button', { name: /Next: Credit & Regions/i })
     await user.click(nextBtn)
 
     // Should stay on Step 1 and show field validation errors
@@ -150,11 +186,11 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     await user.type(screen.getByLabelText(/SPOC Work Email/i), 'ops@metroretail.com') // already in mock DB
     await user.type(screen.getByLabelText(/Phone Number/i), '9876543201')
 
-    const nextBtn = screen.getByRole('button', { name: /Next: Configure Split/i })
+    const nextBtn = screen.getByRole('button', { name: /Next: Credit & Regions/i })
     await user.click(nextBtn)
 
     // Moved to Step 2
-    expect(await screen.findByText(/Mandatory Contract Revenue Split/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Initial Revolving Credit Limit/i)).toBeInTheDocument()
 
     const submitBtn = screen.getByRole('button', { name: /Complete Onboarding/i })
     await user.click(submitBtn)
@@ -178,13 +214,13 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     await user.type(screen.getByLabelText(/SPOC Work Email/i), 'sameer@bigbasket.com')
     await user.type(screen.getByLabelText(/Phone Number/i), '9812349999')
 
-    const nextBtn = screen.getByRole('button', { name: /Next: Configure Split/i })
+    const nextBtn = screen.getByRole('button', { name: /Next: Credit & Regions/i })
     await user.click(nextBtn)
 
-    // Step 2 shows split controls & simulation
-    expect(await screen.findByText('Mandatory Contract Revenue Split')).toBeInTheDocument()
-    expect(screen.getByText(/Driver Payout/i)).toBeInTheDocument()
-    expect(screen.getByText(/HireD Revenue/i)).toBeInTheDocument()
+    // Step 2 shows credit limit, regions & optional custom rate card
+    expect(await screen.findByText(/Initial Revolving Credit Limit/i)).toBeInTheDocument()
+    const step2Dialog = screen.getByRole('dialog')
+    expect(within(step2Dialog).getByText('Operating Regions')).toBeInTheDocument()
 
     const submitBtn = screen.getByRole('button', { name: /Complete Onboarding/i })
     await user.click(submitBtn)
@@ -193,7 +229,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(await screen.findByText('BigBasket Retail Corp')).toBeInTheDocument()
   }, 15000)
 
-  it('US-013: requires mandatory audit reason (min 10 chars) when modifying legal name or GSTIN', async () => {
+  it('US-013: prevents editing immutable details (name, address, number, email) and allows configuring notes and price chart', async () => {
     const user = userEvent.setup()
     renderApp('/companies')
 
@@ -206,34 +242,28 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
 
     expect(await screen.findByRole('heading', { name: /Edit Corporate Partner Profile/i })).toBeInTheDocument()
 
-    // Modify Legal Name
-    const nameInput = screen.getByLabelText(/Corporate Legal Name/i)
-    await user.clear(nameInput)
-    await user.type(nameInput, 'Metro Retail Global Pvt Ltd')
+    // Verify company identity details are not present as editable inputs in edit modal
+    expect(screen.queryByLabelText(/Corporate Legal Name/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Billing Address/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/SPOC Work Email/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Phone Number/i)).not.toBeInTheDocument()
 
-    // Warning alert appears
-    expect(
-      await screen.findByText(/Sensitive Commercial Entity Modification/i)
-    ).toBeInTheDocument()
+    // Verify Rate Chart section is present
+    expect(screen.getByText('Client Rate Chart')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Configure Rate Chart/i })).toBeInTheDocument()
 
-    // Audit reason field appears
-    const auditReasonInput = screen.getByLabelText(/Compliance Audit Reason/i)
-    expect(auditReasonInput).toBeInTheDocument()
+    // Operational Notes can be updated
+    const notesInput = screen.getByLabelText(/Operational Notes/i)
+    await user.clear(notesInput)
+    await user.type(notesInput, 'Priority dispatch for peak delivery hours')
 
-    // Try submitting without audit reason
     const saveBtn = screen.getByRole('button', { name: /Save Changes/i })
     await user.click(saveBtn)
 
-    expect(
-      await screen.findByText(/Audit reason is mandatory \(min 10 characters\) when changing Legal Name or GSTIN/i)
-    ).toBeInTheDocument()
-
-    // Provide valid audit reason (min 10 characters)
-    await user.type(auditReasonInput, 'Corporate restructuring approved by Board Resolution #891')
-    await user.click(saveBtn)
-
-    // Modal closes and updated name appears in table
-    expect(await screen.findByText('Metro Retail Global Pvt Ltd')).toBeInTheDocument()
+    // Modal closes
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Edit Corporate Partner Profile/i })).not.toBeInTheDocument()
+    })
   })
 
   it('US-014: suspends corporate account with impact notice and mandatory reason, preserving active trips', async () => {
@@ -297,49 +327,27 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     })
   })
 
-  it('US-015 & US-016: schedules forward-looking rate update with future timestamp and views rate history', async () => {
+  it('does not render payout split controls on company listing cards or detail drawer', async () => {
     const user = userEvent.setup()
     renderApp('/companies')
 
     expect(await screen.findByText('Metro Retail Pvt Ltd')).toBeInTheDocument()
 
+    // payout split is omitted on company cards
     const metroRow = screen.getByText('Metro Retail Pvt Ltd').closest('[data-testid^="company-card"]')! as HTMLElement
-    const configBtn = within(metroRow).getByRole('button', { name: /Configure Payout Split|Configure Commission/i })
-    await user.click(configBtn)
-
+    expect(within(metroRow).queryByText(/Payout Split/i)).not.toBeInTheDocument()
     expect(
-      await screen.findByRole('heading', { name: /Payout Split Configuration|Commercial Commission & Payout Split/i })
-    ).toBeInTheDocument()
-    expect(screen.getByText(/Forward-Looking Immutability Invariant/i)).toBeInTheDocument()
+      within(metroRow).queryByRole('button', { name: /Configure Payout Split|Configure Commission/i })
+    ).not.toBeInTheDocument()
 
-    // Check sample simulation is rendered
-    expect(screen.getByText(/Simulated Sample Order Settlement/i)).toBeInTheDocument()
-
-    // Set rationale
-    const rationaleInput = screen.getByLabelText(/Commercial Rationale \/ Contract Reference/i)
-    await user.type(rationaleInput, 'Annual incentive increase under Clause 5.2')
-
-    // Submit schedule
-    const scheduleBtn = screen.getByRole('button', { name: /Confirm Rate Schedule/i })
-    await user.click(scheduleBtn)
-
-    // Reopen modal to inspect history
-    await waitFor(() => {
-      expect(screen.queryByRole('heading', { name: /Payout Split Configuration|Commercial Commission & Payout Split/i })).not.toBeInTheDocument()
-    })
-
-    const metroRowAfter = screen.getByText('Metro Retail Pvt Ltd').closest('[data-testid^="company-card"]')! as HTMLElement
-    const configBtnAfter = within(metroRowAfter).getByRole('button', { name: /Configure Payout Split|Configure Commission/i })
-    await user.click(configBtnAfter)
-
-    const historyTab = await screen.findByRole('button', { name: /Split History & Audit|Rate History & Audit/i })
-    await user.click(historyTab)
-
-    expect(await screen.findByText('SCHEDULED')).toBeInTheDocument()
-    expect(screen.getByText('Annual incentive increase under Clause 5.2')).toBeInTheDocument()
+    // payout split is omitted inside detail drawer
+    await user.click(screen.getByText('Metro Retail Pvt Ltd'))
+    expect(await screen.findByRole('heading', { name: 'Metro Retail Pvt Ltd' })).toBeInTheDocument()
+    expect(screen.queryByText(/Payout Split Structure|Commercial Commission Structure/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Payout Split/i })).not.toBeInTheDocument()
   })
 
-  it('opens 360 detail drawer when clicking on a company row', async () => {
+  it('opens 360 detail page when clicking on a company row and navigates back', async () => {
     const user = userEvent.setup()
     renderApp('/companies')
 
@@ -349,23 +357,19 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     const metroRow = screen.getByText('Metro Retail Pvt Ltd')
     await user.click(metroRow)
 
-    // Detail drawer slides over
+    // Detail page renders
     expect(await screen.findByRole('heading', { name: 'Metro Retail Pvt Ltd' })).toBeInTheDocument()
-    expect(screen.getByText('Corporate Billing & Tax Registration')).toBeInTheDocument()
+    expect(screen.getByText('Corporate Billing Information')).toBeInTheDocument()
+    expect(screen.queryByText('GSTIN')).not.toBeInTheDocument()
     expect(screen.getByText('Primary Single Point of Contact (SPOC)')).toBeInTheDocument()
-    expect(screen.getByText(/Payout Split Structure|Commercial Commission Structure/i)).toBeInTheDocument()
     expect(screen.getByText('Total Orders')).toBeInTheDocument()
-    expect(screen.getByText('142')).toBeInTheDocument()
     expect(screen.getByText('Active In-Flight Trips')).toBeInTheDocument()
-    expect(screen.getAllByText('5')[0]).toBeInTheDocument()
 
-    // Close drawer
-    const closeDrawerBtn = screen.getByRole('button', { name: /Close drawer/i })
-    await user.click(closeDrawerBtn)
+    // Navigate back to companies list
+    const backBtn = screen.getByRole('button', { name: /Back to Companies/i })
+    await user.click(backBtn)
 
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /Close drawer/i })).not.toBeInTheDocument()
-    })
+    expect(await screen.findByRole('button', { name: /Onboard Partner/i })).toBeInTheDocument()
   })
 
   it('displays exact error message returned from backend on status 400 failure', async () => {
@@ -398,7 +402,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     await user.type(screen.getByLabelText(/SPOC Work Email/i), 'rajiv@blockeddomain.com')
     await user.type(screen.getByLabelText(/Phone Number/i), '9876543210')
 
-    const nextBtn = screen.getByRole('button', { name: /Next: Configure Split/i })
+    const nextBtn = screen.getByRole('button', { name: /Next: Credit & Regions/i })
     await user.click(nextBtn)
 
     const submitBtn = screen.getByRole('button', { name: /Complete Onboarding/i })
@@ -410,7 +414,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     ).toBeInTheDocument()
   }, 15000)
 
-  it('submits company creation to POST /api/v1/admin/companies with updated payload structure and without GSTN', async () => {
+  it('submits company creation to POST /api/v1/staff/companies with creditLimit, regionIds and without GSTN or splits', async () => {
     const user = userEvent.setup()
     let capturedRequest: Request | null = null
     let capturedBody: Record<string, unknown> | null = null
@@ -428,8 +432,13 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
             contactPerson: capturedBody.contactPerson,
             contactEmail: capturedBody.contactEmail,
             contactPhone: capturedBody.contactPhone,
-            driverSplitPercent: capturedBody.driverSplitPercent,
-            companySplitPercent: capturedBody.companySplitPercent,
+            credit: {
+              creditLimit: Number(capturedBody.creditLimit ?? 0),
+              usedCredit: 0,
+              reservedCredit: 0,
+              availableCredit: Number(capturedBody.creditLimit ?? 0),
+              isCreditExceeded: false,
+            },
             notes: capturedBody.notes,
           },
         }, { status: 201 })
@@ -453,11 +462,11 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     await user.type(screen.getByLabelText(/Phone Number/i), '9876543210')
     await user.type(screen.getByLabelText(/Operational \/ SLA Notes/i), 'Optional internal note')
 
-    const nextBtn = screen.getByRole('button', { name: /Next: Configure Split/i })
+    const nextBtn = screen.getByRole('button', { name: /Next: Credit & Regions/i })
     await user.click(nextBtn)
 
-    // In step 2, click 20 / 80 preset
-    const presetBtn = screen.getByRole('button', { name: '20 / 80' })
+    // In step 2, click ₹1,50,000 preset
+    const presetBtn = screen.getByRole('button', { name: /₹1,50,000/i })
     await user.click(presetBtn)
 
     const submitBtn = screen.getByRole('button', { name: /Complete Onboarding/i })
@@ -472,26 +481,21 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     const url = new URL(capturedRequest!.url)
     expect(url.pathname).toBe('/api/v1/staff/companies')
 
-    // 2. Verify payload structure
+    // 2. Verify Phase 2 payload structure (no legacy splits or GSTN)
     expect(capturedBody).toEqual({
       companyName: 'Apex Logistics',
       contactPerson: 'Ravi Kumar',
       contactEmail: 'ravi@apexlogistics.com',
-      contactPhone: '9876543210',
+      contactPhone: '+919876543210',
       address: '12 MG Road, Bengaluru, Karnataka',
       notes: 'Optional internal note',
-      driverSplitPercent: 20,
-      companySplitPercent: 80,
+      creditLimit: 150000,
     })
 
-    // 3. Verify driverSplitPercent and companySplitPercent are numbers
-    expect(typeof capturedBody!.driverSplitPercent).toBe('number')
-    expect(typeof capturedBody!.companySplitPercent).toBe('number')
-
-    // 4. Verify no GSTN / gstin property
+    expect('driverSplitPercent' in capturedBody!).toBe(false)
+    expect('companySplitPercent' in capturedBody!).toBe(false)
     expect('gstn' in capturedBody!).toBe(false)
     expect('gstin' in capturedBody!).toBe(false)
-    expect('GSTN' in capturedBody!).toBe(false)
   }, 15000)
 
   it('omits notes field when left empty during company onboarding', async () => {
@@ -523,7 +527,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     await user.type(screen.getByLabelText(/Phone Number/i), '9876543211')
     // Leave notes field completely empty
 
-    const nextBtn = screen.getByRole('button', { name: /Next: Configure Split/i })
+    const nextBtn = screen.getByRole('button', { name: /Next: Credit & Regions/i })
     await user.click(nextBtn)
 
     const submitBtn = screen.getByRole('button', { name: /Complete Onboarding/i })
@@ -577,12 +581,6 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
               cancelledOrders: 2,
               totalTripAmount: 12500,
               averageTripAmount: 1562.5,
-              vehicles: [
-                {
-                  name: 'Toyota Innova Crysta',
-                  number: 'KL-07-AB-1234',
-                },
-              ],
             },
           },
         })
@@ -608,12 +606,111 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(screen.getByText(/12,500/)).toBeInTheDocument()
     expect(screen.getByText(/Avg.*1,562\.50\/trip/i)).toBeInTheDocument()
 
-    // Registered vehicle check
-    expect(screen.getByText('Toyota Innova Crysta')).toBeInTheDocument()
-    expect(screen.getByText('KL-07-AB-1234')).toBeInTheDocument()
+    expect(screen.queryByText('Fleet Roster')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Registered Fleet Vehicles' })).not.toBeInTheDocument()
 
     // Order distribution check
     expect(screen.getByText('Order Lifecycle Distribution')).toBeInTheDocument()
     expect(screen.getByText(/Top tier VIP logistics account/i)).toBeInTheDocument()
+  })
+
+  it('filters companies by regionId and updates company regionIds via EditCompanyModal', async () => {
+    const user = userEvent.setup()
+    let capturedListUrl: string | null = null
+    let capturedPatchBody: Record<string, unknown> | null = null
+    const regionUuid = '11111111-1111-4111-8111-111111111111'
+
+    server.use(
+      http.get('/api/v1/staff/regions', () => {
+        return HttpResponse.json({
+          success: true,
+          data: {
+            items: [{ id: regionUuid, name: 'Ernakulam', code: 'EKM_01', isActive: true }],
+            pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+          },
+        })
+      }),
+      http.get(COMPANY_ENDPOINTS.COMPANIES, ({ request }) => {
+        capturedListUrl = request.url
+        return HttpResponse.json({
+          success: true,
+          data: {
+            items: [
+              {
+                id: 'cmp_reg_1',
+                companyName: 'Metro Retail Pvt Ltd',
+                contactPerson: 'Vikram',
+                contactEmail: 'ops@metroretail.com',
+                contactPhone: '9876543201',
+                address: 'MG Road, Kochi',
+                isActive: true,
+                regionIds: [],
+              },
+            ],
+            pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+          },
+        })
+      }),
+      http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id`, async ({ request, params }) => {
+        capturedPatchBody = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({
+          success: true,
+          data: {
+            company: {
+              id: params.id,
+              companyName: 'Metro Retail Pvt Ltd',
+              contactPerson: 'Vikram',
+              contactEmail: 'ops@metroretail.com',
+              contactPhone: '9876543201',
+              address: 'MG Road, Kochi',
+              isActive: true,
+              regionIds: capturedPatchBody.regionIds,
+            },
+          },
+        })
+      })
+    )
+
+    renderApp('/companies')
+
+    const regionSelect = await screen.findByLabelText(/Filter by region/i)
+    await user.selectOptions(regionSelect, regionUuid)
+
+    await waitFor(() => {
+      expect(capturedListUrl).toContain(`regionId=${regionUuid}`)
+    })
+
+    const metroRow = (await screen.findByText('Metro Retail Pvt Ltd')).closest('[data-testid^="company-card"]')! as HTMLElement
+    await user.click(within(metroRow).getByRole('button', { name: /Edit Profile/i }))
+
+    const eranakulamBtn = await screen.findByRole('button', { name: /Ernakulam/i })
+    await user.click(eranakulamBtn)
+    await user.click(screen.getByRole('button', { name: /Save Changes/i }))
+
+    await waitFor(() => {
+      expect(capturedPatchBody).toMatchObject({ regionIds: [regionUuid] })
+    })
+  }, 15000)
+
+  it('hides Add Company, Edit Profile, and Suspend Account actions for ACCOUNTS role', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'valid_accounts_token',
+      expiresIn: 900,
+      admin: {
+        id: 'acc_001',
+        email: 'accounts@hired.com',
+        name: 'Bharath Accounts',
+        role: 'ACCOUNTS',
+        isSuperAdmin: false,
+      },
+    })
+
+    renderApp('/companies')
+
+    const viewButtons = await screen.findAllByRole('button', { name: /^View$/i })
+    expect(viewButtons.length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /Onboard Partner|Add Company/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Edit Profile/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Suspend Account|Reactivate Account/i })).not.toBeInTheDocument()
   })
 })

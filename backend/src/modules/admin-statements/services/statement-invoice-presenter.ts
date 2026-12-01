@@ -4,7 +4,6 @@
 
 import { StatementDetailWithRelations } from '../types/admin-statements.types.js';
 import { env } from '../../../config/env.config.js';
-import { submittedExpenseTotal } from './statement-expenses.js';
 
 export interface IStatementInvoicePresenter {
   presentInvoiceHtml(statement: StatementDetailWithRelations): string;
@@ -17,10 +16,8 @@ export class HtmlStatementInvoicePresenter implements IStatementInvoicePresenter
     const companyName = statement.company?.companyName || 'Valued Corporate Partner';
     const contactPerson = statement.company?.contactPerson || 'Fleet Manager';
     const agreedAmount = Number(statement.totalTripAmount).toFixed(2);
-    const expenses = ((Math.round(Number(statement.totalExpenses ?? 0) * 100) +
-      Math.round(submittedExpenseTotal(statement.lineItems ?? []) * 100)) / 100).toFixed(2);
-    const combinedTotal = ((Math.round(Number(statement.totalTripAmount) * 100) +
-      Math.round(Number(expenses) * 100)) / 100).toFixed(2);
+    const combinedTotal = Number(statement.invoiceTotal ?? statement.totalTripAmount).toFixed(2);
+    const expenses = (Number(combinedTotal) - Number(agreedAmount)).toFixed(2);
     const viewUrl = this.statementViewUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
     return `

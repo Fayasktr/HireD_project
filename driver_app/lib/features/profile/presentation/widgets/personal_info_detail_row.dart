@@ -99,7 +99,7 @@ class PersonalInfoDetailRow extends StatelessWidget {
         else
           row,
         if (showDivider)
-          const Divider(height: 1, color: AppColors.borderDefault),
+          const Divider(height: 1, color: AppColors.divider),
       ],
     );
   }

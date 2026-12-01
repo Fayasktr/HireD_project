@@ -12,6 +12,7 @@ import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_d
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/bank_details_controller.dart';
 import 'package:driver_app/features/profile/presentation/pages/bank_details_screen.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -155,8 +156,8 @@ void main() {
       await tester.tap(find.text(ProfileStrings.bankUpdateCta));
       await tester.pumpAndSettle();
 
-      final cta = tester.widget<FilledButton>(find.byType(FilledButton).last);
-      expect(cta.onPressed, isNull);
+      final cta = tester.widget<AppButton>(find.byType(AppButton).last);
+      expect(cta.enabled, isFalse);
 
       await tester.enterText(find.byType(TextFormField).at(0), 'Ravi Kumar');
       await tester.enterText(find.byType(TextFormField).at(1), '123456789012');
@@ -165,8 +166,8 @@ void main() {
       await tester.pump();
 
       final enabled =
-          tester.widget<FilledButton>(find.byType(FilledButton).last);
-      expect(enabled.onPressed, isNotNull);
+          tester.widget<AppButton>(find.byType(AppButton).last);
+      expect(enabled.enabled, isTrue);
     });
 
     testWidgets('should show Not provided when passbook URL is missing',

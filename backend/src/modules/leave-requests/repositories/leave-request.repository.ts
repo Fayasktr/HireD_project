@@ -137,30 +137,46 @@ export class PrismaLeaveRequestRepository implements ILeaveRequestRepository {
   async upsertDriverLeaveRequest(
     driverId: string,
     forDate: string,
+    submittedAt: Date,
     reason?: string,
-  ): Promise<LeaveRequestRecord> {
+  ): Promise<{ record: LeaveRequestRecord; submitted: boolean }> {
     const dateVal = toUtcDateOnly(forDate);
-    const row = await this.prisma.leaveRequest.upsert({
-      where: { driverId_forDate: { driverId, forDate: dateVal } },
-      create: {
-        driverId,
-        forDate: dateVal,
-        responseStatus: AvailabilityResponseStatus.NO,
-        requestStatus: LeaveRequestStatus.PENDING,
-        reason: reason ?? null,
-      },
-      update: {
-        responseStatus: AvailabilityResponseStatus.NO,
-        requestStatus: LeaveRequestStatus.PENDING,
-        reason: reason ?? null,
-        reviewedByAdminId: null,
-        reviewedAt: null,
-        reviewReason: null,
-        escalatedAt: null,
-      },
-      include: leaveRequestInclude,
+    const request = {
+      responseStatus: AvailabilityResponseStatus.NO,
+      requestStatus: LeaveRequestStatus.PENDING,
+      reason: reason ?? null,
+      // A seeded availability row can predate the actual leave request.
+      createdAt: submittedAt,
+    };
+
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.leaveRequest.createMany({
+        data: { driverId, forDate: dateVal, ...request },
+        skipDuplicates: true,
+      });
+      const updated = created.count === 0 ? await tx.leaveRequest.updateMany({
+        where: {
+          driverId,
+          forDate: dateVal,
+          NOT: {
+            responseStatus: AvailabilityResponseStatus.NO,
+            requestStatus: { in: [LeaveRequestStatus.PENDING, LeaveRequestStatus.APPROVED] },
+          },
+        },
+        data: {
+          ...request,
+          reviewedByAdminId: null,
+          reviewedAt: null,
+          reviewReason: null,
+          escalatedAt: null,
+        },
+      }) : null;
+      const row = await tx.leaveRequest.findUniqueOrThrow({
+        where: { driverId_forDate: { driverId, forDate: dateVal } },
+        include: leaveRequestInclude,
+      });
+      return { record: mapRecord(row), submitted: created.count > 0 || updated?.count === 1 };
     });
-    return mapRecord(row);
   }
 
   async upsertFirstWeekAvailability(
@@ -366,10 +382,12 @@ export class PrismaLeaveRequestRepository implements ILeaveRequestRepository {
     return rows.map(mapRecord);
   }
 
-  async markEscalatedAtomic(id: string, escalatedAt: Date): Promise<boolean> {
+  async markEscalatedAtomic(id: string, createdAt: string, escalatedAt: Date): Promise<boolean> {
     const result = await this.prisma.leaveRequest.updateMany({
       where: {
         id,
+        // PostgreSQL timestamps can have sub-millisecond precision.
+        createdAt: { lt: new Date(Date.parse(createdAt) + 1) },
         responseStatus: AvailabilityResponseStatus.NO,
         requestStatus: LeaveRequestStatus.PENDING,
         escalatedAt: null,
@@ -388,6 +406,7 @@ export class PrismaLeaveRequestRepository implements ILeaveRequestRepository {
       const regional = await this.prisma.admin.findMany({
         where: {
           role: { in: roleEnums },
+          user: { status: 'ACTIVE' },
           regions: { some: { regionId } },
         },
         select: { userId: true },
@@ -398,7 +417,7 @@ export class PrismaLeaveRequestRepository implements ILeaveRequestRepository {
     }
 
     const fallback = await this.prisma.admin.findMany({
-      where: { role: { in: [...roleEnums, AdminRole.SUPER_ADMIN] } },
+      where: { role: AdminRole.SUPER_ADMIN, user: { status: 'ACTIVE' } },
       select: { userId: true },
     });
     return [...new Set(fallback.map((a) => a.userId))];

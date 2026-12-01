@@ -96,6 +96,29 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
     app = createApp({ customAdminStatementsModule: statementsModule });
   });
 
+  it('enforces partner region scope across generation, line items, export and mutations', async () => {
+    repository.companyRegions.set(companyId, ['kochi', 'calicut']);
+    const allowed = jwt.sign({ sub: admin1Id, role: 'ACCOUNTS', regionIds: ['calicut'] }, jwtSecret);
+    const denied = jwt.sign({ sub: admin2Id, role: 'ACCOUNTS', regionIds: ['trivandrum'] }, jwtSecret);
+    const prefix = '/api/v1/staff/statements';
+    const draft = { companyId, month: '2026-10' };
+
+    await request(app).post(prefix + '/generate').set('Authorization', 'Bearer ' + denied).send(draft).expect(403);
+    const generated = await request(app).post(prefix + '/generate').set('Authorization', 'Bearer ' + allowed).send(draft).expect(201);
+    const statementUrl = prefix + '/' + generated.body.data.id;
+
+    await request(app).get(statementUrl + '/line-items').set('Authorization', 'Bearer ' + allowed).expect(200);
+    await request(app).get(statementUrl + '/line-items').set('Authorization', 'Bearer ' + denied).expect(403);
+    await request(app).get(statementUrl + '/export/csv').set('Authorization', 'Bearer ' + denied).expect(403);
+    await request(app).post(statementUrl + '/verify').set('Authorization', 'Bearer ' + denied).send({ action: 'APPROVE' }).expect(403);
+    await request(app).post(statementUrl + '/settle-bank-payment').set('Authorization', 'Bearer ' + denied)
+      .send({ utrNumber: 'HDFC202610101', paymentDate: '2026-10-10T00:00:00Z', bankName: 'HDFC', amountPaid: 1500 }).expect(403);
+    const list = await request(app).get(prefix).set('Authorization', 'Bearer ' + denied).expect(200);
+    expect(list.body.data.total).toBe(0);
+    const exported = await request(app).get(prefix + '/export?format=csv').set('Authorization', 'Bearer ' + denied).expect(200);
+    expect(exported.text).not.toContain(generated.body.data.statementNumber);
+  });
+
   // ----------------------------------------------------------------------------
   // IT-STMT-001: Missing Bearer Token -> 401 Unauthorized
   // ----------------------------------------------------------------------------

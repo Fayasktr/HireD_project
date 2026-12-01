@@ -30,6 +30,7 @@ export interface LeaveRequestRecord {
   reviewReason: string | null;
   promptSentAt: string | null;
   escalatedAt: string | null;
+  slaDueAt?: string | null;
   createdAt: string;
   updatedAt: string;
   driver?: {
@@ -51,6 +52,8 @@ export interface DriverCalendarData {
   tomorrow: {
     forDate: string;
     status: TomorrowCalendarStatus;
+    shouldPrompt: boolean;
+    promptSentAt: string | null;
   };
 }
 
@@ -128,7 +131,12 @@ export interface ILeaveRequestRepository {
   findById(id: string): Promise<LeaveRequestRecord | null>;
   findDriverCalendarRows(driverId: string, fromDate: string): Promise<LeaveRequestRecord[]>;
   upsertDriverAvailable(driverId: string, forDate: string): Promise<LeaveRequestRecord>;
-  upsertDriverLeaveRequest(driverId: string, forDate: string, reason?: string): Promise<LeaveRequestRecord>;
+  upsertDriverLeaveRequest(
+    driverId: string,
+    forDate: string,
+    submittedAt: Date,
+    reason?: string,
+  ): Promise<{ record: LeaveRequestRecord; submitted: boolean }>;
   upsertFirstWeekAvailability(
     driverId: string,
     adminId: string,
@@ -156,7 +164,7 @@ export interface ILeaveRequestRepository {
   seedEveningPromptsForDate(forDate: string): Promise<{ seededCount: number; candidates: PromptCandidate[] }>;
   markPromptsSent(ids: string[], sentAt: Date): Promise<void>;
   findPendingUnescalatedLeaves(): Promise<LeaveRequestRecord[]>;
-  markEscalatedAtomic(id: string, escalatedAt: Date): Promise<boolean>;
+  markEscalatedAtomic(id: string, createdAt: string, escalatedAt: Date): Promise<boolean>;
   findStaffRecipientsByRolesAndRegion(roles: string[], regionId: string | null): Promise<string[]>;
 }
 

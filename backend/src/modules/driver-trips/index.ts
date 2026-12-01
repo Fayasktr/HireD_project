@@ -2,12 +2,14 @@ import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { env } from '@config/env.config.js';
 import { prisma as defaultPrisma } from '@shared/database/prisma.js';
-import { GoogleRoutesProvider } from '@shared/routing/google-routes.provider.js';
+import { getSharedRouteDistanceProvider } from '@shared/routing/cached-route-distance.provider.js';
 import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import { asyncHandler } from '@shared/utils/async.handler.util.js';
 import { createDriverAccessTokenMiddleware } from '@modules/driver-auth/middlewares/driver-auth.middleware.js';
 import { INotificationService, notificationService as defaultNotificationService } from '@modules/notifications/index.js';
+import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port.js';
+import type { ITripSupportContactResolver } from '@shared/ports/trip-support-contact.port.js';
 import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage.js';
 import { DriverTripsController } from './controllers/driver-trips.controller.js';
 import { PrismaDriverTripsRepository } from './repositories/driver-trips.repository.js';
@@ -18,6 +20,8 @@ export type DriverTripsModuleDeps = {
   storage?: PrivateObjectStorage;
   notificationService?: INotificationService;
   routeDistanceProvider?: IRouteDistanceProvider;
+  activityLogger?: ITripActivityLogger;
+  tripSupportContactResolver?: ITripSupportContactResolver;
 };
 
 export function createDriverTripsModule(
@@ -27,11 +31,19 @@ export function createDriverTripsModule(
   const repository = new PrismaDriverTripsRepository(db);
   const storage = deps.storage ?? new S3DriverDocumentStorage();
   const notifier = deps.notificationService ?? defaultNotificationService;
-  const mapsApiKey = env.MAP_API ?? env.GOOGLE_MAPS_API_KEY;
+  const mapsApiKey = (env.MAP_API ?? env.GOOGLE_MAPS_API_KEY)?.trim();
   const routeDistanceProvider =
     deps.routeDistanceProvider ??
-    (mapsApiKey ? new GoogleRoutesProvider({ apiKey: mapsApiKey }) : undefined);
-  const service = new DriverTripsService(repository, storage, undefined, notifier, routeDistanceProvider);
+    (mapsApiKey ? getSharedRouteDistanceProvider() : undefined);
+  const service = new DriverTripsService(
+    repository,
+    storage,
+    undefined,
+    notifier,
+    routeDistanceProvider,
+    deps.activityLogger,
+    deps.tripSupportContactResolver,
+  );
   const controller = new DriverTripsController(service);
   return {
     repository, service, controller,

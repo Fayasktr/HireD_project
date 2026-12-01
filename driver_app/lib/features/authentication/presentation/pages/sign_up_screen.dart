@@ -1,3 +1,4 @@
+import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/utils/validator.dart';
 import 'package:driver_app/features/authentication/di/auth_injector.dart';
@@ -6,6 +7,7 @@ import 'package:driver_app/features/authentication/presentation/widgets/mobile_n
 import 'package:driver_app/features/authentication/presentation/widgets/terms_and_privacy_text.dart';
 import 'package:driver_app/features/authentication/presentation/pages/phone_verification_screen.dart';
 import 'package:driver_app/features/authentication/presentation/pages/sign_in_screen.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/labeled_field.dart';
@@ -104,9 +106,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     return Scaffold(
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
         leading: IconButton(
           onPressed: () => Navigator.maybePop(context),
@@ -134,12 +135,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   children: [
                     Text(
                       'Create your account',
-                      style: textTheme.headlineMedium,
+                      style: AppTextStyles.titleLarge(),
                     ),
                     const SizedBox(height: AppDimensions.space8),
                     Text(
                       'Join HireD as a driver.',
-                      style: textTheme.bodyMedium,
+                      style: AppTextStyles.bodyMedium(),
                     ),
                     const SizedBox(height: AppDimensions.space24),
                     LabeledField(
@@ -227,7 +228,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     const TermsAndPrivacyText(),
                     const SizedBox(height: AppDimensions.space16),
                     Center(
-                      child: TextButton(
+                      child: AppButton(
+                        label: 'Already have an account? Log in',
+                        variant: AppButtonVariant.text,
+                        expand: false,
                         onPressed: () {
                           Navigator.pushReplacement(
                             context,
@@ -236,13 +240,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             ),
                           );
                         },
-                        child: Text(
-                          'Already have an account? Log in',
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
                       ),
                     ),
                   ],

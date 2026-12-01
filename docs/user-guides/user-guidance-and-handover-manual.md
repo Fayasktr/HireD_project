@@ -18,8 +18,8 @@ HireD coordinates commercial freight operations by connecting vehicle assets, ce
 |                            |                             |                        |
 | • Phone & Portal Order Desk| • Registers Fleet Vehicles  | • KYC Document Upload  |
 | • Driver KYC Verification  | • Books On-Demand Drivers   | • Duty Toggle (Online) |
-| • Live Fleet Monitoring    | • Live Trip Tracking & ETA  | • Trip Selfie & Start  |
-| • Incident Concern Desk    | • Retrieves Drop OTP PIN    | • Expense Logging      |
+| • Live Monitor             | • Live Trip Tracking & ETA  | • Trip Selfie & Start  |
+|                            | • Retrieves Drop OTP PIN    | • Expense Logging      |
 | • Two-Person Invoicing     | • Invoices & Excel Export   | • Drop OTP Close       |
 |                            |                             | • Instant Wallet View  |
 +----------------------------+-----------------------------+------------------------+
@@ -87,15 +87,9 @@ HireD coordinates commercial freight operations by connecting vehicle assets, ce
 
 ---
 
-### Action Card 5: Live Fleet Monitoring & Road Concern Desk
-- **Screen**: `/telemetry` & `/telemetry/concerns`
-- **What You See**: An interactive map showing active in-transit vehicles with current speed, last GPS ping timestamp, and driver contact details. The Concerns Desk tab displays active road incidents reported by drivers (e.g., flat tire, vehicle breakdown, route roadblock).
-- **What You Do**:
-  1. When an alert arrives, open the concern details to view the driver's reported issue and GPS coordinates.
-  2. Call the driver using the direct dial link to verify physical safety.
-  3. If the vehicle is immobilized, click **"Replace Vehicle"** to swap the company fleet vehicle or click **"Reassign Driver"** to assign an available relief driver to continue the trip under the existing Order OTP.
-  4. Once resolved, mark the concern as `RESOLVED` with resolution notes.
-- **What Happens Next**: The incident timeline is saved to the audit log, and status updates sync across both the Admin Panel and B2B Portal.
+### Action Card 5: Live Monitor and Trip Recovery
+
+Open **Live Monitor** at `/live-monitor` to inspect active trips, delay severity, route addresses, and driver contact details. Drivers use **Help & Support** to contact operations about a trip issue. Open the trip in **Trips Management** to take an eligible recovery action, such as interrupting the trip or arranging a vehicle replacement.
 
 ---
 
@@ -212,7 +206,7 @@ HireD coordinates commercial freight operations by connecting vehicle assets, ce
   1. Tap the trip card to inspect the route details and cargo notes.
   2. Tap **"Verify Identity Selfie"** and take a quick front-facing selfie in good lighting.
   3. Drag the blue **"Slide to Start Trip"** bar across the screen.
-- **What Happens Next**: The trip status transitions to `ONGOING`. Real-time GPS location sharing activates, and the corporate client can track the vehicle.
+- **What Happens Next**: The trip status transitions to `ONGOING`. The corporate client can follow trip status and ETA in the portal.
 
 ---
 

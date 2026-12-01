@@ -3,6 +3,8 @@ import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/trip_dual_route_timeline.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_route_timeline.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +17,14 @@ class TripRouteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isVc = trip.isVehicleChangeExchange;
+    final distance = isVc
+        ? trip.sortedLegs.fold<double>(0, (sum, l) => sum + l.distanceKm)
+        : trip.distanceKm;
+    final eta = isVc
+        ? trip.sortedLegs.fold<int>(0, (sum, l) => sum + l.etaMinutes)
+        : trip.etaMinutes;
+
     return TripSurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -24,17 +34,20 @@ class TripRouteCard extends StatelessWidget {
             title: TripsStrings.routeTitle,
           ),
           const SizedBox(height: AppDimensions.space16),
-          TripRouteTimeline(
-            pickup: trip.pickupAddress,
-            drop: trip.dropAddress,
-          ),
+          if (isVc)
+            TripDualRouteTimeline(trip: trip)
+          else
+            TripRouteTimeline(
+              pickup: trip.pickupAddress,
+              drop: trip.dropAddress,
+            ),
           const SizedBox(height: AppDimensions.space16),
           Row(
             children: [
               Expanded(
                 child: _Stat(
                   icon: Icons.straighten_rounded,
-                  value: '${trip.distanceKm.toStringAsFixed(0)} km',
+                  value: '${distance.toStringAsFixed(0)} km',
                   label: TripsStrings.distanceLabel,
                 ),
               ),
@@ -42,7 +55,7 @@ class TripRouteCard extends StatelessWidget {
               Expanded(
                 child: _Stat(
                   icon: Icons.timer_outlined,
-                  value: '${trip.etaMinutes} min',
+                  value: '$eta min',
                   label: TripsStrings.etaLabel,
                 ),
               ),
@@ -69,12 +82,12 @@ class _Stat extends StatelessWidget {
         vertical: AppDimensions.space12,
       ),
       decoration: BoxDecoration(
-        color: AppColors.brandLight,
+        color: AppColors.surfaceAlt,
         borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.primary),
+          Icon(icon, size: AppDimensions.iconSm, color: AppColors.textSecondary),
           const SizedBox(width: AppDimensions.space10),
           Expanded(
             child: Column(
@@ -82,8 +95,8 @@ class _Stat extends StatelessWidget {
               children: [
                 Text(
                   value,
-                  style: AppTextStyles.titleSmall(
-                    color: AppColors.primaryDark,
+                  style: AppTextStyles.dataMono(
+                    color: AppColors.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

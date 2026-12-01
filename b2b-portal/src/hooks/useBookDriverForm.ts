@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
+import { QUERY_KEYS } from '../config/queryKeys';
 import { toast } from '../store/useToastStore';
 import { incrementPendingRequestsCountInCache } from './useDashboardCounts';
 import { addTripRequestToCache } from './useTripRequests';
@@ -273,7 +274,6 @@ export function useBookDriverForm() {
       const { distanceKm, etaMinutes } = calculateDistanceAndEta(pickupCoords, destinationCoords);
 
       const draftPayload: SaveDraftPayload = {
-        tripType: 'POINT_TO_POINT',
         pickupAddress: pickupLocation.trim(),
         pickupLatitude: pickupCoords?.lat ?? 12.9716,
         pickupLongitude: pickupCoords?.lng ?? 77.5946,
@@ -324,7 +324,6 @@ export function useBookDriverForm() {
       const { distanceKm, etaMinutes } = calculateDistanceAndEta(pickupCoords, destinationCoords);
 
       const payload: CreateTripRequestPayload = {
-        tripType: 'POINT_TO_POINT',
         pickupAddress: pickupLocation.trim(),
         pickupLatitude: pickupCoords?.lat ?? 12.9716,
         pickupLongitude: pickupCoords?.lng ?? 77.5946,
@@ -356,6 +355,7 @@ export function useBookDriverForm() {
         addTripRequestToCache(queryClient, tripRequest);
         incrementPendingRequestsCountInCache(queryClient, 1);
       }
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rateCard.creditStatusRoot });
 
       const submittedData: SubmittedBookingData = {
         bookingRef: orderRef,

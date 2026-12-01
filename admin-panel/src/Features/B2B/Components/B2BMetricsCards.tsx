@@ -1,17 +1,18 @@
 import React from 'react'
-import { Folder, CheckCircle2, Ban } from 'lucide-react'
+import { Folder, CheckCircle2, Clock, Ban } from 'lucide-react'
 
 interface B2BMetricsCardsProps {
   totalCompanies?: number
   activeCompanies?: number
+  pendingCompanies?: number
   suspendedCompanies?: number
-  avgDriverSplit?: number
   isLoading?: boolean
 }
 
 export const B2BMetricsCards: React.FC<B2BMetricsCardsProps> = ({
   totalCompanies = 0,
   activeCompanies = 0,
+  pendingCompanies = 0,
   suspendedCompanies = 0,
   isLoading = false,
 }) => {
@@ -31,16 +32,23 @@ export const B2BMetricsCards: React.FC<B2BMetricsCardsProps> = ({
       iconBg: 'bg-emerald-500/10 text-emerald-600',
     },
     {
-      label: 'INACTIVE',
+      label: 'INVITED',
+      value: pendingCompanies,
+      subtitle: 'Awaiting first credential login',
+      icon: Clock,
+      iconBg: 'bg-amber-500/10 text-amber-600',
+    },
+    {
+      label: 'SUSPENDED',
       value: suspendedCompanies,
-      subtitle: 'Cannot place new orders',
+      subtitle: 'Suspended by administrator',
       icon: Ban,
-      iconBg: 'bg-surface-muted text-text-muted',
+      iconBg: 'bg-rose-500/10 text-rose-600',
     },
   ]
 
   return (
-    <div className="grid grid-cols-2 min-[527px]:grid-cols-3 gap-2 sm:gap-2.5">
+    <div className="grid grid-cols-2 min-[640px]:grid-cols-4 gap-2 sm:gap-2.5">
       {cards.map((card, idx) => {
         const Icon = card.icon
         return (

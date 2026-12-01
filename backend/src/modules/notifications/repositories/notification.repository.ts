@@ -99,6 +99,7 @@ export class PrismaNotificationRepository implements INotificationRepository {
   ): Promise<{ notifications: NotificationDto[]; totalCount: number; unreadCount: number }> {
     const where: Prisma.NotificationWhereInput = {
       companyId,
+      userId: null,
       ...(filter?.isMarkAsRead !== undefined ? { isMarkAsRead: filter.isMarkAsRead } : {}),
       ...(filter?.type ? { type: filter.type } : {}),
     };
@@ -115,7 +116,7 @@ export class PrismaNotificationRepository implements INotificationRepository {
         take: limit,
       }),
       this.prisma.notification.count({ where }),
-      this.prisma.notification.count({ where: { companyId, isMarkAsRead: false } }),
+      this.prisma.notification.count({ where: { companyId, userId: null, isMarkAsRead: false } }),
     ]);
 
     return {
@@ -199,7 +200,9 @@ export class PrismaNotificationRepository implements INotificationRepository {
     const where: Prisma.NotificationWhereInput = {
       id,
       ...(scope?.driverId ? { driverId: scope.driverId } : {}),
-      ...(scope?.companyId ? { companyId: scope.companyId } : {}),
+      ...(scope?.companyId
+        ? { companyId: scope.companyId, ...(!scope.userId ? { userId: null } : {}) }
+        : {}),
       ...(scope?.userId ? { userId: scope.userId } : {}),
     };
 
@@ -221,7 +224,9 @@ export class PrismaNotificationRepository implements INotificationRepository {
     const where: Prisma.NotificationWhereInput = {
       isMarkAsRead: false,
       ...(scope.driverId ? { driverId: scope.driverId } : {}),
-      ...(scope.companyId ? { companyId: scope.companyId } : {}),
+      ...(scope.companyId
+        ? { companyId: scope.companyId, ...(!scope.userId ? { userId: null } : {}) }
+        : {}),
       ...(scope.userId ? { userId: scope.userId } : {}),
     };
 

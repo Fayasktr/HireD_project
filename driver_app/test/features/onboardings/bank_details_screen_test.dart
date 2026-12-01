@@ -1,10 +1,12 @@
 import 'package:driver_app/config/theme/app_theme.dart';
+import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/onboardings/domain/entities/image_pick_source.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/document_image_repository.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
@@ -12,6 +14,7 @@ import 'package:driver_app/features/onboardings/domain/usecases/save_bank_detail
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/bank_details_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/bank_details_screen.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -68,14 +71,21 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
 
   @override
   Future<bool> isProfilePictureUploaded() async => false;
-
   @override
   Future<void> setProfilePictureUploaded({required bool value}) async {}
 
   @override
   Future<String?> readDriverName() async => null;
 
+    @override
+  Future<Either<Failure, Unit>> saveResidentialAddress(
+    DriverResidentialAddress address,
+  ) async => const Right(unit);
+
   @override
+  Future<Either<Failure, DriverResidentialAddress>> getResidentialAddress() async =>
+      Left(const ServerFailure('not implemented'));
+@override
   Future<Either<Failure, Unit>> saveVehicleDetails(
     DriverVehicleCapabilities capabilities,
   ) =>
@@ -128,8 +138,8 @@ Future<void> _pump(
   await tester.pump();
 }
 
-FilledButton _cta(WidgetTester tester) =>
-    tester.widget<FilledButton>(find.byType(FilledButton).last);
+AppButton _cta(WidgetTester tester) =>
+    tester.widget<AppButton>(find.byType(AppButton).last);
 
 Future<void> _chooseGallery(WidgetTester tester) async {
   final slot = find.text(OnboardingStrings.bankPassbookHint);
@@ -174,10 +184,15 @@ void main() {
     expect(find.text(OnboardingStrings.bankPassbookTips.first), findsOneWidget);
     expect(find.text('DPDP Compliant'), findsOneWidget);
     expect(
-      find.text(OnboardingStrings.stepLabel(9, 9)),
+      find.text(
+        OnboardingStrings.stepLabel(
+          AppDimensions.onboardingTotalSteps,
+          AppDimensions.onboardingTotalSteps,
+        ),
+      ),
       findsOneWidget,
     );
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
   });
 
   testWidgets('account number fields disable interactive selection',
@@ -234,7 +249,7 @@ void main() {
     await _chooseGallery(tester);
     await _fillFields(tester);
 
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
   });
 
   testWidgets('selecting passbook and filling fields enables Continue',
@@ -246,7 +261,7 @@ void main() {
     await _chooseGallery(tester);
     await _fillFields(tester);
 
-    expect(_cta(tester).onPressed, isNotNull);
+    expect(_cta(tester).enabled, isTrue);
   });
 
   testWidgets('successful save shows success and runs completion callback',
@@ -284,6 +299,6 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(3), 'SBIN0001234');
     await tester.pump();
 
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
   });
 }

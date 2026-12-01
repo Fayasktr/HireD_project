@@ -1,5 +1,7 @@
+import type { AdjustStatementDto } from '../validations/admin-statements.validation.js';
+import { applyStatementAdjustment } from './statement-adjustments.repository.js';
 import { rethrowLedgerConflict } from '../../financial-ledger/repositories/ledger-conflict.js';
-import { postStatementCharge, postStatementPayment } from '../../financial-ledger/repositories/statement-posting.js';
+import { postStatementCharge, postStatementPayment, statementInvoiceTotal } from '../../financial-ledger/repositories/statement-posting.js';
 import { restoreUsedCreditOnPayment } from '@shared/credit/revolving-credit.helper.js';
 /**
  * ==============================================================================
@@ -84,6 +86,19 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
     return this.mapToStatementEntity(record);
   }
 
+  public async companyHasRegionAccess(companyId: string, regionIds: string[], requireAll = false): Promise<boolean> {
+    if (regionIds.length === 0) return false;
+    const match = await this.prisma.companyRegion.findFirst({
+      where: {
+        companyId,
+        regionId: { in: regionIds },
+        ...(requireAll ? { company: { regions: { every: { regionId: { in: regionIds } } } } } : {}),
+      },
+      select: { companyId: true },
+    });
+    return Boolean(match);
+  }
+
   public async findById(id: string): Promise<StatementDetailWithRelations | null> {
     const record = await this.prisma.statement.findUnique({
       where: { id },
@@ -143,6 +158,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
     const trips = await this.prisma.trip.findMany({
       where: {
         status: 'CLOSED',
+        entityType: 'B2B',
         AND: [
           {
             OR: [
@@ -191,6 +207,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
 
     // fetch active client price chart for odometer-based billing fallback
     let clientPriceChartBands: EligibleTripEntity['clientPriceChartBands'];
+    let clientPricingMode: EligibleTripEntity['clientPricingMode'];
     if ((this.prisma as any).clientPriceChart?.findFirst) {
       const companyChart = await this.prisma.clientPriceChart.findFirst({
         where: { companyId, isActive: true },
@@ -205,6 +222,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
           include: { bands: { orderBy: { minDistanceKm: 'asc' } } },
         }));
       if (activeChart?.bands?.length) {
+        clientPricingMode = activeChart.pricingMode;
         clientPriceChartBands = activeChart.bands.map((b) => ({
           minDistanceKm: Number(b.minDistanceKm),
           maxDistanceKm: b.maxDistanceKm != null ? Number(b.maxDistanceKm) : null,
@@ -237,6 +255,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
           trip.odometerVerification?.odometerDistanceKm != null
             ? trip.odometerVerification.odometerDistanceKm.toString()
             : null,
+        clientPricingMode,
         clientPriceChartBands,
         expenses: trip.expenses.map(e => ({ id: e.id, type: e.type, amount: e.amount.toString(), approvedAmount: e.approvedAmount?.toString() ?? null, status: e.status, description: e.description })),
         completedAt: trip.execution?.completedAt || new Date(),
@@ -255,6 +274,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
           month: input.month,
           status: 'DRAFT',
           totalExpenses: input.totalExpenses,
+          invoiceTotal: new Prisma.Decimal(input.totalTripAmount).plus(input.totalExpenses ?? 0),
           totalTripAmount: input.totalTripAmount,
           totalDriverShare: input.totalDriverShare,
           totalCompanyShare: input.totalCompanyShare,
@@ -290,7 +310,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
     id: string,
     input: UpdateStatementStatusInput
   ): Promise<StatementDetailWithRelations> {
-    const { expectedStatus, expectedUpdatedAt, ...data } = input;
+    const { expectedStatus, expectedUpdatedAt, rejectionReviewerId, approvalRequestId, ...data } = input;
     const updated = await this.prisma.$transaction(async tx => {
       const result = await tx.statement.updateMany({
         where: { id, ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}), ...(expectedStatus ? { status: expectedStatus } : {}) },
@@ -298,10 +318,57 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
       });
       if (result.count !== 1) throw new ConflictError('Statement changed; reload before approving');
       const record = await tx.statement.findUniqueOrThrow({ where: { id }, include: statementDetailInclude });
+      if (expectedStatus === 'DRAFT' && record.status === 'PENDING_VERIFICATION' && record.firstApproverAdminId) {
+        await tx.approvalRequest.create({
+          data: {
+            requestType: 'GENERAL',
+            targetType: 'STATEMENT',
+            targetId: id,
+            requestedById: record.firstApproverAdminId,
+            payloadJson: {
+              statementNumber: record.statementNumber,
+              companyId: record.companyId,
+              companyName: record.company.companyName,
+              month: record.month,
+              tripsCount: record.tripsCount,
+              totalAmount: record.totalTripAmount.plus(record.totalExpenses).toNumber(),
+              firstApproverAdminId: record.firstApproverAdminId,
+              notes: record.notes,
+            },
+          },
+        });
+      }
+
+      const reviewerId = rejectionReviewerId ?? record.verifierAdminId;
+      if (expectedStatus === 'PENDING_VERIFICATION' && reviewerId) {
+        const resolved = await tx.approvalRequest.updateMany({
+          where: {
+            targetType: 'STATEMENT', targetId: id, status: 'PENDING',
+            ...(approvalRequestId ? { id: approvalRequestId } : {}),
+          },
+          data: {
+            status: rejectionReviewerId ? 'REJECTED' : 'APPROVED',
+            reviewedById: reviewerId,
+            reviewedAt: rejectionReviewerId ? new Date() : record.secondVerifiedAt,
+            rejectionReason: rejectionReviewerId ? record.notes?.slice(0, 1000) : null,
+          },
+        });
+        if (approvalRequestId && resolved.count !== 1) {
+          throw new ConflictError('Statement approval changed; reload before verifying.');
+        }
+      }
       if (record.status === 'PUBLISHED') await postStatementCharge(tx, record);
       return record;
     });
     return this.mapToDetailWithRelations(updated);
+  }
+
+  public async adjustStatement(id: string, actorId: string, input: AdjustStatementDto): Promise<StatementDetailWithRelations> {
+    const result = await this.prisma.$transaction(async tx => {
+      await applyStatementAdjustment(tx, id, actorId, input);
+      return tx.statement.findUniqueOrThrow({ where: { id }, include: statementDetailInclude });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }).catch(rethrowLedgerConflict);
+    return this.mapToDetailWithRelations(result);
   }
 
   public async settleBankPayment(
@@ -312,21 +379,33 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
       const statement = await tx.statement.findUnique({ where: { id } });
       if (!statement) throw new NotFoundError('Statement', id);
       if (statement.status !== 'PUBLISHED') throw new ConflictError('Statement is no longer available for settlement');
-      if (!statement.totalTripAmount.equals(input.amountPaid)) throw new ConflictError('Statement amount changed before settlement');
+      const invoiceTotal = statementInvoiceTotal(statement).minus(statement.creditNoteTotal ?? 0);
+      const payment = new Prisma.Decimal(input.amountPaid);
+      const paid = (statement.amountPaid ?? new Prisma.Decimal(0)).plus(payment);
+      if (payment.lte(0) || paid.gt(invoiceTotal)) throw new ConflictError('Payment exceeds the outstanding balance');
+      if (await tx.financialTransaction.findUnique({ where: { idempotencyKey: `bank-payment:${input.utrNumber}` } })) {
+        throw new ConflictError('This UTR has already been recorded');
+      }
       const claim = await tx.statement.updateMany({
         where: { id, status: 'PUBLISHED', updatedAt: statement.updatedAt },
         data: {
-          status: 'PAID', utrNumber: input.utrNumber, paymentDate: input.paymentDate,
-          bankName: input.bankName, amountPaid: input.amountPaid, settledAt: input.settledAt,
+          status: paid.equals(invoiceTotal) ? 'PAID' : 'PUBLISHED', utrNumber: input.utrNumber, paymentDate: input.paymentDate,
+          bankName: input.bankName, amountPaid: paid, settledAt: input.settledAt,
           settledByAdminId: input.settledByAdminId,
           ...(input.notes !== undefined ? { notes: input.notes } : {}),
         },
       });
       if (claim.count !== 1) throw new ConflictError('Statement changed before settlement');
       const record = await tx.statement.findUniqueOrThrow({ where: { id }, include: statementDetailInclude });
-      await postStatementPayment(tx, record);
+      const receiptNotes = [input.bankName, input.paymentDate.toISOString(), input.receiptNotes].filter(Boolean).join(' | ');
+      await postStatementPayment(
+        tx, { ...record, amountPaid: payment }, `bank-payment:${input.utrNumber}`, receiptNotes.slice(0, 1000)
+      );
       if ((tx as any).companyCreditLimit?.findUnique) {
-        await restoreUsedCreditOnPayment(tx, record.companyId, input.amountPaid);
+        const unpaidFreight = statement.totalTripAmount.minus(statement.amountPaid ?? 0).minus(statement.creditNoteTotal ?? 0);
+        if (unpaidFreight.gt(0)) {
+          await restoreUsedCreditOnPayment(tx, record.companyId, Prisma.Decimal.min(payment, unpaidFreight));
+        }
       }
       return record;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }).catch(rethrowLedgerConflict);
@@ -350,6 +429,15 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
 
     if (query.status) {
       where.status = query.status;
+    }
+
+    if (query.regionIds) {
+      where.company = {
+        regions: {
+          some: { regionId: { in: query.regionIds } },
+          ...(query.requireAllCompanyRegions ? { every: { regionId: { in: query.regionIds } } } : {}),
+        },
+      };
     }
 
     const page = query.page ?? 1;
@@ -413,6 +501,9 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
       tripsCount: s.tripsCount,
       creatorAdminId: s.creatorAdminId,
       firstApproverAdminId: s.firstApproverAdminId,
+      invoiceTotal: s.invoiceTotal?.toString() ?? null,
+      creditNoteTotal: s.creditNoteTotal?.toString() ?? '0',
+      refundTotal: s.refundTotal?.toString() ?? '0',
       totalExpenses: s.totalExpenses?.toString() ?? '0.00',
       firstVerifiedAt: s.firstVerifiedAt,
       verifierAdminId: s.verifierAdminId,

@@ -55,15 +55,24 @@ export const listAdminsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),
   search: z.string().trim().min(1).max(255).optional(),
-  status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED', 'DEACTIVATED']).optional(),
+  status: z.enum(['ACTIVE', 'INVITED', 'INACTIVE', 'SUSPENDED', 'DEACTIVATED']).optional(),
   role: manageableStaffRoleSchema.optional(),
   regionId: z.string().uuid('Invalid region ID format').optional(),
 });
 
+const requiredAdminPhoneSchema = z
+  .string({
+    required_error: 'Phone number is required',
+    invalid_type_error: 'Phone number must be a text value',
+  })
+  .trim()
+  .min(1, 'Phone number is required')
+  .pipe(phoneSchema);
+
 export const createAdminSchema = z.object({
   fullName: adminFullNameSchema.optional(),
   email: z.string().trim().toLowerCase().email().max(255),
-  phone: adminPhoneSchema,
+  phone: requiredAdminPhoneSchema,
   role: manageableStaffRoleSchema.optional(),
   regionIds: regionIdsSchema,
   canViewPrices: z.boolean().optional(),

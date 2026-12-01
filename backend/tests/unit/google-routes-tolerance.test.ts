@@ -182,6 +182,7 @@ describe('DriverTripsService.closeTrip with routeDistanceProvider', () => {
     b2cType: null,
     otpRequired: true,
     customChecklistConfig: null,
+    workType: null,
     scheduledAt: new Date('2026-10-12T05:00:00.000Z'),
     pickupLatitude: '9.977200',
     pickupLongitude: '76.275600',
@@ -203,7 +204,7 @@ describe('DriverTripsService.closeTrip with routeDistanceProvider', () => {
     dropOtp: '482193',
     yardReceiverOtp: null,
     b2cLinkOtp: null,
-    closeSelfiePath: null,
+    closeSelfiePath: `trip-end-selfies/${DRIVER_ID}/${TRIP_ID}/00000000-0000-4000-8000-000000000001`,
     startOdometerReading: '1000',
     endOdometerReading: null,
     odometerDistanceKm: null,
@@ -247,6 +248,12 @@ describe('DriverTripsService.closeTrip with routeDistanceProvider', () => {
       otp: '482193',
       endOdometerReading: 1020,
       endOdometerPhotoPath,
+      vehiclePhotos: {
+        front: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1`,
+        back: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee2`,
+        left: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee3`,
+        right: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee4`,
+      },
     });
 
     expect(routeProvider.getAlternativeRoutes).toHaveBeenCalledWith(

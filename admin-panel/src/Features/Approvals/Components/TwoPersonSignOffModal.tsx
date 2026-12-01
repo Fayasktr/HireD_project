@@ -4,7 +4,7 @@ import { Modal, Button, Alert } from '@/Components/Ui'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { ApprovalBadge } from './ApprovalBadge'
-import type { ApprovalItem } from '../Types'
+import { formatRoleLabel, type ApprovalItem } from '../Types'
 
 export interface TwoPersonSignOffModalProps {
   isOpen: boolean
@@ -121,8 +121,8 @@ export function TwoPersonSignOffModal({
             <span className="font-semibold text-text">{item.title}</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-text-muted">Reference:</span>
-            <span className="font-mono font-bold text-text">{item.entityReference}</span>
+            <span className="text-text-muted">Target:</span>
+            <span className="font-semibold text-text">{item.entityReference}</span>
           </div>
           <div className="flex justify-between items-center">
             <span className="text-text-muted">Status:</span>
@@ -131,7 +131,7 @@ export function TwoPersonSignOffModal({
           <div className="flex justify-between items-center">
             <span className="text-text-muted">Initiated By:</span>
             <span className="text-text font-medium">
-              {item.makerName} ({item.makerRole})
+              {item.makerName} ({formatRoleLabel(item.makerRole)})
             </span>
           </div>
           {item.financialAmount !== undefined && (
@@ -158,7 +158,8 @@ export function TwoPersonSignOffModal({
               } ${isSelfApprovalBlocked ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>Verify & Approve</span>
+              <span>{item.rawRecord?.reviewStage === 'ADMIN_CONFIRMATION' ? 'Confirm share'
+                : item.rawRecord?.reviewStage === 'LEAD_HEAD_SIGN_OFF' ? 'Give final sign-off' : 'Verify & Approve'}</span>
             </button>
             <button
               type="button"

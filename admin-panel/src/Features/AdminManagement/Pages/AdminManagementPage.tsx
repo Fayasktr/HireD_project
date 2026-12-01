@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import {
   Users,
   UserCheck,
+  Mail,
   UserX,
   Search,
   Plus,
@@ -36,7 +37,7 @@ export function AdminManagementPage() {
   // Filters and pagination state
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INVITED' | 'INACTIVE'>('ALL')
   const [selectedRegionIds, setSelectedRegionIds] = useState<string[]>([])
   const [page, setPage] = useState(1)
   const limit = 10
@@ -170,8 +171,7 @@ export function AdminManagementPage() {
         </Alert>
       )}
 
-      {/* 3 Stat Cards */}
-      <div className="grid grid-cols-2 min-[527px]:grid-cols-3 gap-2 sm:gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
         <AdminStatCard
           label="Total Admins"
           value={stats.total}
@@ -183,6 +183,12 @@ export function AdminManagementPage() {
           value={stats.active}
           loading={stats.isLoading}
           icon={<UserCheck className="h-4 w-4 text-success-text" />}
+        />
+        <AdminStatCard
+          label="Invited Admins"
+          value={stats.invited}
+          loading={stats.isLoading}
+          icon={<Mail className="h-4 w-4 text-warning-text" />}
         />
         <AdminStatCard
           label="Inactive Admins"
@@ -214,8 +220,8 @@ export function AdminManagementPage() {
           />
 
           {/* Status Filter Pills */}
-          <div className="flex items-center gap-1.5 p-1 bg-page rounded-xl border border-border">
-            {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map((st) => (
+          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-page rounded-xl border border-border">
+            {(['ALL', 'ACTIVE', 'INVITED', 'INACTIVE'] as const).map((st) => (
               <button
                 key={st}
                 type="button"
@@ -303,10 +309,12 @@ export function AdminManagementPage() {
                         <span className="font-bold text-text text-base truncate">
                           {admin.fullName}
                         </span>
-                        {admin.isActive ? (
-                          <Badge variant="active">Active</Badge>
-                        ) : (
+                        {!admin.isActive ? (
                           <Badge variant="inactive">Inactive</Badge>
+                        ) : admin.status === 'INVITED' ? (
+                          <Badge variant="warning">Invited</Badge>
+                        ) : (
+                          <Badge variant="active">Active</Badge>
                         )}
                       </div>
                       <span className="text-xs text-text-muted truncate block mt-0.5">

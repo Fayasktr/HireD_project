@@ -1,5 +1,7 @@
+import 'package:driver_app/core/cache/duty_cache_store.dart';
 import 'package:driver_app/core/navigation/app_navigator.dart';
 import 'package:driver_app/core/notifications/push_notification_service.dart';
+import 'package:driver_app/core/sync/evidence_upload_queue.dart';
 import 'package:driver_app/features/splash/presentation/pages/splash_screen.dart';
 import 'package:driver_app/shared/auth/auth_injector.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -16,6 +18,8 @@ Future<void> main() async {
   await Firebase.initializeApp();
   await PushNotificationService.instance.initialize();
   await dotenv.load(fileName: '.env');
+  await DutyCacheStore.init();
+  await EvidenceUploadQueue.init();
   runApp(
     ProviderScope(
       child: BlocProvider(

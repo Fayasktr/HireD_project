@@ -1,3 +1,8 @@
+import type { TripSupportContact } from '@shared/ports/trip-support-contact.port.js';
+import {
+  buildRouteShortLabel,
+  extractShortPlaceName,
+} from '../../../shared/location/short-place-name.util.js';
 import {
   HistoryTripDetailsRecord,
   HistoryTripRecord,
@@ -14,7 +19,11 @@ import { tripStatePolicy } from './trip-state.policy.js';
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
 
 export class TripPresentationMapper {
-  toDriverTrip(record: TripRecord, now: Date): DriverTrip {
+  toDriverTrip(
+    record: TripRecord,
+    now: Date,
+    supportContact: TripSupportContact | null = null,
+  ): DriverTrip {
     const isToday = this.sameDay(this.calendarDay(record.scheduledAt), this.calendarDay(now));
     return {
       id: record.id,
@@ -26,6 +35,7 @@ export class TripPresentationMapper {
       b2cType: record.b2cType,
       otpRequired: record.otpRequired,
       customChecklistConfig: record.customChecklistConfig,
+      workType: record.workType,
       scheduledAt: record.scheduledAt.toISOString(),
       scheduledLabel: this.scheduledLabel(record.scheduledAt, now),
       isToday,
@@ -41,7 +51,16 @@ export class TripPresentationMapper {
       },
       pickupAddress: record.pickupAddress,
       dropAddress: record.dropAddress,
-      routeShortLabel: record.routeShortLabel,
+      pickupShortName: record.pickupShortName ?? extractShortPlaceName(record.pickupAddress),
+      dropShortName: record.dropShortName ?? extractShortPlaceName(record.dropAddress),
+      routeShortLabel:
+        record.routeShortLabel ??
+        buildRouteShortLabel(
+          record.pickupAddress,
+          record.dropAddress,
+          record.pickupShortName,
+          record.dropShortName,
+        ),
       company: record.company,
       vehicleNeeded: record.vehicleNeeded,
       distanceKm: Number(record.distanceKm),
@@ -60,6 +79,8 @@ export class TripPresentationMapper {
       payoutHoldStatus: record.payoutHoldStatus,
       walletCreditAmount: record.walletCreditAmount === null ? null : Number(record.walletCreditAmount),
       hasCloseSelfie: Boolean(record.closeSelfiePath),
+      pickupRegionId: record.pickupRegionId ?? null,
+      supportContact,
     };
   }
 

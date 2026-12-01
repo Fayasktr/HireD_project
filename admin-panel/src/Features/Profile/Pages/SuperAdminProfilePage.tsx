@@ -2,18 +2,15 @@ import React, { useMemo } from 'react'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { SuperAdminHeader } from '../Components/SuperAdminHeader'
 import { PointOfContactForm } from '../Components/PointOfContactForm'
-import { LocationsManagementCard } from '../Components/LocationsManagementCard'
 import { RegionsManagementCard } from '@/Features/Regions'
 import {
   useAdminProfileQuery,
-  useOperatingLocationsQuery,
   usePointOfContactQuery,
 } from '../Hooks/UseProfileQueries'
 
 export const SuperAdminProfilePage: React.FC = () => {
   const admin = useAuthStore((state) => state.admin)
   const { data: profile } = useAdminProfileQuery()
-  const { data: locations = [] } = useOperatingLocationsQuery()
   const { data: contact } = usePointOfContactQuery()
 
   const activeAdmin = useMemo(() => {
@@ -31,7 +28,6 @@ export const SuperAdminProfilePage: React.FC = () => {
       {/* Super Admin Identity & Governance Card */}
       <SuperAdminHeader
         admin={activeAdmin}
-        locations={locations}
         contact={contact}
       />
 
@@ -40,9 +36,6 @@ export const SuperAdminProfilePage: React.FC = () => {
 
       {/* Operational Geographic Regions Management (Platform Admin) */}
       <RegionsManagementCard />
-
-      {/* Operating Locations Management (Add/Edit/Delete) */}
-      <LocationsManagementCard />
     </div>
   )
 }

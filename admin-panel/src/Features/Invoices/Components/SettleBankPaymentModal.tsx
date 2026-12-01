@@ -30,13 +30,13 @@ function SettleBankPaymentModalContent({
   statement,
   onClose,
 }: SettleBankPaymentModalContentProps) {
-  const totalBillAmount =
-    Number(statement.totalTripAmount || 0) +
-    Number(statement.submittedExpenses ?? statement.totalExpenses ?? 0)
+  const totalBillAmount = statement.invoiceTotal ?? statement.totalTripAmount
+  const outstanding = statement.outstandingBalance ?? Math.round((totalBillAmount - Number(statement.amountPaid ?? 0)) * 100) / 100
+
   const [bankName, setBankName] = useState('HDFC Bank')
   const [utrNumber, setUtrNumber] = useState('')
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10))
-  const [amountPaid, setAmountPaid] = useState<number>(totalBillAmount)
+  const [amountPaid, setAmountPaid] = useState<number>(outstanding)
   const [notes, setNotes] = useState('')
   const [validationError, setValidationError] = useState<string | null>(null)
 
@@ -59,9 +59,9 @@ function SettleBankPaymentModalContent({
       return
     }
 
-    if (Number(amountPaid) !== totalBillAmount && Number(amountPaid) !== statement.totalTripAmount) {
+    if (Number(amountPaid) > outstanding) {
       setValidationError(
-        `Settlement amount (₹${Number(amountPaid).toLocaleString('en-IN')}) must match statement total amount (₹${totalBillAmount.toLocaleString('en-IN')}).`
+        `Payment cannot exceed the outstanding balance of ₹${outstanding.toLocaleString('en-IN')}.`
       )
       return
     }
@@ -108,7 +108,7 @@ function SettleBankPaymentModalContent({
               Statement {statement.statementNumber} • Period: {statement.month}
             </span>
             <div className="mt-1 flex items-center gap-2 font-medium text-slate-700">
-              <span>Settlement Amount: ₹{totalBillAmount.toLocaleString('en-IN')}</span>
+              <span>Outstanding Balance: ₹{outstanding.toLocaleString('en-IN')}</span>
               <span>•</span>
               <span className="text-[#7E22CE] font-bold">
                 {statement.tripsCount} Closed Trips

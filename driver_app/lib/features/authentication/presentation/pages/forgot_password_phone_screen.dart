@@ -1,4 +1,5 @@
 import 'package:driver_app/config/theme/app_colors.dart';
+import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/authentication/domain/usecases/send_forgot_password_otp_usecase.dart';
@@ -100,9 +101,8 @@ class _ForgotPasswordPhoneScreenState extends State<ForgotPasswordPhoneScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     return Scaffold(
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
         leading: IconButton(
           onPressed: () => Navigator.maybePop(context),
@@ -130,12 +130,12 @@ class _ForgotPasswordPhoneScreenState extends State<ForgotPasswordPhoneScreen> {
                   children: [
                     Text(
                       widget.title,
-                      style: textTheme.headlineMedium,
+                      style: AppTextStyles.titleLarge(),
                     ),
                     const SizedBox(height: AppDimensions.space8),
                     Text(
                       widget.subtitle,
-                      style: textTheme.bodyMedium,
+                      style: AppTextStyles.bodyMedium(),
                     ),
                     const SizedBox(height: AppDimensions.space24),
                     LabeledField(

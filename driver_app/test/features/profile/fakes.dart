@@ -5,8 +5,10 @@ import 'package:driver_app/core/error/exceptions.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/core/storage/secure_storage_service.dart';
 import 'package:driver_app/core/storage/token_manager.dart';
+import 'package:driver_app/features/onboardings/data/models/driver_residential_address_model.dart';
 import 'package:driver_app/features/onboardings/data/models/upload_url_result_model.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/profile/data/datasources/driver_profile_remote_data_source.dart';
@@ -25,6 +27,24 @@ import 'package:driver_app/features/profile/domain/repositories/driver_profile_r
 import 'package:fpdart/fpdart.dart';
 
 import 'fixtures.dart';
+
+const _sampleResidentialAddress = DriverResidentialAddress(
+  sameAsPermanent: true,
+  permanent: ResidentialAddressFields(
+    houseName: 'Rose Villa',
+    addressLine: 'MG Road',
+    district: 'Ernakulam',
+    state: 'Kerala',
+    pinCode: '682030',
+  ),
+  current: ResidentialAddressFields(
+    houseName: 'Rose Villa',
+    addressLine: 'MG Road',
+    district: 'Ernakulam',
+    state: 'Kerala',
+    pinCode: '682030',
+  ),
+);
 
 class FakeTokenManager extends TokenManager {
   FakeTokenManager({
@@ -97,11 +117,36 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
   Duration delay = Duration.zero;
   Future<void> Function()? gate;
 
+  Either<Failure, DriverResidentialAddress> addressResult =
+      const Right(_sampleResidentialAddress);
+  Either<Failure, DriverResidentialAddress> updateAddressResult =
+      const Right(_sampleResidentialAddress);
+  int addressCalls = 0;
+  int updateAddressCalls = 0;
+  DriverResidentialAddress? lastUpdatedAddress;
+
   @override
   Future<Either<Failure, DriverPersonalInfo>> getPersonalInfo() async {
     personalInfoCalls++;
     await _wait();
     return personalInfoResult;
+  }
+
+  @override
+  Future<Either<Failure, DriverResidentialAddress>> getAddress() async {
+    addressCalls++;
+    await _wait();
+    return addressResult;
+  }
+
+  @override
+  Future<Either<Failure, DriverResidentialAddress>> updateAddress(
+    DriverResidentialAddress address,
+  ) async {
+    updateAddressCalls++;
+    lastUpdatedAddress = address;
+    await _wait();
+    return updateAddressResult;
   }
 
   @override
@@ -309,6 +354,11 @@ class FakeDriverProfileRemoteDataSource
   );
   String completedProfileImageUrl = 'https://cdn.example/profile.jpg';
 
+  DriverResidentialAddressModel? address;
+  int addressCalls = 0;
+  int updateAddressCalls = 0;
+  DriverResidentialAddress? lastUpdatedAddress;
+
   @override
   Future<DriverPersonalInfoModel> getPersonalInfo({
     required String accessToken,
@@ -329,6 +379,29 @@ class FakeDriverProfileRemoteDataSource
             'updatedAt': '2026-10-01T08:00:00.000Z',
           },
         });
+  }
+
+  @override
+  Future<DriverResidentialAddressModel> getAddress({
+    required String accessToken,
+  }) async {
+    addressCalls++;
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+    return address ??
+        const DriverResidentialAddressModel(entity: _sampleResidentialAddress);
+  }
+
+  @override
+  Future<DriverResidentialAddressModel> updateAddress({
+    required String accessToken,
+    required DriverResidentialAddress address,
+  }) async {
+    updateAddressCalls++;
+    lastAccessToken = accessToken;
+    lastUpdatedAddress = address;
+    _throwIfNeeded();
+    return DriverResidentialAddressModel(entity: address);
   }
 
   @override

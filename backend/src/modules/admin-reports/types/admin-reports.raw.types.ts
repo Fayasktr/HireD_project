@@ -135,6 +135,7 @@ export interface RawCompanyReportEntity {
 
 export interface IAdminReportsRepository {
   findTripsForReports(filters: {
+    regionIds?: string[];
     startDate?: Date;
     endDate?: Date;
     driverId?: string;
@@ -143,6 +144,7 @@ export interface IAdminReportsRepository {
   }): Promise<RawTripReportEntity[]>;
 
   findOrdersForReports(filters: {
+    regionIds?: string[];
     startDate?: Date;
     endDate?: Date;
     companyId?: string;
@@ -151,6 +153,7 @@ export interface IAdminReportsRepository {
   }): Promise<RawOrderReportEntity[]>;
 
   findDriversForReports(filters: {
+    regionIds?: string[];
     driverId?: string;
     vehicleType?: string;
     status?: DriverStatus;
@@ -159,12 +162,13 @@ export interface IAdminReportsRepository {
   }): Promise<RawDriverReportEntity[]>;
 
   findCompaniesForReports(filters: {
+    regionIds?: string[];
     companyId?: string;
     startDate?: Date;
     endDate?: Date;
   }): Promise<RawCompanyReportEntity[]>;
 
-  countActiveDrivers(): Promise<number>;
+  countActiveDrivers(regionIds?: string[]): Promise<number>;
 }
 
 export interface IBillingIssuesReportService {

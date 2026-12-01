@@ -4,7 +4,12 @@ import type {
   TransmissionType,
   VehicleFuelType,
   FuelType,
-} from '../../types/vehicle';
+} from '@/types/vehicle';
+import type {
+  B2BTripCategory,
+  CustomChecklistItem,
+  TripCategoryConfig,
+} from '@/constants/tripCategories';
 
 export type {
   VehicleCategory,
@@ -12,16 +17,17 @@ export type {
   TransmissionType,
   VehicleFuelType,
   FuelType,
+  B2BTripCategory,
+  CustomChecklistItem,
+  TripCategoryConfig,
 };
-
-export type TransitMode = 'point-to-point' | 'full-day' | 'recurring';
-export type ShiftTier = '8h-80km' | '12h-120km' | 'custom';
 
 // Backward compatibility alias
 export type VehicleTier = VehicleCategory;
 
 export interface LocationCoordinate {
   address: string;
+  shortName?: string;
   lat: number;
   lng: number;
 }

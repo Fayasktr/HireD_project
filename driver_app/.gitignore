@@ -26,6 +26,7 @@ lib/features/trips/trips_api_brief.md
 .svn/
 .swiftpm/
 migrate_working_dir/
+android/key.properties
 
 # IntelliJ related
 *.iml
@@ -48,6 +49,7 @@ migrate_working_dir/
 /build/
 /coverage/
 /android/app/google-services.json
+/secrets/
 
 # Symbolication related
 app.*.symbols

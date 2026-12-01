@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import { logger } from '../../../shared/utils/logger.util.js';
 import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
+import { CompanyCreditSummary } from '@shared/credit/revolving-credit.helper.js';
 import { IPasswordHasher, argon2PasswordHasher } from '../../../shared/security/index.js';
 import {
   ICompaniesService,
@@ -24,6 +25,9 @@ import {
   UpdateCompanySplitsDto,
   ListCompaniesQueryDto,
   PaginatedResult,
+  CompanyCreditAdjustmentDto,
+  CompanyCreditHistoryQueryDto,
+  CompanyCreditLedgerEntryDto,
 } from '../types/companies.types.js';
 
 export class CompaniesService implements ICompaniesService {
@@ -47,7 +51,18 @@ export class CompaniesService implements ICompaniesService {
    * Registers a new B2B company, generates initial credentials, hashes using Argon2id,
    * creates account in inactive status (isActive: false), and dispatches welcome email via Brevo.
    */
-  public async createCompany(dto: CreateCompanyDto): Promise<CreateCompanyResult> {
+  private async resolveValidatedRegionIds(regionIds?: string[]): Promise<string[] | undefined> {
+    if (regionIds === undefined) return undefined;
+    const unique = Array.from(new Set(regionIds));
+    if (unique.length === 0) return [];
+    const activeIds = await this.companiesRepository.findActiveRegionIds(unique);
+    if (activeIds.length !== unique.length) {
+      throw new BadRequestError('One or more selected regions are invalid or inactive');
+    }
+    return unique;
+  }
+
+  public async createCompany(dto: CreateCompanyDto, actorAdminId?: string): Promise<CreateCompanyResult> {
     // 1. Guard against duplicate contact details before generating credentials.
     const [existingByEmail, existingByPhone] = await Promise.all([
       this.companiesRepository.findByEmail(dto.contactEmail),
@@ -70,6 +85,8 @@ export class CompaniesService implements ICompaniesService {
       );
     }
 
+    const regionIds = (await this.resolveValidatedRegionIds(dto.regionIds)) ?? [];
+
     // 2. Generate temporary password and hash via injected IPasswordHasher
     const generatedPassword = this.generateCompanyPassword(dto.companyName);
     const passwordHash = await this.passwordHasher.hash(generatedPassword);
@@ -83,9 +100,14 @@ export class CompaniesService implements ICompaniesService {
       address: dto.address,
       notes: dto.notes ?? null,
       passwordHash,
-      driverSplitPercent: dto.driverSplitPercent,
-      companySplitPercent: dto.companySplitPercent,
+      driverSplitPercent: dto.driverSplitPercent ?? 70,
+      companySplitPercent: dto.companySplitPercent ?? 30,
       isActive: false, // Invariant: must be false on initial creation
+      isSuspended: false,
+      creditLimit: dto.creditLimit ?? 0,
+      regionIds,
+      clientPriceChart: dto.clientPriceChart,
+      createdByAdminId: actorAdminId,
     });
 
     logger.info(
@@ -93,6 +115,7 @@ export class CompaniesService implements ICompaniesService {
         companyId: company.id,
         companyName: company.companyName,
         contactEmail: company.contactEmail,
+        creditLimit: company.credit.creditLimit,
       },
       'Company entity successfully persisted'
     );
@@ -105,8 +128,6 @@ export class CompaniesService implements ICompaniesService {
         toName: company.contactPerson,
         companyName: company.companyName,
         password: generatedPassword,
-        driverSplitPercent: company.driverSplitPercent,
-        companySplitPercent: company.companySplitPercent,
       });
 
       emailDispatched = emailResult.success;
@@ -157,13 +178,38 @@ export class CompaniesService implements ICompaniesService {
       throw new NotFoundError('Company', id);
     }
 
-    const updated = await this.companiesRepository.updateStatus(id, dto.isActive);
+    // resolve suspension and active state
+    let nextIsActive: boolean;
+    let nextIsSuspended: boolean;
+    if (dto.isSuspended !== undefined) {
+      nextIsSuspended = dto.isSuspended;
+      nextIsActive = dto.isSuspended
+        ? false
+        : dto.isActive !== undefined
+          ? dto.isActive
+          : !company.mustChangePassword;
+    } else if (dto.status !== undefined) {
+      if (dto.status === 'SUSPENDED') {
+        nextIsSuspended = true;
+        nextIsActive = false;
+      } else {
+        nextIsSuspended = false;
+        nextIsActive = dto.isActive !== undefined ? dto.isActive : !company.mustChangePassword;
+      }
+    } else {
+      nextIsActive = Boolean(dto.isActive);
+      nextIsSuspended = !nextIsActive;
+    }
+
+    const updated = await this.companiesRepository.updateStatus(id, nextIsActive, nextIsSuspended);
 
     logger.info(
       {
         companyId: id,
         previousStatus: company.isActive,
-        newStatus: dto.isActive,
+        newStatus: nextIsActive,
+        previousSuspended: company.isSuspended,
+        newSuspended: nextIsSuspended,
         reason: dto.reason,
       },
       'Company status updated successfully'
@@ -200,7 +246,11 @@ export class CompaniesService implements ICompaniesService {
       }
     }
 
-    const updated = await this.companiesRepository.update(id, dto);
+    const regionIds = await this.resolveValidatedRegionIds(dto.regionIds);
+    const updated = await this.companiesRepository.update(id, {
+      ...dto,
+      ...(regionIds !== undefined ? { regionIds } : {}),
+    });
 
     logger.info(
       {
@@ -261,10 +311,48 @@ export class CompaniesService implements ICompaniesService {
       take: limit,
       search: query.search,
       isActive: query.isActive,
+      isSuspended: query.isSuspended,
+      status: query.status,
+      regionId: query.regionId,
+      ...(query.regionIds ? { regionIds: query.regionIds } : {}),
     });
     return {
       items: items.map((company) => company.toJSON()),
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 0 },
     };
+  }
+
+  public async getCompanyCreditStatus(id: string): Promise<CompanyCreditSummary> {
+    const company = await this.getCompanyById(id);
+    return company.credit;
+  }
+
+  public async applyCompanyCreditAdjustment(
+    id: string,
+    dto: CompanyCreditAdjustmentDto,
+    actorAdminId?: string
+  ): Promise<CompanyCreditSummary> {
+    await this.getCompanyById(id);
+    const credit = await this.companiesRepository.applyCreditAdjustment(id, dto, actorAdminId);
+    logger.info(
+      { companyId: id, type: dto.type, amount: dto.amount, referenceId: dto.referenceId, actorAdminId },
+      'Company credit adjustment applied'
+    );
+    return credit;
+  }
+
+  public async listCompanyCreditHistory(
+    id: string,
+    query: CompanyCreditHistoryQueryDto
+  ): Promise<PaginatedResult<CompanyCreditLedgerEntryDto>> {
+    await this.getCompanyById(id);
+    const page = query.page && query.page > 0 ? Number(query.page) : 1;
+    const limit = query.limit && query.limit > 0 ? Math.min(Number(query.limit), 100) : 20;
+    const { items, total } = await this.companiesRepository.findCreditHistory(id, {
+      skip: (page - 1) * limit,
+      take: limit,
+      type: query.type,
+    });
+    return { items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 0 } };
   }
 }

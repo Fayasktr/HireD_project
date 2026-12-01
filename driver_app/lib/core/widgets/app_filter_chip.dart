@@ -25,7 +25,7 @@ class AppFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppDimensions.radiusXl);
+    final radius = BorderRadius.circular(AppDimensions.radiusPill);
     final showCount = count != null && count! > 0;
 
     return Semantics(
@@ -40,13 +40,11 @@ class AppFilterChip extends StatelessWidget {
           curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
             color: selected
-                ? AppColors.chipSelectedBackground
-                : AppColors.surfaceCard,
+                ? AppColors.surfaceSelected
+                : AppColors.surfaceAlt,
             borderRadius: radius,
             border: Border.all(
-              color: selected
-                  ? AppColors.chipSelectedBackground
-                  : AppColors.borderDefault,
+              color: selected ? AppColors.primary : AppColors.borderDefault,
             ),
           ),
           child: Material(
@@ -70,8 +68,8 @@ class AppFilterChip extends StatelessWidget {
                       duration: AppMotion.base,
                       style: AppTextStyles.chipLabel(
                         color: selected
-                            ? AppColors.chipSelectedText
-                            : AppColors.textPrimary,
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
                       ),
                       child: Text(label),
                     ),

@@ -4412,8 +4412,8 @@
     },
     "/api/v1/admin/trips/live/{id}": {
       "get": {
-        "summary": "Live Driver Coordinate Stream",
-        "description": "Returns live telemetry coordinates and speed for active trip.",
+        "summary": "Active Trip Details",
+        "description": "Returns active trip details, route addresses, and timing.",
         "tags": [
           "Platform Admin - Dispatch & Recovery"
         ],
@@ -15487,7 +15487,7 @@
     "/api/v1/driver/trips": {
       "get": {
         "summary": "Get Active Assigned & Ongoing Trips",
-        "description": "Returns active trips assigned to the driver.",
+        "description": "Returns active trips assigned to the driver, including pickupRegionId and resolved regional admin supportContact for offline access.",
         "tags": [
           "Driver Mobile - Trips & Execution"
         ],
@@ -15554,6 +15554,73 @@
           },
           "500": {
             "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "DriverBearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/driver/trips/{tripId}/support-contact": {
+      "get": {
+        "summary": "Get Regional Admin Support Contact for a Trip",
+        "description": "Returns the primary active admin support contact (ADMIN -> LEAD_HEAD -> OPERATIONS_EXECUTIVE) assigned to the trip's pickup region, or the default admin fallback when unavailable.",
+        "tags": [
+          "Driver Mobile - Trips & Execution"
+        ],
+        "parameters": [
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trip support contact retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid tripId parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid authentication credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Trip not found for authenticated driver",
             "content": {
               "application/json": {
                 "schema": {
@@ -15680,7 +15747,7 @@
     "/api/v1/driver/trips/{tripId}/start": {
       "post": {
         "summary": "Slide-to-Start Trip Handshake",
-        "description": "Transitions trip to ONGOING and parent order to In Transit.",
+        "description": "Requires a verified pre-trip start selfie (selfiePath), transitions trip to ONGOING, and transitions parent order to In Transit.",
         "tags": [
           "Driver Mobile - Trips & Execution"
         ],
@@ -16215,7 +16282,7 @@
     "/api/v1/driver/trips/{tripId}/close": {
       "post": {
         "summary": "Submit Delivery OTP & Close Trip",
-        "description": "Validates OTP handshake, closes trip, completes parent order, and credits wallet.",
+        "description": "Requires a verified arrival/end selfie (via close-selfie/verify or end-selfie/verify), validates OTP handshake, closes trip, completes parent order, and credits wallet.",
         "tags": [
           "Driver Mobile - Trips & Execution"
         ],
@@ -16527,113 +16594,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AddTripExpenseRequest"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/driver/trips/{tripId}/concerns": {
-      "post": {
-        "summary": "Raise Pre-Trip Concern or Emergency",
-        "description": "Alerts operations desk of highway delays, accidents, or breakdowns.",
-        "tags": [
-          "Driver Mobile - Trips & Execution"
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful operation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessEnvelope"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error or invalid state transition",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid authentication credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Insufficient role permissions or tenant boundary violation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Requested resource not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict or state machine invariant violation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "DriverBearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "tripId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateDriverConcernRequest"
               }
             }
           }
@@ -17354,6 +17314,53 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/driver/support-contacts": {
+      "get": {
+        "tags": [
+          "Support Contacts"
+        ],
+        "summary": "Fetch region-matched active admin support contacts for the authenticated driver",
+        "operationId": "getDriverRegionalSupportContacts",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "regionId",
+            "in": "query",
+            "required": false,
+            "description": "Optional region UUID to filter support contacts (e.g., active trip pickupRegionId)",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Regional support contacts or DB-backed default admin fallback retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverSupportContactsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       }
@@ -18615,6 +18622,236 @@
           }
         }
       }
+    },
+    "/api/v1/driver-onboarding/profile/address": {
+      "get": {
+        "summary": "Get Onboarding Residential Address",
+        "description": "Retrieves saved permanent and current residential address during onboarding.",
+        "tags": [
+          "Driver Mobile - KYC Onboarding"
+        ],
+        "security": [
+          {
+            "DriverOnboardingAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverAddressResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid authentication credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Residential address has not been saved yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Save Onboarding Residential Address",
+        "description": "Saves permanent and current residential address during onboarding.",
+        "tags": [
+          "Driver Mobile - KYC Onboarding"
+        ],
+        "security": [
+          {
+            "DriverOnboardingAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertDriverAddressRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverAddressResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid authentication credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Address can only be updated while onboarding is still pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/driver/me/address": {
+      "get": {
+        "summary": "Get Active Driver Residential Address",
+        "description": "Retrieves saved permanent and current residential address for an active driver.",
+        "tags": [
+          "Driver Mobile - Profile & Bank"
+        ],
+        "security": [
+          {
+            "DriverBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverAddressResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid authentication credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Residential address not found for this driver",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Driver account is not active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update Active Driver Residential Address",
+        "description": "Full replace of permanent and current residential address for an active driver.",
+        "tags": [
+          "Driver Mobile - Profile & Bank"
+        ],
+        "security": [
+          {
+            "DriverBearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertDriverAddressRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverAddressResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid authentication credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Suspended drivers cannot update residential address or driver account is not active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -18877,13 +19114,13 @@
             "type": "number",
             "minimum": 0,
             "maximum": 100,
-            "example": 35.0
+            "example": 35
           },
           "companySplitPercent": {
             "type": "number",
             "minimum": 0,
             "maximum": 100,
-            "example": 65.0
+            "example": 65
           }
         },
         "required": [
@@ -18902,7 +19139,7 @@
           "amount": {
             "type": "number",
             "minimum": 1,
-            "example": 4500.0
+            "example": 4500
           },
           "note": {
             "type": "string",
@@ -19023,7 +19260,7 @@
           "approvedAmount": {
             "type": "number",
             "minimum": 0,
-            "example": 350.0
+            "example": 350
           },
           "notes": {
             "type": "string",
@@ -19068,7 +19305,7 @@
           "amountPaid": {
             "type": "number",
             "minimum": 1,
-            "example": 125000.0
+            "example": 125000
           },
           "paymentDate": {
             "type": "string",
@@ -19218,6 +19455,13 @@
             "type": "string",
             "example": "Warehouse A, Peenya, Bangalore"
           },
+          "pickupShortName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 150,
+            "example": "Peenya",
+            "description": "Optional concise pickup place name (auto-extracted from pickupAddress if omitted)"
+          },
           "pickupLatitude": {
             "type": "number",
             "example": 13.0312
@@ -19229,6 +19473,13 @@
           "dropAddress": {
             "type": "string",
             "example": "Distribution Center, Whitefield, Bangalore"
+          },
+          "dropShortName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 150,
+            "example": "Whitefield",
+            "description": "Optional concise drop place name (auto-extracted from dropAddress if omitted)"
           },
           "dropLatitude": {
             "type": "number",
@@ -19294,9 +19545,21 @@
             "type": "string",
             "example": "Warehouse A, Peenya, Bangalore"
           },
+          "pickupShortName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 150,
+            "example": "Peenya"
+          },
           "dropAddress": {
             "type": "string",
             "example": "Distribution Center, Whitefield, Bangalore"
+          },
+          "dropShortName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 150,
+            "example": "Whitefield"
           },
           "vehicleNeeded": {
             "type": "string",
@@ -19670,13 +19933,15 @@
       "StartTripRequest": {
         "type": "object",
         "properties": {
-          "startSelfieKey": {
+          "selfiePath": {
             "type": "string",
-            "example": "trips/selfies/start_123.jpg"
+            "minLength": 1,
+            "maxLength": 512,
+            "example": "trip-start-selfies/driver-uuid/trip-uuid/upload-uuid"
           }
         },
         "required": [
-          "startSelfieKey"
+          "selfiePath"
         ]
       },
       "VerifyCloseSelfieRequest": {
@@ -19720,7 +19985,7 @@
           "amount": {
             "type": "number",
             "minimum": 1,
-            "example": 150.0
+            "example": 150
           },
           "description": {
             "type": "string",
@@ -19735,37 +20000,6 @@
           "category",
           "amount",
           "receiptS3Key"
-        ]
-      },
-      "CreateDriverConcernRequest": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "DELAY",
-              "ACCIDENT",
-              "BREAKDOWN",
-              "OTHER"
-            ],
-            "example": "BREAKDOWN"
-          },
-          "description": {
-            "type": "string",
-            "example": "Flat tire on highway kilometer stone 42"
-          },
-          "latitude": {
-            "type": "number",
-            "example": 12.9716
-          },
-          "longitude": {
-            "type": "number",
-            "example": 77.5946
-          }
-        },
-        "required": [
-          "type",
-          "description"
         ]
       },
       "DriverPhoneSendOtpRequest": {
@@ -20103,6 +20337,109 @@
           }
         }
       },
+      "RegionAdminContact": {
+        "type": "object",
+        "properties": {
+          "adminId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Kochi Ops Admin"
+          },
+          "role": {
+            "type": "string",
+            "example": "ADMIN"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "example": "+919800000001"
+          },
+          "whatsapp": {
+            "type": "string",
+            "nullable": true,
+            "example": "+919800000001"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "nullable": true,
+            "example": "kochi.ops@hired.local"
+          },
+          "emergencyNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "+919800000002"
+          }
+        }
+      },
+      "RegionalSupportGroup": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "example": "Kochi"
+              },
+              "code": {
+                "type": "string",
+                "example": "KOCHI"
+              }
+            }
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegionAdminContact"
+            }
+          }
+        }
+      },
+      "DriverSupportContactsResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "statusCode": {
+            "type": "integer",
+            "example": 200
+          },
+          "message": {
+            "type": "string",
+            "example": "Support contacts retrieved"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "regions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RegionalSupportGroup"
+                }
+              },
+              "fallback": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RegionAdminContact"
+                  }
+                ],
+                "nullable": true
+              }
+            }
+          }
+        }
+      },
       "ReviewDriverBankRequest": {
         "type": "object",
         "properties": {
@@ -20423,7 +20760,7 @@
           },
           "totalExpenses": {
             "type": "number",
-            "example": 3200.0
+            "example": 3200
           },
           "status": {
             "type": "string",
@@ -20466,15 +20803,15 @@
                 },
                 "fareAmount": {
                   "type": "number",
-                  "example": 3200.0
+                  "example": 3200
                 },
                 "expenseAmount": {
                   "type": "number",
-                  "example": 150.0
+                  "example": 150
                 },
                 "totalAmount": {
                   "type": "number",
-                  "example": 3350.0
+                  "example": 3350
                 }
               }
             }
@@ -20551,6 +20888,105 @@
         "required": [
           "status",
           "data"
+        ]
+      },
+      "DriverAddressObject": {
+        "type": "object",
+        "properties": {
+          "houseName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Rose Villa, Flat 2B"
+          },
+          "addressLine": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "MG Road, Kakkanad"
+          },
+          "district": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Ernakulam"
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Kerala"
+          },
+          "pinCode": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "example": "682030"
+          }
+        },
+        "required": [
+          "houseName",
+          "addressLine",
+          "district",
+          "state",
+          "pinCode"
+        ]
+      },
+      "UpsertDriverAddressRequest": {
+        "type": "object",
+        "properties": {
+          "sameAsPermanent": {
+            "type": "boolean",
+            "example": false
+          },
+          "permanent": {
+            "$ref": "#/components/schemas/DriverAddressObject"
+          },
+          "current": {
+            "$ref": "#/components/schemas/DriverAddressObject"
+          }
+        },
+        "required": [
+          "sameAsPermanent",
+          "permanent"
+        ]
+      },
+      "DriverAddressPayload": {
+        "type": "object",
+        "properties": {
+          "sameAsPermanent": {
+            "type": "boolean"
+          },
+          "permanent": {
+            "$ref": "#/components/schemas/DriverAddressObject"
+          },
+          "current": {
+            "$ref": "#/components/schemas/DriverAddressObject"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "sameAsPermanent",
+          "permanent",
+          "current",
+          "updatedAt"
+        ]
+      },
+      "DriverAddressResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SuccessEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DriverAddressPayload"
+              }
+            }
+          }
         ]
       }
     }

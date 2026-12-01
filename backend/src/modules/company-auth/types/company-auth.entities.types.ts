@@ -1,4 +1,4 @@
-import type { CompanyPublicDto, PasskeyDto } from './company-auth.types.js';
+import type { CompanyPublicDto, CompanyRegionDto, PasskeyDto } from './company-auth.types.js';
 
 export enum CompanyLoginMethod {
   PASSWORD = 'PASSWORD',
@@ -19,9 +19,11 @@ export interface CompanyEntityProps {
   driverSplitPercent: number;
   companySplitPercent: number;
   isActive: boolean;
+  isSuspended?: boolean;
   mustChangePassword: boolean;
   currentChallenge: string | null;
   challengeExpiresAt: Date | null;
+  regions?: CompanyRegionDto[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -40,9 +42,11 @@ export class CompanyEntity {
   public get driverSplitPercent(): number { return this.props.driverSplitPercent; }
   public get companySplitPercent(): number { return this.props.companySplitPercent; }
   public get isActive(): boolean { return this.props.isActive; }
+  public get isSuspended(): boolean { return this.props.isSuspended ?? false; }
   public get mustChangePassword(): boolean { return this.props.mustChangePassword; }
   public get currentChallenge(): string | null { return this.props.currentChallenge; }
   public get challengeExpiresAt(): Date | null { return this.props.challengeExpiresAt; }
+  public get regions(): CompanyRegionDto[] | undefined { return this.props.regions; }
   public get createdAt(): Date { return this.props.createdAt; }
   public get updatedAt(): Date { return this.props.updatedAt; }
 
@@ -58,7 +62,9 @@ export class CompanyEntity {
       driverSplitPercent: this.props.driverSplitPercent,
       companySplitPercent: this.props.companySplitPercent,
       isActive: this.props.isActive,
+      isSuspended: this.props.isSuspended ?? false,
       mustChangePassword: this.props.mustChangePassword,
+      ...(this.props.regions !== undefined ? { regions: this.props.regions } : {}),
       createdAt: this.props.createdAt.toISOString(),
       updatedAt: this.props.updatedAt.toISOString(),
     };

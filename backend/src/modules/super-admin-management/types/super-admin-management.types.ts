@@ -20,6 +20,7 @@ export interface AdminRecord {
   regionIds: string[];
   regions: StaffRegionSummary[];
   status: UserStatus;
+  hasSignedIn: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -28,7 +29,7 @@ export interface AdminListQuery {
   page: number;
   limit: number;
   search?: string;
-  status?: UserStatus | 'INACTIVE';
+  status?: UserStatus | 'INACTIVE' | 'INVITED';
   role?: ManageableAdminRole;
   regionId?: string;
 }
@@ -36,7 +37,7 @@ export interface AdminListQuery {
 export interface CreateAdminDto {
   fullName?: string;
   email: string;
-  phone?: string | null;
+  phone: string;
   role?: ManageableAdminRole;
   regionIds?: string[];
   canViewPrices?: boolean;
@@ -73,7 +74,7 @@ export interface AdminResponse {
   regionIds: string[];
   regions: StaffRegionSummary[];
   isActive: boolean;
-  status: UserStatus;
+  status: UserStatus | 'INVITED';
   createdAt: string;
   updatedAt: string;
 }

@@ -4,6 +4,7 @@ import { Modal, Button, Alert } from '@/Components/Ui'
 import { toast } from '@/Store/UseToastStore'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useVerifyStatement } from '../Hooks/UseStatementQueries'
+import { StatementLineItemsPreview } from './StatementLineItemsPreview'
 import type { Statement } from '../Types'
 
 interface VerifyStatementModalProps {
@@ -123,7 +124,7 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
             <span className="font-bold text-text">
               ₹{(
                 Number(statement.totalTripAmount || 0) +
-                Number(statement.submittedExpenses ?? statement.totalExpenses ?? 0)
+                Number(statement.invoiceTotal != null ? statement.invoiceTotal - statement.totalTripAmount : statement.totalExpenses ?? 0)
               ).toLocaleString('en-IN')}
             </span>
           </div>
@@ -132,6 +133,9 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
             <span className="font-medium text-text">{statement.creatorAdminEmail || statement.creatorAdminId}</span>
           </div>
         </div>
+
+        {/* Trip Breakdown & Inspect Links Before Approving */}
+        <StatementLineItemsPreview statement={statement} onNavigate={onClose} />
 
         {/* Action Decision Toggle */}
         <div>
@@ -181,7 +185,7 @@ export function VerifyStatementModal({ isOpen, onClose, statement }: VerifyState
             placeholder={
               action === 'REJECT'
                 ? 'Detail the discrepancy or reason for returning this draft to the creator...'
-                : 'Audited splits and line items against partner agreement'
+                : 'Audited fares, driver payouts, and line items against partner agreement'
             }
             className={`w-full bg-page border rounded-xl p-2.5 text-xs text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none ${
               notesError ? 'border-danger' : 'border-border'

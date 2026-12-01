@@ -28,7 +28,7 @@ export function normalizeTripStatus(status?: string, rawApiStatus?: string): str
  */
 export function isReceivedStatus(status?: string, rawApiStatus?: string): boolean {
   const norm = normalizeTripStatus(status, rawApiStatus);
-  return norm === 'RECEIVED';
+  return norm === 'RECEIVED' || norm === 'HELD_FOR_CREDIT_APPROVAL';
 }
 
 /**
@@ -59,6 +59,7 @@ export function canShowDetails(status?: string, rawApiStatus?: string): boolean 
   const norm = normalizeTripStatus(status, rawApiStatus);
   return (
     norm === 'RECEIVED' ||
+    norm === 'HELD_FOR_CREDIT_APPROVAL' ||
     norm === 'ACCEPTED' ||
     norm === 'DRIVER_ASSIGNED' ||
     norm === 'COMPLETED' ||
@@ -71,24 +72,26 @@ export function canShowDetails(status?: string, rawApiStatus?: string): boolean 
  * Determines whether a transportation request is eligible for editing.
  * Permitted ONLY for:
  * - RECEIVED
+ * - HELD_FOR_CREDIT_APPROVAL
  * - ACCEPTED
  */
 export function canEditRequest(request?: TransportationRequestItem | null): boolean {
   if (!request) return false;
   const norm = normalizeTripStatus(request.status, request.rawApiData?.status);
-  return norm === 'RECEIVED' || norm === 'ACCEPTED';
+  return norm === 'RECEIVED' || norm === 'HELD_FOR_CREDIT_APPROVAL' || norm === 'ACCEPTED';
 }
 
 /**
  * Determines whether a transportation request can be cancelled by the corporate user.
  * Permitted ONLY for:
  * - RECEIVED
+ * - HELD_FOR_CREDIT_APPROVAL
  * - ACCEPTED
  */
 export function canCancelRequest(request?: TransportationRequestItem | null): boolean {
   if (!request) return false;
   const norm = normalizeTripStatus(request.status, request.rawApiData?.status);
-  return norm === 'RECEIVED' || norm === 'ACCEPTED';
+  return norm === 'RECEIVED' || norm === 'HELD_FOR_CREDIT_APPROVAL' || norm === 'ACCEPTED';
 }
 
 /**

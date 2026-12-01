@@ -20,7 +20,19 @@ function createMockPrismaTx(record: any, overrides: Record<string, any> = {}) {
       }),
     },
     companyCreditLimit: {
-      upsert: vi.fn().mockResolvedValue({}),
+      findUnique: vi.fn().mockResolvedValue({
+        creditLimit: new Prisma.Decimal(100000),
+        usedCredit: new Prisma.Decimal(20000),
+        reservedCredit: new Prisma.Decimal(5000),
+      }),
+      upsert: vi.fn().mockResolvedValue({
+        creditLimit: new Prisma.Decimal(500000),
+        usedCredit: new Prisma.Decimal(20000),
+        reservedCredit: new Prisma.Decimal(5000),
+      }),
+    },
+    companyCreditLedger: {
+      create: vi.fn().mockResolvedValue({}),
     },
     clientPriceChart: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -42,6 +54,7 @@ function createMockPrismaTx(record: any, overrides: Record<string, any> = {}) {
       }),
     },
     tripPayoutSnapshot: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       upsert: vi.fn().mockResolvedValue({}),
     },
     tripCommercial: {
@@ -125,6 +138,16 @@ describe('Phase 2 Workstream 1 & 7: Approval Side-Effects & Price Chart Versioni
         }),
       }),
     );
+    expect(tx.companyCreditLedger.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        companyId,
+        type: 'LIMIT_UPDATED',
+        previousLimit: new Prisma.Decimal(100000),
+        newLimit: new Prisma.Decimal(500000),
+        referenceId: record.id,
+        createdById: 'reviewer-admin-1',
+      }),
+    });
   });
 
   it('applies CLIENT_PRICE_CHART non-destructive versioning on approval', async () => {
@@ -217,7 +240,7 @@ describe('Phase 2 Workstream 1 & 7: Approval Side-Effects & Price Chart Versioni
     });
   });
 
-  it('applies OUTSOURCED_PAYOUT approval, releases snapshot, updates commercial, and credits ledger', async () => {
+  it('advances Admin confirmation of above-limit outsourced share without releasing payout', async () => {
     const tripId = randomUUID();
     const record = {
       id: randomUUID(),
@@ -227,6 +250,8 @@ describe('Phase 2 Workstream 1 & 7: Approval Side-Effects & Price Chart Versioni
       requestedById: 'ops-1',
       reviewedById: null,
       status: ApprovalStatus.PENDING,
+      outsourcedReviewStage: 'ADMIN_CONFIRMATION',
+      outsourcedThreshold: new Prisma.Decimal(1000),
       payloadJson: { outsourcedAmount: 1500 },
       rejectionReason: null,
       reviewedAt: null,
@@ -234,29 +259,28 @@ describe('Phase 2 Workstream 1 & 7: Approval Side-Effects & Price Chart Versioni
       updatedAt: new Date(),
     };
     const { prisma, tx } = createMockPrismaTx(record);
+    tx.$queryRaw = vi.fn();
+    tx.approvalRequest.findUniqueOrThrow.mockResolvedValue({
+      ...record,
+      outsourcedReviewStage: 'LEAD_HEAD_SIGN_OFF',
+      confirmedById: 'reviewer-admin-1',
+      confirmedAt: new Date(),
+    });
     const service = new ApprovalsService(new PrismaApprovalsRepository(prisma));
 
-    await service.decideApproval(record.id, 'reviewer-admin-1', { decision: 'APPROVE' });
+    const result = await service.decideApproval(record.id, 'reviewer-admin-1', { decision: 'APPROVE' }, 'SUPER_ADMIN');
 
-    expect(tx.tripPayoutSnapshot.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { tripId },
-        update: expect.objectContaining({
-          isHeldForReview: false,
-          releasedById: 'reviewer-admin-1',
-        }),
+    expect(result).toMatchObject({ status: 'PENDING', reviewStage: 'LEAD_HEAD_SIGN_OFF' });
+    expect(tx.approvalRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: record.id, status: 'PENDING', outsourcedReviewStage: 'ADMIN_CONFIRMATION' },
+      data: expect.objectContaining({
+        outsourcedReviewStage: 'LEAD_HEAD_SIGN_OFF',
+        confirmedById: 'reviewer-admin-1',
+        slaEscalatedAt: null,
       }),
-    );
-    expect(tx.tripCommercial.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { tripId },
-        update: expect.objectContaining({
-          payoutStatus: 'CREDITED',
-          payoutHoldStatus: 'APPROVED',
-        }),
-      }),
-    );
-    expect(tx.financialTransaction.createMany).toHaveBeenCalledTimes(1);
+    });
+    expect(tx.tripPayoutSnapshot.upsert).not.toHaveBeenCalled();
+    expect(tx.financialTransaction.createMany).not.toHaveBeenCalled();
   });
 
   it('versions charts non-destructively in PrismaPriceChartsRepository without deleting old bands', async () => {

@@ -22,6 +22,7 @@ export class OrdersSummaryReportService implements IOrdersSummaryReportService {
     const sourceFilter = dto.source && dto.source !== 'ALL' ? (dto.source as OrderSource) : undefined;
 
     const orders = await this.repository.findOrdersForReports({
+      ...(dto.regionIds && { regionIds: dto.regionIds }),
       startDate,
       endDate,
       companyId: dto.companyId,

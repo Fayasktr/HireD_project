@@ -8,13 +8,20 @@
  */
 
 import {
+  Prisma,
   PrismaClient,
   Company as PrismaCompany,
   CompanyPasskey as PrismaPasskey,
   CompanyPasswordResetToken as PrismaCompanyPasswordResetToken,
   CompanyLoginMethod,
 } from '@prisma/client';
-import { BadRequestError } from '../../../shared/errors/app.error.js';
+import {
+  BadRequestError,
+  AccountSuspendedError,
+  ConflictError,
+  EmailAlreadyExistsError,
+  NotFoundError,
+} from '../../../shared/errors/app.error.js';
 import {
   AtomicPasswordResetInput,
   CompanyEntity,
@@ -28,6 +35,7 @@ import {
   ICompanyPasskeyRepository,
   ICompanyPasswordResetRepository,
   ICompanyRefreshTokenRepository,
+  UpdateCompanyProfileInput,
 } from '../types/company-auth.types.js';
 
 /** Company row + linked user credentials (email/phone/password live on users). */
@@ -37,6 +45,13 @@ type CompanyWithUser = PrismaCompany & {
     phone: string | null;
     passwordHash: string;
   };
+  regions?: Array<{
+    region: {
+      id: string;
+      name: string;
+      code: string;
+    };
+  }>;
 };
 
 const companyWithUserInclude = {
@@ -45,6 +60,19 @@ const companyWithUserInclude = {
       email: true,
       phone: true,
       passwordHash: true,
+    },
+  },
+  regions: {
+    where: { region: { isActive: true } },
+    orderBy: { region: { name: 'asc' as const } },
+    select: {
+      region: {
+        select: {
+          id: true,
+          name: true,
+          code: true,
+        },
+      },
     },
   },
 } as const;
@@ -73,9 +101,11 @@ export class PrismaCompanyAuthRepository
       driverSplitPercent: Number(raw.driverSplitPercent),
       companySplitPercent: Number(raw.companySplitPercent),
       isActive: raw.isActive,
+      isSuspended: raw.isSuspended,
       mustChangePassword: raw.mustChangePassword,
       currentChallenge: raw.currentChallenge,
       challengeExpiresAt: raw.challengeExpiresAt,
+      regions: raw.regions?.map((entry) => entry.region) ?? [],
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
     });
@@ -129,9 +159,74 @@ export class PrismaCompanyAuthRepository
     return record ? this.toCompanyDomain(record) : null;
   }
 
+  public async updateContactProfile(
+    companyId: string,
+    input: UpdateCompanyProfileInput
+  ): Promise<CompanyEntity> {
+    const normalizedEmail = input.contactEmail.toLowerCase().trim();
+    const trimmedPerson = input.contactPerson.trim();
+    const trimmedPhone = input.contactPhone.trim();
+
+    try {
+      const updated = await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.company.findUnique({
+          where: { id: companyId },
+          select: { userId: true },
+        });
+        if (!existing) {
+          throw new NotFoundError('Company', companyId);
+        }
+
+        const emailOwner = await tx.user.findFirst({
+          where: { email: normalizedEmail, NOT: { id: existing.userId } },
+          select: { id: true },
+        });
+        if (emailOwner) {
+          throw new EmailAlreadyExistsError('A company with this email address already exists.');
+        }
+
+        const phoneOwner = await tx.user.findFirst({
+          where: { phone: trimmedPhone, NOT: { id: existing.userId } },
+          select: { id: true },
+        });
+        if (phoneOwner) {
+          throw new ConflictError('A company with this phone number already exists.');
+        }
+
+        return tx.company.update({
+          where: { id: companyId },
+          data: {
+            contactPerson: trimmedPerson,
+            user: {
+              update: {
+                fullName: trimmedPerson,
+                email: normalizedEmail,
+                phone: trimmedPhone,
+              },
+            },
+          },
+          include: companyWithUserInclude,
+        });
+      });
+
+      return this.toCompanyDomain(updated);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        const target = String(error.meta?.target);
+        if (target.includes('email')) {
+          throw new EmailAlreadyExistsError('A company with this email address already exists.');
+        }
+        if (target.includes('phone')) {
+          throw new ConflictError('A company with this phone number already exists.');
+        }
+      }
+      throw error;
+    }
+  }
+
   public async changePassword(companyId: string, oldHash: string, newHash: string): Promise<boolean> {
     return this.prisma.$transaction(async tx => {
-      const company = await tx.company.findFirst({ where: { id: companyId, isActive: true }, select: { userId: true } });
+      const company = await tx.company.findFirst({ where: { id: companyId, isActive: true, isSuspended: false }, select: { userId: true } });
       if (!company) return false;
       const changed = await tx.user.updateMany({ where: { id: company.userId, passwordHash: oldHash }, data: { passwordHash: newHash } });
       if (changed.count !== 1) return false;
@@ -148,10 +243,13 @@ export class PrismaCompanyAuthRepository
     const record = await this.prisma.$transaction(async (tx) => {
       const company = await tx.company.findUnique({
         where: { id: companyId },
-        select: { userId: true },
+        select: { userId: true, isSuspended: true },
       });
       if (!company) {
         throw new BadRequestError('Company not found');
+      }
+      if (company.isSuspended) {
+        throw new AccountSuspendedError('Account suspended. Please contact operations.');
       }
 
       await tx.user.update({

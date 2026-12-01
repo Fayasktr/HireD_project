@@ -303,14 +303,14 @@ export async function fetchDriverProfileDetails(
     kycOverview,
     ongoingTrip,
     upcomingAssignedTrips,
-    totalCompletedTripsCount,
+    tripCounts,
     availability,
     contract,
   ] = await Promise.all([
     host.getDriverDocuments(driverId),
     host.repository.findOngoingTripByDriverId(driverId),
     host.repository.findUpcomingAssignedTripsByDriverId(driverId),
-    host.repository.countCompletedTripsByDriverId(driverId),
+    host.repository.getDriverTripCounts(driverId),
     host.repository.getDriverAvailability(driverId).catch(() => ({
       driverId,
       unavailableDates: [],
@@ -341,9 +341,8 @@ export async function fetchDriverProfileDetails(
     upcomingAssignedTrips,
     fleetReadiness: {
       isAvailableForDispatch,
-      activeOngoingTripsCount: ongoingTrip ? 1 : 0,
+      ...tripCounts,
       upcomingAssignedTripsCount: upcomingAssignedTrips.length,
-      totalCompletedTripsCount,
       kycCompliant: kycOverview.compliance.isFullyCompliant,
     },
     unavailableDates: availability.unavailableDates,

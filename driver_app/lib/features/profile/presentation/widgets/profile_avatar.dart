@@ -54,9 +54,9 @@ class ProfileAvatar extends StatelessWidget {
             ),
           ),
           if (isUploading)
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
-                color: Color(0x66000000),
+                color: AppColors.brandDeep.withValues(alpha: 0.45),
                 shape: BoxShape.circle,
               ),
               child: Center(

@@ -28,20 +28,20 @@ interface DailyAvailabilityTableProps {
 /**
  * Calculates remaining SLA time for a 3-hour resolution window (PRD FR-406).
  */
-function getSlaStatus(createdAt: string, escalatedAt?: string | null) {
+function getSlaStatus(slaDueAt?: string | null, escalatedAt?: string | null) {
   if (escalatedAt) {
     return { isOverdue: true, label: 'ESCALATED TO HEAD', color: 'bg-rose-100 text-rose-800 border-rose-300' }
   }
 
-  const createdTime = new Date(createdAt).getTime()
-  const now = Date.now()
-  const elapsedMinutes = Math.floor((now - createdTime) / 60000)
-  const remainingMinutes = 180 - elapsedMinutes // 3 hours = 180 mins
+  if (!slaDueAt) return { isOverdue: false, label: '—', color: 'border-border text-text-muted' }
+
+  const remainingMs = new Date(slaDueAt).getTime() - Date.now()
+  const remainingMinutes = Math.ceil(remainingMs / 60000)
 
   if (remainingMinutes <= 0) {
     return {
       isOverdue: true,
-      label: 'SLA BREACHED • ESCALATED',
+      label: 'SLA BREACHED',
       color: 'bg-rose-100 text-rose-800 border-rose-300 animate-pulse',
     }
   }
@@ -103,6 +103,9 @@ export const DailyAvailabilityTable: React.FC<DailyAvailabilityTableProps> = ({
     admin?.role === 'SUPER_ADMIN' ||
     admin?.role === 'super_admin'
   )
+
+  const canReviewLeave = isSuperAdmin || admin?.role === 'ADMIN'
+  const canSetSchedule = canReviewLeave || admin?.role === 'HR'
 
   const { data, isLoading, refetch } = useLeaveRequests({
     regionId: isSuperAdmin && selectedRegionIds.length === 1 ? selectedRegionIds[0] : undefined,
@@ -186,7 +189,7 @@ export const DailyAvailabilityTable: React.FC<DailyAvailabilityTableProps> = ({
   const pendingCount = requests.filter((r) => r.requestStatus === 'PENDING').length
   const urgentCount = requests.filter((r) => {
     if (r.requestStatus !== 'PENDING') return false
-    const sla = getSlaStatus(r.createdAt, r.escalatedAt)
+    const sla = getSlaStatus(r.slaDueAt, r.escalatedAt)
     return sla.isOverdue || sla.label.includes('Urgent')
   }).length
 
@@ -216,23 +219,25 @@ export const DailyAvailabilityTable: React.FC<DailyAvailabilityTableProps> = ({
           </div>
         </div>
 
-        <div className="p-4 bg-surface rounded-2xl border border-border shadow-2xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider">First-Week Setup</p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsFirstWeekModalOpen(true)}
-              className="mt-2 text-xs font-semibold flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Configure Schedule</span>
-            </Button>
+        {canSetSchedule && (
+          <div className="p-4 bg-surface rounded-2xl border border-border shadow-2xs flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider">First-Week Setup</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsFirstWeekModalOpen(true)}
+                className="mt-2 text-xs font-semibold flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Configure Schedule</span>
+              </Button>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <Calendar className="w-5 h-5" />
+            </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <Calendar className="w-5 h-5" />
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Toolbar: Status Filter Tabs, Region Filter & Refresh */}
@@ -311,7 +316,7 @@ export const DailyAvailabilityTable: React.FC<DailyAvailabilityTableProps> = ({
               </thead>
               <tbody className="divide-y divide-border/60 text-xs">
                 {filteredRequests.map((req) => {
-                  const sla = getSlaStatus(req.createdAt, req.escalatedAt)
+                  const sla = getSlaStatus(req.slaDueAt, req.escalatedAt)
                   const isPending = req.requestStatus === 'PENDING'
 
                   return (
@@ -383,7 +388,7 @@ export const DailyAvailabilityTable: React.FC<DailyAvailabilityTableProps> = ({
 
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
-                        {isPending ? (
+                        {isPending && canReviewLeave ? (
                           <div className="flex items-center justify-end gap-1.5">
                             <Button
                               size="sm"
@@ -406,7 +411,7 @@ export const DailyAvailabilityTable: React.FC<DailyAvailabilityTableProps> = ({
                           </div>
                         ) : (
                           <span className="text-[11px] text-text-muted italic">
-                            {req.reviewReason ? `"${req.reviewReason}"` : 'Completed'}
+                            {req.reviewReason ? `"${req.reviewReason}"` : isPending ? 'Awaiting Admin' : 'Completed'}
                           </span>
                         )}
                       </td>

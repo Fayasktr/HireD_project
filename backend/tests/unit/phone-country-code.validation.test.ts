@@ -9,7 +9,7 @@ import { registerSchema } from '../../src/modules/auth/validations/auth.validati
 import { createAdminSchema, updateAdminSchema } from '../../src/modules/super-admin-management/validations/super-admin-management.validation.js';
 
 describe('phone country code validation', () => {
-  it.each(['9876543210', '919876543210', '+91 9876543210', '+0123456789', '+91abc'])('rejects %s', (phone) => {
+  it.each(['9876543210', '919876543210', '+91 9876543210', '+0123456789', '+91abc', '+915123456789', '+91987654321', '+9198765432101'])('rejects %s', (phone) => {
     expect(phoneSchema.safeParse(phone).success).toBe(false);
   });
 

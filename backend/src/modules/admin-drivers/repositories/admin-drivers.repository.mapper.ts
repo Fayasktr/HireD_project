@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import {
   AdminDriverEntity,
   AdminDriverDocumentEntity,
@@ -65,6 +66,25 @@ export const driverUserInclude = {
     },
   },
 } as const;
+
+export const driverPreferredZonesInclude = {
+  region: { select: { name: true } },
+  assignedRegions: {
+    select: { region: { select: { name: true } } },
+    orderBy: { region: { name: 'asc' } },
+  },
+} satisfies Prisma.DriverInclude;
+
+export function mapDriverPreferredZones(record: {
+  region?: { name: string } | null;
+  assignedRegions?: { region: { name: string } }[];
+}): string[] {
+  if (!record.assignedRegions?.length) return [];
+
+  const names = record.assignedRegions.map(({ region }) => region.name);
+  if (record.region) names.unshift(record.region.name);
+  return [...new Set(names)];
+}
 
 export const driverNameSelect = {
   id: true,

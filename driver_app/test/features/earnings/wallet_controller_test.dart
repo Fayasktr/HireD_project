@@ -43,6 +43,26 @@ void main() {
     });
 
     test(
+      'should keep the earnings card when only the ledger fails to load',
+      () async {
+        repository.monthTransactionsResult = const Left(
+          ServerFailure('Invalid response from server'),
+        );
+
+        await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+
+        expect(controller.status, WalletStatus.empty);
+        expect(controller.snapshot?.summary.totalEarnedRupees, 48750);
+        expect(
+          controller.transactionsErrorMessage,
+          'Invalid response from server',
+        );
+        expect(controller.errorMessage, isNull);
+        expect(controller.periodSelectionEnabled, isTrue);
+      },
+    );
+
+    test(
       'should show the failure and disable the month filter when the load fails',
       () async {
         repository.earningsResult = const Left(NetworkFailure('offline'));
@@ -173,7 +193,8 @@ void main() {
 
         expect(controller.status, WalletStatus.loaded);
         expect(controller.snapshot?.summary.totalEarnedRupees, 48750);
-        expect(controller.transactionsErrorMessage, 'offline');
+        expect(controller.showingCachedOffline, isTrue);
+        expect(controller.transactionsErrorMessage, isNull);
       },
     );
   });

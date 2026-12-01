@@ -294,7 +294,7 @@ export async function allocateSplitPayout(
     }
 
     for (const alloc of input.allocations) {
-      const trip = await tx.trip.findUnique({ where: { id: alloc.tripId }, include: { commercial: true } });
+      const trip = await tx.trip.findUnique({ where: { id: alloc.tripId }, include: { commercial: true, driver: { select: { driverType: true } } } });
       if (
         !trip ||
         trip.driverId !== alloc.driverId ||
@@ -304,6 +304,9 @@ export async function allocateSplitPayout(
         (trip.commercial?.walletCreditAmount && trip.commercial.walletCreditAmount.greaterThan(0))
       ) {
         throw new ConflictError('Trip earnings have already been recognized or ownership changed');
+      }
+      if (trip.driver?.driverType === 'OUTSOURCED') {
+        throw new ConflictError('Use the outsourced-share workflow to pay this trip.');
       }
       await postTripEarning(tx, trip, alloc.amount.toString(), input.allocatedAt);
 

@@ -18,6 +18,9 @@ class StorageKeys {
   /// `true` after a successful `POST .../submit`.
   static const String onboardingCompleted = 'onboardingCompleted';
 
+  /// `true` after residential address was saved during onboarding.
+  static const String isAddressSubmitted = 'isAddressSubmitted';
+
   /// `true` after vehicle profile was saved during onboarding.
   static const String vehicleDetailsSaved = 'vehicleDetailsSaved';
 

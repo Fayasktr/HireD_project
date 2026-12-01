@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/earnings/data/cache/wallet_duty_cache.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_snapshot.dart';
 import 'package:driver_app/features/earnings/domain/usecases/load_driver_wallet_usecase.dart';
@@ -16,6 +20,7 @@ class WalletController extends ChangeNotifier {
   WalletSnapshot? _snapshot;
   String? _errorMessage;
   String? _transactionsErrorMessage;
+  bool _showingCachedOffline = false;
   bool _loadInFlight = false;
   bool _transactionsLoading = false;
   DateTime? _lastNowUtc;
@@ -31,7 +36,13 @@ class WalletController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   /// Set when a filter reload fails; the earnings card stays visible.
+  ///
+  /// Network / offline failures use [showingCachedOffline] instead so the
+  /// transactions block does not swap to a mid-page Retry.
   String? get transactionsErrorMessage => _transactionsErrorMessage;
+
+  /// True when the wallet card is last-good cache and the network is down.
+  bool get showingCachedOffline => _showingCachedOffline;
 
   bool get isTransactionsLoading => _transactionsLoading;
 
@@ -114,8 +125,21 @@ class WalletController extends ChangeNotifier {
     }
     _lastNowUtc = nowUtc;
     _lastUtcOffset = utcOffset;
+
+    if (_snapshot == null) {
+      final cached = WalletDutyCache.read();
+      if (cached != null) {
+        _snapshot = cached;
+        _status = WalletStatus.empty;
+        _showingCachedOffline = true;
+        notifyListeners();
+      }
+    }
+
     _loadInFlight = true;
-    _status = WalletStatus.loading;
+    if (_snapshot == null) {
+      _status = WalletStatus.loading;
+    }
     _errorMessage = null;
     _transactionsErrorMessage = null;
     notifyListeners();
@@ -131,22 +155,44 @@ class WalletController extends ChangeNotifier {
 
       result.fold(
         (failure) {
-          _status = WalletStatus.error;
-          _errorMessage = failure.message;
-          _snapshot = null;
+          if (_snapshot != null && failure is NetworkFailure) {
+            _applyOfflineCachedCard();
+          } else {
+            _status = WalletStatus.error;
+            _errorMessage = failure.message;
+            _snapshot = null;
+            _transactionsErrorMessage = null;
+            _showingCachedOffline = false;
+          }
         },
         (snapshot) {
           _snapshot = snapshot;
           _errorMessage = null;
+          _showingCachedOffline = false;
+          _transactionsErrorMessage = snapshot.transactionsError;
           _status = snapshot.transactions.isEmpty
               ? WalletStatus.empty
               : WalletStatus.loaded;
+          if (_period == WalletPeriod.thisMonth) {
+            unawaited(WalletDutyCache.saveSummary(snapshot.summary));
+          }
         },
       );
     } finally {
       _loadInFlight = false;
       notifyListeners();
     }
+  }
+
+  void _applyOfflineCachedCard() {
+    final summary = _snapshot?.summary;
+    if (summary == null) return;
+    _showingCachedOffline = true;
+    _transactionsErrorMessage = null;
+    _errorMessage = null;
+    // Keep the card; do not surface a mid-page Retry for transactions.
+    _snapshot = WalletSnapshot(summary: summary, transactions: const []);
+    _status = WalletStatus.empty;
   }
 
   Future<void> selectPeriod(WalletPeriod period) {
@@ -225,16 +271,26 @@ class WalletController extends ChangeNotifier {
 
       result.fold(
         (failure) {
-          // Keep the last successful card + list visible after a pull fails.
-          _transactionsErrorMessage = failure.message;
+          if (failure is NetworkFailure) {
+            // Keep the card; soft offline banner instead of mid-page Retry.
+            _showingCachedOffline = true;
+            _transactionsErrorMessage = null;
+          } else {
+            _transactionsErrorMessage = failure.message;
+            _showingCachedOffline = false;
+          }
         },
         (snapshot) {
           _snapshot = snapshot;
           _errorMessage = null;
           _transactionsErrorMessage = null;
+          _showingCachedOffline = false;
           _status = snapshot.transactions.isEmpty
               ? WalletStatus.empty
               : WalletStatus.loaded;
+          if (_period == WalletPeriod.thisMonth) {
+            unawaited(WalletDutyCache.saveSummary(snapshot.summary));
+          }
         },
       );
     } finally {
@@ -273,7 +329,13 @@ class WalletController extends ChangeNotifier {
 
       result.fold(
         (failure) {
-          _transactionsErrorMessage = failure.message;
+          if (failure is NetworkFailure) {
+            _showingCachedOffline = true;
+            _transactionsErrorMessage = null;
+          } else {
+            _transactionsErrorMessage = failure.message;
+            _showingCachedOffline = false;
+          }
         },
         (transactions) {
           _snapshot = WalletSnapshot(
@@ -281,6 +343,7 @@ class WalletController extends ChangeNotifier {
             transactions: transactions,
           );
           _transactionsErrorMessage = null;
+          _showingCachedOffline = false;
           _status = transactions.isEmpty
               ? WalletStatus.empty
               : WalletStatus.loaded;

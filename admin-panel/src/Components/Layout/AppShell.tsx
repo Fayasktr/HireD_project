@@ -5,7 +5,8 @@ import {
   LayoutDashboard,
   Inbox,
   Truck,
-  ShieldAlert,
+  History,
+  Activity,
   Users,
   UserPlus,
   Building2,
@@ -24,10 +25,12 @@ import type { Permission } from '@/Features/Auth/Utils/Permissions'
 import { Modal, Button } from '@/Components/Ui'
 import { TopNavbar } from '@/Components/Layout/TopNavbar'
 import { ChangePasswordModal } from '@/Features/Auth/Components/ChangePasswordModal'
+import { usePendingApprovalsCount } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
 import {
   DASHBOARD,
   ORDERS,
   TRIPS,
+  TRIP_LOGS,
   LIVE_MONITOR,
   USER_MANAGEMENT,
   COMPANIES,
@@ -35,6 +38,7 @@ import {
   DRIVER_ONBOARDING,
   INVOICES,
   PAYROLL,
+  APPROVALS,
   REPORTS,
   PROFILE,
 } from '@/Lib/Constants'
@@ -44,6 +48,7 @@ interface NavItem {
   label: string
   icon: LucideIcon
   path?: string
+  showPendingBadge?: boolean
   permission?: Permission
   disabled?: boolean
 }
@@ -55,27 +60,29 @@ interface NavSection {
 
 const baseNavSections: NavSection[] = [
   {
-    title: 'OPERATIONS',
+    title: 'OVERVIEW',
     items: [
       { label: 'Dashboard', icon: LayoutDashboard, path: DASHBOARD },
-      { label: 'Orders Inbox', icon: Inbox, path: ORDERS, permission: 'orders:view' },
       { label: 'Trips Management', icon: Truck, path: TRIPS, permission: 'trips:view' },
-      { label: 'Concern Handling Desk', icon: ShieldAlert, path: LIVE_MONITOR, permission: 'live_monitor:view' },
+      { label: 'Orders Inbox', icon: Inbox, path: ORDERS, permission: 'orders:view' },
+    ],
+  },
+  {
+    title: 'OPERATIONS',
+    items: [
       { label: 'Driver Directory', icon: Users, path: DRIVERS, permission: 'drivers:view' },
       { label: 'Driver Onboarding', icon: UserPlus, path: DRIVER_ONBOARDING, permission: 'drivers:onboard' },
+      { label: 'Live Monitor', icon: Activity, path: LIVE_MONITOR, permission: 'live_monitor:view' },
+      { label: 'Trip Logs', icon: History, path: TRIP_LOGS, permission: 'trip_logs:view' },
+      { label: 'Approvals', icon: ShieldCheck, path: APPROVALS, showPendingBadge: true, permission: 'approvals:view' },
     ],
   },
   {
-    title: 'MANAGEMENT',
+    title: 'FINANCE',
     items: [
-      { label: 'Companies', icon: Building2, path: COMPANIES, permission: 'companies:view' },
       { label: 'Payroll Settings', icon: CreditCard, path: PAYROLL, permission: 'payroll:view' },
       { label: 'Invoices & Statements', icon: FileText, path: INVOICES, permission: 'invoices:view' },
-    ],
-  },
-  {
-    title: 'REPORTS',
-    items: [
+      { label: 'Companies', icon: Building2, path: COMPANIES, permission: 'companies:view' },
       { label: 'Reports', icon: BarChart3, path: REPORTS, permission: 'reports:view' },
     ],
   },
@@ -89,6 +96,7 @@ export function AppShell() {
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
   const [isSignOutModalOpen, setIsSignOutModalOpen] = useState(false)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
+  const { count: pendingApprovalsCount } = usePendingApprovalsCount()
 
   // Automatically close mobile drawer when navigating to a new route
   const [prevPathname, setPrevPathname] = useState(location.pathname)
@@ -139,7 +147,7 @@ export function AppShell() {
     }
     if (adminItems.length > 0) {
       sections.push({
-        title: 'ADMINISTRATION',
+        title: 'CONFIGURATION',
         items: adminItems,
       })
     }
@@ -231,6 +239,11 @@ export function AppShell() {
                     />
                     <span className="truncate">{item.label}</span>
                   </div>
+                  {item.showPendingBadge && pendingApprovalsCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-primary text-white text-[10px] font-bold leading-none">
+                      {pendingApprovalsCount > 99 ? '99+' : pendingApprovalsCount}
+                    </span>
+                  )}
                 </Link>
               )
             })}

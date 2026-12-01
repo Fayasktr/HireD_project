@@ -68,7 +68,6 @@ describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
     contactName: 'Suresh Babu (Port Agent)',
     contactPhone: '+919447123456',
     notes: 'Container seal #8912. Urgent clearance.',
-    tripType: 'POINT_TO_POINT',
     amount: 3500.0,
   });
 
@@ -249,7 +248,6 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
           contactPerson: 'Jane Doe',
           contactPhone: '+919876543210',
         },
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Cochin Port Trust',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -289,7 +287,6 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
           contactPerson: 'Jane Doe',
           contactPhone: '+919876543210',
         },
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Edapally Toll Gate',
         pickupLatitude: 10.02,
         pickupLongitude: 76.31,
@@ -329,7 +326,6 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
           contactPerson: 'Bob Builder',
           contactPhone: '+919811223344',
         },
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 4',
         pickupLatitude: 9.95,
         pickupLongitude: 76.27,
@@ -369,7 +365,6 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
           contactPerson: 'Jane Doe',
           contactPhone: '+919876543210',
         },
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Infopark Phase 1',
         pickupLatitude: 10.01,
         pickupLongitude: 76.36,
@@ -410,7 +405,6 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
           contactPerson: 'Jane Doe',
           contactPhone: '+919876543210',
         },
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Marine Drive Jetty',
         pickupLatitude: 9.98,
         pickupLongitude: 76.28,
@@ -451,7 +445,6 @@ describe('Central Orders Triage Inbox API Integration Tests (ADM-013 / US-033)',
           contactPerson: 'Jane Doe',
           contactPhone: '+919876543210',
         },
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Palarivattom Bypass',
         pickupLatitude: 10.00,
         pickupLongitude: 76.31,
@@ -676,7 +669,6 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
         status,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Cochin Shipyard, Kochi',
         pickupLatitude: 9.953,
         pickupLongitude: 76.289,
@@ -820,7 +812,6 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
         status: OrderStatus.ACCEPTED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Port',
         pickupLatitude: 9.9,
         pickupLongitude: 76.2,
@@ -916,7 +907,6 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
         status: OrderStatus.RECEIVED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -949,7 +939,6 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
         status: OrderStatus.ACCEPTED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -982,7 +971,6 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
         status: OrderStatus.CANCELLED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -1031,7 +1019,7 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
     expect(data.fareAdjustmentNote).toBe('Special corporate agreed rate');
   });
 
-  it('POST /api/v1/staff/orders/:id/accept - returns 400 validation error when amount is missing', async () => {
+  it('POST /api/v1/staff/orders/:id/accept - returns 400 when amount is missing and no active price chart matches', async () => {
     const res = await request(app)
       .post(`/api/v1/staff/orders/${receivedOrderId}/accept`)
       .send({
@@ -1040,8 +1028,69 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
       .expect(400);
 
     expect(res.body.success).toBe(false);
-    expect(res.body.error.code).toBe('VALIDATION_ERROR');
-    expect(res.body.error.details).toBeDefined();
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.message).toContain('No active client price chart matched');
+  });
+
+  it('GET /api/v1/staff/orders/:id/estimate - returns client estimate and driver payout preview with 8 PM IST rule', async () => {
+    repo.seedClientPriceChart({
+      id: 'chart-global',
+      name: 'Global Standard',
+      companyId: null,
+      pricingMode: 'EXCESS_KM',
+      bands: [
+        { minDistanceKm: 0, maxDistanceKm: 10, baseFare: 250, ratePerKm: 25 },
+        { minDistanceKm: 10, maxDistanceKm: null, baseFare: 250, ratePerKm: 20 },
+      ],
+    });
+    const driverId = 'f1111111-1111-4111-8111-111111111111';
+    repo.seedDriver({
+      id: driverId,
+      driverCode: 'DRV-900',
+      fullName: 'Ramu',
+      phone: '+919999900001',
+      status: 'ACTIVE',
+      driverType: 'COMMISSION',
+    });
+    repo.seedDriverPayoutChart({
+      id: 'dchart-1',
+      name: 'Driver Per-Km',
+      bands: [
+        { minDistanceKm: 0, maxDistanceKm: 10, standardRate: 200, afterEightRate: 300 },
+        { minDistanceKm: 10, maxDistanceKm: null, standardRate: 350, afterEightRate: 450 },
+      ],
+    });
+
+    const res = await request(app)
+      .get(`/api/v1/staff/orders/${receivedOrderId}/estimate`)
+      .query({ driverId })
+      .expect(200);
+
+    expect(res.body.status).toBe('success');
+    expect(res.body.data.hasEstimate).toBe(true);
+    expect(res.body.data.clientEstimate.estimatedFare).toBe(350);
+    expect(res.body.data.driverPayoutEstimate.driverName).toBe('Ramu');
+    expect(res.body.data.driverPayoutEstimate.timeBandLabel).toBe('STANDARD');
+    expect(res.body.data.driverPayoutEstimate.estimatedPayout).toBe(350);
+  });
+
+  it('POST /api/v1/staff/orders/:id/accept - auto-applies active client chart when amount is omitted', async () => {
+    repo.seedClientPriceChart({
+      id: 'chart-global',
+      name: 'Global Standard',
+      companyId: null,
+      pricingMode: 'EXCESS_KM',
+      bands: [{ minDistanceKm: 0, maxDistanceKm: null, baseFare: 250, ratePerKm: 20 }],
+    });
+
+    const res = await request(app)
+      .post(`/api/v1/staff/orders/${receivedOrderId}/accept`)
+      .send({})
+      .expect(200);
+
+    expect(res.body.status).toBe('success');
+    expect(res.body.data.status).toBe('ACCEPTED');
+    expect(res.body.data.amount).toBe(550);
   });
 
   it('POST /api/v1/staff/orders/:id/accept - returns 400 validation error when amount is below 100', async () => {
@@ -1174,7 +1223,6 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
         status: OrderStatus.RECEIVED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -1207,7 +1255,6 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
         status: OrderStatus.ACCEPTED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -1240,7 +1287,6 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
         status: OrderStatus.CANCELLED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -1273,7 +1319,6 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
         status: OrderStatus.REJECTED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -1308,7 +1353,6 @@ describe('Order Rejection with Mandatory Reason & Brevo Dispatch API Integration
         status: OrderStatus.RECEIVED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -1525,7 +1569,6 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
         status: OrderStatus.ACCEPTED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -1558,7 +1601,6 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
         status: OrderStatus.RECEIVED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -1591,7 +1633,6 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
         status: OrderStatus.CANCELLED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -1624,7 +1665,6 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
         status: OrderStatus.REJECTED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -1657,7 +1697,6 @@ describe('Pre-Settlement Commercial Fare Adjustment API Integration Tests (ADM-0
         status: OrderStatus.DRAFT,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -1892,7 +1931,6 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
         status: OrderStatus.ACCEPTED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -1925,7 +1963,6 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
         status: OrderStatus.RECEIVED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -1958,7 +1995,6 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
         status: OrderStatus.CANCELLED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -2143,7 +2179,7 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
 
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('BAD_REQUEST');
-    expect(res.body.error.message).toContain('Driver has a conflicting scheduled trip within the 3-hour window');
+    expect(res.body.error.message).toContain('Driver has a trip commitment with a late or unknown pickup arrival; confirm the dispatch override');
   });
 
   it('POST /api/v1/staff/orders/:id/dispatch - returns 400 when order id param is not a valid UUID', async () => {
@@ -2166,6 +2202,25 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('NOT_FOUND');
     expect(res.body.error.message).toContain('Order not found');
+  });
+
+  it('GET /api/v1/staff/orders/candidate-drivers - returns sorted drivers without leave drivers and rejects unknown params', async () => {
+    const res = await request(app)
+      .get('/api/v1/staff/orders/candidate-drivers?scheduledAt=2026-10-25T10:00:00.000Z')
+      .expect(200);
+
+    expect(res.body.status).toBe('success');
+    expect(Array.isArray(res.body.data.drivers)).toBe(true);
+    const drivers = res.body.data.drivers as Array<{ id: string; availabilityStatus: string }>;
+    expect(drivers.some((d) => d.id === unavailableDriverId)).toBe(false);
+    expect(drivers[0].id).toBe(activeDriverId);
+    expect(drivers[0].availabilityStatus).toBe('AVAILABLE');
+    const busy = drivers.find((d) => d.id === conflictingDriverId);
+    expect(busy?.availabilityStatus).toBe('BUSY');
+
+    await request(app)
+      .get('/api/v1/staff/orders/candidate-drivers?unknownParam=1')
+      .expect(400);
   });
 });
 

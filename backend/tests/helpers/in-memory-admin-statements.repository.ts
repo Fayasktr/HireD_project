@@ -24,25 +24,32 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
   public statements = new Map<string, StatementDetailWithRelations>();
   public trips: EligibleTripEntity[] = [];
   public companies = new Map<string, CompanyBillingInfoEntity>();
+  public companyRegions = new Map<string, string[]>();
 
   public clear(): void {
     this.statements.clear();
     this.trips = [];
     this.companies.clear();
+    this.companyRegions.clear();
   }
 
   public seedTrips(trips: EligibleTripEntity[]): void {
     this.trips.push(...trips);
   }
 
-  public seedCompany(company: CompanyBillingInfoEntity): void {
+  public seedCompany(company: CompanyBillingInfoEntity, regionIds: string[] = []): void {
     this.companies.set(company.id, company);
+    this.companyRegions.set(company.id, regionIds);
   }
 
   public seedStatements(statements: StatementDetailWithRelations[]): void {
     for (const statement of statements) {
       this.statements.set(statement.id, statement);
     }
+  }
+
+  public async companyHasRegionAccess(companyId: string, regionIds: string[]): Promise<boolean> {
+    return this.companyRegions.get(companyId)?.some(region => regionIds.includes(region)) ?? false;
   }
 
   public async findByCompanyAndMonth(companyId: string, month: string): Promise<StatementEntity | null> {
@@ -141,6 +148,7 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
       companyId: input.companyId,
       month: input.month,
       status: 'DRAFT',
+      invoiceTotal: (Number(input.totalTripAmount) + Number(input.totalExpenses ?? 0)).toFixed(2),
       totalExpenses: input.totalExpenses,
       totalTripAmount: input.totalTripAmount,
       totalDriverShare: input.totalDriverShare,
@@ -225,11 +233,11 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
 
     const updated: StatementDetailWithRelations = {
       ...existing,
-      status: 'PAID',
+      status: input.status,
       utrNumber: input.utrNumber,
       paymentDate: input.paymentDate,
       bankName: input.bankName,
-      amountPaid: input.amountPaid,
+      amountPaid: (Number(existing.amountPaid ?? 0) + Number(input.amountPaid)).toFixed(2),
       settledAt: input.settledAt,
       settledByAdminId: input.settledByAdminId,
       settledByAdmin: {
@@ -249,6 +257,9 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
     total: number;
   }> {
     let items = Array.from(this.statements.values());
+    if (query.regionIds) {
+      items = items.filter(statement => this.companyRegions.get(statement.companyId)?.some(region => query.regionIds?.includes(region)));
+    }
 
     if (query.companyId) {
       items = items.filter((s) => s.companyId === query.companyId);

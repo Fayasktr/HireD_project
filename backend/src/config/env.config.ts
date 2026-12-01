@@ -43,6 +43,13 @@ const envSchema = z.object({
   GOOGLE_MAPS_API_KEY: z.string().min(1).optional(),
   AVAILABILITY_TIMEZONE: z.string().min(1).default('Asia/Kolkata'),
   AVAILABILITY_PROMPT_TIME: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Must be HH:MM (24h)').default('18:00'),
+  OUTSOURCED_PAYOUT_APPROVAL_LIMIT: z.coerce.number().positive().max(99999999.99).default(1000),
+  OPS_BACKDATED_TRIP_CREATOR_IDS: z.string().default('')
+    .transform(value => value.split(',').map(item => item.trim()).filter(Boolean))
+    .pipe(z.array(z.string().uuid())),
+  LEAD_HEAD_APPROVALS: z.string().default('COMPANY_CREDIT_LIMIT,CLIENT_PRICE_CHART,DRIVER_SALARY_CHANGE')
+    .transform(value => value.split(',').map(item => item.trim()).filter(Boolean))
+    .pipe(z.array(z.enum(['COMPANY_CREDIT_LIMIT', 'CLIENT_PRICE_CHART', 'DRIVER_SALARY_CHANGE', 'DISCREPANCY', 'BACKDATED_TRIP']))),
   OPERATING_HOURS_START: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Must be HH:MM (24h)').default('09:00'),
   OPERATING_HOURS_END: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Must be HH:MM (24h)').default('21:00'),
   LEAVE_ESCALATION_SLA_MINUTES: z.coerce.number().int().min(1).max(1440).default(180),

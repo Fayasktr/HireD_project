@@ -67,6 +67,10 @@ export interface CompanyStatementDetail {
   month: string;
   status: CompanyStatementStatus;
   totalTripAmount: number;
+  invoiceTotal?: number;
+  outstandingBalance?: number;
+  creditNoteTotal?: number;
+  refundTotal?: number;
   totalDriverShare: number;
   totalCompanyShare: number;
   totalExpenses: number;
@@ -163,7 +167,8 @@ export function mapBackendStatementToInvoice(stmt: CompanyStatementDetail): Invo
     let permitOrOther = 0;
 
     rawExpenses.forEach((exp) => {
-      const val = parseFloat(exp.amount || exp.approvedAmount || '0') || 0;
+      if (stmt.invoiceTotal !== undefined && (stmt.invoiceTotal <= baseFare || exp.status !== 'APPROVED')) return;
+      const val = parseFloat(exp.approvedAmount ?? exp.amount ?? '0') || 0;
       const typeLower = (exp.type || '').toLowerCase();
       if (typeLower.includes('toll')) {
         toll += val;
@@ -176,9 +181,9 @@ export function mapBackendStatementToInvoice(stmt: CompanyStatementDetail): Invo
 
     const parsedExpensesSum = toll + parking + permitOrOther;
     const liExpenses =
-      li.submittedExpenses !== undefined
-        ? Number(li.submittedExpenses)
-        : Number(li.expenseAmount || parsedExpensesSum);
+      stmt.invoiceTotal !== undefined
+        ? (stmt.invoiceTotal > baseFare ? Number(li.expenseAmount ?? 0) : 0)
+        : Number(li.submittedExpenses ?? li.expenseAmount ?? parsedExpensesSum);
 
     const agreedBase = Number(li.tripAmount || 0);
     const tripTotal = agreedBase + liExpenses;
@@ -225,7 +230,8 @@ export function mapBackendStatementToInvoice(stmt: CompanyStatementDetail): Invo
       : Number(stmt.totalExpenses || totalExpensesFromTrips);
 
   // Total bill amount = baseFare + totalExpenses (e.g. 3400 + 1300 = 4700)
-  const totalBillAmount = baseFare + totalExpenses;
+  const totalBillAmount = stmt.invoiceTotal ?? (baseFare + totalExpenses);
+  const outstanding = stmt.outstandingBalance ?? Math.max(0, totalBillAmount - Number(stmt.amountPaid ?? 0));
 
   const tollTotal = trips.reduce((sum, t) => sum + t.expenses.toll, 0);
   const parkingTotal = trips.reduce((sum, t) => sum + t.expenses.parking, 0);
@@ -233,7 +239,7 @@ export function mapBackendStatementToInvoice(stmt: CompanyStatementDetail): Invo
 
   const breakdown: StatementBreakdown = {
     baseFare,
-    tollsParking: totalExpenses,
+    tollsParking: totalBillAmount - baseFare,
     tollTotal,
     parkingTotal,
     otherExpensesTotal: otherExpensesTotal || Math.max(0, totalExpenses - tollTotal - parkingTotal),
@@ -263,11 +269,10 @@ export function mapBackendStatementToInvoice(stmt: CompanyStatementDetail): Invo
     billingCycle: `Billing Cycle: ${stmt.month}`,
     status,
     reconciledTripsCount: stmt.tripsCount || trips.length,
-    dueDateLabel: isSettled ? undefined : 'Due upon presentation',
+    dueDateLabel: isSettled ? undefined : new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(outstanding) + ' outstanding',
     settledDateLabel: formattedSettled ? `Settled on ${formattedSettled}` : undefined,
     paymentMethod: stmt.bankName ? `Bank Transfer (${stmt.bankName})` : undefined,
     utrNumber: stmt.utrNumber || undefined,
-    gstin: '29AABCU9603R1ZM',
     generatedDateLabel: `Generated: ${formattedGenerated}`,
     dualAdminAudit: {
       hash: stmt.id.slice(0, 8),
@@ -286,7 +291,10 @@ export function mapBackendStatementToInvoice(stmt: CompanyStatementDetail): Invo
       verificationNote: `${stmt.tripsCount || trips.length} trips verified against passenger telemetry.`,
     },
     netTotal: totalBillAmount,
-    netTotalFormatted: `₹${totalBillAmount.toLocaleString('en-IN')}.00`,
+    creditNoteTotal: stmt.creditNoteTotal,
+    refundTotal: stmt.refundTotal,
+    outstandingFormatted: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(outstanding),
+    netTotalFormatted: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalBillAmount),
     breakdown,
     trips,
     hasSettlementReceipt: isSettled,

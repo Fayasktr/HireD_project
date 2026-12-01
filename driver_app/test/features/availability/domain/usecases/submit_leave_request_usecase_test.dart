@@ -18,6 +18,7 @@ void main() {
     final result = await useCase(
       forDate: day(2026, 11, 24),
       reason: 'Family medical appointment',
+      today: kToday,
     );
 
     expect(result.isRight(), isTrue);
@@ -27,7 +28,10 @@ void main() {
   });
 
   test('should allow omitting reason', () async {
-    final result = await useCase(forDate: day(2026, 11, 24));
+    final result = await useCase(
+      forDate: day(2026, 11, 24),
+      today: kToday,
+    );
 
     expect(result.isRight(), isTrue);
     expect(repository.lastLeaveReason, isNull);
@@ -48,6 +52,7 @@ void main() {
     final result = await useCase(
       forDate: day(2026, 11, 24),
       reason: 'x' * 1001,
+      today: kToday,
     );
 
     expect(result.isLeft(), isTrue);
@@ -59,6 +64,7 @@ void main() {
     final result = await useCase(
       forDate: day(2026, 11, 24),
       reason: '   ',
+      today: kToday,
     );
 
     expect(result.isRight(), isTrue);
@@ -68,7 +74,10 @@ void main() {
   test('should return ServerFailure when repository reports error', () async {
     repository.leaveResult = const Left(ServerFailure('already approved'));
 
-    final result = await useCase(forDate: day(2026, 11, 24));
+    final result = await useCase(
+      forDate: day(2026, 11, 24),
+      today: kToday,
+    );
 
     expect(result.fold((f) => f, (_) => null), isA<ServerFailure>());
   });

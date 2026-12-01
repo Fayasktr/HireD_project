@@ -164,7 +164,7 @@ export interface MonthlyDriverPayoutItem {
   netPayoutAmount: string | number
   outstandingAmount: string | number
   status: MonthlyPayoutStatus
-  walletBalance: string | number
+  walletBalance: string | number | null
   settlementAudit?: {
     settledAt: string
     settledByAdminId?: string

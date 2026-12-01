@@ -73,7 +73,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
       _holderNameController.text = details.accountHolderName;
       _ifscController.text = details.ifscCode;
     }
-    setState(() {});
+    // Scaffold rebuilds via ListenableBuilder.
   }
 
   void _syncFields() {
@@ -138,66 +138,71 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final controller = widget.controller;
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final controller = widget.controller;
 
-    return PopScope(
-      canPop: !controller.isEditing,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _handleBack();
-      },
-      child: Scaffold(
-        backgroundColor: AppColors.scaffoldBackground,
-        appBar: AppBar(
-          title: Text(
-            ProfileStrings.bankDetailsTitle,
-            style: AppTextStyles.titleMedium(color: AppColors.onSurface),
-          ),
-          backgroundColor: AppColors.scaffoldBackground,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () {
-              if (_handleBack()) Navigator.of(context).maybePop();
+        return PopScope(
+          canPop: !controller.isEditing,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _handleBack();
+          },
+          child: Scaffold(
+            backgroundColor: AppColors.scaffoldBackground,
+            appBar: AppBar(
+              title: Text(
+                ProfileStrings.bankDetailsTitle,
+                style: AppTextStyles.titleMedium(color: AppColors.onSurface),
+              ),
+              backgroundColor: AppColors.scaffoldBackground,
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  if (_handleBack()) Navigator.of(context).maybePop();
+                },
+              ),
+            ),
+            body: switch (controller.phase) {
+              ProfileLoadPhase.initial ||
+              ProfileLoadPhase.loading =>
+                const ProfileLoadingView(),
+              ProfileLoadPhase.noInternet => ProfileErrorView(
+                  title: ProfileStrings.errorNoInternetTitle,
+                  body: ProfileStrings.errorNoInternetBody,
+                  onRetry: controller.retry,
+                ),
+              ProfileLoadPhase.error => ProfileErrorView(
+                  title: ProfileStrings.errorTitle,
+                  body: controller.errorMessage ?? ProfileStrings.errorBody,
+                  onRetry: controller.retry,
+                ),
+              ProfileLoadPhase.unauthorized => const ProfileErrorView(
+                  title: ProfileStrings.unauthorizedTitle,
+                  body: ProfileStrings.unauthorizedBody,
+                ),
+              ProfileLoadPhase.notFound => const ProfileErrorView(
+                  title: ProfileStrings.bankNotFoundTitle,
+                  body: ProfileStrings.bankNotFoundBody,
+                ),
+              ProfileLoadPhase.loaded => controller.isEditing
+                  ? _LoadedBankDetailsEditor(
+                      controller: controller,
+                      holderNameController: _holderNameController,
+                      accountNumberController: _accountNumberController,
+                      confirmAccountNumberController:
+                          _confirmAccountNumberController,
+                      ifscController: _ifscController,
+                      onChanged: _syncFields,
+                      onChangePassbook: _onChangePassbook,
+                      onSaveAccount: _onSaveAccount,
+                      onSavePassbook: _onSavePassbook,
+                    )
+                  : _LoadedBankDetailsView(controller: controller),
             },
           ),
-        ),
-        body: switch (controller.phase) {
-          ProfileLoadPhase.initial ||
-          ProfileLoadPhase.loading =>
-            const ProfileLoadingView(),
-          ProfileLoadPhase.noInternet => ProfileErrorView(
-              title: ProfileStrings.errorNoInternetTitle,
-              body: ProfileStrings.errorNoInternetBody,
-              onRetry: controller.retry,
-            ),
-          ProfileLoadPhase.error => ProfileErrorView(
-              title: ProfileStrings.errorTitle,
-              body: controller.errorMessage ?? ProfileStrings.errorBody,
-              onRetry: controller.retry,
-            ),
-          ProfileLoadPhase.unauthorized => const ProfileErrorView(
-              title: ProfileStrings.unauthorizedTitle,
-              body: ProfileStrings.unauthorizedBody,
-            ),
-          ProfileLoadPhase.notFound => const ProfileErrorView(
-              title: ProfileStrings.bankNotFoundTitle,
-              body: ProfileStrings.bankNotFoundBody,
-            ),
-          ProfileLoadPhase.loaded => controller.isEditing
-              ? _LoadedBankDetailsEditor(
-                  controller: controller,
-                  holderNameController: _holderNameController,
-                  accountNumberController: _accountNumberController,
-                  confirmAccountNumberController:
-                      _confirmAccountNumberController,
-                  ifscController: _ifscController,
-                  onChanged: _syncFields,
-                  onChangePassbook: _onChangePassbook,
-                  onSaveAccount: _onSaveAccount,
-                  onSavePassbook: _onSavePassbook,
-                )
-              : _LoadedBankDetailsView(controller: controller),
-        },
-      ),
+        );
+      },
     );
   }
 }

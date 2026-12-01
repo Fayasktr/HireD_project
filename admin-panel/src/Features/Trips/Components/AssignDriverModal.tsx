@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import React, { useState, useMemo } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
@@ -5,6 +6,8 @@ import { Alert } from '@/Components/Ui/Alert'
 import { Dropdown } from '@/Components/Ui/Dropdown'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { useAssignTripDriver } from '../Hooks/UseTripQueries'
+import { useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { getDriverAvailabilityBadgeMeta } from '@/Features/Orders/Utils/CandidateDriverUtils'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
@@ -21,7 +24,6 @@ import {
   ChevronDown,
   ChevronUp,
   User,
-  IndianRupee,
 } from 'lucide-react'
 import type { Trip } from '../Types'
 
@@ -38,8 +40,9 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const [opsOverrideConfirm, setOpsOverrideConfirm] = useState(false)
   const [selectedDriverId, setSelectedDriverId] = useState('')
-  const [outsourcedAmount, setOutsourcedAmount] = useState<number | ''>('')
+  const navigate = useNavigate()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [showIneligible, setShowIneligible] = useState(false)
 
@@ -49,6 +52,14 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
     { enabled: isOpen && Boolean(trip) }
   )
   const activeDrivers = useMemo(() => driversData?.items || [], [driversData?.items])
+
+  const { data: candidates = [] } = useSuggestedDrivers({
+    scheduledAt: trip?.scheduledDatetime,
+    excludeTripId: trip?.id,
+    pickupLatitude: trip?.pickupLatitude,
+    pickupLongitude: trip?.pickupLongitude,
+  }, isOpen && Boolean(trip))
+  const selectedCandidate = candidates.find((candidate) => candidate.id === selectedDriverId)
 
   const tripDate = trip?.scheduledDatetime ? trip.scheduledDatetime.slice(0, 10) : ''
   const tripTime =
@@ -60,7 +71,7 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
   const { eligibleDrivers, ineligibleDrivers } = useMemo(() => {
     if (!trip) return { eligibleDrivers: [], ineligibleDrivers: [] }
 
-    const eligible = filterEligibleDrivers(activeDrivers, trip)
+    const eligible = filterEligibleDrivers(activeDrivers, trip, candidates)
     const ineligible = activeDrivers
       .map((driver) => ({
         driver,
@@ -69,19 +80,14 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
       .filter((item) => !item.evaluation.isEligible)
 
     return { eligibleDrivers: eligible, ineligibleDrivers: ineligible }
-  }, [activeDrivers, trip])
+  }, [activeDrivers, trip, candidates])
 
   if (!isOpen || !trip) return null
 
   const handleDriverChange = (id: string) => {
     setSelectedDriverId(id)
+    setOpsOverrideConfirm(false)
     setErrorMessage(null)
-    const driver = activeDrivers.find((d) => d.id === id)
-    if (driver?.driverType === 'OUTSOURCED') {
-      if (outsourcedAmount === '') {
-        setOutsourcedAmount(trip?.driverShareAmount || 800)
-      }
-    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -102,42 +108,28 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
     }
 
     const isOutsourced = driver.driverType === 'OUTSOURCED'
-    const finalOutsourcedAmount = isOutsourced
-      ? typeof outsourcedAmount === 'number'
-        ? outsourcedAmount
-        : Number(outsourcedAmount)
-      : undefined
-
-    if (
-      isOutsourced &&
-      (finalOutsourcedAmount === undefined || isNaN(finalOutsourcedAmount) || finalOutsourcedAmount <= 0)
-    ) {
-      setErrorMessage('Please enter a valid agreed outsourced share amount (₹).')
-      toast.warning('Please enter a valid agreed outsourced share amount (₹).')
+    if (selectedCandidate?.requiresOverride && !opsOverrideConfirm) {
+      setErrorMessage('Please confirm the dispatch override for this driver.')
       return
     }
-
     try {
-      await assignMutation.mutateAsync({
+      const updated = await assignMutation.mutateAsync({
         tripId: trip.id,
         driverId: driver.id,
         driverName: driver.fullName,
         driverPhone: driver.phone,
         driverVehicleNumber: driver.vehicleNumber || undefined,
-        outsourcedAmount: finalOutsourcedAmount,
+        ...(selectedCandidate?.requiresOverride && opsOverrideConfirm ? { opsOverrideConfirm: true } : {}),
       })
 
-      if (isOutsourced && finalOutsourcedAmount && finalOutsourcedAmount > 1000) {
-        toast.info(
-          `Driver ${driver.fullName} assigned (Outsourced share of ₹${finalOutsourcedAmount} held for Lead/Head review)`
-        )
-      } else if (trip.driverId) {
+      if (trip.driverId) {
         toast.edit(`Driver ${driver.fullName} reassigned to trip successfully`)
       } else {
         toast.success(`Driver ${driver.fullName} assigned to trip successfully`)
       }
       onSuccess?.()
       onClose()
+      if (isOutsourced) navigate(`/trips/${updated.id}`)
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Failed to assign driver to trip.')
       setErrorMessage(msg)
@@ -192,7 +184,7 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
               {trip.dropAddress.split(',')[0]}
             </p>
             <p className="text-text font-medium">
-              Agreed Fare: <MaskedAmount amount={trip.tripAmount} /> (Driver Share: <MaskedAmount amount={trip.driverShareAmount} />)
+              Agreed Fare: <MaskedAmount amount={trip.tripAmount} /> (Driver Payout: <MaskedAmount amount={trip.outsourcedAmount ?? trip.driverShareAmount} />)
             </p>
           </div>
         </div>
@@ -216,6 +208,7 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
             label="Select Eligible Driver"
             required
             searchable={eligibleDrivers.length > 4}
+            inlineMenu
             searchPlaceholder="Search driver name, code, vehicle..."
             value={selectedDriverId}
             onChange={handleDriverChange}
@@ -223,10 +216,12 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
             options={eligibleDrivers.map((driver) => {
               const isCurrent = trip.driverId === driver.id
               const isOutsourced = driver.driverType === 'OUTSOURCED'
+              const candidate = candidates.find((entry) => entry.id === driver.id)
               const typeSuffix = isOutsourced ? ' • [OUTSOURCED]' : ''
               return {
                 value: driver.id,
                 label: `${driver.driverCode} - ${driver.fullName} (${driver.vehicleType || 'Vehicle'} • ${driver.vehicleNumber || 'No plate'})${typeSuffix}${driver.rating != null ? ` • ★${driver.rating.toFixed(1)}` : ''}${isCurrent ? ' (Current Driver)' : ''}`,
+                description: candidate ? getDriverAvailabilityBadgeMeta(candidate).description : undefined,
                 badge: isOutsourced ? 'Outsourced' : driver.isOnline ? 'Online' : 'Offline',
                 badgeVariant: isOutsourced ? 'warning' : driver.isOnline ? 'success' : 'default',
               }
@@ -234,63 +229,12 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
             leftIcon={<User className="w-4 h-4 text-primary" />}
           />
 
-          {/* Outsourced Driver Share Configuration (FR-511 to FR-515) */}
-          {(() => {
-            const selectedDriver = activeDrivers.find((d) => d.id === selectedDriverId)
-            if (selectedDriver?.driverType !== 'OUTSOURCED') return null
-
-            const numAmount = typeof outsourcedAmount === 'number' ? outsourcedAmount : Number(outsourcedAmount) || 0
-            const isHeld = numAmount > 1000
-
-            return (
-              <div className="mt-3 p-3.5 bg-amber-50/70 border border-amber-300 rounded-xl space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                    <IndianRupee className="w-4 h-4 text-amber-600" />
-                    Outsourced Driver Agreed Share Configuration (FR-511)
-                  </span>
-                  <span className="text-[10px] font-bold text-amber-800 bg-amber-200/80 px-2 py-0.5 rounded-full uppercase">
-                    Partner Driver
-                  </span>
-                </div>
-
-                <p className="text-[11px] text-amber-800">
-                  Enter the agreed compensation share for this outsourced trip. This replaces the standard distance chart.
-                </p>
-
-                <div className="space-y-1">
-                  <label htmlFor="outsourced-amount" className="block text-xs font-semibold text-amber-900">
-                    Agreed Outsourced Payout Amount (₹) <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    id="outsourced-amount"
-                    type="number"
-                    min={1}
-                    step={10}
-                    value={outsourcedAmount}
-                    onChange={(e) =>
-                      setOutsourcedAmount(e.target.value === '' ? '' : Number(e.target.value))
-                    }
-                    placeholder="e.g. 850"
-                    required
-                    className="w-full px-3 py-2 text-sm bg-white border border-amber-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
-                  />
-                </div>
-
-                {isHeld && (
-                  <div className="p-2.5 bg-amber-100/80 border border-amber-300/80 rounded-lg text-[11px] text-amber-950 flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-bold block">Lead/Head Approval Required:</span>
-                      <span>
-                        Outsourced trip compensation exceeding ₹1,000 is automatically held for review by Lead/Head before wallet release (FR-103 / FR-511).
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )
-          })()}
+          {selectedCandidate?.requiresOverride && (
+            <label className="mt-2 flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={opsOverrideConfirm} onChange={(event) => setOpsOverrideConfirm(event.target.checked)} />
+              Confirm override for this driver
+            </label>
+          )}
 
           {isLoadingDrivers && (
             <span className="text-[11px] text-text-muted mt-1 block">

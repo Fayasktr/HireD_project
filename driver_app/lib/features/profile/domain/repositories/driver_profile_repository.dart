@@ -1,5 +1,6 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/profile/domain/entities/bank_account_update.dart';
@@ -14,6 +15,14 @@ import 'package:fpdart/fpdart.dart';
 abstract class DriverProfileRepository {
   /// Personal Info menu — `GET /driver/me/personal-info`.
   Future<Either<Failure, DriverPersonalInfo>> getPersonalInfo();
+
+  /// Address menu — `GET /driver/me/address` (ACTIVE only).
+  Future<Either<Failure, DriverResidentialAddress>> getAddress();
+
+  /// Address edit — `PUT /driver/me/address` (ACTIVE only).
+  Future<Either<Failure, DriverResidentialAddress>> updateAddress(
+    DriverResidentialAddress address,
+  );
 
   /// Vehicle Details menu — `GET /driver/me/vehicle`.
   Future<Either<Failure, DriverVehicleProfile>> getVehicleProfile();

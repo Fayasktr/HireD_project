@@ -5,11 +5,13 @@ import { AppRoutes } from './routes';
 import { ErrorBoundary } from './components/error';
 import { ToastContainer } from './components/ui/ToastContainer';
 import { useSessionRestore } from './hooks/useSessionRestore';
+import { useFcmNotifications } from './hooks/useFcmNotifications';
 import {
   registerQueryClient,
   setSessionExpirationNavigateHandler,
 } from './services/sessionExpirationManager';
 import { SessionExpirationBanner } from './components/SessionExpirationBanner';
+import { NotificationPermissionBanner } from './components/dashboard/NotificationPermissionBanner';
 import './App.css';
 
 const AppInitializer: React.FC<{ queryClient: QueryClient }> = ({ queryClient }) => {
@@ -28,10 +30,12 @@ const AppInitializer: React.FC<{ queryClient: QueryClient }> = ({ queryClient })
   }, [queryClient, navigate]);
 
   useSessionRestore();
+  useFcmNotifications();
 
   return (
     <>
       <SessionExpirationBanner />
+      <NotificationPermissionBanner />
       <AppRoutes />
       <ToastContainer />
     </>

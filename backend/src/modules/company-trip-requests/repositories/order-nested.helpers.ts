@@ -3,6 +3,8 @@ import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '@shared/er
 import {
   CompanyTripRequestEntity,
   CreateOrderRepoInput,
+  CustomChecklistItem,
+  DraftVehicleData,
   OrderDriverInfo,
   OrderSource,
   OrderStatus,
@@ -19,7 +21,9 @@ export function num(value: unknown): number | null {
 
 export const tripAssignmentInclude = {
   company: { select: { companyName: true } },
+  pickupRegion: { select: { id: true, name: true, code: true } },
   route: true,
+  fare: { select: { amount: true, estimatedAmount: true } },
   vehicleRequirement: {
     include: {
       vehicle: {
@@ -28,6 +32,13 @@ export const tripAssignmentInclude = {
           registrationNumber: true,
           transmission: true,
           fuelType: true,
+        },
+      },
+      secondaryVehicle: {
+        select: {
+          id: true,
+          makeAndModel: true,
+          registrationNumber: true,
         },
       },
     },
@@ -39,6 +50,9 @@ export const tripAssignmentInclude = {
     include: {
       execution: true,
       closure: true,
+      expenses: {
+        orderBy: { createdAt: 'asc' },
+      },
       driver: {
         select: {
           id: true,
@@ -63,6 +77,9 @@ export const orderTrackingInclude = {
     include: {
       execution: true,
       closure: true,
+      expenses: {
+        orderBy: { createdAt: 'asc' },
+      },
       driver: {
         select: {
           id: true,
@@ -93,7 +110,23 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     source: record.source as OrderSource,
     companyId: record.companyId,
     companyName: record.company?.companyName ?? null,
-    tripType: record.tripType,
+    pickupRegionId: record.pickupRegionId ?? null,
+    pickupRegion: record.pickupRegion ?? null,
+    category: record.category ?? 'DELIVERY',
+    secondaryVehicleId: vr?.secondaryVehicleId ?? null,
+    secondaryVehicle: vr?.secondaryVehicle
+      ? {
+          id: vr.secondaryVehicle.id,
+          makeAndModel: vr.secondaryVehicle.makeAndModel,
+          registrationNumber: vr.secondaryVehicle.registrationNumber,
+        }
+      : null,
+    workType: record.workType ?? null,
+    otpRequired: record.otpRequired ?? true,
+    yardRuleRequired: record.yardRuleRequired ?? true,
+    customChecklistConfig: Array.isArray(record.customChecklistConfig)
+      ? (record.customChecklistConfig as unknown as CustomChecklistItem[])
+      : null,
     pickupAddress: route?.pickupAddress ?? null,
     pickupLatitude: num(route?.pickupLatitude),
     pickupLongitude: num(route?.pickupLongitude),
@@ -109,11 +142,29 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     fuelType: vr?.vehicle?.fuelType ?? null,
     automatic: vr?.automatic ?? false,
     isElectric: vr?.isElectric ?? false,
+    draftVehicleData: (vr?.draftVehicleData as DraftVehicleData | null) ?? null,
     contactName: contact?.contactName ?? null,
     contactPhone: contact?.contactPhone ?? null,
+    additionalPhones: contact?.additionalPhones ?? [],
+    contactEmail: contact?.contactEmail ?? null,
     notes: record.notes,
     distanceKm: num(route?.distanceKm),
     etaMinutes: route?.etaMinutes ?? null,
+    tripAmount: num(record.fare?.amount),
+    estimatedAmount: num(record.fare?.estimatedAmount),
+    expenses: Array.isArray(trip?.expenses)
+      ? trip.expenses.map((exp) => ({
+          id: exp.id,
+          type: exp.type,
+          amount: num(exp.amount) ?? 0,
+          description: exp.description ?? null,
+          status: exp.status,
+          approvedAmount: num(exp.approvedAmount),
+          rejectionReason: exp.rejectionReason ?? null,
+          reviewedAt: exp.reviewedAt ? exp.reviewedAt.toISOString() : null,
+          createdAt: exp.createdAt.toISOString(),
+        }))
+      : [],
     assignment: trip
       ? {
           tripId: trip.id,
@@ -148,16 +199,29 @@ export function buildOrderCreateData(data: CreateOrderRepoInput): Prisma.OrderUn
     status: data.status as Prisma.OrderCreateInput['status'],
     source: data.source as Prisma.OrderCreateInput['source'],
     companyId: data.companyId,
-    tripType: data.tripType,
+    ...(data.pickupRegionId !== undefined && { pickupRegionId: data.pickupRegionId }),
+    ...(data.category !== undefined && {
+      category: data.category as Prisma.OrderCreateInput['category'],
+    }),
+    ...(data.workType !== undefined && { workType: data.workType }),
+    ...(data.otpRequired !== undefined && { otpRequired: data.otpRequired }),
+    ...(data.yardRuleRequired !== undefined && { yardRuleRequired: data.yardRuleRequired }),
+    ...(data.customChecklistConfig !== undefined && {
+      customChecklistConfig: data.customChecklistConfig
+        ? (data.customChecklistConfig as unknown as Prisma.InputJsonValue)
+        : Prisma.DbNull,
+    }),
     notes: data.notes ?? null,
     ...(data.isCreditHeld !== undefined ? { isCreditHeld: data.isCreditHeld } : {}),
     ...(data.creditHeldReason !== undefined ? { creditHeldReason: data.creditHeldReason } : {}),
     route: {
       create: {
         pickupAddress: data.pickupAddress ?? null,
+        pickupShortName: data.pickupShortName ?? null,
         pickupLatitude: data.pickupLatitude ?? null,
         pickupLongitude: data.pickupLongitude ?? null,
         dropAddress: data.dropAddress ?? null,
+        dropShortName: data.dropShortName ?? null,
         dropLatitude: data.dropLatitude ?? null,
         dropLongitude: data.dropLongitude ?? null,
         scheduledAt: data.scheduledAt ?? null,
@@ -168,17 +232,33 @@ export function buildOrderCreateData(data: CreateOrderRepoInput): Prisma.OrderUn
     vehicleRequirement: {
       create: {
         vehicleId: data.vehicleId ?? null,
+        secondaryVehicleId: data.secondaryVehicleId ?? null,
         vehicleNeeded: data.vehicleNeeded ?? null,
         automatic: data.automatic ?? false,
         isElectric: data.isElectric ?? false,
+        ...(data.draftVehicleData !== undefined && {
+          draftVehicleData: data.draftVehicleData
+            ? (data.draftVehicleData as unknown as Prisma.InputJsonValue)
+            : Prisma.DbNull,
+        }),
       },
     },
     contact: {
       create: {
         contactName: data.contactName ?? null,
         contactPhone: data.contactPhone ?? null,
+        additionalPhones: data.additionalPhones ?? [],
+        contactEmail: data.contactEmail ?? null,
       },
     },
+    ...(data.estimatedAmount !== undefined &&
+      data.estimatedAmount !== null && {
+        fare: {
+          create: {
+            estimatedAmount: data.estimatedAmount,
+          },
+        },
+      }),
   };
 }
 
@@ -270,15 +350,30 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
   const coreData: Prisma.OrderUpdateInput = {
     ...(data.code !== undefined && { code: data.code }),
     ...(data.status !== undefined && { status: data.status }),
-    ...(data.tripType !== undefined && { tripType: data.tripType }),
+    ...(data.pickupRegionId !== undefined && { pickupRegionId: data.pickupRegionId }),
+    ...(data.category !== undefined && {
+      category: data.category as Prisma.OrderUpdateInput['category'],
+    }),
+    ...(data.workType !== undefined && { workType: data.workType }),
+    ...(data.otpRequired !== undefined && { otpRequired: data.otpRequired }),
+    ...(data.yardRuleRequired !== undefined && { yardRuleRequired: data.yardRuleRequired }),
+    ...(data.customChecklistConfig !== undefined && {
+      customChecklistConfig: data.customChecklistConfig
+        ? (data.customChecklistConfig as unknown as Prisma.InputJsonValue)
+        : Prisma.DbNull,
+    }),
     ...(data.notes !== undefined && { notes: data.notes }),
+    ...(data.isCreditHeld !== undefined && { isCreditHeld: data.isCreditHeld }),
+    ...(data.creditHeldReason !== undefined && { creditHeldReason: data.creditHeldReason }),
   };
 
   const hasRouteUpdate =
     data.pickupAddress !== undefined ||
+    data.pickupShortName !== undefined ||
     data.pickupLatitude !== undefined ||
     data.pickupLongitude !== undefined ||
     data.dropAddress !== undefined ||
+    data.dropShortName !== undefined ||
     data.dropLatitude !== undefined ||
     data.dropLongitude !== undefined ||
     data.scheduledAt !== undefined ||
@@ -290,9 +385,11 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
       upsert: {
         create: {
           pickupAddress: data.pickupAddress ?? null,
+          pickupShortName: data.pickupShortName ?? null,
           pickupLatitude: data.pickupLatitude ?? null,
           pickupLongitude: data.pickupLongitude ?? null,
           dropAddress: data.dropAddress ?? null,
+          dropShortName: data.dropShortName ?? null,
           dropLatitude: data.dropLatitude ?? null,
           dropLongitude: data.dropLongitude ?? null,
           scheduledAt: data.scheduledAt ?? null,
@@ -301,9 +398,11 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
         },
         update: {
           ...(data.pickupAddress !== undefined && { pickupAddress: data.pickupAddress }),
+          ...(data.pickupShortName !== undefined && { pickupShortName: data.pickupShortName }),
           ...(data.pickupLatitude !== undefined && { pickupLatitude: data.pickupLatitude }),
           ...(data.pickupLongitude !== undefined && { pickupLongitude: data.pickupLongitude }),
           ...(data.dropAddress !== undefined && { dropAddress: data.dropAddress }),
+          ...(data.dropShortName !== undefined && { dropShortName: data.dropShortName }),
           ...(data.dropLatitude !== undefined && { dropLatitude: data.dropLatitude }),
           ...(data.dropLongitude !== undefined && { dropLongitude: data.dropLongitude }),
           ...(data.scheduledAt !== undefined && { scheduledAt: data.scheduledAt }),
@@ -314,33 +413,71 @@ export function buildOrderUpdateData(data: Partial<CreateOrderRepoInput>): Prism
     };
   }
 
-  if (data.vehicleId !== undefined || data.vehicleNeeded !== undefined || data.automatic !== undefined || data.isElectric !== undefined) {
+  if (
+    data.vehicleId !== undefined ||
+    data.secondaryVehicleId !== undefined ||
+    data.vehicleNeeded !== undefined ||
+    data.automatic !== undefined ||
+    data.isElectric !== undefined ||
+    data.draftVehicleData !== undefined
+  ) {
+    const draftJson =
+      data.draftVehicleData !== undefined
+        ? data.draftVehicleData
+          ? (data.draftVehicleData as unknown as Prisma.InputJsonValue)
+          : Prisma.DbNull
+        : undefined;
     coreData.vehicleRequirement = {
       upsert: {
         create: {
           vehicleId: data.vehicleId ?? null,
+          secondaryVehicleId: data.secondaryVehicleId ?? null,
           vehicleNeeded: data.vehicleNeeded ?? null,
           automatic: data.automatic ?? false,
           isElectric: data.isElectric ?? false,
+          ...(draftJson !== undefined && { draftVehicleData: draftJson }),
         },
         update: {
           ...(data.vehicleId !== undefined && { vehicleId: data.vehicleId }),
+          ...(data.secondaryVehicleId !== undefined && { secondaryVehicleId: data.secondaryVehicleId }),
           ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
           ...(data.automatic !== undefined && { automatic: data.automatic }),
           ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
+          ...(draftJson !== undefined && { draftVehicleData: draftJson }),
         },
       },
     };
   }
 
-  if (data.contactName !== undefined || data.contactPhone !== undefined) {
+  if (
+    data.contactName !== undefined ||
+    data.contactPhone !== undefined ||
+    data.additionalPhones !== undefined ||
+    data.contactEmail !== undefined
+  ) {
     coreData.contact = {
       upsert: {
-        create: { contactName: data.contactName ?? null, contactPhone: data.contactPhone ?? null },
+        create: {
+          contactName: data.contactName ?? null,
+          contactPhone: data.contactPhone ?? null,
+          additionalPhones: data.additionalPhones ?? [],
+          contactEmail: data.contactEmail ?? null,
+        },
         update: {
           ...(data.contactName !== undefined && { contactName: data.contactName }),
           ...(data.contactPhone !== undefined && { contactPhone: data.contactPhone }),
+          ...(data.additionalPhones !== undefined && { additionalPhones: data.additionalPhones }),
+          ...(data.contactEmail !== undefined && { contactEmail: data.contactEmail }),
         },
+      },
+    };
+  }
+
+  if (data.estimatedAmount !== undefined) {
+    coreData.fare = {
+      upsert: {
+        create: { estimatedAmount: data.estimatedAmount },
+        update: { estimatedAmount: data.estimatedAmount },
       },
     };
   }

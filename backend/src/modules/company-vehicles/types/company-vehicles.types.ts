@@ -15,6 +15,8 @@ export interface CreateCompanyVehicleDto {
   isAvailable: boolean;
 }
 
+export type InlineCompanyVehicleDto = Omit<CreateCompanyVehicleDto, 'isAvailable'>;
+
 export interface CompanyVehicleRecord extends CreateCompanyVehicleDto {
   id: string;
   companyId: string;

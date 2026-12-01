@@ -1,4 +1,5 @@
 import 'package:driver_app/config/theme/app_colors.dart';
+import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +18,7 @@ class OnboardingPrefixedField extends StatelessWidget {
     this.inputFormatters,
     this.onChanged,
     this.readOnly = false,
+    this.enabled = true,
     this.enableInteractiveSelection = true,
     this.obscureText = false,
     this.onTap,
@@ -32,6 +34,7 @@ class OnboardingPrefixedField extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onChanged;
   final bool readOnly;
+  final bool enabled;
 
   /// When false, blocks copy/paste/select for sensitive fields.
   final bool enableInteractiveSelection;
@@ -41,8 +44,6 @@ class OnboardingPrefixedField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
@@ -51,13 +52,15 @@ class OnboardingPrefixedField extends StatelessWidget {
       inputFormatters: inputFormatters,
       onChanged: onChanged,
       readOnly: readOnly,
+      enabled: enabled,
       obscureText: obscureText,
       enableInteractiveSelection: enableInteractiveSelection,
       onTap: onTap,
-      style: textTheme.bodyLarge?.copyWith(
-        color: AppColors.textPrimary,
+      style: AppTextStyles.bodyLarge(
+        color: enabled ? AppColors.textPrimary : AppColors.textDisabled,
+      ).copyWith(
         letterSpacing: textCapitalization == TextCapitalization.characters
-            ? 1
+            ? 1.0
             : null,
       ),
       decoration: InputDecoration(

@@ -41,4 +41,25 @@ export const QUERY_KEYS = {
     analytics: (period: string, date?: string, token?: string | null) =>
       ['companyDashboard', 'analytics', period, date, token] as const,
   },
+  rateCard: {
+    chart: (token?: string | null) => ['companyRateCard', 'chart', token] as const,
+    estimate: (
+      params:
+        | number
+        | { pickupLat: number; pickupLng: number; dropLat: number; dropLng: number },
+      token?: string | null
+    ) => ['companyRateCard', 'estimate', params, token] as const,
+    creditStatusRoot: ['companyRateCard', 'creditStatus'] as const,
+    creditStatus: (token?: string | null) => ['companyRateCard', 'creditStatus', token] as const,
+  },
+  notifications: {
+    root: ['companyNotifications'] as const,
+    list: (filter: 'all' | 'unread', token?: string | null) =>
+      ['companyNotifications', filter, token] as const,
+  },
+  transactions: {
+    root: ['companyTransactions'] as const,
+    list: (filters: Record<string, unknown>, token?: string | null) =>
+      ['companyTransactions', filters, token] as const,
+  },
 } as const;

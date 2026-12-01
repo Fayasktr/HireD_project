@@ -16,15 +16,27 @@ import {
   LiveTripsResponseData,
   DecimalLike,
 } from '../types/admin-telemetry.types.js';
-import { NotFoundError } from '@shared/errors/app.error.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
+import { ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import {
   buildTripCategoryView,
   mapCommercialForViewer,
   resolveTripEditLock,
 } from './trip-category-view.mapper.js';
+import {
+  buildTripClosureDto,
+  buildTripEvidenceDto,
+  buildTripExpensesDto,
+  buildTripPayoutSnapshotDto,
+  buildTripReviewDto,
+} from './trip-evidence.mapper.js';
 
 export class AdminTelemetryService implements IAdminTelemetryService {
-  constructor(private readonly repository: IAdminTelemetryRepository) {}
+  constructor(
+    private readonly repository: IAdminTelemetryRepository,
+    private readonly storage?: PrivateObjectStorage,
+  ) {}
 
   /**
    * Delay heuristics for live ops summary (kept in the service layer, not the repository).
@@ -69,7 +81,7 @@ export class AdminTelemetryService implements IAdminTelemetryService {
   /**
    * Maps a raw database record to a secure, sanitized LiveTripDto
    */
-  private mapRecordToDto(record: LiveTripRecord, viewerRole?: string): LiveTripDto {
+  private mapRecordToDto(record: LiveTripRecord, showPrices: boolean): LiveTripDto {
     const now = Date.now();
     const scheduledTime = new Date(record.scheduledAt).getTime();
     const startedTime = record.startedAt ? new Date(record.startedAt).getTime() : null;
@@ -122,17 +134,21 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       status: record.status as 'ASSIGNED' | 'ONGOING' | 'CLOSED' | 'CANCELLED',
       orderId: record.orderId,
       orderCode: record.order?.code ?? null,
+      orderStatus: record.order?.status ?? null,
+      recoveryOrderId: record.recoveryOrderId ?? null,
+      requiresRescueDriver: record.requiresRescueDriver,
       company: {
         id: record.order?.company?.id ?? record.order?.companyId ?? null,
         name: record.order?.company?.companyName ?? record.company,
-        contactPerson: record.order?.company?.contactPerson ?? null,
-        contactPhone: record.order?.company?.contactPhone ?? null,
+        contactPerson: record.contactName || record.order?.company?.contactPerson || null,
+        contactPhone: record.contactPhone || record.order?.company?.contactPhone || null,
       },
       driver: {
         id: record.driver.id,
         driverCode: record.driver.driverCode,
         fullName: record.driver.fullName,
         phone: record.driver.phone,
+        ...(record.driver.driverType !== undefined ? { driverType: record.driver.driverType } : {}),
         vehicleTypes: record.driver.vehicleTypes,
         fuelTypes: record.driver.fuelTypes,
         gearTypes: record.driver.gearTypes,
@@ -167,6 +183,7 @@ export class AdminTelemetryService implements IAdminTelemetryService {
         etaMinutesRemaining,
         distanceRemainingKm,
       },
+      isDashboardDelayed: record.isDashboardDelayed,
       timing: {
         scheduledAt: new Date(record.scheduledAt).toISOString(),
         startedAt: record.startedAt ? new Date(record.startedAt).toISOString() : null,
@@ -182,9 +199,16 @@ export class AdminTelemetryService implements IAdminTelemetryService {
         raisedAt: record.concernRaisedAt ? new Date(record.concernRaisedAt).toISOString() : (latestConcern?.createdAt ? new Date(latestConcern.createdAt).toISOString() : null),
       },
       startSelfieVerified: Boolean(record.startSelfiePath),
+      closeSelfieVerified: Boolean(record.closeSelfiePath),
       dropOtp: record.dropOtp ?? null,
       notes: record.notes,
+      pickupRegionId: record.pickupRegionId ?? null,
       ...resolveTripEditLock(record.status),
+      isAmountEditable: !(record.isBilledInStatement || Boolean(record.b2cDetail?.invoicedAt)),
+      amountEditLockReason:
+        record.isBilledInStatement || Boolean(record.b2cDetail?.invoicedAt)
+          ? 'Trip amount is locked because this trip is already included in a submitted statement or invoice'
+          : null,
       isBackdated: record.isBackdated ?? false,
       manualEvidence: record.manualEvidence ?? false,
       backdatedApprovedById: record.backdatedApprovedById ?? null,
@@ -192,7 +216,7 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       backdatedJustification: record.backdatedJustification ?? null,
       backdatedRejectionReason: record.backdatedRejectionReason ?? null,
       categoryView: buildTripCategoryView(record),
-      commercial: mapCommercialForViewer(record, viewerRole),
+      commercial: mapCommercialForViewer(record, showPrices),
       ...(record.odometerVerification !== undefined
         ? {
             odometerVerification: record.odometerVerification
@@ -213,12 +237,13 @@ export class AdminTelemetryService implements IAdminTelemetryService {
   /**
    * Retrieves active ongoing trips and computes telemetry, dynamic ETAs, and aggregate summaries
    */
-  public async getLiveTrips(query: LiveTripsQueryDto): Promise<LiveTripsResponseData> {
+  public async getLiveTrips(query: LiveTripsQueryDto, viewerRole?: string, canViewPrices?: boolean): Promise<LiveTripsResponseData> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
 
     const { records, total, summary, delayInputs } = await this.repository.findLiveTrips(query);
-    const trips = records.map((record) => this.mapRecordToDto(record));
+    const showPrices = viewerRole === undefined || hasPriceVisibility({ role: viewerRole, canViewPrices });
+    const trips = records.map((record) => this.mapRecordToDto(record, showPrices));
     const totalPages = Math.ceil(total / limit) || 1;
 
     return {
@@ -239,12 +264,46 @@ export class AdminTelemetryService implements IAdminTelemetryService {
   /**
    * Retrieves a single live ongoing trip by ID
    */
-  public async getLiveTripById(tripId: string, viewerRole?: string): Promise<LiveTripDto> {
+  public async getLiveTripById(tripId: string, viewerRole?: string, regionIds?: string[], canViewPrices?: boolean): Promise<LiveTripDto> {
     const record = await this.repository.findLiveTripById(tripId);
     if (!record) {
       throw new NotFoundError('Trip', tripId);
     }
+    if (regionIds && (!record.pickupRegionId || !regionIds.includes(record.pickupRegionId))) {
+      throw new ForbiddenError('You do not have access to this trip\'s region.');
+    }
 
-    return this.mapRecordToDto(record, viewerRole);
+    const showPrices = viewerRole === undefined || hasPriceVisibility({ role: viewerRole, canViewPrices });
+    const baseDto = this.mapRecordToDto(record, showPrices);
+    const [evidence, expenses] = await Promise.all([
+      buildTripEvidenceDto(record, this.storage),
+      buildTripExpensesDto(record, showPrices, this.storage),
+    ]);
+
+    return {
+      ...baseDto,
+      ...(record.odometerVerification
+        ? {
+            odometerVerification: {
+              ...baseDto.odometerVerification!,
+              startOdometerReading: this.toDecimalNumber(record.odometerVerification.startOdometerReading),
+              endOdometerReading: this.toDecimalNumber(record.odometerVerification.endOdometerReading),
+              startOdometerPhotoKey: record.odometerVerification.startOdometerPhotoKey ?? null,
+              endOdometerPhotoKey: record.odometerVerification.endOdometerPhotoKey ?? null,
+              driverExplanation: record.odometerVerification.driverExplanation ?? null,
+              resolvedAt: record.odometerVerification.resolvedAt
+                ? new Date(record.odometerVerification.resolvedAt).toISOString()
+                : null,
+              resolutionNote: record.odometerVerification.resolutionNote ?? null,
+            },
+          }
+        : {}),
+      evidence,
+      closure: buildTripClosureDto(record),
+      expenses,
+      payoutSnapshot: buildTripPayoutSnapshotDto(record, showPrices),
+      outsourcedShareStatus: record.outsourcedShareStatus,
+      review: buildTripReviewDto(record),
+    };
   }
 }

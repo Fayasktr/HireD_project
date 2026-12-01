@@ -1,4 +1,6 @@
 import { Prisma } from '@prisma/client';
+import type { INotificationService } from '@modules/notifications/index.js';
+import { notifyDriverPayoutSettlement } from '@modules/admin-drivers/services/driver-payout-notification.service.js';
 import { MonthlyPayoutRepository } from './monthly-payout.repository.js';
 import { z } from 'zod';
 import { monthlyPayoutQuery } from './monthly-payout.validation.js';
@@ -69,24 +71,32 @@ export function presentMonthlyPayout(data: PayoutData, month: string) {
         netPayoutAmount: earnings.toFixed(2),
         outstandingAmount: outstanding.toFixed(2),
         status: data.state?.onHold ? 'ON_HOLD' : fullySettled ? 'SETTLED' : 'PENDING',
-        walletBalance: data.wallet.toFixed(2),
+        walletBalance: data.wallet?.toFixed(2) ?? null,
         hold: data.state?.onHold ? { at: data.state.heldAt, adminId: data.state.heldByAdminId, reason: data.state.holdReason } : null,
         settlement: data.state?.settledAt ? { at: data.state.settledAt, adminId: data.state.settledByAdminId, amount: data.state.settlementAmount?.toFixed(2) } : null,
         trips,
     };
 }
 export class MonthlyPayoutService {
-    constructor(private readonly repository: MonthlyPayoutRepository) { }
-    async list(query: z.infer<typeof monthlyPayoutQuery>) {
-        const ids = await this.repository.driverIds(query.search);
+    constructor(
+        private readonly repository: MonthlyPayoutRepository,
+        private readonly notifications: Pick<INotificationService, 'sendToDriver'>,
+    ) { }
+    async list(query: z.infer<typeof monthlyPayoutQuery> & { regionIds?: string[] }) {
+        const { regionIds } = query;
+        const ids = await this.repository.driverIds(query.search, regionIds);
         const items = [];
         for (const { id } of ids) {
-            const { trips, ...summary } = presentMonthlyPayout(await this.repository.detail(id, query.month), query.month);
+            const { trips, ...summary } = presentMonthlyPayout(await this.repository.detail(id, query.month, regionIds), query.month);
             if (query.status === 'ALL' || summary.status === query.status)
                 items.push(summary);
         }
         return { items: items.slice((query.page - 1) * query.limit, query.page * query.limit), pagination: { page: query.page, limit: query.limit, total: items.length, totalPages: Math.ceil(items.length / query.limit) } };
     }
-    async detail(id: string, month: string) { return presentMonthlyPayout(await this.repository.detail(id, month), month); }
-    async action(id: string, month: string, adminId: string, hold: boolean, reason?: string) { return presentMonthlyPayout(await this.repository.action(id, month, adminId, hold, reason), month); }
+    async detail(id: string, month: string, regionIds?: string[]) { return presentMonthlyPayout(await this.repository.detail(id, month, regionIds), month); }
+    async action(id: string, month: string, adminId: string, hold: boolean, reason?: string) {
+        const { data, payout } = await this.repository.action(id, month, adminId, hold, reason);
+        if (payout) await notifyDriverPayoutSettlement(this.notifications, payout.batchId, id, payout.amount.toFixed(2));
+        return presentMonthlyPayout(data, month);
+    }
 }

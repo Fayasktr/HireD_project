@@ -1,5 +1,9 @@
 import { INotificationService } from '@modules/notifications/index.js';
 import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
+import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
@@ -19,6 +23,7 @@ export class TripBackdatedService {
   constructor(
     private readonly repo: IAdminOrdersRepository,
     private readonly notificationService: INotificationService,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
 
   public async createBackdatedTrip(
@@ -41,8 +46,25 @@ export class TripBackdatedService {
     if (!driver) {
       throw new NotFoundError('Driver', dto.driverId);
     }
+    if (dto.pickupRegionId && driver.regionIds && !driver.regionIds.includes(dto.pickupRegionId)) {
+      throw new BadRequestError('The driver is not assigned to the trip pickup region.');
+    }
 
     const created = await this.repo.createBackdatedTrip(dto, creatorAdminId);
+
+    await this.activityLogger.recordSafe({
+      tripId: created.id,
+      eventType: 'TRIP_CREATED',
+      actorType: 'ADMIN',
+      actorUserId: creatorAdminId,
+      toDriverId: dto.driverId,
+      summary: `Offline/backdated trip ${created.code} created`,
+      reason: dto.justification ?? null,
+      metadata: {
+        isBackdated: true,
+        odometerDistanceKm: created.odometerDistanceKm,
+      },
+    });
 
     // notify other admins for maker-checker review
     if (this.repo.findReviewerAdminUserIds) {
@@ -74,11 +96,12 @@ export class TripBackdatedService {
   public async listPendingReviews(
     page = 1,
     limit = 20,
+    regionIds?: string[],
   ): Promise<PendingBackdatedReviewsResponseDto> {
     if (!this.repo.findPendingBackdatedReviews) {
       throw new Error('Pending backdated reviews repository method is not configured');
     }
-    const { items, total } = await this.repo.findPendingBackdatedReviews(page, limit);
+    const { items, total } = await this.repo.findPendingBackdatedReviews(page, limit, regionIds);
     return {
       items,
       pagination: {
@@ -118,7 +141,15 @@ export class TripBackdatedService {
       };
     }
 
-    return this.repo.approveBackdatedTrip(tripId, approverAdminId);
+    const approved = await this.repo.approveBackdatedTrip(tripId, approverAdminId);
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'BACKDATED_APPROVED',
+      actorType: 'ADMIN',
+      actorUserId: approverAdminId,
+      summary: `Offline trip ${approved.code} approved`,
+    });
+    return approved;
   }
 
   public async rejectBackdatedTrip(
@@ -155,6 +186,15 @@ export class TripBackdatedService {
       };
     }
 
-    return this.repo.rejectBackdatedTrip(tripId, reviewerAdminId, reason.trim());
+    const rejected = await this.repo.rejectBackdatedTrip(tripId, reviewerAdminId, reason.trim());
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'BACKDATED_REJECTED',
+      actorType: 'ADMIN',
+      actorUserId: reviewerAdminId,
+      summary: `Offline trip ${rejected.code} rejected`,
+      reason: reason.trim(),
+    });
+    return rejected;
   }
 }

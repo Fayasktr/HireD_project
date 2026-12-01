@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Document Title** | HireD Master API Reference & OpenAPI 3.0.3 Architecture Guide |
 | **Document Path** | [`docs/api/README.md`](file:///c:/Users/FAYAS/Desktop/Buildathon/docs/api/README.md) |
-| **OpenAPI 3.0.3 Specification** | [`openapi.json`](file:///c:/Users/FAYAS/Desktop/Buildathon/docs/api/openapi.json) (593 KB, 180 Endpoints, 198 Operations) |
+| **OpenAPI 3.0.3 Specification** | [`openapi.json`](./openapi.json) |
 | **YAML Specification** | [`openapi.yaml`](file:///c:/Users/FAYAS/Desktop/Buildathon/docs/api/openapi.yaml) (407 KB) |
 | **Interactive Offline Viewer** | [`index.html`](./index.html) (320 KB Self-Contained Swagger UI) |
 | **Target Audience** | Backend Engineers, Frontend Developers (React & Flutter), QA Automation Testers, Solutions Architects |
@@ -295,8 +295,8 @@ Every endpoint in this API strictly enforces core logistics rules. Violations re
 * **Handshake Protocol:**
   1. The OTP is accessible ONLY to the B2B corporate client who placed the booking.
   2. The corporate client shares the OTP with the destination warehouse receiving dock supervisor (e.g. Storekeeper Ramesh).
-  3. The driver arrives at the receiving dock, takes an arrival selfie, and asks Ramesh for the OTP.
-  4. The driver submits the OTP via `POST /api/v1/driver/trips/:tripId/close`.
+  3. The driver arrives at the receiving dock, uploads and verifies an arrival selfie via `POST /api/v1/driver/trips/:tripId/close-selfie/verify` (or `end-selfie/verify`), and asks Ramesh for the OTP.
+  4. The driver submits the OTP via `POST /api/v1/driver/trips/:tripId/close` (rejected with `400` if the arrival selfie has not been verified).
   5. The backend validates the hash. Only upon a valid match does the trip transition to `COMPLETED`, the parent order transition to `DELIVERED`, and the driver's wallet receive an immediate credit.
   6. Maximum 3 incorrect attempts before the order enters emergency lockout, requiring dispatcher intervention via `POST /api/v1/admin/orders/:id/otp/override-lockout`.
 
@@ -385,7 +385,7 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 | `POST` | `/api/v1/admin/trips/{id}/cancel` | AdminBearerAuth | **Cancel Active Trip**<br>Cancels operational trip with disposition notes. |
 | `POST` | `/api/v1/admin/trips/{id}/recover` | AdminBearerAuth | **Trip Recovery Endpoint**<br>Recovery lifecycle endpoint (parent/rescue linkage normalized to vehicle replacement and reassignment). |
 | `GET` | `/api/v1/admin/trips/live` | AdminBearerAuth | **Live Operational Trips Telemetry Monitor**<br>Real-time list of all active highway trips with ETA, speed, and driver locations. |
-| `GET` | `/api/v1/admin/trips/live/{id}` | AdminBearerAuth | **Live Driver Coordinate Stream**<br>Returns live telemetry coordinates and speed for active trip. |
+| `GET` | `/api/v1/staff/trips/live/{id}` | AdminBearerAuth | **Active Trip Details**<br>Returns active trip details, route addresses, and timing. |
 | `PATCH` | `/api/v1/admin/trips/{id}/replace-vehicle` | AdminBearerAuth | **Substitute Trip Vehicle**<br>Replaces the assigned truck/vehicle on an active trip due to mechanical fault. |
 
 ### Platform Admin - Drivers & KYC (16 Operations)
@@ -468,11 +468,12 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 | `PATCH` | `/api/v1/admin/profile/zones/:zoneId/status` | Update operational state of a specific logistics zone (`ACTIVE` or `INACTIVE`). | **Super Admin Only** | Validates zone UUID ownership. Returns updated full profile. Prevents unauthorized cross-admin zone modifications. |
 | `PATCH` | `/api/v1/admin/profile/contact` | Update administrative points of contact (support email, operations phone, WhatsApp, emergency hotline). | **Super Admin Only** | Requires at least one field: `supportEmail`, `supportPhone`, `whatsappOperationsNumber`, `emergencyNumber`. Validates E.164 numbers and email syntax. Returns HTTP 200 with updated profile. |
 
-### Platform Admin & Public - Support Contacts (2 Operations)
+### Platform Admin, Driver & Public - Support Contacts (3 Operations)
 
 | Method | Endpoint Path | Description | Access Tier | Invariants & Business Logic |
 |---|---|---|---|---|
 | `GET` | `/api/v1/support` | Publicly fetch official company support phone, WhatsApp dispatch number, and support email. | **Public (No Auth)** | Used by driver mobile app and web clients prior to authentication to load official support channels. Returns standard success JSON. |
+| `GET` | `/api/v1/driver/support-contacts` | Fetch active regional admin support contacts matched to the driver's operating region(s), with optional `?regionId=<uuid>` filter and DB-backed default admin fallback. | **Driver / Onboarding** | Resolves driver regions (`driver_regions` / `drivers.region_id`), returns active regional `Admin` contacts grouped by region (`regions[]`), or a DB-backed active admin in `fallback` (`SUPER_ADMIN` priority) when no regional contact exists. |
 | `PUT` | `/api/v1/admin/support-contact` | Atomically replace all support contact channels used across mobile and web platforms. | Admin / Super Admin | Atomic file write via temporary file rename to prevent partial reads. Requires `phone` (E.164), `whatsapp` (E.164), and `email`. |
 
 ### B2B Company - Authentication (14 Operations)
@@ -572,6 +573,8 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 | HTTP Method | Endpoint Route Path | Access Control | Plain-English Summary & Action |
 | :---: | :--- | :--- | :--- |
 | `POST` | `/api/v1/driver-onboarding/upload-failures` | DriverOnboardingAuth | **Report Onboarding Upload Failure**<br>Telemetry hook for mobile S3 failure reporting. |
+| `GET` | `/api/v1/driver-onboarding/profile/address` | DriverOnboardingAuth | **Get Onboarding Residential Address**<br>Prefills saved permanent and current residential address during onboarding. |
+| `PUT` | `/api/v1/driver-onboarding/profile/address` | DriverOnboardingAuth | **Save Onboarding Residential Address**<br>Saves permanent and current residential address during onboarding (`sameAsPermanent` supported). |
 | `PUT` | `/api/v1/driver-onboarding/profile/location` | DriverOnboardingAuth | **Update Operating Location**<br>Sets preferred operational territory during onboarding. |
 | `PUT` | `/api/v1/driver-onboarding/profile/vehicle` | DriverOnboardingAuth | **Update Vehicle Capabilities**<br>Configures primary vehicle category and fuel type. |
 | `POST` | `/api/v1/driver-onboarding/profile-picture/upload-url` | DriverOnboardingAuth | **Request Avatar S3 Upload URL**<br>Generates presigned PUT URL for driver profile picture. |
@@ -592,6 +595,8 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 | :---: | :--- | :--- | :--- |
 | `POST` | `/api/v1/driver/uploads/failures` | DriverBearerAuth | **Report Driver S3 Upload Failure**<br>Telemetry hook for active driver S3 failures. |
 | `GET` | `/api/v1/driver/me/personal-info` | DriverBearerAuth | **Get Personal Profile & Driver Code**<br>Retrieves driver name, code, phone, and avatar URL. |
+| `GET` | `/api/v1/driver/me/address` | DriverBearerAuth | **Get Residential Address**<br>Retrieves saved permanent and current residential address for the active driver. |
+| `PUT` | `/api/v1/driver/me/address` | DriverBearerAuth | **Update Residential Address**<br>Updates permanent and/or current residential address (`sameAsPermanent` supported; blocked for suspended drivers). |
 | `GET` | `/api/v1/driver/me/vehicle` | DriverBearerAuth | **Get Registered Vehicle & Territory**<br>Returns vehicle preferences and registered operating district. |
 | `GET` | `/api/v1/driver/me/vehicle-capabilities` | DriverBearerAuth | **Get Approved Vehicle Qualifications**<br>Returns qualification matrix for dispatch matching. |
 | `PATCH` | `/api/v1/driver/me/vehicle-capabilities` | DriverBearerAuth | **Update Vehicle Qualifications**<br>Incrementally updates vehicle, fuel, or gear capabilities. |
@@ -629,18 +634,17 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 
 | HTTP Method | Endpoint Route Path | Access Control | Plain-English Summary & Action |
 | :---: | :--- | :--- | :--- |
-| `GET` | `/api/v1/driver/trips` | DriverBearerAuth | **Get Active Assigned & Ongoing Trips**<br>Returns active trips assigned to the driver. |
+| `GET` | `/api/v1/driver/trips` | DriverBearerAuth | **Get Active Assigned & Ongoing Trips**<br>Returns active trips assigned to the driver, including full `pickupAddress` / `dropAddress` alongside concise `pickupShortName`, `dropShortName`, and `routeShortLabel`. |
 | `POST` | `/api/v1/driver/trips/{tripId}/start-selfie/upload-url` | DriverBearerAuth | **Request Start-Selfie Upload URL**<br>Generates S3 presigned PUT URL for pre-trip departure selfie. |
-| `POST` | `/api/v1/driver/trips/{tripId}/start` | DriverBearerAuth | **Slide-to-Start Trip Handshake**<br>Transitions trip to ONGOING and parent order to In Transit. |
+| `POST` | `/api/v1/driver/trips/{tripId}/start` | DriverBearerAuth | **Slide-to-Start Trip Handshake**<br>Requires verified start selfie (`selfiePath`), transitions trip to ONGOING, and transitions parent order to In Transit. |
 | `POST` | `/api/v1/driver/trips/{tripId}/close-selfie/upload-url` | DriverBearerAuth | **Request Close-Selfie Upload URL**<br>Generates S3 presigned PUT URL for arrival selfie. |
 | `POST` | `/api/v1/driver/trips/{tripId}/close-selfie/verify` | DriverBearerAuth | **Verify & Bind Close Selfie**<br>Verifies arrival selfie in S3 and binds to trip execution record. |
 | `POST` | `/api/v1/driver/trips/{tripId}/end-selfie/upload-url` | DriverBearerAuth | **Request End-Selfie Upload URL (Alias)**<br>Alias route for requesting arrival selfie upload URL. |
 | `POST` | `/api/v1/driver/trips/{tripId}/end-selfie/verify` | DriverBearerAuth | **Verify End-Selfie Handshake (Alias)**<br>Alias route for verifying arrival selfie. |
-| `POST` | `/api/v1/driver/trips/{tripId}/close` | DriverBearerAuth | **Submit Delivery OTP & Close Trip**<br>Validates OTP handshake, closes trip, completes parent order, and credits wallet. |
+| `POST` | `/api/v1/driver/trips/{tripId}/close` | DriverBearerAuth | **Submit Delivery OTP & Close Trip**<br>Requires verified arrival/end selfie, validates OTP handshake, closes trip, completes parent order, and credits wallet. |
 | `POST` | `/api/v1/driver/trips/{tripId}/expenses/receipt/upload-url` | DriverBearerAuth | **Request Expense Receipt Upload URL**<br>Generates S3 presigned PUT URL for expense receipt image. |
 | `POST` | `/api/v1/driver/trips/{tripId}/expenses` | DriverBearerAuth | **Log In-Transit Trip Expense**<br>Submits toll, parking, or fuel expense with receipt image path. |
-| `POST` | `/api/v1/driver/trips/{tripId}/concerns` | DriverBearerAuth | **Raise Pre-Trip Concern or Emergency**<br>Alerts operations desk of highway delays, accidents, or breakdowns. |
-| `GET` | `/api/v1/driver/concerns/{concernId}` | DriverBearerAuth | **Inspect Trip Incident Concern Details**<br>Fetches resolution status, reason, remark, and GPS coordinates for an incident concern previously reported by the driver. |
+| `GET` | `/api/v1/driver/concerns/{concernId}` | DriverBearerAuth | **Read Historical Trip Concern Details**<br>Fetches resolution status, reason, remark, and GPS coordinates for an incident concern previously reported by the driver. |
 | `GET` | `/api/v1/drivers/me/trips/history` | DriverBearerAuth | **List Driver Historical Trips Roster**<br>Paginated list of completed trips with filtering and cursor pagination. |
 | `GET` | `/api/v1/drivers/me/trips/{tripId}/history-details` | DriverBearerAuth | **Get Historical Trip Details**<br>Detailed forensic audit summary of past completed trip. |
 
@@ -669,9 +673,9 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 
 ### 7.1 Roadside Breakdown & Vehicle Replacement Desk (Pit-Stop Fleet Swap)
 When a transport vehicle breaks down on the highway:
-1. Driver logs emergency concern with GPS: `POST /api/v1/driver/concerns`.
-2. Dispatcher triages the alert on the Live Monitor Desk and contacts the driver.
-3. If vehicle is inoperable and cargo is sound: `PATCH /api/v1/admin/telemetry/live-trips/:tripId/replace-vehicle`. An idle vehicle from the same partner is dispatched, and transit resumes under the original Order OTP.
+1. The driver contacts operations through Help & Support.
+2. The dispatcher opens the trip and confirms the incident details with the driver.
+3. If vehicle is inoperable and cargo is sound: `PATCH /api/v1/staff/trips/:tripId/replace-vehicle`. An idle vehicle from the same partner is dispatched, and transit resumes under the original Order OTP.
 4. If driver is incapacitated: `POST /api/v1/admin/trips/:id/reassign` reassigns a certified driver to the existing trip under the original Order OTP.
 5. If transit cannot resume: Dispatcher transitions the trip status via `POST /api/v1/admin/trips/:id/interrupt` (interruption), `POST /api/v1/admin/trips/:id/fail` (total cargo loss), or `POST /api/v1/admin/trips/:id/cancel`.
 

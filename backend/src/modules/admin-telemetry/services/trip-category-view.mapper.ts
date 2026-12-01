@@ -1,6 +1,11 @@
 import { LiveTripCategoryViewDto, LiveTripCommercialDto, LiveTripRecord } from '../types/admin-telemetry.types.js';
 
-export const TRIP_EDIT_LOCK_MESSAGE = 'Trip in Progress — Edits Locked';
+export const TRIP_EDIT_LOCK_MESSAGE = 'Only trips that have not started can be edited';
+
+const EDITABLE_TRIP_STATUSES = new Set([
+  'ASSIGNED',
+  'DRIVER_REACHED_PICKUP',
+]);
 
 // build category-specific detail view for staff trip drawer
 export function buildTripCategoryView(record: LiveTripRecord): LiveTripCategoryViewDto {
@@ -60,20 +65,20 @@ export function buildTripCategoryView(record: LiveTripRecord): LiveTripCategoryV
   return view;
 }
 
-// resolve editability state for pre-start lock badge
+// resolve pre-start editability
 export function resolveTripEditLock(status: string): { isEditable: boolean; editLockReason: string | null } {
-  if (status === 'ASSIGNED') {
+  if (EDITABLE_TRIP_STATUSES.has(status)) {
     return { isEditable: true, editLockReason: null };
   }
   return { isEditable: false, editLockReason: TRIP_EDIT_LOCK_MESSAGE };
 }
 
-// hide price details from operations executive role
+// apply staff price visibility
 export function mapCommercialForViewer(
   record: LiveTripRecord,
-  viewerRole?: string,
+  showPrices: boolean,
 ): LiveTripCommercialDto | null {
-  if (viewerRole === 'OPERATIONS_EXECUTIVE') {
+  if (!showPrices) {
     return null;
   }
   if (!record.commercial) {
@@ -91,5 +96,8 @@ export function mapCommercialForViewer(
     walletCreditAmount: toNum(record.commercial.walletCreditAmount),
     payoutStatus: record.commercial.payoutStatus ?? null,
     payoutHoldStatus: record.commercial.payoutHoldStatus ?? 'NONE',
+    ...(record.commercial.appliedDriverType !== undefined
+      ? { appliedDriverType: record.commercial.appliedDriverType }
+      : {}),
   };
 }

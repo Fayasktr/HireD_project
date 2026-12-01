@@ -1,4 +1,5 @@
 import 'package:driver_app/config/theme/app_colors.dart';
+import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/utils/validator.dart';
 import 'package:driver_app/features/authentication/di/auth_injector.dart';
@@ -11,6 +12,7 @@ import 'package:driver_app/features/splash/presentation/navigation/startup_desti
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/labeled_field.dart';
@@ -105,11 +107,10 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     final canPop = Navigator.canPop(context);
 
     return Scaffold(
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         // Only show back when there is a previous route (e.g. from Sign up).
@@ -141,12 +142,12 @@ class _SignInScreenState extends State<SignInScreen> {
                   children: [
                     Text(
                       'Welcome back',
-                      style: textTheme.headlineMedium,
+                      style: AppTextStyles.titleLarge(),
                     ),
                     const SizedBox(height: AppDimensions.space8),
                     Text(
                       'Log in to see your trips and earnings.',
-                      style: textTheme.bodyMedium,
+                      style: AppTextStyles.bodyMedium(),
                     ),
                     const SizedBox(height: AppDimensions.space24),
                     LabeledField(
@@ -180,7 +181,10 @@ class _SignInScreenState extends State<SignInScreen> {
                     ),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: TextButton(
+                      child: AppButton(
+                        label: 'Forgot password?',
+                        variant: AppButtonVariant.text,
+                        expand: false,
                         onPressed: () {
                           Navigator.push(
                             context,
@@ -190,18 +194,14 @@ class _SignInScreenState extends State<SignInScreen> {
                             ),
                           );
                         },
-                        child: Text(
-                          'Forgot password?',
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
                       ),
                     ),
                     const SizedBox(height: AppDimensions.space8),
                     Center(
-                      child: TextButton(
+                      child: AppButton(
+                        label: 'New to HireD? Create an account',
+                        variant: AppButtonVariant.text,
+                        expand: false,
                         onPressed: () {
                           Navigator.push(
                             context,
@@ -210,13 +210,6 @@ class _SignInScreenState extends State<SignInScreen> {
                             ),
                           );
                         },
-                        child: Text(
-                          'New to HireD? Create an account',
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
                       ),
                     ),
                   ],

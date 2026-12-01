@@ -45,9 +45,9 @@ class TripHeaderCard extends StatelessWidget {
                 children: [
                   Text(
                     data.tripCodeLabel,
-                    style: AppTextStyles.titleMedium(
+                    style: AppTextStyles.dataMono(
                       color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -56,10 +56,10 @@ class TripHeaderCard extends StatelessWidget {
                     children: [
                       const Icon(
                         Icons.calendar_today_outlined,
-                        size: 14,
+                        size: AppDimensions.iconXs,
                         color: AppColors.textSecondary,
                       ),
-                      const SizedBox(width: AppDimensions.space6),
+                      const SizedBox(width: AppDimensions.space8),
                       Expanded(
                         child: Text(
                           data.scheduleLabel,

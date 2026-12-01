@@ -83,6 +83,33 @@ class OnboardingStrings {
       'Could not load operating locations. Please try again.';
   static String regionsSelectedCount(int count) => '$count regions selected';
 
+  // Home address (FR-302 / FR-303 — permanent + current)
+  static const String addressTitle = 'Where do you live?';
+  static const String addressSubtitle =
+      'Add your permanent address and current address so HireD can verify '
+      'your profile.';
+  static const String addressWhyWeNeedThis =
+      'We collect a basic home address for KYC and driver records. '
+      'Landmarks and extra location details are not required.';
+  static const String permanentAddressSection = 'Permanent address';
+  static const String currentAddressSection = 'Current address';
+  static const String sameAsPermanentLabel =
+      'My current address is the same as my permanent address';
+  static const String houseNameLabel = 'House / flat name';
+  static const String houseNameHint = 'e.g. Rose Villa, Flat 2B';
+  static const String addressLineLabel = 'Street / area';
+  static const String addressLineHint = 'e.g. MG Road, Kakkanad';
+  static const String addressDistrictLabel = 'District';
+  static const String addressDistrictHint = 'e.g. Ernakulam';
+  static const String addressStateLabel = 'State';
+  static const String addressStateHint = 'e.g. Kerala';
+  static const String addressPinLabel = 'PIN code';
+  static const String addressPinHint = '682030';
+  static const String addressRequiredBeforeContinue =
+      'Please fill every required address field before continuing.';
+  static const String addressInvalidPin =
+      'Enter a valid 6-digit PIN code.';
+
   // Profile picture
   static const String profilePictureTitle = 'Add a profile photo';
   static const String profilePictureSubtitle =

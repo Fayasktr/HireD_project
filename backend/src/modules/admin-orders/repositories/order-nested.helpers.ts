@@ -160,6 +160,7 @@ export function flattenOrderChildren(record: NestedOrderChildren) {
     contactName: contact?.contactName ?? null,
     contactPhone: contact?.contactPhone ?? null,
     amount: num(fare?.amount),
+    estimatedAmount: num((fare as { estimatedAmount?: unknown } | null)?.estimatedAmount),
     fareConfirmedAt: fare?.fareConfirmedAt ?? null,
     fareConfirmedBy: fare?.fareConfirmedBy ?? null,
     fareAdjustmentNote: fare?.fareAdjustmentNote ?? null,

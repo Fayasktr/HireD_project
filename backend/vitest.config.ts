@@ -13,6 +13,10 @@ export default defineConfig({
     },
   },
   test: {
+    // Keep suite on Twilio OTP path; local .env often sets NODE_ENV=development.
+    env: {
+      NODE_ENV: 'test',
+    },
     testTimeout: 15000,
     pool: 'forks',
     poolOptions: {

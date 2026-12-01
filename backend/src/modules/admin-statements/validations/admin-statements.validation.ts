@@ -140,3 +140,13 @@ export const exportStatementsQuerySchema = z
   .strict();
 
 export type ExportStatementsQueryInput = z.infer<typeof exportStatementsQuerySchema>;
+
+export const adjustStatementSchema = z.object({
+  type: z.enum(['CREDIT_NOTE', 'REFUND']),
+  amount: z.number().positive().max(9_999_999_999.99)
+    .refine(value => Number(value.toFixed(2)) === value, 'Use at most two decimal places'),
+  reference: z.string().trim().regex(/^[A-Za-z0-9/-]{3,60}$/, 'Enter a valid credit note or bank reference'),
+  reason: z.string().trim().min(3).max(500),
+}).strict();
+
+export type AdjustStatementDto = z.infer<typeof adjustStatementSchema>;

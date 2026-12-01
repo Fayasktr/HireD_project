@@ -7,6 +7,12 @@ import {
 } from '../../../shared/errors/app.error.js';
 import { ITripOdometerRepository } from '../repositories/trip-odometer.repository.js';
 import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
+import { logger } from '@shared/utils/logger.util.js';
+import {
   DiscrepancyQueryDto,
   EndOdometerDto,
   OdometerExplanationDto,
@@ -54,8 +60,39 @@ export interface ITripOdometerService {
   ): Promise<OdometerVerificationResponse>;
 }
 
+export interface IOdometerNotificationSender {
+  sendToAdmin(input: {
+    userId: string;
+    title: string;
+    body: string;
+    type: string;
+    data?: Record<string, string>;
+  }): Promise<unknown>;
+}
+
 export class TripOdometerService implements ITripOdometerService {
-  constructor(private readonly repository: ITripOdometerRepository) {}
+  constructor(
+    private readonly repository: ITripOdometerRepository,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+    private readonly storage?: PrivateObjectStorage,
+    private readonly notificationService?: IOdometerNotificationSender,
+  ) {}
+
+  private async resolvePhotoUrl(key: string | null): Promise<string | null> {
+    if (!key || !key.trim()) return null;
+    if (/^https?:\/\//i.test(key)) return key;
+    if (!this.storage) return null;
+    try {
+      const res = await this.storage.createDownloadUrl(key);
+      return res?.viewUrl ?? null;
+    } catch (err) {
+      logger.warn(
+        { key, err: err instanceof Error ? err.message : String(err) },
+        'Failed to resolve presigned viewUrl for odometer photo',
+      );
+      return null;
+    }
+  }
 
   private mapEntityToResponse(entity: TripOdometerVerification): OdometerVerificationResponse {
     return {
@@ -193,7 +230,16 @@ export class TripOdometerService implements ITripOdometerService {
     if (!existing) {
       throw new NotFoundError('TripOdometerVerification', tripId);
     }
-    return this.mapEntityToResponse(existing);
+    const base = this.mapEntityToResponse(existing);
+    const [startOdometerPhotoUrl, endOdometerPhotoUrl] = await Promise.all([
+      this.resolvePhotoUrl(base.startOdometerPhotoKey),
+      this.resolvePhotoUrl(base.endOdometerPhotoKey),
+    ]);
+    return {
+      ...base,
+      startOdometerPhotoUrl,
+      endOdometerPhotoUrl,
+    };
   }
 
   async listDiscrepancies(query: DiscrepancyQueryDto): Promise<{
@@ -244,9 +290,73 @@ export class TripOdometerService implements ITripOdometerService {
       originalDistanceKm,
     });
 
-    // Release payout from review to CREDITED
-    await this.repository.updateTripCommercialPayoutStatus(tripId, TripPayoutStatus.CREDITED);
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'ODOMETER_DISCREPANCY_RESOLVED',
+      actorType: 'ADMIN',
+      actorUserId: staffAdminId,
+      summary:
+        dto.action === 'ADJUST'
+          ? `Odometer distance adjusted (${originalDistanceKm ?? 'N/A'} km → ${dto.adjustedDistanceKm} km)`
+          : 'Odometer discrepancy resolved (original distance accepted)',
+      reason: dto.resolutionNotes,
+      metadata: {
+        action: dto.action,
+        originalDistanceKm,
+        adjustedDistanceKm: dto.action === 'ADJUST' ? dto.adjustedDistanceKm : originalDistanceKm,
+      },
+    });
+
+    await this.notifyDiscrepancyResolved(
+      tripId,
+      dto.action,
+      originalDistanceKm,
+      dto.action === 'ADJUST' ? (dto.adjustedDistanceKm ?? null) : originalDistanceKm,
+    );
 
     return this.mapEntityToResponse(resolved);
+  }
+
+  private async notifyDiscrepancyResolved(
+    tripId: string,
+    action: string,
+    originalDistanceKm: number | null,
+    finalDistanceKm: number | null,
+  ): Promise<void> {
+    if (!this.notificationService || !this.repository.findRelevantAdminAndAccountsUserIds) return;
+    try {
+      const trip = await this.repository.findTripById(tripId);
+      const recipientIds = await this.repository.findRelevantAdminAndAccountsUserIds(
+        trip?.pickupRegionId ?? null,
+      );
+      if (recipientIds.length === 0) return;
+
+      const tripLabel = trip?.code ?? tripId;
+      const body =
+        action === 'ADJUST'
+          ? `Odometer distance for trip ${tripLabel} was adjusted (${originalDistanceKm ?? 'N/A'} km → ${finalDistanceKm ?? 'N/A'} km).`
+          : `Odometer discrepancy for trip ${tripLabel} was reviewed and accepted (${finalDistanceKm ?? 'N/A'} km).`;
+
+      await Promise.allSettled(
+        recipientIds.map((userId) =>
+          this.notificationService!.sendToAdmin({
+            userId,
+            title: 'Odometer Discrepancy Reviewed',
+            body,
+            type: 'ODOMETER_DISCREPANCY_RESOLVED',
+            data: {
+              tripId,
+              tripCode: tripLabel,
+              action,
+            },
+          }),
+        ),
+      );
+    } catch (err) {
+      logger.warn(
+        { tripId, err: err instanceof Error ? err.message : String(err) },
+        'Failed to notify Admin/Accounts of discrepancy resolution',
+      );
+    }
   }
 }

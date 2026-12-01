@@ -60,7 +60,7 @@ export function toOrderDomain(record: OrderDomainRecord): AdminOrderEntity {
     status: fromPrismaOrderStatus(record.status),
     source: record.source as OrderSource,
     companyId: record.companyId || '',
-    tripType: record.tripType,
+    pickupRegionId: record.pickupRegionId,
     pickupAddress: flat.pickupAddress || '',
     pickupLatitude: flat.pickupLatitude ?? 0,
     pickupLongitude: flat.pickupLongitude ?? 0,
@@ -77,6 +77,7 @@ export function toOrderDomain(record: OrderDomainRecord): AdminOrderEntity {
     distanceKm: flat.distanceKm,
     etaMinutes: flat.etaMinutes,
     amount: flat.amount,
+    estimatedAmount: flat.estimatedAmount,
     fareConfirmedAt: flat.fareConfirmedAt,
     fareConfirmedBy: flat.fareConfirmedBy,
     fareAdjustmentNote: flat.fareAdjustmentNote,
@@ -100,22 +101,35 @@ export function toTripDomain(record: {
   id: string;
   code: string;
   orderId: string | null;
+  pickupRegionId?: string | null;
   driverId: string;
   status: TripStatus;
   scheduledAt: Date;
   notes: string | null;
   closure?: { closureNote?: string | null } | null;
+  route?: { pickupLatitude: Prisma.Decimal; pickupLongitude: Prisma.Decimal } | null;
+  order?: { companyId: string | null } | null;
 }): AdminTripEntity {
   return new AdminTripEntity({
     id: record.id,
     code: record.code,
     orderId: record.orderId,
+    pickupRegionId: record.pickupRegionId,
+    companyId: record.order?.companyId ?? null,
     driverId: record.driverId,
     status: record.status,
     scheduledAt: record.scheduledAt,
     notes: record.notes,
     closureNote: record.closure?.closureNote ?? null,
+    pickupLatitude: record.route?.pickupLatitude.toNumber(),
+    pickupLongitude: record.route?.pickupLongitude.toNumber(),
   });
+}
+
+function analyticsRegionFilter(regionIds?: string[]): Prisma.Sql {
+  if (!regionIds) return Prisma.empty;
+  if (!regionIds.length) return Prisma.sql`AND FALSE`;
+  return Prisma.sql`AND o.pickup_region_id IN (${Prisma.join(regionIds.map((id) => Prisma.sql`${id}::uuid`))})`;
 }
 
 export async function getOrderAnalyticsBuckets(
@@ -132,6 +146,7 @@ export async function getOrderAnalyticsBuckets(
     ? Prisma.sql`AND o.company_id = ${range.companyId}`
     : Prisma.empty;
 
+  const regionFilter = analyticsRegionFilter(range.regionIds);
   const rows = await prisma.$queryRaw<Array<{
     bucket_time: Date;
     completed_count: number | bigint;
@@ -152,6 +167,7 @@ export async function getOrderAnalyticsBuckets(
     WHERE o.created_at >= ${range.startDate}
       AND o.created_at <= ${range.endDate}
       ${companyFilter}
+      ${regionFilter}
     GROUP BY bucket_time
     ORDER BY bucket_time ASC
   `);
@@ -172,11 +188,13 @@ export async function getOrderAnalyticsCounts(
   startDate: Date,
   endDate: Date,
   companyId?: string,
+  regionIds?: string[],
 ): Promise<OrderAnalyticsCounts> {
   const companyFilter = companyId
     ? Prisma.sql`AND o.company_id = ${companyId}`
     : Prisma.empty;
 
+  const regionFilter = analyticsRegionFilter(regionIds);
   const [row] = await prisma.$queryRaw<Array<{
     completed_count: number | bigint;
     rejected_count: number | bigint;
@@ -196,6 +214,7 @@ export async function getOrderAnalyticsCounts(
     WHERE o.created_at >= ${startDate}
       AND o.created_at <= ${endDate}
       ${companyFilter}
+      ${regionFilter}
   `);
 
   return {
@@ -214,7 +233,7 @@ export async function findCompanyById(
 ): Promise<AdminCompanySummaryDto | null> {
   const company = await prisma.company.findUnique({
     where: { id: companyId },
-    select: companyUserSelect,
+    select: { ...companyUserSelect, regions: { select: { regionId: true } } },
   });
   if (!company) return null;
 
@@ -226,6 +245,7 @@ export async function findCompanyById(
     contactEmail: flat.contactEmail,
     contactPhone: flat.contactPhone,
     isActive: flat.isActive ?? false,
+    regionIds: company.regions?.map(({ regionId }) => regionId) ?? [],
   };
 }
 
@@ -239,7 +259,7 @@ export async function createOrder(
       status: toPrismaOrderStatus(data.status),
       source: data.source,
       companyId: data.companyId,
-      tripType: data.tripType,
+      ...(data.pickupRegionId && { pickupRegionId: data.pickupRegionId }),
       entityType: data.entityType ?? 'B2B',
       category: data.category ?? 'DELIVERY',
       b2cType: data.b2cType ?? null,
@@ -380,6 +400,12 @@ export async function decideCreditHoldOrder(
     rejectionNotedAt?: Date;
     reserveAmount?: number;
     companyId?: string | null;
+    deliveryOtp?: string;
+    fare?: {
+      amount: number;
+      fareConfirmedAt: Date;
+      fareAdjustmentNote: string | null;
+    };
   },
 ): Promise<AdminOrderEntity> {
   const updated = await prisma.$transaction(async (tx) => {
@@ -389,6 +415,17 @@ export async function decideCreditHoldOrder(
         status: toPrismaOrderStatus(input.status),
         isCreditHeld: input.isCreditHeld,
         creditHeldReason: input.creditHeldReason,
+        ...(input.deliveryOtp ? { deliveryOtp: input.deliveryOtp } : {}),
+        ...(input.fare
+          ? {
+              fare: {
+                upsert: {
+                  create: input.fare,
+                  update: input.fare,
+                },
+              },
+            }
+          : {}),
         ...(input.rejectionReason
           ? {
               rejection: {

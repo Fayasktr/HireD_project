@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Plus,
@@ -11,7 +11,9 @@ import {
   X,
   SlidersHorizontal,
   Loader2,
+  Layers,
 } from 'lucide-react';
+import { TRIP_CATEGORY_META, type B2BTripCategory } from '../constants/tripCategories';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
 import { useMyRequestsPageState } from '../hooks/useMyRequestsPageState';
@@ -58,6 +60,7 @@ import '../components/my-requests/myRequests.css';
 const STATUS_DISPLAY_LABELS: Record<string, string> = {
   ALL: 'All Statuses',
   RECEIVED: 'Pending',
+  HELD_FOR_CREDIT_APPROVAL: 'Credit Hold',
   ACCEPTED: 'Accepted',
   DRIVER_ASSIGNED: 'Driver Assigned',
   ONGOING: 'Ongoing',
@@ -70,6 +73,7 @@ const STATUS_DISPLAY_LABELS: Record<string, string> = {
 
 export const MyRequestsPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const user = useAuthStore((state) => state.user);
   const company = useAuthStore((state) => state.company);
   const accessToken = useAuthStore((state) => state.accessToken);
@@ -97,7 +101,6 @@ export const MyRequestsPage: React.FC = () => {
   const {
     selectedRequestId,
     setSelectedRequestId,
-    selectedRequestSnapshot,
     setSelectedRequestSnapshot,
     editTarget,
     setEditTarget,
@@ -131,8 +134,18 @@ export const MyRequestsPage: React.FC = () => {
     handleRebookSlot,
     handleEditRequest,
     handleApplyFilters,
+    handleClearStatusFilter,
+    handleClearCategoryFilter,
     handleResetAllFilters,
   } = useMyRequestsPageState();
+
+  const deepLinkOrderId = searchParams.get('orderId');
+  useEffect(() => {
+    if (deepLinkOrderId) {
+      setSelectedRequestSnapshot(null);
+      setSelectedRequestId(deepLinkOrderId);
+    }
+  }, [deepLinkOrderId, setSelectedRequestId, setSelectedRequestSnapshot]);
 
   const handleSidebarTabSelect = (tab: string) => {
     if (tab === 'dashboard') {
@@ -149,6 +162,8 @@ export const MyRequestsPage: React.FC = () => {
       navigate(ROUTES.TRIP_HISTORY);
     } else if (tab === 'invoices') {
       navigate(ROUTES.INVOICES);
+    } else if (tab === 'rate-card') {
+      navigate(ROUTES.RATE_CARD);
     } else {
       navigate(ROUTES.DASHBOARD);
     }
@@ -260,12 +275,27 @@ export const MyRequestsPage: React.FC = () => {
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedStatusTab('ALL');
-                        setCurrentPage(1);
-                      }}
+                      onClick={handleClearStatusFilter}
                       className="hover:text-rose-600 cursor-pointer ml-0.5"
                       title="Clear status filter"
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                )}
+                {appliedFilters.category && appliedFilters.category !== 'ALL' && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-[#6F2794] border border-[#6F2794]/20 rounded-lg shadow-2xs font-medium">
+                    <Layers size={12} className="text-[#6F2794]" />
+                    <span>
+                      Category:{' '}
+                      {TRIP_CATEGORY_META[appliedFilters.category as B2BTripCategory]?.label ||
+                        appliedFilters.category}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleClearCategoryFilter}
+                      className="hover:text-rose-600 cursor-pointer ml-0.5"
+                      title="Clear category filter"
                     >
                       <X size={12} />
                     </button>
@@ -450,10 +480,14 @@ export const MyRequestsPage: React.FC = () => {
       {/* 3. Slide-over Request Details Drawer (GET /api/v1/company/trip-requests/:id) */}
       <RequestDetailsDrawer
         requestId={selectedRequestId}
-        request={selectedRequestSnapshot}
         onClose={() => {
           setSelectedRequestId(null);
           setSelectedRequestSnapshot(null);
+          if (searchParams.has('orderId')) {
+            const nextParams = new URLSearchParams(searchParams);
+            nextParams.delete('orderId');
+            setSearchParams(nextParams, { replace: true });
+          }
         }}
         onEditRequest={handleEditRequest}
         onCancelRequest={handleCancelRequest}

@@ -5,12 +5,15 @@ import { MemoryRouter } from 'react-router-dom'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/Test/Setup'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { ApprovalsTable } from '../Components/ApprovalsTable'
+import { mapApprovalRecordToItem } from '../Types'
 import { ApprovalBadge } from '../Components/ApprovalBadge'
 import { TwoPersonSignOffModal } from '../Components/TwoPersonSignOffModal'
 import { ApprovalDetailModal } from '../Components/ApprovalDetailModal'
 import { CreateApprovalModal } from '../Components/CreateApprovalModal'
-import { PendingApprovalsQueue } from '../Components/PendingApprovalsQueue'
+import { ApprovalsPage } from '../Pages/ApprovalsPage'
 import { TopNavbar } from '@/Components/Layout/TopNavbar'
+import { statementKeys } from '@/Features/Invoices/Hooks/UseStatementQueries'
 import { APPROVALS_ENDPOINTS } from '../Api/ApprovalsEndpoints'
 import type { ApprovalItem, ApprovalRecord } from '../Types'
 
@@ -71,6 +74,31 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
       accessToken: null,
       status: 'unauthenticated',
     })
+  })
+
+  it('shows the current outsourced review stage and uses server permissions for Review', () => {
+    const proposal: ApprovalRecord = {
+      ...sampleApprovalRecord,
+      requestType: 'OUTSOURCED_PAYOUT',
+      targetType: 'TRIP',
+      reviewStage: 'ADMIN_CONFIRMATION',
+      allowedActions: [],
+    }
+    const props = {
+      isLoading: false, isError: false, error: null, canDecide: true,
+      onRetry: vi.fn(), onInspect: vi.fn(), onReview: vi.fn(),
+    }
+    const { rerender } = render(<ApprovalsTable {...props} items={[mapApprovalRecordToItem(proposal)]} />)
+    expect(screen.getByText('Awaiting Admin confirmation')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument()
+
+    const finalStage = mapApprovalRecordToItem({
+      ...proposal, reviewStage: 'LEAD_HEAD_SIGN_OFF', allowedActions: ['APPROVE', 'REJECT'],
+    })
+    rerender(<ApprovalsTable {...props} items={[finalStage]} />)
+    expect(screen.getByText('Awaiting Lead/Head sign-off')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    expect(props.onReview).toHaveBeenCalledWith(finalStage)
   })
 
   describe('ApprovalBadge', () => {
@@ -197,7 +225,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
     })
   })
 
-  describe('PendingApprovalsQueue Live API Integration', () => {
+  describe('ApprovalsPage Live API Integration', () => {
     it('renders live pending items fetched from backend API and displays loading skeleton', async () => {
       useAuthStore.setState({
         admin: {
@@ -215,11 +243,11 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
-      expect(screen.getByText('Pending Approvals Queue')).toBeInTheDocument()
+      expect(screen.getByText('Approvals Queue')).toBeInTheDocument()
 
       // Should render items after fetch
       await waitFor(() => {
@@ -247,7 +275,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -301,7 +329,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -367,7 +395,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -439,7 +467,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -473,7 +501,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -677,8 +705,72 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
         expect(screen.getByText('Submitted Payload Details')).toBeInTheDocument()
       })
 
-      expect(screen.getByText(/COMPANY_CREDIT_LIMIT/i)).toBeInTheDocument()
-      expect(screen.getByText(sampleApprovalRecord.targetId)).toBeInTheDocument()
+      expect(screen.getByText(/COMPANY CREDIT LIMIT/i)).toBeInTheDocument()
+      expect(screen.queryByText(sampleApprovalRecord.targetId)).not.toBeInTheDocument()
+      expect(screen.getByText('Credit Limit')).toBeInTheDocument()
+      expect(screen.getByText('₹1,50,000')).toBeInTheDocument()
+      expect(screen.getAllByText('Temporary credit increase for peak season').length).toBeGreaterThan(0)
+      expect(screen.queryByText(/"creditLimit":/)).not.toBeInTheDocument()
+    })
+
+    it('renders price chart payload bands and rates in readable rows instead of raw JSON', async () => {
+      useAuthStore.setState({
+        admin: {
+          id: 'admin-auditor-1',
+          name: 'Auditor Admin',
+          email: 'auditor@hired.com',
+          role: 'SUPER_ADMIN',
+          isSuperAdmin: true,
+        },
+        status: 'authenticated',
+      })
+
+      const priceChartId = 'b9b8b2c4-1111-4444-8888-222233334444'
+      server.use(
+        http.get(APPROVALS_ENDPOINTS.DETAIL(priceChartId), () =>
+          HttpResponse.json({
+            status: 'success',
+            data: {
+              ...sampleApprovalRecord,
+              id: priceChartId,
+              requestType: 'CLIENT_PRICE_CHART',
+              payloadJson: {
+                companyName: 'Google Inc',
+                baseFare: 650,
+                perKmRate: 18,
+                nightSurchargePercent: 15,
+                bands: [
+                  { minDistanceKm: 0, maxDistanceKm: 15, baseFare: 350, ratePerKm: 20 },
+                ],
+                reason: 'Q4 revised B2B delivery tariff',
+              },
+            },
+            message: 'Success',
+          })
+        )
+      )
+
+      const queryClient = createTestQueryClient()
+
+      render(
+        <QueryClientProvider client={queryClient}>
+          <ApprovalDetailModal
+            isOpen={true}
+            onClose={vi.fn()}
+            approvalId={priceChartId}
+          />
+        </QueryClientProvider>
+      )
+
+      await waitFor(() => {
+        expect(screen.getByText('Base Fare')).toBeInTheDocument()
+      })
+
+      expect(screen.getByText('₹650')).toBeInTheDocument()
+      expect(screen.getByText('₹18/km')).toBeInTheDocument()
+      expect(screen.getByText('15%')).toBeInTheDocument()
+      expect(screen.getByText(/0–15 km \(Base Fare: ₹350, Rate Per Km: ₹20\/km\)/)).toBeInTheDocument()
+      expect(screen.queryByText(/"baseFare":/)).not.toBeInTheDocument()
     })
   })
 
@@ -756,7 +848,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
     })
   })
 
-  describe('PendingApprovalsQueue Status Tabs & Filtering', () => {
+  describe('ApprovalsPage Status Tabs & Filtering', () => {
     it('supports switching status tabs to query Approved items', async () => {
       useAuthStore.setState({
         admin: {
@@ -800,7 +892,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
 
       render(
         <QueryClientProvider client={queryClient}>
-          <PendingApprovalsQueue isOpen={true} onClose={vi.fn()} />
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -810,6 +902,161 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
       await waitFor(() => {
         expect(capturedStatus).toBe('APPROVED')
       })
+    })
+
+    it('renders human-readable maker, target, and region names without raw UUIDs', async () => {
+      useAuthStore.setState({
+        admin: {
+          id: 'super-admin-1',
+          name: 'Super Admin',
+          email: 'super@hired.com',
+          role: 'SUPER_ADMIN',
+          isSuperAdmin: true,
+        },
+        status: 'authenticated',
+      })
+
+      const rawMakerUuid = 'e763eeb6-1111-4222-8333-444444444444'
+      const rawTargetUuid = 'c1ad5382-5555-4666-8777-888888888888'
+      const enrichedRecord: ApprovalRecord = {
+        id: 'appr-enriched-1',
+        requestType: 'COMPANY_CREDIT_LIMIT',
+        targetType: 'COMPANY',
+        targetId: rawTargetUuid,
+        requestedById: rawMakerUuid,
+        requestedByName: 'Bharth Nair',
+        requestedByEmail: 'bharth@hired.in',
+        requestedByRole: 'ACCOUNTS',
+        reviewedById: null,
+        reviewedByName: null,
+        reviewedByEmail: null,
+        reviewedByRole: null,
+        targetName: 'Apex Motors Pvt Ltd',
+        targetCode: null,
+        regionName: 'Kochi',
+        status: 'PENDING',
+        payloadJson: { creditLimit: 90000 },
+        rejectionReason: null,
+        reviewedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }
+
+      server.use(
+        http.get(APPROVALS_ENDPOINTS.BASE, () =>
+          HttpResponse.json({
+            status: 'success',
+            data: { items: [enrichedRecord], page: 1, limit: 20, total: 1 },
+            message: 'Success',
+          })
+        ),
+        http.get(APPROVALS_ENDPOINTS.DETAIL(enrichedRecord.id), () =>
+          HttpResponse.json({
+            status: 'success',
+            data: enrichedRecord,
+            message: 'Success',
+          })
+        )
+      )
+
+      const queryClient = createTestQueryClient()
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
+        </QueryClientProvider>
+      )
+
+      expect(await screen.findByText('Apex Motors Pvt Ltd')).toBeInTheDocument()
+      expect(screen.getByText('By Bharth Nair')).toBeInTheDocument()
+      expect(screen.getByText('Kochi')).toBeInTheDocument()
+      expect(screen.queryByText(/e763eeb6/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/c1ad5382/i)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: /Audit Info/i }))
+
+      expect(await screen.findByText('Approval Request Audit Details')).toBeInTheDocument()
+      expect(await screen.findByText('Bharth Nair')).toBeInTheDocument()
+      expect(screen.queryByText(rawMakerUuid)).not.toBeInTheDocument()
+      expect(screen.queryByText(rawTargetUuid)).not.toBeInTheDocument()
+    })
+
+    it('allows ACCOUNTS to sign off pending STATEMENT approvals from Audit Info and shows Escalated SLA badge', async () => {
+      useAuthStore.setState({
+        admin: {
+          id: 'accounts-checker-2',
+          name: 'Bharth Nair',
+          email: 'bharth@hired.in',
+          role: 'ACCOUNTS',
+          isSuperAdmin: false,
+          regions: ['Kochi'],
+        },
+        status: 'authenticated',
+      })
+
+      const escalatedStatement: ApprovalRecord = {
+        id: 'appr-stmt-escalated-1',
+        requestType: 'GENERAL',
+        targetType: 'STATEMENT',
+        targetId: 'stmt-uuid-1',
+        requestedById: 'accounts-maker-1',
+        requestedByName: 'Meera Krishnan',
+        requestedByRole: 'ACCOUNTS',
+        reviewedById: null,
+        targetName: 'Apex Motors',
+        targetCode: 'STMT-2026-11',
+        regionName: 'Kochi',
+        status: 'PENDING',
+        payloadJson: { month: '2026-11', tripsCount: 12 },
+        rejectionReason: null,
+        reviewedAt: null,
+        slaDueAt: new Date(Date.now() - 60_000).toISOString(),
+        slaBreached: true,
+        slaEscalatedAt: new Date(Date.now() - 30_000).toISOString(),
+        createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
+        updatedAt: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
+      }
+
+      server.use(
+        http.post(APPROVALS_ENDPOINTS.DECIDE(escalatedStatement.id), () =>
+          HttpResponse.json({ data: { ...escalatedStatement, status: 'APPROVED' } })
+        ),
+        http.get(APPROVALS_ENDPOINTS.BASE, () =>
+          HttpResponse.json({
+            status: 'success',
+            data: { items: [escalatedStatement], page: 1, limit: 20, total: 1 },
+            message: 'Success',
+          })
+        ),
+        http.get(APPROVALS_ENDPOINTS.DETAIL(escalatedStatement.id), () =>
+          HttpResponse.json({
+            status: 'success',
+            data: escalatedStatement,
+            message: 'Success',
+          })
+        )
+      )
+
+      const queryClient = createTestQueryClient()
+      const statementList = statementKeys.list()
+      queryClient.setQueryDefaults(statementList, { gcTime: Infinity })
+      queryClient.setQueryData(statementList, [{ id: escalatedStatement.targetId, status: 'PENDING_VERIFICATION' }])
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter><ApprovalsPage /></MemoryRouter>
+        </QueryClientProvider>
+      )
+
+      expect(await screen.findByText('STMT-2026-11 · Apex Motors')).toBeInTheDocument()
+      expect(screen.getAllByText('SLA Breached').length).toBeGreaterThanOrEqual(2)
+      expect(screen.getByText('Escalated to Lead/Head')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: /Audit Info/i }))
+
+      expect(await screen.findByText('Approval Request Audit Details')).toBeInTheDocument()
+      fireEvent.click(await screen.findByRole('button', { name: /Review & Sign Off/i }))
+      fireEvent.click(await screen.findByRole('button', { name: /Confirm Verification/i }))
+
+      await waitFor(() => expect(queryClient.getQueryState(statementList)?.isInvalidated).toBe(true))
     })
   })
 })

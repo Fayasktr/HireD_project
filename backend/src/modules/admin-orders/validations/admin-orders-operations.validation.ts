@@ -27,6 +27,14 @@ export const dispatchAdminOrderSchema = z
       })
       .optional(),
     opsOverrideConfirm: z.boolean().optional().default(false),
+    amount: z
+      .number({ invalid_type_error: 'amount must be a number' })
+      .positive('amount must be positive')
+      .min(100.0, 'amount must be at least 100.00')
+      .max(1000000.0, 'amount must not exceed 1,000,000.00')
+      .optional()
+      .nullable(),
+    note: z.string().trim().max(500, 'note must not exceed 500 characters').optional().nullable(),
   })
   .strict();
 
@@ -131,6 +139,7 @@ export const createDirectTripSchema = z
       .string({ required_error: 'driverId is required for direct trip dispatch' })
       .uuid('driverId must be a valid UUID'),
     companyId: z.string().uuid().optional().nullable(),
+    pickupRegionId: z.string().uuid('pickupRegionId must be a valid UUID').nullish(),
     opsOverrideConfirm: z.boolean().optional().default(false),
     isBackdated: z.boolean().optional(),
     manualEvidence: z.boolean().optional(),

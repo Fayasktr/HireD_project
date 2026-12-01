@@ -8,12 +8,13 @@ class WalletEarningsResponseModel {
   final WalletSummary summary;
 
   factory WalletEarningsResponseModel.fromJson(Map<String, dynamic> json) {
-    final data = json['data'];
-    if (data is! Map<String, dynamic>) {
+    final dataRaw = json['data'];
+    if (dataRaw is! Map) {
       throw const FormatException('Invalid data');
     }
+    // Use Map.from — nested jsonDecode maps are not always Map<String, dynamic>.
     return WalletEarningsResponseModel(
-      WalletSummaryModel.fromJson(data).summary,
+      WalletSummaryModel.fromJson(Map<String, dynamic>.from(dataRaw)).summary,
     );
   }
 }

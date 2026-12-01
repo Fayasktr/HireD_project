@@ -13,6 +13,7 @@ export const createAdminOrderSchema = z
       .optional()
       .default(OrderSource.PHONE_WHATSAPP),
     ...tripClassificationFields,
+    pickupRegionId: z.string().uuid().optional(),
     pickupAddress: z
       .string({ required_error: 'pickupAddress is required' })
       .trim()
@@ -63,7 +64,6 @@ export const createAdminOrderSchema = z
       .max(2000, 'notes must not exceed 2000 characters')
       .optional()
       .nullable(),
-    tripType: z.string().trim().optional().default('POINT_TO_POINT'),
     amount: z
       .number()
       .min(100.0, 'amount must be at least 100.00')
@@ -187,15 +187,38 @@ export type OrderIdParamInput = z.infer<typeof orderIdParamSchema>;
 export const acceptAdminOrderSchema = z
   .object({
     amount: z
-      .number({ required_error: 'amount is required', invalid_type_error: 'amount must be a number' })
+      .number({ invalid_type_error: 'amount must be a number' })
       .positive('amount must be positive')
       .min(100.0, 'amount must be at least 100.00')
-      .max(1000000.0, 'amount must not exceed 1,000,000.00'),
+      .max(1000000.0, 'amount must not exceed 1,000,000.00')
+      .optional()
+      .nullable(),
     note: z.string().trim().max(500, 'note must not exceed 500 characters').optional().nullable(),
     driverId: z.string().uuid('driverId must be a valid UUID').optional().nullable(),
     opsOverrideConfirm: z.boolean().optional().default(false),
   })
   .strict();
+
+export const estimateOrderQuerySchema = z
+  .object({
+    driverId: z.string().uuid('driverId must be a valid UUID').optional(),
+  })
+  .strict();
+
+export const candidateDriversQuerySchema = z
+  .object({
+    scheduledAt: z.coerce
+      .date({ invalid_type_error: 'Invalid scheduledAt ISO datetime' })
+      .refine((d) => !isNaN(d.getTime()), { message: 'Invalid scheduledAt ISO datetime' })
+      .optional(),
+    pickupLatitude: z.coerce.number().min(-90).max(90).optional(),
+    pickupLongitude: z.coerce.number().min(-180).max(180).optional(),
+    excludeTripId: z.string().uuid('excludeTripId must be a valid UUID').optional(),
+    regionId: z.string().uuid('regionId must be a valid UUID').optional(),
+  })
+  .strict();
+
+export type EstimateOrderQueryInput = z.infer<typeof estimateOrderQuerySchema>;
 
 export type AcceptAdminOrderInput = z.infer<typeof acceptAdminOrderSchema>;
 
@@ -239,6 +262,14 @@ export const creditDecisionSchema = z
       .trim()
       .min(5, 'reason must be at least 5 characters')
       .max(1000, 'reason must not exceed 1000 characters'),
+    amount: z
+      .number({ invalid_type_error: 'amount must be a number' })
+      .positive('amount must be positive')
+      .min(100.0, 'amount must be at least 100.00')
+      .max(1000000.0, 'amount must not exceed 1,000,000.00')
+      .optional(),
+    driverId: z.string().uuid('driverId must be a valid UUID').optional().nullable(),
+    opsOverrideConfirm: z.boolean().optional().default(false),
   })
   .strict();
 

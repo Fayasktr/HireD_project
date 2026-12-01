@@ -175,14 +175,13 @@ export function printOrDownloadTaxInvoice(statement: InvoiceStatement, companyNa
             <h3>Billed By (Service Provider)</h3>
             <p><strong>HireD Mobility Technologies Pvt Ltd</strong></p>
             <p>Koramangala 4th Block, Bangalore 560034, Karnataka, India</p>
-            <p>GSTIN: <strong>${statement.gstin}</strong> | SAC: <strong>996601 (Passenger Transport)</strong></p>
+            <p>SAC: <strong>996601 (Passenger Transport)</strong></p>
             <p>Corporate Support: billing-finance@hiredmobility.com</p>
           </div>
           <div class="meta-col">
             <h3>Billed To (Corporate Partner)</h3>
             <p><strong>${companyName}</strong></p>
             <p>B2B Corporate Account • Tech Park Campus</p>
-            <p>Customer GSTIN: <strong>${statement.gstin}</strong></p>
             <p>Due Date: <strong>October 15, 2026</strong> (Corporate Net-15)</p>
           </div>
         </div>

@@ -1,5 +1,8 @@
 import 'package:driver_app/core/constants/api_constants.dart';
+import 'package:driver_app/core/network/deduping_http_client.dart';
+import 'package:driver_app/core/network/http_timeouts.dart';
 import 'package:driver_app/core/network/session_refresher.dart';
+import 'package:driver_app/core/network/timed_http_client.dart';
 import 'package:driver_app/core/storage/token_manager.dart';
 import 'package:http/http.dart' as http;
 
@@ -11,13 +14,19 @@ import 'package:http/http.dart' as http;
 ///
 /// After a successful refresh, retries use the access bearer — or the
 /// onboarding bearer for `/driver-onboarding/*` paths.
+///
+/// The default inner stack is: timeout → GET dedupe → [http.Client].
 class RefreshingHttpClient extends http.BaseClient {
   RefreshingHttpClient({
     required TokenManager tokens,
     http.Client? inner,
     SessionRefresher? refresher,
+    Duration timeout = HttpTimeouts.request,
   })  : _tokens = tokens,
-        _inner = inner ?? http.Client(),
+        _inner = inner ??
+            DedupingHttpClient(
+              TimedHttpClient(timeout: timeout),
+            ),
         _refresher = refresher ?? SessionRefresher(tokens: tokens);
 
   final TokenManager _tokens;

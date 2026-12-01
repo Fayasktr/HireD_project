@@ -26,11 +26,38 @@ class ProfileStrings {
   static const String vehicleDetailsAndLocation =
       'Vehicle details and operational location';
   static const String bankDetails = 'Bank details';
+  static const String residentialAddress = 'Residential address';
+  static const String addressTitle = 'Address';
+  static const String addressUpdated = 'Address updated';
+  static const String addressNotFoundTitle = 'Address not found';
+  static const String addressNotFoundBody =
+      'No residential address is saved for this account yet.';
+  static const String editCta = 'Edit';
+  static const String cancelCta = 'Cancel';
+  static const String saveCta = 'Save';
   static const String helpSupport = 'Help and support';
   static const String privacyConsent = 'Privacy and consent';
   static const String aboutHired = 'About HireD';
   static const String logOut = 'Log out';
   static const String aboutVersion = 'v1.0.0';
+  static const String backTooltip = 'Back';
+  static const String aboutTagline = 'Driver partner app';
+  static const String aboutMissionOverline = 'WHAT WE DO';
+  static const String aboutMissionBody =
+      'HireD matches verified drivers with corporate trips — logistics, scheduled runs, and urgent deliveries — with clear earnings and support.';
+  static const String aboutPillarsOverline = 'FOR DRIVERS';
+  static const String aboutPillarVerifiedTitle = 'Verified trips';
+  static const String aboutPillarVerifiedBody =
+      'OTP handovers and trip monitoring so every job is accounted for.';
+  static const String aboutPillarPayoutsTitle = 'Clear payouts';
+  static const String aboutPillarPayoutsBody =
+      'Wallet credits and expense reimbursements to your registered bank account.';
+  static const String aboutPillarSupportTitle = 'Real support';
+  static const String aboutPillarSupportBody =
+      'Call or message HireD when a trip goes wrong or you need help.';
+  static const String aboutCopyright =
+      '© 2026 HireD Logistics Technologies Pvt. Ltd.';
+  static const String aboutRights = 'All rights reserved';
   static const String comingSoon = 'Coming soon';
 
   static String documentsUploadedTrailing(int uploaded, int total) =>

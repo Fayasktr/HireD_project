@@ -1,4 +1,5 @@
 import { OrderStatus, TripStatus } from '@prisma/client';
+import { resolveExistingB2bOtp } from '@shared/utils/otp.util.js';
 import { ICompanyDashboardRepository } from '../repositories/company-dashboard.repository.js';
 import {
   CompanyBadgeCounts,
@@ -240,6 +241,14 @@ export class CompanyDashboardService implements ICompanyDashboardService {
       if (!trip.order) return [];
       const tripVehicle = trip.order.vehicleRequirement?.vehicle;
       const vehicle = tripVehicle?.companyId === companyId ? tripVehicle : null;
+      const resolvedOtp = resolveExistingB2bOtp({
+        category: trip.category ?? trip.order.category,
+        otpRequired: trip.otpRequired ?? trip.order.otpRequired,
+        dropOtp: trip.execution?.dropOtp,
+        yardReceiverOtp: trip.execution?.yardReceiverOtp,
+        orderDeliveryOtp: trip.order.deliveryOtp,
+        orderYardReceiverOtp: trip.order.yardReceiverOtp,
+      });
       return [{
         id: trip.id,
         orderId: trip.order.id,
@@ -255,7 +264,7 @@ export class CompanyDashboardService implements ICompanyDashboardService {
         distanceRemainingKm: null,
         currentSpeedKmh: null,
         // Only surface an already-issued OTP on an active trip; never generate one here.
-        verificationOtp: trip.execution?.dropOtp ?? trip.order.deliveryOtp,
+        verificationOtp: resolvedOtp.otp,
         timeline: {
           assignedAt: trip.createdAt.toISOString(),
           arrivedAt: null,

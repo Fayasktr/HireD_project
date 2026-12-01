@@ -89,6 +89,10 @@ export interface Statement {
   totalDriverShare: number
   totalCompanyShare: number
   totalExpenses?: number
+  invoiceTotal?: number
+  creditNoteTotal?: number
+  refundTotal?: number
+  outstandingBalance?: number
   submittedExpenses?: number
   tripsCount: number
   creatorAdminId: string | null
@@ -177,4 +181,11 @@ export interface StatementsSummary {
   pendingMyVerificationCount: number
   approvedForSettlementCount: number
   growthRate?: string
+}
+
+export interface StatementAdjustmentInput {
+  type: 'CREDIT_NOTE' | 'REFUND'
+  amount: number
+  reference: string
+  reason: string
 }

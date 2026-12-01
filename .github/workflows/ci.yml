@@ -1,0 +1,221 @@
+name: Continuous Integration
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      b2b: ${{ steps.filter.outputs.b2b }}
+      admin: ${{ steps.filter.outputs.admin }}
+      flutter: ${{ steps.filter.outputs.flutter }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect changed areas
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'docker-compose.yml'
+              - '.github/workflows/ci.yml'
+            b2b:
+              - 'b2b-portal/**'
+              - '.github/workflows/ci.yml'
+            admin:
+              - 'admin-panel/**'
+              - '.github/workflows/ci.yml'
+            flutter:
+              - 'driver_app/**'
+              - '.github/workflows/ci.yml'
+
+  verify-backend:
+    name: Verify backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        ports:
+          - 5432:5432
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: codecrew_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d codecrew_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/codecrew_test?schema=public
+      JWT_ACCESS_SECRET: ci-only-access-secret-at-least-16-characters
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-at-least-16-characters
+      TWILIO_ACCOUNT_SID: AC00000000000000000000000000000000
+      TWILIO_AUTH_TOKEN: ci-only-token
+      TWILIO_VERIFY_SERVICE_SID: ci-only-service
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci --prefer-offline --no-audit --fund=false
+
+      - name: Generate Prisma Client
+        working-directory: backend
+        run: npm run prisma:generate
+
+      - name: Apply test database migrations
+        working-directory: backend
+        run: npx prisma migrate deploy
+
+      - name: Test backend
+        working-directory: backend
+        run: npm run test
+
+      - name: Lint and type-check backend
+        working-directory: backend
+        run: npm run lint
+
+      - name: Build backend
+        working-directory: backend
+        # skip duplicate prebuild prisma generate
+        run: npm run build --ignore-scripts
+
+  verify-b2b:
+    name: Verify B2B portal
+    needs: changes
+    if: needs.changes.outputs.b2b == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: b2b-portal/package-lock.json
+
+      - name: Install B2B portal dependencies
+        working-directory: b2b-portal
+        run: npm ci --prefer-offline --no-audit --fund=false
+
+      - name: Lint B2B portal
+        working-directory: b2b-portal
+        run: npm run lint
+
+      - name: Build B2B portal
+        working-directory: b2b-portal
+        run: npm run build
+
+  verify-admin:
+    name: Verify admin panel
+    needs: changes
+    if: needs.changes.outputs.admin == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: admin-panel/package-lock.json
+
+      - name: Install admin-panel dependencies
+        working-directory: admin-panel
+        run: npm ci --prefer-offline --no-audit --fund=false
+
+      - name: Test admin panel
+        working-directory: admin-panel
+        run: npm run test
+
+      - name: Lint admin panel
+        working-directory: admin-panel
+        run: npm run lint
+
+      - name: Build admin panel
+        working-directory: admin-panel
+        run: npm run build
+
+  verify-flutter:
+    name: Verify Flutter driver app
+    needs: changes
+    if: needs.changes.outputs.flutter == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: driver_app
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # lockfile requires Dart >=3.13 and Flutter >=3.44
+          flutter-version: '3.47.x'
+          cache: true
+
+      - name: Prepare CI environment
+        run: cp .env.example .env
+
+      - name: Install locked Flutter dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze Flutter app
+        run: flutter analyze --no-pub
+
+      - name: Test Flutter app
+        run: flutter test --no-pub

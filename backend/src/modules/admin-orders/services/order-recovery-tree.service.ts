@@ -50,8 +50,10 @@ export class OrderRecoveryTreeService {
   constructor(private readonly repo: IAdminOrdersRepository) {}
 
   // build recursive recovery tree and operational timeline
-  public async getOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeResponseDto> {
-    const record = await this.repo.findOrderRecoveryTree(orderId);
+  public async getOrderRecoveryTree(orderId: string, regionIds?: string[]): Promise<OrderRecoveryTreeResponseDto> {
+    const record = regionIds
+      ? await this.repo.findOrderRecoveryTree(orderId, regionIds)
+      : await this.repo.findOrderRecoveryTree(orderId);
     if (!record) {
       throw new NotFoundError('Order not found');
     }

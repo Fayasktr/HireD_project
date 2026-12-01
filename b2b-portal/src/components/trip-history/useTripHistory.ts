@@ -13,9 +13,13 @@ import type {
   TripHistoryViewMode,
 } from './tripHistoryTypes';
 import { INITIAL_TRIP_HISTORY_STATS } from './tripHistoryData';
-import { formatINR } from './tripHistoryUtils';
+import { formatINR, formatDurationMinutes } from './tripHistoryUtils';
 import { useTripRequests } from '../../hooks/useTripRequests';
 import type { TripRequestData } from '../../services/tripRequestService';
+import {
+  TRIP_CATEGORY_META,
+  parseTripCategoryFromApiData,
+} from '../../constants/tripCategories';
 
 // ── Open/Closed Filter Strategy Predicates ──────────────────────────────────
 export const VEHICLE_FILTER_STRATEGIES: Record<
@@ -38,12 +42,24 @@ export const COST_CENTER_FILTER_STRATEGIES: Record<
   commute: (c) => c.toLowerCase().includes('commute'),
 };
 
+function formatExpenseType(rawType?: string | null): string {
+  if (!rawType || !rawType.trim()) return 'Expense';
+  return rawType
+    .trim()
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 /**
  * Pure domain mapper: transforms live API TripRequestData into HistoryTrip ledger record.
  */
 export function mapTripRequestToHistoryTrip(req: TripRequestData): HistoryTrip {
   const driverName =
-    req.assignment?.driver?.fullName || 'Driver Unassigned';
+    req.driverName ||
+    req.driver?.fullName ||
+    req.assignment?.driver?.fullName ||
+    'Driver Unassigned';
   const driverRating = req.assignment?.driver?.rating
     ? `★ ${req.assignment.driver.rating.toFixed(1)}`
     : undefined;
@@ -71,8 +87,16 @@ export function mapTripRequestToHistoryTrip(req: TripRequestData): HistoryTrip {
   // Date only on the header date line as requested
   const dateLabel = dateStr;
 
+  const updatedDate = req.updatedAt ? new Date(req.updatedAt) : null;
+  const isValidUpdated = Boolean(updatedDate && !isNaN(updatedDate.getTime()));
   let endTimeStr: string | undefined;
-  if (isValidDate && req.etaMinutes) {
+  if (isValidUpdated && updatedDate) {
+    endTimeStr = updatedDate.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+  } else if (isValidDate && req.etaMinutes) {
     const endDate = new Date(scheduledDate.getTime() + req.etaMinutes * 60 * 1000);
     endTimeStr = endDate.toLocaleTimeString('en-IN', {
       hour: '2-digit',
@@ -81,15 +105,82 @@ export function mapTripRequestToHistoryTrip(req: TripRequestData): HistoryTrip {
     });
   }
 
-  const durationStr = req.etaMinutes ? `${req.etaMinutes} mins` : '—';
+  const completedLabel =
+    isValidUpdated && updatedDate
+      ? updatedDate.toLocaleString('en-IN', {
+          day: 'numeric',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        })
+      : 'Completed';
+
+  const durationStr = formatDurationMinutes(req.etaMinutes);
   const distanceStr = req.distanceKm ? `${req.distanceKm} km` : '—';
+
+  const parseAmount = (raw: unknown): number => {
+    if (typeof raw === 'number' && !isNaN(raw)) return raw;
+    if (typeof raw === 'string' && raw.trim() !== '') {
+      const n = Number(raw);
+      return isNaN(n) ? 0 : n;
+    }
+    return 0;
+  };
+
+  // Use authoritative tripAmount (or tripAmout); never fall back to estimatedAmount
+  const fareBase = parseAmount(req.tripAmount ?? req.tripAmout);
+  const mappedExpenses = (Array.isArray(req.expenses) ? req.expenses : []).map((exp) => ({
+    label: formatExpenseType(exp.type),
+    amount: parseAmount(exp.amount),
+    note: exp.description && exp.description.trim() ? exp.description.trim() : undefined,
+  }));
+  const totalExpenses = mappedExpenses.reduce((sum, e) => sum + e.amount, 0);
+  const fareTotal = fareBase + totalExpenses;
+
+  const { config: categoryMeta } = parseTripCategoryFromApiData(req);
+  const categoryDisplay =
+    TRIP_CATEGORY_META[categoryMeta.category]?.label ||
+    (req.category ? req.category.replace(/_/g, ' ') : 'Corporate Journey');
+
+  const refCode = req.code
+    ? req.code.startsWith('#')
+      ? req.code
+      : `#${req.code}`
+    : req.assignment?.tripCode || `#TRP-${req.id.slice(0, 6).toUpperCase()}`;
+
+  const milestones = [
+    {
+      time: timeStr ? `${dateStr}, ${timeStr}` : dateStr,
+      event: 'Trip Scheduled',
+      detail: `Order ${refCode} scheduled for ${req.pickupAddress}.`,
+    },
+    {
+      time: 'Accepted',
+      event: 'Trip Accepted',
+      detail: 'Trip request accepted by operations desk.',
+    },
+    {
+      time: 'Assigned',
+      event: 'Driver Assigned',
+      detail:
+        driverName !== 'Driver Unassigned'
+          ? `${driverName} assigned with ${vehicleName} (${vehiclePlate}).`
+          : `Vehicle ${vehicleName} (${vehiclePlate}) allocated.`,
+    },
+    {
+      time: completedLabel,
+      event: 'Trip Completed',
+      detail: `Journey completed at ${req.dropAddress}.`,
+    },
+  ];
 
   return {
     id: req.id,
-    refCode: req.assignment?.tripCode || `#TRP-${req.id.slice(0, 6).toUpperCase()}`,
-    category: (req.tripType as TripCategory) || 'AD_HOC',
-    categoryDisplay: req.tripType ? req.tripType.replace(/_/g, ' ') : 'Corporate Journey',
-    status: req.tripStatus === 'COMPLETED' ? 'COMPLETED' : 'IN_PROGRESS',
+    refCode,
+    category: (req.category as TripCategory) || 'AD_HOC',
+    categoryDisplay,
+    status: req.status === 'COMPLETED' || req.tripStatus === 'COMPLETED' ? 'COMPLETED' : 'IN_PROGRESS',
     date: req.scheduledAt || req.createdAt,
     dateLabel,
     duration: durationStr,
@@ -128,12 +219,12 @@ export function mapTripRequestToHistoryTrip(req: TripRequestData): HistoryTrip {
       plate: vehiclePlate,
       category: req.vehicleType || 'Sedan',
     },
-    fareBase: 0,
-    fareTotal: 0,
-    fareLabel: '₹0.00',
-    hasReceipts: false,
-    milestones: [],
-    expenses: [],
+    fareBase,
+    fareTotal,
+    fareLabel: formatINR(fareTotal),
+    hasReceipts: mappedExpenses.length > 0,
+    milestones,
+    expenses: mappedExpenses,
     otpAuditNote:
       req.notes || 'Trip registered and reconciled via corporate dispatch ledger.',
     allocationCode: req.vehicleId || 'STANDARD-ALLOCATION',
@@ -195,14 +286,8 @@ export function useTripHistory(
     }, 0);
     const otpCount = allTrips.filter((t) => t.otpCode && t.otpCode !== '—').length;
     const tollsTotalNum = allTrips.reduce((acc, t) => {
-      const tripTolls = (t.expenses || [])
-        .filter(
-          (e) =>
-            e.label.toLowerCase().includes('toll') ||
-            e.label.toLowerCase().includes('fastag')
-        )
-        .reduce((sum, curr) => sum + curr.amount, 0);
-      return acc + tripTolls;
+      const tripExpenses = (t.expenses || []).reduce((sum, curr) => sum + curr.amount, 0);
+      return acc + tripExpenses;
     }, 0);
     const pendingReceiptCount = allTrips.filter(
       (t) => t.hasReceipts && !t.expenses?.length

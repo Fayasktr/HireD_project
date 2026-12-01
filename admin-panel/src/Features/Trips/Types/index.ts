@@ -1,3 +1,5 @@
+import type { B2CTripType, B2CTripDetail } from './B2CTypes'
+
 export type TripStatus =
   | 'ALL'
   | 'UNASSIGNED'
@@ -6,6 +8,8 @@ export type TripStatus =
   | 'COMPLETED'
   | 'CANCELLED'
   | 'CLOSED'
+  | 'FAILED'
+  | 'INTERRUPTED'
 
 export type VehicleRequirementType =
   | 'Car'
@@ -25,10 +29,15 @@ export interface TripLocationPoint {
 }
 
 export interface Trip {
+  isDashboardDelayed?: boolean
   id: string
   tripCode: string
   orderCode?: string
   orderId?: string | null
+  operationalStatus?: string
+  orderStatus?: string | null
+  recoveryOrderId?: string | null
+  requiresRescueDriver?: boolean
   clientName: string
   contactPersonName: string
   contactPersonPhone: string
@@ -45,10 +54,10 @@ export interface Trip {
   vehicleNumber?: string | null
   transmission?: 'MANUAL' | 'AUTOMATIC' | string | null
   tripAmount: number
-  driverSplitPercent: number
+  driverSplitPercent?: number
   driverShareAmount: number
-  companyShareAmount: number
-  status: 'UNASSIGNED' | 'ASSIGNED' | 'STARTED' | 'COMPLETED' | 'CANCELLED' | 'CLOSED'
+  companyShareAmount?: number
+  status: 'UNASSIGNED' | 'ASSIGNED' | 'STARTED' | 'COMPLETED' | 'CANCELLED' | 'CLOSED' | 'FAILED' | 'INTERRUPTED'
   otpCode: string
   driverId?: string | null
   driverName?: string | null
@@ -56,14 +65,151 @@ export interface Trip {
   driverVehicleNumber?: string | null
   driverType?: 'SALARIED' | 'COMMISSION_FULL_TIME' | 'COMMISSION_PART_TIME' | 'OUTSOURCED' | string | null
   outsourcedAmount?: number | null
+  outsourcedShareStatus?: 'MISSING' | 'ADMIN_CONFIRMATION' | 'LEAD_HEAD_SIGN_OFF' | 'AGREED' | 'REJECTED'
   isHeldForReview?: boolean | null
   configuredByAdminId?: string | null
   configuredByAdminName?: string | null
   assignedAt?: string | null
   startedAt?: string | null
   closedAt?: string | null
+  entityType?: 'B2B' | 'B2C'
+  b2cType?: B2CTripType | null
+  b2cDetail?: B2CTripDetail | null
+  pickupRegionId?: string | null
+  isEditable?: boolean
+  isAmountEditable?: boolean
+  amountEditLockReason?: string | null
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS'
+  otpRequired?: boolean
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }>
+  isBackdated?: boolean
+  manualEvidence?: boolean
+  reviewStatus?: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'
+  justification?: string | null
+  notes?: string | null
+  startOdometerReading?: number | null
+  endOdometerReading?: number | null
+  completedAt?: string | null
+  endedAt?: string | null
+  payoutStatus?: string | null
+  payoutHoldStatus?: string | null
+  appliedDriverType?: string | null
+  startSelfieVerified?: boolean
+  closeSelfieVerified?: boolean
+  evidence?: TripEvidence | null
+  closure?: TripClosure | null
+  expenses?: TripExpenseItem[]
+  payoutSnapshot?: TripPayoutSnapshot | null
+  review?: TripReview | null
+  concern?: {
+    isPending: boolean
+    type: string | null
+    reason: string | null
+    description: string | null
+    raisedAt: string | null
+  } | null
+  categoryView?: {
+    category?: string
+    entityType?: string
+    b2cType?: string | null
+    otpRequired?: boolean
+    returnDetails?: {
+      collectionPointAddress?: string
+      collectionPointEtaMinutes?: number
+      collectionPointArrivedAt?: string | null
+      yardAddress?: string
+      yardReceiverName?: string | null
+      yardReceiverPhone?: string | null
+    }
+    vehicleChangeDetails?: {
+      handoverChecklist?: { keyHandoverConfirmed?: boolean; notes?: string | null } | null
+      keyHandoverConfirmed?: boolean
+    }
+    otherWorksDetails?: {
+      customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null
+      customChecklistItems?: Array<{ id: string; label: string; completed: boolean }> | null
+      otpRequired?: boolean
+    }
+  } | null
   createdAt: string
   updatedAt: string
+}
+
+export interface TripProofPhoto {
+  key: string
+  viewUrl: string | null
+}
+
+export interface TripVehicleAnglesProof {
+  front?: TripProofPhoto | null
+  back?: TripProofPhoto | null
+  left?: TripProofPhoto | null
+  right?: TripProofPhoto | null
+}
+
+export interface TripEvidence {
+  startSelfie: TripProofPhoto | null
+  closeSelfie: TripProofPhoto | null
+  startOdometerReading: number | null
+  startOdometerPhoto: TripProofPhoto | null
+  endOdometerReading: number | null
+  endOdometerPhoto: TripProofPhoto | null
+  odometerDistanceKm: number | null
+  gpsDistanceKm: number | null
+  discrepancyPercent: number | null
+  gpsSignalPoor: boolean
+  driverExplanation: string | null
+  startVehiclePhotos: TripVehicleAnglesProof | TripProofPhoto[] | null
+  closeVehiclePhotos: TripVehicleAnglesProof | TripProofPhoto[] | null
+  secondaryVehiclePhotos: TripVehicleAnglesProof | TripProofPhoto[] | null
+  backdatedEvidencePhotos: TripProofPhoto[]
+  handoverChecklist: { keyHandoverConfirmed?: boolean; notes?: string | null } | null
+  customChecklistItems: Array<{ id: string; label: string; completed: boolean }> | null
+  startCoordinates: { latitude: number; longitude: number } | null
+  endCoordinates: { latitude: number; longitude: number } | null
+  startedAt: string | null
+  completedAt: string | null
+  endedAt: string | null
+}
+
+export interface TripExpenseItem {
+  id: string
+  type: string
+  amount: number
+  description: string | null
+  status: string
+  approvedAmount: number | null
+  rejectionReason: string | null
+  receiptPath: string | null
+  receiptViewUrl: string | null
+  createdAt: string
+  reviewedAt: string | null
+}
+
+export interface TripClosure {
+  outcome: string | null
+  closedBy: string | null
+  closureNote: string | null
+  closureNotedAt: string | null
+}
+
+export interface TripPayoutSnapshot {
+  driverType: string
+  distanceKm: number
+  baseRate: number
+  applicablePercent: number
+  isAfterEightPm: boolean
+  calculatedAmount: number
+  outsourcedAmount: number | null
+  isHeldForReview: boolean
+  holdReason: string | null
+  releasedAt: string | null
+}
+
+export interface TripReview {
+  rating: number
+  comment: string | null
+  createdAt: string
 }
 
 export interface CreateTripInput {
@@ -83,9 +229,13 @@ export interface CreateTripInput {
   vehicleNumber?: string | null
   transmission?: 'MANUAL' | 'AUTOMATIC' | string | null
   tripAmount: number
-  driverSplitPercent: number
+  driverSplitPercent?: number
+  opsOverrideConfirm?: boolean
   driverId?: string | null
   outsourcedAmount?: number
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS'
+  otpRequired?: boolean
+  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }>
 }
 
 export interface TripsSummary {
@@ -94,3 +244,7 @@ export interface TripsSummary {
   inTransitCount: number
   completedTodayCount: number
 }
+
+export * from './B2CTypes'
+export * from './TripOperationTypes'
+export * from './OdometerTypes'

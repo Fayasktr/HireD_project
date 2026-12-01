@@ -17,6 +17,15 @@ import { sendSuccess } from '../../../shared/utils/response.util.js';
 export class AdminVehicleReplacementController implements IAdminVehicleReplacementController {
   constructor(private readonly service: IAdminVehicleReplacementService) {}
 
+  async listReplacementVehicles(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const vehicles = await this.service.listReplacementVehicles(req.params.id);
+      sendSuccess(res, vehicles, 'Replacement vehicles retrieved.');
+    } catch (error) {
+      next(error);
+    }
+  }
+
   /**
    * PATCH /api/v1/admin/trips/:id/replace-vehicle
    * Mid-Transit Vehicle Replacement Desk: Emergency Vehicle Swapping & Audit Trail
@@ -25,8 +34,9 @@ export class AdminVehicleReplacementController implements IAdminVehicleReplaceme
     try {
       const tripId = req.params.id;
       const dto = req.body as ReplaceVehicleRequestDto;
+      const actorAdminId = (req as any).user?.id ?? (req as any).user?.sub ?? (res.locals as any)?.user?.id;
 
-      const result = await this.service.replaceVehicle(tripId, dto);
+      const result = await this.service.replaceVehicle(tripId, dto, actorAdminId);
 
       sendSuccess(
         res,

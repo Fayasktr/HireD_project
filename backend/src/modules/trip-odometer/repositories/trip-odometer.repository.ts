@@ -1,10 +1,22 @@
+import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository.js';
 import { Prisma, PrismaClient, TripOdometerVerification, TripPayoutStatus } from '@prisma/client';
+import { estimateClientCharge } from '@shared/credit/revolving-credit.helper.js';
 import { calculateChartPayout } from '@shared/payout/driver-chart-payout.calculator.js';
+import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
+import { ConflictError } from '@shared/errors/app.error.js';
 import { DiscrepancyQueryDto } from '../types/trip-odometer.types.js';
 
 export interface ITripOdometerRepository {
   findVerificationByTripId(tripId: string): Promise<TripOdometerVerification | null>;
-  findTripById(tripId: string): Promise<{ id: string; driverId: string; status: string; gpsSignalPoor?: boolean } | null>;
+  findTripById(tripId: string): Promise<{
+    id: string;
+    code?: string;
+    driverId: string;
+    status: string;
+    pickupRegionId?: string | null;
+    gpsSignalPoor?: boolean;
+  } | null>;
+  findRelevantAdminAndAccountsUserIds?(regionId: string | null): Promise<string[]>;
   upsertStartOdometer(
     tripId: string,
     readingKm: number,
@@ -57,23 +69,46 @@ export class TripOdometerRepository implements ITripOdometerRepository {
 
   async findTripById(
     tripId: string
-  ): Promise<{ id: string; driverId: string; status: string; gpsSignalPoor?: boolean } | null> {
+  ): Promise<{
+    id: string;
+    code?: string;
+    driverId: string;
+    status: string;
+    pickupRegionId?: string | null;
+    gpsSignalPoor?: boolean;
+  } | null> {
     const trip = await this.prisma.trip.findUnique({
       where: { id: tripId },
       select: {
         id: true,
+        code: true,
         driverId: true,
         status: true,
+        pickupRegionId: true,
         execution: { select: { gpsSignalPoor: true } },
       },
     });
     if (!trip) return null;
     return {
       id: trip.id,
+      code: trip.code,
       driverId: trip.driverId,
       status: trip.status,
+      pickupRegionId: trip.pickupRegionId ?? null,
       gpsSignalPoor: trip.execution?.gpsSignalPoor ?? false,
     };
+  }
+
+  async findRelevantAdminAndAccountsUserIds(regionId: string | null): Promise<string[]> {
+    const admins = await this.prisma.admin.findMany({
+      where: {
+        role: { in: ['ADMIN', 'ACCOUNTS'] },
+        user: { status: 'ACTIVE' },
+        ...(regionId ? { regions: { some: { regionId } } } : {}),
+      },
+      select: { userId: true },
+    });
+    return admins.map((a) => a.userId);
   }
 
   async upsertStartOdometer(
@@ -145,6 +180,7 @@ export class TripOdometerRepository implements ITripOdometerRepository {
     const skip = (page - 1) * limit;
 
     const where: Prisma.TripOdometerVerificationWhereInput = {
+      ...(query.regionIds ? { trip: { pickupRegionId: { in: query.regionIds } } } : {}),
       ...(query.isDiscrepancyHeld !== undefined
         ? { isDiscrepancyHeld: query.isDiscrepancyHeld }
         : { isDiscrepancyHeld: true }),
@@ -190,6 +226,20 @@ export class TripOdometerRepository implements ITripOdometerRepository {
     }
   ): Promise<TripOdometerVerification> {
     return this.prisma.$transaction(async (tx) => {
+      await lockOutsourcedTrip(tx, tripId);
+      const payout = await tx.trip.findUnique({
+        where: { id: tripId },
+        select: {
+          driverId: true,
+          driver: { select: { driverType: true } },
+          commercial: { select: { payoutBatchId: true, payoutCreditedAt: true } },
+          odometerVerification: { select: { isDiscrepancyHeld: true } },
+        },
+      });
+      if (!payout?.odometerVerification?.isDiscrepancyHeld ||
+          payout.commercial?.payoutBatchId || payout.commercial?.payoutCreditedAt) {
+        throw new ConflictError('Trip has no unresolved odometer hold eligible for review');
+      }
       const updated = await tx.tripOdometerVerification.update({
         where: { tripId },
         data: {
@@ -213,6 +263,7 @@ export class TripOdometerRepository implements ITripOdometerRepository {
             execution: { select: { startedAt: true, completedAt: true } },
             payoutSnapshot: true,
             commercial: true,
+            order: { select: { companyId: true } },
           },
         });
 
@@ -233,6 +284,17 @@ export class TripOdometerRepository implements ITripOdometerRepository {
               editAuditLog: [...existingLog, auditEntry] as unknown as Prisma.InputJsonValue,
             },
           });
+
+          // re-price client amount from adjusted distance
+          if (trip.order?.companyId && (tx as any).clientPriceChart?.findFirst) {
+            const charge = await estimateClientCharge(tx, trip.order.companyId, params.adjustedDistanceKm);
+            if (charge > 0) {
+              await tx.tripCommercial.updateMany({
+                where: { tripId },
+                data: { tripAmount: new Prisma.Decimal(charge) },
+              });
+            }
+          }
 
           // recalculate driver payout snapshot and commercial walletCreditAmount
           const driverType = trip.driver?.driverType ?? 'COMMISSION';
@@ -285,7 +347,6 @@ export class TripOdometerRepository implements ITripOdometerRepository {
                 where: { tripId },
                 data: {
                   walletCreditAmount: calc.calculatedAmount,
-                  payoutHoldStatus: 'APPROVED',
                 },
               });
             }
@@ -294,23 +355,57 @@ export class TripOdometerRepository implements ITripOdometerRepository {
               where: { tripId },
               data: {
                 distanceKm: new Prisma.Decimal(params.adjustedDistanceKm),
-                isHeldForReview: false,
-                holdReason: null,
-                releasedById: params.resolvedById,
-                releasedAt: params.resolvedAt,
               },
             });
           }
         }
       }
 
+      if (payout.driver.driverType === 'OUTSOURCED') {
+        await creditEligibleOutsourcedShare(tx, tripId, params.resolvedAt);
+      } else {
+        const commercial = await tx.tripCommercial.findUnique({
+          where: { tripId },
+          select: { walletCreditAmount: true },
+        });
+        const amount = commercial?.walletCreditAmount;
+        const hasCredit = amount?.greaterThan(0) ?? false;
+        const released = await tx.tripCommercial.updateMany({
+          where: {
+            tripId,
+            payoutBatchId: null,
+            payoutCreditedAt: null,
+            trip: { status: 'CLOSED', OR: [{ isBackdated: false }, { backdatedApprovedById: { not: null } }] },
+            OR: [{ payoutHoldStatus: 'PENDING_REVIEW' }, { payoutStatus: 'HELD_FOR_REVIEW' }],
+          },
+          data: {
+            payoutHoldStatus: 'APPROVED',
+            payoutStatus: hasCredit ? 'CREDITED' : 'NONE',
+            payoutCreditedAt: hasCredit ? params.resolvedAt : null,
+          },
+        });
+        if (released.count === 1) {
+          if (amount && hasCredit) {
+            await postTripEarning(tx, { id: tripId, driverId: payout.driverId }, amount, params.resolvedAt);
+          }
+          await tx.tripPayoutSnapshot.updateMany({
+            where: { tripId, isHeldForReview: true },
+            data: {
+              isHeldForReview: false,
+              holdReason: null,
+              releasedById: params.resolvedById,
+              releasedAt: params.resolvedAt,
+            },
+          });
+        }
+      }
       return updated;
     });
   }
 
   async updateTripCommercialPayoutStatus(tripId: string, status: TripPayoutStatus): Promise<void> {
     await this.prisma.tripCommercial.updateMany({
-      where: { tripId },
+      where: { tripId, trip: { driver: { driverType: { not: 'OUTSOURCED' } } } },
       data: {
         payoutStatus: status,
       },

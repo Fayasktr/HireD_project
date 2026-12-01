@@ -3,6 +3,7 @@ import 'package:driver_app/features/onboardings/domain/entities/driver_bank_deta
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/resolve_profile_driver_name_usecase.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,11 +29,18 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
 
   @override
   Future<bool> isProfilePictureUploaded() async => false;
-
   @override
   Future<void> setProfilePictureUploaded({required bool value}) async {}
 
+    @override
+  Future<Either<Failure, Unit>> saveResidentialAddress(
+    DriverResidentialAddress address,
+  ) async => const Right(unit);
+
   @override
+  Future<Either<Failure, DriverResidentialAddress>> getResidentialAddress() async =>
+      Left(const ServerFailure('not implemented'));
+@override
   Future<Either<Failure, Unit>> saveVehicleDetails(
     DriverVehicleCapabilities capabilities,
   ) =>

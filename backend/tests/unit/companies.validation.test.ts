@@ -13,6 +13,8 @@ import {
   updateCompanySplitsSchema,
   companyIdParamSchema,
   listCompaniesQuerySchema,
+  creditAdjustmentSchema,
+  creditHistoryQuerySchema,
 } from '../../src/modules/admin-company-management/index.js';
 
 describe('createCompanySchema Validation Tests', () => {
@@ -90,6 +92,20 @@ describe('createCompanySchema Validation Tests', () => {
     expect(result.success).toBe(false);
   });
 
+  it('passes validation when split percents are omitted (Phase 2)', () => {
+    const { driverSplitPercent: _d, companySplitPercent: _c, ...withoutSplits } = validData;
+    expect(createCompanySchema.safeParse(withoutSplits).success).toBe(true);
+  });
+
+  it('fails validation when only one split percent is provided', () => {
+    const { companySplitPercent: _c, ...onlyDriver } = validData;
+    const res = createCompanySchema.safeParse(onlyDriver);
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.error.issues[0].message).toContain('Both driverSplitPercent and companySplitPercent');
+    }
+  });
+
   it('fails validation for negative split percent', () => {
     const result = createCompanySchema.safeParse({
       ...validData,
@@ -133,6 +149,12 @@ describe('updateCompanyStatusSchema Validation Tests', () => {
       isActive: 1,
     });
     expect(numberResult.success).toBe(false);
+  });
+
+  it('passes validation for isSuspended and status payloads', () => {
+    expect(updateCompanyStatusSchema.safeParse({ isSuspended: true, reason: 'Overdue' }).success).toBe(true);
+    expect(updateCompanyStatusSchema.safeParse({ status: 'SUSPENDED' }).success).toBe(true);
+    expect(updateCompanyStatusSchema.safeParse({ status: 'ACTIVE', isSuspended: false }).success).toBe(true);
   });
 
   it('fails validation when unexpected extra properties are present (strict schema)', () => {
@@ -294,5 +316,188 @@ describe('listCompaniesQuerySchema Validation Tests', () => {
     const result = listCompaniesQuerySchema.safeParse({ isActive: 'not-a-boolean' });
     expect(result.success).toBe(false);
   });
+
+  it('accepts status and isSuspended query filters', () => {
+    expect(listCompaniesQuerySchema.safeParse({ status: 'PENDING' }).success).toBe(true);
+    expect(listCompaniesQuerySchema.safeParse({ status: 'SUSPENDED', isSuspended: 'true' }).success).toBe(true);
+    expect(listCompaniesQuerySchema.safeParse({ status: 'UNKNOWN' }).success).toBe(false);
+  });
 });
 
+
+describe('createCompanySchema creditLimit', () => {
+  const base = {
+    companyName: 'Express Fleet Solutions',
+    contactPerson: 'Alex Mercer',
+    contactEmail: 'alex@expressfleet.com',
+    contactPhone: '+919876543210',
+    address: 'Infopark Phase 2, Kakkanad, Kochi',
+    driverSplitPercent: 75,
+    companySplitPercent: 25,
+  };
+
+  it('defaults to 0 when omitted', () => {
+    const result = createCompanySchema.safeParse(base);
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.creditLimit).toBe(0);
+  });
+
+  it('accepts positive limit and coerces numeric string', () => {
+    const num = createCompanySchema.safeParse({ ...base, creditLimit: 250000.5 });
+    const str = createCompanySchema.safeParse({ ...base, creditLimit: '100000' });
+    expect(num.success && num.data.creditLimit).toBe(250000.5);
+    expect(str.success && str.data.creditLimit).toBe(100000);
+  });
+
+  it('rejects negative and above-max limit', () => {
+    const neg = createCompanySchema.safeParse({ ...base, creditLimit: -1 });
+    const big = createCompanySchema.safeParse({ ...base, creditLimit: 1_000_000_001 });
+    expect(neg.success).toBe(false);
+    expect(big.success).toBe(false);
+    if (!neg.success) expect(neg.error.issues[0].path).toContain('creditLimit');
+  });
+});
+
+describe('creditAdjustmentSchema', () => {
+  const valid = { type: 'PARTIAL_PAYMENT', amount: 500, reason: 'Bank transfer' };
+
+  it('accepts each adjustment type', () => {
+    for (const type of ['PARTIAL_PAYMENT', 'CREDIT_NOTE', 'REFUND']) {
+      expect(creditAdjustmentSchema.safeParse({ ...valid, type }).success).toBe(true);
+    }
+  });
+
+  it('accepts optional referenceId', () => {
+    expect(creditAdjustmentSchema.safeParse({ ...valid, referenceId: 'UTR-123' }).success).toBe(true);
+  });
+
+  it('rejects zero, negative and non-numeric amounts', () => {
+    expect(creditAdjustmentSchema.safeParse({ ...valid, amount: 0 }).success).toBe(false);
+    expect(creditAdjustmentSchema.safeParse({ ...valid, amount: -5 }).success).toBe(false);
+    expect(creditAdjustmentSchema.safeParse({ ...valid, amount: '500' }).success).toBe(false);
+  });
+
+  it('rejects unknown type, short reason and unknown fields', () => {
+    expect(creditAdjustmentSchema.safeParse({ ...valid, type: 'PAYMENT_RECEIVED' }).success).toBe(false);
+    expect(creditAdjustmentSchema.safeParse({ ...valid, reason: 'ab' }).success).toBe(false);
+    expect(creditAdjustmentSchema.safeParse({ ...valid, usedCredit: 0 }).success).toBe(false);
+  });
+});
+
+describe('creditHistoryQuerySchema', () => {
+  it('applies defaults', () => {
+    const result = creditHistoryQuerySchema.safeParse({});
+    expect(result.success && result.data).toMatchObject({ page: 1, limit: 20 });
+  });
+
+  it('rejects invalid type and out-of-range limit', () => {
+    expect(creditHistoryQuerySchema.safeParse({ type: 'BOGUS' }).success).toBe(false);
+    expect(creditHistoryQuerySchema.safeParse({ limit: 101 }).success).toBe(false);
+    expect(creditHistoryQuerySchema.safeParse({ page: 0 }).success).toBe(false);
+  });
+});
+
+describe('company regionIds validation', () => {
+  const base = {
+    companyName: 'Express Fleet Solutions',
+    contactPerson: 'Alex Mercer',
+    contactEmail: 'alex@expressfleet.com',
+    contactPhone: '+919876543210',
+    address: 'Infopark Phase 2, Kakkanad, Kochi',
+    driverSplitPercent: 75,
+    companySplitPercent: 25,
+  };
+
+  it('accepts valid UUID array on create and update, and rejects non-UUID entries', () => {
+    const validId = '11111111-1111-4111-8111-111111111111';
+    expect(createCompanySchema.safeParse({ ...base, regionIds: [validId] }).success).toBe(true);
+    expect(createCompanySchema.safeParse({ ...base, regionIds: ['not-a-uuid'] }).success).toBe(false);
+    expect(updateCompanyDetailsSchema.safeParse({ regionIds: [validId] }).success).toBe(true);
+    expect(updateCompanyDetailsSchema.safeParse({ regionIds: ['bad'] }).success).toBe(false);
+  });
+
+  it('validates regionId query parameter', () => {
+    expect(listCompaniesQuerySchema.safeParse({ regionId: '11111111-1111-4111-8111-111111111111' }).success).toBe(true);
+    expect(listCompaniesQuerySchema.safeParse({ regionId: 'invalid' }).success).toBe(false);
+  });
+});
+
+describe('company clientPriceChart validation', () => {
+  const base = {
+    companyName: 'Express Fleet Solutions',
+    contactPerson: 'Alex Mercer',
+    contactEmail: 'alex@expressfleet.com',
+    contactPhone: '+919876543210',
+    address: 'Infopark Phase 2, Kakkanad, Kochi',
+  };
+
+  it('accepts valid non-overlapping bands', () => {
+    const res = createCompanySchema.safeParse({
+      ...base,
+      clientPriceChart: {
+        name: 'Custom Chart',
+        bands: [
+          { minDistanceKm: 0, maxDistanceKm: 10, ratePerKm: 20, baseFare: 300 },
+          { minDistanceKm: 10, maxDistanceKm: null, ratePerKm: 15, baseFare: 400 },
+        ],
+      },
+    });
+    expect(res.success).toBe(true);
+  });
+
+  it('rejects empty bands, overlapping bands, inverted bounds, and unknown fields', () => {
+    expect(
+      createCompanySchema.safeParse({
+        ...base,
+        clientPriceChart: { name: 'Empty', bands: [] },
+      }).success
+    ).toBe(false);
+
+    expect(
+      createCompanySchema.safeParse({
+        ...base,
+        clientPriceChart: {
+          name: 'Inverted',
+          bands: [{ minDistanceKm: 10, maxDistanceKm: 5, ratePerKm: 20 }],
+        },
+      }).success
+    ).toBe(false);
+
+    expect(
+      createCompanySchema.safeParse({
+        ...base,
+        clientPriceChart: {
+          name: 'Overlap',
+          bands: [
+            { minDistanceKm: 0, maxDistanceKm: 12, ratePerKm: 20 },
+            { minDistanceKm: 10, maxDistanceKm: null, ratePerKm: 15 },
+          ],
+        },
+      }).success
+    ).toBe(false);
+
+    expect(
+      createCompanySchema.safeParse({
+        ...base,
+        clientPriceChart: {
+          name: 'NonFinalOpen',
+          bands: [
+            { minDistanceKm: 0, maxDistanceKm: null, ratePerKm: 20 },
+            { minDistanceKm: 10, maxDistanceKm: 20, ratePerKm: 15 },
+          ],
+        },
+      }).success
+    ).toBe(false);
+
+    expect(
+      createCompanySchema.safeParse({
+        ...base,
+        clientPriceChart: {
+          name: 'StrictTest',
+          extraField: true,
+          bands: [{ minDistanceKm: 0, maxDistanceKm: 10, ratePerKm: 20 }],
+        },
+      }).success
+    ).toBe(false);
+  });
+});

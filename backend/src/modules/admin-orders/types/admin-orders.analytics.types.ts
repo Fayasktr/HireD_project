@@ -26,11 +26,13 @@ export interface AdminCompanySummaryDto {
   contactEmail: string;
   contactPhone: string;
   isActive: boolean;
+  regionIds?: string[];
   driverSplitPercent?: number;
   companySplitPercent?: number;
 }
 
 export interface CreateAdminOrderDto {
+  pickupRegionId?: string;
   companyId: string;
   source?: OrderSource;
   pickupAddress: string;
@@ -46,7 +48,6 @@ export interface CreateAdminOrderDto {
   contactName: string;
   contactPhone: string;
   notes?: string | null;
-  tripType?: string;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
@@ -56,11 +57,11 @@ export interface CreateAdminOrderDto {
 }
 
 export interface CreateAdminOrderRepoInput {
+  pickupRegionId?: string;
   code: string;
   status: OrderStatus;
   source: OrderSource;
   companyId: string;
-  tripType: string;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
@@ -82,6 +83,7 @@ export interface CreateAdminOrderRepoInput {
   distanceKm: number | null;
   etaMinutes: number | null;
   amount: number | null;
+  estimatedAmount?: number | null;
   fareConfirmedAt: Date | null;
   deliveryOtp: string | null;
   isCreditHeld?: boolean;
@@ -91,6 +93,7 @@ export interface CreateAdminOrderRepoInput {
 export type OrderAnalyticsTimeframe = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
 
 export interface OrderAnalyticsQueryDto {
+  regionIds?: string[];
   timeframe?: OrderAnalyticsTimeframe;
   startDate?: string;
   endDate?: string;
@@ -141,6 +144,7 @@ export interface OrderAnalyticsResponseDto {
 }
 
 export interface OrderAnalyticsRange {
+  regionIds?: string[];
   startDate: Date;
   endDate: Date;
   precedingStartDate: Date;
@@ -155,7 +159,6 @@ export interface AdminOrderResponseDto {
   status: OrderStatus;
   source: OrderSource;
   companyId: string;
-  tripType: string;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
@@ -177,6 +180,7 @@ export interface AdminOrderResponseDto {
   distanceKm: number | null;
   etaMinutes: number | null;
   amount: number | null;
+  estimatedAmount?: number | null;
   fareConfirmedAt: string | null;
   fareConfirmedBy: string | null;
   fareAdjustmentNote: string | null;
@@ -188,12 +192,12 @@ export interface AdminOrderResponseDto {
 }
 
 export interface AdminOrderProps {
+  pickupRegionId?: string | null;
   id: string;
   code: string;
   status: OrderStatus;
   source: OrderSource;
   companyId: string;
-  tripType: string;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
@@ -215,6 +219,7 @@ export interface AdminOrderProps {
   distanceKm: number | null;
   etaMinutes: number | null;
   amount: number | null;
+  estimatedAmount?: number | null;
   fareConfirmedAt: Date | null;
   fareConfirmedBy: string | null;
   fareAdjustmentNote: string | null;
@@ -241,7 +246,7 @@ export class AdminOrderEntity {
   public get status(): OrderStatus { return this.props.status; }
   public get source(): OrderSource { return this.props.source; }
   public get companyId(): string { return this.props.companyId; }
-  public get tripType(): string { return this.props.tripType; }
+  public get pickupRegionId(): string | null { return this.props.pickupRegionId ?? null; }
   public get pickupAddress(): string { return this.props.pickupAddress; }
   public get pickupLatitude(): number { return this.props.pickupLatitude; }
   public get pickupLongitude(): number { return this.props.pickupLongitude; }
@@ -258,6 +263,7 @@ export class AdminOrderEntity {
   public get distanceKm(): number | null { return this.props.distanceKm; }
   public get etaMinutes(): number | null { return this.props.etaMinutes; }
   public get amount(): number | null { return this.props.amount; }
+  public get estimatedAmount(): number | null { return this.props.estimatedAmount ?? null; }
   public get fareConfirmedAt(): Date | null { return this.props.fareConfirmedAt; }
   public get fareConfirmedBy(): string | null { return this.props.fareConfirmedBy; }
   public get fareAdjustmentNote(): string | null { return this.props.fareAdjustmentNote; }
@@ -278,12 +284,13 @@ export class AdminOrderEntity {
   public toJSON(): AdminOrderResponseDto {
     const p = this.props;
     return {
-      id: p.id, code: p.code, status: p.status, source: p.source, companyId: p.companyId, tripType: p.tripType,
+      id: p.id, code: p.code, status: p.status, source: p.source, companyId: p.companyId,
       pickupAddress: p.pickupAddress, pickupLatitude: p.pickupLatitude, pickupLongitude: p.pickupLongitude,
       dropAddress: p.dropAddress, dropLatitude: p.dropLatitude, dropLongitude: p.dropLongitude,
       scheduledAt: p.scheduledAt.toISOString(), vehicleNeeded: p.vehicleNeeded, automatic: p.automatic,
       isElectric: p.isElectric, contactName: p.contactName, contactPhone: p.contactPhone, notes: p.notes,
       distanceKm: p.distanceKm, etaMinutes: p.etaMinutes, amount: p.amount,
+      ...(p.estimatedAmount !== undefined ? { estimatedAmount: p.estimatedAmount } : {}),
       fareConfirmedAt: p.fareConfirmedAt ? p.fareConfirmedAt.toISOString() : null,
       fareConfirmedBy: p.fareConfirmedBy, fareAdjustmentNote: p.fareAdjustmentNote, deliveryOtp: p.deliveryOtp,
       ...(p.isCreditHeld !== undefined ? { isCreditHeld: p.isCreditHeld } : {}),
@@ -331,10 +338,91 @@ export class AdminOrderEntity {
 }
 
 export interface AcceptAdminOrderDto {
-  amount: number;
+  amount?: number | null;
   note?: string | null;
   driverId?: string | null;
   opsOverrideConfirm?: boolean;
+}
+
+export interface OrderActorContext {
+  id?: string;
+  role?: string;
+  canViewPrices?: boolean;
+  regionIds?: string[];
+}
+
+export interface OrderClientFareEstimateDto {
+  chartId: string;
+  chartName: string;
+  source: 'COMPANY_CUSTOM' | 'GLOBAL_DEFAULT';
+  pricingMode: 'EXCESS_KM' | 'PROGRESSIVE' | 'TOTAL_KM';
+  distanceKm: number;
+  baseFare: number;
+  ratePerKm: number;
+  billableKm: number;
+  distanceFare: number;
+  estimatedFare: number;
+}
+
+export interface OrderDriverPayoutEstimateDto {
+  driverId: string;
+  driverName: string;
+  driverType: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
+  chartId: string | null;
+  chartName: string | null;
+  distanceKm: number;
+  scheduledAt: string;
+  isAfterEightPm: boolean;
+  timeBandLabel: 'STANDARD' | 'AFTER_8_PM';
+  baseRate: number | null;
+  applicablePercent: number | null;
+  estimatedPayout: number | null;
+  requiresManualShare: boolean;
+}
+
+export interface OrderEstimateResponseDto {
+  orderId: string;
+  hasEstimate: boolean;
+  priceMasked: boolean;
+  clientEstimate: OrderClientFareEstimateDto | null;
+  driverPayoutEstimate: OrderDriverPayoutEstimateDto | null;
+}
+
+export interface OrderEstimateContextRecord {
+  orderId: string;
+  companyId: string | null;
+  distanceKm: number | null;
+  scheduledAt: Date | null;
+  storedAmount: number | null;
+  storedEstimatedAmount: number | null;
+  clientChart: {
+    id: string;
+    name: string;
+    companyId: string | null;
+    pricingMode: 'EXCESS_KM' | 'PROGRESSIVE' | 'TOTAL_KM';
+    bands: Array<{
+      minDistanceKm: number | string;
+      maxDistanceKm: number | string | null;
+      baseFare: number | string;
+      ratePerKm: number | string;
+    }>;
+  } | null;
+  driver: {
+    id: string;
+    fullName: string;
+    driverType: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
+    salaryPayoutPercent: number | string | null;
+  } | null;
+  driverChart: {
+    id: string;
+    name: string;
+    bands: Array<{
+      minDistanceKm: number | string;
+      maxDistanceKm: number | string | null;
+      standardRate: number | string;
+      afterEightRate: number | string;
+    }>;
+  } | null;
 }
 
 export interface AcceptOrderRepoInput {
@@ -350,6 +438,9 @@ export interface AcceptOrderRepoInput {
 export interface CreditDecisionDto {
   action: 'APPROVE' | 'REJECT';
   reason: string;
+  amount?: number;
+  driverId?: string | null;
+  opsOverrideConfirm?: boolean;
 }
 
 export interface CreditDecisionResponseDto {

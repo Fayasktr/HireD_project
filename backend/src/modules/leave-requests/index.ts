@@ -38,6 +38,7 @@ export function createLeaveRequestsModule(
       timeZone: env.AVAILABILITY_TIMEZONE,
     },
     escalationSlaMinutes: env.LEAVE_ESCALATION_SLA_MINUTES,
+    promptTime: env.AVAILABILITY_PROMPT_TIME,
   });
   const controller = new LeaveRequestController(service);
   const staffRouter = createStaffLeaveRequestsRouter(controller);

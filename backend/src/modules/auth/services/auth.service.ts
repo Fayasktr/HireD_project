@@ -171,6 +171,10 @@ export class AuthService implements IAuthService {
         isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
         regionIds: user.regionIds,
         canViewPrices: user.canViewPrices,
+        ...(user.role === UserRole.OPERATIONS_EXECUTIVE
+          ? { canCreateBackdatedTrips: env.OPS_BACKDATED_TRIP_CREATOR_IDS.includes(user.id) }
+          : {}),
+        ...(user.role === UserRole.LEAD_HEAD ? { leadHeadApprovals: env.LEAD_HEAD_APPROVALS } : {}),
       },
     };
   }
@@ -296,6 +300,10 @@ export class AuthService implements IAuthService {
         isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
         regionIds: user.regionIds,
         canViewPrices: user.canViewPrices,
+        ...(user.role === UserRole.OPERATIONS_EXECUTIVE
+          ? { canCreateBackdatedTrips: env.OPS_BACKDATED_TRIP_CREATOR_IDS.includes(user.id) }
+          : {}),
+        ...(user.role === UserRole.LEAD_HEAD ? { leadHeadApprovals: env.LEAD_HEAD_APPROVALS } : {}),
       },
     };
   }

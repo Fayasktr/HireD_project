@@ -1,9 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Car, ChevronDown, Check, AlertCircle, Plus } from 'lucide-react';
+import { Car, ChevronDown, Check, AlertCircle } from 'lucide-react';
 import type { CompanyVehicle } from '../dashboard/fleetTypes';
-import { ROUTES } from '../../routes/paths';
-import { VehicleDropdownEmptyState } from './VehicleDropdownEmptyState';
 
 /**
  * Interface Segregation Principle (ISP):
@@ -17,6 +14,9 @@ export interface VehicleDropdownPickerProps {
   onAddVehicle?: () => void;
   isLoading?: boolean;
   error?: string;
+  label?: string;
+  placeholder?: string;
+  inputId?: string;
 }
 
 /**
@@ -39,13 +39,14 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
   vehicles = [],
   selectedVehicleId,
   onSelectVehicle,
-  onAddVehicle,
   isLoading = false,
   error,
+  label = 'SELECT THE VEHICLE',
+  placeholder = 'Select a vehicle from your company fleet...',
+  inputId = 'vehicle-selection-input',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -62,21 +63,13 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
     };
   }, [isOpen]);
 
-  const handleAddVehicle = () => {
-    if (onAddVehicle) {
-      onAddVehicle();
-    } else {
-      navigate(ROUTES.VEHICLES);
-    }
-  };
-
   const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId);
 
   return (
     <div className="form-field-group">
       <div className="form-field-header">
-        <label htmlFor="vehicle-selection-input" className="form-field-label">
-          <span>SELECT THE VEHICLE</span>
+        <label htmlFor={inputId} className="form-field-label">
+          <span>{label}</span>
           <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
         </label>
       </div>
@@ -87,7 +80,7 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
           role="combobox"
           aria-expanded={isOpen}
           aria-haspopup="listbox"
-          aria-controls="vehicle-select-listbox"
+          aria-controls={`${inputId}-listbox`}
           tabIndex={0}
           onClick={() => setIsOpen((prev) => !prev)}
           onKeyDown={(e) => {
@@ -137,7 +130,7 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
                   ? 'Loading company fleet...'
                   : vehicles.length === 0
                   ? 'No vehicles registered in fleet. Please add a vehicle first.'
-                  : 'Select a vehicle from your company fleet...'}
+                  : placeholder}
               </span>
             )}
           </div>
@@ -162,23 +155,6 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
               </span>
             )}
 
-            {!isLoading && vehicles.length === 0 && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  handleAddVehicle();
-                }}
-                className="vehicle-trigger-add-btn"
-                aria-label="Add First Vehicle"
-                title="Add first vehicle to your company fleet"
-              >
-                <Plus size={12} strokeWidth={2.5} aria-hidden="true" />
-                <span>Add First Vehicle</span>
-              </button>
-            )}
-
             <ChevronDown
               size={16}
               className={`text-slate-400 transition-transform duration-200 ${
@@ -190,8 +166,8 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
 
         {/* Accessible Native Select for Screen Readers / Test Runners */}
         <select
-          id="vehicle-selection-input"
-          name="selectedVehicle"
+          id={inputId}
+          name={inputId}
           value={selectedVehicleId || ''}
           onChange={(e) => {
             onSelectVehicle?.(e.target.value);
@@ -216,7 +192,7 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
         {/* Custom Dropdown Popover List */}
         {isOpen && (
           <div
-            id="vehicle-select-listbox"
+            id={`${inputId}-listbox`}
             role="listbox"
             aria-label="Company fleet vehicles"
             className="vehicle-select-menu"
@@ -226,7 +202,9 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
                 Loading company fleet...
               </div>
             ) : vehicles.length === 0 ? (
-              <VehicleDropdownEmptyState onAddVehicle={handleAddVehicle} />
+              <div className="py-5 px-4 text-center text-xs text-slate-500">
+                No saved vehicles in fleet yet.
+              </div>
             ) : (
               vehicles.map((v) => {
                 const isAvail = Boolean(v.isAvailable ?? (v.status === 'available'));

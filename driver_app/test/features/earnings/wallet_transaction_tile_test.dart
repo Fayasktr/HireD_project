@@ -20,7 +20,9 @@ void main() {
   }
 
   group('WalletTransactionTile', () {
-    testWidgets('should show trip credit amount and balance', (tester) async {
+    testWidgets('should show trip credit amount without running balance', (
+      tester,
+    ) async {
       await pumpTile(
         tester,
         const WalletTransactionPreview(
@@ -35,12 +37,10 @@ void main() {
 
       expect(find.text('Trip #HD-1024'), findsOneWidget);
       expect(find.text('+₹855'), findsOneWidget);
-      expect(find.text(EarningsStrings.balanceAfter('₹4,105')), findsOneWidget);
+      expect(find.text('₹4,105'), findsNothing);
     });
 
-    testWidgets('should show payroll badge and not-in-wallet for salary', (
-      tester,
-    ) async {
+    testWidgets('should show payroll icon without status badge', (tester) async {
       await pumpTile(
         tester,
         const WalletTransactionPreview(
@@ -56,8 +56,7 @@ void main() {
       );
 
       expect(find.text('November salary'), findsOneWidget);
-      expect(find.text(EarningsStrings.payrollBadge), findsOneWidget);
-      expect(find.text(EarningsStrings.notInWalletBalance), findsOneWidget);
+      expect(find.text(EarningsStrings.payrollBadge), findsNothing);
       expect(find.byIcon(Icons.payments_outlined), findsOneWidget);
     });
 
@@ -79,11 +78,12 @@ void main() {
 
       expect(find.text(EarningsStrings.onHoldBadge), findsOneWidget);
       expect(find.text('25% of ₹2,000'), findsOneWidget);
-      expect(find.text(EarningsStrings.notInWalletBalance), findsOneWidget);
-      expect(find.byIcon(Icons.hourglass_top_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.hourglass_top_rounded), findsWidgets);
     });
 
-    testWidgets('should show debit amount and payout badge', (tester) async {
+    testWidgets('should show debit amount without payout status badge', (
+      tester,
+    ) async {
       await pumpTile(
         tester,
         const WalletTransactionPreview(
@@ -100,9 +100,28 @@ void main() {
 
       expect(find.text('Driver payout settlement'), findsOneWidget);
       expect(find.text('-₹500'), findsOneWidget);
-      expect(find.text(EarningsStrings.payoutBadge), findsOneWidget);
+      expect(find.text(EarningsStrings.payoutBadge), findsNothing);
       expect(find.byIcon(Icons.south_west_rounded), findsOneWidget);
-      expect(find.text(EarningsStrings.balanceAfter('₹963')), findsOneWidget);
+    });
+
+    testWidgets('should show not-credited badge and struck amount', (
+      tester,
+    ) async {
+      await pumpTile(
+        tester,
+        const WalletTransactionPreview(
+          tripLabel: 'Trip #HD-VC-1001',
+          routeLabel: 'Kochi → Aluva',
+          whenLabel: 'Yesterday · 4:00 PM',
+          amountLabel: '+₹400',
+          balanceLabel: '₹0',
+          isNotCredited: true,
+          showBalanceAfter: false,
+        ),
+      );
+
+      expect(find.text(EarningsStrings.notCreditedBadge), findsOneWidget);
+      expect(find.text('+₹400'), findsOneWidget);
     });
   });
 }

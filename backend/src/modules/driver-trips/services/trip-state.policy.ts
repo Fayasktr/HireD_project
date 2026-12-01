@@ -11,12 +11,18 @@ export class TripStatePolicy {
     if (status !== 'ONGOING') throw new ConflictError(message);
   }
 
-  requireStatus(
-    status: string,
-    expected: 'ASSIGNED' | 'ONGOING',
-    message: string
-  ): void {
-    if (status !== expected) throw new ConflictError(message);
+  isStartLocked(scheduledAt: Date, now: Date): boolean {
+    return scheduledAt.getTime() - TRIP_START_UNLOCK_BUFFER_MS > now.getTime();
+  }
+
+  latestStartableScheduledAt(now: Date): Date {
+    return new Date(now.getTime() + TRIP_START_UNLOCK_BUFFER_MS);
+  }
+
+  requireWithinStartWindow(scheduledAt: Date, now: Date): void {
+    if (this.isStartLocked(scheduledAt, now)) {
+      throw new ConflictError('Trip cannot be started before its scheduled time');
+    }
   }
 
   isStartLocked(scheduledAt: Date, now: Date): boolean {

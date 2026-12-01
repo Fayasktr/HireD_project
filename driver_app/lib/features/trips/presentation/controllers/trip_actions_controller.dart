@@ -1,18 +1,20 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/expenses/presentation/content/expenses_strings.dart';
 import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
+import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
-import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
-import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
+import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
+import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
+import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_usecase.dart';
-import 'package:driver_app/features/trips/domain/usecases/raise_concern_usecase.dart';
-import 'package:driver_app/features/trips/domain/usecases/report_emergency_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/close_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/submit_discrepancy_explanation_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/upload_start_selfie_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/verify_close_selfie_usecase.dart';
-import 'package:driver_app/features/trips/domain/usecases/verify_trip_otp_usecase.dart';
 import 'package:fpdart/fpdart.dart';
 
 /// Local expense draft kept while the trip is Ongoing (not yet on the server list).
@@ -35,19 +37,19 @@ class TripExpenseDraft {
 class TripActionsController {
   TripActionsController({
     required this.startTripUseCase,
+    required this.uploadStartSelfieUseCase,
     required this.addExpenseUseCase,
-    required this.raiseConcernUseCase,
-    required this.reportEmergencyUseCase,
     required this.verifyCloseSelfieUseCase,
-    required this.verifyTripOtpUseCase,
+    required this.closeTripUseCase,
+    required this.submitDiscrepancyExplanationUseCase,
   });
 
   final StartTripUseCase startTripUseCase;
+  final UploadStartSelfieUseCase uploadStartSelfieUseCase;
   final AddTripExpenseUseCase addExpenseUseCase;
-  final RaiseConcernUseCase raiseConcernUseCase;
-  final ReportEmergencyUseCase reportEmergencyUseCase;
   final VerifyCloseSelfieUseCase verifyCloseSelfieUseCase;
-  final VerifyTripOtpUseCase verifyTripOtpUseCase;
+  final CloseTripUseCase closeTripUseCase;
+  final SubmitDiscrepancyExplanationUseCase submitDiscrepancyExplanationUseCase;
 
   final Map<String, TripExpenseDraft> _expenseDrafts = {};
   final Set<String> _closeSelfiesVerified = {};
@@ -68,22 +70,43 @@ class TripActionsController {
   }
 
   bool canCloseTrip(Trip trip) {
+    if (trip.isVehicleChangeExchange) {
+      final leg = trip.activeLeg;
+      if (leg == null || !leg.isOngoing) return false;
+      return expenseDraftFor(leg.id).isReady || leg.hasExpenses;
+    }
     if (!trip.isOngoing) return false;
     return expenseDraftFor(trip.id).isReady;
   }
 
+  /// Trip id used for expense drafts / start / close (active leg when VC).
+  String actionTripId(Trip trip) {
+    if (trip.isVehicleChangeExchange) {
+      return trip.activeLeg?.id ?? trip.id;
+    }
+    return trip.id;
+  }
+
+  Trip actionTrip(Trip trip) {
+    if (trip.isVehicleChangeExchange) {
+      final leg = trip.activeLeg;
+      if (leg != null) return trip.asLegTrip(leg);
+    }
+    return trip;
+  }
+
   Future<Either<Failure, Trip>> startTrip({
     required Trip trip,
-    required String selfiePath,
-    required DateTime timestamp,
-    TripLocation? location,
+    required StartTripRequest request,
   }) {
-    return startTripUseCase(
-      trip: trip,
-      selfiePath: selfiePath,
-      timestamp: timestamp,
-      location: location,
-    );
+    return startTripUseCase(trip: trip, request: request);
+  }
+
+  Future<Either<Failure, String>> uploadStartSelfie({
+    required Trip trip,
+    required String localPath,
+  }) {
+    return uploadStartSelfieUseCase(trip: trip, localPath: localPath);
   }
 
   Future<Either<Failure, Unit>> persistExpenses({
@@ -92,8 +115,6 @@ class TripActionsController {
     required bool hadNoExpenses,
   }) async {
     if (hadNoExpenses) {
-      // Keep local lines so unchecking "no expenses" can restore them; do not
-      // POST them while the driver opted out.
       setExpenseDraft(
         trip.id,
         TripExpenseDraft(expenses: expenses, hadNoExpenses: true),
@@ -136,22 +157,27 @@ class TripActionsController {
     return result;
   }
 
-  Future<Either<Failure, CloseTripResult>> verifyCloseOtp({
+  Future<Either<Failure, CloseTripResult>> closeTrip({
     required Trip trip,
-    required String otp,
-    required DateTime timestamp,
-    TripLocation? location,
-    bool? confirmZeroExpenses,
+    required CloseTripRequest request,
   }) async {
     final draft = expenseDraftFor(trip.id);
-    final zeroExpenses = confirmZeroExpenses ??
-        (draft.hadNoExpenses || draft.expenses.isEmpty);
-    final result = await verifyTripOtpUseCase(
+    final zeroExpenses = request.confirmZeroExpenses ||
+        draft.hadNoExpenses ||
+        draft.expenses.isEmpty;
+    final result = await closeTripUseCase(
       trip: trip,
-      otp: otp,
-      timestamp: timestamp,
-      location: location,
-      confirmZeroExpenses: zeroExpenses,
+      request: CloseTripRequest(
+        endOdometerReading: request.endOdometerReading,
+        endOdometerPhotoPath: request.endOdometerPhotoPath,
+        vehiclePhotos: request.vehiclePhotos,
+        otp: request.otp,
+        gpsDistanceKm: request.gpsDistanceKm,
+        gpsSignalPoor: request.gpsSignalPoor,
+        driverExplanation: request.driverExplanation,
+        confirmZeroExpenses: zeroExpenses,
+        location: request.location,
+      ),
     );
     result.fold((_) {}, (_) {
       _closeSelfiesVerified.remove(trip.id);
@@ -160,27 +186,43 @@ class TripActionsController {
     return result;
   }
 
-  Future<Either<Failure, Unit>> raiseConcern({
-    required Trip trip,
-    required ConcernReason reason,
-    String? description,
+  Future<Either<Failure, DiscrepancyExplanationResult>>
+      submitDiscrepancyExplanation({
+    required String tripId,
+    required String driverExplanation,
   }) {
-    return raiseConcernUseCase(
-      trip: trip,
-      reason: reason,
-      description: description,
+    return submitDiscrepancyExplanationUseCase(
+      tripId: tripId,
+      driverExplanation: driverExplanation,
     );
   }
 
-  Future<Either<Failure, Unit>> reportEmergency({
+  /// Legacy OTP-centric close used by older call sites.
+  Future<Either<Failure, CloseTripResult>> verifyCloseOtp({
     required Trip trip,
-    required EmergencyCategory category,
+    required String otp,
+    required DateTime timestamp,
     TripLocation? location,
+    bool? confirmZeroExpenses,
+    double? endOdometerReading,
+    String? endOdometerPhotoPath,
+    double? gpsDistanceKm,
+    bool gpsSignalPoor = false,
+    String? driverExplanation,
   }) {
-    return reportEmergencyUseCase(
+    return closeTrip(
       trip: trip,
-      category: category,
-      location: location,
+      request: CloseTripRequest(
+        endOdometerReading:
+            endOdometerReading ?? trip.startOdometerReading ?? 0,
+        endOdometerPhotoPath: endOdometerPhotoPath ?? 'legacy',
+        otp: otp,
+        gpsDistanceKm: gpsDistanceKm,
+        gpsSignalPoor: gpsSignalPoor,
+        driverExplanation: driverExplanation,
+        confirmZeroExpenses: confirmZeroExpenses ?? false,
+        location: location,
+      ),
     );
   }
 

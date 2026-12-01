@@ -1,7 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
+import 'package:driver_app/core/widgets/app_inline_banner.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:driver_app/features/earnings/presentation/earnings_dummy_data.dart';
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_settlement_note.dart';
@@ -9,6 +9,7 @@ import 'package:driver_app/features/earnings/presentation/widgets/wallet_share_n
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_summary_card.dart';
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_transaction_tile.dart';
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_transactions_header.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 
 /// Success state: summary stays put; only the transactions block swaps.
@@ -16,23 +17,23 @@ class WalletLoadedView extends StatelessWidget {
   const WalletLoadedView({
     super.key,
     required this.summary,
-    required this.periodLabel,
-    required this.onPeriodSelected,
     this.interactionsEnabled = true,
     this.isTransactionsLoading = false,
+    this.showingCachedOffline = false,
     this.transactionsErrorMessage,
     this.onRetryTransactions,
     this.onRefresh,
+    this.onViewMore,
   });
 
   final WalletSummaryPreview summary;
-  final String periodLabel;
-  final ValueChanged<WalletPeriod> onPeriodSelected;
   final bool interactionsEnabled;
   final bool isTransactionsLoading;
+  final bool showingCachedOffline;
   final String? transactionsErrorMessage;
   final VoidCallback? onRetryTransactions;
   final Future<void> Function()? onRefresh;
+  final VoidCallback? onViewMore;
 
   @override
   Widget build(BuildContext context) {
@@ -45,15 +46,26 @@ class WalletLoadedView extends StatelessWidget {
         AppDimensions.screenPaddingBottom,
       ),
       children: [
+        AppInlineBanner(
+          visible: showingCachedOffline,
+          message: EarningsStrings.offlineBannerMessage,
+          actionLabel: EarningsStrings.retry,
+          onAction: onRefresh == null
+              ? onRetryTransactions
+              : () {
+                  onRefresh!();
+                },
+        ),
         WalletSummaryCard(summary: summary),
         const SizedBox(height: AppDimensions.space16),
         WalletShareNotice(message: summary.shareNotice),
         const SizedBox(height: AppDimensions.space24),
         WalletTransactionsHeader(
-          recentCount: isTransactionsLoading ? 0 : summary.transactions.length,
-          periodLabel: periodLabel,
-          periodEnabled: interactionsEnabled,
-          onPeriodSelected: onPeriodSelected,
+          recentCount: isTransactionsLoading
+              ? 0
+              : (showingCachedOffline && summary.transactions.isEmpty
+                  ? 0
+                  : summary.transactions.length),
         ),
         const SizedBox(height: AppDimensions.space16),
         ..._transactionsSection(),
@@ -92,6 +104,17 @@ class WalletLoadedView extends StatelessWidget {
       ];
     }
 
+    // Offline with saved card only (no ledger rows): calm empty copy.
+    if (showingCachedOffline && summary.transactions.isEmpty) {
+      return [
+        const _EmptyCopy(
+          title: EarningsStrings.offlineEmptyTitle,
+          body: EarningsStrings.offlineEmptyBody,
+        ),
+        const SizedBox(height: AppDimensions.space24),
+      ];
+    }
+
     final error = transactionsErrorMessage;
     if (error != null) {
       return [
@@ -109,8 +132,14 @@ class WalletLoadedView extends StatelessWidget {
       ];
     }
 
+    final recent = summary.transactions.take(5).toList(growable: false);
+    final showViewMore =
+        onViewMore != null &&
+        interactionsEnabled &&
+        summary.transactions.length > 5;
+
     return [
-      for (final transaction in summary.transactions) ...[
+      for (final transaction in recent) ...[
         WalletTransactionTile(
           key: ValueKey(
             '${transaction.tripLabel}-${transaction.whenLabel}-'
@@ -119,6 +148,21 @@ class WalletLoadedView extends StatelessWidget {
           transaction: transaction,
         ),
         const SizedBox(height: AppDimensions.space12),
+      ],
+      if (showViewMore ||
+          (onViewMore != null &&
+              interactionsEnabled &&
+              summary.transactions.isNotEmpty)) ...[
+        Align(
+          alignment: Alignment.center,
+          child: AppButton(
+            label: EarningsStrings.viewMore,
+            variant: AppButtonVariant.text,
+            compact: true,
+            expand: false,
+            onPressed: interactionsEnabled ? onViewMore : null,
+          ),
+        ),
       ],
     ];
   }
@@ -178,7 +222,13 @@ class _TransactionsError extends StatelessWidget {
           ),
           if (onRetry != null) ...[
             const SizedBox(height: AppDimensions.space12),
-            TextButton(onPressed: onRetry, child: Text(EarningsStrings.retry)),
+            AppButton(
+              label: EarningsStrings.retry,
+              variant: AppButtonVariant.secondary,
+              compact: true,
+              expand: false,
+              onPressed: onRetry,
+            ),
           ],
         ],
       ),

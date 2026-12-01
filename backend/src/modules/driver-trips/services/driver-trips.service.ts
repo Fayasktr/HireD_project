@@ -1,17 +1,24 @@
 import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port.js';
+import {
+  ITripSupportContactResolver,
+  noopTripSupportContactResolver,
+  TripSupportContact,
+} from '@shared/ports/trip-support-contact.port.js';
 import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
 import {
   AddTripExpenseDto,
   CloseSelfieUploadResult,
   CloseTripDto,
-  CreateDriverConcernDto,
   DriverConcern,
   DriverTrip,
   DriverTripsResult,
   ExpenseReceiptUploadResult,
-  RaiseTripConcernDto,
   RequestCloseSelfieUploadDto,
   RequestExpenseReceiptUploadDto,
   RequestStartSelfieUploadDto,
@@ -38,7 +45,7 @@ import { TripStatePolicy } from './trip-state.policy.js';
 
 export interface IDriverTripsService {
   getMyTrips(driverId: string): Promise<DriverTripsResult>;
-  raiseConcern(driverId: string, tripId: string, dto: RaiseTripConcernDto): Promise<void>;
+  getTripSupportContact(driverId: string, tripId: string): Promise<TripSupportContact | null>;
   requestStartSelfieUpload(driverId: string, tripId: string, dto: RequestStartSelfieUploadDto): Promise<StartSelfieUploadResult>;
   requestCloseSelfieUpload(driverId: string, tripId: string, dto: RequestCloseSelfieUploadDto): Promise<CloseSelfieUploadResult>;
   requestEvidenceUpload(driverId: string, tripId: string, dto: RequestTripEvidenceUploadDto): Promise<TripEvidenceUploadResult>;
@@ -52,7 +59,6 @@ export interface IDriverTripsService {
   ): Promise<SubmitDiscrepancyExplanationResult>;
   requestExpenseReceiptUpload(driverId: string, tripId: string, dto: RequestExpenseReceiptUploadDto): Promise<ExpenseReceiptUploadResult>;
   addExpense(driverId: string, tripId: string, dto: AddTripExpenseDto): Promise<void>;
-  createConcern(driverId: string, tripId: string, dto: CreateDriverConcernDto): Promise<DriverConcern>;
   getConcern(driverId: string, concernId: string): Promise<DriverConcern>;
   getHistory(driverId: string, query: TripHistoryQuery): Promise<TripHistoryPage>;
   getHistoryDetails(driverId: string, tripId: string): Promise<TripHistoryDetails>;
@@ -71,6 +77,8 @@ export class DriverTripsService implements IDriverTripsService {
     now: () => Date = () => new Date(),
     notificationService: INotificationService = noopNotificationService,
     routeDistanceProvider?: IRouteDistanceProvider,
+    activityLogger: ITripActivityLogger = noopTripActivityLogger,
+    supportContactResolver: ITripSupportContactResolver = noopTripSupportContactResolver,
   ) {
     this.selfie = new TripSelfieService(repository, storage);
     this.lifecycle = new DriverTripLifecycleService(
@@ -83,6 +91,8 @@ export class DriverTripsService implements IDriverTripsService {
       new TripOdometerCrosscheckService(),
       notificationService,
       routeDistanceProvider,
+      activityLogger,
+      supportContactResolver,
     );
     this.expense = new TripExpenseService(repository, storage);
     this.concern = new DriverConcernService(repository);
@@ -93,20 +103,16 @@ export class DriverTripsService implements IDriverTripsService {
     return this.lifecycle.getMyTrips(driverId);
   }
 
+  getTripSupportContact(driverId: string, tripId: string): Promise<TripSupportContact | null> {
+    return this.lifecycle.getTripSupportContact(driverId, tripId);
+  }
+
   getHistory(driverId: string, query: TripHistoryQuery): Promise<TripHistoryPage> {
     return this.history.getHistory(driverId, query);
   }
 
   getHistoryDetails(driverId: string, tripId: string): Promise<TripHistoryDetails> {
     return this.history.getHistoryDetails(driverId, tripId);
-  }
-
-  raiseConcern(driverId: string, tripId: string, dto: RaiseTripConcernDto): Promise<void> {
-    return this.concern.raiseConcern(driverId, tripId, dto);
-  }
-
-  createConcern(driverId: string, tripId: string, dto: CreateDriverConcernDto): Promise<DriverConcern> {
-    return this.concern.createConcern(driverId, tripId, dto);
   }
 
   getConcern(driverId: string, concernId: string): Promise<DriverConcern> {

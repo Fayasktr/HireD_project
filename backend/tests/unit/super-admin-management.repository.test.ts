@@ -19,6 +19,7 @@ function makeRawAdmin(overrides: Partial<Record<string, unknown>> = {}) {
       email: 'ops@example.com',
       phone: '+919999999999',
       status: PrismaUserStatus.ACTIVE,
+      refreshTokens: [],
       createdAt: now,
       updatedAt: now,
     },
@@ -55,6 +56,7 @@ describe('PrismaAdminManagementRepository', () => {
       regionIds: [regionA.id],
       regions: [regionA],
       status: UserStatus.ACTIVE,
+      hasSignedIn: false,
       createdAt: now,
       updatedAt: now,
     });

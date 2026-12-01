@@ -17,6 +17,7 @@ class OnboardingStatus {
     this.message,
     this.location,
     this.vehicle,
+    this.addressCompleted = false,
     this.accessToken,
     this.refreshToken,
   });
@@ -44,6 +45,10 @@ class OnboardingStatus {
   final String? nextStep;
   final OperatingLocation? location;
   final VehicleDetails? vehicle;
+
+  /// From `GET /driver-onboarding/status` — residential address saved.
+  final bool addressCompleted;
+
   final List<DocumentChecklistItem> documents;
 
   /// Present only on the first activation response when onboarding is approved.

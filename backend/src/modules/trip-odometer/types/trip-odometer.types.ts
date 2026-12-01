@@ -24,6 +24,7 @@ export interface ResolveOdometerDiscrepancyDto {
 }
 
 export interface DiscrepancyQueryDto {
+  regionIds?: string[];
   page?: number;
   limit?: number;
   isDiscrepancyHeld?: boolean;
@@ -34,8 +35,10 @@ export interface OdometerVerificationResponse {
   tripId: string;
   startOdometerReading: number;
   startOdometerPhotoKey: string | null;
+  startOdometerPhotoUrl?: string | null;
   endOdometerReading: number | null;
   endOdometerPhotoKey: string | null;
+  endOdometerPhotoUrl?: string | null;
   odometerDistanceKm: number | null;
   gpsDistanceKm: number | null;
   discrepancyPercent: number | null;

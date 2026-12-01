@@ -9,6 +9,8 @@
 export interface LocationCoordinate {
   lat: number;
   lng: number;
+  address?: string;
+  shortName?: string;
 }
 
 export interface TransitEstimate {

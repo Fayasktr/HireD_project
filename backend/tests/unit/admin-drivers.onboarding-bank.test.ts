@@ -40,6 +40,24 @@ function setup() {
 }
 
 describe('Admin onboarding bank inspection', () => {
+  it('returns all saved preferred zone names in the onboarding detail', async () => {
+    const { driver } = setup();
+    const findUnique = vi.fn().mockResolvedValue({
+      ...driver,
+      zone: 'Kochi',
+      region: { name: 'Kochi' },
+      assignedRegions: [{ region: { name: 'Alappuzha' } }, { region: { name: 'Kochi' } }],
+    });
+    const repository = new PrismaAdminDriversRepository({ driver: { findUnique } } as any);
+
+    const result = await new AdminDriversService(repository).getOnboardingDocuments(driverId);
+
+    expect(findUnique.mock.calls[0][0].include.assignedRegions.select).toEqual({
+      region: { select: { name: true } },
+    });
+    expect(result.driver.preferredZones).toEqual(['Kochi', 'Alappuzha']);
+  });
+
   it('returns bank details and a signed passbook URL without exposing the storage key', async () => {
     const { driver, repository, service, createDownloadUrl } = setup();
     vi.spyOn(repository, 'findDriverWithAllDocuments').mockResolvedValue({ driver, documents: [], bankAccount, bankDocument: passbook } as any);

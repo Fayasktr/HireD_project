@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { getSharedRouteDistanceProvider } from '@shared/routing/cached-route-distance.provider.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import { ICompanyTripRequestsRepository, PrismaCompanyTripRequestsRepository } from './repositories/company-trip-requests.repository.js';
 import { ICompanyVehicleLookupRepository, PrismaCompanyVehiclesRepository } from '../company-vehicles/repositories/company-vehicles.repository.js';
@@ -30,7 +32,8 @@ export interface CompanyTripRequestsModule {
 // factory wiring module components
 export function createCompanyTripRequestsModule(
   dbClientOrRepository: PrismaClient | ICompanyTripRequestsRepository = defaultPrisma,
-  vehicleLookupRepository?: ICompanyVehicleLookupRepository
+  vehicleLookupRepository?: ICompanyVehicleLookupRepository,
+  routeDistanceProvider?: IRouteDistanceProvider
 ): CompanyTripRequestsModule {
   const repository =
     typeof (dbClientOrRepository as ICompanyTripRequestsRepository).create === 'function'
@@ -47,7 +50,10 @@ export function createCompanyTripRequestsModule(
     repository,
     vehicleRepository,
     scheduleService,
-    orderCodeService
+    orderCodeService,
+    undefined,
+    undefined,
+    routeDistanceProvider ?? getSharedRouteDistanceProvider()
   );
   const controller = new CompanyTripRequestsController(service);
   const router = createCompanyTripRequestsRouter(controller);

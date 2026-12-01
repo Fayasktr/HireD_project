@@ -1,5 +1,6 @@
 import type { TransportRequest } from './RequestsTable';
-import { RECENT_REQUESTS, STATUS_MAP } from '../../constants/statusMap';
+import { STATUS_MAP } from '../../constants/statusMap';
+import { MOCK_RECENT_REQUESTS as RECENT_REQUESTS } from './__fixtures__/dashboardTestData';
 
 /**
  * Validation test suite for Recent Transportation Requests:

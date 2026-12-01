@@ -1,5 +1,6 @@
 import { BatchResponse, MulticastMessage } from 'firebase-admin/messaging';
 import { NotFoundError } from '@shared/errors/app.error.js';
+import { ICompanyDeviceRepository } from '../repositories/company-device.repository.js';
 import { IDriverDeviceRepository } from '../repositories/driver-device.repository.js';
 import {
   CreateNotificationInput,
@@ -58,6 +59,15 @@ export const noopDriverDeviceRepository: IDriverDeviceRepository = {
     return [];
   },
   async findActiveDevicesByDriverIds() {
+    return [];
+  },
+  async deactivateDevice() {},
+  async deactivateByTokens() {},
+};
+
+export const noopCompanyDeviceRepository: ICompanyDeviceRepository = {
+  async upsertDevice() {},
+  async findActiveDevicesByCompanyId() {
     return [];
   },
   async deactivateDevice() {},
@@ -125,6 +135,42 @@ export function buildMulticastFcmMessage(
           sound: 'default',
           badge: 1,
         },
+      },
+    },
+  };
+}
+
+// build Web Push FCM multicast message for company B2B portal
+export function buildWebMulticastFcmMessage(
+  tokens: string[],
+  title: string,
+  body: string,
+  data?: Record<string, string>
+): MulticastMessage {
+  return {
+    tokens,
+    notification: { title, body },
+    data: data ?? {},
+    webpush: {
+      notification: {
+        title,
+        body,
+      },
+    },
+  };
+}
+
+// build silent data-only FCM multicast message (for cross-tab/device real-time state sync)
+export function buildSilentDataMulticastFcmMessage(
+  tokens: string[],
+  data: Record<string, string>
+): MulticastMessage {
+  return {
+    tokens,
+    data,
+    webpush: {
+      headers: {
+        Urgency: 'high',
       },
     },
   };

@@ -1,3 +1,7 @@
+import type { TripSupportContact } from '@shared/ports/trip-support-contact.port.js';
+
+export type { TripSupportContact };
+
 export type TripStatus = 'assigned' | 'ongoing' | 'closed';
 export type TripEntityType = 'B2B' | 'B2C';
 export type TripCategory = 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
@@ -15,7 +19,8 @@ export type TripEvidenceType =
   | 'SECONDARY_VEHICLE_FRONT'
   | 'SECONDARY_VEHICLE_BACK'
   | 'SECONDARY_VEHICLE_LEFT'
-  | 'SECONDARY_VEHICLE_RIGHT';
+  | 'SECONDARY_VEHICLE_RIGHT'
+  | 'CUSTOM_STEP';
 
 export interface Coordinates {
   latitude: number;
@@ -34,16 +39,22 @@ export interface HandoverChecklistDto {
   notes?: string | null;
 }
 
+export type ChecklistStepType = 'checkbox' | 'photo' | 'number' | 'text';
+
 export interface CustomChecklistConfigItem {
   id: string;
   label: string;
+  type?: ChecklistStepType;
   required: boolean;
 }
 
 export interface CustomChecklistItemDto {
   id: string;
   label: string;
+  type?: ChecklistStepType;
   completed: boolean;
+  value?: string | number | null;
+  photoPath?: string | null;
 }
 
 export interface DriverPayoutRateConfig {
@@ -78,6 +89,8 @@ export interface DriverTrip {
   b2cType: B2cTripType | null;
   otpRequired: boolean;
   customChecklistConfig: CustomChecklistConfigItem[] | null;
+  /** OTHER_WORKS label from the source order; null for other categories. */
+  workType: string | null;
   scheduledAt: string;
   scheduledLabel: string;
   isToday: boolean;
@@ -87,6 +100,8 @@ export interface DriverTrip {
   destination: Coordinates;
   pickupAddress: string;
   dropAddress: string;
+  pickupShortName: string | null;
+  dropShortName: string | null;
   routeShortLabel: string | null;
   company: string;
   vehicleNeeded: string;
@@ -107,6 +122,8 @@ export interface DriverTrip {
   explanationRequired?: boolean;
   walletCreditAmount: number | null;
   hasCloseSelfie: boolean;
+  pickupRegionId: string | null;
+  supportContact: TripSupportContact | null;
 }
 
 export interface DriverTripsResult {
@@ -114,7 +131,7 @@ export interface DriverTripsResult {
 }
 
 export interface StartTripDto {
-  selfiePath?: string | null;
+  selfiePath: string;
   startOdometerReading: number;
   startOdometerPhotoPath: string;
   vehiclePhotos?: VehicleAnglePhotosDto;
@@ -128,6 +145,7 @@ export interface CloseTripDto {
   otp?: string | null;
   endOdometerReading: number;
   endOdometerPhotoPath: string;
+  vehiclePhotos?: VehicleAnglePhotosDto;
   gpsDistanceKm?: number | null;
   gpsSignalPoor?: boolean;
   driverExplanation?: string | null;
@@ -146,26 +164,12 @@ export interface TripEvidenceUploadResult {
   expiresAt: string;
 }
 
-export type TripConcernReason = 'scheduleConflict' | 'familyEmergency' | 'vehicleIssue' | 'unableToReachPickup' | 'other';
-
-export interface RaiseTripConcernDto {
-  reason: TripConcernReason;
-  description: string | null;
-}
-
 export type DriverConcernType = 'PRE_TRIP' | 'EMERGENCY';
 export type DriverConcernReason =
   | 'SCHEDULE_CONFLICT' | 'FAMILY_EMERGENCY' | 'VEHICLE_ISSUE'
   | 'UNABLE_TO_REACH_PICKUP' | 'ACCIDENT' | 'FLAT_TIRE'
   | 'VEHICLE_BREAKDOWN' | 'MEDICAL_EMERGENCY' | 'POLICE_ISSUE' | 'OTHER';
 export type DriverConcernStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
-
-export interface CreateDriverConcernDto {
-  type: DriverConcernType;
-  reason: DriverConcernReason;
-  description: string;
-  location?: Coordinates;
-}
 
 export interface DriverConcern {
   id: string;

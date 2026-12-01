@@ -2,7 +2,8 @@
  * Utility formatters for Payroll Management & Driver Payouts.
  */
 
-export function formatCurrency(amount: string | number): string {
+export function formatCurrency(amount: string | number | null): string {
+  if (amount === null) return '—'
   const num = typeof amount === 'number' ? amount : parseFloat(amount) || 0
   return `₹${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }

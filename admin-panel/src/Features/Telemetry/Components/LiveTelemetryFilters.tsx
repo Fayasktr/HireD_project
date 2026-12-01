@@ -14,8 +14,6 @@ interface LiveTelemetryFiltersProps {
   onDelayStatusChange: (val: DelayStatusFilter) => void
   vehicleType: string
   onVehicleTypeChange: (val: string) => void
-  hasConcern?: boolean | undefined
-  onHasConcernToggle?: () => void
   district: string
   onDistrictChange: (val: string) => void
   onRefresh?: () => void
@@ -29,8 +27,6 @@ export function LiveTelemetryFilters({
   onDelayStatusChange,
   vehicleType,
   onVehicleTypeChange,
-  hasConcern,
-  onHasConcernToggle,
   district,
   onDistrictChange,
   onRefresh,
@@ -41,25 +37,18 @@ export function LiveTelemetryFilters({
   const activeFiltersCount =
     (delayStatus !== 'ALL' ? 1 : 0) +
     (vehicleType !== 'ALL' ? 1 : 0) +
-    (district.trim() ? 1 : 0) +
-    (hasConcern !== undefined ? 1 : 0)
+    (district.trim() ? 1 : 0)
 
   const handleResetAll = () => {
     onDelayStatusChange('ALL')
     onVehicleTypeChange('ALL')
     onDistrictChange('')
-    if (hasConcern !== undefined && onHasConcernToggle) {
-      onHasConcernToggle()
-    }
   }
 
   const handleApplyDrawerFilters = (newFilters: LiveTelemetryFilterValues) => {
     onDelayStatusChange(newFilters.delayStatus)
     onVehicleTypeChange(newFilters.vehicleType)
     onDistrictChange(newFilters.district)
-    if (newFilters.hasConcern !== hasConcern && onHasConcernToggle) {
-      onHasConcernToggle()
-    }
   }
 
   return (
@@ -157,20 +146,6 @@ export function LiveTelemetryFilters({
             </span>
           )}
 
-          {hasConcern && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-600 font-medium text-xs border border-rose-500/20">
-              <span>Active Concerns Only</span>
-              <button
-                type="button"
-                onClick={() => onHasConcernToggle?.()}
-                className="hover:text-rose-700 cursor-pointer"
-                aria-label="Remove concern filter"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          )}
-
           <button
             type="button"
             onClick={handleResetAll}
@@ -189,7 +164,6 @@ export function LiveTelemetryFilters({
           delayStatus,
           vehicleType,
           district,
-          hasConcern,
         }}
         onApply={handleApplyDrawerFilters}
         onReset={handleResetAll}

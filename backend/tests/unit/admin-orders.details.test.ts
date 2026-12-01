@@ -34,7 +34,6 @@ describe('AdminOrdersService - Order Details & Suggestions Unit Tests (ADM-014 /
       status: overrides?.status ?? OrderStatus.RECEIVED,
       source: OrderSource.B2B_PORTAL,
       companyId,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Ernakulam South Station, Kochi',
       pickupLatitude: 9.967,
       pickupLongitude: 76.291,

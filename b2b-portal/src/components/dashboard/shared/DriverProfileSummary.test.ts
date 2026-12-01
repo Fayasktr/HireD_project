@@ -1,6 +1,6 @@
 import type { DriverProfileData } from './DriverProfileSummary';
 import { normalizePhoneNumber } from '../../../utils/phoneUtils';
-import { ACTIVE_JOURNEYS } from '../ActiveJourneysSection';
+import { MOCK_ACTIVE_JOURNEYS as ACTIVE_JOURNEYS } from '../__fixtures__/dashboardTestData';
 
 export interface TestResult {
   name: string;

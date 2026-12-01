@@ -226,7 +226,7 @@ Called when a driver taps "Mark all as read".
 
 ---
 
-## 4. Company Portal Endpoints
+## 4. Company Portal Endpoints (B2B Web Push & Inbox)
 
 Base route: `/api/v1/company/notifications`
 
@@ -235,8 +235,63 @@ Base route: `/api/v1/company/notifications`
 | `/` | `GET` | List all notifications for authenticated company (`?page=&limit=&isMarkAsRead=`) |
 | `/unread` | `GET` | List only unread notifications |
 | `/read` | `GET` | List only read notifications |
-| `/:id/read` | `PATCH` | Mark single notification as read |
-| `/mark-all-read` | `PATCH` | Mark all unread notifications as read for the company |
+| `/:id/read` | `PATCH` | Mark single notification as read (also dispatches silent `NOTIFICATION_READ` FCM sync) |
+| `/mark-all-read` | `PATCH` | Mark all unread notifications as read for the company (also dispatches silent `NOTIFICATIONS_ALL_READ` FCM sync) |
+| `/device-token` | `POST` | Register or refresh a Web Push FCM token for the authenticated company |
+| `/device-token` | `DELETE` | Deactivate a Web Push FCM token (called on logout) |
+
+### 4.1 Register Company FCM Device Token
+Registers a browser/client Web Push FCM token in `company_devices` for real-time push alerts and cross-tab read sync.
+
+- **HTTP Method:** `POST`
+- **Route:** `/api/v1/company/notifications/device-token`
+- **Request Body:**
+```json
+{
+  "fcmToken": "<WEB_PUSH_FCM_TOKEN>",
+  "platform": "WEB"
+}
+```
+  - `fcmToken` *(required, string, 10..512 chars)*: Browser FCM registration token.
+  - `platform` *(optional, string, max 32 chars, default: `"WEB"`)*: Client platform identifier.
+
+#### Response (`200 OK`)
+```json
+{
+  "status": "success",
+  "message": "Device token registered"
+}
+```
+
+### 4.2 Deactivate Company FCM Device Token
+Marks the given FCM token as inactive (`isActive: false`) for the authenticated company, typically called during logout.
+
+- **HTTP Method:** `DELETE`
+- **Route:** `/api/v1/company/notifications/device-token`
+- **Request Body:**
+```json
+{
+  "fcmToken": "<WEB_PUSH_FCM_TOKEN>"
+}
+```
+
+#### Response (`200 OK`)
+```json
+{
+  "status": "success",
+  "message": "Device token deactivated"
+}
+```
+
+### 4.3 Real-Time FCM Web Push & Silent Sync Payloads
+When `NotificationService.sendToCompany()` runs, it persists the notification and dispatches a `webpush` FCM multicast message to all active `company_devices`:
+- **New Notification Payload (`data`):**
+  - `action`: `"NEW_NOTIFICATION"`
+  - `notificationId`: `<UUID>`
+  - `type`: Notification type code (e.g. `ORDER_ACCEPTED`, `TRIP_STARTED`)
+- **Silent Read-Sync Payloads (Data-Only, No OS Popup):**
+  - Single mark-as-read (`PATCH /:id/read`): `{ "action": "NOTIFICATION_READ", "notificationId": "<UUID>" }`
+  - Mark all as read (`PATCH /mark-all-read`): `{ "action": "NOTIFICATIONS_ALL_READ" }`
 
 ---
 
@@ -281,8 +336,8 @@ Base route: `/api/v1/staff/notifications`
 
 The notifications module (`backend/src/modules/notifications/`) exposes both a production singleton and a zero-IO fallback for deterministic testing:
 
-- **`notificationService` (`NotificationService`)**: Default production service wired with `PrismaDriverDeviceRepository`, `PrismaNotificationRepository`, and Firebase Cloud Messaging (`defaultMessaging`).
-- **`noopNotificationService` (`INotificationService`)**: Pure in-memory no-op implementation backed by `noopDriverDeviceRepository` and `noopNotificationRepository` that never issues PostgreSQL queries or Firebase network calls.
+- **`notificationService` (`NotificationService`)**: Default production service wired with `PrismaDriverDeviceRepository`, `PrismaCompanyDeviceRepository`, `PrismaNotificationRepository`, and Firebase Cloud Messaging (`defaultMessaging`).
+- **`noopNotificationService` (`INotificationService`)**: Pure in-memory no-op implementation backed by `noopDriverDeviceRepository`, `noopCompanyDeviceRepository`, and `noopNotificationRepository` that never issues PostgreSQL queries or Firebase network calls.
 
 ### Cross-Module Consumer Wiring (`AdminDriversService` & `AdminOrdersService`)
 

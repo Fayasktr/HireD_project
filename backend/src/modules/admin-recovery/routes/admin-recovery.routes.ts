@@ -22,6 +22,7 @@ import {
   failTripSchema,
   cancelTripSchema,
   recoverTripSchema,
+  cancelOrderAfterAttemptSchema,
 } from '../validations/admin-recovery.validation.js';
 
 export function createAdminRecoveryRouter(
@@ -29,7 +30,7 @@ export function createAdminRecoveryRouter(
   authMiddleware?: any
 ): Router {
   const router = Router();
-  const adminAuth = authMiddleware || authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS });
+  const adminAuth = authMiddleware || authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE });
 
   /**
    * ADM-026 (US-062): Mark Ongoing Trip as Interrupted
@@ -77,6 +78,14 @@ export function createAdminRecoveryRouter(
     validateParams(tripIdParamSchema),
     validateBody(recoverTripSchema),
     (req, res, next) => controller.recoverTrip(req, res, next)
+  );
+
+  router.post(
+    '/:id/cancel-order',
+    adminAuth,
+    validateParams(tripIdParamSchema),
+    validateBody(cancelOrderAfterAttemptSchema),
+    (req, res, next) => controller.cancelOrderAfterAttempt(req, res, next),
   );
 
   return router;

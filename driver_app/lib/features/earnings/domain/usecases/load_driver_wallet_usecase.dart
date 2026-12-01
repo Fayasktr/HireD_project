@@ -24,16 +24,29 @@ class LoadDriverWalletUseCase {
   }) async {
     final earningsResult = await _repository.getEarnings();
     return earningsResult.fold(Left.new, (summary) async {
-      final transactionsResult = await loadTransactions(
-        nowUtc: nowUtc,
-        utcOffset: utcOffset,
-        period: period,
-        customStartLocalDate: customStartLocalDate,
-        customEndLocalDate: customEndLocalDate,
+      final validated = _validateSummary(
+        WalletSnapshot(summary: summary, transactions: const []),
       );
-      return transactionsResult.fold(Left.new, (transactions) {
-        return _validateSummary(
-          WalletSnapshot(summary: summary, transactions: transactions),
+      return validated.fold(Left.new, (base) async {
+        final transactionsResult = await loadTransactions(
+          nowUtc: nowUtc,
+          utcOffset: utcOffset,
+          period: period,
+          customStartLocalDate: customStartLocalDate,
+          customEndLocalDate: customEndLocalDate,
+        );
+        // Keep the earnings card on screen if only the ledger fails to parse.
+        return transactionsResult.fold(
+          (failure) => Right(
+            WalletSnapshot(
+              summary: base.summary,
+              transactions: const [],
+              transactionsError: failure.message,
+            ),
+          ),
+          (transactions) => Right(
+            WalletSnapshot(summary: base.summary, transactions: transactions),
+          ),
         );
       });
     });

@@ -151,17 +151,18 @@ void main() {
       },
     );
 
-    test('should reject custom period when the date range is missing', () async {
+    test('should soft-fail custom period when the date range is missing', () async {
       final result = await useCase(
         nowUtc: nowUtc,
         utcOffset: istOffset,
         period: WalletPeriod.custom,
       );
 
-      expect(
-        result.fold((failure) => failure, (_) => null),
-        isA<ValidationFailure>(),
-      );
+      expect(result.isRight(), isTrue);
+      final snapshot = result.getOrElse((_) => throw StateError('snapshot'));
+      expect(snapshot.summary.totalEarnedRupees, 48750);
+      expect(snapshot.transactions, isEmpty);
+      expect(snapshot.transactionsError, isNotNull);
       expect(repository.earningsCalls, 1);
       expect(repository.rangeCalls, 0);
     });
@@ -196,7 +197,7 @@ void main() {
       );
     });
 
-    test('should reject a blank trip code when a credit is returned', () async {
+    test('should keep earnings when a ledger row fails validation', () async {
       repository.monthTransactionsResult = Right([
         WalletTransaction(
           tripCode: '   ',
@@ -209,10 +210,11 @@ void main() {
 
       final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
-      expect(
-        result.fold((failure) => failure, (_) => null),
-        isA<ValidationFailure>(),
-      );
+      expect(result.isRight(), isTrue);
+      final snapshot = result.getOrElse((_) => throw StateError('snapshot'));
+      expect(snapshot.summary.totalEarnedRupees, 48750);
+      expect(snapshot.transactions, isEmpty);
+      expect(snapshot.transactionsError, contains('Invalid trip code'));
     });
 
     test('should accept a salary accrual with an empty trip code', () async {
@@ -246,7 +248,7 @@ void main() {
       expect(snapshot.transactions[1].isHeldTrip, isTrue);
     });
 
-    test('should reject a payout row without a title', () async {
+    test('should keep earnings when a payout row lacks a title', () async {
       repository.monthTransactionsResult = Right([
         WalletTransaction(
           entryType: WalletEntryType.payout,
@@ -261,10 +263,10 @@ void main() {
 
       final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
-      expect(
-        result.fold((failure) => failure, (_) => null),
-        isA<ValidationFailure>(),
-      );
+      expect(result.isRight(), isTrue);
+      final snapshot = result.getOrElse((_) => throw StateError('snapshot'));
+      expect(snapshot.transactions, isEmpty);
+      expect(snapshot.transactionsError, contains('Invalid ledger title'));
     });
 
     test('should reject a negative salary total when the payload parsed', () async {
@@ -286,7 +288,7 @@ void main() {
       );
     });
 
-    test('should reject a negative credit when a transaction parsed', () async {
+    test('should keep earnings when a credit amount is negative', () async {
       repository.monthTransactionsResult = Right([
         WalletTransaction(
           tripCode: 'HD-1024',
@@ -299,9 +301,27 @@ void main() {
 
       final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
 
+      expect(result.isRight(), isTrue);
+      final snapshot = result.getOrElse((_) => throw StateError('snapshot'));
+      expect(snapshot.transactions, isEmpty);
+      expect(snapshot.transactionsError, contains('Invalid credit amount'));
+    });
+
+    test('should soft-fail when the transactions API returns a server error',
+        () async {
+      repository.monthTransactionsResult = const Left(
+        ServerFailure('Invalid response from server'),
+      );
+
+      final result = await useCase(nowUtc: nowUtc, utcOffset: istOffset);
+
+      expect(result.isRight(), isTrue);
+      final snapshot = result.getOrElse((_) => throw StateError('snapshot'));
+      expect(snapshot.summary.totalEarnedRupees, 48750);
+      expect(snapshot.transactions, isEmpty);
       expect(
-        result.fold((failure) => failure, (_) => null),
-        isA<ValidationFailure>(),
+        snapshot.transactionsError,
+        'Invalid response from server',
       );
     });
 

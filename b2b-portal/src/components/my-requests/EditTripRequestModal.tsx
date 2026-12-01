@@ -21,6 +21,7 @@ import {
 } from '../../hooks/useTripRequests';
 import { toast } from '../../store/useToastStore';
 import { LocationPickerModal } from '../booking/LocationPickerModal';
+import { sanitizeChecklistItems } from '@/constants/tripCategories';
 import { LocationField } from './LocationField';
 import { DateTimeField } from './DateTimeField';
 import { VehicleSelectField } from './VehicleSelectField';
@@ -123,8 +124,21 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
 
     setIsSubmitting(true);
     try {
+      const cat = form.categoryConfig;
       const response = await updateTripRequestApi(rawRequest.id, {
-        tripType: 'POINT_TO_POINT',
+        ...(cat
+          ? {
+              category: cat.category,
+              secondaryVehicleId: cat.secondaryVehicleId || undefined,
+              secondaryVehicleLabel: cat.secondaryVehicleLabel,
+              workType: cat.workType || undefined,
+              otpRequired: cat.otpRequired,
+              yardRuleRequired: cat.yardRuleRequired,
+              ...(cat.category === 'OTHER_WORKS'
+                ? { customChecklistConfig: sanitizeChecklistItems(cat.customChecklistItems) }
+                : {}),
+            }
+          : {}),
         pickupAddress: form.pickupAddress.trim(),
         pickupLatitude: form.pickupLatitude,
         pickupLongitude: form.pickupLongitude,

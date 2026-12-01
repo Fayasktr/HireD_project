@@ -20,8 +20,11 @@ class WalletTripPayout {
   final bool isAfterEightPm;
   final String? holdStatus;
 
-  bool get isHeld =>
-      holdStatus != null &&
-      holdStatus!.isNotEmpty &&
-      holdStatus!.toUpperCase() != 'NONE';
+  String get _normalizedHold => (holdStatus ?? '').trim().toUpperCase();
+
+  /// Backend `PENDING_REVIEW` — trip earning waiting on odometer/admin review.
+  bool get isHeld => _normalizedHold == 'PENDING_REVIEW';
+
+  /// Backend `REJECTED` — trip earning will not credit the wallet.
+  bool get isRejected => _normalizedHold == 'REJECTED';
 }

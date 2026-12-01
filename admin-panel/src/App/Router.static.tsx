@@ -6,10 +6,12 @@ import {
   TRIPS,
   LIVE_MONITOR,
   COMPANIES,
+  COMPANY_DETAIL,
   B2B_ACCOUNTS,
   DRIVERS,
   DRIVER_ONBOARDING,
   INVOICES,
+  APPROVALS,
   REPORTS,
   SET_PASSWORD,
   FORGOT_PASSWORD,
@@ -29,14 +31,18 @@ import { AppShell } from '@/Components/Layout/AppShell'
 import { DashboardPage } from '@/Components/Layout/DashboardPage'
 import { OrdersPage } from '@/Components/Layout/OrdersPage'
 import { TripsPage } from '@/Features/Trips/Pages/TripsPage'
+import { TripDetailPage } from '@/Features/Trips/Pages/TripDetailPage'
 import { LiveMonitorPage } from '@/Features/Telemetry/Pages/LiveMonitorPage'
 import { AdminManagementPage } from '@/Features/AdminManagement/Pages/AdminManagementPage'
 import { SuperAdminProfilePage } from '@/Features/Profile/Pages/SuperAdminProfilePage'
 import { B2BAccountsPage } from '@/Features/B2B/Pages/B2BAccountsPage'
+import { CompanyDetailPage } from '@/Features/B2B/Pages/CompanyDetailPage'
 import { DriverDirectoryPage } from '@/Features/Drivers/Pages/DriverDirectoryPage'
+import { DriverDetailPage } from '@/Features/Drivers/Pages/DriverDetailPage'
 import { DriverOnboardingPage } from '@/Features/Drivers/Pages/DriverOnboardingPage'
 import { ReportsPage } from '@/Features/Reports/Pages/ReportsPage'
 import { InvoicesPage } from '@/Features/Invoices/Pages/InvoicesPage'
+import { ApprovalsPage } from '@/Features/Approvals/Pages/ApprovalsPage'
 import { PayrollPage } from '@/Features/Payroll/Pages/PayrollPage'
 import { DriverMonthlyPayoutPage } from '@/Features/Payroll/Pages/DriverMonthlyPayoutPage'
 import { NotFoundPage } from '@/Components/Layout/NotFoundPage'
@@ -95,6 +101,15 @@ export const routes: RouteObject[] = [
             ],
           },
           {
+            element: <RequirePermission permissions={['trips:view', 'trip_logs:view', 'invoices:view']} />,
+            children: [
+              {
+                path: `${TRIPS}/:id`,
+                element: <TripDetailPage />,
+              },
+            ],
+          },
+          {
             element: <RequirePermission permission="live_monitor:view" />,
             children: [
               {
@@ -106,7 +121,7 @@ export const routes: RouteObject[] = [
                 element: <Navigate to={LIVE_MONITOR} replace />,
               },
               {
-                path: '/live-monitor',
+                path: '/concerns',
                 element: <Navigate to={LIVE_MONITOR} replace />,
               },
             ],
@@ -117,6 +132,10 @@ export const routes: RouteObject[] = [
               {
                 path: DRIVERS,
                 element: <DriverDirectoryPage />,
+              },
+              {
+                path: `${DRIVERS}/:driverId`,
+                element: <DriverDetailPage />,
               },
             ],
           },
@@ -135,6 +154,10 @@ export const routes: RouteObject[] = [
               {
                 path: COMPANIES,
                 element: <B2BAccountsPage />,
+              },
+              {
+                path: COMPANY_DETAIL,
+                element: <CompanyDetailPage />,
               },
               {
                 path: B2B_ACCOUNTS,
@@ -161,6 +184,15 @@ export const routes: RouteObject[] = [
               {
                 path: INVOICES,
                 element: <InvoicesPage />,
+              },
+            ],
+          },
+          {
+            element: <RequirePermission permission="approvals:view" />,
+            children: [
+              {
+                path: APPROVALS,
+                element: <ApprovalsPage />,
               },
             ],
           },

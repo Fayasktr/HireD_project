@@ -11,6 +11,7 @@ import 'package:driver_app/features/onboardings/domain/usecases/save_operating_l
 import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_steps.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
+import 'package:driver_app/features/onboardings/presentation/pages/address_details_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/profile_picture_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/office_zone_picker_sheet.dart';
@@ -115,6 +116,19 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
         context,
         MaterialPageRoute<void>(
           builder: (_) => const ProfilePictureScreen(),
+        ),
+      );
+      return;
+    }
+
+    final addressSubmitted =
+        await OnboardingInjector.createLocalDataSource().isAddressSubmitted();
+    if (!mounted) return;
+    if (!addressSubmitted) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => const AddressDetailsScreen(),
         ),
       );
       return;
@@ -247,13 +261,13 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   Widget build(BuildContext context) {
     if (_checkingProfileGate || _loadingZones) {
       return const Scaffold(
-        backgroundColor: AppColors.scaffoldBackground,
+        backgroundColor: AppColors.background,
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: AppColors.background,
       appBar: OnboardingStepAppBar(
         currentStep: widget.currentStep,
         totalSteps: widget.totalSteps,

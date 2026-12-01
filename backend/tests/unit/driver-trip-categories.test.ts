@@ -12,6 +12,7 @@ import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.
 import { TripCategoryPolicyService } from '@modules/driver-trips/services/trip-category-policy.service.js';
 import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service.js';
 import { TripPayoutSnapshotService } from '@modules/driver-trips/services/trip-payout-snapshot.service.js';
+import { parseStartTripRequest } from '@modules/driver-trips/validations/driver-trips.validation.js';
 
 const DRIVER_ID = '3a15a7da-3dc1-4772-b218-150e6376fc88';
 const TRIP_ID = '1d52b7b5-4595-47b2-a31d-4b53f2503e89';
@@ -43,6 +44,7 @@ const baseTrip: TripRecord = {
   b2cType: null,
   otpRequired: true,
   customChecklistConfig: null,
+  workType: null,
   scheduledAt: new Date('2026-10-12T05:00:00.000Z'),
   pickupLatitude: '9.977200',
   pickupLongitude: '76.275600',
@@ -88,14 +90,11 @@ function makeRepo(overrides: Partial<IDriverTripsRepository> = {}): IDriverTrips
   return {
     findActiveByDriverId: vi.fn().mockResolvedValue([]),
     findByIdForDriver: vi.fn().mockResolvedValue(null),
-    findById: vi.fn().mockResolvedValue(null),
-    markConcernPending: vi.fn().mockResolvedValue(true),
+    findRegionContextForDriver: vi.fn().mockResolvedValue(null),
     setCloseSelfiePath: vi.fn().mockResolvedValue(true),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
     closeOngoingTrip: vi.fn().mockResolvedValue(null),
-    hasPendingConcernOfType: vi.fn().mockResolvedValue(false),
     findDriverConcernById: vi.fn().mockResolvedValue(null),
-    createDriverConcern: vi.fn().mockResolvedValue(null),
     createTripExpense: vi.fn().mockResolvedValue(true),
     findHistoryByDriverId: vi.fn().mockResolvedValue([]),
     findHistoryDetailsById: vi.fn().mockResolvedValue(null),
@@ -164,6 +163,66 @@ describe('TripCategoryPolicyService', () => {
       endOdometerPhotoPath: evidenceKey('9'),
     });
     expect(otpResult).toEqual({ otpRequired: false, otpChannel: 'NONE', expectedOtp: null });
+  });
+
+  it('accepts customChecklistItems with empty ids and matches required items by label', () => {
+    const trip = {
+      entityType: 'B2B' as const,
+      category: 'OTHER_WORKS' as const,
+      otpRequired: false,
+      customChecklistConfig: [
+        { id: '', label: 'Job card signed', required: true },
+        { id: '', label: 'Tools checked', required: true },
+      ],
+    };
+
+    const parsed = parseStartTripRequest(TRIP_ID, {
+      selfiePath: 'selfies/start.jpg',
+      startOdometerReading: 5000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      customChecklistItems: [
+        { id: '', label: 'Job card signed', completed: true },
+        { id: '', label: 'Tools checked', completed: false },
+      ],
+    });
+
+    expect(() => policy.validateStartEvidence(trip, parsed.dto)).toThrow(BadRequestError);
+
+    const validParsed = parseStartTripRequest(TRIP_ID, {
+      selfiePath: 'selfies/start.jpg',
+      startOdometerReading: 5000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      customChecklistItems: [
+        { id: '', label: 'Job card signed', completed: true },
+        { id: '', label: 'Tools checked', completed: true },
+      ],
+    });
+
+    expect(policy.validateStartEvidence(trip, validParsed.dto)).toEqual([evidenceKey('0')]);
+  });
+
+  it('requires 4 close vehicle photos for DELIVERY/RETURN/VEHICLE_CHANGE/B2C but not OTHER_WORKS', () => {
+    const delivery = { entityType: 'B2B' as const, category: 'DELIVERY' as const, otpRequired: true, customChecklistConfig: null };
+    expect(() => policy.validateCloseEvidence(delivery, {
+      endOdometerReading: 1100,
+      endOdometerPhotoPath: evidenceKey('9'),
+    })).toThrow(BadRequestError);
+    expect(policy.validateCloseEvidence(delivery, {
+      endOdometerReading: 1100,
+      endOdometerPhotoPath: evidenceKey('9'),
+      vehiclePhotos: fourPhotos,
+    })).toEqual([evidenceKey('9'), ...Object.values(fourPhotos)]);
+
+    const otherWorks = {
+      entityType: 'B2B' as const,
+      category: 'OTHER_WORKS' as const,
+      otpRequired: false,
+      customChecklistConfig: null,
+    };
+    expect(policy.validateCloseEvidence(otherWorks, {
+      endOdometerReading: 1100,
+      endOdometerPhotoPath: evidenceKey('9'),
+    })).toEqual([evidenceKey('9')]);
   });
 
   it('validates yardReceiverOtp for RETURN and b2cLinkOtp for B2C trips', () => {
@@ -331,6 +390,7 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
       entityType: 'B2C',
       b2cType: 'ROUND_TRIP',
       b2cLinkOtp: '998877',
+      closeSelfiePath: `trip-end-selfies/${DRIVER_ID}/${TRIP_ID}/00000000-0000-4000-8000-000000000001`,
       startOdometerReading: '10000',
       startedAt: new Date('2026-10-15T23:00:00.000Z'),
     };
@@ -354,6 +414,7 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
       otp: '998877',
       endOdometerReading: 10042,
       endOdometerPhotoPath: evidenceKey('9'),
+      vehiclePhotos: fourPhotos,
       gpsDistanceKm: 41,
       confirmZeroExpenses: true,
     });
@@ -373,6 +434,7 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
       orderId: null,
       commercial: { tripAmount: new Prisma.Decimal(2000), payoutStatus: 'NONE', payoutBatchId: null },
       driver: { driverType: 'OUTSOURCED', payoutRateConfig: { baseRate: 250, perKmRate: 10 } },
+      execution: { startOdometerReading: new Prisma.Decimal(1000), startOdometerPhotoPath: evidenceKey('8') },
       expenses: [{ id: 'exp-1' }],
       order: null,
     });
@@ -403,6 +465,8 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
       $transaction: async (cb: any) => cb({
         trip: { findFirst, updateMany, update },
         financialTransaction: { createMany },
+        tripCommercial: { findUnique: vi.fn().mockResolvedValue(null) },
+        approvalRequest: { findFirst: vi.fn().mockResolvedValue({ status: 'PENDING' }) },
         tripPayoutSnapshot: { upsert: upsertSnapshot },
       }),
     } as any);
@@ -437,6 +501,19 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
     }));
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
+        odometerVerification: {
+          upsert: {
+            create: expect.objectContaining({
+              startOdometerReading: new Prisma.Decimal(1000),
+              startOdometerPhotoKey: evidenceKey('8'),
+              endOdometerReading: 1050,
+              endOdometerPhotoKey: evidenceKey('9'),
+              discrepancyPercent: 66.67,
+              isDiscrepancyHeld: true,
+            }),
+            update: expect.objectContaining({ isDiscrepancyHeld: true }),
+          },
+        },
         commercial: {
           upsert: {
             create: expect.objectContaining({

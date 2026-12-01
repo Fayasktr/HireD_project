@@ -39,7 +39,6 @@ export interface TriageOrderItemDto {
   companyId: string;
   company: TriageCompanySummaryDto | null;
   vehicle: TriageVehicleSummaryDto | null;
-  tripType: string;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
@@ -61,6 +60,7 @@ export interface TriageOrderItemDto {
   distanceKm: number | null;
   etaMinutes: number | null;
   amount: number | null;
+  estimatedAmount?: number | null;
   fareConfirmedAt: string | null;
   deliveryOtp: string | null;
   slaBadge: TriageSlaBadge | null;

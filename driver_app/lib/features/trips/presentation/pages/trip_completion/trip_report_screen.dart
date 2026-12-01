@@ -4,7 +4,6 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
-import 'package:driver_app/features/trips/presentation/widgets/common/trip_action_bar.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_circle_button.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_pill.dart';
@@ -12,6 +11,7 @@ import 'package:driver_app/features/trips/presentation/widgets/common/trip_route
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_completion/payout_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_completion/trip_time_labels.dart';
+import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
 import 'package:flutter/material.dart';
 
 class TripReportScreen extends StatelessWidget {
@@ -42,9 +42,9 @@ class TripReportScreen extends StatelessWidget {
     final closedLabel = TripTimeLabels.closed(trip) ?? TripsStrings.noTime;
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.scaffoldBackground,
+        backgroundColor: AppColors.bg,
         automaticallyImplyLeading: false,
         leadingWidth: 64,
         leading: Padding(
@@ -101,19 +101,12 @@ class TripReportScreen extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: TripActionBar(
-        child: TripPressScale(
-          child: FilledButton(
-            onPressed: () {
-              TripMotion.confirm();
-              Navigator.of(context).pop(leaveToTrips);
-            },
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-            ),
-            child: const Text(TripsStrings.backToTrips),
-          ),
-        ),
+      bottomNavigationBar: PrimaryBottomBar(
+        label: TripsStrings.backToTrips,
+        onPressed: () {
+          TripMotion.confirm();
+          Navigator.of(context).pop(leaveToTrips);
+        },
       ),
     );
   }
@@ -135,7 +128,10 @@ class _SummaryCard extends StatelessWidget {
               children: [
                 Text(
                   TripsStrings.tripCodeLabel(trip.code),
-                  style: AppTextStyles.titleMedium(fontWeight: FontWeight.w700),
+                  style: AppTextStyles.dataMono(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 17,
+                  ),
                 ),
                 const SizedBox(height: AppDimensions.space4),
                 Text(
@@ -239,7 +235,7 @@ class _ExpensesCard extends StatelessWidget {
             title: TripsStrings.expensesTitle,
             trailing: Text(
               '₹${total.toStringAsFixed(0)}',
-              style: AppTextStyles.titleSmall(fontWeight: FontWeight.w700),
+              style: AppTextStyles.dataMono(fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(height: AppDimensions.space12),
@@ -269,7 +265,7 @@ class _ExpensesCard extends StatelessWidget {
                     ),
                     Text(
                       '₹${expenses[i].amount.toStringAsFixed(0)}',
-                      style: AppTextStyles.bodyMedium(
+                      style: AppTextStyles.dataMono(
                         color: AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),

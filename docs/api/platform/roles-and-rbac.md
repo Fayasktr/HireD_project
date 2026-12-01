@@ -24,6 +24,8 @@ HireD Phase 2 uses a unified `/api/v1/staff/*` API namespace for all internal st
 | `ACCOUNTS` | Accounts | Assigned region(s) | Permitted financial data (`true`) |
 | `LEAD_HEAD` | Lead / Head | Assigned region(s) | Full (`true`) |
 
+Lead/Head can read a consolidated statement when every region assigned to that company is within the reviewer’s scope. Regional driver payroll shows scoped trip earnings and omits the driver-wide wallet balance.
+
 ### External Actor Types
 
 | Role / Actor | Surface | Notes |
@@ -70,19 +72,22 @@ All `/api/v1/staff/*` endpoints return `401 Unauthorized` when unauthenticated a
 | `PUT /api/v1/staff/support-contact` | `SUPER_ADMIN`, `ADMIN` |
 | `/api/v1/staff/notifications/*` | All 6 staff roles |
 | `GET /api/v1/staff/companies`, `/:id`, `/:id/details` | All 6 staff roles |
-| `POST /api/v1/staff/companies`, `PATCH /:id`, `PATCH /:id/status` | `SUPER_ADMIN`, `ADMIN`, `LEAD_HEAD` |
-| `PATCH /api/v1/staff/companies/:id/splits` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS`, `LEAD_HEAD` |
-| `/api/v1/staff/orders/*` (triage, detail, create, accept, reject, dispatch, OTP, attempts, recovery-tree, analytics) | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` |
-| `PATCH /api/v1/staff/orders/:id/fare`, `POST /:id/payroll-freeze`, `POST /:id/split-payout` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS`, `LEAD_HEAD` |
+| `POST /api/v1/staff/companies`, `PATCH /:id`, `PATCH /:id/status` | `SUPER_ADMIN`, `ADMIN` |
+| `PATCH /api/v1/staff/companies/:id/splits` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS` |
+| Staff order reads and analytics | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` |
+| Staff order operations (create, accept, reject, dispatch, OTP) | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE` |
+| `PATCH /api/v1/staff/orders/:id/fare`, `POST /:id/payroll-freeze`, `POST /:id/split-payout` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS` |
 | `/api/v1/staff/dashboard/*` | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` |
-| `/api/v1/staff/trips/*` (live telemetry, concerns, vehicle replacement, create, reassign, recovery) | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` |
-| `/api/v1/staff/driver-onboarding/*` | `SUPER_ADMIN`, `ADMIN`, `HR`, `LEAD_HEAD` |
+| Staff live telemetry and concern reads | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` |
+| Staff trip operations (create, pre-start edit, reassign, vehicle replacement, recovery) | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE` |
+| Driver onboarding reads | `SUPER_ADMIN`, `ADMIN`, `HR`, `LEAD_HEAD` |
+| Driver onboarding submission and review | `SUPER_ADMIN`, `ADMIN`, `HR` |
 | `GET /api/v1/staff/drivers`, `/:id`, `/:id/availability` | `SUPER_ADMIN`, `ADMIN`, `HR`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` |
-| `POST /api/v1/staff/drivers`, KYC/bank review, status, suspend, activate, reactivate | `SUPER_ADMIN`, `ADMIN`, `HR`, `LEAD_HEAD` |
-| `POST /api/v1/staff/drivers/payouts/settle`, `/api/v1/staff/drivers/payouts/monthly/*` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS`, `LEAD_HEAD` |
-| `/api/v1/staff/expenses/*` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS`, `LEAD_HEAD` |
-| `/api/v1/staff/statements/*` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS`, `LEAD_HEAD` |
-| `/api/v1/staff/transactions/*` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS`, `LEAD_HEAD` |
+| `POST /api/v1/staff/drivers`, KYC/bank review, status, suspend | `SUPER_ADMIN`, `ADMIN`, `HR` |
+| Driver activation and reactivation | `SUPER_ADMIN`, `ADMIN` |
+| Monthly driver payout reads, expense reads and statement reads | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS`, `LEAD_HEAD` |
+| Payout settlement, expense decisions, statement mutations and transaction ledger | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS` |
+| Regional approval decisions | Eligible independent reviewer for the request type and current stage. See [approval SLA and stages](../../business-rules/approvals-sla.md). |
 | `GET /api/v1/staff/reports/billing-issues`, `/billing-discrepancies`, `/driver-payouts` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS`, `LEAD_HEAD` |
 | `GET /api/v1/staff/reports/driver-delays`, `/client-performance`, `/trips-summary`, `/orders-summary` (+ aliases) | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `ACCOUNTS`, `LEAD_HEAD` |
 | `GET /api/v1/staff/reports/driver-work-activity` (+ aliases) | All 6 staff roles |

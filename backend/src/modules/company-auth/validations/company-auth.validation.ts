@@ -149,3 +149,24 @@ export const changePasswordSchema = resetPasswordSchema.innerType().omit({ token
   message: 'New password and confirm password do not match', path: ['confirmPassword'],
 });
 
+export const updateCompanyProfileSchema = z
+  .object({
+    contactPerson: z
+      .string({ required_error: 'Contact person is required' })
+      .trim()
+      .min(2, 'Contact person must be at least 2 characters')
+      .max(120, 'Contact person cannot exceed 120 characters'),
+    contactPhone: z
+      .string({ required_error: 'Contact phone is required' })
+      .trim()
+      .min(8, 'Contact phone must be at least 8 characters')
+      .max(20, 'Contact phone cannot exceed 20 characters'),
+    contactEmail: z
+      .string({ required_error: 'Contact email is required' })
+      .trim()
+      .toLowerCase()
+      .email('Invalid email address format')
+      .max(255, 'Contact email cannot exceed 255 characters'),
+  })
+  .strict();
+

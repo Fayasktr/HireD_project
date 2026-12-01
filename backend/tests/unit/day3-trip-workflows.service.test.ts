@@ -141,11 +141,12 @@ describe('Task 3.1: Category Trip View & Role Price Visibility', () => {
 
   it('resolves edit lock state based on trip status', () => {
     expect(resolveTripEditLock('ASSIGNED')).toEqual({ isEditable: true, editLockReason: null });
-    expect(resolveTripEditLock('ONGOING')).toEqual({
+    expect(resolveTripEditLock('ONGOING')).toEqual({ isEditable: false, editLockReason: TRIP_EDIT_LOCK_MESSAGE });
+    expect(resolveTripEditLock('CLOSED')).toEqual({
       isEditable: false,
       editLockReason: TRIP_EDIT_LOCK_MESSAGE,
     });
-    expect(resolveTripEditLock('CLOSED')).toEqual({
+    expect(resolveTripEditLock('CANCELLED')).toEqual({
       isEditable: false,
       editLockReason: TRIP_EDIT_LOCK_MESSAGE,
     });
@@ -153,8 +154,8 @@ describe('Task 3.1: Category Trip View & Role Price Visibility', () => {
 
   it('hides commercial price details from OPERATIONS_EXECUTIVE but shows to ADMIN', () => {
     const record = baseLiveTripRecord();
-    expect(mapCommercialForViewer(record, 'OPERATIONS_EXECUTIVE')).toBeNull();
-    expect(mapCommercialForViewer(record, 'ADMIN')).toEqual({
+    expect(mapCommercialForViewer(record, false)).toBeNull();
+    expect(mapCommercialForViewer(record, true)).toEqual({
       tripAmount: 1500,
       driverSplitPercent: 70,
       companySplitPercent: 30,
@@ -240,9 +241,23 @@ describe('Task 3.2: Pre-Start Trip Editing & Locking', () => {
     );
   });
 
-  it('blocks edits with 409 ConflictError once trip is ONGOING or CLOSED', async () => {
+  it('blocks post-start edits without writing or notifying the driver', async () => {
     const repo = {
-      findPreStartTripById: vi.fn().mockResolvedValue({ id: 'trip-1', status: 'ONGOING', editAuditLog: [] }),
+      findPreStartTripById: vi.fn().mockResolvedValue({ id: 'trip-active-1', status: 'ONGOING' }),
+      applyPreStartTripEdit: vi.fn(),
+    } as any;
+    const notifier = makeNotifier();
+    const service = new TripPreStartEditService(repo, {} as any, notifier as any);
+    await expect(service.editPreStartTrip('trip-active-1', {
+      dropAddress: 'Updated Drop Point',
+    }, 'admin-1')).rejects.toThrow(PRESTART_EDIT_LOCKED_MESSAGE);
+    expect(repo.applyPreStartTripEdit).not.toHaveBeenCalled();
+    expect(notifier.sendToDriver).not.toHaveBeenCalled();
+  });
+
+  it('blocks edits with 409 ConflictError once trip is CLOSED or CANCELLED', async () => {
+    const repo = {
+      findPreStartTripById: vi.fn().mockResolvedValue({ id: 'trip-1', status: 'CLOSED', editAuditLog: [] }),
       applyPreStartTripEdit: vi.fn(),
     } as any;
     const service = new TripPreStartEditService(repo, {} as any, makeNotifier() as any);

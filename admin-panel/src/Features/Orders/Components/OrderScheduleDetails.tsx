@@ -1,5 +1,6 @@
 import React from 'react'
 import { Calendar } from 'lucide-react'
+import { formatTime12h } from '@/Lib/Utils'
 
 interface OrderScheduleDetailsProps {
   createdAt?: string
@@ -13,7 +14,7 @@ function formatDateTime(isoString?: string | null): string {
     const d = new Date(isoString)
     if (!d || isNaN(d.getTime())) return '—'
     const day = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-    const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
+    const time = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
     return `${day}, ${time}`
   } catch {
     return '—'
@@ -26,7 +27,7 @@ function formatPickupDate(dateStr?: string, timeStr?: string): string {
     const d = new Date(dateStr)
     if (isNaN(d.getTime())) return dateStr
     const dayStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-    return timeStr ? `${dayStr}, ${timeStr}` : dayStr
+    return timeStr ? `${dayStr}, ${formatTime12h(timeStr)}` : dayStr
   } catch {
     return dateStr
   }

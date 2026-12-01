@@ -48,7 +48,7 @@ export interface LocationPickerModalProps {
   pointType: 'pickup' | 'destination';
   currentAddress: string;
   initialCoords?: { lat: number; lng: number };
-  onConfirm: (location: { address: string; lat: number; lng: number }) => void;
+  onConfirm: (location: { address: string; shortName?: string; lat: number; lng: number }) => void;
 }
 
 // Default center: Ernakulam Central (Kochi)
@@ -312,6 +312,9 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
   const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
   const [isLocatingGPS, setIsLocatingGPS] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [hasSelectedLocation, setHasSelectedLocation] = useState<boolean>(() =>
+    Boolean(initialCoords)
+  );
 
   // Track if search query changes were initiated by manual user typing
   const [isUserInput, setIsUserInput] = useState(false);
@@ -432,6 +435,7 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
       // If coordinates are already present (e.g. corporate hubs or geocoded results)
       if (item.lat !== 0 && item.lng !== 0) {
         setCoords([item.lat, item.lng]);
+        setHasSelectedLocation(true);
         setFlyTarget({
           lat: item.lat,
           lng: item.lng,
@@ -448,6 +452,7 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
         const result = await getPlaceCoordinatesApi(item.placeId, item.displayName, placeInstance);
         if (result) {
           setCoords([result.lat, result.lng]);
+          setHasSelectedLocation(true);
           setFlyTarget({
             lat: result.lat,
             lng: result.lng,
@@ -473,6 +478,7 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
       setIsUserInput(false);
       isUserInputRef.current = false;
       setCoords([lat, lng]);
+      setHasSelectedLocation(true);
       if (shouldResetFlyTarget) {
         setFlyTarget(null);
       }
@@ -549,15 +555,20 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
   const showLoadingSuggestions = isLoadingSuggestions || isDebouncing;
 
   const handleConfirm = () => {
-    if (isReverseGeocoding) return;
+    if (!hasSelectedLocation || isReverseGeocoding) return;
 
     const finalAddress =
       address.trim() ||
-      searchQuery.trim() ||
       `Selected Location (${coords[0].toFixed(4)}, ${coords[1].toFixed(4)})`;
+
+    const firstToken = finalAddress.split(',')[0]?.replace(/\b\d{6}\b/g, '').trim();
+    const shortName = firstToken && !/^[A-Z0-9]{4,8}\+[A-Z0-9]{2,4}$/i.test(firstToken)
+      ? firstToken
+      : undefined;
 
     onConfirm({
       address: finalAddress,
+      ...(shortName ? { shortName } : {}),
       lat: coords[0],
       lng: coords[1],
     });
@@ -610,6 +621,7 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
                 onChange={(e) => {
                   setIsUserInput(true);
                   isUserInputRef.current = true;
+                  setHasSelectedLocation(false);
                   setSearchQuery(e.target.value);
                   setIsDropdownOpen(true);
                 }}
@@ -626,6 +638,8 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
                   onClick={() => {
                     setIsUserInput(false);
                     isUserInputRef.current = false;
+                    setHasSelectedLocation(false);
+                    setAddress('');
                     setSearchQuery('');
                     setSearchResults([]);
                     lastSearchedRef.current = '';
@@ -860,9 +874,13 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
             <span className="location-picker-tag">
               {isPickup ? 'Pickup Location' : 'Drop Location'}
             </span>
-            <div className="location-picker-address-display" title={address}>
+            <div className="location-picker-address-display" title={hasSelectedLocation ? address : ''}>
               <MapPin size={14} className="text-[#6F2794] shrink-0" />
-              <span className="truncate">{address || searchQuery || 'Pinpointed on Map'}</span>
+              <span className="truncate">
+                {hasSelectedLocation
+                  ? address || 'Pinpointed on Map'
+                  : 'Select a suggestion or tap the map to pin a location'}
+              </span>
             </div>
           </div>
 
@@ -877,8 +895,8 @@ const LocationPickerModalContent: React.FC<Omit<LocationPickerModalProps, 'isOpe
             <button
               type="button"
               onClick={handleConfirm}
-              disabled={isReverseGeocoding}
-              className={`location-picker-btn-confirm ${isReverseGeocoding ? 'is-disabled' : ''}`}
+              disabled={!hasSelectedLocation || isReverseGeocoding}
+              className={`location-picker-btn-confirm ${!hasSelectedLocation || isReverseGeocoding ? 'is-disabled' : ''}`}
             >
               {isReverseGeocoding ? (
                 <>

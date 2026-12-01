@@ -38,4 +38,10 @@ class WalletTransaction {
   bool get isDebit => direction.isDebit;
   bool get isHeldTrip =>
       entryType == WalletEntryType.tripEarning && (payout?.isHeld ?? false);
+
+  /// Rejected hold, or a non-balance trip line that is not merely pending review.
+  bool get isNotCredited =>
+      entryType == WalletEntryType.tripEarning &&
+      !affectsWalletBalance &&
+      (payout?.isRejected ?? false);
 }

@@ -1,6 +1,8 @@
+import { startPickupDelayJob } from './jobs/pickup-delay.job.js';
 import { startMonthlyStatementsJob } from './jobs/monthly-statements.job.js';
 import { startDriverAvailabilityPromptJob } from './jobs/driver-availability-prompt.job.js';
 import { startLeaveEscalationJob } from './jobs/leave-escalation.job.js';
+import { startApprovalEscalationJob } from './jobs/approval-escalation.job.js';
 // ==============================================================================
 // Server Lifecycle & Startup Harness
 // Handles HTTP binding, database connectivity, and graceful shutdown
@@ -32,6 +34,8 @@ async function bootstrap(): Promise<void> {
   const stopStatementsJob = startMonthlyStatementsJob(prismaService.client);
   const stopAvailabilityPromptJob = startDriverAvailabilityPromptJob(prismaService.client);
   const stopLeaveEscalationJob = startLeaveEscalationJob(prismaService.client);
+  const stopPickupDelayJob = startPickupDelayJob(prismaService.client);
+  const stopApprovalEscalationJob = startApprovalEscalationJob(prismaService.client);
 
   const server = app.listen(env.PORT, () => {
     logger.info(
@@ -49,6 +53,8 @@ async function bootstrap(): Promise<void> {
     stopStatementsJob();
     stopAvailabilityPromptJob();
     stopLeaveEscalationJob();
+    stopApprovalEscalationJob();
+    stopPickupDelayJob();
 
     server.close(async () => {
       logger.info('HTTP server closed');

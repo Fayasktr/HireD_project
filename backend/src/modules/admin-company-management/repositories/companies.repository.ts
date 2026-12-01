@@ -10,12 +10,22 @@ import { PrismaClient, Prisma, UserStatus } from '@prisma/client';
 import { BasePrismaRepository } from '../../../shared/database/base.repository.js';
 import { DuplicateError } from '../../../shared/errors/app.error.js';
 import {
+  applyCreditAdjustment,
+  buildCompanyCreditSummary,
+  recordCompanyCreditLedger,
+  CompanyCreditSummary,
+} from '@shared/credit/revolving-credit.helper.js';
+import {
   CompanyEntity,
   CompanyProps,
   CompanyDirectoryMetrics,
   CompanyDirectoryVehicle,
   CompanyDirectoryItemDto,
+  UpdateCompanyDetailsDto,
+  CompanyCreditAdjustmentDto,
+  CompanyCreditLedgerEntryDto,
   CreateCompanyRepoInput,
+  FindCreditHistoryOptions,
   FindCompaniesQueryOptions,
   ICompaniesRepository,
 } from '../types/companies.types.js';
@@ -27,6 +37,23 @@ const companyWithUserInclude = {
       phone: true,
       passwordHash: true,
       fullName: true,
+    },
+  },
+  creditLimit: true,
+  regions: {
+    include: {
+      region: {
+        select: { id: true, name: true, code: true },
+      },
+    },
+    orderBy: { assignedAt: 'asc' },
+  },
+  priceCharts: {
+    where: { isActive: true },
+    orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+    take: 1,
+    include: {
+      bands: { orderBy: { minDistanceKm: 'asc' } },
     },
   },
 } satisfies Prisma.CompanyInclude;
@@ -54,6 +81,28 @@ export class PrismaCompaniesRepository
       driverSplitPercent: Number(raw.driverSplitPercent),
       companySplitPercent: Number(raw.companySplitPercent),
       isActive: raw.isActive,
+      isSuspended: raw.isSuspended,
+      mustChangePassword: raw.mustChangePassword,
+      credit: buildCompanyCreditSummary(raw.creditLimit),
+      regions: (raw.regions ?? []).map((cr) => ({
+        id: cr.region.id,
+        name: cr.region.name,
+        code: cr.region.code,
+      })),
+      priceChart: raw.priceCharts?.[0]
+        ? {
+            id: raw.priceCharts[0].id,
+            name: raw.priceCharts[0].name,
+            effectiveFrom: raw.priceCharts[0].effectiveFrom,
+            bands: raw.priceCharts[0].bands.map((b) => ({
+              id: b.id,
+              minDistanceKm: Number(b.minDistanceKm),
+              maxDistanceKm: b.maxDistanceKm != null ? Number(b.maxDistanceKm) : null,
+              ratePerKm: Number(b.ratePerKm),
+              baseFare: Number(b.baseFare),
+            })),
+          }
+        : null,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
     });
@@ -125,8 +174,25 @@ export class PrismaCompaniesRepository
   ): Promise<{ items: CompanyEntity[]; total: number }> {
     try {
       const where: Prisma.CompanyWhereInput = {};
+      if (options.status === 'SUSPENDED') {
+        where.isSuspended = true;
+      } else if (options.status === 'ACTIVE') {
+        where.isActive = true;
+        where.isSuspended = false;
+      } else if (options.status === 'PENDING') {
+        where.isActive = false;
+        where.isSuspended = false;
+      }
+      if (options.isSuspended !== undefined) {
+        where.isSuspended = options.isSuspended;
+      }
       if (options.isActive !== undefined) {
         where.isActive = options.isActive;
+      }
+      if (options.regionIds) {
+        where.regions = { some: { regionId: { in: options.regionIds } } };
+      } else if (options.regionId) {
+        where.regions = { some: { regionId: options.regionId } };
       }
       if (options.search && options.search.trim().length > 0) {
         const term = options.search.trim();
@@ -269,26 +335,85 @@ export class PrismaCompaniesRepository
 
   public async create(data: CreateCompanyRepoInput): Promise<CompanyEntity> {
     try {
-      const record = await this.prisma.company.create({
-        data: {
-          companyName: data.companyName.trim(),
-          contactPerson: data.contactPerson.trim(),
-          address: data.address.trim(),
-          notes: data.notes ? data.notes.trim() : null,
-          driverSplitPercent: data.driverSplitPercent,
-          companySplitPercent: data.companySplitPercent,
-          isActive: data.isActive,
-          user: {
-            create: {
-              email: data.contactEmail.toLowerCase().trim(),
-              phone: data.contactPhone.trim(),
-              passwordHash: data.passwordHash,
-              fullName: data.contactPerson.trim(),
-              status: UserStatus.PENDING_VERIFICATION,
+      const limit = new Prisma.Decimal(data.creditLimit ?? 0);
+      const zero = new Prisma.Decimal(0);
+      const record = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.company.create({
+          data: {
+            companyName: data.companyName.trim(),
+            contactPerson: data.contactPerson.trim(),
+            address: data.address.trim(),
+            notes: data.notes ? data.notes.trim() : null,
+            driverSplitPercent: data.driverSplitPercent,
+            companySplitPercent: data.companySplitPercent,
+            isActive: data.isActive,
+            isSuspended: data.isSuspended ?? false,
+            user: {
+              create: {
+                email: data.contactEmail.toLowerCase().trim(),
+                phone: data.contactPhone.trim(),
+                passwordHash: data.passwordHash,
+                fullName: data.contactPerson.trim(),
+                status: UserStatus.PENDING_VERIFICATION,
+              },
             },
           },
-        },
-        include: companyWithUserInclude,
+        });
+
+        await tx.companyCreditLimit.create({
+          data: {
+            companyId: created.id,
+            creditLimit: limit,
+            usedCredit: zero,
+            reservedCredit: zero,
+            updatedById: data.createdByAdminId ?? null,
+          },
+        });
+
+        const empty = { creditLimit: zero, usedCredit: zero, reservedCredit: zero };
+        if (data.regionIds && data.regionIds.length > 0) {
+          await tx.companyRegion.createMany({
+            data: data.regionIds.map((regionId) => ({ companyId: created.id, regionId })),
+            skipDuplicates: true,
+          });
+        }
+
+        if (data.clientPriceChart) {
+          await tx.clientPriceChart.create({
+            data: {
+              companyId: created.id,
+              name: data.clientPriceChart.name.trim(),
+              isDefault: false,
+              isActive: true,
+              effectiveFrom: data.clientPriceChart.effectiveFrom
+                ? new Date(data.clientPriceChart.effectiveFrom)
+                : new Date(),
+              bands: {
+                create: data.clientPriceChart.bands.map((b) => ({
+                  minDistanceKm: new Prisma.Decimal(b.minDistanceKm),
+                  maxDistanceKm: b.maxDistanceKm != null ? new Prisma.Decimal(b.maxDistanceKm) : null,
+                  ratePerKm: new Prisma.Decimal(b.ratePerKm),
+                  baseFare: new Prisma.Decimal(b.baseFare ?? 0),
+                })),
+              },
+            },
+          });
+        }
+
+        await recordCompanyCreditLedger(tx, {
+          companyId: created.id,
+          type: 'INITIAL_LIMIT',
+          amount: limit,
+          before: empty,
+          after: { ...empty, creditLimit: limit },
+          reason: 'Credit limit set at company creation',
+          actorAdminId: data.createdByAdminId,
+        });
+
+        return tx.company.findUniqueOrThrow({
+          where: { id: created.id },
+          include: companyWithUserInclude,
+        });
       });
       return this.toDomain(record);
     } catch (error) {
@@ -297,35 +422,122 @@ export class PrismaCompaniesRepository
     }
   }
 
+  public async applyCreditAdjustment(
+    companyId: string,
+    dto: CompanyCreditAdjustmentDto,
+    actorAdminId?: string
+  ): Promise<CompanyCreditSummary> {
+    try {
+      return await this.prisma.$transaction((tx) =>
+        applyCreditAdjustment(tx, {
+          companyId,
+          type: dto.type,
+          amount: dto.amount,
+          reason: dto.reason,
+          referenceId: dto.referenceId,
+          actorAdminId,
+        })
+      );
+    } catch (error) {
+      this.handleError(error, companyId);
+    }
+  }
+
+  public async findCreditHistory(
+    companyId: string,
+    options: FindCreditHistoryOptions
+  ): Promise<{ items: CompanyCreditLedgerEntryDto[]; total: number }> {
+    try {
+      const where: Prisma.CompanyCreditLedgerWhereInput = {
+        companyId,
+        ...(options.type ? { type: options.type } : {}),
+      };
+      const [rows, total] = await this.prisma.$transaction([
+        this.prisma.companyCreditLedger.findMany({
+          where,
+          skip: options.skip,
+          take: options.take,
+          orderBy: { createdAt: 'desc' },
+        }),
+        this.prisma.companyCreditLedger.count({ where }),
+      ]);
+      return {
+        items: rows.map((row) => ({
+          id: row.id,
+          companyId: row.companyId,
+          type: row.type,
+          amount: row.amount.toNumber(),
+          previousLimit: row.previousLimit.toNumber(),
+          newLimit: row.newLimit.toNumber(),
+          previousUsed: row.previousUsed.toNumber(),
+          newUsed: row.newUsed.toNumber(),
+          previousReserved: row.previousReserved.toNumber(),
+          newReserved: row.newReserved.toNumber(),
+          referenceId: row.referenceId,
+          reason: row.reason,
+          createdById: row.createdById,
+          createdAt: row.createdAt,
+        })),
+        total,
+      };
+    } catch (error) {
+      this.handleError(error, companyId);
+    }
+  }
+
+  public async findActiveRegionIds(regionIds: string[]): Promise<string[]> {
+    if (regionIds.length === 0) return [];
+    const rows = await this.prisma.region.findMany({
+      where: { id: { in: regionIds }, isActive: true },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
+  }
+
   public async update(
     id: string,
-    item: Partial<CompanyProps> | Partial<CompanyEntity>
+    item: Partial<CompanyProps> | Partial<CompanyEntity> | UpdateCompanyDetailsDto
   ): Promise<CompanyEntity> {
     try {
       const userUpdate: Prisma.UserUpdateWithoutCompanyInput = {};
-      if (item.contactEmail !== undefined) {
-        userUpdate.email = item.contactEmail.toLowerCase().trim();
+      const propsItem = item as Partial<CompanyProps>;
+      if (propsItem.contactEmail !== undefined) {
+        userUpdate.email = propsItem.contactEmail.toLowerCase().trim();
       }
-      if (item.contactPhone !== undefined) {
-        userUpdate.phone = item.contactPhone.trim();
+      if (propsItem.contactPhone !== undefined) {
+        userUpdate.phone = propsItem.contactPhone.trim();
       }
-      if (item.contactPerson !== undefined) {
-        userUpdate.fullName = item.contactPerson.trim();
+      if (propsItem.contactPerson !== undefined) {
+        userUpdate.fullName = propsItem.contactPerson.trim();
       }
 
-      const record = await this.prisma.company.update({
-        where: { id },
-        data: {
-          companyName: item.companyName !== undefined ? item.companyName.trim() : undefined,
-          contactPerson: item.contactPerson !== undefined ? item.contactPerson.trim() : undefined,
-          address: item.address !== undefined ? item.address.trim() : undefined,
-          notes: item.notes !== undefined ? (item.notes ? item.notes.trim() : null) : undefined,
-          driverSplitPercent: item.driverSplitPercent !== undefined ? item.driverSplitPercent : undefined,
-          companySplitPercent: item.companySplitPercent !== undefined ? item.companySplitPercent : undefined,
-          isActive: item.isActive !== undefined ? item.isActive : undefined,
-          ...(Object.keys(userUpdate).length > 0 ? { user: { update: userUpdate } } : {}),
-        },
-        include: companyWithUserInclude,
+      const regionIds = (item as UpdateCompanyDetailsDto).regionIds;
+      const record = await this.prisma.$transaction(async (tx) => {
+        if (regionIds !== undefined) {
+          await tx.companyRegion.deleteMany({ where: { companyId: id } });
+          if (regionIds.length > 0) {
+            await tx.companyRegion.createMany({
+              data: regionIds.map((regionId) => ({ companyId: id, regionId })),
+              skipDuplicates: true,
+            });
+          }
+        }
+
+        return tx.company.update({
+          where: { id },
+          data: {
+            companyName: propsItem.companyName !== undefined ? propsItem.companyName.trim() : undefined,
+            contactPerson: propsItem.contactPerson !== undefined ? propsItem.contactPerson.trim() : undefined,
+            address: propsItem.address !== undefined ? propsItem.address.trim() : undefined,
+            notes: propsItem.notes !== undefined ? (propsItem.notes ? propsItem.notes.trim() : null) : undefined,
+            driverSplitPercent: propsItem.driverSplitPercent !== undefined ? propsItem.driverSplitPercent : undefined,
+            companySplitPercent: propsItem.companySplitPercent !== undefined ? propsItem.companySplitPercent : undefined,
+            isActive: propsItem.isActive !== undefined ? propsItem.isActive : undefined,
+            isSuspended: propsItem.isSuspended !== undefined ? propsItem.isSuspended : undefined,
+            ...(Object.keys(userUpdate).length > 0 ? { user: { update: userUpdate } } : {}),
+          },
+          include: companyWithUserInclude,
+        });
       });
       return this.toDomain(record);
     } catch (error) {
@@ -359,11 +571,14 @@ export class PrismaCompaniesRepository
     }
   }
 
-  public async updateStatus(id: string, isActive: boolean): Promise<CompanyEntity> {
+  public async updateStatus(id: string, isActive: boolean, isSuspended?: boolean): Promise<CompanyEntity> {
     try {
       const record = await this.prisma.company.update({
         where: { id },
-        data: { isActive },
+        data: {
+          isActive,
+          isSuspended: isSuspended ?? !isActive,
+        },
         include: companyWithUserInclude,
       });
       return this.toDomain(record);

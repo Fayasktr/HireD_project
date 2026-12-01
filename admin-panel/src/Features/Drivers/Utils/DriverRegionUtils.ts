@@ -9,6 +9,7 @@ export interface RegionLike {
 /**
  * Extracts and resolves all operating regions for a driver into human-readable region names.
  * Supports:
+ * - driver.preferredZones (names returned by the onboarding API)
  * - driver.assignedRegions (array of region IDs or names)
  * - driver.regions (array of region IDs, names, or objects)
  * - driver.regionId (mapped to region name if known)
@@ -20,6 +21,7 @@ export function getDriverRegionNames(
   availableRegions?: RegionLike[] | null
 ): string[] {
   if (!driver) return []
+  if (driver.preferredZones?.length) return driver.preferredZones
 
   const idToName = new Map<string, string>()
   const nameToName = new Map<string, string>()

@@ -1,8 +1,18 @@
-import { Prisma, PrismaClient } from '@prisma/client';
-import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
-import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
+import { Prisma, PrismaClient, type OutsourcedReviewStage } from '@prisma/client';
+import {
+  buildCompanyCreditSummary,
+  MAX_CREDIT_AMOUNT,
+  notifyCreditLimitReachedOrExceeded,
+  recordCompanyCreditLedger,
+} from '@shared/credit/revolving-credit.helper.js';
+import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository.js';
+import { canReviewApproval } from '../approval-review.policy.js';
+import { regionalApprovalWhere } from '@shared/utils/approval-region-scope.util.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
+import { enrichApprovalRecords } from './approvals-enrichment.helper.js';
 import {
   ApprovalRequestRecord,
+  ApprovalReviewer,
   ApprovalRequestType,
   ApprovalStatus,
   IApprovalsRepository,
@@ -26,10 +36,45 @@ interface DriverBandPayload {
 export class PrismaApprovalsRepository implements IApprovalsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
+  async statementHasRegionAccess(statementId: string, regionIds: string[], requireAll = false): Promise<boolean> {
+    const statement = await this.prisma.statement.findFirst({
+      where: { id: statementId, company: { regions: {
+        some: { regionId: { in: regionIds } },
+        ...(requireAll ? { every: { regionId: { in: regionIds } } } : {}),
+      } } },
+      select: { id: true },
+    });
+    return Boolean(statement);
+  }
+
+  async targetHasRegionAccess(
+    targetType: string, targetId: string, regionIds: string[], db: Prisma.TransactionClient = this.prisma
+  ): Promise<boolean> {
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(targetId)) return false;
+    const inScope = { in: regionIds };
+    const select = { id: true };
+    switch (targetType) {
+      case 'COMPANY':
+        return Boolean(await db.company.findFirst({ where: { id: targetId, regions: { some: { regionId: inScope } } }, select }));
+      case 'DRIVER':
+        return Boolean(await db.driver.findFirst({
+          where: { id: targetId, OR: [{ regionId: inScope }, { assignedRegions: { some: { regionId: inScope } } }] }, select,
+        }));
+      case 'TRIP':
+        return Boolean(await db.trip.findFirst({ where: { id: targetId, pickupRegionId: inScope }, select }));
+      case 'STATEMENT':
+        return Boolean(await db.statement.findFirst({ where: { id: targetId, company: { regions: { some: { regionId: inScope } } } }, select }));
+      default: return false;
+    }
+  }
+
   async findById(id: string): Promise<ApprovalRequestRecord | null> {
-    return this.prisma.approvalRequest.findUnique({
+    const record = await this.prisma.approvalRequest.findUnique({
       where: { id },
     });
+    if (!record) return null;
+    const [enriched] = await enrichApprovalRecords(this.prisma, [record]);
+    return enriched;
   }
 
   async findAndCount(query: ListApprovalsQuery): Promise<{ items: ApprovalRequestRecord[]; total: number }> {
@@ -38,6 +83,52 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       ...(query.requestType ? { requestType: query.requestType } : {}),
       ...(query.targetType ? { targetType: query.targetType } : {}),
     };
+
+    if (query.statementRegionIds) {
+      const statements = query.statementRegionIds.length && (!query.targetType || query.targetType === 'STATEMENT')
+        ? await this.prisma.statement.findMany({
+            where: { company: { regions: {
+              some: { regionId: { in: query.statementRegionIds } },
+              ...(query.reviewer?.role === 'LEAD_HEAD'
+                ? { every: { regionId: { in: query.statementRegionIds } } } : {}),
+            } } },
+            select: { id: true },
+          })
+        : [];
+      where.OR = [
+        { targetType: { not: 'STATEMENT' } },
+        { targetType: 'STATEMENT', targetId: { in: statements.map(({ id }) => id) } },
+      ];
+    }
+
+    if (query.companyFinanceScope) {
+      const { regionIds, credit, charts } = query.companyFinanceScope;
+      const companies = regionIds?.length && (credit || charts)
+        ? await this.prisma.company.findMany({
+            where: { regions: { some: { regionId: { in: regionIds } } } }, select: { id: true },
+          })
+        : [];
+      const ids = companies.map(({ id }) => id);
+      where.AND = [{
+        OR: [
+          { requestType: { notIn: ['COMPANY_CREDIT_LIMIT', 'CLIENT_PRICE_CHART'] }, targetType: { not: 'DRIVER_PAYOUT_CHART' } },
+          ...(charts ? [{ requestType: ApprovalRequestType.DRIVER_SALARY_CHANGE, targetType: 'DRIVER_PAYOUT_CHART' }] : []),
+          ...(credit ? [{ requestType: ApprovalRequestType.COMPANY_CREDIT_LIMIT, ...(regionIds ? { targetId: { in: ids } } : {}) }] : []),
+          ...(charts ? [{ requestType: ApprovalRequestType.CLIENT_PRICE_CHART, ...(regionIds ? { targetId: { in: ['GLOBAL', ...ids] } } : {}) }] : []),
+        ],
+      }];
+    }
+
+    const filters = Array.isArray(where.AND) ? where.AND : [];
+    const regionIds = query.reviewer?.regionIds;
+    if (regionIds) filters.push(await regionalApprovalWhere(this.prisma, regionIds));
+    if (query.reviewer && !['SUPER_ADMIN', 'ADMIN', 'LEAD_HEAD'].includes(query.reviewer.role ?? '')) {
+      filters.push({ OR: [
+        { requestType: { not: 'OUTSOURCED_PAYOUT' } },
+        { requestedById: query.reviewer.id },
+      ] });
+    }
+    if (filters.length) where.AND = filters;
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.approvalRequest.findMany({
@@ -49,7 +140,8 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       this.prisma.approvalRequest.count({ where }),
     ]);
 
-    return { items, total };
+    const enrichedItems = await enrichApprovalRecords(this.prisma, items);
+    return { items: enrichedItems, total };
   }
 
   async create(input: {
@@ -59,7 +151,7 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
     requestedById: string;
     payloadJson: Prisma.InputJsonValue;
   }): Promise<ApprovalRequestRecord> {
-    return this.prisma.approvalRequest.create({
+    const created = await this.prisma.approvalRequest.create({
       data: {
         requestType: input.requestType,
         targetType: input.targetType,
@@ -69,6 +161,8 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
         status: ApprovalStatus.PENDING,
       },
     });
+    const [enriched] = await enrichApprovalRecords(this.prisma, [created]);
+    return enriched;
   }
 
   private async applyApprovedSideEffect(
@@ -81,23 +175,39 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
 
     if (record.requestType === ApprovalRequestType.COMPANY_CREDIT_LIMIT) {
       const creditLimit = Number(payload.creditLimit);
-      if (!Number.isFinite(creditLimit) || creditLimit < 0) {
+      if (!Number.isFinite(creditLimit) || creditLimit < 0 || creditLimit > MAX_CREDIT_AMOUNT) {
         throw new BadRequestError('Approval payload has invalid creditLimit');
       }
-      await tx.companyCreditLimit.upsert({
+      const limit = new Prisma.Decimal(creditLimit);
+      const existing = await tx.companyCreditLimit.findUnique({ where: { companyId: record.targetId } });
+      const saved = await tx.companyCreditLimit.upsert({
         where: { companyId: record.targetId },
         update: {
-          creditLimit: new Prisma.Decimal(creditLimit),
+          creditLimit: limit,
           updatedById: reviewedById,
         },
         create: {
           companyId: record.targetId,
-          creditLimit: new Prisma.Decimal(creditLimit),
+          creditLimit: limit,
           usedCredit: new Prisma.Decimal(0),
           reservedCredit: new Prisma.Decimal(0),
           updatedById: reviewedById,
         },
       });
+      const zero = new Prisma.Decimal(0);
+      await recordCompanyCreditLedger(tx, {
+        companyId: record.targetId,
+        type: 'LIMIT_UPDATED',
+        amount: limit,
+        before: existing
+          ? { creditLimit: existing.creditLimit, usedCredit: existing.usedCredit, reservedCredit: existing.reservedCredit }
+          : { creditLimit: zero, usedCredit: zero, reservedCredit: zero },
+        after: { creditLimit: limit, usedCredit: saved.usedCredit, reservedCredit: saved.reservedCredit },
+        referenceId: record.id,
+        reason: 'Credit limit change approved',
+        actorAdminId: reviewedById,
+      });
+      await notifyCreditLimitReachedOrExceeded(tx, record.targetId, buildCompanyCreditSummary(saved));
       return;
     }
 
@@ -109,6 +219,9 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       }
       const companyId = record.targetId === 'GLOBAL' ? null : record.targetId;
       const effectiveFrom = payload.effectiveFrom ? new Date(String(payload.effectiveFrom)) : now;
+      const pricingMode = (['EXCESS_KM', 'PROGRESSIVE', 'TOTAL_KM'] as const).find(
+        (mode) => mode === payload.pricingMode
+      ) ?? 'EXCESS_KM';
 
       // deactivate previous active chart version
       await tx.clientPriceChart.updateMany({
@@ -124,6 +237,7 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
           companyId,
           isDefault: !companyId,
           isActive: true,
+          pricingMode,
           effectiveFrom,
           bands: {
             create: bands.map((b) => ({
@@ -183,7 +297,7 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
           throw new BadRequestError('Approval payload contains no driver salary fields');
         }
         await tx.driver.update({
-          where: { id: record.targetId },
+          where: { id: record.targetId, ...(payload.monthlySalary === undefined ? { driverType: 'SALARIED' } : {}) },
           data: updateData,
         });
       }
@@ -194,72 +308,89 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       const trip = await tx.trip.findUnique({
         where: { id: record.targetId },
         select: {
-          id: true,
-          driverId: true,
-          payoutSnapshot: true,
-          commercial: true,
+          driver: { select: { driverType: true } }, status: true, payoutSnapshot: true,
+          commercial: { select: { payoutStatus: true, payoutBatchId: true, payoutCreditedAt: true } },
         },
       });
-      if (!trip) {
-        throw new NotFoundError('Trip', record.targetId);
+      if (!trip) throw new NotFoundError('Trip', record.targetId);
+      if (trip.driver.driverType !== 'OUTSOURCED' ||
+          ['CANCELLED', 'REASSIGNED', 'MISSED', 'FAILED', 'INTERRUPTED'].includes(trip.status) ||
+          trip.commercial?.payoutCreditedAt || trip.commercial?.payoutBatchId || trip.commercial?.payoutStatus === 'CREDITED') {
+        throw new ConflictError('This trip is no longer eligible for an outsourced payout decision.');
       }
-
-      const rawAmount =
-        payload.outsourcedAmount ??
-        trip.payoutSnapshot?.outsourcedAmount ??
-        trip.payoutSnapshot?.calculatedAmount ??
-        trip.commercial?.walletCreditAmount ??
-        0;
-      const creditAmount = new Prisma.Decimal(String(rawAmount));
-
+      if (typeof payload.outsourcedAmount !== 'number' && typeof payload.outsourcedAmount !== 'string') {
+        throw new BadRequestError('Approval has an invalid outsourced amount.');
+      }
+      if (!/^\d{1,8}(\.\d{1,2})?$/.test(String(payload.outsourcedAmount)) || Number(payload.outsourcedAmount) <= 0) {
+        throw new BadRequestError('Approval has an invalid outsourced amount.');
+      }
+      const amount = new Prisma.Decimal(payload.outsourcedAmount);
+      const fields = { outsourcedAmount: amount, calculatedAmount: amount, baseRate: amount };
       await tx.tripPayoutSnapshot.upsert({
-        where: { tripId: trip.id },
-        update: {
-          isHeldForReview: false,
-          holdReason: null,
-          releasedById: reviewedById,
-          releasedAt: now,
-          outsourcedAmount: creditAmount,
-          calculatedAmount: creditAmount,
-          baseRate: creditAmount,
-        },
+        where: { tripId: record.targetId },
+        update: { ...fields, isHeldForReview: false, holdReason: null, releasedById: reviewedById, releasedAt: now },
         create: {
-          tripId: trip.id,
+          tripId: record.targetId,
           driverType: 'OUTSOURCED',
-          distanceKm: new Prisma.Decimal(0),
-          baseRate: creditAmount,
-          applicablePercent: new Prisma.Decimal(100),
-          isAfterEightPm: false,
-          calculatedAmount: creditAmount,
-          outsourcedAmount: creditAmount,
-          isHeldForReview: false,
-          holdReason: null,
+          distanceKm: 0,
+          applicablePercent: 100,
+          ...fields,
           releasedById: reviewedById,
           releasedAt: now,
         },
       });
-
+      const commercial = { walletCreditAmount: amount, appliedDriverType: 'OUTSOURCED' as const };
       await tx.tripCommercial.upsert({
-        where: { tripId: trip.id },
-        update: {
-          walletCreditAmount: creditAmount,
-          payoutStatus: 'CREDITED',
-          payoutHoldStatus: 'APPROVED',
-          payoutCreditedAt: now,
-        },
-        create: {
-          tripId: trip.id,
-          walletCreditAmount: creditAmount,
-          payoutStatus: 'CREDITED',
-          payoutHoldStatus: 'APPROVED',
-          appliedDriverType: 'OUTSOURCED',
-          payoutCreditedAt: now,
-        },
+        where: { tripId: record.targetId },
+        update: commercial,
+        create: { tripId: record.targetId, ...commercial },
       });
+      await creditEligibleOutsourcedShare(tx, record.targetId, now);
+      return;
+    }
 
-      if (creditAmount.greaterThan(0)) {
-        await postTripEarning(tx, { id: trip.id, driverId: trip.driverId }, creditAmount, now);
+    if (record.requestType === ApprovalRequestType.GENERAL && record.targetType === 'B2C_PACKAGE') {
+      const action = String(payload.action ?? '');
+      if (action === 'CREATE') {
+        await tx.b2CPackage.create({
+          data: {
+            name: String(payload.name),
+            description: payload.description !== undefined ? String(payload.description) : undefined,
+            fixedPrice: new Prisma.Decimal(Number(payload.fixedPrice)),
+            includedKm: new Prisma.Decimal(Number(payload.includedKm)),
+            extraKmRate: new Prisma.Decimal(Number(payload.extraKmRate)),
+            includedWaitingMinutes:
+              payload.includedWaitingMinutes != null ? Number(payload.includedWaitingMinutes) : null,
+            excessWaitingRatePerMin:
+              payload.excessWaitingRatePerMin != null
+                ? new Prisma.Decimal(Number(payload.excessWaitingRatePerMin))
+                : null,
+          },
+        });
+        return;
       }
+
+      if (action === 'UPDATE') {
+        const data: Prisma.B2CPackageUpdateInput = {};
+        if (payload.name !== undefined) data.name = String(payload.name);
+        if (payload.description !== undefined) data.description = String(payload.description);
+        if (payload.fixedPrice !== undefined) data.fixedPrice = new Prisma.Decimal(Number(payload.fixedPrice));
+        if (payload.includedKm !== undefined) data.includedKm = new Prisma.Decimal(Number(payload.includedKm));
+        if (payload.extraKmRate !== undefined) data.extraKmRate = new Prisma.Decimal(Number(payload.extraKmRate));
+        if (payload.includedWaitingMinutes !== undefined) {
+          data.includedWaitingMinutes =
+            payload.includedWaitingMinutes != null ? Number(payload.includedWaitingMinutes) : null;
+        }
+        if (payload.excessWaitingRatePerMin !== undefined) {
+          data.excessWaitingRatePerMin =
+            payload.excessWaitingRatePerMin != null
+              ? new Prisma.Decimal(Number(payload.excessWaitingRatePerMin))
+              : null;
+        }
+        if (payload.isActive !== undefined) data.isActive = Boolean(payload.isActive);
+        await tx.b2CPackage.update({ where: { id: record.targetId }, data });
+      }
+      return;
     }
   }
 
@@ -267,7 +398,9 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
     id: string,
     reviewedById: string,
     status: ApprovalStatus,
-    rejectionReason?: string
+    rejectionReason?: string,
+    reviewer?: ApprovalReviewer,
+    expectedStage?: OutsourcedReviewStage | null
   ): Promise<ApprovalRequestRecord> {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
@@ -275,12 +408,62 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       if (!record) {
         throw new NotFoundError('Approval request not found');
       }
+      if (record.targetType === 'STATEMENT') {
+        throw new BadRequestError('Statement approvals must use the statement verification workflow.');
+      }
       if (record.status !== ApprovalStatus.PENDING) {
         throw new ConflictError(`Approval request is already resolved with status ${record.status}`);
       }
 
+      const outsourced = record.requestType === 'OUTSOURCED_PAYOUT';
+      if (outsourced && record.targetType !== 'TRIP') throw new BadRequestError('Invalid outsourced approval target.');
+      if (outsourced) await lockOutsourcedTrip(tx, record.targetId);
+      if (record.requestedById === reviewedById || record.confirmedById === reviewedById ||
+          (outsourced && (!reviewer?.role || !record.outsourcedReviewStage || (reviewer.role === 'LEAD_HEAD' && !reviewer.regionIds)))) {
+        throw new ForbiddenError('You do not have permission to decide this approval stage.');
+      }
+      const global = record.targetId === 'GLOBAL' || record.targetType === 'B2C_PACKAGE';
+      let scope = reviewer?.regionIds;
+      if (reviewer?.role === 'LEAD_HEAD') {
+        const current = await tx.admin.findFirst({
+          where: { userId: reviewedById, role: 'LEAD_HEAD', user: { status: 'ACTIVE' } },
+          select: { regions: { select: { regionId: true } } },
+        });
+        scope = current?.regions.map(({ regionId }) => regionId)
+          .filter(regionId => reviewer.regionIds?.includes(regionId)) ?? [];
+      }
+      const companyRegions = reviewer?.role === 'LEAD_HEAD' && record.targetType === 'COMPANY' && !global
+        ? await tx.companyRegion.findMany({ where: { companyId: record.targetId }, select: { regionId: true } })
+        : [];
+      if (reviewer?.role && !canReviewApproval(
+        { ...record, companyRegionIds: companyRegions.map(({ regionId }) => regionId) },
+        { ...reviewer, regionIds: scope },
+      )) {
+        throw new ForbiddenError('You do not have permission to decide this approval stage.');
+      }
+      if (scope && !global && !(await this.targetHasRegionAccess(record.targetType, record.targetId, scope, tx))) {
+        throw new ForbiddenError('You do not have access to this approval’s region.');
+      }
+
+      const amount = (record.payloadJson as { outsourcedAmount?: number | string } | null)?.outsourcedAmount;
+      const advances = outsourced && status === 'APPROVED' && expectedStage === 'ADMIN_CONFIRMATION' &&
+        record.outsourcedThreshold && Number(amount) > Number(record.outsourcedThreshold);
+      const stageGuard = outsourced ? { outsourcedReviewStage: expectedStage ?? null } : {};
+      if (advances) {
+        const confirmed = await tx.approvalRequest.updateMany({
+          where: { id, status: 'PENDING', ...stageGuard },
+          data: { outsourcedReviewStage: 'LEAD_HEAD_SIGN_OFF', confirmedById: reviewedById, confirmedAt: now, slaEscalatedAt: null },
+        });
+        if (confirmed.count !== 1) throw new ConflictError('This approval stage has already changed.');
+        await tx.tripPayoutSnapshot.updateMany({
+          where: { tripId: record.targetId },
+          data: { holdReason: 'Awaiting Lead/Head sign-off' },
+        });
+        return tx.approvalRequest.findUniqueOrThrow({ where: { id } });
+      }
+
       const claimed = await tx.approvalRequest.updateMany({
-        where: { id, status: ApprovalStatus.PENDING },
+        where: { id, status: ApprovalStatus.PENDING, ...stageGuard },
         data: {
           status,
           reviewedById,
@@ -297,6 +480,64 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       }
 
       return tx.approvalRequest.findUniqueOrThrow({ where: { id } });
+    }).then(async (updated) => {
+      const [enriched] = await enrichApprovalRecords(this.prisma, [updated]);
+      return enriched;
     });
+  }
+
+  async findPendingUnescalated(): Promise<ApprovalRequestRecord[]> {
+    const items = await this.prisma.approvalRequest.findMany({
+      where: {
+        status: ApprovalStatus.PENDING,
+        slaEscalatedAt: null,
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    return enrichApprovalRecords(this.prisma, items);
+  }
+
+  async markEscalatedAtomic(id: string, escalatedAt: Date, stage?: OutsourcedReviewStage): Promise<boolean> {
+    const res = await this.prisma.approvalRequest.updateMany({
+      where: {
+        id,
+        status: ApprovalStatus.PENDING,
+        slaEscalatedAt: null,
+        ...(stage ? { outsourcedReviewStage: stage } : {}),
+      },
+      data: { slaEscalatedAt: escalatedAt },
+    });
+    return res.count === 1;
+  }
+
+  // notify regional LEAD_HEAD first, falling back to active SUPER_ADMINs
+  async findEscalationRecipients(
+    regionId: string | null, excludeAdminId?: string, signOff?: { confirmedById?: string | null },
+  ): Promise<string[]> {
+    const excludedLeads = [excludeAdminId, signOff?.confirmedById].filter((id): id is string => Boolean(id));
+    const leadHeads = regionId ? await this.prisma.admin.findMany({
+      where: {
+        role: 'LEAD_HEAD',
+        user: { status: 'ACTIVE' },
+        userId: { notIn: excludedLeads },
+        regions: { some: { regionId } },
+      },
+      select: { userId: true },
+    }) : [];
+
+    if (leadHeads.length > 0) {
+      return leadHeads.map((a) => a.userId);
+    }
+
+    const superAdmins = await this.prisma.admin.findMany({
+      where: {
+        role: 'SUPER_ADMIN',
+        user: { status: 'ACTIVE' },
+        ...(!signOff && excludeAdminId ? { userId: { not: excludeAdminId } } : {}),
+      },
+      select: { userId: true },
+    });
+
+    return superAdmins.map((a) => a.userId);
   }
 }

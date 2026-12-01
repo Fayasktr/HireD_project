@@ -13,9 +13,11 @@ import {
 } from '../types/admin-drivers.types.js';
 import {
   DRIVER_VEHICLE_CAPABILITIES,
+  driverPreferredZonesInclude,
   driverUserInclude,
   fromVehicleTypes,
   mapApiEmail,
+  mapDriverPreferredZones,
   toDriverCalendarDate,
 } from './admin-drivers.repository.mapper.js';
 
@@ -178,6 +180,7 @@ export class AdminDriversDirectoryRepository {
         orderBy,
         include: {
           ...driverUserInclude,
+          ...driverPreferredZonesInclude,
           documents: {
             select: {
               id: true,
@@ -316,6 +319,7 @@ export class AdminDriversDirectoryRepository {
       verificationStage: record.verificationStage ?? 'SUBMITTED',
       zone: record.zone,
       regionId: record.regionId ?? null,
+      preferredZones: mapDriverPreferredZones(record),
       pincode: record.pincode,
       locality: record.locality,
       vehicleType: fromVehicleTypes(record.vehicleTypes),

@@ -22,6 +22,7 @@ import {
 
 export * from './types/notification.types.js';
 export * from './validations/notification.validation.js';
+export * from './repositories/company-device.repository.js';
 export * from './repositories/driver-device.repository.js';
 export * from './repositories/notification.repository.js';
 export * from './services/notification.service.js';

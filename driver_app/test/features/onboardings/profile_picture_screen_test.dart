@@ -5,6 +5,7 @@ import 'package:driver_app/features/onboardings/domain/entities/image_pick_sourc
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/document_image_repository.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/pick_profile_picture_usecase.dart';
@@ -12,8 +13,9 @@ import 'package:driver_app/features/onboardings/domain/usecases/resolve_profile_
 import 'package:driver_app/features/onboardings/domain/usecases/upload_profile_picture_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/profile_picture_controller.dart';
+import 'package:driver_app/features/onboardings/presentation/pages/address_details_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/profile_picture_screen.dart';
-import 'package:driver_app/features/onboardings/presentation/pages/vehicle_details_screen.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -52,7 +54,6 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
 
   @override
   Future<bool> isProfilePictureUploaded() async => profileUploaded;
-
   @override
   Future<void> setProfilePictureUploaded({required bool value}) async {
     profileUploaded = value;
@@ -61,7 +62,15 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
   @override
   Future<String?> readDriverName() async => 'Arjun';
 
+    @override
+  Future<Either<Failure, Unit>> saveResidentialAddress(
+    DriverResidentialAddress address,
+  ) async => const Right(unit);
+
   @override
+  Future<Either<Failure, DriverResidentialAddress>> getResidentialAddress() async =>
+      Left(const ServerFailure('not implemented'));
+@override
   Future<Either<Failure, Unit>> saveVehicleDetails(
     DriverVehicleCapabilities capabilities,
   ) =>
@@ -127,8 +136,8 @@ Future<void> _pump(
   await tester.pump();
 }
 
-FilledButton _cta(WidgetTester tester) =>
-    tester.widget<FilledButton>(find.byType(FilledButton).last);
+AppButton _cta(WidgetTester tester) =>
+    tester.widget<AppButton>(find.byType(AppButton).last);
 
 Future<void> _chooseGallery(WidgetTester tester) async {
   await tester.tap(find.text(OnboardingStrings.profilePictureTapToAdd));
@@ -148,7 +157,7 @@ void main() {
     expect(find.text(OnboardingStrings.profilePictureTitle), findsOneWidget);
     expect(find.text(OnboardingStrings.profilePictureTipsTitle), findsOneWidget);
     expect(find.text('A'), findsWidgets);
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
   });
 
   testWidgets('Continue stays disabled until a selfie is selected',
@@ -159,7 +168,7 @@ void main() {
     await _pump(tester, controller: controller);
     await _chooseGallery(tester);
 
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
     expect(find.text(OnboardingStrings.profilePictureTapToAdd), findsOneWidget);
   });
 
@@ -171,7 +180,7 @@ void main() {
     await _pump(tester, controller: controller);
     await _chooseGallery(tester);
 
-    expect(_cta(tester).onPressed, isNotNull);
+    expect(_cta(tester).enabled, isTrue);
     expect(find.text(OnboardingStrings.profilePictureChange), findsOneWidget);
   });
 
@@ -187,19 +196,19 @@ void main() {
     await _chooseGallery(tester);
 
     expect(find.text('Only JPG or PNG images are supported'), findsOneWidget);
-    expect(_cta(tester).onPressed, isNull);
+    expect(_cta(tester).enabled, isFalse);
   });
 
-  testWidgets('successful upload navigates to vehicle details', (tester) async {
+  testWidgets('successful upload navigates to address details', (tester) async {
     final controller = _controllerWith();
     addTearDown(controller.dispose);
 
     await _pump(tester, controller: controller);
     await _chooseGallery(tester);
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(find.byType(AppButton).last);
     await tester.pumpAndSettle();
 
-    expect(find.byType(VehicleDetailsScreen), findsOneWidget);
+    expect(find.byType(AddressDetailsScreen), findsOneWidget);
     expect(find.byType(ProfilePictureScreen), findsNothing);
   });
 
@@ -212,11 +221,11 @@ void main() {
 
     await _pump(tester, controller: controller);
     await _chooseGallery(tester);
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(find.byType(AppButton).last);
     await tester.pumpAndSettle();
 
     expect(find.byType(ProfilePictureScreen), findsOneWidget);
     expect(find.text('Upload failed'), findsOneWidget);
-    expect(find.byType(VehicleDetailsScreen), findsNothing);
+    expect(find.byType(AddressDetailsScreen), findsNothing);
   });
 }

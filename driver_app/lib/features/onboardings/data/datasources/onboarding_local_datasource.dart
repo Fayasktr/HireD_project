@@ -38,6 +38,11 @@ abstract class OnboardingLocalDataSource implements OnboardingTokenRepository {
 
   Future<void> setProfilePictureUploaded({required bool value});
 
+  /// `true` after residential address was saved during onboarding.
+  Future<bool> isAddressSubmitted();
+
+  Future<void> setAddressSubmitted({required bool value});
+
   Future<bool> isLogged();
 
   Future<void> setLogged({required bool value});
@@ -148,6 +153,14 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
       _storage.writeBool(_didProfileUpdatedKey, value);
 
   @override
+  Future<bool> isAddressSubmitted() =>
+      _storage.readBool(StorageKeys.isAddressSubmitted);
+
+  @override
+  Future<void> setAddressSubmitted({required bool value}) =>
+      _storage.writeBool(StorageKeys.isAddressSubmitted, value);
+
+  @override
   Future<bool> isLogged() => tokens.isLogged();
 
   @override
@@ -177,6 +190,7 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
       return;
     }
 
+    await setAddressSubmitted(value: status.addressCompleted);
     await setVehicleDetailsSaved(value: status.vehicle != null);
     await setOperatingLocationSaved(value: status.location != null);
 
@@ -202,6 +216,7 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
     await setOperatingLocationSaved(value: false);
     await setBankDetailsSaved(value: false);
     await setProfilePictureUploaded(value: false);
+    await setAddressSubmitted(value: false);
     for (final type in DocumentType.values) {
       await setDocumentUploaded(type, value: false);
     }

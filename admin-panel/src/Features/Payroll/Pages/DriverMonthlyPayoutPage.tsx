@@ -1,5 +1,6 @@
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { useState } from 'react'
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
+import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom'
 import {
   ArrowLeft,
   Calendar,
@@ -10,11 +11,12 @@ import {
   Car,
   AlertCircle,
   FileText,
+  ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui'
 import { Spinner } from '@/Components/Ui/Spinner'
 import { toast } from '@/Store/UseToastStore'
-import { PAYROLL } from '@/Lib/Constants'
+import { PAYROLL, TRIPS } from '@/Lib/Constants'
 import {
   useMonthlyDriverPayoutDetail,
   useSettleMonthlyPayout,
@@ -43,6 +45,7 @@ function formatDateTime(isoString: string): string {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    hour12: true,
   }).format(date)
 }
 
@@ -81,6 +84,7 @@ export function DriverMonthlyPayoutPage() {
   const currentMonthParam = searchParams.get('month') || getCurrentUtcMonth()
 
   const [selectedMonth, setSelectedMonth] = useState(currentMonthParam)
+  const { can } = usePermission()
   const [isHoldModalOpen, setIsHoldModalOpen] = useState(false)
   const [holdReason, setHoldReason] = useState('')
 
@@ -249,7 +253,8 @@ export function DriverMonthlyPayoutPage() {
             />
           </div>
 
-          {/* Hold Button */}
+          {can('payroll:manage') && (
+          <>
           <Button
             variant="outline"
             size="sm"
@@ -264,7 +269,6 @@ export function DriverMonthlyPayoutPage() {
             Put On Hold
           </Button>
 
-          {/* Settle Button */}
           <Button
             size="sm"
             disabled={isSettled || isOnHold || outstandingNum <= 0 || settleMutation.isPending}
@@ -278,6 +282,8 @@ export function DriverMonthlyPayoutPage() {
             )}
             Approve & Settle
           </Button>
+          </>
+          )}
         </div>
       </div>
 
@@ -406,9 +412,14 @@ export function DriverMonthlyPayoutPage() {
                   <tr key={trip.tripId} className="hover:bg-page/70 transition-colors">
                     {/* Trip ID */}
                     <td className="py-3.5 px-4">
-                      <div className="font-mono font-bold text-text">
-                        {formatTripCode(trip.tripId, trip.tripCode)}
-                      </div>
+                      <Link
+                        to={`${TRIPS}/${trip.tripId}`}
+                        title="View trip details"
+                        className="inline-flex items-center gap-1 font-mono font-bold text-primary hover:underline"
+                      >
+                        <span>{formatTripCode(trip.tripId, trip.tripCode)}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                      </Link>
                       {trip.orderId && (
                         <div className="text-[11px] text-text-muted font-mono mt-0.5">
                           Order: {trip.orderId.length > 20 ? `#ORD-${trip.orderId.slice(0, 8).toUpperCase()}` : trip.orderId}

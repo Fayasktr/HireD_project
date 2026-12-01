@@ -1,110 +1,11 @@
+import { creditEligibleOutsourcedShare } from '@shared/payout/outsourced-share.repository.js';
 import crypto from 'crypto';
 import { Prisma, PrismaClient, TripPayoutHoldStatus, TripPayoutStatus, TripStatus } from '@prisma/client';
 import {
   BackdatedReviewItemDto,
   BackdatedTripRecord,
   CreateBackdatedTripDto,
-  EditPreStartTripDto,
-  PreStartTripRecord,
-  TripEditAuditEntry,
 } from '../types/admin-orders.dispatch.types.js';
-
-export async function findPreStartTripById(
-  prisma: PrismaClient,
-  tripId: string,
-): Promise<PreStartTripRecord | null> {
-  const row = await prisma.trip.findUnique({
-    where: { id: tripId },
-    include: {
-      route: true,
-      order: { select: { id: true, companyId: true } },
-    },
-  });
-  if (!row) return null;
-
-  return {
-    id: row.id,
-    code: row.code,
-    status: row.status,
-    driverId: row.driverId,
-    scheduledAt: row.scheduledAt,
-    notes: row.notes,
-    companyId: row.order?.companyId ?? null,
-    editAuditLog: Array.isArray(row.editAuditLog)
-      ? (row.editAuditLog as unknown as TripEditAuditEntry[])
-      : [],
-    route: row.route
-      ? {
-          vehicleNeeded: row.route.vehicleNeeded,
-          pickupAddress: row.route.pickupAddress,
-          pickupLatitude: Number(row.route.pickupLatitude),
-          pickupLongitude: Number(row.route.pickupLongitude),
-          dropAddress: row.route.dropAddress,
-          destinationLatitude: Number(row.route.destinationLatitude),
-          destinationLongitude: Number(row.route.destinationLongitude),
-        }
-      : null,
-  };
-}
-
-export async function applyPreStartTripEdit(
-  prisma: PrismaClient,
-  tripId: string,
-  dto: EditPreStartTripDto,
-  updatedAuditLog: TripEditAuditEntry[],
-): Promise<PreStartTripRecord> {
-  return prisma.$transaction(async (tx) => {
-    const tripData: Prisma.TripUpdateInput = {
-      editAuditLog: updatedAuditLog as unknown as Prisma.InputJsonValue,
-    };
-    if (dto.driverId !== undefined) tripData.driver = { connect: { id: dto.driverId } };
-    if (dto.scheduledAt !== undefined) tripData.scheduledAt = dto.scheduledAt;
-    if (dto.notes !== undefined) tripData.notes = dto.notes;
-
-    const routeData: Prisma.TripRouteUpdateInput = {};
-    if (dto.vehicleNeeded !== undefined) routeData.vehicleNeeded = dto.vehicleNeeded;
-    if (dto.pickupAddress !== undefined) routeData.pickupAddress = dto.pickupAddress;
-    if (dto.pickupLatitude !== undefined) routeData.pickupLatitude = new Prisma.Decimal(dto.pickupLatitude);
-    if (dto.pickupLongitude !== undefined) routeData.pickupLongitude = new Prisma.Decimal(dto.pickupLongitude);
-    if (dto.dropAddress !== undefined) routeData.dropAddress = dto.dropAddress;
-    if (dto.dropLatitude !== undefined) routeData.destinationLatitude = new Prisma.Decimal(dto.dropLatitude);
-    if (dto.dropLongitude !== undefined) routeData.destinationLongitude = new Prisma.Decimal(dto.dropLongitude);
-
-    const updated = await tx.trip.update({
-      where: { id: tripId },
-      data: {
-        ...tripData,
-        ...(Object.keys(routeData).length > 0 ? { route: { update: routeData } } : {}),
-      },
-      include: {
-        route: true,
-        order: { select: { id: true, companyId: true } },
-      },
-    });
-
-    return {
-      id: updated.id,
-      code: updated.code,
-      status: updated.status,
-      driverId: updated.driverId,
-      scheduledAt: updated.scheduledAt,
-      notes: updated.notes,
-      companyId: updated.order?.companyId ?? null,
-      editAuditLog: updatedAuditLog,
-      route: updated.route
-        ? {
-            vehicleNeeded: updated.route.vehicleNeeded,
-            pickupAddress: updated.route.pickupAddress,
-            pickupLatitude: Number(updated.route.pickupLatitude),
-            pickupLongitude: Number(updated.route.pickupLongitude),
-            dropAddress: updated.route.dropAddress,
-            destinationLatitude: Number(updated.route.destinationLatitude),
-            destinationLongitude: Number(updated.route.destinationLongitude),
-          }
-        : null,
-    };
-  });
-}
 
 export async function createBackdatedTripRecord(
   prisma: PrismaClient,
@@ -131,6 +32,7 @@ export async function createBackdatedTripRecord(
         entityType: 'B2B',
         category: dto.category ?? 'DELIVERY',
         scheduledAt,
+        pickupRegionId: dto.pickupRegionId ?? null,
         company: dto.clientName,
         notes: dto.justification,
         isBackdated: true,
@@ -234,8 +136,10 @@ export async function findPendingBackdatedReviews(
   prisma: PrismaClient,
   page: number,
   limit: number,
+  regionIds?: string[],
 ): Promise<{ items: BackdatedReviewItemDto[]; total: number }> {
   const where: Prisma.TripWhereInput = {
+    ...(regionIds ? { pickupRegionId: { in: regionIds } } : {}),
     isBackdated: true,
     backdatedApprovedById: null,
     backdatedRejectedById: null,
@@ -301,12 +205,19 @@ export async function approveBackdatedTripAtomic(
         id: true,
         code: true,
         isBackdated: true,
+        driver: { select: { driverType: true } },
         creatorAdminId: true,
         backdatedApprovedById: true,
         backdatedRejectedById: true,
         backdatedRejectionReason: true,
       },
     });
+
+    const { driver, ...reviewedTrip } = updated;
+    if (driver?.driverType === 'OUTSOURCED') {
+      await creditEligibleOutsourcedShare(tx, tripId, new Date());
+      return reviewedTrip;
+    }
 
     await tx.tripCommercial.updateMany({
       where: { tripId, payoutHoldStatus: TripPayoutHoldStatus.PENDING_REVIEW },
@@ -316,7 +227,7 @@ export async function approveBackdatedTripAtomic(
       },
     });
 
-    return updated;
+    return reviewedTrip;
   });
 }
 

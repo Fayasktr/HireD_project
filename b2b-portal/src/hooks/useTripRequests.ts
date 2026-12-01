@@ -172,10 +172,20 @@ export function addTripRequestToCache(
     }
   );
 
-  // 2. Prepend the new request into all active or cached trip request lists in-place
-  queryClient.setQueriesData<ListTripRequestsResponse>(
-    { queryKey: TRIP_REQUESTS_QUERY_KEYS.lists() },
-    (oldData) => {
+  // 2. Prepend the new request into matching cached trip request lists in-place
+  const listQueries = queryClient.getQueryCache().findAll({ queryKey: TRIP_REQUESTS_QUERY_KEYS.lists() });
+  const targetStatusKey =
+    newTrip.status === 'HELD_FOR_CREDIT_APPROVAL' ? 'HELD_FOR_CREDIT_APPROVAL' : 'RECEIVED';
+
+  listQueries.forEach((query) => {
+    const queryKey = query.queryKey;
+    const queryParams = queryKey[2] as GetTripRequestsQueryParams | undefined;
+
+    if (queryParams?.category && (newTrip.category ?? 'DELIVERY') !== queryParams.category) {
+      return;
+    }
+
+    queryClient.setQueryData<ListTripRequestsResponse>(queryKey, (oldData) => {
       if (!oldData?.data?.tripRequests || !Array.isArray(oldData.data.tripRequests)) {
         return oldData;
       }
@@ -186,14 +196,17 @@ export function addTripRequestToCache(
       }
 
       const limit = oldData.data.pagination?.limit || 5;
-      const updatedList = [newTrip, ...oldData.data.tripRequests].slice(0, limit);
+      const matchesStatus = !queryParams?.status || queryParams.status === targetStatusKey;
+      const updatedList = matchesStatus
+        ? [newTrip, ...oldData.data.tripRequests].slice(0, limit)
+        : oldData.data.tripRequests;
       const newTotal = (oldData.data.pagination?.total || 0) + 1;
 
       const currentCounts = oldData.data.pagination?.statusCounts;
       const updatedCounts = currentCounts
         ? {
             ...currentCounts,
-            RECEIVED: (currentCounts.RECEIVED || 0) + 1,
+            [targetStatusKey]: (currentCounts[targetStatusKey] || 0) + 1,
           }
         : undefined;
 
@@ -210,8 +223,8 @@ export function addTripRequestToCache(
           },
         },
       };
-    }
-  );
+    });
+  });
 }
 
 /**

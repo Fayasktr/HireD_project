@@ -11,14 +11,6 @@ export class TripStatePolicy {
     if (status !== 'ONGOING') throw new ConflictError(message);
   }
 
-  requireStatus(
-    status: string,
-    expected: 'ASSIGNED' | 'ONGOING',
-    message: string
-  ): void {
-    if (status !== expected) throw new ConflictError(message);
-  }
-
   isStartLocked(scheduledAt: Date, now: Date): boolean {
     return scheduledAt.getTime() - TRIP_START_UNLOCK_BUFFER_MS > now.getTime();
   }

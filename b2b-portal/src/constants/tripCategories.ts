@@ -32,14 +32,19 @@ export const TRIP_CATEGORY_LIMITS = {
   MAX_BACKEND_NOTE_LENGTH: 2000,
 } as const;
 
+export type ChecklistStepType = 'checkbox' | 'photo' | 'number' | 'text';
+
 export interface CustomChecklistItem {
   id: string;
   label: string;
+  type?: ChecklistStepType;
   required: boolean;
 }
 
 export interface SerializedChecklistItem {
+  id?: string;
   label: string;
+  type?: ChecklistStepType;
   required: boolean;
 }
 
@@ -178,7 +183,9 @@ export function createChecklistItemId(): string {
 export function sanitizeChecklistItems(items: CustomChecklistItem[]): SerializedChecklistItem[] {
   return items
     .map((item) => ({
+      ...(item.id ? { id: item.id } : {}),
       label: item.label.trim().slice(0, TRIP_CATEGORY_LIMITS.MAX_CHECKLIST_LABEL_LENGTH),
+      type: item.type ?? 'checkbox',
       required: Boolean(item.required),
     }))
     .filter((item) => item.label.length > 0)
@@ -333,8 +340,9 @@ export function parseTripCategoryFromApiData(raw: RawCategoryApiFields): {
     .filter((entry) => entry && typeof entry.label === 'string' && entry.label.trim().length > 0)
     .slice(0, TRIP_CATEGORY_LIMITS.MAX_CHECKLIST_ITEMS)
     .map((entry, idx) => ({
-      id: `chk-${idx}-${entry.label.trim().slice(0, 8)}`,
+      id: (entry as { id?: string }).id?.trim() || `chk-${idx}-${entry.label.trim().slice(0, 8)}`,
       label: entry.label.trim(),
+      type: (entry as { type?: ChecklistStepType }).type ?? 'checkbox',
       required: entry.required ?? true,
     }));
 
@@ -375,7 +383,13 @@ export interface CategoryValidationErrors {
 export function validateTripCategoryConfig(
   config: TripCategoryConfig,
   primaryVehicleId: string,
-  fleetCount: number
+  _fleetCount?: number,
+  options?: {
+    secondaryMode?: 'select' | 'new';
+    hasInlineSecondary?: boolean;
+    primaryPlate?: string;
+    secondaryPlate?: string;
+  }
 ): CategoryValidationErrors {
   const errors: CategoryValidationErrors = {};
 
@@ -384,9 +398,17 @@ export function validateTripCategoryConfig(
   }
 
   if (config.category === 'VEHICLE_CHANGE') {
-    if (fleetCount < 2) {
-      errors.secondaryVehicleId =
-        'Vehicle Change requires at least 2 vehicles in your fleet. Add another vehicle to swap.';
+    const isNewSecondary = options?.secondaryMode === 'new';
+    if (isNewSecondary) {
+      if (!options?.hasInlineSecondary) {
+        errors.secondaryVehicleId = 'Enter details for the second vehicle in the swap.';
+      } else if (
+        options.primaryPlate &&
+        options.secondaryPlate &&
+        options.primaryPlate === options.secondaryPlate
+      ) {
+        errors.secondaryVehicleId = 'Second vehicle must differ from the primary vehicle.';
+      }
     } else if (!config.secondaryVehicleId) {
       errors.secondaryVehicleId = 'Please select the second vehicle for the swap.';
     } else if (primaryVehicleId && config.secondaryVehicleId === primaryVehicleId) {
@@ -396,9 +418,7 @@ export function validateTripCategoryConfig(
 
   if (config.category === 'OTHER_WORKS') {
     const trimmedWorkType = config.workType.trim();
-    if (!trimmedWorkType) {
-      errors.workType = 'Work type is required for Other Works trips.';
-    } else if (trimmedWorkType.length < TRIP_CATEGORY_LIMITS.MIN_WORK_TYPE_LENGTH) {
+    if (trimmedWorkType.length > 0 && trimmedWorkType.length < TRIP_CATEGORY_LIMITS.MIN_WORK_TYPE_LENGTH) {
       errors.workType = `Work type must be at least ${TRIP_CATEGORY_LIMITS.MIN_WORK_TYPE_LENGTH} characters.`;
     } else if (trimmedWorkType.length > TRIP_CATEGORY_LIMITS.MAX_WORK_TYPE_LENGTH) {
       errors.workType = `Work type cannot exceed ${TRIP_CATEGORY_LIMITS.MAX_WORK_TYPE_LENGTH} characters.`;
@@ -448,9 +468,9 @@ export function validateRequiredContactPhone(rawPhone: string): string | undefin
   return undefined;
 }
 
-export function validateOptionalContactEmail(rawEmail: string): string | undefined {
+export function validateRequiredContactEmail(rawEmail: string): string | undefined {
   const trimmed = (rawEmail || '').trim();
-  if (!trimmed) return undefined;
+  if (!trimmed) return 'Receiver contact email is required.';
   if (trimmed.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
     return 'Enter a valid email address.';
   }

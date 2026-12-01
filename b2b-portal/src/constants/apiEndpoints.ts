@@ -78,6 +78,7 @@ export const API_ENDPOINTS = {
     MARK_READ: (id: string) =>
       `${API_BASE_URL}/api/v1/company/notifications/${encodeURIComponent(id)}/read`,
     MARK_ALL_READ: `${API_BASE_URL}/api/v1/company/notifications/mark-all-read`,
+    DEVICE_TOKEN: `${API_BASE_URL}/api/v1/company/notifications/device-token`,
   },
   TRANSACTIONS: {
     BASE: `${API_BASE_URL}/api/v1/company/transactions`,

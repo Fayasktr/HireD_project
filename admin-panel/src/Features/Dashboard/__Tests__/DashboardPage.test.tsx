@@ -87,6 +87,43 @@ describe('Phase 2 Role-Based Operations Dashboard', () => {
     expect(screen.getByTestId('avail-count-pending-leave')).toHaveTextContent('3')
   })
 
+  it('opens Trips Management filtered to delayed trips from the dashboard card', async () => {
+    const requestedFilters: Array<string | null> = []
+    server.use(
+      http.get('*/api/v1/staff/trips', ({ request }) => {
+        const delayed = new URL(request.url).searchParams.get('delayed')
+        requestedFilters.push(delayed)
+        const items = [
+          { id: 'late-trip', code: 'TRP-LATE', route: {}, status: 'ASSIGNED', isDashboardDelayed: true },
+          ...(!delayed ? [{ id: 'on-time-trip', code: 'TRP-ON-TIME', route: {}, status: 'ASSIGNED' }] : []),
+        ]
+        return HttpResponse.json({ data: { items, total: items.length } })
+      }),
+    )
+
+    const user = userEvent.setup()
+    const { router } = renderDashboard({
+      id: 'sa-1',
+      email: 'superadmin@hired.com',
+      name: 'Super Admin',
+      isSuperAdmin: true,
+      role: 'SUPER_ADMIN',
+    })
+    await user.click(await screen.findByTestId('kpi-card-delayed-trips'))
+
+    expect(router.state.location.search).toBe('?delayed=true')
+    expect(await screen.findByRole('button', { name: 'Delayed', pressed: true })).toBeInTheDocument()
+    expect(await screen.findByText('TRP-LATE')).toBeInTheDocument()
+    expect(screen.getByTestId('trip-card-late-trip')).toHaveTextContent('Delayed')
+    expect(screen.queryByText('TRP-ON-TIME')).not.toBeInTheDocument()
+    expect(requestedFilters).toContain('true')
+
+    await user.click(screen.getByRole('button', { name: 'All Trips' }))
+    await waitFor(() => expect(router.state.location.search).toBe(''))
+    await waitFor(() => expect(requestedFilters.at(-1)).toBeNull())
+    expect(await screen.findByText('TRP-ON-TIME')).toBeInTheDocument()
+  })
+
   it('hides financial data and region switcher for single-region Operations Executive without canViewPrices', async () => {
     server.use(
       http.get('*/api/v1/staff/dashboard/overview', () =>
@@ -140,7 +177,6 @@ describe('Phase 2 Role-Based Operations Dashboard', () => {
                 etaMinutes: 40,
                 status: 'ONGOING',
                 isDelayed: true,
-                hasOpenConcern: false,
                 isBackdated: false,
                 manualEvidence: false,
                 distanceVerificationStatus: 'AWAITING_READING',
@@ -172,6 +208,105 @@ describe('Phase 2 Role-Based Operations Dashboard', () => {
     expect(await screen.findByTestId('trip-row-TRP-OPS-1')).toBeInTheDocument()
     expect(screen.queryByText('Amount')).not.toBeInTheDocument()
     expect(screen.queryByText(/Governance & Financial Oversight/i)).not.toBeInTheDocument()
+  })
+
+  it('shows the Admin regional reviews and sends region and B2C type to the trips API', async () => {
+    const user = userEvent.setup()
+    const mumbaiId = '22222222-2222-4222-8222-222222222222'
+    const bengaluruId = '33333333-3333-4333-8333-333333333333'
+    const tripRequests: URLSearchParams[] = []
+
+    server.use(
+      http.get('*/api/v1/staff/dashboard/overview', ({ request }) =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            date: '2026-11-27',
+            generatedAt: '2026-11-27T10:00:00.000Z',
+            role: 'ADMIN',
+            canViewPrices: true,
+            regionScope: {
+              mode: 'SCOPED',
+              activeRegionId: new URL(request.url).searchParams.get('regionId'),
+              assignedRegionIds: [mumbaiId, bengaluruId],
+            },
+            summary: {
+              operations: {
+                todaysOrders: 8,
+                activeTrips: 4,
+                delayedTrips: 1,
+                availableDrivers: 10,
+                pendingOrders: 2,
+                heldCreditOrders: 3,
+                completedTripsToday: 3,
+              },
+              hr: {
+                driverLeads: 9,
+                pendingDocVerification: 4,
+                underReviewLeads: 5,
+                availableDrivers: 10,
+                pendingLeaveRequests: 2,
+              },
+              governance: { pendingApprovals: 5, overdueEscalations: 1, pendingBackdatedReviews: 2 },
+            },
+          },
+        })
+      ),
+      http.get('*/api/v1/staff/dashboard/trips', ({ request }) => {
+        const params = new URL(request.url).searchParams
+        tripRequests.push(params)
+        return HttpResponse.json({
+          success: true,
+          data: {
+            date: params.get('date'),
+            includeCompleted: false,
+            page: 1,
+            limit: 20,
+            total: 0,
+            totalPages: 0,
+            items: [],
+          },
+        })
+      })
+    )
+
+    renderDashboard({
+      id: 'admin-1',
+      email: 'admin@hired.com',
+      name: 'Regional Admin',
+      isSuperAdmin: false,
+      role: 'ADMIN',
+      regionIds: [mumbaiId, bengaluruId],
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Regional Administration' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Regional Reviews' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Approvals Queue (5)' })).toHaveAttribute('href', '/approvals')
+    expect(screen.getByRole('link', { name: /Driver Documents to Verify 4/ })).toHaveAttribute('href', '/driver-onboarding')
+    expect(screen.getByRole('link', { name: /Orders Held for Credit Review 3/ })).toHaveAttribute('href', '/orders')
+    expect(screen.getByRole('link', { name: 'Open Total Trips' })).toHaveAttribute('href', '/trips')
+
+    const region = screen.getByRole('combobox', { name: 'Select region' })
+    expect(await within(region).findByRole('option', { name: 'Mumbai' })).toBeInTheDocument()
+    expect(within(region).queryByRole('option', { name: 'Chennai' })).not.toBeInTheDocument()
+    await user.selectOptions(region, mumbaiId)
+    await user.selectOptions(screen.getByLabelText('Filter by entity type'), 'B2C')
+    await user.selectOptions(screen.getByLabelText('Filter by B2C trip type'), 'ROUND_TRIP')
+    await waitFor(() => {
+      expect(Object.fromEntries(tripRequests.at(-1) ?? [])).toMatchObject({
+        regionId: mumbaiId,
+        entityType: 'B2C',
+        b2cType: 'ROUND_TRIP',
+        includeCompleted: 'false',
+        page: '1',
+      })
+    })
+
+    await user.selectOptions(screen.getByLabelText('Filter by entity type'), 'B2B')
+    await waitFor(() => {
+      expect(tripRequests.at(-1)?.get('entityType')).toBe('B2B')
+      expect(tripRequests.at(-1)?.has('b2cType')).toBe(false)
+    })
   })
 
   it('renders HR-tailored KPIs and availability without trips table or financial amounts', async () => {

@@ -7,6 +7,7 @@ import type { RequestStatus } from './myRequestsTypes';
 export interface StatusCountsMap {
   all: number;
   received: number;
+  heldForCreditApproval?: number;
   accepted: number;
   driverAssigned: number;
   ongoing: number;
@@ -48,6 +49,13 @@ const STATUS_TABS_CONFIG: TabDefinition[] = [
     countKey: 'received',
     dotColor: 'amber',
     badgeTheme: 'amber',
+  },
+  {
+    id: 'HELD_FOR_CREDIT_APPROVAL',
+    label: 'Credit Hold',
+    countKey: 'heldForCreditApproval',
+    dotColor: 'indigo',
+    badgeTheme: 'indigo',
   },
   {
     id: 'ACCEPTED',

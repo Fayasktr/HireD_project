@@ -2,8 +2,12 @@ import type { B2BOtpChannel } from '@shared/utils/otp.util.js';
 
 export type B2BTripCategory = 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
 
+export type ChecklistStepType = 'checkbox' | 'photo' | 'number' | 'text';
+
 export interface CustomChecklistItem {
+  id?: string;
   label: string;
+  type?: ChecklistStepType;
   required: boolean;
 }
 
@@ -11,6 +15,19 @@ export interface SecondaryVehicleSummary {
   id: string;
   makeAndModel: string;
   registrationNumber: string;
+}
+
+export interface InlineVehicleInput {
+  makeAndModel: string;
+  registrationNumber: string;
+  vehicleType: 'car' | 'pickup' | 'van' | 'traveller';
+  transmission: 'automatic' | 'manual';
+  fuelType: 'diesel' | 'petrol' | 'electric' | 'cng';
+}
+
+export interface DraftVehicleData {
+  primary?: Partial<InlineVehicleInput> | null;
+  secondary?: Partial<InlineVehicleInput> | null;
 }
 
 export interface TripExpenseSummary {
@@ -86,6 +103,7 @@ export interface CompanyTripRequestProps {
   fuelType: string | null;
   automatic: boolean;
   isElectric: boolean;
+  draftVehicleData?: DraftVehicleData | null;
   contactName: string | null;
   contactPhone: string | null;
   additionalPhones?: string[];
@@ -173,6 +191,7 @@ export class CompanyTripRequestEntity {
   public get fuelType(): string | null { return this.props.fuelType; }
   public get automatic(): boolean { return this.props.automatic; }
   public get isElectric(): boolean { return this.props.isElectric; }
+  public get draftVehicleData(): DraftVehicleData | null { return this.props.draftVehicleData ?? null; }
   public get contactName(): string | null { return this.props.contactName; }
   public get contactPhone(): string | null { return this.props.contactPhone; }
   public get additionalPhones(): string[] { return this.props.additionalPhones ?? []; }
@@ -224,6 +243,7 @@ export class CompanyTripRequestEntity {
       vehicleType: this.props.vehicleNeeded,
       transmission: this.props.transmission,
       fuelType: this.props.fuelType,
+      ...(this.props.draftVehicleData ? { draftVehicleData: this.props.draftVehicleData } : {}),
       contactName: this.props.contactName,
       contactPhone: this.props.contactPhone,
       additionalPhones: this.additionalPhones,
@@ -261,17 +281,19 @@ export interface CreateCompanyTripRequestDto {
   date: string;
   time: string;
   vehicleId?: string;
+  newVehicle?: InlineVehicleInput | null;
   note?: string;
   notes?: string;
-  vehicleType: string;
-  automatic: boolean;
-  isElectric: boolean;
+  vehicleType?: string;
+  automatic?: boolean;
+  isElectric?: boolean;
   contactName?: string;
   contactPhone?: string;
   additionalPhones?: string[];
   contactEmail?: string | null;
   category?: B2BTripCategory;
   secondaryVehicleId?: string | null;
+  newSecondaryVehicle?: InlineVehicleInput | null;
   workType?: string | null;
   otpRequired?: boolean;
   yardRuleRequired?: boolean;
@@ -293,6 +315,7 @@ export interface SaveCompanyTripRequestDraftDto {
   date?: string;
   time?: string;
   vehicleId?: string;
+  newVehicle?: Partial<InlineVehicleInput> | null;
   note?: string;
   notes?: string;
   vehicleType?: string;
@@ -304,6 +327,7 @@ export interface SaveCompanyTripRequestDraftDto {
   contactEmail?: string | null;
   category?: B2BTripCategory | null;
   secondaryVehicleId?: string | null;
+  newSecondaryVehicle?: Partial<InlineVehicleInput> | null;
   workType?: string | null;
   otpRequired?: boolean | null;
   yardRuleRequired?: boolean | null;
@@ -338,6 +362,7 @@ export interface CreateOrderRepoInput {
   vehicleNeeded?: string | null;
   automatic?: boolean;
   isElectric?: boolean;
+  draftVehicleData?: DraftVehicleData | null;
   contactName?: string | null;
   contactPhone?: string | null;
   additionalPhones?: string[];
@@ -355,6 +380,7 @@ export interface ListCompanyTripRequestsQuery {
   page?: number;
   limit?: number;
   status?: OrderStatus | 'COMPLETED';
+  category?: B2BTripCategory;
   excludeDrafts?: boolean;
   vehicleId?: string;
   date?: string;
@@ -374,6 +400,7 @@ export interface UpdateCompanyTripRequestDto {
   date?: string;
   time?: string;
   vehicleId?: string;
+  newVehicle?: InlineVehicleInput | null;
   note?: string;
   notes?: string;
   vehicleType?: string;
@@ -385,6 +412,7 @@ export interface UpdateCompanyTripRequestDto {
   contactEmail?: string | null;
   category?: B2BTripCategory | null;
   secondaryVehicleId?: string | null;
+  newSecondaryVehicle?: InlineVehicleInput | null;
   workType?: string | null;
   otpRequired?: boolean | null;
   yardRuleRequired?: boolean | null;

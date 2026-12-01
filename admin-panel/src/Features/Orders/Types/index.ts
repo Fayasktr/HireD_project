@@ -27,6 +27,8 @@ export interface CandidateDriverConflictTrip {
   id: string
   code: string
   scheduledAt: string
+  expectedCompletionAt?: string | null
+  estimatedPickupArrivalAt?: string | null
 }
 
 export interface DriverSuggestion {
@@ -57,6 +59,7 @@ export interface OrderVehicle {
 
 export interface Order {
   id: string
+  pickupRegionId?: string | null
   orderCode: string
   companyId: string
   companyName: string
@@ -160,6 +163,7 @@ export interface OrderDetailResponse {
 }
 
 export interface CreateManualOrderInput {
+  pickupRegionId?: string
   companyId: string
   source?: OrderSource
   pickupAddress: string

@@ -7,6 +7,8 @@ import { Textarea } from '@/Components/Ui/Textarea'
 import { Select } from '@/Components/Ui/Select'
 import { Alert } from '@/Components/Ui/Alert'
 import { LocationPickerModal } from '@/Components/Location/LocationPickerModal'
+import { useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { getDriverAvailabilityBadgeMeta } from '@/Features/Orders/Utils/CandidateDriverUtils'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
 import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -28,7 +30,12 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
   onSuccess,
 }) => {
   const initialDatetime = trip.scheduledDatetime
-    ? new Date(trip.scheduledDatetime).toISOString().slice(0, 16)
+    ? new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Asia/Kolkata',
+        dateStyle: 'short',
+        timeStyle: 'short',
+        hourCycle: 'h23',
+      }).format(new Date(trip.scheduledDatetime)).replace(' ', 'T')
     : ''
 
   const isB2C = trip.entityType === 'B2C' || trip.b2cDetail != null
@@ -59,21 +66,36 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
   const editMutation = useEditPreStartTrip()
   const { data: driversData } = useDrivers({ status: 'ACTIVE' }, { enabled: isOpen })
   const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
-  const activeDrivers = driversData?.items || []
+  const scheduledDate = new Date(`${scheduledAt}+05:30`)
+  const { data: candidates = [] } = useSuggestedDrivers({
+    scheduledAt: Number.isFinite(scheduledDate.getTime()) ? scheduledDate.toISOString() : undefined,
+    excludeTripId: trip.id,
+    pickupLatitude,
+    pickupLongitude,
+  }, isOpen)
+  const candidatesById = new Map(candidates.map((candidate, index) => [candidate.id, { candidate, index }]))
+  const activeDrivers = [...(driversData?.items || [])].sort((a, b) =>
+    (candidatesById.get(a.id)?.index ?? Infinity) - (candidatesById.get(b.id)?.index ?? Infinity)
+  )
+  const requiresOverride = selectedDriverId !== trip.driverId &&
+    candidatesById.get(selectedDriverId)?.candidate.requiresOverride
   const regions = regionsData?.items || []
 
   if (!isOpen) return null
 
   // pre-start and active trips are editable by authorized staff
-  const isActiveTrip = trip.status === 'STARTED'
-  const isEditable = trip.status === 'ASSIGNED' || trip.status === 'UNASSIGNED' || isActiveTrip
+  const isEditable = trip.isEditable ?? trip.status === 'ASSIGNED'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
 
     if (!isEditable) {
-      setErrorMessage('Completed or cancelled trips cannot be edited.')
+      setErrorMessage('Only trips that have not started can be edited.')
+      return
+    }
+    if (requiresOverride && !opsOverrideConfirm) {
+      setErrorMessage('Please confirm the dispatch override for this driver.')
       return
     }
     if (!pickupAddress.trim() || pickupAddress.trim().length < 5) {
@@ -114,7 +136,7 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
                 extraContactPhone: extraContactPhone.trim() || null,
               }
             : {}),
-          scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : undefined,
+          scheduledAt: scheduledAt && scheduledAt !== initialDatetime ? scheduledDate.toISOString() : undefined,
           notes: notes.trim() || undefined,
           company: company.trim() || undefined,
           otpRequired,
@@ -124,11 +146,7 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
         },
       })
 
-      toast.success(
-        isActiveTrip
-          ? 'Active trip updated, logged, and driver notified'
-          : 'Trip pre-start details updated and logged',
-      )
+      toast.success('Trip pre-start details updated and logged')
       onSuccess?.(updated)
       onClose()
     } catch (err) {
@@ -143,30 +161,17 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        title={
-          isActiveTrip
-            ? `Edit Active Trip Details — ${trip.tripCode}`
-            : `Edit Trip Details (Pre-Start) — ${trip.tripCode}`
-        }
+        title={`Edit Trip Details (Pre-Start) — ${trip.tripCode}`}
         description="Modify schedule, vehicle, route, region, contacts, driver, or send a driver audit message. All changes are logged and broadcast."
         className="max-w-2xl"
       >
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
-          {isActiveTrip && (
-            <div className="p-3 bg-purple-50 border border-purple-200 rounded-xl flex items-center gap-2 text-xs text-purple-900">
-              <AlertCircle className="w-4 h-4 text-primary shrink-0" />
-              <span>
-                This trip is currently active. Edits will be recorded in the Activity Log and sent as a push notification to the Driver App.
-              </span>
-            </div>
-          )}
-
           {!isEditable && (
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-2 text-xs text-amber-800">
               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>Completed or cancelled trips cannot be edited.</span>
+              <span>Only trips that have not started can be edited.</span>
             </div>
           )}
 
@@ -174,7 +179,7 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="edit-scheduled-at" className="text-xs font-semibold text-text block mb-1">
-                Scheduled Pickup Time <span className="text-rose-500">*</span>
+                Scheduled Pickup Time (IST) <span className="text-rose-500">*</span>
               </label>
               <Input
                 id="edit-scheduled-at"
@@ -263,14 +268,22 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
               id="edit-assigned-driver"
               label="Assigned Driver"
               value={selectedDriverId}
-              onChange={(val) => setSelectedDriverId(val)}
+              onChange={(value) => {
+                setSelectedDriverId(value)
+                setOpsOverrideConfirm(false)
+              }}
               disabled={!isEditable}
               options={[
                 { value: '', label: 'Unassigned (No driver assigned)' },
-                ...activeDrivers.map((d) => ({
-                  value: d.id,
-                  label: `${d.fullName} (${d.driverCode || 'Active'}) — ${d.phone}`,
-                })),
+                ...activeDrivers.map((driver) => {
+                  const entry = candidatesById.get(driver.id)
+                  return {
+                    value: driver.id,
+                    label: `${driver.fullName} (${driver.driverCode || 'Active'}) — ${driver.phone}`,
+                    badge: entry?.candidate.availabilityLabel,
+                    description: entry ? getDriverAvailabilityBadgeMeta(entry.candidate).description : undefined,
+                  }
+                }),
               ]}
             />
 
@@ -440,7 +453,7 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
               disabled={!isEditable}
             />
             <label htmlFor="ops-override-confirm" className="text-xs text-text cursor-pointer select-none">
-              <strong>Confirm Operations Dispatch Override:</strong> Broadcast updated schedule notification to assigned driver and client SPOC.
+              Confirm override for unmarked availability or a late or unknown pickup arrival
             </label>
           </div>
 

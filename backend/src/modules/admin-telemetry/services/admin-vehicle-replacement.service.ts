@@ -57,6 +57,13 @@ export class AdminVehicleReplacementService implements IAdminVehicleReplacementS
    *    and appends an immutable audit log entry
    * 5. Zero Credential Leakage: Returns sanitized public DTO
    */
+  async listReplacementVehicles(tripId: string) {
+    const trip = await this.repository.findTripForReplacement(tripId);
+    if (!trip) throw new NotFoundError('Trip not found');
+    if (trip.status !== 'ONGOING' || !trip.order?.companyId || !this.repository.listReplacementVehicles) return [];
+    return this.repository.listReplacementVehicles(trip.order.companyId, trip.order.vehicleId);
+  }
+
   public async replaceVehicle(
     tripId: string,
     dto: ReplaceVehicleRequestDto,
@@ -86,6 +93,7 @@ export class AdminVehicleReplacementService implements IAdminVehicleReplacementS
       throw new NotFoundError('Replacement vehicle not found');
     }
 
+    if (!newVehicle.isAvailable) throw new BadRequestError('Replacement vehicle is unavailable.');
     if (newVehicle.companyId !== trip.order.companyId) {
       throw new BadRequestError('Replacement vehicle does not belong to the company associated with this trip');
     }
@@ -130,6 +138,8 @@ export class AdminVehicleReplacementService implements IAdminVehicleReplacementS
       tripId: trip.id,
       orderId: trip.order.id,
       newVehicleId: newVehicle.id,
+      expectedVehicleId: trip.order.vehicleId,
+      expectedCompanyId: trip.order.companyId,
       newVehicleMakeAndModel: newVehicle.makeAndModel,
       auditNote: combinedNotes,
     });

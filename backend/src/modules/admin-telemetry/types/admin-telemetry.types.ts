@@ -171,6 +171,13 @@ export interface TripVehicleAnglesProofDto {
   right?: TripProofPhotoDto | null;
 }
 
+export interface TripChecklistEvidenceItemDto {
+  id: string;
+  label: string;
+  completed: boolean;
+  photo?: TripProofPhotoDto;
+}
+
 export interface LiveTripEvidenceDto {
   startSelfie: TripProofPhotoDto | null;
   closeSelfie: TripProofPhotoDto | null;
@@ -188,7 +195,7 @@ export interface LiveTripEvidenceDto {
   secondaryVehiclePhotos: TripVehicleAnglesProofDto | TripProofPhotoDto[] | null;
   backdatedEvidencePhotos: TripProofPhotoDto[];
   handoverChecklist: Record<string, unknown> | null;
-  customChecklistItems: unknown;
+  customChecklistItems: TripChecklistEvidenceItemDto[] | null;
   startCoordinates: CoordinatesDto | null;
   endCoordinates: CoordinatesDto | null;
   startedAt: string | null;
@@ -239,12 +246,18 @@ export interface LiveTripReviewDto {
 /**
  * Complete Live Trip Data Transfer Object (DTO)
  */
+type OutsourcedShareStatus = 'MISSING' | 'ADMIN_CONFIRMATION' | 'LEAD_HEAD_SIGN_OFF' | 'AGREED' | 'REJECTED';
+
 export interface LiveTripDto {
+  isDashboardDelayed?: boolean;
   id: string;
   code: string;
   status: 'ASSIGNED' | 'ONGOING' | 'CLOSED' | 'CANCELLED';
   orderId: string | null;
   orderCode: string | null;
+  orderStatus?: string | null;
+  recoveryOrderId?: string | null;
+  requiresRescueDriver?: boolean;
   company: LiveTripCompanyDto;
   driver: LiveTripDriverDto;
   vehicle: LiveTripVehicleDto;
@@ -285,6 +298,7 @@ export interface LiveTripDto {
   evidence?: LiveTripEvidenceDto;
   closure?: LiveTripClosureDto | null;
   expenses?: LiveTripExpenseDto[];
+  outsourcedShareStatus?: OutsourcedShareStatus;
   payoutSnapshot?: LiveTripPayoutSnapshotDto | null;
   review?: LiveTripReviewDto | null;
   createdAt: string;
@@ -297,7 +311,6 @@ export interface LiveTripDto {
 export interface LiveTripsSummaryDto {
   totalOngoing: number;
   totalAssigned: number;
-  totalWithConcerns: number;
   totalDelayed: number;
 }
 
@@ -315,11 +328,11 @@ export interface LiveTripsPaginationDto {
  * Live Trips list query parameters
  */
 export interface LiveTripsQueryDto {
+  delayed?: boolean;
   status?: LiveTripFilterStatus;
   companyId?: string;
   driverId?: string;
   search?: string;
-  hasConcern?: boolean;
   entityType?: 'B2B' | 'B2C';
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP';
@@ -353,6 +366,7 @@ export interface LiveTripsResponseData {
 export type DecimalLike = number | string | { toNumber?(): number; toString(): string };
 
 export interface LiveTripRecord {
+  isDashboardDelayed?: boolean;
   id: string;
   code: string;
   orderId: string | null;
@@ -453,6 +467,7 @@ export interface LiveTripRecord {
     closureNote: string | null;
     closureNotedAt: Date | null;
   } | null;
+  outsourcedShareStatus?: OutsourcedShareStatus;
   payoutSnapshot?: {
     driverType: string;
     distanceKm: DecimalLike;
@@ -499,6 +514,8 @@ export interface LiveTripRecord {
     gearTypes: string[];
     status: string;
   };
+  requiresRescueDriver?: boolean;
+  recoveryOrderId?: string | null;
   order: {
     id: string;
     code: string;
@@ -557,8 +574,8 @@ export interface IAdminTelemetryRepository {
  * Service interface contract
  */
 export interface IAdminTelemetryService {
-  getLiveTrips(query: LiveTripsQueryDto): Promise<LiveTripsResponseData>;
-  getLiveTripById(tripId: string, viewerRole?: string, regionIds?: string[]): Promise<LiveTripDto>;
+  getLiveTrips(query: LiveTripsQueryDto, viewerRole?: string, canViewPrices?: boolean): Promise<LiveTripsResponseData>;
+  getLiveTripById(tripId: string, viewerRole?: string, regionIds?: string[], canViewPrices?: boolean): Promise<LiveTripDto>;
 }
 
 /**

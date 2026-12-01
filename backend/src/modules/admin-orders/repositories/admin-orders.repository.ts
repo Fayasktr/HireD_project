@@ -115,8 +115,9 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     startDate: Date,
     endDate: Date,
     companyId?: string,
+    regionIds?: string[],
   ): Promise<OrderAnalyticsCounts> {
-    return getOrderAnalyticsCounts(this.prisma, startDate, endDate, companyId);
+    return getOrderAnalyticsCounts(this.prisma, startDate, endDate, companyId, regionIds);
   }
 
   public findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null> {
@@ -160,6 +161,7 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
   }
 
   public findMatchingDriversForOrder(params: {
+    regionIds?: string[];
     vehicleNeeded: string;
     scheduledAt: Date | null;
     pickupLatitude?: number | null;
@@ -290,8 +292,8 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     return findOrderAttemptTree(this.prisma, orderId);
   }
 
-  public findOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeDbRecord | null> {
-    return findOrderRecoveryTree(this.prisma, orderId);
+  public findOrderRecoveryTree(orderId: string, regionIds?: string[]): Promise<OrderRecoveryTreeDbRecord | null> {
+    return findOrderRecoveryTree(this.prisma, orderId, regionIds);
   }
 
   public regenerateOrderOtp(

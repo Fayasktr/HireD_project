@@ -38,6 +38,7 @@ import { SuperAdminProfilePage } from '@/Features/Profile/Pages/SuperAdminProfil
 import { B2BAccountsPage } from '@/Features/B2B/Pages/B2BAccountsPage'
 import { CompanyDetailPage } from '@/Features/B2B/Pages/CompanyDetailPage'
 import { DriverDirectoryPage } from '@/Features/Drivers/Pages/DriverDirectoryPage'
+import { DriverDetailPage } from '@/Features/Drivers/Pages/DriverDetailPage'
 import { DriverOnboardingPage } from '@/Features/Drivers/Pages/DriverOnboardingPage'
 import { ReportsPage } from '@/Features/Reports/Pages/ReportsPage'
 import { InvoicesPage } from '@/Features/Invoices/Pages/InvoicesPage'
@@ -120,7 +121,7 @@ export const routes: RouteObject[] = [
                 element: <Navigate to={LIVE_MONITOR} replace />,
               },
               {
-                path: '/live-monitor',
+                path: '/concerns',
                 element: <Navigate to={LIVE_MONITOR} replace />,
               },
             ],
@@ -131,6 +132,10 @@ export const routes: RouteObject[] = [
               {
                 path: DRIVERS,
                 element: <DriverDirectoryPage />,
+              },
+              {
+                path: `${DRIVERS}/:driverId`,
+                element: <DriverDetailPage />,
               },
             ],
           },

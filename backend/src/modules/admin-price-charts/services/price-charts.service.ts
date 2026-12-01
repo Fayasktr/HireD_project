@@ -357,6 +357,7 @@ export class PriceChartsService {
       outsourcedAmount: dto.outsourcedAmount,
       isHeldForReview,
       holdReason,
+      reviewStage,
       approvalRequestId,
       snapshot,
     };

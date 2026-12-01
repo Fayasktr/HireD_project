@@ -20,16 +20,20 @@ import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { formatPhoneNumber } from '@/Components/Ui'
+import { DRIVERS } from '@/Lib/Constants'
 import { AssignDriverModal } from '../Components/AssignDriverModal'
 import { EditPreStartTripModal } from '../Components/EditPreStartTripModal'
 import { EditTripAmountModal } from '../Components/EditTripAmountModal'
 import { TripActivityTimeline } from '@/Features/TripLogs/Components/TripActivityTimeline'
 import { canEditPreStartRole, canEditTripAmountRole } from '../Utils/TripEditPermissions'
+import { OutsourcedShareCard } from '../Components/OutsourcedShareCard'
 import { TripB2CDetailsCard } from '../Components/TripB2CDetailsCard'
 import { TripOdometerVerificationCard } from '../Components/TripOdometerVerificationCard'
 import { TripEvidenceGalleryCard } from '../Components/TripEvidenceGalleryCard'
 import { TripExpensesCard } from '../Components/TripExpensesCard'
 import { TripClosureAndRatingCard } from '../Components/TripClosureAndRatingCard'
+import { TripRecoveryHistory } from '../Components/TripRecoveryHistory'
+import { TripRecoveryActions } from '../Components/TripRecoveryActions'
 import { useTripDetail } from '../Hooks/UseTripQueries'
 
 const statusStyles: Record<string, string> = {
@@ -104,8 +108,8 @@ export const TripDetailPage: React.FC = () => {
     )
   }
 
-  const isEditableStatus =
-    trip.status === 'UNASSIGNED' || trip.status === 'ASSIGNED' || trip.status === 'STARTED'
+  const isEditableStatus = trip.isEditable ?? trip.status === 'ASSIGNED'
+  const recoveryOrderId = trip.recoveryOrderId ?? trip.orderId
   const payoutAmount =
     trip.payoutSnapshot?.calculatedAmount ?? trip.outsourcedAmount ?? trip.driverShareAmount ?? 0
   const effectiveDriverType =
@@ -164,6 +168,7 @@ export const TripDetailPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {canEditTrip && !trip.isBackdated && <TripRecoveryActions key={trip.id} trip={trip} />}
             {isEditableStatus && canEditTrip && (
               <Button
                 type="button"
@@ -173,7 +178,7 @@ export const TripDetailPage: React.FC = () => {
                 className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5 mr-1.5" />
-                {trip.status === 'STARTED' ? 'Edit Active Trip' : 'Edit Pre-Start'}
+                Edit Pre-Start
               </Button>
             )}
 
@@ -235,6 +240,9 @@ export const TripDetailPage: React.FC = () => {
 
       {activeTab === 'logs' ? (
         <div className="bg-surface border border-border rounded-2xl p-5">
+          {recoveryOrderId && can('orders:view') && (
+            <TripRecoveryHistory orderId={recoveryOrderId} tripId={trip.id} />
+          )}
           <TripActivityTimeline tripId={trip.id} />
         </div>
       ) : (
@@ -253,11 +261,6 @@ export const TripDetailPage: React.FC = () => {
                       Pickup
                     </span>
                     <p className="text-text font-medium">{trip.pickupAddress}</p>
-                    <p className="font-mono text-[11px] text-text-muted">
-                      Coords: [{trip.pickupLatitude.toFixed(4)}, {trip.pickupLongitude.toFixed(4)}]
-                      {trip.evidence?.startCoordinates &&
-                        ` • Driver Start GPS: [${trip.evidence.startCoordinates.latitude.toFixed(4)}, ${trip.evidence.startCoordinates.longitude.toFixed(4)}]`}
-                    </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
@@ -267,11 +270,6 @@ export const TripDetailPage: React.FC = () => {
                       Drop
                     </span>
                     <p className="text-text font-medium">{trip.dropAddress}</p>
-                    <p className="font-mono text-[11px] text-text-muted">
-                      Coords: [{trip.dropLatitude.toFixed(4)}, {trip.dropLongitude.toFixed(4)}]
-                      {trip.evidence?.endCoordinates &&
-                        ` • Driver End GPS: [${trip.evidence.endCoordinates.latitude.toFixed(4)}, ${trip.evidence.endCoordinates.longitude.toFixed(4)}]`}
-                    </p>
                   </div>
                 </div>
               </div>
@@ -318,6 +316,7 @@ export const TripDetailPage: React.FC = () => {
               </div>
             )}
 
+            {effectiveDriverType === 'OUTSOURCED' && <OutsourcedShareCard key={trip.id} trip={trip} />}
             <TripEvidenceGalleryCard trip={trip} />
             <TripOdometerVerificationCard trip={trip} />
             <TripExpensesCard expenses={trip.expenses} />
@@ -332,10 +331,10 @@ export const TripDetailPage: React.FC = () => {
               </h2>
               {trip.driverId ? (
                 <div className="space-y-1.5 text-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 font-bold text-text">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2 font-bold text-text">
                       <UserCheck className="w-4 h-4 text-primary shrink-0" />
-                      <span>{trip.driverName || 'Assigned Driver'}</span>
+                      <span className="wrap-break-word min-w-0">{trip.driverName || 'Assigned Driver'}</span>
                     </div>
                     {effectiveDriverType && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-primary border border-purple-200 uppercase">
@@ -351,6 +350,17 @@ export const TripDetailPage: React.FC = () => {
                   )}
                   {trip.driverVehicleNumber && (
                     <p className="text-xs text-text-muted font-mono">{trip.driverVehicleNumber}</p>
+                  )}
+                  {can('drivers:view') && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      fullWidth
+                      className="mt-2"
+                      onClick={() => navigate(`${DRIVERS}/${trip.driverId}`)}
+                    >
+                      View Driver Details
+                    </Button>
                   )}
                 </div>
               ) : (

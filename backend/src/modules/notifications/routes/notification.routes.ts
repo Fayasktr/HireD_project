@@ -46,6 +46,8 @@ export function createCompanyNotificationRouter(
   router.get('/', asyncHandler(controller.getCompanyNotifications.bind(controller)));
   router.patch('/mark-all-read', asyncHandler(controller.markAllCompanyNotificationsRead.bind(controller)));
   router.patch('/:id/read', asyncHandler(controller.markCompanyNotificationRead.bind(controller)));
+  router.post('/device-token', asyncHandler(controller.registerCompanyDevice.bind(controller)));
+  router.delete('/device-token', asyncHandler(controller.deactivateCompanyDevice.bind(controller)));
 
   return router;
 }

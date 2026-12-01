@@ -7,6 +7,8 @@ import { PhoneInput } from '@/Components/Ui/PhoneInput'
 import { Alert } from '@/Components/Ui/Alert'
 import { MapLocationPicker } from './MapLocationPicker'
 import { useCreateTrip } from '../Hooks/UseTripQueries'
+import { useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { getDriverAvailabilityBadgeMeta } from '@/Features/Orders/Utils/CandidateDriverUtils'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
 import { filterEligibleDrivers, normalizeVehicleCategory } from '../Utils/DriverEligibility'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -17,7 +19,7 @@ import type { VehicleRequirementType, TripCategory } from '../Types'
 interface CreateTripModalProps {
   isOpen: boolean
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (outsourcedTripId?: string) => void
 }
 
 const VEHICLE_TYPE_OPTIONS: { value: VehicleRequirementType; label: string }[] = [
@@ -63,8 +65,8 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const [scheduledDatetime, setScheduledDatetime] = useState('')
 
   const [tripAmount, setTripAmount] = useState<number | ''>('')
+  const [opsOverrideConfirm, setOpsOverrideConfirm] = useState(false)
   const [selectedDriverId, setSelectedDriverId] = useState<string>('')
-  const [outsourcedAmount, setOutsourcedAmount] = useState<number | ''>('')
   const [category, setCategory] = useState<TripCategory>('DELIVERY')
   const [otpRequired, setOtpRequired] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -84,6 +86,14 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const { data: driversData } = useDrivers({ status: 'ACTIVE' }, { enabled: isOpen })
   const activeDrivers = useMemo(() => driversData?.items || [], [driversData?.items])
 
+  const parsedPickupTime = new Date(scheduledDatetime)
+  const { data: candidates = [] } = useSuggestedDrivers({
+    scheduledAt: Number.isFinite(parsedPickupTime.getTime()) ? parsedPickupTime.toISOString() : undefined,
+    pickupLatitude: pickupLocation.address ? pickupLocation.latitude : undefined,
+    pickupLongitude: pickupLocation.address ? pickupLocation.longitude : undefined,
+  }, isOpen)
+  const selectedCandidate = candidates.find((candidate) => candidate.id === selectedDriverId)
+
   // Derive broad category from selected vehicleType or vehicleName fallback for driver matching
   const derivedVehicleType = useMemo<VehicleRequirementType>(() => {
     if (vehicleType) return vehicleType as VehicleRequirementType
@@ -99,8 +109,8 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     return filterEligibleDrivers(activeDrivers, {
       scheduledDatetime,
       vehicleType: derivedVehicleType,
-    })
-  }, [activeDrivers, scheduledDatetime, derivedVehicleType])
+    }, candidates)
+  }, [activeDrivers, scheduledDatetime, derivedVehicleType, candidates])
 
   if (!isOpen) return null
 
@@ -108,6 +118,10 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     e.preventDefault()
     setErrorMessage(null)
 
+    if (selectedCandidate?.requiresOverride && !opsOverrideConfirm) {
+      setErrorMessage('Please confirm the dispatch override for this driver.')
+      return
+    }
     const errors: Record<string, string> = {}
     const trimmedClient = clientName.trim()
     if (!trimmedClient) {
@@ -165,7 +179,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     const finalPhone = cleanedPhone.startsWith('+') ? cleanedPhone : `${countryCode}${cleanedPhone}`
 
     try {
-      await createTripMutation.mutateAsync({
+      const trip = await createTripMutation.mutateAsync({
         clientName: trimmedClient,
         contactPersonName: contactPersonName.trim() || trimmedClient,
         contactPersonPhone: finalPhone,
@@ -182,13 +196,14 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         transmission,
         tripAmount: Number(tripAmount),
         driverId: selectedDriverId || undefined,
-        outsourcedAmount: outsourcedAmount !== '' ? Number(outsourcedAmount) : undefined,
+        ...(selectedCandidate?.requiresOverride && opsOverrideConfirm ? { opsOverrideConfirm: true } : {}),
         category,
         otpRequired,
       })
 
       toast.success('Trip created and dispatched successfully')
-      onSuccess?.()
+      const isOutsourced = eligibleDrivers.some(driver => driver.id === selectedDriverId && driver.driverType === 'OUTSOURCED')
+      onSuccess?.(isOutsourced ? trip.id : undefined)
       onClose()
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Failed to create and dispatch trip.')
@@ -480,53 +495,34 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 id="driver-assign"
                 label="Driver Assignment (Optional)"
                 value={selectedDriverId}
-                onChange={(val) => setSelectedDriverId(val)}
+                onChange={(val) => { setSelectedDriverId(val); setOpsOverrideConfirm(false) }}
                 placeholder="Leave Unassigned (Dispatch Later)"
                 options={[
                   { value: '', label: 'Leave Unassigned (Dispatch Later)' },
-                  ...eligibleDrivers.map((d) => ({
-                    value: d.id,
-                    label: `${d.driverCode} - ${d.fullName} (${d.vehicleType || 'Vehicle'} • ${d.vehicleNumber || 'No plate'}) • ${d.isOnline ? 'Online' : 'Offline'}`,
-                    badge: d.isOnline ? 'Online' : 'Offline',
-                  })),
+                  ...eligibleDrivers.map((driver) => {
+                    const candidate = candidates.find((entry) => entry.id === driver.id)
+                    return {
+                      value: driver.id,
+                      label: `${driver.driverCode} - ${driver.fullName} (${driver.vehicleType || 'Vehicle'} • ${driver.vehicleNumber || 'No plate'})`,
+                      description: candidate ? getDriverAvailabilityBadgeMeta(candidate).description : undefined,
+                      badge: candidate?.availabilityLabel,
+                    }
+                  }),
                 ]}
                 leftIcon={<User className="w-3.5 h-3.5 text-primary" />}
               />
+              {selectedCandidate?.requiresOverride && (
+                <label className="mt-2 flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={opsOverrideConfirm} onChange={(event) => setOpsOverrideConfirm(event.target.checked)} />
+                  Confirm override for this driver
+                </label>
+              )}
               {eligibleDrivers.length === 0 && (
                 <span className="text-[10px] text-amber-700 mt-1 block">
                   No drivers currently available for {derivedVehicleType} at this scheduled slot.
                 </span>
               )}
 
-              {/* Outsourced Share configuration if outsourced driver selected */}
-              {(() => {
-                const selDriver = eligibleDrivers.find((d) => d.id === selectedDriverId)
-                if (selDriver?.driverType !== 'OUTSOURCED') return null
-
-                return (
-                  <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg space-y-1">
-                    <label className="text-[11px] font-semibold text-amber-900 block">
-                      Outsourced Agreed Share (₹)
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      step={10}
-                      value={outsourcedAmount}
-                      onChange={(e) =>
-                        setOutsourcedAmount(e.target.value === '' ? '' : Number(e.target.value))
-                      }
-                      placeholder="e.g. 800"
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg text-gray-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
-                    />
-                    {Number(outsourcedAmount) > 1000 && (
-                      <span className="text-[10px] text-amber-800 font-medium block">
-                        Amounts above ₹1,000 will be held for Lead/Head review.
-                      </span>
-                    )}
-                  </div>
-                )
-              })()}
             </div>
           </div>
         </div>

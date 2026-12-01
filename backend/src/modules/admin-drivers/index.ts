@@ -63,7 +63,10 @@ export function createAdminDriversModule(
   const router = Router();
   if (typeof (dbClientOrRepository as PrismaClient).$transaction === 'function') {
     router.use('/payouts/monthly', monthlyPayoutRouter(
-      new MonthlyPayoutService(new MonthlyPayoutRepository(dbClientOrRepository as PrismaClient)),
+      new MonthlyPayoutService(
+        new MonthlyPayoutRepository(dbClientOrRepository as PrismaClient),
+        service.notificationService
+      ),
       authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE })
     ));
   }

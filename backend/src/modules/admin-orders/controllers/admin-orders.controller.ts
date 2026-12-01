@@ -1,4 +1,6 @@
+import { BadRequestError, ForbiddenError } from '@shared/errors/app.error.js';
 import { Request, Response, NextFunction } from 'express';
+import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
 import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import { sendSuccess } from '@shared/utils/response.util.js';
 import { IAdminOrdersController, IAdminOrdersService, OrderActorContext } from '../types/admin-orders.types.js';
@@ -23,12 +25,18 @@ export class AdminOrdersController implements IAdminOrdersController {
       id: raw.id ?? raw.sub,
       role: raw.role,
       canViewPrices: raw.canViewPrices,
+      ...(Array.isArray(raw.regionIds) ? { regionIds: raw.regionIds } : {}),
     };
   }
 
   public async getOrderAnalytics(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getOrderAnalytics(req.query as any);
+      const actor = this.getActor(req, res);
+      const regionIds = actor?.role === 'OPERATIONS_EXECUTIVE' ? resolveRegionScope(actor).regionIds : undefined;
+      const result = await this.service.getOrderAnalytics({
+        ...req.query,
+        ...(regionIds && { regionIds }),
+      });
       res.status(200).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
@@ -37,7 +45,7 @@ export class AdminOrdersController implements IAdminOrdersController {
 
   public async createOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const order = await this.service.createOrder(req.body);
+      const order = await this.service.createOrder(req.body, this.getActor(req, res));
       res.status(201).json({ status: 'success', data: order });
     } catch (error) {
       next(error);
@@ -49,7 +57,7 @@ export class AdminOrdersController implements IAdminOrdersController {
       const rawQuery = (req.query ?? {}) as any;
       const actor = (req as any).admin ?? (req as any).user;
       let query = rawQuery;
-      if (rawQuery.regionId || Array.isArray(actor?.regionIds)) {
+      if (rawQuery.regionId || Array.isArray(actor?.regionIds) || actor?.role === 'OPERATIONS_EXECUTIVE') {
         const scope = resolveRegionScope(actor, rawQuery.regionId);
         if (scope.empty) {
           res.status(200).json({
@@ -66,6 +74,11 @@ export class AdminOrdersController implements IAdminOrdersController {
         }
       }
       const result = await this.service.getTriageOrders(query);
+      if (actor?.role === 'OPERATIONS_EXECUTIVE' && !hasPriceVisibility(actor)) {
+        result.items = result.items.map((order) => ({
+          ...order, amount: null, estimatedAmount: null, fareAdjustmentNote: null,
+        }));
+      }
       res.status(200).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
@@ -74,7 +87,13 @@ export class AdminOrdersController implements IAdminOrdersController {
 
   public async getOrderDetails(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getOrderDetailsWithSuggestions(req.params.id);
+      const actor = this.getActor(req, res);
+      const result = await this.service.getOrderDetailsWithSuggestions(req.params.id, actor);
+      if (actor?.role === 'OPERATIONS_EXECUTIVE' && !hasPriceVisibility(actor)) {
+        result.order = {
+          ...result.order, amount: null, estimatedAmount: null, cancellationFee: null, fareAdjustmentNote: null,
+        };
+      }
       res.status(200).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
@@ -96,7 +115,7 @@ export class AdminOrdersController implements IAdminOrdersController {
       const rawQuery = (req.query ?? {}) as any;
       const actor = (req as any).admin ?? (req as any).user;
       let regionIds: string[] | undefined;
-      if (rawQuery.regionId || Array.isArray(actor?.regionIds)) {
+      if (rawQuery.regionId || Array.isArray(actor?.regionIds) || actor?.role === 'OPERATIONS_EXECUTIVE') {
         const scope = resolveRegionScope(actor, rawQuery.regionId);
         if (scope.empty) {
           res.status(200).json({ status: 'success', data: { drivers: [] } });
@@ -108,6 +127,8 @@ export class AdminOrdersController implements IAdminOrdersController {
       const drivers = await this.service.listCandidateDrivers({
         scheduledAt: rawQuery.scheduledAt,
         excludeTripId: rawQuery.excludeTripId,
+        pickupLatitude: rawQuery.pickupLatitude,
+        pickupLongitude: rawQuery.pickupLongitude,
         regionId: rawQuery.regionId,
         ...(regionIds ? { regionIds } : {}),
       });
@@ -119,8 +140,12 @@ export class AdminOrdersController implements IAdminOrdersController {
 
   public async acceptOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.acceptOrder(req.params.id, req.body, this.getActor(req, res));
-      res.status(200).json({ status: 'success', data: result });
+      const actor = this.getActor(req, res);
+      const result = await this.service.acceptOrder(req.params.id, req.body, actor);
+      const data = actor?.role === 'OPERATIONS_EXECUTIVE' && !hasPriceVisibility(actor)
+        ? { ...result, amount: null, fareAdjustmentNote: null }
+        : result;
+      res.status(200).json({ status: 'success', data });
     } catch (error) {
       next(error);
     }
@@ -248,7 +273,7 @@ export class AdminOrdersController implements IAdminOrdersController {
       sendSuccess(
         res,
         result,
-        result.status === 'ASSIGNED' ? 'Trip updated successfully before start' : 'Active trip updated successfully',
+        'Trip updated successfully before start',
         200,
         'success',
       );
@@ -281,6 +306,12 @@ export class AdminOrdersController implements IAdminOrdersController {
     try {
       const creatorAdminId =
         (req as any).admin?.id || this.getAdminId(req, res);
+      const actor = this.getActor(req, res);
+      if (actor?.role === 'OPERATIONS_EXECUTIVE') {
+        if (!req.body.pickupRegionId) throw new BadRequestError('Select a pickup region for this trip.');
+        if (req.body.tripAmount > 0) throw new ForbiddenError('Operations cannot set the trip amount.');
+        resolveRegionScope(actor, req.body.pickupRegionId);
+      }
       const result = await this.service.createBackdatedTrip(req.body, creatorAdminId);
       sendSuccess(res, result, 'Offline trip created and queued for second-admin review', 201, 'success');
     } catch (error) {
@@ -309,7 +340,11 @@ export class AdminOrdersController implements IAdminOrdersController {
 
   public async getRecoveryTree(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getOrderRecoveryTree(req.params.id);
+      const actor = this.getActor(req, res);
+      const scoped = actor?.role === 'OPERATIONS_EXECUTIVE' || actor?.role === 'LEAD_HEAD';
+      const result = scoped
+        ? await this.service.getOrderRecoveryTree(req.params.id, resolveRegionScope(actor).regionIds)
+        : await this.service.getOrderRecoveryTree(req.params.id);
       sendSuccess(res, result, 'Order recovery lifecycle tree retrieved successfully.', 200, 'success');
     } catch (error) {
       next(error);

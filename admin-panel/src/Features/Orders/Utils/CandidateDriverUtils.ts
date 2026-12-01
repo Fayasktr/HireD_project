@@ -12,6 +12,12 @@ export function resolveOrderScheduledAtIso(
   return undefined
 }
 
+const dispatchTime = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  dateStyle: 'medium',
+  timeStyle: 'short',
+})
+
 export function getDriverAvailabilityBadgeMeta(driver: DriverSuggestion): {
   label: string
   variant: 'success' | 'warning' | 'danger' | 'default'
@@ -19,11 +25,17 @@ export function getDriverAvailabilityBadgeMeta(driver: DriverSuggestion): {
 } {
   const status = driver.availabilityStatus ?? 'AVAILABLE'
   if (status === 'BUSY') {
-    const tripLabel = driver.conflictTrip?.code ? ` (${driver.conflictTrip.code})` : ''
+    const trip = driver.conflictTrip
+    const finish = trip?.expectedCompletionAt
+      ? `Expected to finish ${dispatchTime.format(new Date(trip.expectedCompletionAt))}`
+      : 'Completion unknown'
+    const arrival = trip?.estimatedPickupArrivalAt
+      ? `Estimated at next pickup ${dispatchTime.format(new Date(trip.estimatedPickupArrivalAt))}`
+      : 'Arrival unknown'
     return {
       label: driver.availabilityLabel || 'Busy',
-      variant: 'danger',
-      description: `Conflicting trip${tripLabel} within 3h window`,
+      variant: driver.requiresOverride ? 'warning' : 'default',
+      description: [trip?.code, finish, arrival].filter(Boolean).join(' • '),
     }
   }
   if (status === 'PENDING_LEAVE') {

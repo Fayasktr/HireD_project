@@ -46,6 +46,7 @@ export interface DispatchOrderResponseDto {
 }
 
 export interface DispatchCandidateDriverDto {
+  regionIds?: string[];
   id: string;
   driverCode: string;
   fullName: string;
@@ -55,7 +56,18 @@ export interface DispatchCandidateDriverDto {
   driverType?: string | null;
   unavailableDates?: Array<{ unavailableDate: Date | string }>;
   leaveRequests?: DispatchDriverLeaveRecordDto[];
-  activeTrips: Array<{ id: string; code?: string; status: string; scheduledAt: Date }>;
+  activeTrips: Array<{
+    id: string;
+    code?: string;
+    status: string;
+    scheduledAt: Date;
+    execution?: { startedAt: Date | null } | null;
+    route?: {
+      etaMinutes: number;
+      destinationLatitude: { toString(): string };
+      destinationLongitude: { toString(): string };
+    } | null;
+  }>;
 }
 
 export type CandidateDriverAvailabilityStatus =
@@ -68,6 +80,8 @@ export interface CandidateDriverConflictTripDto {
   id: string;
   code: string;
   scheduledAt: string;
+  expectedCompletionAt: string | null;
+  estimatedPickupArrivalAt: string | null;
 }
 
 export interface CandidateDriverItemDto {
@@ -88,6 +102,8 @@ export interface CandidateDriverItemDto {
 }
 
 export interface ListCandidateDriversQueryDto {
+  pickupLatitude?: number;
+  pickupLongitude?: number;
   scheduledAt?: Date;
   excludeTripId?: string;
   regionId?: string;
@@ -150,14 +166,18 @@ export interface ReassignTripRepoInput {
 }
 
 export interface AdminTripProps {
+  pickupRegionId?: string | null;
   id: string;
   code: string;
   orderId: string | null;
+  companyId?: string | null;
   driverId: string;
   status: string;
   scheduledAt: Date;
   notes?: string | null;
   closureNote?: string | null;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
   startedAt?: Date | null;
   endedAt?: Date | null;
   isBackdated?: boolean;
@@ -171,10 +191,14 @@ export class AdminTripEntity {
   public get id(): string { return this.tripProps.id; }
   public get code(): string { return this.tripProps.code; }
   public get orderId(): string | null { return this.tripProps.orderId; }
+  public get companyId(): string | null { return this.tripProps.companyId ?? null; }
   public get driverId(): string { return this.tripProps.driverId; }
+  public get pickupRegionId(): string | null { return this.tripProps.pickupRegionId ?? null; }
   public get status(): string { return this.tripProps.status; }
   public get scheduledAt(): Date { return this.tripProps.scheduledAt; }
   public get notes(): string | null { return this.tripProps.notes ?? null; }
+  public get pickupLatitude(): number | undefined { return this.tripProps.pickupLatitude; }
+  public get pickupLongitude(): number | undefined { return this.tripProps.pickupLongitude; }
   public get closureNote(): string | null { return this.tripProps.closureNote ?? null; }
   public get startedAt(): Date | null { return this.tripProps.startedAt ?? null; }
   public get endedAt(): Date | null { return this.tripProps.endedAt ?? null; }

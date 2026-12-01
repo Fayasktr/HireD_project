@@ -11,7 +11,9 @@ import {
   X,
   SlidersHorizontal,
   Loader2,
+  Layers,
 } from 'lucide-react';
+import { TRIP_CATEGORY_META, type B2BTripCategory } from '../constants/tripCategories';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
 import { useMyRequestsPageState } from '../hooks/useMyRequestsPageState';
@@ -58,6 +60,7 @@ import '../components/my-requests/myRequests.css';
 const STATUS_DISPLAY_LABELS: Record<string, string> = {
   ALL: 'All Statuses',
   RECEIVED: 'Pending',
+  HELD_FOR_CREDIT_APPROVAL: 'Credit Hold',
   ACCEPTED: 'Accepted',
   DRIVER_ASSIGNED: 'Driver Assigned',
   ONGOING: 'Ongoing',
@@ -131,6 +134,8 @@ export const MyRequestsPage: React.FC = () => {
     handleRebookSlot,
     handleEditRequest,
     handleApplyFilters,
+    handleClearStatusFilter,
+    handleClearCategoryFilter,
     handleResetAllFilters,
   } = useMyRequestsPageState();
 
@@ -270,12 +275,27 @@ export const MyRequestsPage: React.FC = () => {
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedStatusTab('ALL');
-                        setCurrentPage(1);
-                      }}
+                      onClick={handleClearStatusFilter}
                       className="hover:text-rose-600 cursor-pointer ml-0.5"
                       title="Clear status filter"
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                )}
+                {appliedFilters.category && appliedFilters.category !== 'ALL' && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-[#6F2794] border border-[#6F2794]/20 rounded-lg shadow-2xs font-medium">
+                    <Layers size={12} className="text-[#6F2794]" />
+                    <span>
+                      Category:{' '}
+                      {TRIP_CATEGORY_META[appliedFilters.category as B2BTripCategory]?.label ||
+                        appliedFilters.category}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleClearCategoryFilter}
+                      className="hover:text-rose-600 cursor-pointer ml-0.5"
+                      title="Clear category filter"
                     >
                       <X size={12} />
                     </button>

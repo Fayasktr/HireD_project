@@ -46,16 +46,6 @@ export const liveTripsQuerySchema = z
       .trim()
       .max(100, { message: 'Search query must not exceed 100 characters' })
       .optional(),
-    hasConcern: z
-      .preprocess((val) => {
-        if (typeof val === 'string') {
-          const lower = val.toLowerCase().trim();
-          if (lower === 'true' || lower === '1') return true;
-          if (lower === 'false' || lower === '0') return false;
-        }
-        return val;
-      }, z.boolean({ invalid_type_error: 'hasConcern must be a boolean' }).optional())
-      .optional(),
     entityType: z.enum(['B2B', 'B2C']).optional(),
     category: z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS', 'B2C']).optional(),
     b2cType: z.enum(['ONE_WAY', 'ROUND_TRIP']).optional(),
@@ -110,6 +100,7 @@ const normalizeTripsListStatus = (value: unknown) => {
 // trips management list schema supporting ALL, STARTED/ONGOING, COMPLETED/CLOSED, ASSIGNED, UNASSIGNED, CANCELLED
 export const tripsListQuerySchema = liveTripsQuerySchema
   .extend({
+    delayed: booleanQuerySchema.optional(),
     status: z
       .preprocess(
         normalizeTripsListStatus,

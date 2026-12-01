@@ -3,12 +3,12 @@ import { sendSuccess } from '@shared/utils/response.util.js';
 import { IDriverTripsService } from '../services/driver-trips.service.js';
 import {
   parseAddTripExpenseRequest,
+  parseClosureEvidenceRequest,
   parseCloseSelfieUploadRequest,
   parseCloseTripRequest,
   parseConcernId,
-  parseCreateDriverConcernRequest,
+  parseEmptyTripRequest,
   parseExpenseReceiptUploadRequest,
-  parseRaiseTripConcernRequest,
   parseStartSelfieUploadRequest,
   parseStartTripRequest,
   parseSubmitDiscrepancyExplanationRequest,
@@ -54,22 +54,28 @@ export class DriverTripsController {
     sendSuccess(res, trip, 'Trip closed successfully');
   }
 
+  async confirmZeroExpenses(req: Request, res: Response): Promise<void> {
+    const tripId = parseEmptyTripRequest(req.params.tripId, req.body);
+    const progress = await this.service.confirmZeroExpenses(res.locals.driverId as string, tripId);
+    sendSuccess(res, progress, 'Trip expense confirmation saved');
+  }
+
+  async saveClosureEvidence(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseClosureEvidenceRequest(req.params.tripId, req.body);
+    const progress = await this.service.saveClosureEvidence(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, progress, 'Trip closure evidence saved');
+  }
+
+  async requestClosureOtp(req: Request, res: Response): Promise<void> {
+    const tripId = parseEmptyTripRequest(req.params.tripId, req.body);
+    const progress = await this.service.requestClosureOtp(res.locals.driverId as string, tripId);
+    sendSuccess(res, progress, 'Trip closure OTP status retrieved');
+  }
+
   async submitDiscrepancyExplanation(req: Request, res: Response): Promise<void> {
     const { tripId, dto } = parseSubmitDiscrepancyExplanationRequest(req.params.tripId, req.body);
     const result = await this.service.submitDiscrepancyExplanation(res.locals.driverId as string, tripId, dto);
     sendSuccess(res, result, 'Discrepancy explanation submitted successfully');
-  }
-
-  async raiseConcern(req: Request, res: Response): Promise<void> {
-    const { tripId, dto } = parseRaiseTripConcernRequest(req.params.tripId, req.body);
-    await this.service.raiseConcern(res.locals.driverId as string, tripId, dto);
-    sendSuccess(res, { ok: true }, 'Concern raised successfully');
-  }
-
-  async createConcern(req: Request, res: Response): Promise<void> {
-    const { tripId, dto } = parseCreateDriverConcernRequest(req.params.tripId, req.body);
-    const concern = await this.service.createConcern(res.locals.driverId as string, tripId, dto);
-    res.status(201).json({ success: true, message: 'Concern created successfully', concernId: concern.id, status: concern.status });
   }
 
   async getConcern(req: Request, res: Response): Promise<void> {

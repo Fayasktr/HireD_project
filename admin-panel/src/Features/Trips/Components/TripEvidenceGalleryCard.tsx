@@ -262,23 +262,36 @@ export const TripEvidenceGalleryCard: React.FC<TripEvidenceGalleryCardProps> = (
                 <ClipboardCheck className="w-3.5 h-3.5 text-primary" />
                 Work Type Checklist ({customChecklist.length})
               </span>
-              <div className="space-y-1.5">
+              <ul role="list" aria-label="Work Type Checklist" className="divide-y divide-border">
                 {customChecklist.map((item) => (
-                  <div key={item.id} className="flex items-center justify-between gap-2">
-                    <span className="text-text">{item.label}</span>
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                        item.completed
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-gray-100 text-gray-600 border-gray-200'
-                      }`}
-                    >
-                      {item.completed && <CheckCircle2 className="w-3 h-3" />}
-                      {item.completed ? 'Completed' : 'Pending'}
-                    </span>
-                  </div>
+                  <li key={item.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-semibold text-text wrap-anywhere">{item.label}</span>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          item.completed
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-gray-100 text-gray-600 border-gray-200'
+                        }`}
+                      >
+                        {item.completed && <CheckCircle2 className="w-3 h-3" />}
+                        {item.completed ? 'Completed' : 'Pending'}
+                      </span>
+                    </div>
+                    {item.value != null && item.value !== '' && (
+                      <dl className="rounded-lg border border-border bg-surface px-3 py-2">
+                        <dt className="text-[11px] font-medium text-text-muted">Driver response</dt>
+                        <dd className="mt-0.5 whitespace-pre-wrap wrap-anywhere text-sm text-text">{item.value}</dd>
+                      </dl>
+                    )}
+                    {item.photo?.viewUrl && (
+                      <div className="w-full max-w-48">
+                        <PhotoThumb title={item.label} photo={item.photo} onSelect={setPreviewPhoto} />
+                      </div>
+                    )}
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           )}
         </div>

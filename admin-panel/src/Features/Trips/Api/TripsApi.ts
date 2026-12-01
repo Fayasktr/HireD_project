@@ -44,6 +44,8 @@ export function normalizeTrip(raw: unknown): Trip {
     DRIVER_REACHED_PICKUP: 'ASSIGNED',
     CLOSED: 'COMPLETED',
     CANCELLED: 'CANCELLED',
+    FAILED: 'FAILED',
+    INTERRUPTED: 'INTERRUPTED',
     UNASSIGNED: 'UNASSIGNED',
   }
 
@@ -82,6 +84,11 @@ export function normalizeTrip(raw: unknown): Trip {
     id: String(r.id ?? ''),
     tripCode: String(r.code || r.tripCode || ''),
     orderCode: (r.orderCode as string) || undefined,
+    orderId: typeof r.orderId === 'string' ? r.orderId : null,
+    operationalStatus: rawStatus === 'STARTED' ? 'ONGOING' : rawStatus,
+    orderStatus: typeof r.orderStatus === 'string' ? r.orderStatus : null,
+    recoveryOrderId: typeof r.recoveryOrderId === 'string' ? r.recoveryOrderId : null,
+    requiresRescueDriver: r.requiresRescueDriver === true,
     clientName: resolvedClientName,
     contactPersonName: resolvedContactName,
     contactPersonPhone: resolvedContactPhone,
@@ -112,14 +119,16 @@ export function normalizeTrip(raw: unknown): Trip {
           ? Number(commercial.tripAmount) - Number(commercial.walletCreditAmount)
           : undefined,
     status,
+    isDashboardDelayed: r.isDashboardDelayed === true,
     otpCode: String(r.dropOtp || r.otpCode || ''),
     driverId: (driver.id as string) || (r.driverId as string) || null,
-    driverName: (driver.name as string) || (r.driverName as string) || null,
+    driverName: (driver.fullName as string) || (driver.name as string) || (r.driverName as string) || null,
     driverPhone: (driver.phone as string) || (r.driverPhone as string) || null,
     driverVehicleNumber: (vehicle.registrationNumber as string) || (r.driverVehicleNumber as string) || null,
     driverType: (driver.driverType as string) || (r.driverType as string) || null,
     outsourcedAmount: r.outsourcedAmount != null ? Number(r.outsourcedAmount) : (r.outsourcedShare != null ? Number(r.outsourcedShare) : null),
-    isHeldForReview: Boolean(r.isHeldForReview || (r.outsourcedAmount != null && Number(r.outsourcedAmount) > 1000 && r.isHeldForReview !== false)),
+    isHeldForReview: r.isHeldForReview === true,
+    outsourcedShareStatus: r.outsourcedShareStatus as Trip['outsourcedShareStatus'],
     configuredByAdminId: (r.configuredByAdminId as string) || null,
     configuredByAdminName: (r.configuredByAdminName as string) || null,
     assignedAt: (r.assignedAt as string) || (timing.scheduledAt as string) || null,
@@ -129,6 +138,7 @@ export function normalizeTrip(raw: unknown): Trip {
     b2cType,
     b2cDetail: b2cDetail as Trip['b2cDetail'],
     pickupRegionId: (r.pickupRegionId as string | null) ?? null,
+    isEditable: typeof r.isEditable === 'boolean' ? r.isEditable : undefined,
     isAmountEditable: r.isAmountEditable !== undefined ? Boolean(r.isAmountEditable) : true,
     amountEditLockReason: (r.amountEditLockReason as string | null) ?? null,
     category: (r.category as TripCategory) || (entityType === 'B2C' ? undefined : 'DELIVERY'),
@@ -177,10 +187,19 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 const inFlightTripRequests = new Map<string, Promise<{ data: Trip[]; total: number; page: number; limit: number }>>()
 let inFlightSummaryPromise: Promise<TripsSummary> | null = null
 
+export interface RecoveryAttempt {
+  tripId: string
+  tripCode: string
+  status: string
+  childRescueTrips: RecoveryAttempt[]
+}
+
 export const tripsApi = {
   async getTrips(params?: {
+    driverId?: string
     search?: string
     status?: TripStatus
+    delayed?: boolean
     page?: number
     limit?: number
     regionId?: string
@@ -297,8 +316,8 @@ export const tripsApi = {
     driverPhone?: string
     driverVehicleNumber?: string
     reason?: string
-    outsourcedAmount?: number
-  }): Promise<Trip> {
+    opsOverrideConfirm?: boolean
+  }): Promise<{ id: string }> {
     try {
       const res = await httpClient
         .post(TRIP_ENDPOINTS.ASSIGN(params.tripId), params)
@@ -307,13 +326,13 @@ export const tripsApi = {
             return httpClient.post(TRIP_ENDPOINTS.REASSIGN(params.tripId), {
               newDriverId: params.driverId,
               reason: params.reason || 'Operational driver assignment via dispatch desk',
-              outsourcedAmount: params.outsourcedAmount,
+              opsOverrideConfirm: params.opsOverrideConfirm,
             })
           }
           throw err
         })
       const data = res.data?.data || res.data
-      return normalizeTrip(data?.trip || data)
+      return { id: data?.trip?.id ?? data?.tripId ?? data?.id ?? params.tripId }
     } catch (err) {
       throw toApiError(err)
     }
@@ -321,19 +340,11 @@ export const tripsApi = {
 
   async updateOutsourcedShare(
     tripId: string,
-    payload: { outsourcedAmount: number; reason?: string }
-  ): Promise<Trip> {
+    payload: { outsourcedAmount: number; notes?: string }
+  ): Promise<{ reviewStage?: 'ADMIN_CONFIRMATION' | 'LEAD_HEAD_SIGN_OFF' | null }> {
     try {
-      const res = await httpClient
-        .patch(TRIP_ENDPOINTS.TRIP(tripId), payload)
-        .catch(async (err) => {
-          if (err?.response?.status === 404 || err?.response?.status === 405) {
-            return httpClient.post(`${TRIP_ENDPOINTS.TRIP(tripId)}/outsourced-share`, payload)
-          }
-          throw err
-        })
-      const data = res.data?.data || res.data
-      return normalizeTrip(data?.trip || data)
+      const res = await httpClient.patch(TRIP_ENDPOINTS.OUTSOURCED_SHARE(tripId), payload)
+      return res.data?.data || res.data
     } catch (err) {
       throw toApiError(err)
     }
@@ -351,6 +362,35 @@ export const tripsApi = {
       })
       const data = res.data?.data || res.data
       return normalizeTrip(data?.trip || data)
+    } catch (err) {
+      throw toApiError(err)
+    }
+  },
+
+  async getRecoveryHistory(orderId: string): Promise<{ orderCode: string; rootTrip: RecoveryAttempt | null }> {
+    const res = await httpClient.get(`/api/v1/staff/orders/${encodeURIComponent(orderId)}/recovery-tree`)
+    return res.data.data
+  },
+
+  async listReplacementVehicles(tripId: string): Promise<Array<{ id: string; registrationNumber: string; makeAndModel: string }>> {
+    const res = await httpClient.get(`${TRIP_ENDPOINTS.TRIP(tripId)}/replacement-vehicles`)
+    return res.data?.data ?? []
+  },
+
+  async runRecovery(
+    tripId: string,
+    action: 'interrupt' | 'fail' | 'cancel' | 'recover' | 'cancel-order' | 'replace-vehicle' | 'regenerate-otp',
+    payload: Record<string, string | number | boolean>,
+    orderId?: string | null,
+  ): Promise<{ rescueTripId?: string }> {
+    try {
+      const url = action === 'regenerate-otp'
+        ? `/api/v1/staff/orders/${encodeURIComponent(orderId ?? '')}/otp/regenerate`
+        : `${TRIP_ENDPOINTS.TRIP(tripId)}/${action}`
+      const res = action === 'replace-vehicle'
+        ? await httpClient.patch(url, payload)
+        : await httpClient.post(url, payload)
+      return res.data?.data ?? {}
     } catch (err) {
       throw toApiError(err)
     }

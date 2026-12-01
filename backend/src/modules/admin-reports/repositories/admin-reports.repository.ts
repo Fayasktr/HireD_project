@@ -203,13 +203,16 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
   }
 
   public async findTripsForReports(filters: {
+    regionIds?: string[];
     startDate?: Date;
     endDate?: Date;
     driverId?: string;
     companyId?: string;
     statuses?: TripStatus[];
   }): Promise<RawTripReportEntity[]> {
-    const where: Prisma.TripWhereInput = {};
+    const where: Prisma.TripWhereInput = filters.regionIds
+      ? { pickupRegionId: { in: filters.regionIds } }
+      : {};
 
     if (filters.startDate || filters.endDate) {
       where.scheduledAt = {};
@@ -235,13 +238,16 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
   }
 
   public async findOrdersForReports(filters: {
+    regionIds?: string[];
     startDate?: Date;
     endDate?: Date;
     companyId?: string;
     source?: OrderSource;
     statuses?: OrderStatus[];
   }): Promise<RawOrderReportEntity[]> {
-    const where: Prisma.OrderWhereInput = {};
+    const where: Prisma.OrderWhereInput = filters.regionIds
+      ? { pickupRegionId: { in: filters.regionIds } }
+      : {};
 
     if (filters.startDate || filters.endDate) {
       where.createdAt = {};
@@ -265,20 +271,23 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
   }
 
   public async findDriversForReports(filters: {
+    regionIds?: string[];
     driverId?: string;
     vehicleType?: string;
     status?: DriverStatus;
     startDate?: Date;
     endDate?: Date;
   }): Promise<RawDriverReportEntity[]> {
-    const where: Prisma.DriverWhereInput = {};
+    const where = reportDriverRegionFilter(filters.regionIds);
     if (filters.driverId) where.id = filters.driverId;
     if (filters.vehicleType) {
       where.vehicleTypes = { has: filters.vehicleType as DriverVehicleCapability };
     }
     if (filters.status) where.status = filters.status;
 
-    const tripWhere: Prisma.TripWhereInput = {};
+    const tripWhere: Prisma.TripWhereInput = filters.regionIds
+      ? { pickupRegionId: { in: filters.regionIds } }
+      : {};
     if (filters.startDate || filters.endDate) {
       tripWhere.scheduledAt = {};
       if (filters.startDate) tripWhere.scheduledAt.gte = filters.startDate;
@@ -298,7 +307,9 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
           where: tripWhere,
           include: tripReportInclude,
         },
-        tripExpenses: true,
+        tripExpenses: filters.regionIds
+          ? { where: { trip: { pickupRegionId: { in: filters.regionIds } } } }
+          : true,
       },
       orderBy: { user: { fullName: 'asc' } },
     });
@@ -331,14 +342,19 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
   }
 
   public async findCompaniesForReports(filters: {
+    regionIds?: string[];
     companyId?: string;
     startDate?: Date;
     endDate?: Date;
   }): Promise<RawCompanyReportEntity[]> {
-    const where: Prisma.CompanyWhereInput = {};
+    const where: Prisma.CompanyWhereInput = filters.regionIds
+      ? { regions: { some: { regionId: { in: filters.regionIds } } } }
+      : {};
     if (filters.companyId) where.id = filters.companyId;
 
-    const orderWhere: Prisma.OrderWhereInput = {};
+    const orderWhere: Prisma.OrderWhereInput = filters.regionIds
+      ? { pickupRegionId: { in: filters.regionIds } }
+      : {};
     if (filters.startDate || filters.endDate) {
       orderWhere.createdAt = {};
       if (filters.startDate) orderWhere.createdAt.gte = filters.startDate;
@@ -373,9 +389,20 @@ export class PrismaAdminReportsRepository implements IAdminReportsRepository {
     }));
   }
 
-  public async countActiveDrivers(): Promise<number> {
+  public async countActiveDrivers(regionIds?: string[]): Promise<number> {
     return this.prisma.driver.count({
-      where: { status: DriverStatus.ACTIVE },
+      where: { status: DriverStatus.ACTIVE, ...reportDriverRegionFilter(regionIds) },
     });
   }
+}
+
+
+function reportDriverRegionFilter(regionIds?: string[]): Prisma.DriverWhereInput {
+  if (!regionIds) return {};
+  return {
+    OR: [
+      { regionId: { in: regionIds } },
+      { assignedRegions: { some: { regionId: { in: regionIds } } } },
+    ],
+  };
 }

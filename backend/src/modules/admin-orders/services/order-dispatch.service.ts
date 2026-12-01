@@ -1,5 +1,5 @@
 import { env } from '@config/env.config.js';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
 import { NotFoundError, BadRequestError, ForbiddenError, ConflictError } from '@shared/errors/app.error.js';
 import { estimateTransit } from '@shared/utils/distance.util.js';
 import { logger } from '@shared/utils/logger.util.js';
@@ -38,6 +38,58 @@ const AVAILABILITY_SORT_ORDER: Record<CandidateDriverAvailabilityStatus, number>
   BUSY: 3,
 };
 
+type Pickup = { pickupLatitude?: number | null; pickupLongitude?: number | null };
+
+function assessTripSchedule(
+  trips: DispatchCandidateDriverDto['activeTrips'],
+  scheduledAt: Date,
+  pickup: Pickup,
+  excludeTripId?: string,
+) {
+  const pickupMs = scheduledAt.getTime();
+  const now = Date.now();
+  const { pickupLatitude, pickupLongitude } = pickup;
+  const commitments = trips.flatMap((trip) => {
+    if (trip.id === excludeTripId) return [];
+    const tripMs = new Date(trip.scheduledAt).getTime();
+    const ongoing = trip.status !== 'ASSIGNED';
+    const startsLater = !ongoing && tripMs >= pickupMs;
+    const start = ongoing ? trip.execution?.startedAt : trip.scheduledAt;
+    const route = trip.route;
+    const completionMs = start && route && route.etaMinutes > 0
+      ? new Date(start).getTime() + route.etaMinutes * 60_000
+      : null;
+    // shortcut: use the existing window for nearby later bookings until pickup queries include the new trip duration.
+    if (startsLater && tripMs - pickupMs > THREE_HOURS_MS) return [];
+    if (!ongoing && !startsLater && tripMs < now && pickupMs - tripMs > THREE_HOURS_MS &&
+        (completionMs === null || completionMs < now)) return [];
+
+    const arrivalMs = !startsLater && trip.status !== 'ISSUE_IN_BETWEEN_TRIP' && route && completionMs !== null && completionMs >= now &&
+      pickupLatitude != null && pickupLongitude != null
+      ? completionMs + 60_000 * estimateTransit(
+        { latitude: Number(route.destinationLatitude), longitude: Number(route.destinationLongitude) },
+        { latitude: pickupLatitude, longitude: pickupLongitude },
+      ).etaMinutes
+      : null;
+
+    const onTime = arrivalMs !== null && arrivalMs <= pickupMs;
+    return [{
+      onTime,
+      trip: {
+        id: trip.id,
+        code: trip.code ?? trip.id.slice(0, 8),
+        scheduledAt: new Date(trip.scheduledAt).toISOString(),
+        expectedCompletionAt: completionMs !== null ? new Date(completionMs).toISOString() : null,
+        estimatedPickupArrivalAt: arrivalMs !== null ? new Date(arrivalMs).toISOString() : null,
+      },
+    }];
+  });
+  return commitments.sort((a, b) =>
+    Number(a.onTime) - Number(b.onTime) ||
+    (b.trip.estimatedPickupArrivalAt ?? '').localeCompare(a.trip.estimatedPickupArrivalAt ?? ''),
+  )[0];
+}
+
 export class OrderDispatchService {
   constructor(
     private readonly repo: IAdminOrdersRepository,
@@ -54,7 +106,6 @@ export class OrderDispatchService {
     }
 
     const scheduledAt = query.scheduledAt ?? new Date();
-    const scheduledMs = scheduledAt.getTime();
     const scheduledDateStr = toLocalIsoDate(scheduledAt, env.AVAILABILITY_TIMEZONE);
     const utcDateStr = scheduledAt.toISOString().slice(0, 10);
 
@@ -91,40 +142,22 @@ export class OrderDispatchService {
         if (isLegacyUnavailable) continue;
       }
 
-      const conflictingTrip = driver.activeTrips.find((trip) => {
-        if (query.excludeTripId && trip.id === query.excludeTripId) return false;
-        const tripMs =
-          trip.scheduledAt instanceof Date
-            ? trip.scheduledAt.getTime()
-            : new Date(trip.scheduledAt).getTime();
-        return Math.abs(tripMs - scheduledMs) <= THREE_HOURS_MS;
-      });
-
+      const commitment = assessTripSchedule(driver.activeTrips, scheduledAt, query, query.excludeTripId);
       let availabilityStatus: CandidateDriverAvailabilityStatus = 'AVAILABLE';
       let availabilityLabel = 'Available';
-      let isSelectable = true;
-      let requiresOverride = false;
-      let conflictTrip: CandidateDriverItemDto['conflictTrip'] = null;
+      const unmarked = leaveRecord?.responseStatus === 'NOT_MARKED';
+      const requiresOverride = unmarked || Boolean(commitment && !commitment.onTime);
 
-      if (conflictingTrip) {
+      if (commitment) {
         availabilityStatus = 'BUSY';
-        availabilityLabel = 'Busy';
-        isSelectable = false;
-        conflictTrip = {
-          id: conflictingTrip.id,
-          code: conflictingTrip.code ?? conflictingTrip.id.slice(0, 8),
-          scheduledAt:
-            conflictingTrip.scheduledAt instanceof Date
-              ? conflictingTrip.scheduledAt.toISOString()
-              : new Date(conflictingTrip.scheduledAt).toISOString(),
-        };
+        availabilityLabel = commitment.onTime ? 'On time' :
+          commitment.trip.estimatedPickupArrivalAt ? 'Expected late' : 'Arrival unknown';
       } else if (leaveRecord?.responseStatus === 'NO' && leaveRecord.requestStatus === 'PENDING') {
         availabilityStatus = 'PENDING_LEAVE';
         availabilityLabel = 'Pending Leave';
-      } else if (leaveRecord?.responseStatus === 'NOT_MARKED') {
+      } else if (unmarked) {
         availabilityStatus = 'UNMARKED';
         availabilityLabel = 'Unmarked';
-        requiresOverride = true;
       }
 
       candidates.push({
@@ -139,9 +172,9 @@ export class OrderDispatchService {
         driverType: driver.driverType ?? null,
         availabilityStatus,
         availabilityLabel,
-        isSelectable,
+        isSelectable: true,
         requiresOverride,
-        conflictTrip,
+        conflictTrip: commitment?.trip ?? null,
       });
     }
 
@@ -150,17 +183,18 @@ export class OrderDispatchService {
         AVAILABILITY_SORT_ORDER[a.availabilityStatus] -
         AVAILABILITY_SORT_ORDER[b.availabilityStatus];
       if (rankDiff !== 0) return rankDiff;
-      return a.fullName.localeCompare(b.fullName);
+      const onTimeDiff = Number(b.availabilityLabel === 'On time') - Number(a.availabilityLabel === 'On time');
+      return onTimeDiff || a.fullName.localeCompare(b.fullName);
     });
 
     return candidates;
   }
 
-  // verify driver is active, available on scheduled date, and conflict-free
+  // verify driver availability and confirmed overrides
   public async validateCandidateDriver(
     driverId: string,
     scheduledAt: Date,
-    options: { isReplacement?: boolean; excludeTripId?: string; opsOverrideConfirm?: boolean } = {}
+    options: Pickup & { isReplacement?: boolean; excludeTripId?: string; opsOverrideConfirm?: boolean; pickupRegionId?: string | null } = {}
   ): Promise<{ driver: DispatchCandidateDriverDto; availabilityWarning?: AvailabilityWarningDto }> {
     const label = options.isReplacement ? 'Replacement driver' : 'Driver';
     const selectLabel = options.isReplacement ? 'Selected replacement driver' : 'Selected driver';
@@ -168,6 +202,10 @@ export class OrderDispatchService {
     const driver = await this.repo.findDriverForDispatch(driverId);
     if (!driver || driver.status !== 'ACTIVE') {
       throw new BadRequestError(`${selectLabel} is not active or not found`);
+    }
+
+    if (options.pickupRegionId && !driver.regionIds?.includes(options.pickupRegionId)) {
+      throw new BadRequestError('The driver is not assigned to the trip pickup region.');
     }
 
     const scheduledDateStr = toLocalIsoDate(scheduledAt, env.AVAILABILITY_TIMEZONE);
@@ -217,16 +255,9 @@ export class OrderDispatchService {
       }
     }
 
-    const scheduledMs = scheduledAt.getTime();
-    const hasConflict = driver.activeTrips.some((trip) => {
-      if (options.excludeTripId && trip.id === options.excludeTripId) return false;
-      const tripMs = trip.scheduledAt instanceof Date
-        ? trip.scheduledAt.getTime()
-        : new Date(trip.scheduledAt).getTime();
-      return Math.abs(tripMs - scheduledMs) <= THREE_HOURS_MS;
-    });
-    if (hasConflict) {
-      throw new BadRequestError(`${label} has a conflicting scheduled trip within the 3-hour window`);
+    const commitment = assessTripSchedule(driver.activeTrips, scheduledAt, options, options.excludeTripId);
+    if (commitment && !commitment.onTime && !options.opsOverrideConfirm) {
+      throw new BadRequestError(`${label} has a trip commitment with a late or unknown pickup arrival; confirm the dispatch override`);
     }
 
     return { driver, availabilityWarning };
@@ -266,7 +297,7 @@ export class OrderDispatchService {
 
     let fareUpdate: CreateTripFromOrderRepoInput['fareUpdate'];
     if (!acceptance && dto.amount !== undefined && dto.amount !== null) {
-      const canEditPrice = actor ? hasPriceVisibility(actor) : true;
+      const canEditPrice = !actor || STAFF_ROLE_GROUPS.FINANCE_WRITE.some((role) => role === actor.role);
       if (!canEditPrice) {
         throw new ForbiddenError('You do not have permission to edit order fares');
       }
@@ -302,7 +333,12 @@ export class OrderDispatchService {
     const { driver, availabilityWarning } = await this.validateCandidateDriver(
       dto.driverId,
       effectiveScheduledAt,
-      { opsOverrideConfirm: dto.opsOverrideConfirm },
+      {
+        opsOverrideConfirm: dto.opsOverrideConfirm,
+        pickupRegionId: order.pickupRegionId,
+        pickupLatitude: order.pickupLatitude,
+        pickupLongitude: order.pickupLongitude,
+      },
     );
 
     const deliveryOtp = normalizeSixDigitOtp(order.deliveryOtp) ?? generateSixDigitOtp();
@@ -380,7 +416,11 @@ export class OrderDispatchService {
     const { driver, availabilityWarning } = await this.validateCandidateDriver(
       dto.driverId,
       scheduledAt,
-      { opsOverrideConfirm: dto.opsOverrideConfirm },
+      {
+        opsOverrideConfirm: dto.opsOverrideConfirm,
+        pickupLatitude: dto.pickupLatitude,
+        pickupLongitude: dto.pickupLongitude,
+      },
     );
     const dropOtp = generateSixDigitOtp();
 
@@ -467,6 +507,9 @@ export class OrderDispatchService {
     const { availabilityWarning } = await this.validateCandidateDriver(dto.newDriverId, trip.scheduledAt, {
       isReplacement: true,
       excludeTripId: trip.id,
+      pickupRegionId: trip.pickupRegionId,
+      pickupLatitude: trip.pickupLatitude,
+      pickupLongitude: trip.pickupLongitude,
       opsOverrideConfirm: dto.opsOverrideConfirm,
     });
 
@@ -490,6 +533,19 @@ export class OrderDispatchService {
       body: `Trip ${result.trip.code} has been reassigned.`,
       data: { type: 'TRIP_REASSIGNED', tripId: result.trip.id, tripCode: result.trip.code },
     });
+    if (trip.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: trip.companyId,
+        title: 'Driver Reassigned',
+        body: `Driver for trip ${result.trip.code} has been reassigned to ${result.newDriver.fullName ?? result.newDriver.driverCode}.`,
+        type: 'DRIVER_REASSIGNED',
+        data: {
+          tripId: result.trip.id,
+          tripCode: result.trip.code,
+          ...(result.trip.orderId ? { orderId: result.trip.orderId } : {}),
+        },
+      });
+    }
 
     await this.activityLogger.recordSafe({
       tripId: result.trip.id,

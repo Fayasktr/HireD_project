@@ -85,7 +85,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       responseStatus: 'NOT_MARKED' | 'YES' | 'NO';
       requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
     }>;
-    trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
+    regionIds?: string[];
+    trips?: DispatchCandidateDriverDto['activeTrips'];
   }>();
   private clientPriceCharts = new Map<string, NonNullable<OrderEstimateContextRecord['clientChart']>>();
   private activeDriverPayoutChart: OrderEstimateContextRecord['driverChart'] = null;
@@ -185,7 +186,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       responseStatus: 'NOT_MARKED' | 'YES' | 'NO';
       requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
     }>;
-    trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
+    regionIds?: string[];
+    trips?: DispatchCandidateDriverDto['activeTrips'];
   }): void {
     this.drivers.set(driver.id, driver);
   }
@@ -555,6 +557,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         status: order.status,
         source: order.source,
         companyId: order.companyId,
+        pickupRegionId: order.pickupRegionId,
         pickupAddress: order.pickupAddress,
         pickupLatitude: order.pickupLatitude,
         pickupLongitude: order.pickupLongitude,
@@ -595,6 +598,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: order.status,
       source: order.source,
       companyId: order.companyId,
+      pickupRegionId: order.pickupRegionId,
       pickupAddress: order.pickupAddress,
       pickupLatitude: order.pickupLatitude,
       pickupLongitude: order.pickupLongitude,
@@ -874,6 +878,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       unavailableDates: unavail,
       leaveRequests: driver.leaveRequests ?? [],
       activeTrips: trips,
+      regionIds: driver.regionIds,
     };
   }
 

@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Document Title** | HireD Master API Reference & OpenAPI 3.0.3 Architecture Guide |
 | **Document Path** | [`docs/api/README.md`](file:///c:/Users/FAYAS/Desktop/Buildathon/docs/api/README.md) |
-| **OpenAPI 3.0.3 Specification** | [`openapi.json`](file:///c:/Users/FAYAS/Desktop/Buildathon/docs/api/openapi.json) (593 KB, 180 Endpoints, 198 Operations) |
+| **OpenAPI 3.0.3 Specification** | [`openapi.json`](./openapi.json) |
 | **YAML Specification** | [`openapi.yaml`](file:///c:/Users/FAYAS/Desktop/Buildathon/docs/api/openapi.yaml) (407 KB) |
 | **Interactive Offline Viewer** | [`index.html`](./index.html) (320 KB Self-Contained Swagger UI) |
 | **Target Audience** | Backend Engineers, Frontend Developers (React & Flutter), QA Automation Testers, Solutions Architects |
@@ -385,7 +385,7 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 | `POST` | `/api/v1/admin/trips/{id}/cancel` | AdminBearerAuth | **Cancel Active Trip**<br>Cancels operational trip with disposition notes. |
 | `POST` | `/api/v1/admin/trips/{id}/recover` | AdminBearerAuth | **Trip Recovery Endpoint**<br>Recovery lifecycle endpoint (parent/rescue linkage normalized to vehicle replacement and reassignment). |
 | `GET` | `/api/v1/admin/trips/live` | AdminBearerAuth | **Live Operational Trips Telemetry Monitor**<br>Real-time list of all active highway trips with ETA, speed, and driver locations. |
-| `GET` | `/api/v1/admin/trips/live/{id}` | AdminBearerAuth | **Live Driver Coordinate Stream**<br>Returns live telemetry coordinates and speed for active trip. |
+| `GET` | `/api/v1/staff/trips/live/{id}` | AdminBearerAuth | **Active Trip Details**<br>Returns active trip details, route addresses, and timing. |
 | `PATCH` | `/api/v1/admin/trips/{id}/replace-vehicle` | AdminBearerAuth | **Substitute Trip Vehicle**<br>Replaces the assigned truck/vehicle on an active trip due to mechanical fault. |
 
 ### Platform Admin - Drivers & KYC (16 Operations)
@@ -644,8 +644,7 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 | `POST` | `/api/v1/driver/trips/{tripId}/close` | DriverBearerAuth | **Submit Delivery OTP & Close Trip**<br>Requires verified arrival/end selfie, validates OTP handshake, closes trip, completes parent order, and credits wallet. |
 | `POST` | `/api/v1/driver/trips/{tripId}/expenses/receipt/upload-url` | DriverBearerAuth | **Request Expense Receipt Upload URL**<br>Generates S3 presigned PUT URL for expense receipt image. |
 | `POST` | `/api/v1/driver/trips/{tripId}/expenses` | DriverBearerAuth | **Log In-Transit Trip Expense**<br>Submits toll, parking, or fuel expense with receipt image path. |
-| `POST` | `/api/v1/driver/trips/{tripId}/concerns` | DriverBearerAuth | **Raise Pre-Trip Concern or Emergency**<br>Alerts operations desk of highway delays, accidents, or breakdowns. |
-| `GET` | `/api/v1/driver/concerns/{concernId}` | DriverBearerAuth | **Inspect Trip Incident Concern Details**<br>Fetches resolution status, reason, remark, and GPS coordinates for an incident concern previously reported by the driver. |
+| `GET` | `/api/v1/driver/concerns/{concernId}` | DriverBearerAuth | **Read Historical Trip Concern Details**<br>Fetches resolution status, reason, remark, and GPS coordinates for an incident concern previously reported by the driver. |
 | `GET` | `/api/v1/drivers/me/trips/history` | DriverBearerAuth | **List Driver Historical Trips Roster**<br>Paginated list of completed trips with filtering and cursor pagination. |
 | `GET` | `/api/v1/drivers/me/trips/{tripId}/history-details` | DriverBearerAuth | **Get Historical Trip Details**<br>Detailed forensic audit summary of past completed trip. |
 
@@ -674,9 +673,9 @@ All 198 HTTP operations across the 23 domain tags are documented in the authorit
 
 ### 7.1 Roadside Breakdown & Vehicle Replacement Desk (Pit-Stop Fleet Swap)
 When a transport vehicle breaks down on the highway:
-1. Driver logs emergency concern with GPS: `POST /api/v1/driver/concerns`.
-2. Dispatcher triages the alert on the Live Monitor Desk and contacts the driver.
-3. If vehicle is inoperable and cargo is sound: `PATCH /api/v1/admin/telemetry/live-trips/:tripId/replace-vehicle`. An idle vehicle from the same partner is dispatched, and transit resumes under the original Order OTP.
+1. The driver contacts operations through Help & Support.
+2. The dispatcher opens the trip and confirms the incident details with the driver.
+3. If vehicle is inoperable and cargo is sound: `PATCH /api/v1/staff/trips/:tripId/replace-vehicle`. An idle vehicle from the same partner is dispatched, and transit resumes under the original Order OTP.
 4. If driver is incapacitated: `POST /api/v1/admin/trips/:id/reassign` reassigns a certified driver to the existing trip under the original Order OTP.
 5. If transit cannot resume: Dispatcher transitions the trip status via `POST /api/v1/admin/trips/:id/interrupt` (interruption), `POST /api/v1/admin/trips/:id/fail` (total cargo loss), or `POST /api/v1/admin/trips/:id/cancel`.
 

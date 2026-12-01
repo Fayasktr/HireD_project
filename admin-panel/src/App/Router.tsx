@@ -63,6 +63,9 @@ const LiveMonitorPage = lazy(() =>
 const DriverDirectoryPage = lazy(() =>
   import('@/Features/Drivers/Pages/DriverDirectoryPage').then((m) => ({ default: m.DriverDirectoryPage }))
 )
+const DriverDetailPage = lazy(() =>
+  import('@/Features/Drivers/Pages/DriverDetailPage').then((m) => ({ default: m.DriverDetailPage }))
+)
 const DriverOnboardingPage = lazy(() =>
   import('@/Features/Drivers/Pages/DriverOnboardingPage').then((m) => ({ default: m.DriverOnboardingPage }))
 )
@@ -222,7 +225,7 @@ export const routes: RouteObject[] = [
                 element: <Navigate to={LIVE_MONITOR} replace />,
               },
               {
-                path: '/live-monitor',
+                path: '/concerns',
                 element: <Navigate to={LIVE_MONITOR} replace />,
               },
             ],
@@ -235,6 +238,14 @@ export const routes: RouteObject[] = [
                 element: (
                   <Suspense fallback={<PageLoader />}>
                     <DriverDirectoryPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: `${DRIVERS}/:driverId`,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <DriverDetailPage />
                   </Suspense>
                 ),
               },

@@ -12,7 +12,7 @@ import type { AuthAdmin } from '@/Features/Auth/Types'
 import { ROLE_PROFILES_METADATA, normalizeRole } from '@/Features/Auth/Utils/Permissions'
 import { NotificationDropdown } from '@/Features/Notifications/Components/NotificationDropdown'
 import { usePendingApprovalsCount } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
-import { APPROVALS } from '@/Lib/Constants'
+import { APPROVALS, DRIVERS } from '@/Lib/Constants'
 
 interface TopNavbarProps {
   admin?: AuthAdmin | null
@@ -60,8 +60,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
   const getPageTitle = (): string => {
     const p = location.pathname
-    if (p.startsWith('/concerns') || p.startsWith('/trips/live') || p.startsWith('/live-monitor')) {
-      return 'Concern Handling Desk'
+    if (p.startsWith('/trips/live') || p.startsWith('/live-monitor')) {
+      return 'Live Monitor'
     }
     if (p.startsWith('/orders')) {
       return 'Orders Inbox'
@@ -72,7 +72,10 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     if (p.startsWith('/driver-onboarding')) {
       return 'Driver Onboarding Desk'
     }
-    if (p.startsWith('/drivers')) {
+    if (p.startsWith(`${DRIVERS}/`) && p !== `${DRIVERS}/`) {
+      return 'Driver Details'
+    }
+    if (p === DRIVERS || p === `${DRIVERS}/`) {
       return 'Driver Fleet Directory'
     }
     if (p.startsWith('/companies') || p.startsWith('/b2b-accounts')) {

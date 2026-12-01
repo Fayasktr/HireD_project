@@ -8,6 +8,8 @@ export type TripStatus =
   | 'COMPLETED'
   | 'CANCELLED'
   | 'CLOSED'
+  | 'FAILED'
+  | 'INTERRUPTED'
 
 export type VehicleRequirementType =
   | 'Car'
@@ -27,10 +29,15 @@ export interface TripLocationPoint {
 }
 
 export interface Trip {
+  isDashboardDelayed?: boolean
   id: string
   tripCode: string
   orderCode?: string
   orderId?: string | null
+  operationalStatus?: string
+  orderStatus?: string | null
+  recoveryOrderId?: string | null
+  requiresRescueDriver?: boolean
   clientName: string
   contactPersonName: string
   contactPersonPhone: string
@@ -50,7 +57,7 @@ export interface Trip {
   driverSplitPercent?: number
   driverShareAmount: number
   companyShareAmount?: number
-  status: 'UNASSIGNED' | 'ASSIGNED' | 'STARTED' | 'COMPLETED' | 'CANCELLED' | 'CLOSED'
+  status: 'UNASSIGNED' | 'ASSIGNED' | 'STARTED' | 'COMPLETED' | 'CANCELLED' | 'CLOSED' | 'FAILED' | 'INTERRUPTED'
   otpCode: string
   driverId?: string | null
   driverName?: string | null
@@ -58,6 +65,7 @@ export interface Trip {
   driverVehicleNumber?: string | null
   driverType?: 'SALARIED' | 'COMMISSION_FULL_TIME' | 'COMMISSION_PART_TIME' | 'OUTSOURCED' | string | null
   outsourcedAmount?: number | null
+  outsourcedShareStatus?: 'MISSING' | 'ADMIN_CONFIRMATION' | 'LEAD_HEAD_SIGN_OFF' | 'AGREED' | 'REJECTED'
   isHeldForReview?: boolean | null
   configuredByAdminId?: string | null
   configuredByAdminName?: string | null
@@ -68,6 +76,7 @@ export interface Trip {
   b2cType?: B2CTripType | null
   b2cDetail?: B2CTripDetail | null
   pickupRegionId?: string | null
+  isEditable?: boolean
   isAmountEditable?: boolean
   amountEditLockReason?: string | null
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS'
@@ -118,7 +127,7 @@ export interface Trip {
     }
     otherWorksDetails?: {
       customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null
-      customChecklistItems?: Array<{ id: string; label: string; completed: boolean }> | null
+      customChecklistItems?: TripChecklistEvidenceItem[] | null
       otpRequired?: boolean
     }
   } | null
@@ -129,6 +138,14 @@ export interface Trip {
 export interface TripProofPhoto {
   key: string
   viewUrl: string | null
+}
+
+interface TripChecklistEvidenceItem {
+  id: string
+  label: string
+  completed: boolean
+  value?: string | number | null
+  photo?: TripProofPhoto
 }
 
 export interface TripVehicleAnglesProof {
@@ -155,7 +172,7 @@ export interface TripEvidence {
   secondaryVehiclePhotos: TripVehicleAnglesProof | TripProofPhoto[] | null
   backdatedEvidencePhotos: TripProofPhoto[]
   handoverChecklist: { keyHandoverConfirmed?: boolean; notes?: string | null } | null
-  customChecklistItems: Array<{ id: string; label: string; completed: boolean }> | null
+  customChecklistItems: TripChecklistEvidenceItem[] | null
   startCoordinates: { latitude: number; longitude: number } | null
   endCoordinates: { latitude: number; longitude: number } | null
   startedAt: string | null
@@ -221,6 +238,7 @@ export interface CreateTripInput {
   transmission?: 'MANUAL' | 'AUTOMATIC' | string | null
   tripAmount: number
   driverSplitPercent?: number
+  opsOverrideConfirm?: boolean
   driverId?: string | null
   outsourcedAmount?: number
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS'

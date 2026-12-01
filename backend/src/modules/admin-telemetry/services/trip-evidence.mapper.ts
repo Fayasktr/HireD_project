@@ -8,6 +8,7 @@ import type {
   LiveTripPayoutSnapshotDto,
   LiveTripRecord,
   LiveTripReviewDto,
+  TripChecklistEvidenceItemDto,
   TripProofPhotoDto,
   TripVehicleAnglesProofDto,
 } from '../types/admin-telemetry.types.js';
@@ -90,8 +91,28 @@ async function resolveVehiclePhotos(
   return null;
 }
 
+async function resolveChecklistItems(
+  record: LiveTripRecord,
+  canViewChecklistPhotos: boolean,
+  storage?: PrivateObjectStorage,
+): Promise<TripChecklistEvidenceItemDto[] | null> {
+  if (!Array.isArray(record.customChecklistItems)) return null;
+
+  const evidencePrefix = `trip-evidence/${record.driverId}/${record.id}/`;
+  const canResolvePhotos = canViewChecklistPhotos && record.category === 'OTHER_WORKS' && record.entityType !== 'B2C';
+  const items = record.customChecklistItems as Array<Partial<TripChecklistEvidenceItemDto> & { photoPath?: unknown }>;
+  return Promise.all(items.filter((item): item is TripChecklistEvidenceItemDto & { photoPath?: unknown } => (
+    typeof item?.id === 'string' && typeof item.label === 'string' && typeof item.completed === 'boolean'
+  )).map(async (item) => {
+    const key = typeof item.photoPath === 'string' ? item.photoPath.trim() : '';
+    const photo = canResolvePhotos && key.startsWith(evidencePrefix) ? await resolvePhoto(key, storage) : null;
+    return { ...item, photo: photo ?? undefined };
+  }));
+}
+
 export async function buildTripEvidenceDto(
   record: LiveTripRecord,
+  canViewChecklistPhotos: boolean,
   storage?: PrivateObjectStorage,
 ): Promise<LiveTripEvidenceDto> {
   const startOdoKey = record.startOdometerPhotoPath ?? record.odometerVerification?.startOdometerPhotoKey ?? null;
@@ -109,6 +130,7 @@ export async function buildTripEvidenceDto(
     closeVehiclePhotos,
     secondaryVehiclePhotos,
     backdatedEvidencePhotos,
+    customChecklistItems,
   ] = await Promise.all([
     resolvePhoto(record.startSelfiePath, storage),
     resolvePhoto(record.closeSelfiePath, storage),
@@ -118,6 +140,7 @@ export async function buildTripEvidenceDto(
     resolveVehiclePhotos(record.closeVehiclePhotos, storage),
     resolveVehiclePhotos(record.secondaryVehiclePhotos, storage),
     Promise.all(rawBackdated.map((k) => resolvePhoto(k, storage))),
+    resolveChecklistItems(record, canViewChecklistPhotos, storage),
   ]);
 
   const startLat = toNum(record.startLatitude);
@@ -148,7 +171,7 @@ export async function buildTripEvidenceDto(
     secondaryVehiclePhotos,
     backdatedEvidencePhotos: backdatedEvidencePhotos.filter((p): p is TripProofPhotoDto => p !== null),
     handoverChecklist: (record.handoverChecklist as Record<string, unknown> | null) ?? null,
-    customChecklistItems: record.customChecklistItems ?? null,
+    customChecklistItems,
     startCoordinates: startLat !== null && startLng !== null ? { latitude: startLat, longitude: startLng } : null,
     endCoordinates: endLat !== null && endLng !== null ? { latitude: endLat, longitude: endLng } : null,
     startedAt: record.startedAt ? new Date(record.startedAt).toISOString() : null,
@@ -159,10 +182,10 @@ export async function buildTripEvidenceDto(
 
 export async function buildTripExpensesDto(
   record: LiveTripRecord,
-  viewerRole?: string,
+  showPrices: boolean,
   storage?: PrivateObjectStorage,
 ): Promise<LiveTripExpenseDto[]> {
-  if (viewerRole === 'OPERATIONS_EXECUTIVE' || !Array.isArray(record.expenses)) {
+  if (!showPrices || !Array.isArray(record.expenses)) {
     return [];
   }
   return Promise.all(
@@ -196,9 +219,9 @@ export function buildTripClosureDto(record: LiveTripRecord): LiveTripClosureDto 
 
 export function buildTripPayoutSnapshotDto(
   record: LiveTripRecord,
-  viewerRole?: string,
+  showPrices: boolean,
 ): LiveTripPayoutSnapshotDto | null {
-  if (viewerRole === 'OPERATIONS_EXECUTIVE' || !record.payoutSnapshot) {
+  if (!showPrices || !record.payoutSnapshot) {
     return null;
   }
   const snap = record.payoutSnapshot;

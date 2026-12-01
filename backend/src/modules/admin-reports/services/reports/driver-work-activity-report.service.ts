@@ -20,6 +20,7 @@ export class DriverWorkActivityReportService implements IDriverWorkActivityRepor
   public async getDriverWorkActivityReport(dto: DriverWorkActivityQueryDto): Promise<DriverWorkActivityReportDto> {
     const { startDate, endDate } = parseDateRange(dto);
     const drivers = await this.repository.findDriversForReports({
+      ...(dto.regionIds && { regionIds: dto.regionIds }),
       driverId: dto.driverId,
       vehicleType: dto.vehicleType,
       startDate,

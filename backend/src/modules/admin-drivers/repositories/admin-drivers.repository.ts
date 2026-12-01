@@ -16,6 +16,7 @@ import {
   UpdateDriverStatusPersistenceResult,
   ImpactedUpcomingTripDto,
   DriverOngoingTripDetailDto,
+  DriverTripCounts,
   SuspendDriverPersistenceInput,
   SuspendDriverPersistenceResult,
   DriverDirectoryQueryDto,
@@ -25,6 +26,7 @@ import {
   BatchReviewPersistenceResult,
   PendingCreditedTripDto,
   CreatePayoutBatchPersistenceInput,
+  CreatePayoutBatchResult,
   DriverPayoutBatchWithRelations,
   AdminDriverAvailabilityDto,
   DriverContractRecord,
@@ -154,8 +156,8 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
     return this.statusRepo.findOngoingTripByDriverId(driverId);
   }
 
-  public countCompletedTripsByDriverId(driverId: string): Promise<number> {
-    return this.statusRepo.countCompletedTripsByDriverId(driverId);
+  public getDriverTripCounts(driverId: string): Promise<DriverTripCounts> {
+    return this.statusRepo.getDriverTripCounts(driverId);
   }
 
   public suspendDriverWithTripImpact(
@@ -222,7 +224,7 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
 
   public createPayoutBatch(
     input: CreatePayoutBatchPersistenceInput
-  ): Promise<DriverPayoutBatchWithRelations> {
+  ): Promise<CreatePayoutBatchResult> {
     return this.payoutRepo.createPayoutBatch(input, (key) =>
       this.findPayoutBatchByIdempotencyKey(key)
     );

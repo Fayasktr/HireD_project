@@ -26,11 +26,13 @@ export interface AdminCompanySummaryDto {
   contactEmail: string;
   contactPhone: string;
   isActive: boolean;
+  regionIds?: string[];
   driverSplitPercent?: number;
   companySplitPercent?: number;
 }
 
 export interface CreateAdminOrderDto {
+  pickupRegionId?: string;
   companyId: string;
   source?: OrderSource;
   pickupAddress: string;
@@ -55,6 +57,7 @@ export interface CreateAdminOrderDto {
 }
 
 export interface CreateAdminOrderRepoInput {
+  pickupRegionId?: string;
   code: string;
   status: OrderStatus;
   source: OrderSource;
@@ -90,6 +93,7 @@ export interface CreateAdminOrderRepoInput {
 export type OrderAnalyticsTimeframe = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
 
 export interface OrderAnalyticsQueryDto {
+  regionIds?: string[];
   timeframe?: OrderAnalyticsTimeframe;
   startDate?: string;
   endDate?: string;
@@ -140,6 +144,7 @@ export interface OrderAnalyticsResponseDto {
 }
 
 export interface OrderAnalyticsRange {
+  regionIds?: string[];
   startDate: Date;
   endDate: Date;
   precedingStartDate: Date;
@@ -150,6 +155,7 @@ export interface OrderAnalyticsRange {
 
 export interface AdminOrderResponseDto {
   id: string;
+  pickupRegionId?: string | null;
   code: string;
   status: OrderStatus;
   source: OrderSource;
@@ -187,6 +193,7 @@ export interface AdminOrderResponseDto {
 }
 
 export interface AdminOrderProps {
+  pickupRegionId?: string | null;
   id: string;
   code: string;
   status: OrderStatus;
@@ -240,6 +247,7 @@ export class AdminOrderEntity {
   public get status(): OrderStatus { return this.props.status; }
   public get source(): OrderSource { return this.props.source; }
   public get companyId(): string { return this.props.companyId; }
+  public get pickupRegionId(): string | null { return this.props.pickupRegionId ?? null; }
   public get pickupAddress(): string { return this.props.pickupAddress; }
   public get pickupLatitude(): number { return this.props.pickupLatitude; }
   public get pickupLongitude(): number { return this.props.pickupLongitude; }
@@ -278,6 +286,7 @@ export class AdminOrderEntity {
     const p = this.props;
     return {
       id: p.id, code: p.code, status: p.status, source: p.source, companyId: p.companyId,
+      pickupRegionId: this.pickupRegionId,
       pickupAddress: p.pickupAddress, pickupLatitude: p.pickupLatitude, pickupLongitude: p.pickupLongitude,
       dropAddress: p.dropAddress, dropLatitude: p.dropLatitude, dropLongitude: p.dropLongitude,
       scheduledAt: p.scheduledAt.toISOString(), vehicleNeeded: p.vehicleNeeded, automatic: p.automatic,

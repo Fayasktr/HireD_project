@@ -7,6 +7,7 @@
  */
 
 import { PrismaClient, Prisma } from '@prisma/client';
+import { delayedTripCondition, isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util.js';
 import {
   IAdminTelemetryRepository,
   LiveTripDelayInput,
@@ -202,13 +203,6 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       where.driverId = query.driverId;
     }
 
-    // In-transit concern filter (concernPending column removed — use Concern rows)
-    if (typeof query.hasConcern === 'boolean') {
-      where.concerns = query.hasConcern
-        ? { some: { status: 'PENDING_REVIEW' } }
-        : { none: { status: 'PENDING_REVIEW' } };
-    }
-
     // Full-text search across relevant identifiers and text fields
     if (query.search && query.search.trim().length > 0) {
       const term = query.search.trim();
@@ -246,7 +240,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     return { [sortBy ?? 'scheduledAt']: sortOrder };
   }
 
-  private mapToLiveTripRecord(row: LiveTripPrismaRow): LiveTripRecord {
+  private mapToLiveTripRecord(row: LiveTripPrismaRow, now = new Date()): LiveTripRecord {
     const route = row.route;
     const execution = row.execution;
     const latestConcern = row.concerns?.[0] ?? null;
@@ -258,6 +252,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       orderId: row.orderId,
       driverId: row.driverId,
       status: row.status as LiveTripRecord['status'],
+      isDashboardDelayed: isDashboardTripDelayed(row.status, row.scheduledAt, now),
       scheduledAt: row.scheduledAt,
       pickupLatitude: route?.pickupLatitude ?? 0,
       pickupLongitude: route?.pickupLongitude ?? 0,
@@ -413,6 +408,8 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
         gearTypes: row.driver.gearTypes,
         status: row.driver.status,
       },
+      recoveryOrderId: row.recoveryOrderId,
+      requiresRescueDriver: (row.recoveryDetails as { requiresRescueDriver?: boolean } | null)?.requiresRescueDriver === true,
       order: row.order
         ? {
             id: row.order.id,
@@ -456,10 +453,12 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
   public async findLiveTrips(query: LiveTripsQueryDto): Promise<{
     records: LiveTripRecord[];
     total: number;
-    summary: { totalOngoing: number; totalAssigned: number; totalWithConcerns: number };
+    summary: { totalOngoing: number; totalAssigned: number };
     delayInputs: LiveTripDelayInput[];
   }> {
+    const now = new Date();
     const where = this.buildWhereClause(query);
+    if (query.delayed) where.AND = [delayedTripCondition(now)];
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
     const skip = (page - 1) * limit;
@@ -469,7 +468,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     const orderBy = this.buildOrderBy(sortBy, sortOrder);
 
     // Execute queries in parallel — delayInputs are unpaginated so summary.totalDelayed is accurate
-    const [records, total, totalOngoing, totalAssigned, totalWithConcerns, delayRows] =
+    const [records, total, totalOngoing, totalAssigned, delayRows] =
       await Promise.all([
         this.prisma.trip.findMany({
           where,
@@ -481,12 +480,6 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
         this.prisma.trip.count({ where }),
         this.prisma.trip.count({ where: { status: 'ONGOING' } }),
         this.prisma.trip.count({ where: { status: 'ASSIGNED' } }),
-        this.prisma.trip.count({
-          where: {
-            status: { in: ['ONGOING', 'ASSIGNED'] },
-            concerns: { some: { status: 'PENDING_REVIEW' } },
-          },
-        }),
         this.prisma.trip.findMany({
           where: { status: { in: ['ONGOING', 'ASSIGNED'] } },
           select: {
@@ -506,12 +499,11 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     }));
 
     return {
-      records: records.map((row) => this.mapToLiveTripRecord(row)),
+      records: records.map((row) => this.mapToLiveTripRecord(row, now)),
       total,
       summary: {
         totalOngoing,
         totalAssigned,
-        totalWithConcerns,
       },
       delayInputs,
     };
@@ -530,6 +522,22 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       return null;
     }
 
-    return this.mapToLiveTripRecord(record);
+    const trip = this.mapToLiveTripRecord(record);
+    if (trip.driver.driverType !== 'OUTSOURCED') return trip;
+    if (!record.payoutSnapshot?.outsourcedAmount?.greaterThan(0)) {
+      return { ...trip, outsourcedShareStatus: 'MISSING' };
+    }
+
+    const proposal = await this.prisma.approvalRequest.findFirst({
+      where: { requestType: 'OUTSOURCED_PAYOUT', targetType: 'TRIP', targetId: tripId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { status: true, outsourcedReviewStage: true },
+    });
+    return {
+      ...trip,
+      outsourcedShareStatus: proposal?.status === 'PENDING' ? proposal.outsourcedReviewStage ?? undefined
+        : proposal?.status === 'REJECTED' ? 'REJECTED'
+        : 'AGREED',
+    };
   }
 }

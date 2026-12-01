@@ -207,7 +207,7 @@ describe('AdminOrdersService - Direct Trip Dispatch Unit Tests', () => {
       const dto = createBaseDto({ driverId: conflictingDriverId });
 
       await expect(service.createDirectTrip(dto)).rejects.toThrow(BadRequestError);
-      await expect(service.createDirectTrip(dto)).rejects.toThrow('Driver has a conflicting scheduled trip within the 3-hour window');
+      await expect(service.createDirectTrip(dto)).rejects.toThrow('Driver has a trip commitment with a late or unknown pickup arrival; confirm the dispatch override');
       expect(mockNotificationService.sendToDriver).not.toHaveBeenCalled();
     });
   });

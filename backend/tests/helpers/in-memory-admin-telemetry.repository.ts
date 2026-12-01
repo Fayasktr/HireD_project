@@ -45,7 +45,7 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
   public async findLiveTrips(query: LiveTripsQueryDto): Promise<{
     records: LiveTripRecord[];
     total: number;
-    summary: { totalOngoing: number; totalAssigned: number; totalWithConcerns: number };
+    summary: { totalOngoing: number; totalAssigned: number };
     delayInputs: LiveTripDelayInput[];
   }> {
     let allRecords = Array.from(this.store.values());
@@ -53,10 +53,6 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
     // Calculate global active summaries
     const totalOngoing = allRecords.filter((r) => r.status === 'ONGOING').length;
     const totalAssigned = allRecords.filter((r) => r.status === 'ASSIGNED').length;
-    const totalWithConcerns = allRecords.filter(
-      (r) => (r.status === 'ONGOING' || r.status === 'ASSIGNED') && r.concernPending === true
-    ).length;
-
     const delayInputs: LiveTripDelayInput[] = allRecords
       .filter((r) => r.status === 'ONGOING' || r.status === 'ASSIGNED')
       .map((r) => ({
@@ -98,11 +94,6 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
     // Driver filter
     if (query.driverId) {
       allRecords = allRecords.filter((r) => r.driverId === query.driverId);
-    }
-
-    // Concern pending filter
-    if (typeof query.hasConcern === 'boolean') {
-      allRecords = allRecords.filter((r) => r.concernPending === query.hasConcern);
     }
 
     // Search filter
@@ -152,7 +143,6 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
       summary: {
         totalOngoing,
         totalAssigned,
-        totalWithConcerns,
       },
       delayInputs,
     };

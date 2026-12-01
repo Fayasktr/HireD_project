@@ -276,11 +276,15 @@ export interface DriverOngoingTripDetailDto {
   contactPhone: string;
 }
 
-export interface FleetReadinessStatsDto {
-  isAvailableForDispatch: boolean;
+export interface DriverTripCounts {
+  totalTripsCount: number;
   activeOngoingTripsCount: number;
-  upcomingAssignedTripsCount: number;
   totalCompletedTripsCount: number;
+}
+
+export interface FleetReadinessStatsDto extends DriverTripCounts {
+  isAvailableForDispatch: boolean;
+  upcomingAssignedTripsCount: number;
   kycCompliant: boolean;
 }
 

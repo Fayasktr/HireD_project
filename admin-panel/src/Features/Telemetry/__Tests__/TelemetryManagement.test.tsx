@@ -50,27 +50,25 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
   })
 
   it('1. renders Live Fleet Telemetry desk with KPI summary metrics and en-route hauls table', async () => {
-    renderApp('/trips/live')
+    renderApp('/concerns')
 
     // Page Heading & Stream Indicator
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: /Concern Handling Desk/i,
+        name: /Live Monitor/i,
       })
     ).toBeInTheDocument()
 
-    // Tab Switcher options
-    expect(screen.getByRole('tab', { name: /Delayed Trips/i })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: /Driver Concerns/i })).toBeInTheDocument()
     expect(screen.queryByText(/Real-time GPS Stream Active/i)).not.toBeInTheDocument()
 
-    // KPI Cards - 3 cards in row: Minor Delays, Major Delays, Emergencies (Active Trips and On Time removed)
+    // Only delay metrics are shown.
     expect(screen.queryByText(/^Active Trips$/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/^On Time$/i)).not.toBeInTheDocument()
     expect(screen.getByText(/^Minor Delays$/i)).toBeInTheDocument()
     expect(screen.getByText(/^Major Delays$/i)).toBeInTheDocument()
-    expect(screen.getByText(/^Emergencies$/i)).toBeInTheDocument()
+    expect(screen.queryByText(/^Emergencies$/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Driver Concerns/i })).not.toBeInTheDocument()
 
     // Extra pill tags removed
     expect(screen.queryByText('Live Fleet')).not.toBeInTheDocument()
@@ -82,10 +80,10 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     expect(screen.getByText('TRP-20261022-0045')).toBeInTheDocument()
     expect(screen.getByText('TRP-20261022-0051')).toBeInTheDocument()
 
-    // Verify sidebar active state: Concern Handling Desk is active, Trips Management is NOT active
-    const concernLink = screen.getAllByRole('link', { name: /Concern Handling Desk/i })[0]
+    // Verify sidebar active state: Live Monitor is active, Trips Management is NOT active
+    const monitorLink = screen.getAllByRole('link', { name: /Live Monitor/i })[0]
     const tripsLink = screen.getAllByRole('link', { name: /Trips Management/i })[0]
-    expect(concernLink).toHaveClass('active')
+    expect(monitorLink).toHaveClass('active')
     expect(tripsLink).not.toHaveClass('active')
     expect(screen.getByText('TRP-20261022-0056')).toBeInTheDocument()
 
@@ -166,7 +164,8 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     })
   })
 
-  it('5. opens deep telemetry inspection slide-over drawer and inspects GPS cascade and emergency concern', async () => {
+  it('5. shows route addresses, trip timing, and clean notes to the Lead Head', async () => {
+    useAuthStore.setState(({ admin }) => ({ admin: admin && { ...admin, role: 'LEAD_HEAD' } }))
     const { user } = renderApp('/trips/live')
 
     expect(await screen.findByText('TRP-20261022-0042')).toBeInTheDocument()
@@ -178,20 +177,15 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     // Drawer should open with title
     const drawerTitle = await screen.findByRole('heading', {
       level: 2,
-      name: /Live Telemetry: TRP-20261022-0042/i,
+      name: /Trip Details: TRP-20261022-0042/i,
     })
     expect(drawerTitle).toBeInTheDocument()
 
-    // Distress incident alert
-    expect(screen.getByText(/Distress Incident Alert: FLAT_TIRE/i)).toBeInTheDocument()
-    expect(
-      screen.getByText(/Rear right tire punctured near Edappally toll plaza/i)
-    ).toBeInTheDocument()
-
-    // GPS Cascade Waypoints
-    expect(screen.getByText(/Route Waypoints & GPS Coordinates Cascade/i)).toBeInTheDocument()
-    expect(screen.getByText(/Last Reported GPS Telemetry/i)).toBeInTheDocument()
-    expect(screen.getByText(/GPS: 10.015200, 76.312400/i)).toBeInTheDocument()
+    expect(screen.getByText('Trip Route')).toBeInTheDocument()
+    expect(screen.getByText('Trip Timing')).toBeInTheDocument()
+    expect(screen.getByText('Fragile pharmaceutical shipment. Requires temperature below 8C.')).toBeInTheDocument()
+    expect(screen.queryByText(/Reassigned from driver/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Last Reported GPS Telemetry|Live GPS ping|GPS:/i)).not.toBeInTheDocument()
     expect(screen.getAllByText(/Warehouse 4, Port Road/i).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/Distribution Center 8, Industrial Estate/i).length).toBeGreaterThanOrEqual(1)
 
@@ -204,7 +198,7 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     await user.click(closeBtn)
 
     await waitFor(() => {
-      expect(screen.queryByRole('heading', { level: 2, name: /Live Telemetry: TRP-20261022-0042/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { level: 2, name: /Trip Details: TRP-20261022-0042/i })).not.toBeInTheDocument()
     })
   })
 

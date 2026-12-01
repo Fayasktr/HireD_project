@@ -6,10 +6,20 @@ import type { ICompanyVehiclesRepository } from './repositories/company-vehicles
 import { createCompanyVehiclesRouter } from './routes/company-vehicles.routes.js';
 import { CompanyVehiclesService, type ICompanyVehiclesService } from './services/company-vehicles.service.js';
 
-export type { ICompanyVehiclesRepository, CompanyVehicleDeletionResult } from './repositories/company-vehicles.repository.js';
+export type {
+  ICompanyVehiclesRepository,
+  ICompanyVehicleLookupRepository,
+  CompanyVehicleDeletionResult,
+} from './repositories/company-vehicles.repository.js';
 export type { ICompanyVehiclesService } from './services/company-vehicles.service.js';
 export * from './types/company-vehicles.types.js';
-export { createCompanyVehicleSchema, listCompanyVehiclesSchema, updateCompanyVehicleSchema, vehicleIdParamSchema } from './validations/company-vehicles.validation.js';
+export {
+  createCompanyVehicleSchema,
+  inlineCompanyVehicleSchema,
+  listCompanyVehiclesSchema,
+  updateCompanyVehicleSchema,
+  vehicleIdParamSchema,
+} from './validations/company-vehicles.validation.js';
 
 export interface CompanyVehiclesModule {
   repository: ICompanyVehiclesRepository;

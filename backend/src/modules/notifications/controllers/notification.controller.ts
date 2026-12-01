@@ -13,6 +13,8 @@ import { UnauthorizedError } from '../../../shared/errors/app.error.js';
 import { INotificationService } from '../types/notification.types.js';
 import {
   adminListNotificationsQuerySchema,
+  companyDeviceTokenSchema,
+  deactivateCompanyDeviceSchema,
   listNotificationsQuerySchema,
   notificationIdParamSchema,
 } from '../validations/notification.validation.js';
@@ -130,6 +132,20 @@ export class NotificationController {
     const companyId = this.getCompanyId(req, res);
     const data = await this.service.markAllCompanyNotificationsRead(companyId);
     res.status(200).json({ status: 'success', data });
+  }
+
+  public async registerCompanyDevice(req: Request, res: Response): Promise<void> {
+    const companyId = this.getCompanyId(req, res);
+    const payload = companyDeviceTokenSchema.parse(req.body);
+    await this.service.registerCompanyDevice(companyId, payload);
+    res.status(200).json({ status: 'success', message: 'Device token registered' });
+  }
+
+  public async deactivateCompanyDevice(req: Request, res: Response): Promise<void> {
+    const companyId = this.getCompanyId(req, res);
+    const { fcmToken } = deactivateCompanyDeviceSchema.parse(req.body);
+    await this.service.deactivateCompanyDevice(companyId, fcmToken);
+    res.status(200).json({ status: 'success', message: 'Device token deactivated' });
   }
 
   // ============================================================================

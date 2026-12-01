@@ -89,8 +89,11 @@ export class OrderAnalyticsService {
         precedingEndDate,
         timeframe,
         companyId: query.companyId,
+        ...(query.regionIds && { regionIds: query.regionIds }),
       }),
-      this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate, query.companyId),
+      query.regionIds
+        ? this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate, query.companyId, query.regionIds)
+        : this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate, query.companyId),
     ]);
 
     const bucketStarts: Date[] = [];

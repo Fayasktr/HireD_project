@@ -75,6 +75,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
 
   const app = express();
   app.set('trust proxy', 1);
+  const tripOtpOrigin = env.TRIP_OTP_PUBLIC_ORIGIN ? new URL(env.TRIP_OTP_PUBLIC_ORIGIN).origin : undefined;
 
   // Basic Security & Parsing Middlewares
   app.use(
@@ -86,7 +87,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
           callback(null, true);
         } else {
           const allowed = env.CORS_ORIGIN.split(',').map((o) => o.trim());
-          if (allowed.includes(requestOrigin)) {
+          if (requestOrigin === tripOtpOrigin || allowed.includes(requestOrigin)) {
             callback(null, true);
           } else {
             callback(new Error(`Origin ${requestOrigin} not allowed by CORS`));
@@ -195,6 +196,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use('/api/v1/driver/trips', driverTripsModule.router);
   app.use('/api/v1/drivers/me/trips', driverTripsModule.historyRouter);
   app.use('/api/v1/driver', driverTripsModule.driverRouter);
+  if (driverTripsModule.otpLinkRouter) app.use('/trip-otp', driverTripsModule.otpLinkRouter);
   app.use('/api/v1/driver/wallet', createDriverWalletModule().router);
   app.use('/api/v1/driver', driverDetailsModule.router);
 
@@ -204,12 +206,12 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
   app.use(
     '/api/v1/staff/trips',
     customModules.customAdminTelemetryModule?.router ??
-      createAdminTelemetryModule(undefined, undefined, undefined, undefined, tripLogsModule.activityLogger).router
+      createAdminTelemetryModule(undefined, undefined, undefined, tripLogsModule.activityLogger).router
   );
   app.use(
     '/api/v1/staff/trips',
     customModules.customAdminRecoveryModule?.router ??
-      createAdminRecoveryModule(undefined, undefined, tripLogsModule.activityLogger).router
+      createAdminRecoveryModule(undefined, undefined, tripLogsModule.activityLogger, notificationModule.service).router
   );
 
   const approvalsModule = createApprovalsModule(

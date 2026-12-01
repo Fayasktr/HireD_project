@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   createCompanyTripRequestSchema,
+  listCompanyTripRequestsSchema,
   saveCompanyTripRequestDraftSchema,
+  updateCompanyTripRequestSchema,
 } from '../../src/modules/company-trip-requests/validations/company-trip-requests.validation.js';
 
 describe('Company Trip Request Validation Tests', () => {
@@ -30,6 +32,7 @@ describe('Company Trip Request Validation Tests', () => {
     isElectric: true,
     contactName: 'Arjun Menon',
     contactPhone: '+919845011223',
+    contactEmail: 'receiver@example.com',
   };
 
   it('preserves supplied ETA in minutes and distance in kilometres', () => {
@@ -234,6 +237,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
       vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
       contactName: 'Arjun Menon',
       contactPhone: '+919845011223',
+      contactEmail: 'receiver@example.com',
     };
     const delivery = createCompanyTripRequestSchema.parse(base);
     expect(delivery.category).toBe('DELIVERY');
@@ -260,6 +264,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
       vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
       contactName: 'Arjun Menon',
       contactPhone: '+919845011223',
+      contactEmail: 'receiver@example.com',
       category: 'VEHICLE_CHANGE',
     };
     expect(createCompanyTripRequestSchema.safeParse(base).success).toBe(false);
@@ -290,10 +295,11 @@ describe('Company Trip Request Draft Validation Tests', () => {
       vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
       contactName: 'Arjun Menon',
       contactPhone: '+919845011223',
+      contactEmail: 'receiver@example.com',
     };
     expect(
       createCompanyTripRequestSchema.safeParse({ ...base, category: 'OTHER_WORKS' }).success
-    ).toBe(false);
+    ).toBe(true);
     expect(
       createCompanyTripRequestSchema.safeParse({
         ...base,
@@ -345,6 +351,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
       vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
       contactName: 'Arjun Menon',
       contactPhone: '+919845011223',
+      contactEmail: 'receiver@example.com',
     };
     expect(createCompanyTripRequestSchema.parse({ ...base, estimatedAmount: 0 }).estimatedAmount).toBe(0);
     expect(createCompanyTripRequestSchema.parse({ ...base, estimatedAmount: 575 }).estimatedAmount).toBe(575);
@@ -363,7 +370,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
     }
   });
 
-  it('requires contactName and contactPhone for non-draft create requests', () => {
+  it('requires the receiver name and phone for non-draft create requests', () => {
     const base = {
       pickupAddress: 'Elamkulam, Ernakulam',
       pickupLatitude: 9.9612,
@@ -376,12 +383,12 @@ describe('Company Trip Request Draft Validation Tests', () => {
       vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
     };
     expect(createCompanyTripRequestSchema.safeParse(base).success).toBe(false);
-    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactName: 'A', contactPhone: '+919845011223' }).success).toBe(false);
-    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactName: 'Arjun', contactPhone: '' }).success).toBe(false);
+    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactName: 'A', contactPhone: '+919845011223', contactEmail: 'receiver@example.com' }).success).toBe(false);
+    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactName: 'Arjun', contactPhone: '', contactEmail: 'receiver@example.com' }).success).toBe(false);
     expect(createCompanyTripRequestSchema.safeParse({ ...base, draft: true }).success).toBe(true);
   });
 
-  it('validates additionalPhones and optional contactEmail (FR-1107)', () => {
+  it('validates additional phones and requires a valid email for submission', () => {
     const base = {
       pickupAddress: 'Elamkulam, Ernakulam',
       pickupLatitude: 9.9612,
@@ -394,6 +401,7 @@ describe('Company Trip Request Draft Validation Tests', () => {
       vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
       contactName: 'Arjun Menon',
       contactPhone: '+919845011223',
+      contactEmail: 'receiver@example.com',
     };
 
     const valid = createCompanyTripRequestSchema.parse({
@@ -404,10 +412,16 @@ describe('Company Trip Request Draft Validation Tests', () => {
     expect(valid.additionalPhones).toEqual(['+919876543210', '+971501234567']);
     expect(valid.contactEmail).toBe('arjun@company.com');
 
-    // Empty email normalizes to null
-    expect(createCompanyTripRequestSchema.parse({ ...base, contactEmail: '' }).contactEmail).toBeNull();
-    // Invalid email rejected
-    expect(createCompanyTripRequestSchema.safeParse({ ...base, contactEmail: 'not-an-email' }).success).toBe(false);
+    for (const contactEmail of [undefined, null, '', '   ', 'not-an-email']) {
+      const result = createCompanyTripRequestSchema.safeParse({ ...base, contactEmail });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues).toContainEqual(expect.objectContaining({ path: ['contactEmail'] }));
+      }
+    }
+    expect(updateCompanyTripRequestSchema.safeParse({ contactEmail: null }).success).toBe(false);
+    expect(updateCompanyTripRequestSchema.parse({ contactEmail: ' arjun@company.com ' }).contactEmail)
+      .toBe('arjun@company.com');
     // Duplicate of primary phone rejected
     expect(createCompanyTripRequestSchema.safeParse({ ...base, additionalPhones: ['+919845011223'] }).success).toBe(false);
     // Invalid Indian number in additionalPhones rejected
@@ -418,6 +432,110 @@ describe('Company Trip Request Draft Validation Tests', () => {
         ...base,
         additionalPhones: ['+919876543210', '+919876543211', '+919876543212', '+919876543213'],
       }).success
+    ).toBe(false);
+  });
+
+  it('validates inline newVehicle / newSecondaryVehicle and mutual exclusivity rules', () => {
+    const base = {
+      pickupAddress: 'Elamkulam, Ernakulam',
+      pickupLatitude: 9.9612,
+      pickupLongitude: 76.2973,
+      dropAddress: 'Pulleppady, Ernakulam',
+      dropLatitude: 9.9882,
+      dropLongitude: 76.2869,
+      date: '2099-12-05',
+      time: '10:30',
+      contactName: 'Arjun Menon',
+      contactPhone: '+919845011223',
+      contactEmail: 'receiver@example.com',
+    };
+
+    const validInline = createCompanyTripRequestSchema.parse({
+      ...base,
+      newVehicle: {
+        makeAndModel: 'Toyota Innova Hycross',
+        registrationNumber: 'kl 32 f 4565',
+        vehicleType: 'car',
+        transmission: 'automatic',
+        fuelType: 'petrol',
+      },
+    });
+    expect(validInline.newVehicle?.registrationNumber).toBe('KL-32-F-4565');
+
+    // Mutual exclusivity between saved vehicleId and inline newVehicle
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        vehicleId: '300ce5d5-5f25-4e83-89aa-ac3194d133be',
+        newVehicle: validInline.newVehicle,
+      }).success
+    ).toBe(false);
+
+    // Reject temporary registration format
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        newVehicle: {
+          makeAndModel: 'Tata Nexon',
+          registrationNumber: 'T-0326-KL-01-1234',
+          vehicleType: 'car',
+          transmission: 'manual',
+          fuelType: 'petrol',
+        },
+      }).success
+    ).toBe(false);
+
+    // VEHICLE_CHANGE accepts two distinct inline vehicles
+    const swapValid = createCompanyTripRequestSchema.safeParse({
+      ...base,
+      category: 'VEHICLE_CHANGE',
+      newVehicle: {
+        makeAndModel: 'Honda City',
+        registrationNumber: 'KL-32-GH-3435',
+        vehicleType: 'car',
+        transmission: 'manual',
+        fuelType: 'petrol',
+      },
+      newSecondaryVehicle: {
+        makeAndModel: 'MG ZS EV',
+        registrationNumber: '22 BH 1234 AA',
+        vehicleType: 'car',
+        transmission: 'automatic',
+        fuelType: 'electric',
+      },
+    });
+    expect(swapValid.success).toBe(true);
+
+    // Reject identical normalized plates for VEHICLE_CHANGE
+    expect(
+      createCompanyTripRequestSchema.safeParse({
+        ...base,
+        category: 'VEHICLE_CHANGE',
+        newVehicle: validInline.newVehicle,
+        newSecondaryVehicle: {
+          ...validInline.newVehicle!,
+          registrationNumber: 'kl-32-f-4565',
+        },
+      }).success
+    ).toBe(false);
+  });
+
+  it('validates HELD_FOR_CREDIT_APPROVAL status and B2B category query filters on list schema', () => {
+    for (const category of ['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS']) {
+      const ok = listCompanyTripRequestsSchema.safeParse({
+        page: '1',
+        limit: '10',
+        status: 'HELD_FOR_CREDIT_APPROVAL',
+        category,
+      });
+      expect(ok.success).toBe(true);
+    }
+
+    expect(
+      listCompanyTripRequestsSchema.safeParse({ category: 'B2C' }).success
+    ).toBe(false);
+    expect(
+      listCompanyTripRequestsSchema.safeParse({ category: 'OTHER_OPS' }).success
     ).toBe(false);
   });
 });

@@ -19,6 +19,7 @@ export class DriverDelaysReportService implements IDriverDelaysReportService {
   public async getDriverDelaysReport(dto: DriverDelaysQueryDto): Promise<DriverDelaysReportDto> {
     const { startDate, endDate } = parseDateRange(dto);
     const trips = await this.repository.findTripsForReports({
+      ...(dto.regionIds && { regionIds: dto.regionIds }),
       startDate,
       endDate,
       driverId: dto.driverId,

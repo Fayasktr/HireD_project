@@ -1,5 +1,6 @@
 import React from 'react'
 import { AlertTriangle, CheckCircle2, Star } from 'lucide-react'
+import { getTripNotes } from '@/Features/Trips/Utils/TripNotes'
 import type { Trip } from '../Types'
 
 interface TripClosureAndRatingCardProps {
@@ -11,8 +12,9 @@ export const TripClosureAndRatingCard: React.FC<TripClosureAndRatingCardProps> =
   const concern = trip.concern
   const rating = trip.review?.rating ?? trip.b2cDetail?.customerRating ?? null
   const comment = trip.review?.comment ?? trip.b2cDetail?.customerFeedback ?? null
+  const notes = getTripNotes(trip.notes)
 
-  if (!closure && !concern?.reason && rating == null && !trip.notes) {
+  if (!closure && !concern?.reason && rating == null && !notes) {
     return null
   }
 
@@ -86,10 +88,10 @@ export const TripClosureAndRatingCard: React.FC<TripClosureAndRatingCardProps> =
         </div>
       )}
 
-      {trip.notes && (
+      {notes && (
         <div className="p-3 bg-page rounded-xl border border-border text-xs space-y-1">
           <span className="text-[10px] font-bold uppercase text-text-muted block">Trip Notes</span>
-          <p className="text-text">{trip.notes}</p>
+          <p className="text-text whitespace-pre-wrap wrap-break-word">{notes}</p>
         </div>
       )}
     </div>

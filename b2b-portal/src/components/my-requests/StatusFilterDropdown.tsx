@@ -35,6 +35,13 @@ const STATUS_OPTIONS: StatusOption[] = [
     badgeTheme: 'amber',
   },
   {
+    id: 'HELD_FOR_CREDIT_APPROVAL',
+    label: 'Credit Hold',
+    countKey: 'heldForCreditApproval',
+    dotColor: 'indigo',
+    badgeTheme: 'indigo',
+  },
+  {
     id: 'ACCEPTED',
     label: 'Accepted',
     countKey: 'accepted',

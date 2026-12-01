@@ -13,6 +13,7 @@ export const createAdminOrderSchema = z
       .optional()
       .default(OrderSource.PHONE_WHATSAPP),
     ...tripClassificationFields,
+    pickupRegionId: z.string().uuid().optional(),
     pickupAddress: z
       .string({ required_error: 'pickupAddress is required' })
       .trim()
@@ -210,6 +211,8 @@ export const candidateDriversQuerySchema = z
       .date({ invalid_type_error: 'Invalid scheduledAt ISO datetime' })
       .refine((d) => !isNaN(d.getTime()), { message: 'Invalid scheduledAt ISO datetime' })
       .optional(),
+    pickupLatitude: z.coerce.number().min(-90).max(90).optional(),
+    pickupLongitude: z.coerce.number().min(-180).max(180).optional(),
     excludeTripId: z.string().uuid('excludeTripId must be a valid UUID').optional(),
     regionId: z.string().uuid('regionId must be a valid UUID').optional(),
   })

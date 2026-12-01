@@ -341,6 +341,24 @@ export class AdminStatementsService implements IAdminStatementsService {
       receiptNotes: dto.notes,
       notes: combinedNotes.length > 2000 ? combinedNotes.slice(0, 2000) : combinedNotes,
     });
+
+    if (settled.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      const isFullyPaid = settled.status === 'PAID';
+      void this.notificationService.sendToCompany({
+        companyId: settled.companyId,
+        type: isFullyPaid ? 'STATEMENT_SETTLED' : 'STATEMENT_PAYMENT_RECORDED',
+        title: isFullyPaid ? 'Statement Marked as Paid' : 'Statement Payment Recorded',
+        body: `Payment of ₹${amountPaid.toFixed(2)} recorded for statement ${settled.statementNumber} (UTR: ${normalizedUtr}).`,
+        data: {
+          statementId: settled.id,
+          statementNumber: settled.statementNumber,
+          utrNumber: normalizedUtr,
+          amountPaid: amountPaid.toFixed(2),
+          status: settled.status,
+        },
+      });
+    }
+
     return this.mapToDetailDto(settled);
   }
 

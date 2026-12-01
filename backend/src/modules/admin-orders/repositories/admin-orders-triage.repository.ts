@@ -63,6 +63,7 @@ export function toTriageDomain(record: TriageRecord): TriageOrderEntity {
     status: fromPrismaOrderStatus(record.status),
     source: record.source as OrderSource,
     companyId: record.companyId || '',
+    pickupRegionId: record.pickupRegionId,
     company: record.company
       ? {
           id: record.company.id,
@@ -285,6 +286,7 @@ export async function findOrderDetailsById(
     status: fromPrismaOrderStatus(record.status),
     source: record.source as OrderSource,
     companyId: record.companyId || '',
+    pickupRegionId: record.pickupRegionId,
     pickupAddress: flat.pickupAddress || '',
     pickupLatitude: flat.pickupLatitude ?? 0,
     pickupLongitude: flat.pickupLongitude ?? 0,
@@ -330,6 +332,7 @@ export async function findOrderDetailsById(
 export async function findMatchingDriversForOrder(
   prisma: PrismaClient,
   params: {
+    regionIds?: string[];
     vehicleNeeded: string;
     scheduledAt: Date | null;
     pickupLatitude?: number | null;
@@ -337,7 +340,15 @@ export async function findMatchingDriversForOrder(
   },
 ): Promise<SuggestedDriverDto[]> {
   const drivers = await prisma.driver.findMany({
-    where: { status: 'ACTIVE' },
+    where: {
+      status: 'ACTIVE',
+      ...(params.regionIds && {
+        OR: [
+          { regionId: { in: params.regionIds } },
+          { assignedRegions: { some: { regionId: { in: params.regionIds } } } },
+        ],
+      }),
+    },
     include: {
       user: { select: { fullName: true, phone: true } },
       leaveRequests: {

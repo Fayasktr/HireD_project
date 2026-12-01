@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
+import { normalizeIndianRegistrationNumber } from '../../src/shared/validation/vehicle-registration.util.js';
 import { CompanyTripRequestsService } from '../../src/modules/company-trip-requests/services/company-trip-requests.service.js';
 import { OrderCodeService } from '../../src/modules/company-trip-requests/services/order-code.service.js';
 import { TripRequestScheduleService } from '../../src/modules/company-trip-requests/services/trip-request-schedule.service.js';
@@ -39,11 +41,48 @@ describe('CompanyTripRequestsService Unit Tests', () => {
   const vehicleLookupRepository = {
     findById: async (cId: string, vId: string) => {
       const v = mockVehicles.get(vId);
-      return v && v.companyId === cId ? v : null;
+      return v && v.companyId === cId && v.deletedAt == null ? v : null;
     },
     findAvailableById: async (cId: string, vId: string) => {
       const v = mockVehicles.get(vId);
-      return v && v.companyId === cId && v.isAvailable ? v : null;
+      return v && v.companyId === cId && v.isAvailable && v.deletedAt == null ? v : null;
+    },
+    findOrCreateByRegistration: async (
+      cId: string,
+      vehicle: {
+        makeAndModel: string;
+        registrationNumber: string;
+        transmission: string;
+        fuelType: string;
+        vehicleType: string;
+      }
+    ) => {
+      const normalizedPlate = normalizeIndianRegistrationNumber(vehicle.registrationNumber);
+      const existing = [...mockVehicles.values()].find(
+        (v) =>
+          v.companyId === cId &&
+          v.deletedAt == null &&
+          normalizeIndianRegistrationNumber(v.registrationNumber ?? '') === normalizedPlate
+      );
+      if (existing) {
+        return { vehicle: existing, created: false };
+      }
+      const now = new Date();
+      const created = {
+        id: randomUUID(),
+        companyId: cId,
+        makeAndModel: vehicle.makeAndModel,
+        registrationNumber: normalizedPlate,
+        transmission: vehicle.transmission,
+        fuelType: vehicle.fuelType,
+        vehicleType: vehicle.vehicleType,
+        isAvailable: true,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      };
+      mockVehicles.set(created.id, created);
+      return { vehicle: created, created: true };
     },
   };
 
@@ -460,6 +499,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       isElectric: true,
       contactName: 'Rahul Menon',
       contactPhone: '+919876543210',
+      contactEmail: 'receiver@example.com',
       note: 'Executive transfer',
     });
 
@@ -819,6 +859,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         isElectric: false,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
 
       expect(submitted.status).toBe(OrderStatus.HELD_FOR_CREDIT_APPROVAL);
@@ -1049,17 +1090,15 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       expect(draft.category).toBe('OTHER_WORKS');
       expect(draft.yardRuleRequired).toBe(false);
 
-      await expect(service.submitDraft(companyId, draft.id)).rejects.toThrow(BadRequestError);
-
       const submitted = await service.submitDraft(companyId, draft.id, {
-        workType: 'Service',
         otpRequired: false,
         customChecklistConfig: [{ label: 'Collect job card', required: true }],
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
       expect(submitted.status).toBe(OrderStatus.RECEIVED);
-      expect(submitted.workType).toBe('Service');
+      expect(submitted.workType).toBeNull();
       expect(submitted.otpRequired).toBe(false);
       expect(submitted.yardRuleRequired).toBe(false);
       expect(submitted.customChecklistConfig).toEqual([{ label: 'Collect job card', required: true }]);
@@ -1197,6 +1236,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         estimatedAmount: 520,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
       expect(submitted.status).toBe(OrderStatus.RECEIVED);
       expect(submitted.estimatedAmount).toBe(680);
@@ -1440,6 +1480,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         isElectric: false,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
 
       expect(getAlternativeRoutes).toHaveBeenCalledTimes(1);
@@ -1542,6 +1583,258 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         pickupRegionId: regionKochi,
       });
       expect(created.pickupRegionId).toBe(regionKochi);
+    });
+  });
+
+  describe('Inline vehicle upsert and deduplication', () => {
+    it('creates a new fleet vehicle on first inline booking and reuses it on duplicate plate', async () => {
+      const schedule = getFutureSchedule(2);
+      const nextSchedule = getFutureSchedule(3);
+
+      const first = await service.createTripRequest(companyId, {
+        pickupAddress: 'Yard A',
+        pickupLatitude: 9.93,
+        pickupLongitude: 76.26,
+        dropAddress: 'Hub B',
+        dropLatitude: 10.01,
+        dropLongitude: 76.34,
+        date: schedule.date,
+        time: schedule.time,
+        contactName: 'Rahul',
+        contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
+        newVehicle: {
+          makeAndModel: 'Suzuki Baleno',
+          registrationNumber: 'kl 32 f 4565',
+          vehicleType: 'car',
+          transmission: 'manual',
+          fuelType: 'petrol',
+        },
+      });
+
+      expect(mockVehicles.size).toBe(1);
+      expect(first.vehicleId).toBeTruthy();
+      expect(first.vehicleNeeded).toBe('car');
+      expect(first.automatic).toBe(false);
+      expect(first.isElectric).toBe(false);
+
+      // Booking another trip with same normalized plate reuses existing vehicle ID
+      const second = await service.createTripRequest(companyId, {
+        pickupAddress: 'Yard A',
+        pickupLatitude: 9.93,
+        pickupLongitude: 76.26,
+        dropAddress: 'Hub B',
+        dropLatitude: 10.01,
+        dropLongitude: 76.34,
+        date: nextSchedule.date,
+        time: nextSchedule.time,
+        contactName: 'Rahul',
+        contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
+        newVehicle: {
+          makeAndModel: 'Different Model Input',
+          registrationNumber: 'KL-32-F-4565',
+          vehicleType: 'suv',
+          transmission: 'automatic',
+          fuelType: 'electric',
+        },
+      });
+
+      expect(mockVehicles.size).toBe(1);
+      expect(second.vehicleId).toBe(first.vehicleId);
+      expect(second.vehicleNeeded).toBe('car');
+    });
+
+    it('rejects inline duplicate when existing vehicle is unavailable today or already booked at slot', async () => {
+      const todayStr = formatLocalDate(new Date());
+      mockVehicles.set('v-unavail', {
+        id: 'v-unavail',
+        companyId,
+        makeAndModel: 'BMW X1',
+        registrationNumber: 'KL-32-GH-3435',
+        vehicleType: 'suv',
+        transmission: 'automatic',
+        fuelType: 'diesel',
+        isAvailable: false,
+        deletedAt: null,
+      });
+
+      await expect(
+        service.createTripRequest(companyId, {
+          pickupAddress: 'Yard A',
+          pickupLatitude: 9.93,
+          pickupLongitude: 76.26,
+          dropAddress: 'Hub B',
+          dropLatitude: 10.01,
+          dropLongitude: 76.34,
+          date: todayStr,
+          time: '23:59',
+          contactName: 'Rahul',
+          contactPhone: '+919845011223',
+          contactEmail: 'receiver@example.com',
+          newVehicle: {
+            makeAndModel: 'BMW X1',
+            registrationNumber: 'KL-32-GH-3435',
+            vehicleType: 'suv',
+            transmission: 'automatic',
+            fuelType: 'diesel',
+          },
+        })
+      ).rejects.toThrow(VehicleUnavailableTodayError);
+
+      const future = getFutureSchedule(4);
+      await service.createTripRequest(companyId, {
+        pickupAddress: 'Yard A',
+        pickupLatitude: 9.93,
+        pickupLongitude: 76.26,
+        dropAddress: 'Hub B',
+        dropLatitude: 10.01,
+        dropLongitude: 76.34,
+        date: future.date,
+        time: future.time,
+        contactName: 'Rahul',
+        contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
+        newVehicle: {
+          makeAndModel: 'Kia Seltos',
+          registrationNumber: '22-BH-1234-AA',
+          vehicleType: 'suv',
+          transmission: 'automatic',
+          fuelType: 'petrol',
+        },
+      });
+
+      await expect(
+        service.createTripRequest(companyId, {
+          pickupAddress: 'Yard A',
+          pickupLatitude: 9.93,
+          pickupLongitude: 76.26,
+          dropAddress: 'Hub B',
+          dropLatitude: 10.01,
+          dropLongitude: 76.34,
+          date: future.date,
+          time: future.time,
+          contactName: 'Rahul',
+          contactPhone: '+919845011223',
+          contactEmail: 'receiver@example.com',
+          newVehicle: {
+            makeAndModel: 'Kia Seltos',
+            registrationNumber: '22-BH-1234-AA',
+            vehicleType: 'suv',
+            transmission: 'automatic',
+            fuelType: 'petrol',
+          },
+        })
+      ).rejects.toThrow(VehicleAlreadyRequestedError);
+    });
+
+    it('supports 0-fleet VEHICLE_CHANGE inline pairs and prevents mixed saved+inline same plate', async () => {
+      const future = getFutureSchedule(5);
+
+      const swapOrder = await service.createTripRequest(companyId, {
+        category: 'VEHICLE_CHANGE',
+        pickupAddress: 'Yard A',
+        pickupLatitude: 9.93,
+        pickupLongitude: 76.26,
+        dropAddress: 'Showroom B',
+        dropLatitude: 10.01,
+        dropLongitude: 76.34,
+        date: future.date,
+        time: future.time,
+        contactName: 'Rahul',
+        contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
+        newVehicle: {
+          makeAndModel: 'Maruti Swift',
+          registrationNumber: 'KL-01-AA-1111',
+          vehicleType: 'car',
+          transmission: 'manual',
+          fuelType: 'petrol',
+        },
+        newSecondaryVehicle: {
+          makeAndModel: 'Hyundai Creta',
+          registrationNumber: 'DL-01-CAB-2222',
+          vehicleType: 'suv',
+          transmission: 'automatic',
+          fuelType: 'diesel',
+        },
+      });
+
+      expect(mockVehicles.size).toBe(2);
+      expect(swapOrder.vehicleId).toBeTruthy();
+      expect(swapOrder.secondaryVehicleId).toBeTruthy();
+      expect(swapOrder.secondaryVehicleId).not.toBe(swapOrder.vehicleId);
+
+      // Mixed saved primary + inline secondary referencing same registration must fail
+      const future2 = getFutureSchedule(6);
+      await expect(
+        service.createTripRequest(companyId, {
+          category: 'VEHICLE_CHANGE',
+          pickupAddress: 'Yard A',
+          pickupLatitude: 9.93,
+          pickupLongitude: 76.26,
+          dropAddress: 'Showroom B',
+          dropLatitude: 10.01,
+          dropLongitude: 76.34,
+          date: future2.date,
+          time: future2.time,
+          contactName: 'Rahul',
+          contactPhone: '+919845011223',
+          contactEmail: 'receiver@example.com',
+          vehicleId: swapOrder.vehicleId!,
+          newSecondaryVehicle: {
+            makeAndModel: 'Maruti Swift',
+            registrationNumber: 'KL-01-AA-1111',
+            vehicleType: 'car',
+            transmission: 'manual',
+            fuelType: 'petrol',
+          },
+        })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it('keeps inline draftVehicleData out of fleet until submitDraft, then creates vehicles and clears draft JSON', async () => {
+      const future = getFutureSchedule(7);
+      const draft = await service.createDraft(companyId, {
+        category: 'VEHICLE_CHANGE',
+        pickupAddress: 'Yard A',
+        pickupLatitude: 9.93,
+        pickupLongitude: 76.26,
+        dropAddress: 'Hub B',
+        dropLatitude: 10.01,
+        dropLongitude: 76.34,
+        date: future.date,
+        time: future.time,
+        contactName: 'Rahul',
+        contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
+        newVehicle: {
+          makeAndModel: 'Tata Nexon EV',
+          registrationNumber: 'KL-07-EV-0101',
+          vehicleType: 'car',
+          transmission: 'automatic',
+          fuelType: 'electric',
+        },
+        newSecondaryVehicle: {
+          makeAndModel: 'Tata Punch EV',
+          registrationNumber: 'KL-07-EV-0202',
+          vehicleType: 'car',
+          transmission: 'automatic',
+          fuelType: 'electric',
+        },
+      });
+
+      expect(mockVehicles.size).toBe(0);
+      expect(draft.vehicleId).toBeNull();
+      expect(draft.draftVehicleData?.primary?.registrationNumber).toBe('KL-07-EV-0101');
+      expect(draft.draftVehicleData?.secondary?.registrationNumber).toBe('KL-07-EV-0202');
+
+      const submitted = await service.submitDraft(companyId, draft.id);
+      expect(mockVehicles.size).toBe(2);
+      expect(submitted.status).toBe(OrderStatus.RECEIVED);
+      expect(submitted.vehicleId).toBeTruthy();
+      expect(submitted.secondaryVehicleId).toBeTruthy();
+      expect(submitted.draftVehicleData).toBeNull();
     });
   });
 });

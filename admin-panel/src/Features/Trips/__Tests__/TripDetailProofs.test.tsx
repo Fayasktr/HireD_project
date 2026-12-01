@@ -21,6 +21,7 @@ function renderTripDetail(tripId = 'trip-proof-101') {
       <QueryClientProvider client={queryClient}>
         <Routes>
           <Route path="/trips/:id" element={<TripDetailPage />} />
+          <Route path="/drivers/drv-1" element={<h1>Driver Profile</h1>} />
         </Routes>
       </QueryClientProvider>
     </MemoryRouter>,
@@ -53,6 +54,13 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
             status: 'CLOSED',
             entityType: 'B2B',
             category: 'VEHICLE_CHANGE',
+            notes: [
+              'Luggage Assistance Needed',
+              'Use the side entrance.',
+              '[2026-11-28T21:58:53.491Z] Reassigned from driver drv-2 to drv-3. Reason: Driver unavailable',
+              'Confirmed with dispatch',
+              '[2026-11-29T21:59:00.021Z] Reassigned from driver drv-3 to drv-1. Reason: Schedule change',
+            ].join('\n'),
             company: {
               id: 'comp-1',
               name: 'Cochin Fleet Co',
@@ -154,6 +162,14 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
               },
               customChecklistItems: [
                 { id: 'chk-1', label: 'Fuel level verified', completed: true },
+                {
+                  id: 'chk-2',
+                  label: 'Job card',
+                  completed: true,
+                  photo: { key: 'job-card', viewUrl: 'https://cdn.example.com/job-card.jpg' },
+                },
+                { id: 'chk-3', label: 'Workshop notes', completed: true, value: 'Front left tyre replaced.' },
+                { id: 'chk-4', label: 'Missing tools', completed: true, value: 0 },
               ],
               startCoordinates: { latitude: 10.0261, longitude: 76.3125 },
               endCoordinates: { latitude: 10.0102, longitude: 76.3639 },
@@ -218,6 +234,23 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
     )
   })
 
+  it('shows the assigned driver name and opens that driver’s profile', async () => {
+    const user = userEvent.setup()
+    renderTripDetail()
+
+    expect(await screen.findByText('Vikram Nair')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'View Driver Details' }))
+    expect(await screen.findByRole('heading', { name: 'Driver Profile' })).toBeInTheDocument()
+  })
+
+  it('shows the trip instructions without appended reassignment history', async () => {
+    renderTripDetail()
+
+    const notes = await screen.findByText('Luggage Assistance Needed Use the side entrance.')
+    expect(notes.textContent).toBe('Luggage Assistance Needed\nUse the side entrance.')
+    expect(screen.queryByText(/Reassigned from driver|Confirmed with dispatch/)).not.toBeInTheDocument()
+  })
+
   it('renders selfies, 4-angle vehicle photos, checklists, odometer thumbnails, expenses, closure, rating, and Phase 2 payout without legacy split', async () => {
     const user = userEvent.setup()
     renderTripDetail('trip-proof-101')
@@ -255,7 +288,17 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
 
     // Handover & Custom checklist
     expect(screen.getByText(/Handed spare key to yard supervisor/i)).toBeInTheDocument()
-    expect(screen.getByText('Fuel level verified')).toBeInTheDocument()
+    const checklist = within(screen.getByRole('list', { name: 'Work Type Checklist' }))
+    expect(checklist.getByText('Fuel level verified')).toBeInTheDocument()
+    expect(checklist.getAllByText('Driver response', { selector: 'dt' })).toHaveLength(2)
+    expect(checklist.getByText('Front left tyre replaced.', { selector: 'dd' })).toBeInTheDocument()
+    expect(checklist.getByText('0', { selector: 'dd' })).toBeInTheDocument()
+    expect(checklist.queryByRole('img', { name: 'Fuel level verified' })).not.toBeInTheDocument()
+    expect(checklist.getByRole('img', { name: 'Job card' })).toHaveAttribute('src', 'https://cdn.example.com/job-card.jpg')
+    await user.click(checklist.getByRole('button', { name: /Job card/ }))
+    const photoDialog = await screen.findByRole('dialog')
+    expect(within(photoDialog).getByAltText('Job card')).toHaveAttribute('src', 'https://cdn.example.com/job-card.jpg')
+    await user.click(within(photoDialog).getByRole('button', { name: /^Close$/i }))
 
     // Odometer inline photos & readings
     expect(await screen.findByText('10,200 km')).toBeInTheDocument()
@@ -314,6 +357,8 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
       'src',
       'https://cdn.example.com/start-selfie.jpg',
     )
+    expect(screen.getByRole('img', { name: 'Job card' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Resolve Variance/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'View Driver Details' })).not.toBeInTheDocument()
   })
 })

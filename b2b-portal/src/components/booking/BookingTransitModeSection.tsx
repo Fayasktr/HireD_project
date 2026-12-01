@@ -13,6 +13,12 @@ import { LocationPickerModal } from './LocationPickerModal';
 import { DraftsDropdown } from './DraftsDropdown';
 import { VehicleScheduleSection } from './VehicleScheduleSection';
 import { VehicleDropdownPicker } from './VehicleDropdownPicker';
+import { InlineVehicleFields } from './InlineVehicleFields';
+import {
+  createEmptyInlineVehicleState,
+  type InlineVehicleFieldErrors,
+  type InlineVehicleFormState,
+} from '@/utils/inlineVehicleUtils';
 
 export interface BookingTransitModeSectionProps {
   category?: B2BTripCategory;
@@ -34,8 +40,13 @@ export interface BookingTransitModeSectionProps {
   vehicles?: CompanyVehicle[];
   selectedVehicleId?: string;
   onSelectVehicle?: (vehicleId: string) => void;
+  vehicleMode?: 'select' | 'new';
+  onVehicleModeChange?: (mode: 'select' | 'new') => void;
+  inlineVehicle?: InlineVehicleFormState;
+  onInlineVehicleChange?: (next: InlineVehicleFormState) => void;
+  inlineVehicleErrors?: InlineVehicleFieldErrors;
   isLoadingVehicles?: boolean;
-  /** Optional callback to add vehicle or redirect to vehicle management */
+  /** Optional callback retained for backward compatibility */
   onAddVehicle?: () => void;
   errors?: {
     pickupLocation?: string;
@@ -83,8 +94,12 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
   vehicles = [],
   selectedVehicleId,
   onSelectVehicle,
+  vehicleMode = 'select',
+  onVehicleModeChange,
+  inlineVehicle,
+  onInlineVehicleChange,
+  inlineVehicleErrors,
   isLoadingVehicles = false,
-  onAddVehicle,
   errors,
   drafts,
   isLoadingDrafts = false,
@@ -316,56 +331,114 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           </div>
         </div>
 
-        {/* Operating Region (2+ regions) & Select the vehicle */}
-        <div className="booking-field-row-divider">
-          <div className={companyRegions.length > 1 ? 'booking-fields-grid-2' : ''}>
-            {companyRegions.length > 1 && (
-              <div className="form-field-group">
-                <div className="form-field-header">
-                  <label htmlFor="pickup-region-select" className="form-field-label">
-                    <span>OPERATING REGION</span>
-                    <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
-                  </label>
-                </div>
-                <div className={`form-input-container ${errors?.pickupRegionId ? 'has-error' : ''}`}>
-                  <MapPin
-                    size={15}
-                    className={errors?.pickupRegionId ? 'text-rose-500 shrink-0' : 'text-[#6F2794] shrink-0'}
-                  />
-                  <select
-                    id="pickup-region-select"
-                    value={pickupRegionId}
-                    onChange={(e) => onPickupRegionChange?.(e.target.value)}
-                    className="w-full bg-transparent font-medium text-slate-800 focus:outline-none cursor-pointer"
-                  >
-                    <option value="">Select operating region...</option>
-                    {companyRegions.map((region) => (
-                      <option key={region.id} value={region.id}>
-                        {formatRegionLabel(region)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {errors?.pickupRegionId && (
-                  <p className="field-error-message">
-                    <span>{errors.pickupRegionId}</span>
-                  </p>
-                )}
+        {/* Operating Region (2+ regions) & Select / Enter Vehicle */}
+        <div className="booking-field-row-divider space-y-4">
+          {companyRegions.length > 1 && (
+            <div className="form-field-group">
+              <div className="form-field-header">
+                <label htmlFor="pickup-region-select" className="form-field-label">
+                  <span>OPERATING REGION</span>
+                  <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
+                </label>
               </div>
-            )}
+              <div className={`form-input-container ${errors?.pickupRegionId ? 'has-error' : ''}`}>
+                <MapPin
+                  size={15}
+                  className={errors?.pickupRegionId ? 'text-rose-500 shrink-0' : 'text-[#6F2794] shrink-0'}
+                />
+                <select
+                  id="pickup-region-select"
+                  value={pickupRegionId}
+                  onChange={(e) => onPickupRegionChange?.(e.target.value)}
+                  className="w-full bg-transparent font-medium text-slate-800 focus:outline-none cursor-pointer"
+                >
+                  <option value="">Select operating region...</option>
+                  {companyRegions.map((region) => (
+                    <option key={region.id} value={region.id}>
+                      {formatRegionLabel(region)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {errors?.pickupRegionId && (
+                <p className="field-error-message">
+                  <span>{errors.pickupRegionId}</span>
+                </p>
+              )}
+            </div>
+          )}
 
+          {vehicles.length > 0 && onVehicleModeChange && (
+            <div className="space-y-1.5">
+              <div className="form-field-header">
+                <span className="form-field-label">
+                  <span>VEHICLE SELECTION MODE</span>
+                </span>
+              </div>
+              <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 w-fit" role="tablist" aria-label="Primary vehicle entry mode">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={vehicleMode === 'select'}
+                  onClick={() => onVehicleModeChange('select')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    vehicleMode === 'select'
+                      ? 'bg-white text-[#6F2794] shadow-xs border border-slate-200'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Select Saved Vehicle
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={vehicleMode === 'new'}
+                  onClick={() => onVehicleModeChange('new')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    vehicleMode === 'new'
+                      ? 'bg-white text-[#6F2794] shadow-xs border border-slate-200'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Enter New Vehicle
+                </button>
+              </div>
+            </div>
+          )}
+
+          {vehicles.length === 0 || vehicleMode === 'new' ? (
+            <div className="space-y-2">
+              <div className="form-field-header">
+                <span className="form-field-label">
+                  <span>VEHICLE DETAILS</span>
+                  <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
+                </span>
+              </div>
+              <InlineVehicleFields
+                idPrefix="primary-vehicle"
+                value={inlineVehicle ?? createEmptyInlineVehicleState()}
+                onChange={(next) => onInlineVehicleChange?.(next)}
+                existingVehicles={vehicles}
+                errors={inlineVehicleErrors}
+              />
+              {errors?.selectedVehicle && (
+                <p className="field-error-message">
+                  <span>{errors.selectedVehicle}</span>
+                </p>
+              )}
+            </div>
+          ) : (
             <VehicleDropdownPicker
               vehicles={vehicles}
               selectedVehicleId={selectedVehicleId}
               onSelectVehicle={onSelectVehicle}
-              onAddVehicle={onAddVehicle}
               isLoading={isLoadingVehicles}
               error={errors?.selectedVehicle}
             />
-          </div>
+          )}
 
           {/* Extended Section: Vehicle Day Schedule & Booking Conflict Inspector */}
-          {selectedVehicleId && pickupDate && (
+          {vehicleMode === 'select' && selectedVehicleId && pickupDate && (
             <VehicleScheduleSection
               key={`${selectedVehicleId}_${pickupDate}`}
               vehicleId={selectedVehicleId}

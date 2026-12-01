@@ -1,3 +1,4 @@
+import { scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware.js';
 import { z } from 'zod';
 import { requireCompanyFinance } from '@shared/middleware/company-finance-access.middleware.js';
 import { RequestHandler, Router } from 'express';
@@ -102,6 +103,7 @@ export function createStaffTripCommercialsRouter(
     '/:id/staff-evidence',
     staffEvidenceAuth,
     validateParams(tripIdParamSchema),
+    scopeStaffTarget('trip'),
     validateBody(staffEvidenceSchema),
     controller.recordStaffEvidence
   );

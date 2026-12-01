@@ -21,6 +21,7 @@ import {
 } from '../../hooks/useTripRequests';
 import { toast } from '../../store/useToastStore';
 import { LocationPickerModal } from '../booking/LocationPickerModal';
+import { sanitizeChecklistItems } from '@/constants/tripCategories';
 import { LocationField } from './LocationField';
 import { DateTimeField } from './DateTimeField';
 import { VehicleSelectField } from './VehicleSelectField';
@@ -133,6 +134,9 @@ export const EditTripRequestModal: React.FC<EditTripRequestModalProps> = ({
               workType: cat.workType || undefined,
               otpRequired: cat.otpRequired,
               yardRuleRequired: cat.yardRuleRequired,
+              ...(cat.category === 'OTHER_WORKS'
+                ? { customChecklistConfig: sanitizeChecklistItems(cat.customChecklistItems) }
+                : {}),
             }
           : {}),
         pickupAddress: form.pickupAddress.trim(),

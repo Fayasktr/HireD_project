@@ -28,13 +28,13 @@ export class AdminTelemetryController implements IAdminTelemetryController {
       const rawQuery = (req.query ?? {}) as LiveTripsQueryDto;
       const actor = (req as any).admin ?? (req as any).user;
       let query = rawQuery;
-      if (rawQuery.regionId || Array.isArray(actor?.regionIds)) {
+      if (rawQuery.delayed || rawQuery.regionId || Array.isArray(actor?.regionIds) || actor?.role === 'OPERATIONS_EXECUTIVE') {
         const scope = resolveRegionScope(actor, rawQuery.regionId);
         if (scope.empty) {
           sendSuccess(
             res,
             {
-              summary: { totalOngoing: 0, totalAssigned: 0, totalWithConcerns: 0, totalDelayed: 0 },
+              summary: { totalOngoing: 0, totalAssigned: 0, totalDelayed: 0 },
               trips: [],
               pagination: { total: 0, page: rawQuery.page ?? 1, limit: rawQuery.limit ?? 50, totalPages: 1 },
             },
@@ -48,7 +48,7 @@ export class AdminTelemetryController implements IAdminTelemetryController {
           query = { ...rawQuery, regionIds: scope.regionIds };
         }
       }
-      const result = await this.service.getLiveTrips(query);
+      const result = await this.service.getLiveTrips(query, actor?.role, actor?.canViewPrices);
 
       sendSuccess(
         res,
@@ -80,14 +80,14 @@ export class AdminTelemetryController implements IAdminTelemetryController {
       const actor = (req as any).admin ?? (req as any).user;
       const viewerRole = actor?.role;
       let regionIds: string[] | undefined;
-      if (actor && Array.isArray(actor.regionIds)) {
+      if (actor && (Array.isArray(actor.regionIds) || viewerRole === 'OPERATIONS_EXECUTIVE')) {
         const scope = resolveRegionScope({ role: viewerRole, regionIds: actor.regionIds });
         if (scope.empty) {
           throw new ForbiddenError('You do not have access to any regions.');
         }
         regionIds = scope.regionIds;
       }
-      const result = await this.service.getLiveTripById(tripId, viewerRole, regionIds);
+      const result = await this.service.getLiveTripById(tripId, viewerRole, regionIds, actor?.canViewPrices);
 
       sendSuccess(
         res,

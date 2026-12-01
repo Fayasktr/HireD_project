@@ -229,4 +229,21 @@ describe('Company vehicles API routes', () => {
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
   });
+
+  it('accepts all permanent Indian plate formats and rejects temporary plates', async () => {
+    for (const plate of ['KL-32-F-4565', 'KL-32-GH-3435', 'DL-01-CAB-1234', '22-BH-1234-AA', 'DL-VA-AA-0001', '77-CD-1']) {
+      const okRes = await request(app)
+        .post('/api/v1/company/vehicles')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ...payload, registrationNumber: plate });
+      expect(okRes.status).toBe(201);
+    }
+
+    const tempRes = await request(app)
+      .post('/api/v1/company/vehicles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...payload, registrationNumber: 'T-0326-KL-01-1234' });
+    expect(tempRes.status).toBe(400);
+    expect(tempRes.body.error.code).toBe('VALIDATION_ERROR');
+  });
 });

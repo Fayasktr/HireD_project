@@ -102,7 +102,6 @@ export interface DashboardTripItem {
   etaMinutes: number | null
   status: string
   isDelayed: boolean
-  hasOpenConcern: boolean
   isBackdated: boolean
   manualEvidence: boolean
   distanceVerificationStatus: DistanceVerificationStatus
@@ -138,6 +137,7 @@ export interface DashboardTripsFilters {
   regionId?: string
   entityType?: 'B2B' | 'B2C' | ''
   category?: string
+  b2cType?: NonNullable<DashboardTripItem['b2cType']> | ''
   status?: string
   includeCompleted: boolean
   delayedOnly: boolean

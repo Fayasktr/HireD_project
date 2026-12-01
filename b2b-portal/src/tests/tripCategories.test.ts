@@ -103,7 +103,35 @@ describe('tripCategories constants & helpers', () => {
     expect(
       validateTripCategoryConfig(createDefaultTripCategoryConfig('VEHICLE_CHANGE'), 'veh-1', 1)
         .secondaryVehicleId
-    ).toMatch(/at least 2 vehicles/i);
+    ).toMatch(/select the second vehicle/i);
+
+    expect(
+      validateTripCategoryConfig(
+        createDefaultTripCategoryConfig('VEHICLE_CHANGE'),
+        '',
+        0,
+        {
+          secondaryMode: 'new',
+          hasInlineSecondary: true,
+          primaryPlate: 'KL-32-F-4565',
+          secondaryPlate: 'KL-32-F-4565',
+        }
+      ).secondaryVehicleId
+    ).toMatch(/differ from the primary vehicle/i);
+
+    expect(
+      validateTripCategoryConfig(
+        createDefaultTripCategoryConfig('VEHICLE_CHANGE'),
+        '',
+        0,
+        {
+          secondaryMode: 'new',
+          hasInlineSecondary: true,
+          primaryPlate: 'KL-32-F-4565',
+          secondaryPlate: 'KL-32-GH-3435',
+        }
+      )
+    ).toEqual({});
 
     expect(
       validateTripCategoryConfig(
@@ -123,8 +151,7 @@ describe('tripCategories constants & helpers', () => {
         'veh-1',
         2
       )
-    ).toMatchObject({
-      workType: expect.any(String),
+    ).toEqual({
       customChecklist: expect.any(String),
     });
 
@@ -132,7 +159,21 @@ describe('tripCategories constants & helpers', () => {
       validateTripCategoryConfig(
         {
           ...createDefaultTripCategoryConfig('OTHER_WORKS'),
-          workType: 'Workshop Service',
+          workType: 'A',
+          customChecklistItems: [],
+        },
+        'veh-1',
+        2
+      )
+    ).toEqual({
+      workType: expect.any(String),
+    });
+
+    expect(
+      validateTripCategoryConfig(
+        {
+          ...createDefaultTripCategoryConfig('OTHER_WORKS'),
+          workType: '',
           otpRequired: false,
           yardRuleRequired: false,
           customChecklistItems: [{ id: '1', label: 'Job card photo', required: true }],

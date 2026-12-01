@@ -1,6 +1,8 @@
 import { BadRequestError } from '@shared/errors/app.error.js';
+import { tripClosureOtpField } from '@shared/utils/otp.util.js';
 import {
-  CloseTripDto,
+  ClosureEvidenceDto,
+  StagedCloseTripDto,
   CustomChecklistConfigItem,
   StartTripDto,
   TripCategory,
@@ -68,20 +70,32 @@ export class TripCategoryPolicyService {
         return evidenceKeys;
 
       case 'OTHER_WORKS': {
-        const requiredItems = (trip.customChecklistConfig ?? []).filter((item) => item.required);
-        if (requiredItems.length > 0) {
-          const submittedById = new Map<string, boolean>();
-          const submittedByLabel = new Map<string, boolean>();
-          for (const item of dto.customChecklistItems ?? []) {
-            if (item.id) submittedById.set(item.id, item.completed);
-            submittedByLabel.set(item.label, item.completed);
+        const submittedItems = dto.customChecklistItems ?? [];
+        const submittedById = new Map<string, (typeof submittedItems)[number]>();
+        const submittedByLabel = new Map<string, (typeof submittedItems)[number]>();
+        for (const item of submittedItems) {
+          if (item.id) submittedById.set(item.id, item);
+          submittedByLabel.set(item.label, item);
+          if (item.photoPath?.trim()) {
+            evidenceKeys.push(item.photoPath.trim());
           }
-          const missing = requiredItems.filter((item) => {
-            const completed = item.id ? submittedById.get(item.id) : submittedByLabel.get(item.label);
-            return completed !== true;
-          });
-          if (missing.length > 0) {
+        }
+
+        const requiredItems = (trip.customChecklistConfig ?? []).filter((item) => item.required);
+        for (const cfg of requiredItems) {
+          const submitted = cfg.id ? submittedById.get(cfg.id) : submittedByLabel.get(cfg.label);
+          if (!submitted || !submitted.completed) {
             throw new BadRequestError('All required custom checklist items must be completed before starting');
+          }
+          const stepType = cfg.type ?? 'checkbox';
+          if (stepType === 'photo' && !submitted.photoPath?.trim()) {
+            throw new BadRequestError(`Checklist step "${cfg.label}" requires a photo`);
+          }
+          if (stepType === 'number' && (typeof submitted.value !== 'number' || !Number.isFinite(submitted.value))) {
+            throw new BadRequestError(`Checklist step "${cfg.label}" requires a numeric value`);
+          }
+          if (stepType === 'text' && (typeof submitted.value !== 'string' || submitted.value.trim().length === 0)) {
+            throw new BadRequestError(`Checklist step "${cfg.label}" requires text input`);
           }
         }
         if (dto.vehiclePhotos) {
@@ -93,7 +107,7 @@ export class TripCategoryPolicyService {
   }
 
   // validate close evidence and return vehicle photo keys to verify in S3
-  validateCloseEvidence(trip: CategoryPolicyTripContext, dto: CloseTripDto): string[] {
+  validateCloseEvidence(trip: CategoryPolicyTripContext, dto: ClosureEvidenceDto): string[] {
     const evidenceKeys: string[] = [dto.endOdometerPhotoPath];
 
     if (trip.entityType === 'B2C') {
@@ -123,32 +137,22 @@ export class TripCategoryPolicyService {
   }
 
   // resolve and verify category-specific closure OTP
-  validateCloseOtp(trip: CategoryPolicyTripContext, dto: CloseTripDto): OtpValidationResult {
-    if (trip.entityType === 'B2C') {
-      const expected = trip.b2cLinkOtp ?? trip.dropOtp ?? null;
-      if (!dto.otp || !expected || dto.otp !== expected) {
-        throw new BadRequestError('Invalid customer link OTP');
-      }
-      return { otpRequired: true, otpChannel: 'B2C_LINK_OTP', expectedOtp: expected };
-    }
-
-    if (trip.category === 'RETURN') {
-      const expected = trip.yardReceiverOtp ?? trip.dropOtp ?? null;
-      if (!dto.otp || !expected || dto.otp !== expected) {
-        throw new BadRequestError('Invalid yard receiver OTP');
-      }
-      return { otpRequired: true, otpChannel: 'YARD_RECEIVER_OTP', expectedOtp: expected };
-    }
-
-    if (trip.category === 'OTHER_WORKS' && !trip.otpRequired) {
+  validateCloseOtp(trip: CategoryPolicyTripContext, dto: Pick<StagedCloseTripDto, 'otp'>): OtpValidationResult {
+    const field = tripClosureOtpField(trip);
+    if (!field) {
       return { otpRequired: false, otpChannel: 'NONE', expectedOtp: null };
     }
-
-    const expected = trip.dropOtp ?? null;
-    if (!dto.otp || !expected || dto.otp !== expected) {
-      throw new BadRequestError('Invalid receiver OTP');
+    const channels = {
+      b2cLinkOtp: { channel: 'B2C_LINK_OTP', label: 'customer link' },
+      yardReceiverOtp: { channel: 'YARD_RECEIVER_OTP', label: 'yard receiver' },
+      dropOtp: { channel: 'RECEIVER_OTP', label: 'receiver' },
+    } as const;
+    const expectedOtp = trip[field] ?? trip.dropOtp ?? null;
+    const { channel, label } = channels[field];
+    if (!dto.otp || dto.otp !== expectedOtp) {
+      throw new BadRequestError(`Invalid ${label} OTP`);
     }
-    return { otpRequired: true, otpChannel: 'RECEIVER_OTP', expectedOtp: expected };
+    return { otpRequired: true, otpChannel: channel, expectedOtp };
   }
 }
 

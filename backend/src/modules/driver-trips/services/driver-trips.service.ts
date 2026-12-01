@@ -13,22 +13,23 @@ import {
 import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
 import {
   AddTripExpenseDto,
+  ClosureEvidenceDto,
   CloseSelfieUploadResult,
   CloseTripDto,
-  CreateDriverConcernDto,
   DriverConcern,
   DriverTrip,
   DriverTripsResult,
   ExpenseReceiptUploadResult,
-  RaiseTripConcernDto,
   RequestCloseSelfieUploadDto,
   RequestExpenseReceiptUploadDto,
   RequestStartSelfieUploadDto,
   RequestTripEvidenceUploadDto,
   StartSelfieUploadResult,
   StartTripDto,
+  StagedCloseTripDto,
   SubmitDiscrepancyExplanationDto,
   SubmitDiscrepancyExplanationResult,
+  TripClosureProgress,
   TripEvidenceUploadResult,
   TripHistoryDetails,
   TripHistoryPage,
@@ -48,13 +49,15 @@ import { TripStatePolicy } from './trip-state.policy.js';
 export interface IDriverTripsService {
   getMyTrips(driverId: string): Promise<DriverTripsResult>;
   getTripSupportContact(driverId: string, tripId: string): Promise<TripSupportContact | null>;
-  raiseConcern(driverId: string, tripId: string, dto: RaiseTripConcernDto): Promise<void>;
   requestStartSelfieUpload(driverId: string, tripId: string, dto: RequestStartSelfieUploadDto): Promise<StartSelfieUploadResult>;
   requestCloseSelfieUpload(driverId: string, tripId: string, dto: RequestCloseSelfieUploadDto): Promise<CloseSelfieUploadResult>;
   requestEvidenceUpload(driverId: string, tripId: string, dto: RequestTripEvidenceUploadDto): Promise<TripEvidenceUploadResult>;
   verifyCloseSelfie(driverId: string, tripId: string, dto: VerifyCloseSelfieDto): Promise<void>;
   startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip>;
-  closeTrip(driverId: string, tripId: string, dto: CloseTripDto): Promise<DriverTrip>;
+  closeTrip(driverId: string, tripId: string, dto: CloseTripDto | StagedCloseTripDto): Promise<DriverTrip>;
+  confirmZeroExpenses(driverId: string, tripId: string): Promise<TripClosureProgress>;
+  saveClosureEvidence(driverId: string, tripId: string, dto: ClosureEvidenceDto): Promise<TripClosureProgress>;
+  requestClosureOtp(driverId: string, tripId: string): Promise<TripClosureProgress>;
   submitDiscrepancyExplanation(
     driverId: string,
     tripId: string,
@@ -62,7 +65,6 @@ export interface IDriverTripsService {
   ): Promise<SubmitDiscrepancyExplanationResult>;
   requestExpenseReceiptUpload(driverId: string, tripId: string, dto: RequestExpenseReceiptUploadDto): Promise<ExpenseReceiptUploadResult>;
   addExpense(driverId: string, tripId: string, dto: AddTripExpenseDto): Promise<void>;
-  createConcern(driverId: string, tripId: string, dto: CreateDriverConcernDto): Promise<DriverConcern>;
   getConcern(driverId: string, concernId: string): Promise<DriverConcern>;
   getHistory(driverId: string, query: TripHistoryQuery): Promise<TripHistoryPage>;
   getHistoryDetails(driverId: string, tripId: string): Promise<TripHistoryDetails>;
@@ -99,7 +101,7 @@ export class DriverTripsService implements IDriverTripsService {
       supportContactResolver,
     );
     this.expense = new TripExpenseService(repository, storage);
-    this.concern = new DriverConcernService(repository, undefined, activityLogger);
+    this.concern = new DriverConcernService(repository);
     this.history = new TripHistoryQueryService(repository);
   }
 
@@ -117,14 +119,6 @@ export class DriverTripsService implements IDriverTripsService {
 
   getHistoryDetails(driverId: string, tripId: string): Promise<TripHistoryDetails> {
     return this.history.getHistoryDetails(driverId, tripId);
-  }
-
-  raiseConcern(driverId: string, tripId: string, dto: RaiseTripConcernDto): Promise<void> {
-    return this.concern.raiseConcern(driverId, tripId, dto);
-  }
-
-  createConcern(driverId: string, tripId: string, dto: CreateDriverConcernDto): Promise<DriverConcern> {
-    return this.concern.createConcern(driverId, tripId, dto);
   }
 
   getConcern(driverId: string, concernId: string): Promise<DriverConcern> {
@@ -159,8 +153,20 @@ export class DriverTripsService implements IDriverTripsService {
     return this.selfie.requestCloseSelfieUpload(driverId, tripId, dto);
   }
 
-  closeTrip(driverId: string, tripId: string, dto: CloseTripDto): Promise<DriverTrip> {
+  closeTrip(driverId: string, tripId: string, dto: CloseTripDto | StagedCloseTripDto): Promise<DriverTrip> {
     return this.lifecycle.closeTrip(driverId, tripId, dto);
+  }
+
+  confirmZeroExpenses(driverId: string, tripId: string): Promise<TripClosureProgress> {
+    return this.lifecycle.confirmZeroExpenses(driverId, tripId);
+  }
+
+  saveClosureEvidence(driverId: string, tripId: string, dto: ClosureEvidenceDto): Promise<TripClosureProgress> {
+    return this.lifecycle.saveClosureEvidence(driverId, tripId, dto);
+  }
+
+  requestClosureOtp(driverId: string, tripId: string): Promise<TripClosureProgress> {
+    return this.lifecycle.requestClosureOtp(driverId, tripId);
   }
 
   submitDiscrepancyExplanation(

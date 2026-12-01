@@ -16,8 +16,10 @@ export const TRIP_QUERY_KEYS = {
   all: ['trips'] as const,
   lists: () => [...TRIP_QUERY_KEYS.all, 'list'] as const,
   list: (params?: {
+    driverId?: string
     search?: string
     status?: TripStatus
+    delayed?: boolean
     page?: number
     limit?: number
     regionId?: string
@@ -39,8 +41,10 @@ export const TRIP_QUERY_KEYS = {
 }
 
 export function useTripsList(params?: {
+  driverId?: string
   search?: string
   status?: TripStatus
+  delayed?: boolean
   page?: number
   limit?: number
   regionId?: string
@@ -59,7 +63,7 @@ export function useTripsList(params?: {
   const { data: regionsData } = useRegionsQuery({ isActive: true, limit: 100 })
 
   const effectiveRegionId = useMemo(() => {
-    if (params?.regionId) return params.regionId
+    if (params?.regionId || params?.delayed) return params.regionId
     // Narrow to backend `regionId` UUID only when selecting a strict subset of 1 region
     if (activeRegions.length === 1 && activeRegions.length < availableRegions.length) {
       const singleName = activeRegions[0].toLowerCase()
@@ -69,12 +73,14 @@ export function useTripsList(params?: {
       if (found?.id) return found.id
     }
     return undefined
-  }, [params?.regionId, activeRegions, availableRegions, regionsData?.items])
+  }, [params?.regionId, params?.delayed, activeRegions, availableRegions, regionsData?.items])
 
   const effectiveParams = useMemo(() => {
     const p = {
+      driverId: params?.driverId,
       search: params?.search,
       status: params?.status,
+      delayed: params?.delayed,
       page: params?.page,
       limit: params?.limit,
       entityType: params?.entityType,
@@ -89,8 +95,10 @@ export function useTripsList(params?: {
     }
     return p
   }, [
+    params?.driverId,
     params?.search,
     params?.status,
+    params?.delayed,
     params?.page,
     params?.limit,
     params?.entityType,
@@ -214,12 +222,11 @@ export function useAssignTripDriver() {
       driverName: string
       driverPhone?: string
       driverVehicleNumber?: string
-      outsourcedAmount?: number
+      opsOverrideConfirm?: boolean
     }) => tripsApi.assignDriver(params),
-    onSuccess: (updatedTrip) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
       queryClient.invalidateQueries({ queryKey: ['drivers'] })
-      queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
     },
   })
 }
@@ -230,15 +237,18 @@ export function useUpdateTripOutsourcedShare() {
     mutationFn: (params: {
       tripId: string
       outsourcedAmount: number
-      reason?: string
+      notes?: string
     }) =>
       tripsApi.updateOutsourcedShare(params.tripId, {
         outsourcedAmount: params.outsourcedAmount,
-        reason: params.reason,
+        notes: params.notes,
       }),
-    onSuccess: (updatedTrip) => {
-      queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
-      queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all }),
+        queryClient.invalidateQueries({ queryKey: ['approvals'] }),
+        queryClient.invalidateQueries({ queryKey: ['trip-logs'] }),
+      ])
     },
   })
 }
@@ -263,7 +273,6 @@ export function useReassignTrip() {
       queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.all })
       queryClient.invalidateQueries({ queryKey: ['drivers'] })
       queryClient.invalidateQueries({ queryKey: ['telemetry'] })
-      queryClient.invalidateQueries({ queryKey: ['admin-driver-concerns'] })
       queryClient.setQueryData(TRIP_QUERY_KEYS.detail(updatedTrip.id), updatedTrip)
     },
   })

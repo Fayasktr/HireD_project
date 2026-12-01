@@ -127,8 +127,7 @@ describe('Staff NotificationDropdown Integration Suite', () => {
     const leaveNotif = within(dropdown).getByTestId('notification-item-notif-1')
     await user.click(leaveNotif)
 
-    // Navigates to /drivers
-    expect(mockedNavigate).toHaveBeenCalledWith('/drivers')
+    expect(mockedNavigate).toHaveBeenCalledWith('/drivers?tab=availability')
 
     // Badge updates to 1 unread
     await screen.findByText('1')
@@ -274,18 +273,20 @@ describe('Staff NotificationDropdown Integration Suite', () => {
     expect(within(dropdown).getByText(/You're all caught up with platform updates!/i)).toBeInTheDocument()
   })
 
-  it('closes dropdown when Escape key is pressed', async () => {
+  it('closes the dropdown and returns focus to the bell when Escape is pressed from a notification', async () => {
     const user = userEvent.setup()
     renderDropdown()
 
     const bellBtn = screen.getByRole('button', { name: /notifications/i })
     await user.click(bellBtn)
 
-    expect(await screen.findByTestId('notification-dropdown-menu')).toBeInTheDocument()
+    const notification = await screen.findByTestId('notification-item-notif-1')
+    notification.focus()
+    expect(notification).toHaveFocus()
 
-    // Press Escape
     await user.keyboard('{Escape}')
 
     expect(screen.queryByTestId('notification-dropdown-menu')).not.toBeInTheDocument()
+    expect(bellBtn).toHaveFocus()
   })
 })

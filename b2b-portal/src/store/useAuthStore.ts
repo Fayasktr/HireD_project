@@ -7,6 +7,7 @@ import {
   hasActiveSessionIndicator,
 } from '../services/tokenStorage';
 import { resolveCompanyName } from '../utils/companyName';
+import { deactivateCompanyDeviceTokenApi } from '../services/notificationService';
 
 export type AuthStatus = 'checking' | 'authenticated' | 'unauthenticated';
 
@@ -335,6 +336,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: () => {
+    try {
+      const fcmToken = localStorage.getItem('b2b_fcm_token');
+      if (fcmToken) {
+        localStorage.removeItem('b2b_fcm_token');
+        void deactivateCompanyDeviceTokenApi(fcmToken).catch(() => {});
+      }
+    } catch {
+      // Ignore storage errors
+    }
     setExplicitLogout(true);
     get().clearSession();
   },

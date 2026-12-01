@@ -56,9 +56,11 @@ export class SuperAdminManagementService implements ISuperAdminManagementService
 
   async createAdmin(input: CreateAdminDto): Promise<{ admin: AdminResponse; emailDispatched: boolean }> {
     if (await this.repository.emailExists(input.email)) throw new DuplicateError('Staff', 'email', input.email);
-    await this.assertValidRegionIds(input.regionIds);
-
     const role: ManageableAdminRole = input.role ?? 'ADMIN';
+    if (role === 'LEAD_HEAD' && !input.regionIds?.length) {
+      throw new BadRequestError('Assign at least one region to Lead/Head.');
+    }
+    await this.assertValidRegionIds(input.regionIds);
     const canViewPrices = this.resolveCanViewPrices(role, input.canViewPrices);
     const temporaryPassword = randomBytes(18).toString('base64url');
     const admin = await this.repository.create({
@@ -106,6 +108,10 @@ export class SuperAdminManagementService implements ISuperAdminManagementService
     await this.assertValidRegionIds(input.regionIds);
 
     const nextRole = (input.role ?? target.role) as ManageableAdminRole;
+    if (nextRole === 'LEAD_HEAD' && (target.role !== nextRole || input.regionIds !== undefined) &&
+        !(input.regionIds ?? target.regionIds)?.length) {
+      throw new BadRequestError('Assign at least one region to Lead/Head.');
+    }
     const nextCanViewPrices =
       input.canViewPrices !== undefined || input.role !== undefined
         ? this.resolveCanViewPrices(nextRole, input.canViewPrices ?? (input.role !== undefined ? undefined : target.canViewPrices))

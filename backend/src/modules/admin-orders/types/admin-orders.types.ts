@@ -97,7 +97,7 @@ export * from './admin-orders.payroll.types.js';
 
 export interface IAdminOrdersRepository {
   getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]>;
-  getOrderAnalyticsCounts(startDate: Date, endDate: Date, companyId?: string): Promise<OrderAnalyticsCounts>;
+  getOrderAnalyticsCounts(startDate: Date, endDate: Date, companyId?: string, regionIds?: string[]): Promise<OrderAnalyticsCounts>;
   findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null>;
   createOrder(data: CreateAdminOrderRepoInput): Promise<AdminOrderEntity>;
   existsByCode(code: string): Promise<boolean>;
@@ -109,6 +109,7 @@ export interface IAdminOrdersRepository {
   rejectOrder(orderId: string, data: RejectOrderRepoInput): Promise<AdminOrderEntity>;
   adjustFare(orderId: string, data: AdjustFareRepoInput): Promise<AdminOrderEntity>;
   findMatchingDriversForOrder(params: {
+    regionIds?: string[];
     vehicleNeeded: string;
     scheduledAt: Date | null;
     pickupLatitude?: number | null;
@@ -123,7 +124,7 @@ export interface IAdminOrdersRepository {
     input: ReassignTripRepoInput,
   ): Promise<{ trip: AdminTripEntity; newDriver: ReassignedTripDriverDto }>;
   findOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeDbRecord | null>;
-  findOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeDbRecord | null>;
+  findOrderRecoveryTree(orderId: string, regionIds?: string[]): Promise<OrderRecoveryTreeDbRecord | null>;
   regenerateOrderOtp(orderId: string, input: RegenerateOrderOtpRepoInput): Promise<RegenerateOrderOtpResult>;
   overrideOtpLockout(orderId: string, input: OverrideOtpLockoutRepoInput): Promise<OverrideOtpLockoutResult>;
   findOrderForPayrollFreeze(orderId: string): Promise<OrderPayrollFreezeDbRecord | null>;
@@ -192,9 +193,9 @@ export interface IAdminOrdersRepository {
 
 export interface IAdminOrdersService {
   getOrderAnalytics(query: OrderAnalyticsQueryDto, now?: Date): Promise<OrderAnalyticsResponseDto>;
-  createOrder(dto: CreateAdminOrderDto): Promise<AdminOrderResponseDto>;
+  createOrder(dto: CreateAdminOrderDto, actor?: OrderActorContext): Promise<AdminOrderResponseDto>;
   getTriageOrders(query: ListTriageOrdersQueryDto, now?: Date): Promise<TriageOrdersResponseDto>;
-  getOrderDetailsWithSuggestions(orderId: string): Promise<OrderDetailsWithSuggestionsDto>;
+  getOrderDetailsWithSuggestions(orderId: string, actor?: OrderActorContext): Promise<OrderDetailsWithSuggestionsDto>;
   getOrderEstimate(orderId: string, actor?: OrderActorContext, driverId?: string): Promise<OrderEstimateResponseDto>;
   listCandidateDrivers(query: ListCandidateDriversQueryDto): Promise<CandidateDriverItemDto[]>;
   acceptOrder(orderId: string, dto: AcceptAdminOrderDto, actor?: OrderActorContext): Promise<AcceptedOrderResponseDto>;
@@ -203,7 +204,7 @@ export interface IAdminOrdersService {
   dispatchOrder(orderId: string, dto: DispatchAdminOrderDto, actorAdminId?: string, actor?: OrderActorContext): Promise<DispatchOrderResponseDto>;
   reassignTrip(tripId: string, dto: ReassignTripDto, actorAdminId?: string): Promise<ReassignedTripResponseDto>;
   getOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeResponseDto>;
-  getOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeResponseDto>;
+  getOrderRecoveryTree(orderId: string, regionIds?: string[]): Promise<OrderRecoveryTreeResponseDto>;
   regenerateOrderOtp(orderId: string, dto: RegenerateOrderOtpDto, adminId: string): Promise<RegenerateOrderOtpResponseDto>;
   overrideOtpLockout(orderId: string, dto: OverrideOtpLockoutDto, adminId: string): Promise<OverrideOtpLockoutResponseDto>;
   freezeOrderPayroll(orderId: string, dto: FreezeOrderPayrollDto, adminId: string): Promise<FreezeOrderPayrollResponseDto>;

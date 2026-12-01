@@ -126,8 +126,11 @@ export function useSuggestedDrivers(params?: {
   scheduledAt?: string
   excludeTripId?: string
   regionId?: string
-}) {
+  pickupLatitude?: number
+  pickupLongitude?: number
+}, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ORDER_QUERY_KEYS.drivers(params),
     queryFn: () => orderApi.getSuggestedDrivers(params),
   })
@@ -241,6 +244,7 @@ export function useReassignDriver() {
       orderApi.reassignDriver(tripId, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.all })
+      queryClient.invalidateQueries({ queryKey: ['trips'] })
     },
   })
 }

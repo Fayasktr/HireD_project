@@ -2,6 +2,7 @@ import { AvailabilityResponseStatus, LeaveRequestStatus } from '@prisma/client';
 import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
 import { logger } from '@shared/utils/logger.util.js';
 import {
+  calculateOperatingDueAt,
   calculateOperatingElapsedMs,
   getTomorrowIsoDate,
   isAtOrPastLocalTime,
@@ -61,19 +62,18 @@ export class LeaveRequestService implements ILeaveRequestService {
     this.clock = config.now ?? (() => new Date());
   }
 
-  // read driver calendar dates and tomorrow prompt status
+  // read driver calendar dates and active check-in status
   async getDriverCalendar(driverId: string): Promise<DriverCalendarData> {
     const driver = await this.requireDriver(driverId);
     const now = this.clock();
     const todayIso = toLocalIsoDate(now, this.operatingHours.timeZone);
-    const tomorrowIso = getTomorrowIsoDate(now, this.operatingHours.timeZone);
+    const checkInDate = this.getCheckInDate(now);
 
     const rows = await this.repository.findDriverCalendarRows(driverId, todayIso);
     const unavailableDates: string[] = [];
     const pendingLeaveDates: string[] = [];
     const rejectedLeaveDates: string[] = [];
-    let tomorrowStatus: TomorrowCalendarStatus = 'NOT_MARKED';
-    let tomorrowRow: LeaveRequestRecord | null = null;
+    let checkInRow: LeaveRequestRecord | null = null;
 
     for (const row of rows) {
       if (row.responseStatus === AvailabilityResponseStatus.NO) {
@@ -86,16 +86,12 @@ export class LeaveRequestService implements ILeaveRequestService {
         }
       }
 
-      if (row.forDate === tomorrowIso) {
-        tomorrowStatus = this.toTomorrowStatus(row);
-        tomorrowRow = row;
+      if (row.forDate === checkInDate) {
+        checkInRow = row;
       }
     }
 
-    const promptSentAt = tomorrowRow?.promptSentAt ?? null;
-    const isPastPromptTime = isAtOrPastLocalTime(now, this.promptTime, this.operatingHours.timeZone);
-    const shouldPrompt =
-      tomorrowStatus === 'NOT_MARKED' && (promptSentAt !== null || isPastPromptTime);
+    const status = checkInRow ? this.toTomorrowStatus(checkInRow) : 'NOT_MARKED';
 
     return {
       driverId: driver.id,
@@ -104,19 +100,20 @@ export class LeaveRequestService implements ILeaveRequestService {
       pendingLeaveDates,
       rejectedLeaveDates,
       tomorrow: {
-        forDate: tomorrowIso,
-        status: tomorrowStatus,
-        shouldPrompt,
-        promptSentAt,
+        forDate: checkInDate,
+        status,
+        shouldPrompt: status === 'NOT_MARKED',
+        promptSentAt: checkInRow?.promptSentAt ?? null,
       },
     };
   }
 
-  // driver taps YES for tomorrow (or target future date)
+  // driver taps YES for the active check-in or selected date
   async markDriverAvailable(driverId: string, dto: MarkAvailableDto): Promise<LeaveRequestRecord> {
     const driver = await this.requireActiveDriver(driverId);
-    const targetDate = this.resolveTargetDate(dto.forDate);
-    this.assertNotPastDate(targetDate);
+    const now = this.clock();
+    const targetDate = dto.forDate ?? this.getCheckInDate(now);
+    this.assertNotPastDate(targetDate, now);
 
     const existing = await this.repository.findByDriverAndDate(driver.id, targetDate);
     if (
@@ -133,21 +130,16 @@ export class LeaveRequestService implements ILeaveRequestService {
   // driver taps NO to submit a leave request
   async submitLeaveRequest(driverId: string, dto: SubmitLeaveRequestDto): Promise<LeaveRequestRecord> {
     const driver = await this.requireActiveDriver(driverId);
-    const targetDate = this.resolveTargetDate(dto.forDate);
-    this.assertNotPastDate(targetDate);
+    const now = this.clock();
+    const targetDate = dto.forDate ?? this.getCheckInDate(now);
+    this.assertNotPastDate(targetDate, now);
 
-    const existing = await this.repository.findByDriverAndDate(driver.id, targetDate);
-    if (
-      existing &&
-      existing.responseStatus === AvailabilityResponseStatus.NO &&
-      (existing.requestStatus === LeaveRequestStatus.PENDING ||
-        existing.requestStatus === LeaveRequestStatus.APPROVED)
-    ) {
-      return existing;
+    const { record, submitted } = await this.repository.upsertDriverLeaveRequest(
+      driver.id, targetDate, now, dto.reason,
+    );
+    if (submitted) {
+      await this.notifyStaffOfNewLeave(driver, record);
     }
-
-    const record = await this.repository.upsertDriverLeaveRequest(driver.id, targetDate, dto.reason);
-    await this.notifyStaffOfNewLeave(driver, record);
     return record;
   }
 
@@ -198,7 +190,12 @@ export class LeaveRequestService implements ILeaveRequestService {
     });
 
     return {
-      items,
+      items: items.map(item => ({
+        ...item,
+        slaDueAt: item.requestStatus === LeaveRequestStatus.PENDING
+          ? calculateOperatingDueAt(new Date(item.createdAt), this.escalationSlaMs, this.operatingHours).toISOString()
+          : null,
+      })),
       pagination: {
         page,
         limit,
@@ -308,7 +305,7 @@ export class LeaveRequestService implements ILeaveRequestService {
 
       if (elapsedMs < this.escalationSlaMs) continue;
 
-      const claimed = await this.repository.markEscalatedAtomic(leave.id, now);
+      const claimed = await this.repository.markEscalatedAtomic(leave.id, leave.createdAt, now);
       if (!claimed) continue;
 
       escalatedCount += 1;
@@ -332,12 +329,15 @@ export class LeaveRequestService implements ILeaveRequestService {
     return driver;
   }
 
-  private resolveTargetDate(forDate?: string): string {
-    return forDate ?? getTomorrowIsoDate(this.clock(), this.operatingHours.timeZone);
+  private getCheckInDate(now: Date): string {
+    const { timeZone } = this.operatingHours;
+    return isAtOrPastLocalTime(now, this.promptTime, timeZone)
+      ? getTomorrowIsoDate(now, timeZone)
+      : toLocalIsoDate(now, timeZone);
   }
 
-  private assertNotPastDate(isoDate: string): void {
-    const todayIso = toLocalIsoDate(this.clock(), this.operatingHours.timeZone);
+  private assertNotPastDate(isoDate: string, now = this.clock()): void {
+    const todayIso = toLocalIsoDate(now, this.operatingHours.timeZone);
     if (isoDate < todayIso) {
       throw new BadRequestError(`Date ${isoDate} cannot be in the past`);
     }
@@ -394,9 +394,12 @@ export class LeaveRequestService implements ILeaveRequestService {
     const approved = leave.requestStatus === LeaveRequestStatus.APPROVED;
     const type = approved ? 'LEAVE_APPROVED' : 'LEAVE_REJECTED';
     const title = approved ? 'Leave Request Approved' : 'Leave Request Rejected';
+    const reason = leave.reviewReason?.trim();
     const body = approved
       ? `Your leave for ${leave.forDate} has been approved.`
-      : `Your leave request for ${leave.forDate} was rejected. You remain available for dispatch.`;
+      : reason
+        ? `Your leave request for ${leave.forDate} was rejected. You remain available for dispatch. Reason: ${reason}`
+        : `Your leave request for ${leave.forDate} was rejected. You remain available for dispatch.`;
 
     try {
       await this.notificationService.sendToDriver({
@@ -409,6 +412,7 @@ export class LeaveRequestService implements ILeaveRequestService {
           leaveRequestId: leave.id,
           forDate: leave.forDate,
           requestStatus: leave.requestStatus,
+          ...(reason ? { reviewReason: reason } : {}),
         },
       });
     } catch (err) {

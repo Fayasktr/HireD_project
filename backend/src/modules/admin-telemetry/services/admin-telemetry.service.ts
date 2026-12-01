@@ -16,6 +16,7 @@ import {
   LiveTripsResponseData,
   DecimalLike,
 } from '../types/admin-telemetry.types.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
 import { ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import {
@@ -80,7 +81,7 @@ export class AdminTelemetryService implements IAdminTelemetryService {
   /**
    * Maps a raw database record to a secure, sanitized LiveTripDto
    */
-  private mapRecordToDto(record: LiveTripRecord, viewerRole?: string): LiveTripDto {
+  private mapRecordToDto(record: LiveTripRecord, showPrices: boolean): LiveTripDto {
     const now = Date.now();
     const scheduledTime = new Date(record.scheduledAt).getTime();
     const startedTime = record.startedAt ? new Date(record.startedAt).getTime() : null;
@@ -133,6 +134,9 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       status: record.status as 'ASSIGNED' | 'ONGOING' | 'CLOSED' | 'CANCELLED',
       orderId: record.orderId,
       orderCode: record.order?.code ?? null,
+      orderStatus: record.order?.status ?? null,
+      recoveryOrderId: record.recoveryOrderId ?? null,
+      requiresRescueDriver: record.requiresRescueDriver,
       company: {
         id: record.order?.company?.id ?? record.order?.companyId ?? null,
         name: record.order?.company?.companyName ?? record.company,
@@ -179,6 +183,7 @@ export class AdminTelemetryService implements IAdminTelemetryService {
         etaMinutesRemaining,
         distanceRemainingKm,
       },
+      isDashboardDelayed: record.isDashboardDelayed,
       timing: {
         scheduledAt: new Date(record.scheduledAt).toISOString(),
         startedAt: record.startedAt ? new Date(record.startedAt).toISOString() : null,
@@ -211,7 +216,7 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       backdatedJustification: record.backdatedJustification ?? null,
       backdatedRejectionReason: record.backdatedRejectionReason ?? null,
       categoryView: buildTripCategoryView(record),
-      commercial: mapCommercialForViewer(record, viewerRole),
+      commercial: mapCommercialForViewer(record, showPrices),
       ...(record.odometerVerification !== undefined
         ? {
             odometerVerification: record.odometerVerification
@@ -232,12 +237,13 @@ export class AdminTelemetryService implements IAdminTelemetryService {
   /**
    * Retrieves active ongoing trips and computes telemetry, dynamic ETAs, and aggregate summaries
    */
-  public async getLiveTrips(query: LiveTripsQueryDto): Promise<LiveTripsResponseData> {
+  public async getLiveTrips(query: LiveTripsQueryDto, viewerRole?: string, canViewPrices?: boolean): Promise<LiveTripsResponseData> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
 
     const { records, total, summary, delayInputs } = await this.repository.findLiveTrips(query);
-    const trips = records.map((record) => this.mapRecordToDto(record));
+    const showPrices = viewerRole === undefined || hasPriceVisibility({ role: viewerRole, canViewPrices });
+    const trips = records.map((record) => this.mapRecordToDto(record, showPrices));
     const totalPages = Math.ceil(total / limit) || 1;
 
     return {
@@ -258,7 +264,7 @@ export class AdminTelemetryService implements IAdminTelemetryService {
   /**
    * Retrieves a single live ongoing trip by ID
    */
-  public async getLiveTripById(tripId: string, viewerRole?: string, regionIds?: string[]): Promise<LiveTripDto> {
+  public async getLiveTripById(tripId: string, viewerRole?: string, regionIds?: string[], canViewPrices?: boolean): Promise<LiveTripDto> {
     const record = await this.repository.findLiveTripById(tripId);
     if (!record) {
       throw new NotFoundError('Trip', tripId);
@@ -267,10 +273,12 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       throw new ForbiddenError('You do not have access to this trip\'s region.');
     }
 
-    const baseDto = this.mapRecordToDto(record, viewerRole);
+    const showPrices = viewerRole === undefined || hasPriceVisibility({ role: viewerRole, canViewPrices });
+    const baseDto = this.mapRecordToDto(record, showPrices);
+    const canViewChecklistPhotos = viewerRole === 'SUPER_ADMIN' || regionIds !== undefined;
     const [evidence, expenses] = await Promise.all([
-      buildTripEvidenceDto(record, this.storage),
-      buildTripExpensesDto(record, viewerRole, this.storage),
+      buildTripEvidenceDto(record, canViewChecklistPhotos, this.storage),
+      buildTripExpensesDto(record, showPrices, this.storage),
     ]);
 
     return {
@@ -294,7 +302,8 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       evidence,
       closure: buildTripClosureDto(record),
       expenses,
-      payoutSnapshot: buildTripPayoutSnapshotDto(record, viewerRole),
+      payoutSnapshot: buildTripPayoutSnapshotDto(record, showPrices),
+      outsourcedShareStatus: record.outsourcedShareStatus,
       review: buildTripReviewDto(record),
     };
   }

@@ -90,6 +90,11 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
       hasError = true
     }
 
+    if (role === 'LEAD_HEAD' && !selectedRegionIds.length) {
+      setGeneralError('Assign at least one region to Lead/Head.')
+      return
+    }
+
     if (hasError) {
       toast.warning('Please review and correct the highlighted fields before submitting.')
       return

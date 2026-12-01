@@ -321,3 +321,8 @@ export interface DriverPayoutBatchWithRelations {
     driverId: string;
   }>;
 }
+
+export interface CreatePayoutBatchResult {
+  batch: DriverPayoutBatchWithRelations;
+  created: boolean;
+}

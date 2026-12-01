@@ -1,7 +1,7 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, ShieldCheck, UserPlus, Wallet } from 'lucide-react'
-import { APPROVALS, COMPANIES, DRIVER_ONBOARDING, INVOICES, PAYROLL, REPORTS, TRIP_LOGS, TRIPS } from '@/Lib/Constants'
+import { APPROVALS, COMPANIES, DRIVER_ONBOARDING, INVOICES, ORDERS, PAYROLL, REPORTS, TRIP_LOGS, TRIPS } from '@/Lib/Constants'
 import type { DashboardOverviewResponse } from '../Types'
 
 interface RoleFocusPanelsProps {
@@ -11,6 +11,7 @@ interface RoleFocusPanelsProps {
 export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) => {
   if (!overview) return null
   const { role, summary } = overview
+  const isRegionalAdmin = role === 'ADMIN'
 
   if (role === 'HR' && summary.hr) {
     return (
@@ -46,18 +47,22 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
     )
   }
 
-  if (summary.governance || summary.finance) {
+  if (summary.governance || summary.finance || (isRegionalAdmin && (summary.hr || summary.operations))) {
     return (
       <section className="bg-surface border border-border rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            {summary.finance ? (
+            {summary.finance && !isRegionalAdmin ? (
               <Wallet className="w-4 h-4 text-primary" />
             ) : (
               <ShieldCheck className="w-4 h-4 text-primary" />
             )}
             <h3 className="text-sm font-bold text-text">
-              {role === 'ACCOUNTS' ? 'Billing & Credit Controls' : 'Governance & Financial Oversight'}
+              {isRegionalAdmin
+                ? 'Regional Reviews'
+                : role === 'ACCOUNTS'
+                  ? 'Billing & Credit Controls'
+                  : 'Governance & Financial Oversight'}
             </h3>
           </div>
           {summary.governance && (
@@ -71,7 +76,7 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+        <div className={`grid grid-cols-2 ${isRegionalAdmin ? 'sm:grid-cols-3' : 'sm:grid-cols-4'} gap-2.5 text-xs`}>
           {summary.governance && (
             <Link
               to={APPROVALS}
@@ -105,6 +110,26 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </p>
               <p className="text-[10px] text-text-muted mt-0.5">Review completed trip amounts</p>
+            </Link>
+          )}
+
+          {isRegionalAdmin && summary.hr && (
+            <Link
+              to={DRIVER_ONBOARDING}
+              className="rounded-xl border border-border bg-page hover:border-primary/40 p-3 transition-colors"
+            >
+              <p className="text-[11px] font-semibold text-text-muted">Driver Documents to Verify</p>
+              <p className="text-lg font-bold text-text mt-1">{summary.hr.pendingDocVerification}</p>
+            </Link>
+          )}
+
+          {isRegionalAdmin && summary.operations && (
+            <Link
+              to={ORDERS}
+              className="rounded-xl border border-border bg-page hover:border-primary/40 p-3 transition-colors"
+            >
+              <p className="text-[11px] font-semibold text-text-muted">Orders Held for Credit Review</p>
+              <p className="text-lg font-bold text-text mt-1">{summary.operations.heldCreditOrders}</p>
             </Link>
           )}
 

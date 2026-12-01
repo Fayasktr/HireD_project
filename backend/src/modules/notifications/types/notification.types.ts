@@ -75,6 +75,12 @@ export interface SendCompanyNotificationPayload {
   body: string;
   type?: string;
   data?: Record<string, string>;
+  skipPersist?: boolean;
+}
+
+export interface RegisterCompanyDevicePayload {
+  fcmToken: string;
+  platform?: string;
 }
 
 export interface SendAdminNotificationPayload {
@@ -139,6 +145,8 @@ export interface INotificationService {
   getCompanyReadNotifications(companyId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse>;
   markCompanyNotificationRead(companyId: string, notificationId: string): Promise<MarkNotificationReadResult>;
   markAllCompanyNotificationsRead(companyId: string): Promise<MarkAllNotificationsReadResult>;
+  registerCompanyDevice(companyId: string, payload: RegisterCompanyDevicePayload): Promise<void>;
+  deactivateCompanyDevice(companyId: string, fcmToken: string): Promise<void>;
 
   // Admin Queries & Mutations
   getAdminNotifications(

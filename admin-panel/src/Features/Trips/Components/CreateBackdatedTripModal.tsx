@@ -1,3 +1,5 @@
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { useRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import React, { useState } from 'react'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
@@ -17,7 +19,7 @@ import type { TripCategory } from '../Types'
 interface CreateBackdatedTripModalProps {
   isOpen: boolean
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (outsourcedTripId?: string) => void
 }
 
 const CATEGORY_OPTIONS: { value: TripCategory; label: string }[] = [
@@ -52,6 +54,13 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
+  const { admin, hasRole } = usePermission()
+  const isOperations = Boolean(admin) && hasRole('OPERATIONS_EXECUTIVE')
+  const { data: regions } = useRegionsQuery({ limit: 100, isActive: true })
+  const [pickupRegionId, setPickupRegionId] = useState('')
+  const assignedRegions = regions?.items?.filter((region) => admin?.regionIds?.includes(region.id)) ?? []
+  const selectedRegionId = pickupRegionId || (assignedRegions.length === 1 ? assignedRegions[0].id : '')
+
   const createBackdatedMutation = useCreateBackdatedTrip()
   const { data: driversData } = useDrivers({ status: 'ACTIVE' }, { enabled: isOpen })
   const { data: companiesData } = useCompanies({ limit: 100 }, { enabled: isOpen })
@@ -81,6 +90,7 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
     setErrorMessage(null)
 
     const errors: Record<string, string> = {}
+    if (isOperations && !selectedRegionId) errors.pickupRegionId = 'Select a pickup region.'
     const scheduledDateObj = new Date(scheduledAt)
     if (isNaN(scheduledDateObj.getTime())) {
       errors.scheduledAt = 'Please select a valid scheduled datetime.'
@@ -122,7 +132,7 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
     const finalPhone = cleanPhone.startsWith('+') ? cleanPhone : `${countryCode}${cleanPhone}`
 
     try {
-      await createBackdatedMutation.mutateAsync({
+      const trip = await createBackdatedMutation.mutateAsync({
         scheduledAt: scheduledDateObj.toISOString(),
         driverId: selectedDriverId,
         clientName: clientName.trim(),
@@ -140,12 +150,14 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
         endOdometerReading: Number(endOdo),
         justification: justification.trim(),
         evidencePhotos: [],
-        tripAmount: tripAmount !== '' ? Number(tripAmount) : 0,
+        pickupRegionId: selectedRegionId || undefined,
+        tripAmount: !isOperations && tripAmount !== '' ? Number(tripAmount) : 0,
         category,
       })
 
       toast.success('Offline trip logged and queued for second-admin verification (FR-1106)')
-      onSuccess?.()
+      const isOutsourced = activeDrivers.some(driver => driver.id === selectedDriverId && driver.driverType === 'OUTSOURCED')
+      onSuccess?.(isOutsourced ? trip.id : undefined)
       onClose()
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Failed to log offline trip.')
@@ -163,6 +175,17 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
       className="max-w-3xl"
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        {isOperations && (
+          <Select
+            id="offlinePickupRegion"
+            label="Pickup region"
+            required
+            value={selectedRegionId}
+            onChange={setPickupRegionId}
+            options={assignedRegions.map((region) => ({ value: region.id, label: region.name }))}
+            error={fieldErrors.pickupRegionId}
+          />
+        )}
         {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
         <div className="p-3.5 bg-amber-50/80 border border-amber-200 rounded-xl flex items-start gap-2.5 text-xs text-amber-900">
@@ -410,6 +433,7 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
         </div>
 
         {/* Commercials */}
+        {!isOperations && (
         <div>
           <label htmlFor="backdated-trip-amount" className="text-xs font-semibold text-text block mb-1">
             Agreed Trip Fare (₹)
@@ -423,6 +447,7 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
             onChange={(e) => setTripAmount(e.target.value === '' ? '' : Number(e.target.value))}
           />
         </div>
+        )}
 
         {/* Audit Justification */}
         <div>

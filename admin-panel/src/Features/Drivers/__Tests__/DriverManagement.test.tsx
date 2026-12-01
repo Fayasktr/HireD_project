@@ -10,7 +10,7 @@ import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { resetTestDatabase } from '@/Test/Handlers'
 import { resetDriverTestStore } from '@/Features/Drivers/Api/DriverApi'
 import { DRIVER_ENDPOINTS } from '../Api/DriverEndpoints'
-import { DriverDetailDrawer } from '../Components/DriverDetailDrawer'
+import { DriverProfile } from '../Components/DriverProfile'
 
 function renderApp(initialPath = '/drivers') {
   const testQueryClient = new QueryClient({
@@ -225,31 +225,147 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       })
     })
 
-    it('does not open drawer when clicking on the driver card body itself', async () => {
-      const user = userEvent.setup()
+    it('shows completed trips, the first two operating regions, and a count of the rest', async () => {
+      server.use(http.get(DRIVER_ENDPOINTS.ROSTER, () => HttpResponse.json({
+        data: {
+          drivers: [{
+            id: 'drv-101',
+            driverCode: 'DRV-1001',
+            fullName: 'Sunil Kulkarni',
+            status: 'ACTIVE',
+            zone: 'Kochi',
+            preferredZones: ['Kochi', 'Alappuzha', 'Thrissur', 'Angamaly'],
+            fleetStats: { hasOngoingTrip: true, activeTripsCount: 2, completedTripsCount: 37 },
+          }],
+        },
+      })))
+
       renderApp('/drivers')
 
-      expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
-
-      const card = screen.getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
-      await user.click(card)
-
-      // Drawer should not be opened
-      expect(screen.queryByRole('heading', { name: 'Sunil Kulkarni' })).not.toBeInTheDocument()
+      const card = within(await screen.findByRole('link', { name: 'Sunil Kulkarni (DRV-1001)' }))
+      expect(card.getByText('37 Trips')).toBeInTheDocument()
+      expect(card.getByText('Kochi')).toBeInTheDocument()
+      expect(card.getByText('Alappuzha')).toBeInTheDocument()
+      expect(card.getByText('+2')).toHaveAttribute('title', 'Thrissur, Angamaly')
+      expect(card.queryByText('Thrissur', { exact: true })).not.toBeInTheDocument()
     })
 
-    it('opens Driver 360 drawer and inspects overview, KYC documents, and availability calendar', async () => {
+    it('returns to the fleet directory from a driver profile', async () => {
       const user = userEvent.setup()
-      renderApp('/drivers')
+      const { router } = renderApp('/drivers/drv-101')
 
-      expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
+      await user.click(await screen.findByRole('link', { name: /Back to Fleet Directory/i }))
 
-      // Find card for Sunil Kulkarni and click View Profile
-      const card = screen.getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
-      const profileButton = within(card).getByRole('button', { name: /View Profile/i })
-      await user.click(profileButton)
+      expect(router.state.location.pathname).toBe('/drivers')
+      expect(await screen.findByRole('link', { name: 'Sunil Kulkarni (DRV-1001)' })).toBeInTheDocument()
+    })
 
-      // Drawer opens with driver heading & details
+    it('opens a full driver profile, scopes trips and payroll to that driver, and follows a trip link', async () => {
+      const driverId = 'drv-101'
+      const trip = {
+        id: 'driver-history-trip',
+        code: 'TRP-HISTORY',
+        status: 'CLOSED',
+        timing: { scheduledAt: '2026-11-10T04:30:00.000Z' },
+        route: { pickupAddress: 'Kakkanad', dropAddress: 'Aluva' },
+      }
+      server.use(
+        http.get(DRIVER_ENDPOINTS.DRIVER_BY_ID(driverId), () => HttpResponse.json({
+          data: {
+            driver: { id: driverId, fullName: 'Sunil Kulkarni', driverType: 'SALARIED', monthlySalary: '35000.00' },
+            fleetReadiness: { totalTripsCount: 42, totalCompletedTripsCount: 37, activeOngoingTripsCount: 1 },
+          },
+        })),
+        http.get('/api/v1/staff/drivers/payouts/monthly/:id', ({ params, request }) => {
+          const month = new URL(request.url).searchParams.get('month')
+          if (params.id !== driverId || month !== new Date().toISOString().slice(0, 7)) {
+            return new HttpResponse(null, { status: 400 })
+          }
+          return HttpResponse.json({ data: { totalTripEarnings: '1200.00' } })
+        }),
+        http.get('/api/v1/staff/trips', ({ request }) => {
+          const query = new URL(request.url).searchParams
+          if (query.get('driverId') !== driverId || query.get('includeCompleted') !== 'true') {
+            return new HttpResponse(null, { status: 400 })
+          }
+          return HttpResponse.json({ data: { trips: [trip] } })
+        }),
+        http.get(`/api/v1/staff/trips/${trip.id}`, () => HttpResponse.json({ data: trip })),
+      )
+
+      const user = userEvent.setup()
+      const { router } = renderApp('/drivers')
+      const driverCard = await screen.findByRole('link', { name: 'Sunil Kulkarni (DRV-1001)' })
+      expect(screen.queryByRole('button', { name: /view profile/i })).not.toBeInTheDocument()
+      await user.click(within(driverCard).getByText('Trips Completed'))
+      expect(router.state.location.pathname).toBe('/drivers/drv-101')
+
+      expect(await screen.findByRole('heading', { name: 'Sunil Kulkarni' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Driver Details' })).toBeInTheDocument()
+      expect(screen.getByText('₹35,000.00')).toBeInTheDocument()
+      expect(screen.getByText('Total Trips').parentElement).toHaveTextContent('42')
+      expect(screen.getByText('Completed Trips').parentElement).toHaveTextContent('37')
+      expect(screen.getByText('Ongoing Trips').parentElement).toHaveTextContent('1')
+      expect(await screen.findByText('₹1,200.00')).toBeInTheDocument()
+      expect(await screen.findByText('Aluva')).toBeInTheDocument()
+      await user.click(screen.getByRole('link', { name: 'TRP-HISTORY' }))
+
+      expect(router.state.location.pathname).toBe(`/trips/${trip.id}`)
+      expect(await screen.findByRole('button', { name: 'Back to Trips' })).toBeInTheDocument()
+    })
+
+    it('shows HR the driver profile and skips trip and payroll requests', async () => {
+      const admin = useAuthStore.getState().admin!
+      useAuthStore.getState().setSession({
+        accessToken: 'valid_hr_token',
+        expiresIn: 900,
+        admin: { ...admin, role: 'HR' },
+      })
+      const requests: string[] = []
+      server.use(
+        http.get('/api/v1/staff/trips', ({ request }) => {
+          requests.push(request.url)
+          return new HttpResponse(null, { status: 403 })
+        }),
+        http.get('/api/v1/staff/drivers/payouts/monthly/:id', ({ request }) => {
+          requests.push(request.url)
+          return new HttpResponse(null, { status: 403 })
+        }),
+      )
+
+      renderApp('/drivers/drv-101')
+      expect(await screen.findByRole('heading', { name: 'Sunil Kulkarni' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'KYC Documents' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Trip history' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Compensation' })).not.toBeInTheDocument()
+      expect(requests).toEqual([])
+    })
+
+    it('withholds KYC and bank details from operations staff', async () => {
+      const admin = useAuthStore.getState().admin!
+      useAuthStore.getState().setSession({
+        accessToken: 'valid_ops_token',
+        expiresIn: 900,
+        admin: { ...admin, role: 'OPERATIONS_EXECUTIVE' },
+      })
+
+      renderApp('/drivers/drv-101')
+
+      expect(await screen.findByRole('heading', { name: 'Sunil Kulkarni' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'KYC Documents' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Direct Settlement Details' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Suspend Account' })).not.toBeInTheDocument()
+    })
+
+    it('opens the driver page by keyboard and inspects KYC and availability', async () => {
+      const user = userEvent.setup()
+      const { router } = renderApp('/drivers')
+      const card = await screen.findByRole('link', { name: 'Sunil Kulkarni (DRV-1001)' })
+      card.focus()
+      await user.keyboard('{Enter}')
+
+      expect(router.state.location.pathname).toBe('/drivers/drv-101')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(await screen.findByRole('heading', { name: 'Sunil Kulkarni' })).toBeInTheDocument()
       expect(screen.getByText('Direct Settlement Details')).toBeInTheDocument()
       expect(screen.queryByText('Assigned Fleet Vehicle')).not.toBeInTheDocument()
@@ -258,7 +374,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       const kycTab = screen.getByRole('button', { name: /KYC Documents/i })
       await user.click(kycTab)
       expect(screen.getByText('Verified KYC Document Compliance')).toBeInTheDocument()
-      expect(screen.getAllByText('Verified').length).toBeGreaterThan(0)
+      expect((await screen.findAllByText('Verified')).length).toBeGreaterThan(0)
 
       // Test inspecting a verified document in the modal viewer
       const viewDocButtons = screen.getAllByRole('button', { name: /View Details|View Document/i })
@@ -291,12 +407,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
 
       expect(await screen.findByText('Sunil Kulkarni')).toBeInTheDocument()
 
-      // Open Sunil Kulkarni View Profile drawer
-      const card = screen.getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
-      const profileBtn = within(card).getByRole('button', { name: /View Profile/i })
-      await user.click(profileBtn)
-
-      // In drawer footer, click Suspend Account
+      await user.click(await screen.findByRole('link', { name: 'Sunil Kulkarni (DRV-1001)' }))
       const suspendAccountBtn = await screen.findByRole('button', { name: /Suspend Account/i })
       await user.click(suspendAccountBtn)
 
@@ -317,7 +428,10 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
 
       await user.click(submitBtn)
 
-      // Verify status updated to SUSPENDED in list
+      await screen.findByRole('button', { name: 'Reactivate Driver' })
+      await user.click(screen.getByRole('link', { name: /Back to Fleet Directory/i }))
+
+      // Verify the refreshed directory status
       await waitFor(() => {
         const list = screen.getByTestId('drivers-list')
         const updatedCard = within(list).getByText('DRV-1001').closest('[data-testid^="driver-card"]') as HTMLElement
@@ -329,13 +443,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       const user = userEvent.setup()
       renderApp('/drivers')
 
-      // Rajesh Varma is suspended by default
-      expect(await screen.findByText('Rajesh Varma')).toBeInTheDocument()
-      const card = screen.getByText('DRV-1003').closest('[data-testid^="driver-card"]') as HTMLElement
-      const profileBtn = within(card).getByRole('button', { name: /View Profile/i })
-      await user.click(profileBtn)
-
-      // In drawer footer, click Reactivate Driver
+      await user.click(await screen.findByRole('link', { name: 'Rajesh Varma (DRV-1003)' }))
       const reactivateBtn = await screen.findByRole('button', { name: /Reactivate Driver/i })
       await user.click(reactivateBtn)
 
@@ -344,7 +452,10 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       const confirmBtn = screen.getByRole('button', { name: /Confirm Reactivation/i })
       await user.click(confirmBtn)
 
-      // Verify updated to Active
+      await screen.findByRole('button', { name: 'Suspend Account' })
+      await user.click(screen.getByRole('link', { name: /Back to Fleet Directory/i }))
+
+      // Verify the refreshed directory status
       await waitFor(() => {
         const list = screen.getByTestId('drivers-list')
         const updatedCard = within(list).getByText('DRV-1003').closest('[data-testid^="driver-card"]') as HTMLElement
@@ -709,7 +820,7 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
       })
     })
 
-    it('renders DriverDetailDrawer safely without throwing when driver.fullName is undefined', () => {
+    it('renders DriverProfile safely without throwing when driver.fullName is undefined', () => {
       const mockDriverWithoutFullName = {
         id: 'drv_test_no_name',
         driverCode: 'DRV-999',
@@ -722,10 +833,8 @@ describe('Driver Management Suite (Fleet Directory & Onboarding KYC Desk)', () =
 
       render(
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-          <DriverDetailDrawer
+          <DriverProfile
             driver={mockDriverWithoutFullName}
-            isOpen={true}
-            onClose={() => {}}
           />
         </QueryClientProvider>
       )

@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { BadRequestError } from '@shared/errors/app.error.js';
 import {
   AddTripExpenseDto,
+  ClosureEvidenceDto,
   CloseTripDto,
-  CreateDriverConcernDto,
-  RaiseTripConcernDto,
+  StagedCloseTripDto,
   RequestCloseSelfieUploadDto,
   RequestExpenseReceiptUploadDto,
   RequestStartSelfieUploadDto,
@@ -40,7 +40,10 @@ const handoverChecklistSchema = z.object({
 const customChecklistItemSchema = z.object({
   id: z.string().trim().max(100),
   label: z.string().trim().min(1).max(255),
+  type: z.enum(['checkbox', 'photo', 'number', 'text']).optional(),
   completed: z.boolean(),
+  value: z.union([z.string().trim().max(500), z.number().finite()]).nullish(),
+  photoPath: z.string().trim().min(1).max(512).nullish(),
 }).strict();
 
 const startTripSchema = z.object({
@@ -54,17 +57,19 @@ const startTripSchema = z.object({
   location: coordinatesSchema.nullish(),
 }).strict();
 
-const closeTripSchema = z.object({
-  otp: z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits').nullish(),
+const closureEvidenceSchema = z.object({
   endOdometerReading: twoDecimalNonNegativeSchema,
   endOdometerPhotoPath: z.string().trim().min(1).max(512),
   vehiclePhotos: vehicleAnglePhotosSchema.optional(),
   gpsDistanceKm: twoDecimalNonNegativeSchema.nullish(),
   gpsSignalPoor: z.boolean().optional(),
   driverExplanation: z.string().trim().min(10).max(1000).nullish(),
-  confirmZeroExpenses: z.boolean().optional(),
   location: coordinatesSchema.nullish(),
 }).strict();
+const otpSchema = z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits').nullish();
+const legacyCloseTripSchema = closureEvidenceSchema.extend({ otp: otpSchema, confirmZeroExpenses: z.boolean().optional() });
+const stagedCloseTripSchema = z.object({ otp: otpSchema }).strict();
+const emptyBodySchema = z.object({}).strict();
 
 const submitDiscrepancyExplanationSchema = z.object({
   driverExplanation: z
@@ -86,6 +91,7 @@ const requestTripEvidenceUploadSchema = z.object({
     'SECONDARY_VEHICLE_BACK',
     'SECONDARY_VEHICLE_LEFT',
     'SECONDARY_VEHICLE_RIGHT',
+    'CUSTOM_STEP',
   ]),
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
 }).strict();
@@ -110,6 +116,7 @@ const requestCloseSelfieUploadSchema = z.object({
 }).strict();
 const verifyCloseSelfieSchema = z.object({
   selfiePath: z.string().trim().min(1).max(512),
+  deferOtpEmail: z.boolean().optional(),
 }).strict();
 const amountSchema = z.number().finite().positive().max(9_999_999_999.99).refine(
   (amount) => Math.abs(amount * 100 - Math.round(amount * 100)) < Number.EPSILON,
@@ -124,36 +131,23 @@ const addTripExpenseSchema = z.object({
 const requestExpenseReceiptUploadSchema = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
 }).strict();
-const raiseTripConcernSchema = z.object({
-  reason: z.enum(['scheduleConflict', 'familyEmergency', 'vehicleIssue', 'unableToReachPickup', 'other']),
-  description: z.string().trim().min(1).max(2000).nullable(),
-}).strict().superRefine((value, context) => {
-  if (value.reason === 'other' && value.description === null) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ['description'], message: 'Description is required when reason is other' });
-  }
-});
-const createDriverConcernSchema = z.object({
-  type: z.enum(['PRE_TRIP', 'EMERGENCY']),
-  reason: z.enum([
-    'SCHEDULE_CONFLICT', 'FAMILY_EMERGENCY', 'VEHICLE_ISSUE', 'UNABLE_TO_REACH_PICKUP',
-    'ACCIDENT', 'FLAT_TIRE', 'VEHICLE_BREAKDOWN', 'MEDICAL_EMERGENCY', 'POLICE_ISSUE', 'OTHER',
-  ]),
-  description: z.string().trim().min(10).max(300),
-  location: coordinatesSchema.optional(),
-}).strict().superRefine((value, context) => {
-  const preTripReasons = new Set(['SCHEDULE_CONFLICT', 'FAMILY_EMERGENCY', 'VEHICLE_ISSUE', 'UNABLE_TO_REACH_PICKUP', 'OTHER']);
-  const emergencyReasons = new Set(['ACCIDENT', 'FLAT_TIRE', 'VEHICLE_BREAKDOWN', 'MEDICAL_EMERGENCY', 'POLICE_ISSUE', 'OTHER']);
-  const allowed = value.type === 'PRE_TRIP' ? preTripReasons : emergencyReasons;
-  if (!allowed.has(value.reason)) context.addIssue({ code: z.ZodIssueCode.custom, path: ['reason'], message: 'Reason does not belong to the selected concern type' });
-  if (value.type === 'PRE_TRIP' && value.location) context.addIssue({ code: z.ZodIssueCode.custom, path: ['location'], message: 'Location is only supported for emergency concerns' });
-});
-
 export function parseStartTripRequest(tripId: string, body: unknown): { tripId: string; dto: StartTripDto } {
   return parseTripRequest(tripId, body, startTripSchema);
 }
 
-export function parseCloseTripRequest(tripId: string, body: unknown): { tripId: string; dto: CloseTripDto } {
-  return parseTripRequest(tripId, body, closeTripSchema);
+export function parseCloseTripRequest(tripId: string, body: unknown): { tripId: string; dto: CloseTripDto | StagedCloseTripDto } {
+  if (body === undefined || (body && typeof body === 'object' && Object.keys(body).every(key => key === 'otp'))) {
+    return parseTripRequest(tripId, body ?? {}, stagedCloseTripSchema);
+  }
+  return parseTripRequest(tripId, body, legacyCloseTripSchema);
+}
+
+export function parseClosureEvidenceRequest(tripId: string, body: unknown): { tripId: string; dto: ClosureEvidenceDto } {
+  return parseTripRequest(tripId, body, closureEvidenceSchema);
+}
+
+export function parseEmptyTripRequest(tripId: string, body: unknown): string {
+  return parseTripRequest(tripId, body === undefined ? {} : body, emptyBodySchema).tripId;
 }
 
 export function parseSubmitDiscrepancyExplanationRequest(
@@ -205,14 +199,6 @@ function parseTripRequest<T>(tripId: string, body: unknown, schema: z.ZodType<T>
 
 export function parseAddTripExpenseRequest(tripId: string, body: unknown): { tripId: string; dto: AddTripExpenseDto } {
   return parseTripRequest(tripId, body, addTripExpenseSchema);
-}
-
-export function parseRaiseTripConcernRequest(tripId: string, body: unknown): { tripId: string; dto: RaiseTripConcernDto } {
-  return parseTripRequest(tripId, body, raiseTripConcernSchema);
-}
-
-export function parseCreateDriverConcernRequest(tripId: string, body: unknown): { tripId: string; dto: CreateDriverConcernDto } {
-  return parseTripRequest(tripId, body, createDriverConcernSchema);
 }
 
 export function parseTripId(tripId: unknown): string {

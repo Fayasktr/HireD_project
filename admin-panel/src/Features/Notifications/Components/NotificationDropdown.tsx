@@ -1,3 +1,4 @@
+import { LIVE_MONITOR } from '@/Lib/Constants'
 import React, { useState, useRef, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -9,6 +10,7 @@ import {
   UserCheck,
   FileText,
   AlertCircle,
+  Gauge,
   Loader2,
 } from 'lucide-react'
 import {
@@ -28,6 +30,7 @@ export const NotificationDropdown: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<'ALL' | 'UNREAD'>('ALL')
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
   // Fetch staff notifications for logged-in admin (no all: true to prevent cross-admin duplicate leakage)
   const { data, isLoading } = useNotifications({ limit: 50 })
@@ -56,6 +59,7 @@ export const NotificationDropdown: React.FC = () => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setIsOpen(false)
+        triggerRef.current?.focus()
       }
     }
 
@@ -82,10 +86,13 @@ export const NotificationDropdown: React.FC = () => {
       navigate(`/approvals?approval=${encodeURIComponent(String(item.data.approvalId))}`)
       setIsOpen(false)
     } else if (item.data?.concernId) {
-      navigate('/concerns')
+      navigate(LIVE_MONITOR)
       setIsOpen(false)
     } else if (item.data?.leaveRequestId) {
-      navigate('/drivers')
+      navigate('/drivers?tab=availability')
+      setIsOpen(false)
+    } else if (item.type === 'ODOMETER_REVIEW_ESCALATED' && item.data?.tripId) {
+      navigate(`/trips/${encodeURIComponent(String(item.data.tripId))}`)
       setIsOpen(false)
     } else if (item.data?.tripId || item.data?.tripCode) {
       navigate('/trips')
@@ -109,6 +116,12 @@ export const NotificationDropdown: React.FC = () => {
 
   const renderTypeIcon = (type: string) => {
     const upper = type.toUpperCase()
+    if (upper.includes('CONCERN') || upper.includes('ALERT')) {
+      return <AlertCircle className="size-4 text-rose-600" />
+    }
+    if (upper.includes('ODOMETER')) {
+      return <Gauge className="size-4 text-amber-600" />
+    }
     if (upper.includes('LEAVE')) {
       return <Calendar className="w-4 h-4 text-amber-600" />
     }
@@ -121,9 +134,6 @@ export const NotificationDropdown: React.FC = () => {
     if (upper.includes('ORDER')) {
       return <FileText className="w-4 h-4 text-primary" />
     }
-    if (upper.includes('ALERT') || upper.includes('CONCERN')) {
-      return <AlertCircle className="w-4 h-4 text-rose-600" />
-    }
     return <Clock className="w-4 h-4 text-foreground-muted" />
   }
 
@@ -131,6 +141,7 @@ export const NotificationDropdown: React.FC = () => {
     <div className="relative" ref={dropdownRef}>
       {/* Bell Trigger Button */}
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label="Notifications"
@@ -152,10 +163,10 @@ export const NotificationDropdown: React.FC = () => {
       {isOpen && (
         <div
           data-testid="notification-dropdown-menu"
-          className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-surface border border-border rounded-2xl shadow-xl py-3 z-30 animate-in fade-in slide-in-from-top-2 duration-150"
+          className="fixed inset-x-3 top-16 z-30 flex max-h-[min(28rem,calc(100dvh-5rem))] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xl animate-in fade-in slide-in-from-top-2 duration-150 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
         >
           {/* Header */}
-          <div className="px-4 pb-2.5 border-b border-border flex items-center justify-between gap-2">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-foreground">Notifications</span>
               {unreadCount > 0 && (
@@ -178,10 +189,11 @@ export const NotificationDropdown: React.FC = () => {
           </div>
 
           {/* Filter Tabs */}
-          <div className="px-4 py-2 border-b border-border/60 flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5 border-b border-border/60 px-4 py-2">
             <button
               type="button"
               onClick={() => setActiveTab('ALL')}
+              aria-pressed={activeTab === 'ALL'}
               className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
                 activeTab === 'ALL'
                   ? 'bg-primary text-white'
@@ -193,6 +205,7 @@ export const NotificationDropdown: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('UNREAD')}
+              aria-pressed={activeTab === 'UNREAD'}
               className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
                 activeTab === 'UNREAD'
                   ? 'bg-primary text-white'
@@ -204,7 +217,7 @@ export const NotificationDropdown: React.FC = () => {
           </div>
 
           {/* Notifications List */}
-          <div className="max-h-80 overflow-y-auto divide-y divide-border">
+          <div className="min-h-0 divide-y divide-border overflow-y-auto overscroll-contain [scrollbar-width:thin]">
             {isLoading ? (
               <div className="py-8 text-center text-xs text-foreground-muted flex flex-col items-center justify-center gap-2">
                 <Loader2 className="w-5 h-5 text-primary animate-spin" />
@@ -226,40 +239,43 @@ export const NotificationDropdown: React.FC = () => {
               displayedNotifications.map((n) => {
                 const isUnread = !n.isMarkAsRead && !n.isRead
                 return (
-                  <div
+                  <button
                     key={n.id}
+                    type="button"
                     data-testid={`notification-item-${n.id}`}
                     onClick={() => handleNotificationClick(n)}
-                    className={`px-4 py-3 flex gap-3 text-left hover:bg-surface-muted transition-colors cursor-pointer group ${
+                    className={`group flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
                       isUnread ? 'bg-primary/5' : ''
                     }`}
                   >
-                    <div className="mt-0.5 shrink-0 p-1.5 rounded-lg bg-surface-muted border border-border/80 group-hover:border-primary/20 transition-colors">
+                    <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg border border-border/80 bg-surface-muted transition-colors group-hover:border-primary/20">
                       {renderTypeIcon(n.type)}
-                    </div>
+                    </span>
 
-                    <div className="flex-1 min-w-0">
-                      <p
-                        className={`text-xs ${
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={`block text-sm wrap-anywhere ${
                           isUnread ? 'font-bold text-foreground' : 'font-medium text-foreground-muted'
                         }`}
                       >
                         {n.title}
-                      </p>
-                      {n.body && (
-                        <p className="text-[11px] text-foreground-muted line-clamp-2 mt-0.5">
-                          {n.body}
-                        </p>
-                      )}
-                      <span className="text-[10px] text-foreground-muted/80 mt-1 block font-mono">
-                        {formatRelativeTime(n.createdAt)}
                       </span>
-                    </div>
+                      {n.body && (
+                        <span className="mt-0.5 block text-xs wrap-anywhere text-foreground-muted">
+                          {n.body}
+                        </span>
+                      )}
+                      <time dateTime={n.createdAt} className="mt-1 block text-[11px] text-foreground-muted">
+                        {formatRelativeTime(n.createdAt)}
+                      </time>
+                    </span>
 
                     {isUnread && (
-                      <div className="w-2 h-2 rounded-full bg-primary mt-1.5 shrink-0" title="Unread" />
+                      <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary">
+                        <span className="sr-only">Unread</span>
+                      </span>
                     )}
-                  </div>
+                  </button>
                 )
               })
             )}

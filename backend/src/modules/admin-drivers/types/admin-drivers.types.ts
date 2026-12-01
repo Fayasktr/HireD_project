@@ -17,6 +17,7 @@ import type {
   DriverDocumentStatus,
   DriverDocumentType,
   DriverOngoingTripDetailDto,
+  DriverTripCounts,
   DriverStatus,
   ImpactedUpcomingTripDto,
   ReviewDriverBankDto,
@@ -39,6 +40,7 @@ import type {
   BatchReviewOnboardingSlotDto,
   BatchReviewPersistenceResult,
   CreatePayoutBatchPersistenceInput,
+  CreatePayoutBatchResult,
   DriverDirectoryQueryDto,
   DriverDirectoryResponseDto,
   DriverOnboardingBankDocumentDto,
@@ -109,7 +111,7 @@ export interface IAdminDriversRepository {
   findOngoingTripsCountByDriverId(driverId: string): Promise<number>;
   findUpcomingAssignedTripsByDriverId(driverId: string): Promise<ImpactedUpcomingTripDto[]>;
   findOngoingTripByDriverId(driverId: string): Promise<DriverOngoingTripDetailDto | null>;
-  countCompletedTripsByDriverId(driverId: string): Promise<number>;
+  getDriverTripCounts(driverId: string): Promise<DriverTripCounts>;
   suspendDriverWithTripImpact(
     input: SuspendDriverPersistenceInput
   ): Promise<SuspendDriverPersistenceResult>;
@@ -143,7 +145,7 @@ export interface IAdminDriversRepository {
   findPendingCreditedTrips(driverIds?: string[]): Promise<PendingCreditedTripDto[]>;
   createPayoutBatch(
     input: CreatePayoutBatchPersistenceInput
-  ): Promise<DriverPayoutBatchWithRelations>;
+  ): Promise<CreatePayoutBatchResult>;
 
   findBankAccountByDriverId(driverId: string): Promise<AdminDriverBankAccountRecord | null>;
   updateBankVerification(

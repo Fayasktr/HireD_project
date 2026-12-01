@@ -18,6 +18,7 @@ export interface SendEmailOptions {
   textContent?: string;
   senderEmail?: string;
   senderName?: string;
+  sensitive?: boolean;
 }
 
 export interface SendCompanyWelcomeEmailInput {
@@ -47,6 +48,7 @@ export interface SendEmailResult {
   success: boolean;
   messageId?: string;
   error?: string;
+  statusCode?: number;
 }
 
 export interface IEmailService {
@@ -183,6 +185,7 @@ export class EmailUtil implements IEmailService {
       textContent,
       senderEmail = this.defaultSenderEmail,
       senderName = this.defaultSenderName,
+      sensitive = false,
     } = options;
 
     try {
@@ -210,23 +213,25 @@ export class EmailUtil implements IEmailService {
           'content-type': 'application/json',
         },
         body: JSON.stringify(payload),
+        ...(sensitive && { signal: AbortSignal.timeout(15_000) }),
       });
 
       if (!response.ok) {
-        const errorText = await response.text();
+        const errorText = sensitive ? '' : await response.text();
         logger.warn(
-          { statusCode: response.status, error: errorText, recipient: toEmail },
+          sensitive ? { statusCode: response.status } : { statusCode: response.status, error: errorText, recipient: toEmail },
           'Brevo email dispatch returned non-2xx response'
         );
         return {
           success: false,
-          error: `Brevo API returned status ${response.status}: ${errorText}`,
+          error: sensitive ? `Brevo API returned status ${response.status}` : `Brevo API returned status ${response.status}: ${errorText}`,
+          statusCode: response.status,
         };
       }
 
       const result = (await response.json()) as { messageId?: string };
       logger.info(
-        { messageId: result.messageId, recipient: toEmail, subject },
+        sensitive ? { messageId: result.messageId } : { messageId: result.messageId, recipient: toEmail, subject },
         'Brevo email dispatched successfully'
       );
 
@@ -237,12 +242,12 @@ export class EmailUtil implements IEmailService {
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       logger.error(
-        { error: errorMessage, recipient: toEmail },
+        sensitive ? {} : { error: errorMessage, recipient: toEmail },
         'Unexpected error during Brevo email dispatch'
       );
       return {
         success: false,
-        error: errorMessage,
+        error: sensitive ? 'Email delivery request could not be confirmed' : errorMessage,
       };
     }
   }

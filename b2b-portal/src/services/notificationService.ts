@@ -90,3 +90,29 @@ export async function markAllCompanyNotificationsReadApi(): Promise<void> {
     requiresAuth: true,
   });
 }
+
+/**
+ * Register a Web Push FCM token for the current company session.
+ * POST /api/v1/company/notifications/device-token
+ */
+export async function registerCompanyDeviceTokenApi(
+  fcmToken: string,
+  platform = 'WEB'
+): Promise<void> {
+  await apiClient.post(
+    API_ENDPOINTS.NOTIFICATIONS.DEVICE_TOKEN,
+    { fcmToken, platform },
+    { requiresAuth: true }
+  );
+}
+
+/**
+ * Deactivate a Web Push FCM token on logout.
+ * DELETE /api/v1/company/notifications/device-token
+ */
+export async function deactivateCompanyDeviceTokenApi(fcmToken: string): Promise<void> {
+  await apiClient.delete(API_ENDPOINTS.NOTIFICATIONS.DEVICE_TOKEN, {
+    requiresAuth: true,
+    body: JSON.stringify({ fcmToken }),
+  });
+}

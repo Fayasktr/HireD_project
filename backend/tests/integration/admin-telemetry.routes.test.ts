@@ -189,7 +189,6 @@ describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () =
       expect(res.body.data.summary).toEqual({
         totalOngoing: 1,
         totalAssigned: 0,
-        totalWithConcerns: 0,
         totalDelayed: 0,
       });
       expect(res.body.data.pagination).toEqual({

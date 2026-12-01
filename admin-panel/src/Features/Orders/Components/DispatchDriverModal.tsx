@@ -12,7 +12,7 @@ import {
 } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { DriverPayoutPreviewCard } from '@/Features/Orders/Components/DriverPayoutPreviewCard'
 import { CandidateDriverBadge } from '@/Features/Orders/Components/CandidateDriverBadge'
-import { resolveOrderScheduledAtIso } from '@/Features/Orders/Utils/CandidateDriverUtils'
+import { getDriverAvailabilityBadgeMeta, resolveOrderScheduledAtIso } from '@/Features/Orders/Utils/CandidateDriverUtils'
 import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
@@ -24,14 +24,14 @@ interface DispatchDriverModalProps {
   preselectedDriver?: DriverSuggestion | null
   isOpen: boolean
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (outsourcedTripId?: string) => void
 }
 
 interface DispatchDriverFormProps {
   order: Order
   preselectedDriver?: DriverSuggestion | null
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (outsourcedTripId?: string) => void
 }
 
 const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
@@ -40,7 +40,8 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { canViewPrices } = usePriceVisibility()
+  const { canViewPrices, role } = usePriceVisibility()
+  const canEditFare = canViewPrices && role !== 'OPERATIONS_EXECUTIVE'
   const [driverId, setDriverId] = useState<string>(preselectedDriver?.id || '')
   const [opsOverrideConfirm, setOpsOverrideConfirm] = useState<boolean>(false)
   const [amountOverride, setAmountOverride] = useState<string | null>(null)
@@ -52,7 +53,12 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
   const scheduledIso = resolveOrderScheduledAtIso(order)
   const dispatchMutation = useDispatchOrder()
   const { data: drivers = [] } = useSuggestedDrivers(
-    scheduledIso ? { scheduledAt: scheduledIso } : undefined
+    {
+      scheduledAt: scheduledIso,
+      regionId: order.pickupRegionId ?? undefined,
+      pickupLatitude: order.pickupLatitude,
+      pickupLongitude: order.pickupLongitude,
+    }
   )
   const selectedDriver = drivers.find((d) => d.id === driverId) ?? null
   const needsOverride = Boolean(selectedDriver?.requiresOverride)
@@ -73,7 +79,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
 
   const parsedAmount = amount.trim() ? Number(amount.trim()) : NaN
   const isFareChanged = Boolean(
-    canViewPrices &&
+    canEditFare &&
     baselineFare !== null &&
     Number.isFinite(parsedAmount) &&
     parsedAmount > 0 &&
@@ -89,13 +95,13 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
     }
 
     if (needsOverride && !opsOverrideConfirm) {
-      const msg = 'Please confirm override for driver with unmarked availability.'
+      const msg = 'Please confirm the dispatch override for this driver.'
       setErrorMessage(msg)
       toast.warning(msg)
       return
     }
 
-    if (canViewPrices && amountOverride !== null) {
+    if (canEditFare && amountOverride !== null) {
       if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
         const msg = 'Fare amount must be greater than 0.'
         setAmountError(msg)
@@ -117,7 +123,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
     try {
       const dispatchScheduledIso = scheduledIso || new Date().toISOString()
 
-      await dispatchMutation.mutateAsync({
+      const result = await dispatchMutation.mutateAsync({
         id: order.id,
         payload: {
           driverId,
@@ -128,7 +134,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
       })
       toast.success(`Driver dispatched to order ${order.orderCode || order.id}`)
       onClose()
-      onSuccess?.()
+      onSuccess?.((selectedDriver ?? preselectedDriver)?.driverType === 'OUTSOURCED' ? result.trip.id : undefined)
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Failed to dispatch order.')
       setErrorMessage(msg)
@@ -202,7 +208,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
                     </div>
                     <p className="text-xs text-text-muted mt-0.5 truncate">
                       {drv.vehiclePlate || drv.vehicleNumber || '—'} • {drv.phone}
-                      {drv.conflictTrip ? ` • Conflict: ${drv.conflictTrip.code}` : ''}
+                      {drv.conflictTrip ? ` • ${getDriverAvailabilityBadgeMeta(drv).description}` : ''}
                     </p>
                   </div>
                 </div>
@@ -228,12 +234,12 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
               }}
               className="mt-0.5 accent-amber-600"
             />
-            <span>Confirm override for driver with unmarked availability</span>
+            <span>Confirm override for this driver</span>
           </label>
         )}
       </div>
 
-      {canViewPrices && (
+      {canEditFare && (
         <div className="space-y-3">
           <div className="space-y-1.5">
             {baselineFare !== null && isFareChanged && (

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Search, Package, ShieldAlert, History, Filter, RotateCcw, ListChecks } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
@@ -19,18 +19,42 @@ import { AssignDriverModal } from '../Components/AssignDriverModal'
 import { ResolveOdometerModal } from '../Components/ResolveOdometerModal'
 import { useTripsList, useTripsSummary, usePendingBackdatedReviews } from '../Hooks/UseTripQueries'
 import { useDiscrepanciesList } from '../Hooks/UseOdometerQueries'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { useDebounce } from '@/Hooks/UseDebounce'
 import type { Trip, TripStatus, TripCategory, DiscrepancyListItem } from '../Types'
 
-type TripsTabId = TripStatus | 'VARIANCE_HOLDS'
+type TripsTabId = TripStatus | 'DELAYED' | 'VARIANCE_HOLDS'
 
 export const TripsPage: React.FC = () => {
   const navigate = useNavigate()
   const currentAdmin = useAuthStore((s) => s.admin)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search.trim(), 300)
-  const [statusTab, setStatusTab] = useState<TripsTabId>('ALL')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [selectedStatus, setSelectedStatus] = useState<Exclude<TripsTabId, 'DELAYED'>>('ALL')
+  const delayed = searchParams.get('delayed') === 'true'
+  const varianceHolds = searchParams.get('tab') === 'variance-holds'
+  const statusTab = delayed ? 'DELAYED' : varianceHolds ? 'VARIANCE_HOLDS' : selectedStatus
+  const regionId = delayed ? searchParams.get('regionId') || undefined : undefined
+  const [delayedPage, setDelayedPage] = useState({ filterKey: '', number: 1 })
+
+  const setStatusTab = (tab: TripsTabId) => {
+    if (tab !== 'DELAYED') setSelectedStatus(tab)
+    if (delayed === (tab === 'DELAYED') && !varianceHolds) return
+
+    const next = new URLSearchParams(searchParams)
+    next.delete('tab')
+    if (tab === 'DELAYED') {
+      next.set('delayed', 'true')
+      setDelayedPage({ filterKey: '', number: 1 })
+    } else {
+      next.delete('delayed')
+      next.delete('regionId')
+    }
+    setSearchParams(next)
+  }
 
   // Phase 2 Filter States (FR-901 to FR-905)
   const [entityType, setEntityType] = useState<'ALL' | 'B2B' | 'B2C'>('ALL')
@@ -51,17 +75,20 @@ export const TripsPage: React.FC = () => {
   const [assigningTrip, setAssigningTrip] = useState<Trip | null>(null)
   const [resolvingDiscrepancy, setResolvingDiscrepancy] = useState<DiscrepancyListItem | null>(null)
 
+  const { canViewPrices } = usePriceVisibility()
+  const { hasRole } = usePermission()
+  const canBookB2C = hasRole('SUPER_ADMIN', 'ADMIN')
   const canReviewBackdated =
-    Boolean(currentAdmin?.isSuperAdmin) ||
-    currentAdmin?.role === 'SUPER_ADMIN' ||
-    currentAdmin?.role === 'ADMIN' ||
+    canBookB2C ||
     Boolean(currentAdmin?.role === 'LEAD_HEAD' && currentAdmin.leadHeadApprovals?.includes('BACKDATED_TRIP'))
-  const canLogOfflineTrip =
-    (canReviewBackdated && currentAdmin?.role !== 'LEAD_HEAD') || currentAdmin?.role === 'OPERATIONS_EXECUTIVE'
+  const canLogOfflineTrip = canBookB2C || Boolean(currentAdmin?.canCreateBackdatedTrips)
 
   const { data: summaryData, isLoading: isLoadingSummary } = useTripsSummary()
   const { data: pendingReviewsData } = usePendingBackdatedReviews({ page: 1, limit: 10 })
   const pendingReviewsCount = pendingReviewsData?.pagination?.total ?? pendingReviewsData?.items?.length ?? 0
+
+  const filterKey = JSON.stringify([regionId, debouncedSearch, entityType, category, b2cType, selectedDate])
+  const page = delayed && delayedPage.filterKey === filterKey ? delayedPage.number : 1
 
   // Standard trips list (when not viewing variance holds)
   const {
@@ -72,7 +99,10 @@ export const TripsPage: React.FC = () => {
     refetch,
   } = useTripsList({
     search: debouncedSearch || undefined,
-    status: statusTab === 'VARIANCE_HOLDS' ? undefined : (statusTab as TripStatus),
+    status: statusTab === 'VARIANCE_HOLDS' ? undefined : delayed ? 'ALL' : statusTab as TripStatus,
+    delayed: delayed || undefined,
+    regionId,
+    page: delayed ? page : undefined,
     entityType,
     category,
     b2cType,
@@ -111,6 +141,11 @@ export const TripsPage: React.FC = () => {
     )
   }, [heldItems, debouncedSearch])
 
+  const handleTripCreated = (outsourcedTripId?: string) => {
+    void refetch()
+    if (outsourcedTripId) navigate(`/trips/${outsourcedTripId}`)
+  }
+
   const handleOpenTripFromHold = (tripId: string) => {
     navigate(`/trips/${tripId}`)
   }
@@ -120,6 +155,7 @@ export const TripsPage: React.FC = () => {
     { id: 'UNASSIGNED', label: 'Unassigned' },
     { id: 'ASSIGNED', label: 'Assigned' },
     { id: 'STARTED', label: 'Active' },
+    { id: 'DELAYED', label: 'Delayed' },
     { id: 'COMPLETED', label: 'Completed' },
     { id: 'VARIANCE_HOLDS', label: 'Variance Holds', badge: heldCount },
   ]
@@ -174,7 +210,7 @@ export const TripsPage: React.FC = () => {
           </Button>
         )}
 
-        <Button
+        {canViewPrices && <Button
           type="button"
           variant="outline"
           onClick={() => setIsB2CPackagesOpen(true)}
@@ -183,7 +219,7 @@ export const TripsPage: React.FC = () => {
         >
           <Package className="w-3.5 h-3.5" />
           <span>B2C Packages</span>
-        </Button>
+        </Button>}
 
         {canReviewBackdated && (
           <Button
@@ -197,7 +233,7 @@ export const TripsPage: React.FC = () => {
           </Button>
         )}
 
-        <Button
+        {canBookB2C && <Button
           type="button"
           onClick={() => setIsB2CTripModalOpen(true)}
           size="sm"
@@ -205,9 +241,9 @@ export const TripsPage: React.FC = () => {
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Book B2C Trip</span>
-        </Button>
+        </Button>}
 
-        <Button
+        {canBookB2C && <Button
           type="button"
           onClick={() => setIsCreateModalOpen(true)}
           size="sm"
@@ -215,7 +251,7 @@ export const TripsPage: React.FC = () => {
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Create Trip</span>
-        </Button>
+        </Button>}
       </div>
 
       {/* KPI Stat Cards */}
@@ -231,6 +267,8 @@ export const TripsPage: React.FC = () => {
               return (
                 <button
                   key={tab.id}
+                  type="button"
+                  aria-pressed={isActive}
                   onClick={() => setStatusTab(tab.id)}
                   className={`h-8 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
                     isActive
@@ -340,7 +378,7 @@ export const TripsPage: React.FC = () => {
             </div>
 
             {/* FR-901: Hide/Show Completed Trips for Today */}
-            {statusTab !== 'COMPLETED' && (
+            {statusTab !== 'COMPLETED' && !delayed && (
               <label
                 htmlFor="toggle-include-completed"
                 className="flex h-10 items-center gap-1.5 text-xs text-text-muted hover:text-text cursor-pointer select-none bg-page px-2.5 rounded-xl border border-border"
@@ -409,12 +447,36 @@ export const TripsPage: React.FC = () => {
         />
       )}
 
+      {delayed && tripsData && tripsData.total > tripsData.limit && (
+        <div className="flex items-center justify-end gap-3 text-sm">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={page === 1}
+            onClick={() => setDelayedPage({ filterKey, number: page - 1 })}
+          >
+            Previous
+          </Button>
+          <span>Page {page} of {Math.ceil(tripsData.total / tripsData.limit)}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={page * tripsData.limit >= tripsData.total}
+            onClick={() => setDelayedPage({ filterKey, number: page + 1 })}
+          >
+            Next
+          </Button>
+        </div>
+      )}
+
       {/* Create Trip Modal with Map Location Picker */}
       {isCreateModalOpen && (
         <CreateTripModal
           isOpen={isCreateModalOpen}
           onClose={() => setIsCreateModalOpen(false)}
-          onSuccess={() => refetch()}
+          onSuccess={handleTripCreated}
         />
       )}
 
@@ -423,7 +485,7 @@ export const TripsPage: React.FC = () => {
         <CreateB2CTripModal
           isOpen={isB2CTripModalOpen}
           onClose={() => setIsB2CTripModalOpen(false)}
-          onSuccess={() => refetch()}
+          onSuccess={handleTripCreated}
         />
       )}
 
@@ -440,7 +502,7 @@ export const TripsPage: React.FC = () => {
         <CreateBackdatedTripModal
           isOpen={isCreateBackdatedOpen}
           onClose={() => setIsCreateBackdatedOpen(false)}
-          onSuccess={() => refetch()}
+          onSuccess={handleTripCreated}
         />
       )}
 

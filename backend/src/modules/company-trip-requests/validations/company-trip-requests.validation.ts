@@ -1,12 +1,34 @@
 import { z } from 'zod';
-import { phoneSchema } from '../../../shared/validation/phone.js';
+import { inlineCompanyVehicleSchema } from '@modules/company-vehicles/index.js';
+import { phoneSchema } from '@shared/validation/phone.js';
+import { normalizeIndianRegistrationNumber } from '@shared/validation/vehicle-registration.util.js';
 import { OrderStatus } from '../types/company-trip-requests.types.js';
+
+export const draftInlineVehicleSchema = z
+  .object({
+    makeAndModel: z.string().trim().max(150).optional().nullable(),
+    registrationNumber: z
+      .string()
+      .trim()
+      .max(20)
+      .transform(normalizeIndianRegistrationNumber)
+      .optional()
+      .nullable(),
+    vehicleType: z.enum(['car', 'pickup', 'van', 'traveller']).optional().nullable(),
+    transmission: z.enum(['automatic', 'manual']).optional().nullable(),
+    fuelType: z.enum(['diesel', 'petrol', 'electric', 'cng']).optional().nullable(),
+  })
+  .strict();
 
 export const b2bTripCategorySchema = z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS']);
 
+export const checklistStepTypeSchema = z.enum(['checkbox', 'photo', 'number', 'text']);
+
 export const customChecklistItemSchema = z
   .object({
+    id: z.string().trim().min(1).max(100).optional(),
     label: z.string().trim().min(1, 'Checklist item label is required').max(255),
+    type: checklistStepTypeSchema.optional(),
     required: z.boolean(),
   })
   .strict();
@@ -15,9 +37,12 @@ export const tripRequestIdParamSchema = z.object({
   id: z.string().uuid('Trip request ID must be a valid UUID'),
 });
 
+const requiredContactEmailSchema = z.string().trim().min(1, 'Receiver contact email is required')
+  .email('Enter a valid contact email address').max(255);
+
 export const contactEmailSchema = z
   .union([
-    z.string().trim().email('Enter a valid contact email address').max(255),
+    requiredContactEmailSchema,
     z.literal(''),
   ])
   .transform((val) => (val === '' ? null : val));
@@ -58,8 +83,9 @@ export const createCompanyTripRequestSchema = z
     note: z.string().max(2000).optional(),
     notes: z.string().max(2000).optional(),
     vehicleId: z.string().uuid('Select a valid company vehicle.').optional(),
+    newVehicle: inlineCompanyVehicleSchema.optional().nullable(),
     // Legacy fields remain accepted only for existing integrations. New B2B
-    // clients must send vehicleId, from which these values are derived.
+    // clients send vehicleId or newVehicle, from which these values are derived.
     vehicleType: z.string().min(1).max(100).optional(),
     automatic: z.boolean().optional(),
     isElectric: z.boolean().optional(),
@@ -70,6 +96,7 @@ export const createCompanyTripRequestSchema = z
     contactEmail: contactEmailSchema.optional().nullable(),
     category: b2bTripCategorySchema.optional().default('DELIVERY'),
     secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
+    newSecondaryVehicle: inlineCompanyVehicleSchema.optional().nullable(),
     workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
     otpRequired: z.boolean().optional(),
     yardRuleRequired: z.boolean().optional(),
@@ -77,28 +104,46 @@ export const createCompanyTripRequestSchema = z
     pickupRegionId: z.string().uuid('Select a valid pickup region.').optional().nullable(),
   })
   .superRefine((data, ctx) => {
+    if (data.vehicleId && data.newVehicle) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Choose either a saved vehicle or enter new vehicle details, not both',
+        path: ['newVehicle'],
+      });
+    }
+
+    if (data.secondaryVehicleId && data.newSecondaryVehicle) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Choose either a saved secondary vehicle or enter new secondary vehicle details, not both',
+        path: ['newSecondaryVehicle'],
+      });
+    }
+
     if (data.category === 'VEHICLE_CHANGE') {
-      if (!data.secondaryVehicleId) {
+      if (!data.secondaryVehicleId && !data.newSecondaryVehicle) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: 'Secondary vehicle is required for vehicle change requests',
           path: ['secondaryVehicleId'],
         });
-      } else if (data.vehicleId && data.secondaryVehicleId === data.vehicleId) {
+      } else if (data.vehicleId && data.secondaryVehicleId && data.secondaryVehicleId === data.vehicleId) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: 'Secondary vehicle must differ from primary vehicle',
           path: ['secondaryVehicleId'],
         });
+      } else if (
+        data.newVehicle &&
+        data.newSecondaryVehicle &&
+        data.newVehicle.registrationNumber === data.newSecondaryVehicle.registrationNumber
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Secondary vehicle must differ from primary vehicle',
+          path: ['newSecondaryVehicle', 'registrationNumber'],
+        });
       }
-    }
-
-    if (data.category === 'OTHER_WORKS' && (!data.workType || data.workType.trim().length === 0)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Work type is required for other works requests',
-        path: ['workType'],
-      });
     }
 
     if (data.category !== 'OTHER_WORKS') {
@@ -117,10 +162,10 @@ export const createCompanyTripRequestSchema = z
         });
       }
     }
-    if (!data.vehicleId && (!data.vehicleType || data.automatic === undefined || data.isElectric === undefined)) {
+    if (!data.vehicleId && !data.newVehicle && (!data.vehicleType || data.automatic === undefined || data.isElectric === undefined)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Select a company vehicle.',
+        message: 'Select a company vehicle or enter vehicle details.',
         path: ['vehicleId'],
       });
     }
@@ -172,6 +217,13 @@ export const createCompanyTripRequestSchema = z
           code: z.ZodIssueCode.custom,
           message: 'Receiver contact phone number is required',
           path: ['contactPhone'],
+        });
+      }
+      if (!data.contactEmail) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Receiver contact email is required',
+          path: ['contactEmail'],
         });
       }
     }
@@ -227,6 +279,7 @@ export const saveCompanyTripRequestDraftSchema = z
     notes: z.string().max(2000).optional().nullable(),
     vehicleType: z.string().max(100).optional().nullable(),
     vehicleId: z.string().uuid('Select a valid company vehicle.').optional().nullable(),
+    newVehicle: draftInlineVehicleSchema.optional().nullable(),
     automatic: z.boolean().optional().nullable(),
     isElectric: z.boolean().optional().nullable(),
     contactName: z.string().max(150).optional().nullable(),
@@ -235,6 +288,7 @@ export const saveCompanyTripRequestDraftSchema = z
     contactEmail: contactEmailSchema.optional().nullable(),
     category: b2bTripCategorySchema.optional().nullable(),
     secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
+    newSecondaryVehicle: draftInlineVehicleSchema.optional().nullable(),
     workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
     otpRequired: z.boolean().optional().nullable(),
     yardRuleRequired: z.boolean().optional().nullable(),
@@ -267,6 +321,7 @@ export const listCompanyTripRequestsSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   status: z.union([z.nativeEnum(OrderStatus), z.literal('COMPLETED')]).optional(),
+  category: b2bTripCategorySchema.optional(),
   vehicleId: z.string().uuid('Select a valid company vehicle.').optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').optional(),
   search: z.string().trim().max(200).optional(),
@@ -290,15 +345,17 @@ export const updateCompanyTripRequestSchema = z
     note: z.string().max(2000).optional(),
     notes: z.string().max(2000).optional(),
     vehicleId: z.string().uuid('Select a valid company vehicle.').optional(),
+    newVehicle: inlineCompanyVehicleSchema.optional().nullable(),
     vehicleType: z.string().max(100).optional(),
     automatic: z.boolean().optional(),
     isElectric: z.boolean().optional(),
     contactName: z.string().trim().max(150).optional(),
     contactPhone: phoneSchema.optional(),
     additionalPhones: additionalPhonesSchema.optional(),
-    contactEmail: contactEmailSchema.optional().nullable(),
+    contactEmail: requiredContactEmailSchema.optional(),
     category: b2bTripCategorySchema.optional().nullable(),
     secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
+    newSecondaryVehicle: inlineCompanyVehicleSchema.optional().nullable(),
     workType: z.string().trim().max(100, 'Work type cannot exceed 100 characters').optional().nullable(),
     otpRequired: z.boolean().optional().nullable(),
     yardRuleRequired: z.boolean().optional().nullable(),
@@ -307,6 +364,22 @@ export const updateCompanyTripRequestSchema = z
     pickupRegionId: z.string().uuid('Select a valid pickup region.').optional().nullable(),
   })
   .superRefine((data, ctx) => {
+    if (data.vehicleId && data.newVehicle) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Choose either a saved vehicle or enter new vehicle details, not both',
+        path: ['newVehicle'],
+      });
+    }
+
+    if (data.secondaryVehicleId && data.newSecondaryVehicle) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Choose either a saved secondary vehicle or enter new secondary vehicle details, not both',
+        path: ['newSecondaryVehicle'],
+      });
+    }
+
     if (data.category !== undefined && data.category !== null && data.category !== 'OTHER_WORKS') {
       if (data.otpRequired === false) {
         ctx.addIssue({
@@ -329,6 +402,17 @@ export const updateCompanyTripRequestSchema = z
         code: z.ZodIssueCode.custom,
         message: 'Secondary vehicle must differ from primary vehicle',
         path: ['secondaryVehicleId'],
+      });
+    }
+    if (
+      data.newVehicle &&
+      data.newSecondaryVehicle &&
+      data.newVehicle.registrationNumber === data.newSecondaryVehicle.registrationNumber
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Secondary vehicle must differ from primary vehicle',
+        path: ['newSecondaryVehicle', 'registrationNumber'],
       });
     }
     if (data.date) {

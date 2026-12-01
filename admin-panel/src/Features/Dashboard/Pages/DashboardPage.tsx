@@ -22,7 +22,7 @@ import type { DashboardTripsFilters } from '../Types'
 
 export const DashboardPage: React.FC = () => {
   const admin = useAuthStore((state) => state.admin)
-  const { can, canAny, isSuperAdmin } = usePermission()
+  const { can, canAny, isSuperAdmin, role } = usePermission()
   const refreshDashboard = useRefreshDashboard()
 
   const todayIst = useMemo(() => getTodayIstDateString(), [])
@@ -139,6 +139,8 @@ export const DashboardPage: React.FC = () => {
         }}
       />
 
+      {role === 'ADMIN' && <RoleFocusPanels overview={overviewQuery.data} />}
+
       {canViewTrips && (
         <TodaysTripsTable
           data={tripsQuery.data}
@@ -159,7 +161,7 @@ export const DashboardPage: React.FC = () => {
 
       <div
         className={`grid grid-cols-1 ${
-          canViewAvailability && (overviewQuery.data?.summary.governance || overviewQuery.data?.summary.finance || overviewQuery.data?.summary.hr)
+          role !== 'ADMIN' && canViewAvailability && (overviewQuery.data?.summary.governance || overviewQuery.data?.summary.finance || overviewQuery.data?.summary.hr)
             ? 'xl:grid-cols-2'
             : ''
         } gap-5`}
@@ -175,9 +177,7 @@ export const DashboardPage: React.FC = () => {
           />
         )}
 
-        <RoleFocusPanels
-          overview={overviewQuery.data}
-        />
+        {role !== 'ADMIN' && <RoleFocusPanels overview={overviewQuery.data} />}
       </div>
     </div>
   )

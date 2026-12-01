@@ -55,6 +55,7 @@ export const DashboardApi = {
       if (filters.regionId) params.regionId = filters.regionId
       if (filters.entityType) params.entityType = filters.entityType
       if (filters.category) params.category = filters.category
+      if (filters.b2cType) params.b2cType = filters.b2cType
       if (filters.status) params.status = filters.status
       if (filters.delayedOnly) params.delayedOnly = true
       if (filters.discrepancyOnly) params.discrepancyOnly = true

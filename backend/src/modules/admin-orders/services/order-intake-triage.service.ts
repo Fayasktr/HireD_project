@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import { NotFoundError, BadRequestError, ForbiddenError } from '@shared/errors/app.error.js';
 import { estimateTransit } from '@shared/utils/distance.util.js';
 import { IEmailService } from '@shared/utils/email.util.js';
@@ -52,13 +53,24 @@ export class OrderIntakeTriageService {
   }
 
   // intake manual order for an active company
-  public async createOrder(dto: CreateAdminOrderDto): Promise<AdminOrderResponseDto> {
+  public async createOrder(dto: CreateAdminOrderDto, actor?: OrderActorContext): Promise<AdminOrderResponseDto> {
     const company = await this.repo.findCompanyById(dto.companyId);
     if (!company) {
       throw new NotFoundError('Corporate company not found');
     }
     if (!company.isActive) {
       throw new BadRequestError('Corporate company account is inactive and cannot place orders');
+    }
+
+    if (actor?.role === 'OPERATIONS_EXECUTIVE') {
+      if (dto.entityType === 'B2C' || dto.amount != null) {
+        throw new ForbiddenError('Operations can create B2B orders using the client price chart.');
+      }
+      if (!dto.pickupRegionId) throw new BadRequestError('Select a pickup region for this order.');
+      resolveRegionScope(actor, dto.pickupRegionId);
+      if (!company.regionIds?.includes(dto.pickupRegionId)) {
+        throw new ForbiddenError('This company does not operate in the selected region.');
+      }
     }
 
     const { distanceKm, etaMinutes } = estimateTransit(
@@ -95,6 +107,7 @@ export class OrderIntakeTriageService {
       status,
       source: dto.source ?? OrderSource.PHONE_WHATSAPP,
       companyId: dto.companyId,
+      ...(dto.pickupRegionId && { pickupRegionId: dto.pickupRegionId }),
       entityType: dto.entityType ?? 'B2B',
       category: dto.category ?? 'DELIVERY',
       b2cType: dto.b2cType ?? null,
@@ -179,7 +192,8 @@ export class OrderIntakeTriageService {
 
   // get order details with eligible driver suggestions
   public async getOrderDetailsWithSuggestions(
-    orderId: string
+    orderId: string,
+    actor?: OrderActorContext,
   ): Promise<OrderDetailsWithSuggestionsDto> {
     const order = await this.repo.findOrderDetailsById(orderId);
     if (!order) {
@@ -195,7 +209,13 @@ export class OrderIntakeTriageService {
       return { order: order.toDetailJSON(), suggestedDrivers: [] };
     }
 
+    const pickupRegionId = order.pickupRegionId ?? undefined;
+    const actorRegionIds = actor?.role === 'OPERATIONS_EXECUTIVE'
+      ? resolveRegionScope(actor, pickupRegionId).regionIds
+      : undefined;
+    const regionIds = pickupRegionId ? [pickupRegionId] : actorRegionIds;
     const suggestedDrivers = await this.repo.findMatchingDriversForOrder({
+      ...(regionIds && { regionIds }),
       vehicleNeeded: order.vehicleNeeded,
       scheduledAt: order.scheduledAt,
       pickupLatitude: order.pickupLatitude,
@@ -247,7 +267,7 @@ export class OrderIntakeTriageService {
       throw new BadRequestError('Order cannot be accepted in its current state');
     }
 
-    const canEditPrice = actor ? hasPriceVisibility(actor) : true;
+    const canEditPrice = !actor || STAFF_ROLE_GROUPS.FINANCE_WRITE.some((role) => role === actor.role);
     const chartEstimate = this.repo.estimateOrderClientCharge
       ? await this.repo.estimateOrderClientCharge(order.companyId || null, order.distanceKm)
       : 0;

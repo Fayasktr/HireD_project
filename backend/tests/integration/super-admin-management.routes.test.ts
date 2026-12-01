@@ -237,6 +237,21 @@ describe('Super-admin staff management routes (/api/v1/staff/members)', () => {
     expect(byRegion.body.data.total).toBe(2);
   });
 
+  it('requires a region to create, promote, or remove the last region from a Lead/Head', async () => {
+    const auth = `Bearer ${token('SUPER_ADMIN')}`;
+    const input = { fullName: 'Regional Head', email: 'lead-scope@example.com', phone: '+919876543215' };
+    const create = (body: object) => request(app).post('/api/v1/staff/members').set('Authorization', auth).send(body);
+    expect((await create({ ...input, role: 'LEAD_HEAD' })).status).toBe(400);
+
+    const admin = await create(input);
+    expect(admin.status).toBe(201);
+    const update = (body: object) => request(app)
+      .put(`/api/v1/staff/members/${admin.body.data.admin.id}`).set('Authorization', auth).send(body);
+    expect((await update({ role: 'LEAD_HEAD' })).status).toBe(400);
+    expect((await update({ role: 'LEAD_HEAD', regionIds: [kochiRegionId] })).status).toBe(200);
+    expect((await update({ regionIds: [] })).status).toBe(400);
+  });
+
   it('rejects non-existent regionIds and SUPER_ADMIN role creation', async () => {
     const badRegion = await request(app)
       .post('/api/v1/staff/members')

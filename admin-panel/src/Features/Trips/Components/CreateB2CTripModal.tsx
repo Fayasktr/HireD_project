@@ -13,7 +13,7 @@ import type { B2CTripType } from '../Types'
 interface CreateB2CTripModalProps {
   isOpen: boolean
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (outsourcedTripId?: string) => void
 }
 
 export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
@@ -129,7 +129,7 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
 
       const scheduledIso = new Date(scheduledDatetime).toISOString()
 
-      await createTripMutation.mutateAsync({
+      const trip = await createTripMutation.mutateAsync({
         tripType,
         customerName: customerName.trim(),
         customerPhone: formattedPhone,
@@ -146,7 +146,8 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
       toast.success(
         'B2C trip booked successfully. Tracking token and SMS OTP dispatched.'
       )
-      onSuccess?.()
+      const isOutsourced = activeDrivers.some(driver => driver.id === selectedDriverId && driver.driverType === 'OUTSOURCED')
+      onSuccess?.(isOutsourced ? trip.id : undefined)
       onClose()
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to book B2C retail trip.'

@@ -37,6 +37,7 @@ interface RawOrderDto {
   companyName?: string
   status?: Order['status']
   source?: Order['source']
+  pickupRegionId?: string | null
   pickupAddress?: string
   pickupLatitude?: number
   pickupLongitude?: number
@@ -149,6 +150,7 @@ function mapRawOrder(raw: RawOrderDto): Order {
     companyName: String(raw.company?.companyName || raw.companyName || ''),
     status: raw.status || 'RECEIVED',
     source: raw.source || 'B2B_PORTAL',
+    pickupRegionId: raw.pickupRegionId ?? null,
     pickupAddress: raw.pickupAddress || '',
     pickupLatitude: Number(raw.pickupLatitude || 0),
     pickupLongitude: Number(raw.pickupLongitude || 0),
@@ -310,13 +312,15 @@ export const orderApi = {
 
   createOrder: async (payload: CreateManualOrderInput): Promise<Order> => {
     try {
-      const scheduledAt = `${payload.scheduledDate}T${payload.scheduledTime}:00.000Z`
+      const scheduledAt = new Date(`${payload.scheduledDate}T${payload.scheduledTime}:00+05:30`).toISOString()
       const fareAmount = payload.amount !== undefined && payload.amount !== null
         ? Number(payload.amount)
         : (payload.fare !== undefined && payload.fare !== null ? Number(payload.fare) : undefined)
 
       const backendPayload: Record<string, unknown> = {
         companyId: payload.companyId,
+        pickupRegionId: payload.pickupRegionId,
+        category: payload.category,
         source: payload.source || 'PHONE_WHATSAPP',
         pickupAddress: payload.pickupAddress,
         pickupLatitude: Number(payload.pickupLatitude),
@@ -357,6 +361,8 @@ export const orderApi = {
         ) {
           const strictPayload = {
             companyId: payload.companyId,
+            pickupRegionId: payload.pickupRegionId,
+            category: payload.category,
             source: payload.source || 'PHONE_WHATSAPP',
             pickupAddress: payload.pickupAddress,
             pickupLatitude: Number(payload.pickupLatitude),
@@ -576,10 +582,16 @@ export const orderApi = {
     scheduledAt?: string
     excludeTripId?: string
     regionId?: string
+    pickupLatitude?: number
+    pickupLongitude?: number
   }): Promise<DriverSuggestion[]> => {
     try {
       const queryParams: Record<string, string> = {}
       if (params?.scheduledAt) queryParams.scheduledAt = params.scheduledAt
+      if (params?.pickupLatitude != null && params.pickupLongitude != null) {
+        queryParams.pickupLatitude = String(params.pickupLatitude)
+        queryParams.pickupLongitude = String(params.pickupLongitude)
+      }
       if (params?.excludeTripId) queryParams.excludeTripId = params.excludeTripId
       if (params?.regionId) queryParams.regionId = params.regionId
 

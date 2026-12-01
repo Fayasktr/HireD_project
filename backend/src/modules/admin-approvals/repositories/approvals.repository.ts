@@ -328,7 +328,7 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       const fields = { outsourcedAmount: amount, calculatedAmount: amount, baseRate: amount };
       await tx.tripPayoutSnapshot.upsert({
         where: { tripId: record.targetId },
-        update: { ...fields, releasedById: reviewedById, releasedAt: now },
+        update: { ...fields, isHeldForReview: false, holdReason: null, releasedById: reviewedById, releasedAt: now },
         create: {
           tripId: record.targetId,
           driverType: 'OUTSOURCED',
@@ -419,7 +419,6 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       if (outsourced && record.targetType !== 'TRIP') throw new BadRequestError('Invalid outsourced approval target.');
       if (outsourced) await lockOutsourcedTrip(tx, record.targetId);
       if (record.requestedById === reviewedById || record.confirmedById === reviewedById ||
-          (reviewer?.role && !canReviewApproval(record, reviewer)) ||
           (outsourced && (!reviewer?.role || !record.outsourcedReviewStage || (reviewer.role === 'LEAD_HEAD' && !reviewer.regionIds)))) {
         throw new ForbiddenError('You do not have permission to decide this approval stage.');
       }
@@ -432,6 +431,15 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
         });
         scope = current?.regions.map(({ regionId }) => regionId)
           .filter(regionId => reviewer.regionIds?.includes(regionId)) ?? [];
+      }
+      const companyRegions = reviewer?.role === 'LEAD_HEAD' && record.targetType === 'COMPANY' && !global
+        ? await tx.companyRegion.findMany({ where: { companyId: record.targetId }, select: { regionId: true } })
+        : [];
+      if (reviewer?.role && !canReviewApproval(
+        { ...record, companyRegionIds: companyRegions.map(({ regionId }) => regionId) },
+        { ...reviewer, regionIds: scope },
+      )) {
+        throw new ForbiddenError('You do not have permission to decide this approval stage.');
       }
       if (scope && !global && !(await this.targetHasRegionAccess(record.targetType, record.targetId, scope, tx))) {
         throw new ForbiddenError('You do not have access to this approval’s region.');
@@ -447,6 +455,10 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
           data: { outsourcedReviewStage: 'LEAD_HEAD_SIGN_OFF', confirmedById: reviewedById, confirmedAt: now, slaEscalatedAt: null },
         });
         if (confirmed.count !== 1) throw new ConflictError('This approval stage has already changed.');
+        await tx.tripPayoutSnapshot.updateMany({
+          where: { tripId: record.targetId },
+          data: { holdReason: 'Awaiting Lead/Head sign-off' },
+        });
         return tx.approvalRequest.findUniqueOrThrow({ where: { id } });
       }
 
@@ -499,12 +511,15 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
   }
 
   // notify regional LEAD_HEAD first, falling back to active SUPER_ADMINs
-  async findEscalationRecipients(regionId: string | null, excludeAdminId?: string): Promise<string[]> {
+  async findEscalationRecipients(
+    regionId: string | null, excludeAdminId?: string, signOff?: { confirmedById?: string | null },
+  ): Promise<string[]> {
+    const excludedLeads = [excludeAdminId, signOff?.confirmedById].filter((id): id is string => Boolean(id));
     const leadHeads = regionId ? await this.prisma.admin.findMany({
       where: {
         role: 'LEAD_HEAD',
         user: { status: 'ACTIVE' },
-        ...(excludeAdminId ? { userId: { not: excludeAdminId } } : {}),
+        userId: { notIn: excludedLeads },
         regions: { some: { regionId } },
       },
       select: { userId: true },
@@ -518,7 +533,7 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       where: {
         role: 'SUPER_ADMIN',
         user: { status: 'ACTIVE' },
-        ...(excludeAdminId ? { userId: { not: excludeAdminId } } : {}),
+        ...(!signOff && excludeAdminId ? { userId: { not: excludeAdminId } } : {}),
       },
       select: { userId: true },
     });

@@ -1,8 +1,8 @@
+import { ACTIVE_TRIP_STATUSES, delayedTripCondition } from '@shared/utils/dashboard-trip-delay.util.js';
 import { regionalApprovalWhere } from '@shared/utils/approval-region-scope.util.js';
 import {
   ApprovalStatus,
   AvailabilityResponseStatus,
-  ConcernStatus,
   DriverDocumentStatus,
   DriverStatus,
   DriverVerificationStage,
@@ -26,14 +26,6 @@ import type {
   OperationsSummaryDto,
   RawDashboardTripRecord,
 } from '../types/admin-dashboard.types.js';
-
-const ACTIVE_TRIP_STATUSES: TripStatus[] = [
-  TripStatus.ASSIGNED,
-  TripStatus.DRIVER_REACHED_PICKUP,
-  TripStatus.ONGOING,
-  TripStatus.DRIVER_REACHED_DESTINATION,
-  TripStatus.ISSUE_IN_BETWEEN_TRIP,
-];
 
 const COMPLETED_TRIP_STATUSES: TripStatus[] = [
   TripStatus.CLOSED,
@@ -68,16 +60,6 @@ function tripRegionWhere(regionIds: string[] | undefined): Prisma.TripWhereInput
 function orderRegionWhere(regionIds: string[] | undefined): Prisma.OrderWhereInput {
   if (!regionIds) return {};
   return { pickupRegionId: { in: regionIds } };
-}
-
-function delayedTripCondition(now: Date): Prisma.TripWhereInput {
-  return {
-    status: { in: ACTIVE_TRIP_STATUSES },
-    OR: [
-      { scheduledAt: { lt: now } },
-      { concerns: { some: { status: ConcernStatus.PENDING_REVIEW } } },
-    ],
-  };
 }
 
 export class AdminDashboardRepository implements IAdminDashboardRepository {
@@ -306,8 +288,6 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
       odometerDiscrepancies,
       awaitingDistanceVerification,
       missingGpsOrEvidence,
-      openDriverConcerns,
-      overdueConcerns,
       overdueDiscrepancies,
       pendingLeaveRequests,
       overdueEscalations,
@@ -338,16 +318,6 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
               scheduledAt: { gte: window.startUtc, lte: window.endUtc },
               execution: { gpsSignalPoor: true },
             },
-          })
-        : Promise.resolve(0),
-      sections.operations
-        ? this.prisma.concern.count({
-            where: { status: ConcernStatus.PENDING_REVIEW, trip: tripBase },
-          })
-        : Promise.resolve(0),
-      sections.governance
-        ? this.prisma.concern.count({
-            where: { status: ConcernStatus.PENDING_REVIEW, slaEscalatedAt: { not: null }, trip: tripBase },
           })
         : Promise.resolve(0),
       sections.governance
@@ -433,8 +403,6 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
       odometerDiscrepancies,
       awaitingDistanceVerification,
       missingGpsOrEvidence,
-      openDriverConcerns,
-      overdueConcerns,
       overdueDiscrepancies,
       pendingLeaveRequests,
       overdueEscalations,
@@ -528,10 +496,6 @@ export class AdminDashboardRepository implements IAdminDashboardRepository {
               tripAmount: true,
               payoutHoldStatus: true,
             },
-          },
-          concerns: {
-            where: { status: ConcernStatus.PENDING_REVIEW },
-            select: { id: true },
           },
         },
       }),

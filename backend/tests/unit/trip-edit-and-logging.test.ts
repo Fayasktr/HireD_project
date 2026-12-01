@@ -186,7 +186,7 @@ describe('Trip Pre-Start Edit & Activity Logging (FR-1101, FR-1107)', () => {
     expect(repo.applyPreStartTripEdit).not.toHaveBeenCalled();
   });
 
-  it('logs active trip edits and sends driverMessage notification to Driver App', async () => {
+  it('logs edits at pickup before start and sends driverMessage notification to Driver App', async () => {
     const fakeTx = { txId: 'tx-active' } as any;
     const existing = {
       id: 'trip-active',
@@ -243,7 +243,7 @@ describe('Trip Pre-Start Edit & Activity Logging (FR-1101, FR-1107)', () => {
         eventType: 'TRIP_EDITED',
         reason: 'Driver audit note sent during active pickup',
         metadata: expect.objectContaining({
-          activeEdit: true,
+          activeEdit: false,
           tripStatus: 'DRIVER_REACHED_PICKUP',
           driverMessage: 'Please call new SPOC at gate 2',
         }),
@@ -252,7 +252,7 @@ describe('Trip Pre-Start Edit & Activity Logging (FR-1101, FR-1107)', () => {
     expect(notifier.sendToDriver).toHaveBeenCalledWith(
       expect.objectContaining({
         driverId: 'drv-1',
-        type: 'TRIP_ACTIVE_EDITED',
+        type: 'TRIP_PRESTART_EDITED',
         body: expect.stringContaining('Please call new SPOC at gate 2'),
       }),
     );

@@ -16,17 +16,14 @@ import {
 } from '../types/admin-orders.types.js';
 import { OrderDispatchService } from './order-dispatch.service.js';
 
-export const PRESTART_EDIT_LOCKED_MESSAGE = 'Completed or cancelled trips cannot be edited';
+export const PRESTART_EDIT_LOCKED_MESSAGE = 'Only trips that have not started can be edited';
 
 export const EDITABLE_TRIP_STATUSES = new Set([
   'ASSIGNED',
   'DRIVER_REACHED_PICKUP',
-  'ONGOING',
-  'DRIVER_REACHED_DESTINATION',
-  'ISSUE_IN_BETWEEN_TRIP',
 ]);
 
-// trip editing for pre-start and active trips with full audit logging and driver notifications
+// pre-start trip edits with audit history and notifications
 export class TripPreStartEditService {
   constructor(
     private readonly repo: IAdminOrdersRepository,
@@ -67,8 +64,6 @@ export class TripPreStartEditService {
       throw new ConflictError(PRESTART_EDIT_LOCKED_MESSAGE);
     }
 
-    const isActiveTrip = existing.status !== 'ASSIGNED';
-
     // validate replacement driver if changed
     if (dto.driverId && dto.driverId !== existing.driverId) {
       await this.dispatch.validateCandidateDriver(
@@ -77,6 +72,9 @@ export class TripPreStartEditService {
         {
           isReplacement: true,
           excludeTripId: existing.id,
+          pickupRegionId: dto.pickupRegionId ?? existing.pickupRegionId,
+          pickupLatitude: dto.pickupLatitude ?? existing.route?.pickupLatitude,
+          pickupLongitude: dto.pickupLongitude ?? existing.route?.pickupLongitude,
           opsOverrideConfirm: dto.opsOverrideConfirm,
         },
       );
@@ -87,7 +85,7 @@ export class TripPreStartEditService {
     const driverMessage = dto.driverMessage?.trim() || null;
     const auditReason = dto.reason ?? dto.notes ?? driverMessage ?? null;
     const auditEntry: TripEditAuditEntry = {
-      action: isActiveTrip ? 'TRIP_ACTIVE_EDITED' : 'TRIP_PRESTART_EDITED',
+      action: 'TRIP_PRESTART_EDITED',
       editedByAdminId: editorAdminId,
       editedAt: new Date().toISOString(),
       reason: auditReason,
@@ -105,14 +103,12 @@ export class TripPreStartEditService {
           actorType: 'ADMIN' as const,
           actorUserId: editorAdminId,
           actorRole: actor?.role ?? null,
-          summary: isActiveTrip
-            ? `Active trip details edited (${changedKeys.join(', ') || 'details'})`
-            : `Trip details edited (${changedKeys.join(', ') || 'details'})`,
+          summary: `Trip details edited (${changedKeys.join(', ') || 'details'})`,
           reason: auditReason,
           metadata: {
             changes,
             tripStatus: existing.status,
-            activeEdit: isActiveTrip,
+            activeEdit: false,
             ...(driverMessage ? { driverMessage } : {}),
           },
           ...(tx ? { tx } : {}),
@@ -133,9 +129,7 @@ export class TripPreStartEditService {
           actorRole: actor?.role ?? null,
           fromDriverId: existing.driverId,
           toDriverId: updatedTrip.driverId,
-          summary: isActiveTrip
-            ? 'Driver reassigned during active trip edit'
-            : 'Driver changed during pre-start trip edit',
+          summary: 'Driver changed during pre-start trip edit',
           reason: auditReason,
           ...(tx ? { tx } : {}),
         };
@@ -164,7 +158,6 @@ export class TripPreStartEditService {
       updated,
       changedKeys,
       editorAdminId,
-      isActiveTrip,
       auditReason,
       driverMessage,
     );
@@ -246,7 +239,6 @@ export class TripPreStartEditService {
     after: PreStartTripRecord,
     changedFields: string[],
     editorAdminId: string,
-    isActiveTrip: boolean,
     auditReason: string | null,
     driverMessage: string | null,
   ): Promise<void> {
@@ -256,7 +248,7 @@ export class TripPreStartEditService {
       : auditReason
         ? ` Note: ${auditReason}`
         : '';
-    const notificationType = isActiveTrip ? 'TRIP_ACTIVE_EDITED' : 'TRIP_PRESTART_EDITED';
+    const notificationType = 'TRIP_PRESTART_EDITED';
     const driverData: Record<string, string> = {
       tripId: after.id,
       tripCode: after.code,
@@ -269,7 +261,7 @@ export class TripPreStartEditService {
     const tasks: Array<Promise<unknown>> = [
       this.notificationService.sendToDriver({
         driverId: after.driverId,
-        title: isActiveTrip ? 'Active Trip Updated' : 'Trip Updated Before Start',
+        title: 'Trip Updated Before Start',
         body: `Trip ${after.code} was updated (${summary}).${noteSuffix}`,
         type: notificationType,
         data: driverData,
@@ -293,7 +285,7 @@ export class TripPreStartEditService {
         this.notificationService.sendToCompany({
           companyId: after.companyId,
           title: 'Trip Details Updated',
-          body: `${isActiveTrip ? 'Active trip' : 'Pre-start'} update on trip ${after.code} (${summary}).`,
+          body: `Pre-start update on trip ${after.code} (${summary}).`,
           type: notificationType,
           data: {
             tripId: after.id,
@@ -312,7 +304,7 @@ export class TripPreStartEditService {
           tasks.push(
             this.notificationService.sendToAdmin({
               userId,
-              title: isActiveTrip ? 'Active Trip Edited' : 'Trip Edited Before Start',
+              title: 'Trip Edited Before Start',
               body: `Trip ${after.code} was updated (${summary}).`,
               type: notificationType,
               data: { tripId: after.id, tripCode: after.code, changedFields: summary },

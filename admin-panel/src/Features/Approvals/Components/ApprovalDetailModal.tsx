@@ -1,3 +1,4 @@
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { ShieldCheck, Clock, User, Calendar, FileText, CheckCircle2, XCircle, AlertCircle } from 'lucide-react'
 import { Modal, Button, Alert } from '@/Components/Ui'
 import { ApprovalBadge } from './ApprovalBadge'
@@ -78,6 +79,7 @@ export function ApprovalDetailModal({
   canReview = false,
   isMaker = false,
 }: ApprovalDetailModalProps) {
+  const { isSuperAdmin } = usePermission()
   const { data: record, isLoading, isError, error } = useApprovalDetail(approvalId || '')
 
   if (!isOpen || !approvalId) return null
@@ -249,6 +251,13 @@ export function ApprovalDetailModal({
                 )}
               </div>
             </div>
+
+            {isSuperAdmin && record.status === 'PENDING' && record.reviewStage === 'LEAD_HEAD_SIGN_OFF' && (
+              <Alert variant="info">
+                Final sign-off requires an eligible Lead/Head in {record.regionName || 'the pickup region'}.
+                Assign a reviewer in Staff Management if the region has none.
+              </Alert>
+            )}
 
             {/* Actions */}
             <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">

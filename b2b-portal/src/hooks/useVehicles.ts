@@ -69,10 +69,9 @@ export function useVehicleMutations() {
     onMutate: async ({ id, payload }) => {
       await queryClient.cancelQueries({ queryKey: ['companyVehicles'] });
 
-      const previousVehicles = queryClient.getQueryData<CompanyVehicle[]>([
-        'companyVehicles',
-        accessToken,
-      ]);
+      const previousSnapshots = queryClient.getQueriesData<CompanyVehicle[]>({
+        queryKey: ['companyVehicles'],
+      });
 
       queryClient.setQueriesData({ queryKey: ['companyVehicles'] }, (oldData: any) => {
         if (!oldData) return oldData;
@@ -98,11 +97,13 @@ export function useVehicleMutations() {
         return oldData;
       });
 
-      return { previousVehicles };
+      return { previousSnapshots };
     },
     onError: (_err, _variables, context) => {
-      if (context?.previousVehicles) {
-        queryClient.setQueryData(['companyVehicles', accessToken], context.previousVehicles);
+      if (context?.previousSnapshots) {
+        for (const [key, data] of context.previousSnapshots) {
+          queryClient.setQueryData(key, data);
+        }
       }
     },
     onSettled: () => {
@@ -119,10 +120,9 @@ export function useVehicleMutations() {
     onMutate: async (vehicleId: string) => {
       await queryClient.cancelQueries({ queryKey: ['companyVehicles'] });
 
-      const previousVehicles = queryClient.getQueryData<CompanyVehicle[]>([
-        'companyVehicles',
-        accessToken,
-      ]);
+      const previousSnapshots = queryClient.getQueriesData<CompanyVehicle[]>({
+        queryKey: ['companyVehicles'],
+      });
 
       queryClient.setQueriesData({ queryKey: ['companyVehicles'] }, (oldData: any) => {
         if (!oldData) return oldData;
@@ -132,11 +132,13 @@ export function useVehicleMutations() {
         return oldData;
       });
 
-      return { previousVehicles };
+      return { previousSnapshots };
     },
     onError: (_err, _variables, context) => {
-      if (context?.previousVehicles) {
-        queryClient.setQueryData(['companyVehicles', accessToken], context.previousVehicles);
+      if (context?.previousSnapshots) {
+        for (const [key, data] of context.previousSnapshots) {
+          queryClient.setQueryData(key, data);
+        }
       }
     },
     onSettled: () => {

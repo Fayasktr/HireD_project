@@ -46,6 +46,9 @@ export class TripBackdatedService {
     if (!driver) {
       throw new NotFoundError('Driver', dto.driverId);
     }
+    if (dto.pickupRegionId && driver.regionIds && !driver.regionIds.includes(dto.pickupRegionId)) {
+      throw new BadRequestError('The driver is not assigned to the trip pickup region.');
+    }
 
     const created = await this.repo.createBackdatedTrip(dto, creatorAdminId);
 

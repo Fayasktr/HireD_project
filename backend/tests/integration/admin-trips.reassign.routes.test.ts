@@ -278,7 +278,7 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
 
       expect(res.body.success).toBe(false);
       expect(res.body.error.code).toBe('BAD_REQUEST');
-      expect(res.body.error.message).toBe('Replacement driver has a conflicting scheduled trip within the 3-hour window');
+      expect(res.body.error.message).toBe('Replacement driver has a trip commitment with a late or unknown pickup arrival; confirm the dispatch override');
     });
 
     it('rejects reassignment if driver is marked unavailable on scheduled date with 400', async () => {

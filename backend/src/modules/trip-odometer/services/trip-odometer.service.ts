@@ -290,9 +290,6 @@ export class TripOdometerService implements ITripOdometerService {
       originalDistanceKm,
     });
 
-    // Release payout from review to CREDITED
-    await this.repository.updateTripCommercialPayoutStatus(tripId, TripPayoutStatus.CREDITED);
-
     await this.activityLogger.recordSafe({
       tripId,
       eventType: 'ODOMETER_DISCREPANCY_RESOLVED',

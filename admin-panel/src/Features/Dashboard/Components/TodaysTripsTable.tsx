@@ -170,7 +170,12 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
             aria-label="Filter by entity type"
             value={filters.entityType ?? ''}
             onChange={(e) =>
-              onFilterChange({ entityType: e.target.value as 'B2B' | 'B2C' | '', page: 1 })
+              onFilterChange({
+                entityType: e.target.value as 'B2B' | 'B2C' | '',
+                category: '',
+                b2cType: '',
+                page: 1,
+              })
             }
             className="px-2.5 py-1.5 rounded-xl border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
           >
@@ -179,19 +184,34 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
             <option value="B2C">B2C</option>
           </select>
 
-          <select
-            aria-label="Filter by trip category"
-            value={filters.category ?? ''}
-            onChange={(e) => onFilterChange({ category: e.target.value, page: 1 })}
-            className="px-2.5 py-1.5 rounded-xl border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
-          >
-            <option value="">All Categories</option>
-            <option value="DELIVERY">Delivery</option>
-            <option value="RETURN">Return</option>
-            <option value="VEHICLE_CHANGE">Vehicle Change</option>
-            <option value="OTHER_WORKS">Other Works</option>
-            <option value="B2C">B2C</option>
-          </select>
+          {filters.entityType === 'B2C' ? (
+            <select
+              aria-label="Filter by B2C trip type"
+              value={filters.b2cType ?? ''}
+              onChange={(e) =>
+                onFilterChange({ b2cType: e.target.value as DashboardTripsFilters['b2cType'], page: 1 })
+              }
+              className="px-2.5 py-1.5 rounded-xl border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
+            >
+              <option value="">All B2C Trip Types</option>
+              <option value="ONE_WAY">One Way</option>
+              <option value="ROUND_TRIP">Round Trip</option>
+            </select>
+          ) : (
+            <select
+              aria-label="Filter by trip category"
+              value={filters.category ?? ''}
+              onChange={(e) => onFilterChange({ category: e.target.value, page: 1 })}
+              className="px-2.5 py-1.5 rounded-xl border border-border bg-page text-xs font-medium text-text focus:outline-none focus:border-primary"
+            >
+              <option value="">All Categories</option>
+              <option value="DELIVERY">Delivery</option>
+              <option value="RETURN">Return</option>
+              <option value="VEHICLE_CHANGE">Vehicle Change</option>
+              <option value="OTHER_WORKS">Other Works</option>
+              <option value="B2C">B2C</option>
+            </select>
+          )}
 
           <select
             aria-label="Filter by trip status"

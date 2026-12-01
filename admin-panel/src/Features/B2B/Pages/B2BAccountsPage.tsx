@@ -209,6 +209,7 @@ export function B2BAccountsPage() {
         companies={companiesList}
         isLoading={isLoading}
         canManageCompanies={canManageCompanies}
+        canViewPriceChart={canViewGlobalPriceChart}
         onSelectCompany={handleSelectCompany}
         onEditCompany={handleEditClick}
         onConfigurePriceChart={(company) => setPriceChartCompany(company)}

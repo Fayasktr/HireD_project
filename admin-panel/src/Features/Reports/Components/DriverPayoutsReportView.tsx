@@ -148,6 +148,11 @@ export function DriverPayoutsReportView({
   }
 
   const { summary, items } = data
+  const grossTripEarnings = summary.totalGrossEarnings ?? summary.grossPlatformTripEarnings ?? 0
+  const approvedExpenses = summary.totalExpensesApproved ?? summary.totalApprovedExpenses ?? 0
+  const netPayable = summary.totalNetPayable ?? 0
+  const paidAmount = summary.totalPaidOut ?? summary.totalPaidAmount ?? 0
+  const pendingSettlement = summary.totalPendingSettlement ?? 0
 
   const statuses: { id: PayoutStatusFilter; label: string }[] = [
     { id: 'ALL', label: 'All Drivers' },
@@ -178,7 +183,7 @@ export function DriverPayoutsReportView({
           <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Gross Trip Earnings</span>
           <span className="text-lg sm:text-xl font-bold text-text tracking-tight flex items-center">
             <IndianRupee className="w-3.5 h-3.5 text-text-muted mr-0.5 shrink-0" />
-            <span className="truncate">{summary.grossPlatformTripEarnings.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+            <span className="truncate">{grossTripEarnings.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </span>
           <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Base driver revenue share</p>
         </div>
@@ -187,7 +192,7 @@ export function DriverPayoutsReportView({
           <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Approved Expenses</span>
           <span className="text-lg sm:text-xl font-bold text-blue-600 tracking-tight flex items-center">
             <IndianRupee className="w-3.5 h-3.5 text-blue-400 mr-0.5 shrink-0" />
-            <span className="truncate">{summary.totalApprovedExpenses.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+            <span className="truncate">{approvedExpenses.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </span>
           <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Tolls, parking, permits</p>
         </div>
@@ -196,7 +201,7 @@ export function DriverPayoutsReportView({
           <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Total Net Payable</span>
           <span className="text-lg sm:text-xl font-bold text-primary tracking-tight flex items-center">
             <IndianRupee className="w-3.5 h-3.5 text-primary/70 mr-0.5 shrink-0" />
-            <span className="truncate">{summary.totalNetPayable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+            <span className="truncate">{netPayable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </span>
           <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Gross + Expenses</p>
         </div>
@@ -205,7 +210,7 @@ export function DriverPayoutsReportView({
           <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Paid to Wallet</span>
           <span className="text-lg sm:text-xl font-bold text-emerald-600 tracking-tight flex items-center">
             <IndianRupee className="w-3.5 h-3.5 text-emerald-400 mr-0.5 shrink-0" />
-            <span className="truncate">{summary.totalPaidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+            <span className="truncate">{paidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </span>
           <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Disbursed balance</p>
         </div>
@@ -214,7 +219,7 @@ export function DriverPayoutsReportView({
           <span className="text-[10px] sm:text-xs font-semibold text-text-muted block mb-0.5 sm:mb-1 truncate">Pending Settlement</span>
           <span className="text-lg sm:text-xl font-bold text-amber-600 tracking-tight flex items-center">
             <IndianRupee className="w-3.5 h-3.5 text-amber-400 mr-0.5 shrink-0" />
-            <span className="truncate">{summary.totalPendingSettlement.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+            <span className="truncate">{pendingSettlement.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </span>
           <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">Outstanding payout</p>
         </div>
@@ -341,6 +346,7 @@ export function DriverPayoutsReportView({
               ) : (
                 items.map((item) => {
                   const isExpanded = expandedDriverId === item.driverId
+                  const rowStatus = item.payoutStatus ?? (item.pendingBalance > 0 ? 'PENDING' : 'CREDITED')
                   return (
                     <Fragment key={item.driverId}>
                       <tr
@@ -411,17 +417,17 @@ export function DriverPayoutsReportView({
                         <td className="py-3 px-4 text-center">
                           <span
                             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border ${
-                              item.payoutStatus === 'CREDITED'
+                              rowStatus === 'CREDITED'
                                 ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20'
                                 : 'bg-amber-500/10 text-amber-700 border-amber-500/20'
                             }`}
                           >
-                            {item.payoutStatus === 'CREDITED' ? (
+                            {rowStatus === 'CREDITED' ? (
                               <CheckCircle2 className="w-3 h-3 shrink-0" />
                             ) : (
                               <Clock className="w-3 h-3 shrink-0" />
                             )}
-                            <span>{item.payoutStatus}</span>
+                            <span>{rowStatus}</span>
                           </span>
                         </td>
                       </tr>

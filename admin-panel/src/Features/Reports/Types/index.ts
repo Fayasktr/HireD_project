@@ -249,10 +249,13 @@ export interface DriverPayoutSummary {
   totalDriversActive: number
   totalTripsCompleted: number
   totalFixedSalaries?: number
-  grossPlatformTripEarnings: number
-  totalApprovedExpenses: number
+  totalGrossEarnings?: number
+  totalExpensesApproved?: number
+  totalPaidOut?: number
+  grossPlatformTripEarnings?: number
+  totalApprovedExpenses?: number
   totalNetPayable: number
-  totalPaidAmount: number
+  totalPaidAmount?: number
   totalPendingSettlement: number
   breakdownByType?: DriverPayoutBreakdownByType
 }

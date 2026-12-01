@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TripCategoryPolicyService } from '../../src/modules/driver-trips/services/trip-category-policy.service.js';
 import { createCompanyTripRequestSchema } from '../../src/modules/company-trip-requests/validations/company-trip-requests.validation.js';
 import type { StartTripDto } from '../../src/modules/driver-trips/types/driver-trips.types.js';
 
 describe('OTHER_WORKS typed dynamic checklist', () => {
   const policy = new TripCategoryPolicyService();
+
+  afterEach(() => vi.useRealTimers());
 
   function makeStartDto(customChecklistItems: StartTripDto['customChecklistItems']): StartTripDto {
     return {
@@ -16,6 +18,9 @@ describe('OTHER_WORKS typed dynamic checklist', () => {
   }
 
   it('defaults type to checkbox in company-trip-requests validation for backward compatibility', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 1, 9));
+
     const parsed = createCompanyTripRequestSchema.parse({
       pickupAddress: 'Infopark, Kakkanad, Kochi',
       pickupLatitude: 10.01,

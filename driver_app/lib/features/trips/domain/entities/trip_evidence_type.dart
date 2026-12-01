@@ -9,7 +9,8 @@ enum TripEvidenceType {
   secondaryVehicleFront,
   secondaryVehicleBack,
   secondaryVehicleLeft,
-  secondaryVehicleRight;
+  secondaryVehicleRight,
+  customStep;
 
   String get apiValue => switch (this) {
         TripEvidenceType.startOdometer => 'START_ODOMETER',
@@ -22,6 +23,7 @@ enum TripEvidenceType {
         TripEvidenceType.secondaryVehicleBack => 'SECONDARY_VEHICLE_BACK',
         TripEvidenceType.secondaryVehicleLeft => 'SECONDARY_VEHICLE_LEFT',
         TripEvidenceType.secondaryVehicleRight => 'SECONDARY_VEHICLE_RIGHT',
+        TripEvidenceType.customStep => 'CUSTOM_STEP',
       };
 
   static TripEvidenceType? fromApi(String? raw) {
@@ -46,6 +48,8 @@ enum TripEvidenceType {
         return TripEvidenceType.secondaryVehicleLeft;
       case 'SECONDARY_VEHICLE_RIGHT':
         return TripEvidenceType.secondaryVehicleRight;
+      case 'CUSTOM_STEP':
+        return TripEvidenceType.customStep;
       default:
         return null;
     }

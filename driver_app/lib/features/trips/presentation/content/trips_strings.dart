@@ -183,6 +183,10 @@ class TripsStrings {
   static const String vehiclePhotosTitle = 'Vehicle photos';
   static const String secondaryVehiclePhotosTitle = 'Secondary vehicle photos';
   static const String customChecklistTitle = 'Checklist';
+  static const String customChecklistSubtitle =
+      'Complete all required work steps before starting.';
+  static const String checklistNumberHint = 'Enter number';
+  static const String checklistTextHint = 'Enter details';
   static const String keyHandoverConfirm = 'I confirm key handover is complete';
   static const String startOdometerTitle = 'Start odometer';
   static const String startOdometerSubtitle =

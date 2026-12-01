@@ -1,4 +1,5 @@
 import 'package:driver_app/features/trips/data/models/trip_model.dart';
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
@@ -54,22 +55,37 @@ void main() {
     expect(trip.b2cType, TripB2cType.roundTrip);
   });
 
-  test('parses OTHER_WORKS customChecklistConfig', () {
+  test('parses OTHER_WORKS customChecklistConfig with types and defaults', () {
     final json = baseJson()
       ..['category'] = 'OTHER_WORKS'
       ..['otpRequired'] = false
+      ..['workType'] = 'Refuel'
       ..['customChecklistConfig'] = [
         {'id': 'c1', 'label': 'Collect docs', 'required': true},
-        {'id': 'c2', 'label': 'Optional note', 'required': false},
+        {'id': 'c2', 'label': 'Bill photo', 'type': 'photo', 'required': true},
+        {'id': 'c3', 'label': 'Liters', 'type': 'NUMBER', 'required': true},
+        {'id': 'c4', 'label': 'Notes', 'type': 'text', 'required': false},
+        {'id': 'c5', 'label': 'Legacy null', 'type': null, 'required': false},
+        {
+          'id': 'c6',
+          'label': 'Unknown fallback',
+          'type': 'signature',
+          'required': false,
+        },
       ];
 
     final trip = TripModel.fromJson(json).toEntity();
 
     expect(trip.category, TripCategory.otherWorks);
     expect(trip.otpRequired, isFalse);
-    expect(trip.customChecklistConfig, hasLength(2));
-    expect(trip.customChecklistConfig!.first.id, 'c1');
-    expect(trip.customChecklistConfig!.first.required, isTrue);
+    expect(trip.workType, 'Refuel');
+    expect(trip.customChecklistConfig, hasLength(6));
+    expect(trip.customChecklistConfig![0].type, CustomChecklistItemType.checkbox);
+    expect(trip.customChecklistConfig![1].type, CustomChecklistItemType.photo);
+    expect(trip.customChecklistConfig![2].type, CustomChecklistItemType.number);
+    expect(trip.customChecklistConfig![3].type, CustomChecklistItemType.text);
+    expect(trip.customChecklistConfig![4].type, CustomChecklistItemType.checkbox);
+    expect(trip.customChecklistConfig![5].type, CustomChecklistItemType.checkbox);
   });
 
   test('parses odometer / GPS / payout hold fields', () {

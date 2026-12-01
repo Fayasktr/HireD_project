@@ -1,4 +1,5 @@
 import 'package:driver_app/features/trips/data/models/trip_model.dart';
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
@@ -150,5 +151,61 @@ void main() {
       baseJson(customChecklistConfig: null),
     ).toEntity();
     expect(trip.customChecklistConfig, isNull);
+  });
+
+  test('serializes CustomChecklistItemCompletion per step type', () {
+    const checkbox = CustomChecklistItemCompletion(
+      id: 'chk-1',
+      label: 'Confirm tank cap',
+      type: CustomChecklistItemType.checkbox,
+      completed: true,
+    );
+    const photo = CustomChecklistItemCompletion(
+      id: 'chk-2',
+      label: 'Upload fuel bill photo',
+      type: CustomChecklistItemType.photo,
+      completed: true,
+      photoPath: 'trip-evidence/drv/t1/uuid-1',
+    );
+    const number = CustomChecklistItemCompletion(
+      id: 'chk-3',
+      label: 'Liters filled',
+      type: CustomChecklistItemType.number,
+      completed: true,
+      value: 25.5,
+    );
+    const text = CustomChecklistItemCompletion(
+      id: 'chk-4',
+      label: 'Attendant name',
+      type: CustomChecklistItemType.text,
+      completed: false,
+    );
+
+    expect(checkbox.toJson(), {
+      'id': 'chk-1',
+      'label': 'Confirm tank cap',
+      'type': 'checkbox',
+      'completed': true,
+    });
+    expect(photo.toJson(), {
+      'id': 'chk-2',
+      'label': 'Upload fuel bill photo',
+      'type': 'photo',
+      'completed': true,
+      'photoPath': 'trip-evidence/drv/t1/uuid-1',
+    });
+    expect(number.toJson(), {
+      'id': 'chk-3',
+      'label': 'Liters filled',
+      'type': 'number',
+      'completed': true,
+      'value': 25.5,
+    });
+    expect(text.toJson(), {
+      'id': 'chk-4',
+      'label': 'Attendant name',
+      'type': 'text',
+      'completed': false,
+    });
   });
 }

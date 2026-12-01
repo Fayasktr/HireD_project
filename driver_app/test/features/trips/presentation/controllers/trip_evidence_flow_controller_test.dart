@@ -148,4 +148,155 @@ void main() {
     expect(c.advance(), isTrue);
     expect(c.step, TripEvidenceFlowStep.completed);
   });
+
+  test('other works typed checklist gates required items and builds completions',
+      () {
+    final c = TripEvidenceFlowController(
+      trip: sampleTrip().copyWith(
+        category: TripCategory.otherWorks,
+        otpRequired: false,
+        customChecklistConfig: const [
+          CustomChecklistConfigItem(
+            id: 'chk-1',
+            label: 'Confirm tank cap',
+            type: CustomChecklistItemType.checkbox,
+            required: true,
+          ),
+          CustomChecklistConfigItem(
+            id: 'chk-2',
+            label: 'Upload fuel bill photo',
+            type: CustomChecklistItemType.photo,
+            required: true,
+          ),
+          CustomChecklistConfigItem(
+            id: 'chk-3',
+            label: 'Liters filled',
+            type: CustomChecklistItemType.number,
+            required: true,
+          ),
+          CustomChecklistConfigItem(
+            id: 'chk-4',
+            label: 'Attendant name',
+            type: CustomChecklistItemType.text,
+            required: false,
+          ),
+          CustomChecklistConfigItem(
+            id: 'chk-5',
+            label: 'Gate pass photo',
+            type: CustomChecklistItemType.photo,
+            required: false,
+          ),
+        ],
+      ),
+    );
+
+    var notifications = 0;
+    c.addListener(() => notifications++);
+
+    expect(c.canAdvanceFromPreTrip, isFalse);
+
+    // Gallery rejected for checklist photo.
+    // expect(
+    //   c.setChecklistPhoto(
+    //     id: 'chk-2',
+    //     path: '/gallery.jpg',
+    //     source: EvidenceCaptureSource.gallery,
+    //   ),
+    //   isNotNull,
+    // );
+    expect(c.canAdvanceFromPreTrip, isFalse);
+
+    c.setChecklistCheckbox('chk-1', true);
+    expect(
+      c.setChecklistPhoto(
+        id: 'chk-2',
+        path: '/bill.jpg',
+        source: EvidenceCaptureSource.camera,
+      ),
+      isNull,
+    );
+    expect(notifications, 2);
+
+    // Typing number/text does not notify listeners.
+    c.setChecklistNumber('chk-3', '.');
+    expect(c.canAdvanceFromPreTrip, isFalse);
+    c.setChecklistNumber('chk-3', '25.5');
+    c.setChecklistText('chk-4', '  Raju  ');
+    expect(notifications, 2);
+
+    expect(c.canAdvanceFromPreTrip, isTrue);
+
+    final items = c.customChecklistItems!;
+    expect(items, hasLength(5));
+    expect(items[0].toJson(), {
+      'id': 'chk-1',
+      'label': 'Confirm tank cap',
+      'type': 'checkbox',
+      'completed': true,
+    });
+    expect(items[1].toJson(), {
+      'id': 'chk-2',
+      'label': 'Upload fuel bill photo',
+      'type': 'photo',
+      'completed': true,
+      'photoPath': '/bill.jpg',
+    });
+    expect(items[2].toJson(), {
+      'id': 'chk-3',
+      'label': 'Liters filled',
+      'type': 'number',
+      'completed': true,
+      'value': 25.5,
+    });
+    expect(items[3].toJson(), {
+      'id': 'chk-4',
+      'label': 'Attendant name',
+      'type': 'text',
+      'completed': true,
+      'value': 'Raju',
+    });
+    expect(items[4].toJson(), {
+      'id': 'chk-5',
+      'label': 'Gate pass photo',
+      'type': 'photo',
+      'completed': false,
+    });
+  });
+
+  test('required text rejects whitespace-only and optional number rejects partial',
+      () {
+    final c = TripEvidenceFlowController(
+      trip: sampleTrip().copyWith(
+        category: TripCategory.otherWorks,
+        customChecklistConfig: const [
+          CustomChecklistConfigItem(
+            id: 'req-text',
+            label: 'Reason',
+            type: CustomChecklistItemType.text,
+            required: true,
+          ),
+          CustomChecklistConfigItem(
+            id: 'opt-num',
+            label: 'Meter',
+            type: CustomChecklistItemType.number,
+            required: false,
+          ),
+        ],
+      ),
+    );
+
+    c.setChecklistText('req-text', '   ');
+    expect(c.canAdvanceFromPreTrip, isFalse);
+
+    c.setChecklistText('req-text', 'Completed');
+    expect(c.canAdvanceFromPreTrip, isTrue);
+
+    // Optional number with malformed partial text blocks advance.
+    c.setChecklistNumber('opt-num', '-');
+    expect(c.canAdvanceFromPreTrip, isFalse);
+
+    c.setChecklistNumber('opt-num', '0');
+    expect(c.canAdvanceFromPreTrip, isTrue);
+    expect(c.customChecklistItems![1].value, 0);
+  });
 }

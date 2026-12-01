@@ -1,4 +1,5 @@
 import 'package:driver_app/features/trips/data/models/trip_model.dart';
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
@@ -110,6 +111,27 @@ void main() {
         resolver.resolve(trip, expensesReady: true).kind,
         TripNextActionKind.closeTrip,
       );
+    });
+
+    test('parses typed checklist config (checkbox, photo, number, text)', () {
+      final trip = TripModel.fromJson(
+        otherWorksTypedChecklistAssignedPayload(),
+      ).toEntity();
+
+      expect(trip.category, TripCategory.otherWorks);
+      expect(trip.workType, 'Refuel');
+      expect(trip.otpRequired, isFalse);
+      expect(trip.customChecklistConfig, hasLength(4));
+      expect(
+        trip.customChecklistConfig!.map((e) => e.type).toList(),
+        [
+          CustomChecklistItemType.checkbox,
+          CustomChecklistItemType.photo,
+          CustomChecklistItemType.number,
+          CustomChecklistItemType.text,
+        ],
+      );
+      expect(resolver.resolve(trip).kind, TripNextActionKind.startTrip);
     });
   });
 

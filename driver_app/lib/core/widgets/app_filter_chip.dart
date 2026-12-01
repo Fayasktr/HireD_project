@@ -115,7 +115,7 @@ class _CountBubble extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
         color: selected
-            ? AppColors.primary.withValues(alpha: 0.22)
+            ? AppColors.primary
             : AppColors.brandLight,
         borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
       ),

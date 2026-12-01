@@ -14,6 +14,7 @@ import 'package:driver_app/features/trips/data/models/trip_upload_url_model.dart
 import 'package:driver_app/features/trips/data/trip_management_endpoint_manager.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
@@ -128,6 +129,13 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
             right: TripEvidenceType.secondaryVehicleRight,
           );
 
+    final checklistItems = request.customChecklistItems == null
+        ? null
+        : await _uploadCustomChecklistPhotos(
+            tripId: tripId,
+            items: request.customChecklistItems!,
+          );
+
     final body = StartTripRequest(
       startOdometerReading: request.startOdometerReading,
       startOdometerPhotoPath: startOdoKey,
@@ -135,7 +143,7 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       vehiclePhotos: vehicleKeys,
       secondaryVehiclePhotos: secondaryKeys,
       handoverChecklist: request.handoverChecklist,
-      customChecklistItems: request.customChecklistItems,
+      customChecklistItems: checklistItems,
       location: request.location,
     ).toJson();
 
@@ -438,6 +446,30 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
     } catch (e, st) {
       debugPrint('Evidence queue enqueue failed: $e\n$st');
     }
+  }
+
+  Future<List<CustomChecklistItemCompletion>> _uploadCustomChecklistPhotos({
+    required String tripId,
+    required List<CustomChecklistItemCompletion> items,
+  }) async {
+    final resolved = <CustomChecklistItemCompletion>[];
+    for (final item in items) {
+      final path = item.photoPath?.trim();
+      if (item.type == CustomChecklistItemType.photo &&
+          item.completed &&
+          path != null &&
+          path.isNotEmpty) {
+        final key = await _uploadEvidenceFile(
+          tripId: tripId,
+          evidenceType: TripEvidenceType.customStep,
+          localPath: path,
+        );
+        resolved.add(item.copyWith(photoPath: key));
+      } else {
+        resolved.add(item);
+      }
+    }
+    return resolved;
   }
 
   Future<VehiclePhotoSet> _uploadVehiclePhotoSet({

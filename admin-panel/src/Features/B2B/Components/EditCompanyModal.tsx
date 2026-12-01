@@ -7,6 +7,8 @@ import { Alert } from '@/Components/Ui/Alert'
 import { RegionMultiSelect } from '@/Features/B2B/Components/RegionMultiSelect'
 import { ClientPriceChartModal } from '@/Features/B2B/Components/ClientPriceChartModal'
 import { useUpdateCompany, useClientPriceChart } from '@/Features/B2B/Hooks/UseCompanyQueries'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
 import type { Company } from '@/Features/B2B/Types'
@@ -32,8 +34,14 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
   const [isPriceChartModalOpen, setIsPriceChartModalOpen] = useState(false)
   const [apiError, setApiError] = useState<string | null>(null)
 
+  const { role } = usePermission()
+  const { canViewPrices } = usePriceVisibility()
+  const canViewRateChart = canViewPrices || role === 'HR'
+
   const updateCompanyMutation = useUpdateCompany(company.id)
-  const { data: priceChart, isLoading: isLoadingPriceChart } = useClientPriceChart(company.id)
+  const { data: priceChart, isLoading: isLoadingPriceChart } = useClientPriceChart(company.id, {
+    enabled: canViewRateChart,
+  })
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -63,41 +71,43 @@ function EditCompanyForm({ company, onClose, onSuccess }: EditCompanyFormProps) 
       )}
 
       {/* Company Rate Chart Configuration */}
-      <div className="p-4 bg-purple-50/60 border border-purple-100 rounded-2xl flex items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-purple-900 flex items-center gap-1.5">
-              <IndianRupee className="w-3.5 h-3.5 text-[#6F2794]" />
-              <span>Client Rate Chart</span>
-            </h4>
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                priceChart?.isDefault
-                  ? 'bg-slate-100 text-slate-700 border-slate-200'
-                  : 'bg-[#F3E8FA] text-[#6F2794] border-purple-200'
-              }`}
-            >
-              {priceChart?.isDefault ? 'Global Default' : 'Custom Override'}
-            </span>
+      {canViewRateChart && (
+        <div className="p-4 bg-purple-50/60 border border-purple-100 rounded-2xl flex items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-purple-900 flex items-center gap-1.5">
+                <IndianRupee className="w-3.5 h-3.5 text-[#6F2794]" />
+                <span>Client Rate Chart</span>
+              </h4>
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                  priceChart?.isDefault
+                    ? 'bg-slate-100 text-slate-700 border-slate-200'
+                    : 'bg-[#F3E8FA] text-[#6F2794] border-purple-200'
+                }`}
+              >
+                {priceChart?.isDefault ? 'Global Default' : 'Custom Override'}
+              </span>
+            </div>
+            <p className="text-[11px] text-purple-700/80 mt-1">
+              {isLoadingPriceChart
+                ? 'Loading active rate chart...'
+                : priceChart?.isDefault
+                ? 'Using standard global distance bands. Configure a custom rate chart for this company.'
+                : `${priceChart?.bands?.length || 0} custom distance band(s) configured overriding the platform rate.`}
+            </p>
           </div>
-          <p className="text-[11px] text-purple-700/80 mt-1">
-            {isLoadingPriceChart
-              ? 'Loading active rate chart...'
-              : priceChart?.isDefault
-              ? 'Using standard global distance bands. Configure a custom rate chart for this company.'
-              : `${priceChart?.bands?.length || 0} custom distance band(s) configured overriding the platform rate.`}
-          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setIsPriceChartModalOpen(true)}
+            className="text-xs shrink-0 cursor-pointer"
+          >
+            Configure Rate Chart
+          </Button>
         </div>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => setIsPriceChartModalOpen(true)}
-          className="text-xs shrink-0 cursor-pointer"
-        >
-          Configure Rate Chart
-        </Button>
-      </div>
+      )}
 
       {/* Operating Regions */}
       <div className="p-4 bg-slate-50/60 border border-gray-200/80 rounded-2xl space-y-2">

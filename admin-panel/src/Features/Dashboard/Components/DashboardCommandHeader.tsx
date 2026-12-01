@@ -41,18 +41,18 @@ export const DashboardCommandHeader: React.FC<DashboardCommandHeaderProps> = ({
   const roleKey = admin?.isSuperAdmin ? 'SUPER_ADMIN' : normalizeRole(admin?.role)
   const headerTitle =
     roleKey === 'ACCOUNTS'
-      ? 'Finance & Billing Command Center'
+      ? 'Finance & Billing'
       : roleKey === 'HR'
-        ? 'Recruitment & Fleet HR Command Center'
+        ? 'HR & Recruitment'
         : roleKey === 'ADMIN'
-          ? 'Regional Administration'
-          : 'Operations Command Center'
+          ? 'Regional Overview'
+          : 'Operations Overview'
   const singleRegionLabel = regions.length === 1 ? regions[0].name : admin?.regions?.[0] || 'Assigned Region'
 
   return (
-    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pt-0.5">
+    <div className="bg-surface rounded-2xl border border-border px-4 py-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div className="space-y-0.5 min-w-0">
-        <h2 className="text-[20px] font-semibold text-text tracking-[-0.02em]">
+        <h2 className="text-base sm:text-lg font-bold text-text tracking-tight">
           {headerTitle}
         </h2>
         <div className="flex items-center gap-1.5 text-xs text-text-muted">
@@ -61,16 +61,16 @@ export const DashboardCommandHeader: React.FC<DashboardCommandHeaderProps> = ({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
         {canSwitchRegion ? (
-          <label className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-border bg-surface hover:border-text-muted/40 text-xs font-medium text-text shadow-(--shadow-card) transition-colors">
+          <label className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-page hover:border-text-muted/40 text-xs font-semibold text-text shadow-2xs transition-colors">
             <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
             <span className="sr-only">Region</span>
             <select
               aria-label="Select region"
               value={selectedRegionId}
               onChange={(e) => onRegionChange(e.target.value)}
-              className="bg-transparent text-xs font-medium text-text focus:outline-none cursor-pointer pr-1"
+              className="bg-transparent text-xs font-semibold text-text focus:outline-none cursor-pointer pr-1"
             >
               <option value="">All Regions ({regions.length})</option>
               {regions.map((r) => (
@@ -83,7 +83,7 @@ export const DashboardCommandHeader: React.FC<DashboardCommandHeaderProps> = ({
         ) : (
           <div
             data-testid="static-region-badge"
-            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-border bg-surface text-xs font-medium text-text-muted shadow-(--shadow-card)"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-page text-xs font-semibold text-text-muted shadow-2xs"
           >
             <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
             <span>{singleRegionLabel}</span>
@@ -95,7 +95,7 @@ export const DashboardCommandHeader: React.FC<DashboardCommandHeaderProps> = ({
           onClick={onRefresh}
           disabled={isRefreshing}
           aria-label="Refresh dashboard"
-          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-border bg-surface hover:bg-page/80 text-xs font-medium text-text shadow-(--shadow-card) transition-colors cursor-pointer disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-page hover:bg-surface-muted text-xs font-semibold text-text shadow-2xs transition-colors cursor-pointer disabled:opacity-60"
         >
           <RefreshCw className={`w-3.5 h-3.5 text-primary ${isRefreshing ? 'animate-spin' : ''}`} />
           <span>{isRefreshing ? 'Syncing' : 'Refresh'}</span>

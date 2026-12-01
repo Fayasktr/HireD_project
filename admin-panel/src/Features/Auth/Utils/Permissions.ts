@@ -170,7 +170,6 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'drivers:view',
     'drivers:onboard',
     'drivers:availability',
-    'reports:view',
   ],
   ACCOUNTS: [
     'trips:edit_amount',

@@ -327,13 +327,14 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
         autoActivate: canActivate,
       })
 
-      toast.success(res.message || 'Review saved.')
       setDraftDecisions({})
       setDraftBankDecision(null)
 
       if (res.activated) {
-        toast.success(`Driver ${activeDriver.fullName || activeDriver.driverCode} is now active in fleet.`)
+        toast.success(res.message || `Driver ${activeDriver.fullName || activeDriver.driverCode} is now active.`)
         setShowFirstWeekModal(true)
+      } else {
+        toast.success(res.message || 'Review saved.')
       }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Failed to submit batch review.')

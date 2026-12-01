@@ -1,9 +1,11 @@
-import React, { useState, useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import React, { useState, useMemo, useEffect } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useQueryParamsUpdater } from '@/Hooks/UseQueryParamsUpdater'
 import { Plus, Search, Package, ShieldAlert, History, Filter, RotateCcw, ListChecks } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { Select } from '@/Components/Ui/Select'
+import { RegionFilterDropdown } from '@/Components/Ui/RegionFilterDropdown'
 import { TripsMetricsCards } from '../Components/TripsMetricsCards'
 import { TripsTable } from '../Components/TripsTable'
 import { DiscrepancyHoldsTable } from '../Components/DiscrepancyHoldsTable'
@@ -19,6 +21,7 @@ import { AssignDriverModal } from '../Components/AssignDriverModal'
 import { ResolveOdometerModal } from '../Components/ResolveOdometerModal'
 import { useTripsList, useTripsSummary, usePendingBackdatedReviews } from '../Hooks/UseTripQueries'
 import { useDiscrepanciesList } from '../Hooks/UseOdometerQueries'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
@@ -29,39 +32,103 @@ type TripsTabId = TripStatus | 'DELAYED' | 'VARIANCE_HOLDS'
 
 export const TripsPage: React.FC = () => {
   const navigate = useNavigate()
+  const location = useLocation()
   const currentAdmin = useAuthStore((s) => s.admin)
-  const [search, setSearch] = useState('')
+  const [searchParams, updateParams] = useQueryParamsUpdater()
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const debouncedSearch = useDebounce(search.trim(), 300)
-  const [searchParams, setSearchParams] = useSearchParams()
-  const [selectedStatus, setSelectedStatus] = useState<Exclude<TripsTabId, 'DELAYED'>>('ALL')
   const delayed = searchParams.get('delayed') === 'true'
   const varianceHolds = searchParams.get('tab') === 'variance-holds'
-  const statusTab = delayed ? 'DELAYED' : varianceHolds ? 'VARIANCE_HOLDS' : selectedStatus
-  const regionId = delayed ? searchParams.get('regionId') || undefined : undefined
+  const statusParam = searchParams.get('status') as TripStatus | null
+  const statusTab: TripsTabId = delayed
+    ? 'DELAYED'
+    : varianceHolds
+      ? 'VARIANCE_HOLDS'
+      : statusParam || 'ALL'
+  const regionParam = searchParams.get('regionId') || ''
+  const selectedRegionIds = useMemo(
+    () =>
+      regionParam
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
+    [regionParam]
+  )
+  const serverRegionId = selectedRegionIds.length === 1 ? selectedRegionIds[0] : undefined
   const [delayedPage, setDelayedPage] = useState({ filterKey: '', number: 1 })
 
-  const setStatusTab = (tab: TripsTabId) => {
-    if (tab !== 'DELAYED') setSelectedStatus(tab)
-    if (delayed === (tab === 'DELAYED') && !varianceHolds) return
+  useEffect(() => {
+    const currentQ = searchParams.get('q') ?? ''
+    if (debouncedSearch === currentQ) return
+    updateParams((next) => {
+      if (debouncedSearch) next.set('q', debouncedSearch)
+      else next.delete('q')
+    })
+  }, [debouncedSearch, searchParams, updateParams])
 
-    const next = new URLSearchParams(searchParams)
-    next.delete('tab')
+  const setStatusTab = (tab: TripsTabId) => {
     if (tab === 'DELAYED') {
-      next.set('delayed', 'true')
       setDelayedPage({ filterKey: '', number: 1 })
-    } else {
-      next.delete('delayed')
-      next.delete('regionId')
     }
-    setSearchParams(next)
+    updateParams((next) => {
+      next.delete('tab')
+      next.delete('delayed')
+      next.delete('status')
+      if (tab === 'DELAYED') {
+        next.set('delayed', 'true')
+      } else if (tab === 'VARIANCE_HOLDS') {
+        next.set('tab', 'variance-holds')
+      } else if (tab !== 'ALL') {
+        next.set('status', tab)
+      }
+    })
   }
 
-  // Phase 2 Filter States (FR-901 to FR-905)
-  const [entityType, setEntityType] = useState<'ALL' | 'B2B' | 'B2C'>('ALL')
-  const [category, setCategory] = useState<TripCategory | 'ALL'>('ALL')
-  const [b2cType, setB2cType] = useState<'ALL' | 'ONE_WAY' | 'ROUND_TRIP'>('ALL')
-  const [selectedDate, setSelectedDate] = useState<string>('')
-  const [includeCompleted, setIncludeCompleted] = useState<boolean>(false)
+  // Filter states persisted in URL search params
+  const entityType = (searchParams.get('entity') as 'ALL' | 'B2B' | 'B2C') || 'ALL'
+  const category = (searchParams.get('category') as TripCategory | 'ALL') || 'ALL'
+  const b2cType = (searchParams.get('b2cType') as 'ALL' | 'ONE_WAY' | 'ROUND_TRIP') || 'ALL'
+  const selectedDate = searchParams.get('date') || ''
+  const includeCompleted = searchParams.get('completed') === 'true'
+
+  const setEntityType = (val: 'ALL' | 'B2B' | 'B2C') => {
+    updateParams((next) => {
+      if (val === 'ALL') next.delete('entity')
+      else next.set('entity', val)
+      if (val === 'B2B') next.delete('b2cType')
+      if (val === 'B2C') next.delete('category')
+    })
+  }
+  const setCategory = (val: TripCategory | 'ALL') => {
+    updateParams((next) => {
+      if (val === 'ALL') next.delete('category')
+      else next.set('category', val)
+    })
+  }
+  const setB2cType = (val: 'ALL' | 'ONE_WAY' | 'ROUND_TRIP') => {
+    updateParams((next) => {
+      if (val === 'ALL') next.delete('b2cType')
+      else next.set('b2cType', val)
+    })
+  }
+  const setSelectedDate = (val: string) => {
+    updateParams((next) => {
+      if (val) next.set('date', val)
+      else next.delete('date')
+    })
+  }
+  const setSelectedRegionIds = (ids: string[]) => {
+    updateParams((next) => {
+      if (ids.length > 0) next.set('regionId', ids.join(','))
+      else next.delete('regionId')
+    })
+  }
+  const setIncludeCompleted = (val: boolean) => {
+    updateParams((next) => {
+      if (val) next.set('completed', 'true')
+      else next.delete('completed')
+    })
+  }
 
   // Modal States
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -76,7 +143,19 @@ export const TripsPage: React.FC = () => {
   const [resolvingDiscrepancy, setResolvingDiscrepancy] = useState<DiscrepancyListItem | null>(null)
 
   const { canViewPrices } = usePriceVisibility()
-  const { hasRole } = usePermission()
+  const { hasRole, can, isSuperAdmin } = usePermission()
+  const { data: regionsData } = useSafeRegionsQuery(
+    currentAdmin ? { isActive: true, limit: 100 } : undefined
+  )
+  const permittedRegions = useMemo(() => {
+    const items = regionsData?.items ?? []
+    if (isSuperAdmin || can('regions:all')) return items
+    const assignedIds = currentAdmin?.regionIds ?? []
+    return assignedIds.length > 0 ? items.filter((r) => assignedIds.includes(r.id)) : []
+  }, [regionsData?.items, isSuperAdmin, can, currentAdmin?.regionIds])
+  const showRegionFilter =
+    permittedRegions.length > 0 &&
+    (isSuperAdmin || can('regions:all') || permittedRegions.length > 1)
   const canBookB2C = hasRole('SUPER_ADMIN', 'ADMIN')
   const canReviewBackdated =
     canBookB2C ||
@@ -87,7 +166,7 @@ export const TripsPage: React.FC = () => {
   const { data: pendingReviewsData } = usePendingBackdatedReviews({ page: 1, limit: 10 })
   const pendingReviewsCount = pendingReviewsData?.pagination?.total ?? pendingReviewsData?.items?.length ?? 0
 
-  const filterKey = JSON.stringify([regionId, debouncedSearch, entityType, category, b2cType, selectedDate])
+  const filterKey = JSON.stringify([regionParam, debouncedSearch, entityType, category, b2cType, selectedDate])
   const page = delayed && delayedPage.filterKey === filterKey ? delayedPage.number : 1
 
   // Standard trips list (when not viewing variance holds)
@@ -101,7 +180,7 @@ export const TripsPage: React.FC = () => {
     search: debouncedSearch || undefined,
     status: statusTab === 'VARIANCE_HOLDS' ? undefined : delayed ? 'ALL' : statusTab as TripStatus,
     delayed: delayed || undefined,
-    regionId,
+    regionId: serverRegionId,
     page: delayed ? page : undefined,
     entityType,
     category,
@@ -120,7 +199,18 @@ export const TripsPage: React.FC = () => {
     isDiscrepancyHeld: true,
   })
 
-  const trips = useMemo(() => tripsData?.data || [], [tripsData?.data])
+  const trips = useMemo(() => {
+    const rawTrips = tripsData?.data || []
+    if (
+      selectedRegionIds.length > 1 &&
+      selectedRegionIds.length < permittedRegions.length
+    ) {
+      return rawTrips.filter(
+        (t) => t.pickupRegionId && selectedRegionIds.includes(t.pickupRegionId)
+      )
+    }
+    return rawTrips
+  }, [tripsData?.data, selectedRegionIds, permittedRegions.length])
   const activeSelectedTrip = useMemo(
     () => (selectedTrip ? trips.find((t) => t.id === selectedTrip.id) ?? selectedTrip : null),
     [selectedTrip, trips],
@@ -165,14 +255,18 @@ export const TripsPage: React.FC = () => {
     category !== 'ALL' ||
     b2cType !== 'ALL' ||
     Boolean(selectedDate) ||
+    selectedRegionIds.length > 0 ||
     includeCompleted
 
   const handleResetFilters = () => {
-    setEntityType('ALL')
-    setCategory('ALL')
-    setB2cType('ALL')
-    setSelectedDate('')
-    setIncludeCompleted(false)
+    updateParams((next) => {
+      next.delete('entity')
+      next.delete('category')
+      next.delete('b2cType')
+      next.delete('date')
+      next.delete('regionId')
+      next.delete('completed')
+    })
   }
 
   return (
@@ -313,16 +407,24 @@ export const TripsPage: React.FC = () => {
               <span>Filters:</span>
             </div>
 
+            {/* Region Filter (Multi-select optional) */}
+            {showRegionFilter && (
+              <RegionFilterDropdown
+                selectedRegionIds={selectedRegionIds}
+                onChange={setSelectedRegionIds}
+                label="Filter by Region"
+                ariaLabel="Filter by region"
+                forceVisible
+                regions={permittedRegions}
+              />
+            )}
+
             {/* Entity Filter (FR-903) */}
             <div className="w-32">
               <Select
                 id="filter-entity-type"
                 value={entityType}
-                onChange={(val) => {
-                  setEntityType(val as 'ALL' | 'B2B' | 'B2C')
-                  if (val === 'B2B') setB2cType('ALL')
-                  if (val === 'B2C') setCategory('ALL')
-                }}
+                onChange={(val) => setEntityType(val as 'ALL' | 'B2B' | 'B2C')}
                 options={[
                   { value: 'ALL', label: 'All Entities' },
                   { value: 'B2B', label: 'B2B Corporate' },
@@ -441,7 +543,11 @@ export const TripsPage: React.FC = () => {
         <TripsTable
           trips={trips}
           isLoading={isLoadingTrips}
-          onSelectTrip={(trip) => navigate(`/trips/${trip.id}`)}
+          onSelectTrip={(trip) =>
+            navigate(`/trips/${trip.id}`, {
+              state: { from: `${location.pathname}${location.search}` },
+            })
+          }
           onAssignDriver={(trip) => setAssigningTrip(trip)}
           onEditTrip={(trip) => setEditingTrip(trip)}
         />

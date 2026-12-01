@@ -1,8 +1,9 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import {
   Car,
   Clock,
   CheckCircle2,
+  MapPin,
   Navigation,
   UserCheck,
   UserCog,
@@ -13,6 +14,7 @@ import { Button } from '@/Components/Ui/Button'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { formatPhoneNumber } from '@/Components/Ui'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { canEditPreStartRole } from '../Utils/TripEditPermissions'
 import type { Trip } from '../Types'
 
@@ -33,6 +35,14 @@ export const TripsTable: React.FC<TripsTableProps> = ({
 }) => {
   const currentAdmin = useAuthStore((s) => s.admin)
   const canEditPreStart = canEditPreStartRole(currentAdmin)
+  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const regionMap = useMemo(() => {
+    const map = new Map<string, { name: string; code?: string }>()
+    for (const r of regionsData?.items ?? []) {
+      map.set(r.id, { name: r.name, code: r.code })
+    }
+    return map
+  }, [regionsData?.items])
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -59,6 +69,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
         const isUnassigned = trip.status === 'UNASSIGNED'
         const isStarted = trip.status === 'STARTED'
         const isCompleted = trip.status === 'COMPLETED'
+        const tripRegion = trip.pickupRegionId ? regionMap.get(trip.pickupRegionId) : undefined
 
         return (
           <div
@@ -140,6 +151,13 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                 <span className="text-text-muted text-xs font-mono block mt-0.5 wrap-anywhere">
                   {trip.contactPersonName} • {formatPhoneNumber(trip.contactPersonPhone)}
                 </span>
+                {tripRegion && (
+                  <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md bg-page border border-border text-[10px] font-semibold text-text-muted">
+                    <MapPin className="w-3 h-3 text-primary shrink-0" />
+                    {tripRegion.name}
+                    {tripRegion.code ? ` (${tripRegion.code})` : ''}
+                  </span>
+                )}
               </div>
 
               {/* 2. Pickup & Drop Locations */}

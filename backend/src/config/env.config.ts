@@ -31,7 +31,7 @@ const envSchema = z.object({
   TWILIO_ACCOUNT_SID: z.string().min(1, 'TWILIO_ACCOUNT_SID is required'),
   TWILIO_AUTH_TOKEN: z.string().min(1, 'TWILIO_AUTH_TOKEN is required'),
   TWILIO_VERIFY_SERVICE_SID: z.string().min(1, 'TWILIO_VERIFY_SERVICE_SID is required'),
-  TRIP_OTP_PUBLIC_ORIGIN: z.string().url().regex(/^https:\/\/[^/?#@\\\s]+\/?$/i, 'Must be an HTTPS origin').optional(),
+  TRIP_OTP_PUBLIC_ORIGIN: z.string().url().optional(),
   TRIP_OTP_LINK_SECRET: z.string().min(32).optional(),
   BREVO_API_KEY: z.string().default('mock_brevo_api_key_for_testing'),
   BREVO_SENDER_EMAIL: z.string().email().default('software.venkitesh.in@gmail.com'),
@@ -60,6 +60,15 @@ const envSchema = z.object({
   if (tripOtpFields.some((field) => value[field])) {
     for (const field of tripOtpFields) {
       if (!value[field]) context.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} is required to enable trip OTP email` });
+    }
+  }
+  const tripOtpOrigin = value.TRIP_OTP_PUBLIC_ORIGIN;
+  if (tripOtpOrigin) {
+    const httpsOrigin = /^https:\/\/[^/?#@\\\s]+\/?$/i.test(tripOtpOrigin);
+    const localOrigin = value.NODE_ENV !== 'production'
+      && /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?\/?$/i.test(tripOtpOrigin);
+    if (!httpsOrigin && !localOrigin) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ['TRIP_OTP_PUBLIC_ORIGIN'], message: 'Must be an HTTPS origin or an HTTP loopback origin outside production' });
     }
   }
   if (value.NODE_ENV !== 'production') return;

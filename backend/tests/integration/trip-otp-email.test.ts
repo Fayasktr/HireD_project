@@ -17,6 +17,27 @@ const testDatabase = process.env.TRIP_OTP_TEST_DATABASE_URL;
 const db = testDatabase ? new PrismaClient({ datasources: { db: { url: testDatabase } } }) : undefined;
 afterAll(async () => { await db?.$disconnect(); });
 
+it.each([
+  ['development', 'http://localhost:3000', true],
+  ['test', 'http://localhost:3000', true],
+  ['development', 'http://localhost.example.test:3000', false],
+  ['development', 'http://localhost:3000/trip-otp', false],
+  ['production', 'http://localhost:3000', false],
+] as const)('validates trip OTP origin in %s for %s', async (environment, linkOrigin, allowed) => {
+  vi.stubEnv('NODE_ENV', environment);
+  vi.stubEnv('TRIP_OTP_PUBLIC_ORIGIN', linkOrigin);
+  vi.stubEnv('TRIP_OTP_LINK_SECRET', secret);
+  vi.resetModules();
+  try {
+    const config = import('@config/env.config.js');
+    if (allowed) await expect(config).resolves.toMatchObject({ env: { TRIP_OTP_PUBLIC_ORIGIN: linkOrigin } });
+    else await expect(config).rejects.toThrow('TRIP_OTP_PUBLIC_ORIGIN: Must be an HTTPS origin');
+  } finally {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});
+
 function receiverApi(repository: Pick<TripOtpEmailRepository, 'findActiveOtp'>) {
   const app = express();
   app.use(express.json());

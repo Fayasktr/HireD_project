@@ -62,7 +62,7 @@ export function PayrollPage() {
             try {
               await reviewExpenseMutation.mutateAsync({ id, payload })
               toast.success(
-                payload.status === 'APPROVED'
+                payload.decision === 'APPROVED'
                   ? 'Driver expense claim approved'
                   : 'Driver expense claim rejected'
               )

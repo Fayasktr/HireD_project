@@ -154,7 +154,7 @@ describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', 
 
       expect(result.orderId).toBe(validOrderId);
       expect(result.orderCode).toBe('ORD-TEST-003');
-      expect(result.deliveryOtp).toMatch(/^\d{4}$/);
+      expect(result.deliveryOtp).toMatch(/^\d{6}$/);
       expect(result.deliveryOtp).not.toBe(initialOtp);
       expect(result.previousOtpInvalidated).toBe(true);
       expect(result.regeneratedBy).toBe(adminId);
@@ -197,7 +197,7 @@ describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', 
         adminId
       );
 
-      expect(result.deliveryOtp).toMatch(/^\d{4}$/);
+      expect(result.deliveryOtp).toMatch(/^\d{6}$/);
       expect(result.deliveryOtp).not.toBe(initialOtp);
       expect(result.tripId).toBe(validTripId);
       expect(result.tripCode).toBe('TRP-TEST-004');
@@ -240,7 +240,7 @@ describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', 
         adminId
       );
 
-      expect(result.deliveryOtp).toMatch(/^\d{4}$/);
+      expect(result.deliveryOtp).toMatch(/^\d{6}$/);
       expect(result.deliveryOtp).not.toBe(initialOtp);
       expect(result.tripId).toBe(validTripId);
 

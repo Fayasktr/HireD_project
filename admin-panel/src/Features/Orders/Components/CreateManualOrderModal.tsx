@@ -37,9 +37,10 @@ const VEHICLE_OPTIONS = [
 ]
 
 const getTomorrowString = () => {
-  const tomorrow = new Date()
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  return tomorrow.toISOString().split('T')[0]
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000)
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Kolkata',
+  }).format(tomorrow)
 }
 
 const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({

@@ -225,7 +225,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
-      expect(response.body.data.deliveryOtp).toMatch(/^\d{4}$/);
+      expect(response.body.data.deliveryOtp).toMatch(/^\d{6}$/);
     });
   });
 
@@ -322,7 +322,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
       const data = response.body.data;
       expect(data.orderId).toBe(ongoingOrderId);
       expect(data.orderCode).toBe('ORD-ONGOING-002');
-      expect(data.deliveryOtp).toMatch(/^\d{4}$/);
+      expect(data.deliveryOtp).toMatch(/^\d{6}$/);
       expect(data.deliveryOtp).not.toBe('5678');
       expect(data.previousOtpInvalidated).toBe(true);
       expect(data.regeneratedBy).toBe('usr-admin-2');

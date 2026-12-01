@@ -122,7 +122,7 @@ describe('B2CTripsService Unit Tests', () => {
       expect(result.customerName).toBe('Aarav Patel');
       expect(result.driver.fullName).toBe('Rajesh Kumar');
       expect(result.trackingUrl).toContain('https://track.hired.com/t/');
-      expect(result.dropOtp).toHaveLength(4);
+      expect(result.dropOtp).toHaveLength(6);
     });
   });
 

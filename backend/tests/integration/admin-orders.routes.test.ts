@@ -93,7 +93,7 @@ describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
     expect(order.pickupAddress).toBe(payload.pickupAddress);
     expect(order.dropAddress).toBe(payload.dropAddress);
     expect(order.amount).toBe(3500.0);
-    expect(order.deliveryOtp).toMatch(/^\d{4}$/);
+    expect(order.deliveryOtp).toMatch(/^\d{6}$/);
     expect(order.fareConfirmedAt).toBeDefined();
     expect(order.distanceKm).toBeGreaterThan(10);
     expect(order.etaMinutes).toBeGreaterThan(15);
@@ -1016,7 +1016,7 @@ describe('Order Acceptance & Fare Confirmation API Integration Tests (ADM-015 / 
     expect(data.code).toBe('ORD-20261025-1001');
     expect(data.status).toBe('ACCEPTED');
     expect(data.amount).toBe(3200.5);
-    expect(data.deliveryOtp).toMatch(/^\d{4}$/);
+    expect(data.deliveryOtp).toMatch(/^\d{6}$/);
     expect(data.fareConfirmedAt).toBeDefined();
     expect(data.fareAdjustmentNote).toBe('Special corporate agreed rate');
   });

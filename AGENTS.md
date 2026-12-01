@@ -1,7 +1,7 @@
 # CodeCrew Monorepo AI Coding Agent Instructions (`AGENTS.md`)
 
 > **Repository:** `CodeCrew` (HireD — Enterprise B2B Fleet & On-Demand Driver Logistics Platform)  
-> **Product Requirements (PRD):** Always follow the Phase 2 PRD in [`agent.md`](./agent.md) and specifications in [`docs/prd/`](./docs/prd/)  
+> **Product Requirements (PRD):** Always follow the Phase 2 PRD in [`agent.md`](./agent.md)  
 > **Architecture:** Multi-package monorepo with dedicated rulebooks for Backend and Frontend.
 
 ---
@@ -24,7 +24,7 @@ Before inspecting or modifying any sub-project, you **MUST** read and follow its
 
 ## 2. Shared Monorepo Operating Principles
 
-- **Always use the PRD first:** Consult [`agent.md`](./agent.md) (HireD Phase 2 PRD) and all files in [`docs/prd/`](./docs/prd/) before designing or implementing features, business rules, workflows, or RBAC permissions. Surface any `[Open]` or unconfirmed `[Decided]` PRD items to the user before assuming business behavior.
+- **Always use the PRD first:** Consult [`agent.md`](./agent.md) (HireD Phase 2 PRD) before designing or implementing features, business rules, workflows, or RBAC permissions. Surface any `[Open]` or unconfirmed `[Decided]` PRD items to the user before assuming business behavior.
 - **Always use Graphify when present:** If `graphify-out/` exists (at repo root or `backend/graphify-out/`), query the Graphify knowledge graph first for architecture, module relationships, symbol tracing, and impact analysis before broad manual searches.
 - **Zero guessing:** Inspect existing schemas, DTO contracts, services, and tests before writing code.
 - **Smallest complete change:** Solve the root cause with minimal, cohesive edits. Never leave `TODO` stubs or mock bypasses in production code.

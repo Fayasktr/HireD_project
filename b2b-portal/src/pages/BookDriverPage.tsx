@@ -962,31 +962,16 @@ export const BookDriverPage: React.FC = () => {
       let status = 'RECEIVED';
 
       if (editRequestId) {
-        try {
-          const updateRes = await updateTripRequestApi(editRequestId, payload);
-          tripRequest = updateRes.data?.tripRequest;
-          status = tripRequest?.status || 'RECEIVED';
-        } catch (updateErr) {
-          console.warn('[BookDriverPage] updateTripRequestApi failed, falling back to createTripRequestApi:', updateErr);
-          const response = await createTripRequestApi(payload);
-          tripRequest = response.data?.tripRequest;
-          status = tripRequest?.status || 'RECEIVED';
-        }
+        const updateRes = await updateTripRequestApi(editRequestId, payload);
+        tripRequest = updateRes.data?.tripRequest;
+        status = tripRequest?.status || 'RECEIVED';
         if (tripRequest) {
           updateTripRequestInCache(queryClient, tripRequest);
         }
         setSearchParams({});
       } else if (activeDraftId) {
-        try {
-          tripRequest = await submitDraftTripRequestApi(activeDraftId, payload);
-          status = tripRequest?.status || 'RECEIVED';
-        } catch (submitErr) {
-          console.warn('[BookDriverPage] submitDraftTripRequestApi failed, falling back to createTripRequestApi:', submitErr);
-          const response = await createTripRequestApi(payload);
-          tripRequest = response.data?.tripRequest;
-          status = tripRequest?.status || 'RECEIVED';
-          deleteDraftTripRequestApi(activeDraftId).catch(() => { });
-        }
+        tripRequest = await submitDraftTripRequestApi(activeDraftId, payload);
+        status = tripRequest?.status || 'RECEIVED';
         await queryClient.invalidateQueries({ queryKey: ['draftTripRequests'] });
         await draftsQuery.refetch();
         setActiveDraftId(null);

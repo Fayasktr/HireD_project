@@ -5,6 +5,7 @@ import { NotFoundError, BadRequestError, ForbiddenError } from '@shared/errors/a
 import { estimateTransit } from '@shared/utils/distance.util.js';
 import { IEmailService } from '@shared/utils/email.util.js';
 import { logger } from '@shared/utils/logger.util.js';
+import { generateSixDigitOtp } from '@shared/utils/otp.util.js';
 import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
 import {
   AcceptAdminOrderDto,
@@ -81,7 +82,7 @@ export class OrderIntakeTriageService {
     const hasAmount = dto.amount !== undefined && dto.amount !== null;
 
     let status = hasAmount ? OrderStatus.ACCEPTED : OrderStatus.RECEIVED;
-    const deliveryOtp = hasAmount ? crypto.randomInt(1000, 10000).toString() : null;
+    const deliveryOtp = hasAmount ? generateSixDigitOtp() : null;
     const fareConfirmedAt = hasAmount ? new Date() : null;
     const amount = hasAmount ? dto.amount! : null;
     const scheduledAt = dto.scheduledAt instanceof Date ? dto.scheduledAt : new Date(dto.scheduledAt);
@@ -317,7 +318,7 @@ export class OrderIntakeTriageService {
         const heldOrder = await this.repo.acceptOrder(orderId, {
           status: OrderStatus.HELD_FOR_CREDIT_APPROVAL,
           amount: effectiveAmount,
-          deliveryOtp: crypto.randomInt(1000, 10000).toString(),
+          deliveryOtp: generateSixDigitOtp(),
           fareConfirmedAt: new Date(),
           fareAdjustmentNote,
           isCreditHeld: true,
@@ -335,9 +336,7 @@ export class OrderIntakeTriageService {
     const acceptance: AcceptOrderRepoInput = {
       status: dto.driverId ? OrderStatus.ASSIGNED : OrderStatus.ACCEPTED,
       amount: effectiveAmount,
-      deliveryOtp: dto.driverId
-        ? crypto.randomInt(100000, 1000000).toString()
-        : crypto.randomInt(1000, 10000).toString(),
+      deliveryOtp: generateSixDigitOtp(),
       fareConfirmedAt: new Date(),
       fareAdjustmentNote,
     };
@@ -513,7 +512,7 @@ export class OrderIntakeTriageService {
       const hasAmount = effectiveAmount !== null && effectiveAmount !== undefined && effectiveAmount > 0;
       const nextStatus = hasAmount ? OrderStatus.ACCEPTED : OrderStatus.RECEIVED;
       const deliveryOtp = dto.amount !== undefined
-        ? (order.deliveryOtp ?? crypto.randomInt(1000, 10000).toString())
+        ? (order.deliveryOtp ?? generateSixDigitOtp())
         : undefined;
       const updated = await this.repo.decideCreditHoldOrder(orderId, {
         status: nextStatus,

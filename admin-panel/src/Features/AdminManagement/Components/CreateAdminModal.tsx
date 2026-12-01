@@ -6,10 +6,12 @@ import type { ApiError } from '@/Lib/Http/Errors'
 import { ALL_ROLES, ROLE_PROFILES_METADATA, type AdminRole } from '@/Features/Auth/Utils/Permissions'
 import { useRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 
-const ROLE_OPTIONS: SelectOption<AdminRole>[] = ALL_ROLES.map((r) => ({
-  value: r,
-  label: ROLE_PROFILES_METADATA[r]?.label || r,
-}))
+const ROLE_OPTIONS: SelectOption<AdminRole>[] = ALL_ROLES
+  .filter((r) => r !== 'SUPER_ADMIN')
+  .map((r) => ({
+    value: r,
+    label: ROLE_PROFILES_METADATA[r]?.label || r,
+  }))
 
 export interface CreateAdminModalProps {
   isOpen: boolean

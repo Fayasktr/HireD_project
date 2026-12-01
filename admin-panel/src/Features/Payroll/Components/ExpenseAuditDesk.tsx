@@ -32,7 +32,7 @@ export function ExpenseAuditDesk({
 
   const handleApprove = async (expense: PendingExpense) => {
     await onReviewExpense(expense.id, {
-      status: 'APPROVED',
+      decision: 'APPROVED',
       approvedAmount: expense.amount,
       auditNotes: 'Approved during payroll reimbursement review.',
     })
@@ -43,7 +43,7 @@ export function ExpenseAuditDesk({
     if (!rejectingExpense || rejectionReason.trim().length < 5) return
 
     await onReviewExpense(rejectingExpense.id, {
-      status: 'REJECTED',
+      decision: 'REJECTED',
       rejectionReason: rejectionReason.trim(),
     })
     setRejectingExpense(null)

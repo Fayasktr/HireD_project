@@ -21,6 +21,7 @@ import {
   User,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { COMPANIES } from '@/Lib/Constants'
 import {
   useCompany,
@@ -38,7 +39,7 @@ import { CompanyCreditSection } from '@/Features/B2B/Components/CompanyCreditSec
 import { CompanyRateChartSection } from '@/Features/B2B/Components/CompanyRateChartSection'
 import { useApprovals } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
-import { formatCurrency, formatIndianNumber } from '@/Features/Reports/Utils/Formatters'
+import { formatIndianNumber } from '@/Features/Reports/Utils/Formatters'
 import type { Company, CompanyStatus } from '@/Features/B2B/Types'
 
 function formatDate(isoString?: string | null): string {
@@ -359,12 +360,16 @@ export function CompanyDetailPage() {
                 <div className="min-w-0">
                   <span className="text-text-muted text-xs font-medium block">Commercial Billed</span>
                   <p className="text-lg sm:text-xl font-extrabold text-text mt-0.5 tracking-tight tabular-nums">
-                    {formatCurrency(totalTripAmount)}
+                    <MaskedAmount amount={totalTripAmount} />
                   </p>
                   <span className="text-[11px] text-text-muted font-medium block truncate">
-                    {averageTripAmount !== null
-                      ? `Avg ${formatCurrency(averageTripAmount)}/trip`
-                      : 'No billed trips'}
+                    {averageTripAmount !== null ? (
+                      <>
+                        Avg <MaskedAmount amount={averageTripAmount} />/trip
+                      </>
+                    ) : (
+                      'No billed trips'
+                    )}
                   </span>
                 </div>
               </div>

@@ -60,9 +60,9 @@ export function CreateApprovalModal({ isOpen, onClose }: CreateApprovalModalProp
         if (requestType === 'COMPANY_CREDIT_LIMIT') {
           payloadJson.creditLimit = numAmount
         } else if (requestType === 'OUTSOURCED_PAYOUT') {
-          payloadJson.payoutAmount = numAmount
+          payloadJson.outsourcedAmount = numAmount
         } else if (requestType === 'DRIVER_SALARY_CHANGE') {
-          payloadJson.salary = numAmount
+          payloadJson.monthlySalary = numAmount
         } else {
           payloadJson.amount = numAmount
         }

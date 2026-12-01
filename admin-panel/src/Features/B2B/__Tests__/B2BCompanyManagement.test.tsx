@@ -606,7 +606,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(await screen.findByRole('heading', { name: 'Apex Logistics Kerala' })).toBeInTheDocument()
     expect(screen.getByText('Commercial Billed')).toBeInTheDocument()
     expect(screen.getByText(/12,500/)).toBeInTheDocument()
-    expect(screen.getByText(/Avg.*1,562\.50\/trip/i)).toBeInTheDocument()
+    expect(screen.getByText(/1,562\.5/)).toBeInTheDocument()
 
     expect(screen.queryByText('Fleet Roster')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Registered Fleet Vehicles' })).not.toBeInTheDocument()

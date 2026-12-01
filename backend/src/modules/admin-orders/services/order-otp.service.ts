@@ -1,5 +1,5 @@
-import crypto from 'node:crypto';
 import { NotFoundError, BadRequestError } from '@shared/errors/app.error.js';
+import { generateSixDigitOtp } from '@shared/utils/otp.util.js';
 import {
   AdminOrderDetailEntity,
   IAdminOrdersRepository,
@@ -54,9 +54,9 @@ export class OrderOtpService {
     );
 
     const previousOtp = order.deliveryOtp;
-    let newOtp = crypto.randomInt(1000, 10000).toString();
+    let newOtp = generateSixDigitOtp();
     while (newOtp === previousOtp) {
-      newOtp = crypto.randomInt(1000, 10000).toString();
+      newOtp = generateSixDigitOtp();
     }
 
     const regeneratedAt = new Date();

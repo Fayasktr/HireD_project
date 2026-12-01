@@ -324,7 +324,7 @@ describe('Task 3.3: Manual B2C Trip Creation & Live OTP Link Viewer', () => {
     expect(res.dropAddress).toBe('123 Marine Drive, Kochi');
     expect(res.customerEmail).toBe('meera@example.com');
     expect(res.extraContactPhone).toBe('+919876543211');
-    expect(res.dropOtp).toMatch(/^\d{4}$/);
+    expect(res.dropOtp).toMatch(/^\d{6}$/);
     expect(repo.createB2CTripWithDetails).toHaveBeenCalledWith(
       expect.objectContaining({
         tripType: 'ROUND_TRIP',

@@ -84,36 +84,38 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
   }
 
   return (
-    <div className="grid grid-cols-2 min-[527px]:grid-cols-4 gap-2 sm:gap-2.5">
-      {cards.map((card) => {
-        const Icon = card.icon
-        const style = colorStyles[card.color]
+    <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-2xs select-none">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-4 gap-px bg-border">
+        {cards.map((card) => {
+          const Icon = card.icon
+          const style = colorStyles[card.color]
 
-        return (
-          <div
-            key={card.id}
-            className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs select-none flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between gap-1.5">
-              <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${style.iconBg} ${style.text}`}>
-                <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+          return (
+            <div
+              key={card.id}
+              className="p-3.5 sm:p-4 bg-surface hover:bg-page/60 transition-colors flex flex-col justify-between group"
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-text-muted truncate group-hover:text-text transition-colors">
+                  {card.label}
+                </span>
+                <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${style.iconBg} ${style.text}`}>
+                  <Icon className="w-3 h-3" />
+                </div>
               </div>
-              <span className={`text-[9px] sm:text-[10px] font-semibold px-1.5 sm:px-2 py-0.5 rounded-full truncate shrink min-w-0 ${style.bg} ${style.text}`}>
-                {card.badge}
-              </span>
-            </div>
 
-            <div className="mt-1.5 sm:mt-2">
-              <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-text-muted truncate">
-                {card.label}
-              </p>
-              <p className="text-base sm:text-xl font-bold text-text mt-0.5">
-                {(card.count ?? 0).toLocaleString()}
-              </p>
+              <div className="mt-2.5 flex items-baseline justify-between gap-2">
+                <p className="text-xl sm:text-2xl font-bold text-text tabular-nums tracking-tight">
+                  {(card.count ?? 0).toLocaleString()}
+                </p>
+                <span className={`text-[9px] sm:text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${style.bg} ${style.text}`}>
+                  {card.badge}
+                </span>
+              </div>
             </div>
-          </div>
-        )
-      })}
+          )
+        })}
+      </div>
     </div>
   )
 }

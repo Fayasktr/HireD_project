@@ -118,4 +118,31 @@ export class AdminReportsController implements IAdminReportsController {
       next(error);
     }
   }
+
+  /**
+   * GET /api/v1/staff/reports/revenue-summary
+   */
+  public async getRevenueSummary(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.service.getRevenueSummaryReport(req.query as any);
+      sendSuccess(res, result, 'Revenue summary report fetched successfully', 200);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/v1/staff/reports/driver-payouts/:driverId/trips
+   */
+  public async getDriverPayoutTrips(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.service.getDriverPayoutTrips({
+        ...(req.query as any),
+        driverId: req.params.driverId,
+      });
+      sendSuccess(res, result, 'Driver payout trip breakdown fetched successfully', 200);
+    } catch (error) {
+      next(error);
+    }
+  }
 }

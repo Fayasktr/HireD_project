@@ -10,6 +10,7 @@ import {
   Layers,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { Drawer } from '@/Components/Ui/Drawer'
 import { Input } from '@/Components/Ui/Input'
 import { Select } from '@/Components/Ui/Select'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
@@ -190,21 +191,7 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
   )
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="filter-drawer-title"
-      className="fixed inset-0 z-50 overflow-hidden font-sans"
-    >
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-2xs transition-opacity animate-in fade-in duration-200"
-        onClick={onClose}
-        data-testid="filter-drawer-backdrop"
-      />
-
-      <div className="fixed inset-y-0 right-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] flex">
-        <div className="w-full bg-surface border-l border-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-250">
+    <Drawer isOpen={isOpen} onClose={onClose} ariaLabel="Filter Orders" widthClassName="w-full sm:w-[440px]">
           {/* Header */}
           <div className="p-5 border-b border-border bg-page/40 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -461,8 +448,6 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
               </Button>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
+    </Drawer>
   )
 }

@@ -148,24 +148,30 @@ describe('Workstream 6 & 7: Trip Categories, Phase 2 Filters, Pre-Start Edits & 
         </MemoryRouter>
       )
 
-      // Ensure filter controls row is rendered
-      expect(await screen.findByText(/Filters:/i)).toBeInTheDocument()
+      // Open right-side filter drawer
+      const filtersToggle = await screen.findByRole('button', { name: /Filters/i })
+      await user.click(filtersToggle)
 
-      const entitySelect = screen.getByDisplayValue(/All Entities/i)
+      const entitySelect = await screen.findByDisplayValue(/All Entities/i)
       expect(entitySelect).toBeInTheDocument()
 
       const categorySelect = screen.getByDisplayValue(/All Categories/i)
       expect(categorySelect).toBeInTheDocument()
 
-      // Filter by category: Return
+      // Select category in draft state and click Apply
       await user.selectOptions(categorySelect, 'RETURN')
       expect(categorySelect).toHaveValue('RETURN')
 
-      // Reset filters button appears and works
-      const resetBtn = screen.getByRole('button', { name: /Reset Filters/i })
+      await user.click(screen.getByRole('button', { name: /^Apply$/i }))
+
+      // Active filter chip appears after Apply; reopen drawer to Reset Filters
+      expect(await screen.findByText(/Category: RETURN/i)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /Filters/i }))
+
+      const resetBtn = await screen.findByRole('button', { name: /Reset Filters/i })
       expect(resetBtn).toBeInTheDocument()
       await user.click(resetBtn)
-      expect(categorySelect).toHaveValue('ALL')
+      expect(screen.queryByText(/Category: RETURN/i)).not.toBeInTheDocument()
     })
   })
 

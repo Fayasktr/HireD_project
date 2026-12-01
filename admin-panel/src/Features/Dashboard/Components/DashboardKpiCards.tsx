@@ -60,7 +60,7 @@ function buildCards(overview: DashboardOverviewResponse): KpiCardItem[] {
         id: 'hr-docs',
         label: 'Pending Document Verification',
         value: summary.hr.pendingDocVerification,
-        context: 'Awaiting mandatory KYC check',
+        context: 'Waiting for ID check',
         route: DRIVER_ONBOARDING,
         icon: FileCheck2,
         tone: summary.hr.pendingDocVerification > 0 ? 'warning' : 'neutral',
@@ -69,7 +69,7 @@ function buildCards(overview: DashboardOverviewResponse): KpiCardItem[] {
         id: 'hr-available',
         label: 'Available Drivers',
         value: summary.hr.availableDrivers,
-        context: 'Marked available for today',
+        context: 'Ready today',
         route: DRIVERS,
         icon: Users,
         tone: 'success',
@@ -78,7 +78,7 @@ function buildCards(overview: DashboardOverviewResponse): KpiCardItem[] {
         id: 'hr-leaves',
         label: 'Pending Leave Requests',
         value: summary.hr.pendingLeaveRequests,
-        context: 'Unavailability awaiting review',
+        context: 'Waiting for approval',
         route: DRIVERS,
         icon: CalendarClock,
         tone: summary.hr.pendingLeaveRequests > 0 ? 'warning' : 'neutral',
@@ -93,7 +93,7 @@ function buildCards(overview: DashboardOverviewResponse): KpiCardItem[] {
         id: 'acc-statements',
         label: 'Pending Statements',
         value: summary.finance.pendingStatements,
-        context: 'Draft or pending verification',
+        context: 'Waiting for review',
         route: INVOICES,
         icon: FileText,
         tone: summary.finance.pendingStatements > 0 ? 'warning' : 'neutral',
@@ -102,7 +102,7 @@ function buildCards(overview: DashboardOverviewResponse): KpiCardItem[] {
         id: 'acc-payouts-held',
         label: 'Payouts Held for Review',
         value: summary.finance.payoutsHeldCount,
-        context: 'Awaiting distance/evidence release',
+        context: 'Held for review',
         route: PAYROLL,
         icon: ShieldAlert,
         tone: summary.finance.payoutsHeldCount > 0 ? 'danger' : 'neutral',
@@ -114,7 +114,7 @@ function buildCards(overview: DashboardOverviewResponse): KpiCardItem[] {
         context:
           creditIssues > 0
             ? `${summary.finance.creditExceededCompanies} exceeded, ${summary.finance.creditWarningCompanies} near limit`
-            : 'All partners within credit limit',
+            : 'All companies within limit',
         route: COMPANIES,
         icon: Wallet,
         tone: summary.finance.creditExceededCompanies > 0 ? 'danger' : creditIssues > 0 ? 'warning' : 'success',
@@ -123,7 +123,7 @@ function buildCards(overview: DashboardOverviewResponse): KpiCardItem[] {
         id: 'acc-unbilled-b2c',
         label: 'Unbilled B2C Trips',
         value: summary.finance.unbilledB2cTrips,
-        context: 'Completed B2C trips ready for invoice',
+        context: 'Ready to bill',
         route: INVOICES,
         icon: Receipt,
         tone: summary.finance.unbilledB2cTrips > 0 ? 'primary' : 'neutral',
@@ -141,8 +141,8 @@ function buildCards(overview: DashboardOverviewResponse): KpiCardItem[] {
       value: ops.todaysOrders,
       context:
         ops.pendingOrders > 0
-          ? `${ops.pendingOrders} awaiting acceptance`
-          : 'All incoming orders triaged',
+          ? `${ops.pendingOrders} waiting to accept`
+          : 'All orders checked',
       route: ORDERS,
       icon: Inbox,
       tone: 'primary',
@@ -160,7 +160,7 @@ function buildCards(overview: DashboardOverviewResponse): KpiCardItem[] {
       id: 'delayed-trips',
       label: 'Delayed Trips',
       value: ops.delayedTrips,
-      context: ops.delayedTrips > 0 ? 'Past schedule' : 'All active trips on schedule',
+      context: ops.delayedTrips > 0 ? 'Running late' : 'All trips on time',
       route: overview.regionScope?.activeRegionId
         ? `${TRIPS}?delayed=true&regionId=${overview.regionScope.activeRegionId}`
         : `${TRIPS}?delayed=true`,
@@ -171,7 +171,7 @@ function buildCards(overview: DashboardOverviewResponse): KpiCardItem[] {
       id: 'available-drivers',
       label: 'Available Drivers',
       value: ops.availableDrivers,
-      context: 'Confirmed available today',
+      context: 'Ready today',
       route: DRIVERS,
       icon: Users,
       tone: 'success',
@@ -233,7 +233,7 @@ export const DashboardKpiCards: React.FC<DashboardKpiCardsProps> = ({
   const cards = buildCards(overview)
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div className="bg-border border border-border rounded-xl shadow-(--shadow-card) overflow-hidden grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-px">
       {cards.map((card) => {
         const Icon = card.icon
         return (
@@ -241,20 +241,20 @@ export const DashboardKpiCards: React.FC<DashboardKpiCardsProps> = ({
             key={card.id}
             to={card.route}
             data-testid={`kpi-card-${card.id}`}
-            className="group bg-surface border border-border hover:border-primary/40 rounded-2xl p-4 transition-colors flex flex-col justify-between gap-3"
+            className="group bg-surface hover:bg-[#FAF9FC] p-5 transition-colors flex flex-col justify-between gap-3.5"
           >
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-xs font-semibold text-text-muted">{card.label}</span>
-              <span className={`p-2 rounded-xl shrink-0 ${TONE_ICON_STYLES[card.tone]}`}>
-                <Icon className="w-4 h-4" />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-text-muted">{card.label}</span>
+              <span className={`p-1.5 rounded-lg shrink-0 ${TONE_ICON_STYLES[card.tone]}`}>
+                <Icon className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="flex items-end justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-2xl font-bold text-text tracking-tight leading-none">{card.value}</p>
-                <p className="text-[11px] text-text-muted mt-1.5 truncate">{card.context}</p>
-              </div>
-              <ArrowUpRight className="w-4 h-4 text-text-muted group-hover:text-primary shrink-0 transition-colors" />
+            <p className="text-[30px] font-semibold text-text tracking-[-0.03em] leading-none tabular-nums">
+              {card.value}
+            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] text-text-muted truncate">{card.context}</p>
+              <ArrowUpRight className="w-3.5 h-3.5 text-text-muted/0 group-hover:text-primary shrink-0 transition-colors" />
             </div>
           </Link>
         )

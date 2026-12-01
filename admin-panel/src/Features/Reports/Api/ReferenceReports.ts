@@ -1,12 +1,46 @@
 import type {
+  RevenueSummaryReportResponse,
   BillingIssuesReportResponse,
   DriverDelaysReportResponse,
   ClientPerformanceReportResponse,
   DriverPayoutReportResponse,
+  DriverPayoutTripItem,
   TripsSummaryReportResponse,
   OrdersSummaryReportResponse,
   DriverWorkActivityReportResponse,
 } from '../Types'
+
+export const REFERENCE_REVENUE_SUMMARY: RevenueSummaryReportResponse = {
+  summary: {
+    grossRevenue: 540000.0,
+    b2bRevenue: 452000.0,
+    b2cRevenue: 88000.0,
+    driverPayouts: 368000.0,
+    approvedExpenses: 21500.0,
+    netMargin: 150500.0,
+    marginPercent: 27.87,
+    billedTripsCount: 214,
+    averageRevenuePerTrip: 2523.36,
+    disbursedPayouts: 332000.0,
+    pendingPayouts: 36000.0,
+  },
+  trend: [
+    { date: '2026-10-15', grossRevenue: 112000, driverPayouts: 76000, expenses: 4200, netMargin: 31800, tripsCount: 44 },
+    { date: '2026-10-16', grossRevenue: 128000, driverPayouts: 88000, expenses: 5100, netMargin: 34900, tripsCount: 51 },
+    { date: '2026-10-17', grossRevenue: 145000, driverPayouts: 98000, expenses: 6000, netMargin: 41000, tripsCount: 58 },
+    { date: '2026-10-18', grossRevenue: 155000, driverPayouts: 106000, expenses: 6200, netMargin: 42800, tripsCount: 61 },
+  ],
+  channelSplit: [
+    { channel: 'B2B', label: 'B2B Corporate Contracts', revenue: 452000.0, tripsCount: 176, percentage: 83.7 },
+    { channel: 'B2C', label: 'B2C / Direct Orders', revenue: 88000.0, tripsCount: 38, percentage: 16.3 },
+  ],
+  topClients: [
+    { companyId: 'comp-001', companyName: 'FastTrack Logistics Pvt Ltd', revenue: 152000.0, tripsCount: 62, sharePercent: 28.15 },
+    { companyId: 'comp-002', companyName: 'Delta Freight Logistics', revenue: 118000.0, tripsCount: 50, sharePercent: 21.85 },
+    { companyId: 'comp-003', companyName: 'Zenith Retail Services', revenue: 98000.0, tripsCount: 46, sharePercent: 18.15 },
+    { companyId: 'comp-004', companyName: 'Apex Industrial Supply', revenue: 84000.0, tripsCount: 36, sharePercent: 15.56 },
+  ],
+}
 
 export const REFERENCE_BILLING_ISSUES: BillingIssuesReportResponse = {
   summary: {
@@ -215,6 +249,12 @@ export const REFERENCE_DRIVER_PAYOUTS: DriverPayoutReportResponse = {
     totalNetPayable: 449500.0,
     totalPaidAmount: 405000.0,
     totalPendingSettlement: 44500.0,
+    totalFixedSalaries: 25000.0,
+    breakdownByType: {
+      salaried: 125000.0,
+      commission: 244500.0,
+      outsourced: 80000.0,
+    },
   },
   pagination: {
     page: 1,
@@ -227,6 +267,7 @@ export const REFERENCE_DRIVER_PAYOUTS: DriverPayoutReportResponse = {
       driverId: 'drv-001',
       driverCode: 'DRV-1001',
       driverName: 'Rajesh Kumar',
+      driverType: 'COMMISSION',
       tripsCompleted: 24,
       grossTripEarnings: 48000.0,
       expensesReimbursed: 3200.0,
@@ -239,6 +280,8 @@ export const REFERENCE_DRIVER_PAYOUTS: DriverPayoutReportResponse = {
       driverId: 'drv-002',
       driverCode: 'DRV-1002',
       driverName: 'Suresh Babu',
+      driverType: 'SALARIED',
+      fixedSalary: 25000.0,
       tripsCompleted: 21,
       grossTripEarnings: 42000.0,
       expensesReimbursed: 1800.0,
@@ -251,6 +294,7 @@ export const REFERENCE_DRIVER_PAYOUTS: DriverPayoutReportResponse = {
       driverId: 'drv-003',
       driverCode: 'DRV-1003',
       driverName: 'Anand Verma',
+      driverType: 'OUTSOURCED',
       tripsCompleted: 19,
       grossTripEarnings: 38000.0,
       expensesReimbursed: 2100.0,
@@ -263,6 +307,7 @@ export const REFERENCE_DRIVER_PAYOUTS: DriverPayoutReportResponse = {
       driverId: 'drv-004',
       driverCode: 'DRV-1004',
       driverName: 'Manoj Pillai',
+      driverType: 'COMMISSION',
       tripsCompleted: 17,
       grossTripEarnings: 34000.0,
       expensesReimbursed: 1500.0,
@@ -273,6 +318,29 @@ export const REFERENCE_DRIVER_PAYOUTS: DriverPayoutReportResponse = {
     },
   ],
 }
+
+export const REFERENCE_DRIVER_PAYOUT_TRIPS: DriverPayoutTripItem[] = [
+  {
+    tripId: 'trp-001',
+    tripCode: 'TRP-2026-0042',
+    scheduledAt: '2026-10-15T09:00:00.000Z',
+    completedAt: '2026-10-15T14:30:00.000Z',
+    driverType: 'COMMISSION',
+    startOdometerReading: 12000,
+    endOdometerReading: 12045,
+    odometerDistanceKm: 45,
+    gpsDistanceKm: 43.2,
+    discrepancyPercent: 4.17,
+    isDiscrepancyHeld: false,
+    chartVersion: 'v2.1-Kerala',
+    timeBand: 'DAY',
+    appliedSharePercent: 70,
+    walletCreditAmount: 1750,
+    expensesAmount: 120,
+    payoutStatus: 'CREDITED',
+    payoutHoldStatus: 'NONE',
+  },
+]
 
 export const REFERENCE_TRIPS_SUMMARY: TripsSummaryReportResponse = {
   date: new Date().toISOString().split('T')[0],

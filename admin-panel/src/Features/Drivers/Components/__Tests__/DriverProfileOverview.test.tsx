@@ -145,6 +145,13 @@ describe('DriverProfile overview', () => {
       </QueryClientProvider>
     )
 
+    // Read-only by default; Save Profile Settings is hidden until Edit is clicked
+    expect(screen.queryByRole('button', { name: /Save Profile Settings/i })).not.toBeInTheDocument()
+
+    // Click Edit to reveal editable controls
+    const editBtn = screen.getByRole('button', { name: /^Edit$/i })
+    fireEvent.click(editBtn)
+
     // Switch to Salaried
     const salariedBtn = screen.getByRole('button', { name: /Salaried \+ %/i })
     fireEvent.click(salariedBtn)
@@ -163,6 +170,11 @@ describe('DriverProfile overview', () => {
         monthlySalary: 35000,
         salaryPayoutPercent: 25,
       })
+    })
+
+    // Returns to read-only after saving
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Save Profile Settings/i })).not.toBeInTheDocument()
     })
 
     // Confirm that payload strictly does NOT contain assignedRegions or regionId

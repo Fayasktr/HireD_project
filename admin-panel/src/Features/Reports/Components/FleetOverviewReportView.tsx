@@ -1,4 +1,5 @@
 import { Truck, CheckCircle2, AlertOctagon, Clock, Users, Gauge, TrendingUp } from 'lucide-react'
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import type { TripsSummaryReportResponse } from '../Types'
 
 interface FleetOverviewReportViewProps {
@@ -85,27 +86,37 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
     return bOrders - aOrders
   })[0]
 
+  const chartData = hourlyActivity.map((slot) => ({
+    hour: slot.hour,
+    orders: slot.ordersPlaced ?? slot.ordersCount ?? 0,
+    completed: slot.completed ?? slot.completedCount ?? 0,
+    inTransit: slot.inTransit ?? slot.inTransitCount ?? 0,
+  }))
+
+  const activeSlots = chartData.filter((d) => d.orders > 0 || d.completed > 0 || d.inTransit > 0)
+  const peakOrders = peakSlot ? (peakSlot.ordersPlaced ?? peakSlot.ordersCount ?? 0) : 0
+
   return (
     <div className="space-y-6">
       {/* Overview Metric Cards */}
-      <div className="grid grid-cols-2 min-[527px]:grid-cols-6 gap-2 sm:gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {kpis.map((kpi) => {
           const Icon = kpi.icon
           return (
             <div
               key={kpi.label}
-              className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border shadow-2xs flex flex-col justify-between hover:border-border/80 transition-all"
+              className="p-3.5 sm:p-4 rounded-2xl bg-surface border border-border shadow-2xs flex items-center gap-3 hover:border-border/80 transition-all"
             >
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[10px] sm:text-xs font-semibold text-text-muted truncate">{kpi.label}</span>
-                <div className={`p-1 sm:p-1.5 rounded-lg ${kpi.bg} ${kpi.border} border shrink-0`}>
-                  <Icon className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${kpi.color}`} />
-                </div>
+              <div className={`w-10 h-10 rounded-full ${kpi.bg} ${kpi.border} border flex items-center justify-center shrink-0`}>
+                <Icon className={`w-4 h-4 ${kpi.color}`} />
               </div>
-              <div>
-                <span className="text-lg sm:text-xl font-bold text-text tracking-tight">{kpi.value}</span>
+              <div className="min-w-0">
+                <span className="text-[11px] font-semibold text-text-muted block truncate">{kpi.label}</span>
+                <span className="text-lg sm:text-xl font-bold text-text tracking-tight tabular-nums block leading-tight mt-0.5">
+                  {kpi.value}
+                </span>
                 {kpi.sub && (
-                  <p className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 leading-snug truncate">{kpi.sub}</p>
+                  <p className="text-[11px] text-text-muted mt-0.5 leading-snug truncate">{kpi.sub}</p>
                 )}
               </div>
             </div>
@@ -114,18 +125,18 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Hourly Distribution Activity Table */}
+        {/* Hourly Distribution Chart */}
         <div className="lg:col-span-2 p-5 rounded-2xl bg-surface border border-border shadow-2xs flex flex-col justify-between">
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-border/80">
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-bold text-text">Hourly Rush & Delivery Pacing</h3>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-info-bg text-primary border border-info-border">
                     24h Pacing
                   </span>
                 </div>
-                <p className="text-xs text-text-muted mt-0.5">Track hourly order rushes and completion progress throughout the day</p>
+                <p className="text-xs text-text-muted mt-0.5">Hourly order intake and completion progress</p>
               </div>
               <div className="flex items-center gap-2 self-start sm:self-auto">
                 <span className="text-xs font-mono font-medium px-2.5 py-1 rounded-lg bg-page border border-border text-text">
@@ -134,80 +145,50 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-border bg-page/70 text-text-muted uppercase text-[10px] font-semibold tracking-wider">
-                    <th className="py-2.5 px-3">Hour Slot</th>
-                    <th className="py-2.5 px-3 text-center">Orders Placed</th>
-                    <th className="py-2.5 px-3 text-center">Active</th>
-                    <th className="py-2.5 px-3 text-center">Completed</th>
-                    <th className="py-2.5 px-3 text-right">Fulfillment Progress</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {hourlyActivity.map((slot) => {
-                    const ordersPlaced = slot.ordersPlaced ?? slot.ordersCount ?? 0
-                    const inTransit = slot.inTransit ?? slot.inTransitCount ?? 0
-                    const completed = slot.completed ?? slot.completedCount ?? 0
-                    const total = ordersPlaced + completed + inTransit
-                    const completedPct = total > 0 ? Math.round((completed / total) * 100) : 0
-                    const inTransitPct = total > 0 ? Math.round((inTransit / total) * 100) : 0
-                    const peakOrders = peakSlot ? (peakSlot.ordersPlaced ?? peakSlot.ordersCount ?? 0) : 0
-                    const isPeak = Boolean(peakOrders > 0 && slot.hour === peakSlot?.hour)
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E8E4EE" vertical={false} />
+                  <XAxis dataKey="hour" tick={{ fontSize: 10, fill: '#6E687A' }} interval={2} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#6E687A' }} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '0.75rem',
+                      border: '1px solid #E8E4EE',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Bar dataKey="orders" name="Orders Placed" fill="#6F2794" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="completed" name="Completed" fill="#10B981" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="inTransit" name="In Transit" fill="#3B82F6" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
 
+            {activeSlots.length > 0 && (
+              <div className="mt-4 pt-3 border-t border-border/70">
+                <span className="text-[11px] font-semibold text-text-muted block mb-2">Active Hours</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeSlots.map((slot) => {
+                    const isPeak = Boolean(peakOrders > 0 && slot.hour === peakSlot?.hour)
                     return (
-                      <tr key={slot.hour} className="hover:bg-page/40 transition-colors">
-                        <td className="py-2.5 px-3">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-text text-xs">{slot.hour}</span>
-                            {isPeak && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase bg-amber-500/10 text-amber-600 border border-amber-500/20">
-                                Peak
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3 text-center">
-                          <span className="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold text-xs bg-primary/10 text-primary">
-                            {ordersPlaced}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-center">
-                          <span className="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold text-xs bg-blue-500/10 text-blue-600">
-                            {inTransit}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-center">
-                          <span className="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold text-xs bg-emerald-500/10 text-emerald-600">
-                            {completed}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-right">
-                          <div className="inline-flex items-center gap-2">
-                            <div className="w-24 h-2 bg-page rounded-full overflow-hidden flex border border-border/50">
-                              <div
-                                style={{ width: `${completedPct}%` }}
-                                className="bg-emerald-500 h-full"
-                                title={`Completed: ${completedPct}%`}
-                              />
-                              <div
-                                style={{ width: `${inTransitPct}%` }}
-                                className="bg-blue-500 h-full"
-                                title={`Active: ${inTransitPct}%`}
-                              />
-                            </div>
-                            <span className="text-[11px] font-mono font-semibold text-text-muted min-w-8 text-right">
-                              {total}
-                            </span>
-                          </div>
-                        </td>
-                      </tr>
+                      <span
+                        key={slot.hour}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] border font-medium ${
+                          isPeak
+                            ? 'bg-warning-bg text-warning-text border-warning-border font-semibold'
+                            : 'bg-page text-text border-border'
+                        }`}
+                      >
+                        <span className="font-mono">{slot.hour}</span>
+                        <span className="text-text-muted">· {slot.orders} orders</span>
+                        {isPeak && <span className="text-[9px] uppercase font-bold">Peak</span>}
+                      </span>
                     )
                   })}
-                </tbody>
-              </table>
-            </div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="pt-3 border-t border-border mt-4 flex items-center justify-between text-xs text-text-muted">
@@ -216,6 +197,9 @@ export function FleetOverviewReportView({ data, isLoading }: FleetOverviewReport
               <span>Higher completion progress indicates rapid order delivery.</span>
             </span>
             <div className="flex items-center gap-3 text-[11px]">
+              <span className="flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-primary" /> Orders
+              </span>
               <span className="flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-emerald-500" /> Completed
               </span>

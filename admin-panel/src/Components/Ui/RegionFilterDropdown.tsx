@@ -28,7 +28,7 @@ export function RegionFilterDropdown({
   const [isOpen, setIsOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
-  const { data: regionsData, isLoading } = useRegionsQuery({ isActive: true, limit: 100 })
+  const { data: regionsData, isLoading, isError, isFetching, refetch } = useRegionsQuery({ isActive: true, limit: 100 })
   const availableRegions = regionsData?.items || []
 
   // Close dropdown on click outside
@@ -136,7 +136,14 @@ export function RegionFilterDropdown({
           </div>
 
           <div className="max-h-60 overflow-y-auto py-1 divide-y divide-border/40">
-            {isLoading ? (
+            {isError ? (
+              <div className="space-y-1 px-3 py-2 text-xs">
+                <p role="alert">Couldn’t load regions.</p>
+                <button type="button" className="font-semibold text-primary" onClick={() => void refetch()} disabled={isFetching}>
+                  Retry
+                </button>
+              </div>
+            ) : isLoading ? (
               <p className="px-3 py-3 text-xs text-text-muted">Loading regions...</p>
             ) : availableRegions.length === 0 ? (
               <p className="px-3 py-3 text-xs text-text-muted italic">No active regions found.</p>
@@ -144,10 +151,13 @@ export function RegionFilterDropdown({
               availableRegions.map((region) => {
                 const isChecked = selectedRegionIds.includes(region.id)
                 return (
-                  <div
+                  <button
                     key={region.id}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={isChecked}
                     onClick={() => handleToggle(region.id)}
-                    className="px-3 py-2 flex items-center justify-between text-xs hover:bg-surface-muted transition-colors cursor-pointer select-none"
+                    className="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-surface-muted focus-visible:bg-surface-muted"
                   >
                     <div className="flex items-center gap-2">
                       <div
@@ -168,7 +178,7 @@ export function RegionFilterDropdown({
                         {region.code}
                       </span>
                     )}
-                  </div>
+                  </button>
                 )
               })
             )}

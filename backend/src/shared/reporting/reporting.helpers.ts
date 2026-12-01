@@ -86,3 +86,19 @@ export function parseDateRange(dto: ReportDateRangeFilter): { startDate?: Date; 
 
   return { startDate, endDate };
 }
+
+/**
+ * Intersect optional single regionId filter with RBAC-allowed regionIds.
+ */
+export function resolveEffectiveRegions(
+  regionId?: string,
+  allowedRegionIds?: string[]
+): string[] | undefined {
+  if (regionId && allowedRegionIds) {
+    return allowedRegionIds.includes(regionId)
+      ? [regionId]
+      : ['00000000-0000-0000-0000-000000000000'];
+  }
+  if (regionId) return [regionId];
+  return allowedRegionIds;
+}

@@ -117,8 +117,6 @@ export const DashboardPage: React.FC = () => {
           void refreshDashboard()
         }}
         isRefreshing={isRefreshing}
-        lastUpdatedAt={overviewQuery.data?.generatedAt}
-        isStale={overviewQuery.isStale && !overviewQuery.isFetching}
       />
 
       <DashboardKpiCards

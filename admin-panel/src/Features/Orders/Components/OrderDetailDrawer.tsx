@@ -17,6 +17,7 @@ import {
   Pencil,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { Drawer } from '@/Components/Ui/Drawer'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { formatPhoneNumber } from '@/Components/Ui'
 import { useOrderDetail } from '@/Features/Orders/Hooks/UseOrderQueries'
@@ -67,16 +68,12 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden font-sans">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-2xs transition-opacity animate-in fade-in duration-200"
-        onClick={onClose}
-      />
-
-      <div className="fixed inset-y-0 right-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] flex">
-        <div className="w-full bg-surface border-l border-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-250">
-          {/* Header */}
+    <Drawer
+      isOpen={isOpen && Boolean(activeOrder)}
+      onClose={onClose}
+      ariaLabel={`Order ${activeOrder.orderCode}`}
+    >
+      {/* Header */}
           <div className="p-4 sm:p-6 border-b border-border bg-page/50 flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
@@ -480,8 +477,6 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
               Close
             </Button>
           </div>
-        </div>
-      </div>
-    </div>
+    </Drawer>
   )
 }

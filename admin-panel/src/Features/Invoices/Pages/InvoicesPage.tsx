@@ -108,8 +108,8 @@ export function InvoicesPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Invoices & Statements Desk</h1>
-          <p className="text-xs text-slate-500 mt-1">Review monthly partner statements, verify in two stages, and release payments after approval.</p>
+          <h2 className="text-xl sm:text-2xl font-bold text-text tracking-tight">Invoices & Statements Desk</h2>
+          <p className="text-xs text-text-muted mt-1">Review monthly partner statements, verify in two stages, and release payments after approval.</p>
         </div>
       {/* 1. Page Actions Toolbar */}
       <div className="flex items-center justify-end gap-1.5 sm:gap-3">
@@ -119,15 +119,15 @@ export function InvoicesPage() {
             type="button"
             onClick={() => setIsExportMenuOpen((prev) => !prev)}
             aria-label="Export Statements"
-            className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-2xs transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
+            className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-xl text-xs font-semibold bg-surface border border-border text-text hover:bg-page hover:border-border shadow-2xs transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
           >
-            <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 shrink-0" />
+            <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-text-muted shrink-0" />
             <span>Export</span>
           </button>
 
           {isExportMenuOpen && (
             <div
-              className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-20 text-xs"
+              className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-48 bg-surface border border-border rounded-xl shadow-lg py-1.5 z-20 text-xs"
               role="menu"
             >
               <button
@@ -136,9 +136,9 @@ export function InvoicesPage() {
                   exportInvoicesToCsv(statementsData?.statements || [])
                   setIsExportMenuOpen(false)
                 }}
-                className="w-full text-left px-3.5 py-2 hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium"
+                className="w-full text-left px-3.5 py-2 hover:bg-page text-text flex items-center gap-2 cursor-pointer font-medium"
               >
-                <FileText className="w-3.5 h-3.5 text-slate-500" />
+                <FileText className="w-3.5 h-3.5 text-text-muted" />
                 <span>Export to CSV (.csv)</span>
               </button>
               <button
@@ -147,7 +147,7 @@ export function InvoicesPage() {
                   exportInvoicesToExcel(statementsData?.statements || [])
                   setIsExportMenuOpen(false)
                 }}
-                className="w-full text-left px-3.5 py-2 hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium"
+                className="w-full text-left px-3.5 py-2 hover:bg-page text-text flex items-center gap-2 cursor-pointer font-medium"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
                 <span>Export to Excel (.xlsx)</span>
@@ -161,7 +161,7 @@ export function InvoicesPage() {
           type="button"
           onClick={() => setIsB2CPackagesOpen(true)}
           aria-label="B2C Packages"
-          className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-2xs transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
+          className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-xl text-xs font-semibold bg-surface border border-border text-text hover:bg-page hover:border-border shadow-2xs transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
         >
           <Package className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary shrink-0" />
           <span>B2C Packages</span>
@@ -172,9 +172,9 @@ export function InvoicesPage() {
           type="button"
           onClick={handleRefresh}
           aria-label="Refresh statements"
-          className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-2xs transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
+          className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-xl text-xs font-semibold bg-surface border border-border text-text hover:bg-page hover:border-border shadow-2xs transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
         >
-          <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 text-text-muted shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
           <span>Refresh</span>
         </button>
 

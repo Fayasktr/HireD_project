@@ -132,6 +132,9 @@ describe('Driver trip support contact routes', () => {
         return trip ? { id: trip.id, pickupRegionId: trip.pickupRegionId ?? null } : null;
       }),
       setCloseSelfiePath: vi.fn().mockResolvedValue(true),
+      confirmZeroExpenses: vi.fn(),
+      saveClosureEvidence: vi.fn(),
+      requestClosureOtp: vi.fn(),
       startAssignedTrip: vi.fn().mockResolvedValue(null),
       closeOngoingTrip: vi.fn().mockResolvedValue(null),
       saveDiscrepancyExplanation: vi.fn().mockResolvedValue(true),

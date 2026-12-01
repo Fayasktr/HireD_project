@@ -187,6 +187,44 @@ Map<String, dynamic> otherWorksOngoingPayload() => backendDriverTripBase(
       notes: 'Yard cleanup duty',
     );
 
+Map<String, dynamic> otherWorksTypedChecklistAssignedPayload({
+  bool otpRequired = false,
+}) =>
+    backendDriverTripBase(
+      id: 'trip-ow-typed-1',
+      code: 'HD-OW-3002',
+      category: 'OTHER_WORKS',
+      status: 'assigned',
+      otpRequired: otpRequired,
+      workType: 'Refuel',
+      customChecklistConfig: [
+        {
+          'id': 'chk-1',
+          'label': 'Confirm tank cap',
+          'type': 'checkbox',
+          'required': true,
+        },
+        {
+          'id': 'chk-2',
+          'label': 'Upload fuel bill photo',
+          'type': 'photo',
+          'required': true,
+        },
+        {
+          'id': 'chk-3',
+          'label': 'Liters filled',
+          'type': 'number',
+          'required': true,
+        },
+        {
+          'id': 'chk-4',
+          'label': 'Attendant name',
+          'type': 'text',
+          'required': false,
+        },
+      ],
+    );
+
 Map<String, dynamic> b2cRoundTripAssignedPayload() => backendDriverTripBase(
       id: 'trip-b2c-1',
       code: 'HD-B2C-4001',

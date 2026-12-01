@@ -3,7 +3,7 @@ import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/online_status_switch.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 /// Avatar + greeting + Online / Offline presence switch (Trips home header).

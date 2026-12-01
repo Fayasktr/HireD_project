@@ -1,7 +1,7 @@
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/core/widgets/skeleton/skeleton.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shimmering placeholder shaped like the trip cards, shown on first load.
 class TripsListSkeleton extends StatelessWidget {

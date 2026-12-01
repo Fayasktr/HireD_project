@@ -5,7 +5,7 @@ import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/view_models/trip_list_sections.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trips_list/trips_section_title.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Pull-to-refresh list of trips grouped into Current / Today / Upcoming.
 ///

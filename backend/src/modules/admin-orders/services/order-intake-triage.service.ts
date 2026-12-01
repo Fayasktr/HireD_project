@@ -209,9 +209,11 @@ export class OrderIntakeTriageService {
       return { order: order.toDetailJSON(), suggestedDrivers: [] };
     }
 
-    const regionIds = actor?.role === 'OPERATIONS_EXECUTIVE'
-      ? resolveRegionScope(actor, order.pickupRegionId ?? undefined).regionIds
+    const pickupRegionId = order.pickupRegionId ?? undefined;
+    const actorRegionIds = actor?.role === 'OPERATIONS_EXECUTIVE'
+      ? resolveRegionScope(actor, pickupRegionId).regionIds
       : undefined;
+    const regionIds = pickupRegionId ? [pickupRegionId] : actorRegionIds;
     const suggestedDrivers = await this.repo.findMatchingDriversForOrder({
       ...(regionIds && { regionIds }),
       vehicleNeeded: order.vehicleNeeded,

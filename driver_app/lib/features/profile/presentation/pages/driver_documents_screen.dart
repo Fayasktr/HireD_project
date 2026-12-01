@@ -13,7 +13,7 @@ import 'package:driver_app/features/profile/presentation/widgets/profile_state_v
 import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/app_status_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Profile → Documents list. Matches HireD documents checklist UI.
 class DriverDocumentsScreen extends StatefulWidget {

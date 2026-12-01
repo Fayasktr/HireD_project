@@ -2,7 +2,7 @@ import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/profile/domain/usecases/change_driver_password.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/pages/change_password_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 

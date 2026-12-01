@@ -7,7 +7,7 @@ import 'package:driver_app/features/onboardings/presentation/widgets/consent_doc
 import 'package:driver_app/features/onboardings/presentation/widgets/consent_usage_card.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_hero.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/privacy_policy_link.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Scrollable content of the consent screen.
 ///

@@ -4,7 +4,7 @@ import 'package:driver_app/core/constants/app_assets.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 /// Explains to the driver why a document is requested.

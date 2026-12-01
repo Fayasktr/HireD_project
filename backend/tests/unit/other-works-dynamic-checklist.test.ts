@@ -35,6 +35,7 @@ describe('OTHER_WORKS typed dynamic checklist', () => {
       workType: 'Refuel',
       contactName: 'Pump Manager',
       contactPhone: '+919876543210',
+      contactEmail: 'receiver@example.com',
       otpRequired: false,
       customChecklistConfig: [
         { label: 'Legacy checkbox item', required: true },

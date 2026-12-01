@@ -48,7 +48,7 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
 
   const assignMutation = useAssignTripDriver()
   const { data: driversData, isLoading: isLoadingDrivers } = useDrivers(
-    { status: 'ACTIVE' },
+    { status: 'ACTIVE', regions: trip?.pickupRegionId ?? undefined },
     { enabled: isOpen && Boolean(trip) }
   )
   const activeDrivers = useMemo(() => driversData?.items || [], [driversData?.items])
@@ -56,6 +56,7 @@ export const AssignDriverModal: React.FC<AssignDriverModalProps> = ({
   const { data: candidates = [] } = useSuggestedDrivers({
     scheduledAt: trip?.scheduledDatetime,
     excludeTripId: trip?.id,
+    regionId: trip?.pickupRegionId ?? undefined,
     pickupLatitude: trip?.pickupLatitude,
     pickupLongitude: trip?.pickupLongitude,
   }, isOpen && Boolean(trip))

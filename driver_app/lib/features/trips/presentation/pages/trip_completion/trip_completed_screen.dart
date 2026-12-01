@@ -15,7 +15,7 @@ import 'package:driver_app/features/trips/presentation/widgets/common/trip_surfa
 import 'package:driver_app/features/trips/presentation/widgets/trip_completion/payout_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_completion/trip_time_labels.dart';
 import 'package:driver_app/shared/widgets/app_button.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class TripCompletedScreen extends StatefulWidget {
   const TripCompletedScreen({

@@ -36,6 +36,7 @@ const ReassignDriverForm: React.FC<ReassignDriverFormProps> = ({ order, onClose,
   const { data: drivers = [] } = useSuggestedDrivers({
     ...(scheduledIso ? { scheduledAt: scheduledIso } : {}),
     ...(order.tripId ? { excludeTripId: order.tripId } : {}),
+    regionId: order.pickupRegionId ?? undefined,
     pickupLatitude: order.pickupLatitude,
     pickupLongitude: order.pickupLongitude,
   })

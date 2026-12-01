@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { BadRequestError } from '@shared/errors/app.error.js';
 import {
   AddTripExpenseDto,
+  ClosureEvidenceDto,
   CloseTripDto,
+  StagedCloseTripDto,
   RequestCloseSelfieUploadDto,
   RequestExpenseReceiptUploadDto,
   RequestStartSelfieUploadDto,
@@ -55,17 +57,19 @@ const startTripSchema = z.object({
   location: coordinatesSchema.nullish(),
 }).strict();
 
-const closeTripSchema = z.object({
-  otp: z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits').nullish(),
+const closureEvidenceSchema = z.object({
   endOdometerReading: twoDecimalNonNegativeSchema,
   endOdometerPhotoPath: z.string().trim().min(1).max(512),
   vehiclePhotos: vehicleAnglePhotosSchema.optional(),
   gpsDistanceKm: twoDecimalNonNegativeSchema.nullish(),
   gpsSignalPoor: z.boolean().optional(),
   driverExplanation: z.string().trim().min(10).max(1000).nullish(),
-  confirmZeroExpenses: z.boolean().optional(),
   location: coordinatesSchema.nullish(),
 }).strict();
+const otpSchema = z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits').nullish();
+const legacyCloseTripSchema = closureEvidenceSchema.extend({ otp: otpSchema, confirmZeroExpenses: z.boolean().optional() });
+const stagedCloseTripSchema = z.object({ otp: otpSchema }).strict();
+const emptyBodySchema = z.object({}).strict();
 
 const submitDiscrepancyExplanationSchema = z.object({
   driverExplanation: z
@@ -112,6 +116,7 @@ const requestCloseSelfieUploadSchema = z.object({
 }).strict();
 const verifyCloseSelfieSchema = z.object({
   selfiePath: z.string().trim().min(1).max(512),
+  deferOtpEmail: z.boolean().optional(),
 }).strict();
 const amountSchema = z.number().finite().positive().max(9_999_999_999.99).refine(
   (amount) => Math.abs(amount * 100 - Math.round(amount * 100)) < Number.EPSILON,
@@ -130,8 +135,19 @@ export function parseStartTripRequest(tripId: string, body: unknown): { tripId: 
   return parseTripRequest(tripId, body, startTripSchema);
 }
 
-export function parseCloseTripRequest(tripId: string, body: unknown): { tripId: string; dto: CloseTripDto } {
-  return parseTripRequest(tripId, body, closeTripSchema);
+export function parseCloseTripRequest(tripId: string, body: unknown): { tripId: string; dto: CloseTripDto | StagedCloseTripDto } {
+  if (body === undefined || (body && typeof body === 'object' && Object.keys(body).every(key => key === 'otp'))) {
+    return parseTripRequest(tripId, body ?? {}, stagedCloseTripSchema);
+  }
+  return parseTripRequest(tripId, body, legacyCloseTripSchema);
+}
+
+export function parseClosureEvidenceRequest(tripId: string, body: unknown): { tripId: string; dto: ClosureEvidenceDto } {
+  return parseTripRequest(tripId, body, closureEvidenceSchema);
+}
+
+export function parseEmptyTripRequest(tripId: string, body: unknown): string {
+  return parseTripRequest(tripId, body === undefined ? {} : body, emptyBodySchema).tripId;
 }
 
 export function parseSubmitDiscrepancyExplanationRequest(

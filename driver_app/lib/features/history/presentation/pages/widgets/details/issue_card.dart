@@ -6,7 +6,7 @@ import 'package:driver_app/features/history/presentation/content/history_strings
 import 'package:driver_app/features/history/presentation/pages/widgets/details/issue_timeline.dart';
 import 'package:driver_app/features/history/presentation/view_models/issue_card_data.dart';
 import 'package:driver_app/shared/widgets/app_status_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Issue card — takes only [IssueCardData] (no domain imports).
 class IssueCard extends StatelessWidget {

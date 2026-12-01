@@ -10,7 +10,7 @@ import 'package:driver_app/features/earnings/presentation/widgets/wallet_summary
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_transaction_tile.dart';
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_transactions_header.dart';
 import 'package:driver_app/shared/widgets/app_button.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Success state: summary stays put; only the transactions block swaps.
 class WalletLoadedView extends StatelessWidget {

@@ -5,7 +5,7 @@ import 'package:driver_app/features/onboardings/presentation/content/onboarding_
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/widgets/app_alert_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Confirms cancel, clears local onboarding/session flags, then opens sign-in.

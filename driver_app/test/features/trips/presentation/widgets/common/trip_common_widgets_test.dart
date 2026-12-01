@@ -6,7 +6,7 @@ import 'package:driver_app/features/trips/presentation/widgets/common/trip_pill.
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_route_timeline.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_status_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

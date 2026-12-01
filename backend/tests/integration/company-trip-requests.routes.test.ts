@@ -264,6 +264,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       isElectric: true,
       contactName: 'Rahul Menon',
       contactPhone: '+919876543210',
+      contactEmail: 'receiver@example.com',
     };
 
     const res = await request(app)
@@ -300,6 +301,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     const saved = await repository.findByIdAndCompanyId(tripReq.id, companyId);
     expect(saved?.etaMinutes).toBe(expectedTransit.etaMinutes);
     expect(saved?.distanceKm).toBe(expectedTransit.distanceKm);
+    expect(saved?.contactEmail).toBe(payload.contactEmail);
   });
 
   it('lists trip requests for authenticated company with 200', async () => {
@@ -321,6 +323,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         isElectric: true,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
 
     const res = await request(app)
@@ -598,6 +601,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         isElectric: true,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
 
     const requestId = createdRes.body.data.tripRequest.id;
@@ -710,19 +714,24 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     expect(failSubmitRes.status).toBe(400);
 
     // 4. Submit completed draft succeeds with 200 and RECEIVED status
-    const submitRes = await request(app)
+    const submitDraft = () => request(app)
       .post(`/api/v1/company/trip-requests/drafts/${draftId}/submit`)
-      .set('Authorization', `Bearer ${token}`)
-      .send({
-        dropAddress: 'Draft Airport',
-        dropLatitude: 10.15,
-        dropLongitude: 76.39,
-        date: schedule.date,
-        time: schedule.time,
-        contactName: 'Rahul Menon',
-        contactPhone: '+919876543210',
-        note: 'Complete airport trip',
-      });
+      .set('Authorization', `Bearer ${token}`);
+    const draftDetails = {
+      dropAddress: 'Draft Airport',
+      dropLatitude: 10.15,
+      dropLongitude: 76.39,
+      date: schedule.date,
+      time: schedule.time,
+      contactName: 'Rahul Menon',
+      contactPhone: '+919876543210',
+      note: 'Complete airport trip',
+    };
+    const missingEmail = await submitDraft().send(draftDetails);
+    expect(missingEmail.status).toBe(400);
+    expect(missingEmail.body.error.message).toBe('Receiver contact email is required');
+
+    const submitRes = await submitDraft().send({ ...draftDetails, contactEmail: 'receiver@example.com' });
 
     expect(submitRes.status).toBe(200);
     expect(submitRes.body.data.tripRequest.status).toBe('RECEIVED');
@@ -767,6 +776,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         isElectric: true,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
         note: 'Original note text',
       });
 
@@ -820,6 +830,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         isElectric: true,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
     const orderId = orderRes.body.data.tripRequest.id;
     const stored = repository.store.get(orderId)!;
@@ -851,6 +862,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         isElectric: true,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
 
     const requestId = createdRes.body.data.tripRequest.id;
@@ -888,6 +900,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         isElectric: true,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
     const orderId = orderRes.body.data.tripRequest.id;
     const stored = repository.store.get(orderId)!;
@@ -949,6 +962,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         isElectric: true,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
     const orderId = orderRes.body.data.tripRequest.id;
     const stored = repository.store.get(orderId)!;
@@ -977,6 +991,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleId: unavailableVehicleId,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
 
     expect(res.status).toBe(400);
@@ -1004,6 +1019,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleId: unavailableVehicleId,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
 
     expect(res.status).toBe(201);
@@ -1029,6 +1045,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleId: '00000000-0000-0000-0000-000000000000',
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
 
     expect(res.status).toBe(404);
@@ -1099,6 +1116,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         vehicleId: availableVehicleId,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
         note: 'Call gate security on arrival',
       });
 
@@ -1181,6 +1199,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .send({
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
     expect(submitDraftRes.status).toBe(200);
     expect(submitDraftRes.body.data.tripRequest.category).toBe('RETURN');
@@ -1209,6 +1228,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         estimatedAmount: 575,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
 
     expect(createRes.status).toBe(201);
@@ -1263,6 +1283,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         estimatedAmount: 490,
         contactName: 'Rahul Menon',
         contactPhone: '+919876543210',
+        contactEmail: 'receiver@example.com',
       });
     expect(submitDraftRes.status).toBe(200);
     expect(submitDraftRes.body.data.tripRequest.estimatedAmount).toBe(490);
@@ -1348,6 +1369,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         time: firstSchedule.time,
         contactName: 'Kiran Nair',
         contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
         newVehicle: {
           makeAndModel: 'Maruti Ertiga',
           registrationNumber: 'kl 32 gh 3435',
@@ -1377,6 +1399,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         time: secondSchedule.time,
         contactName: 'Kiran Nair',
         contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
         newVehicle: {
           makeAndModel: 'Maruti Ertiga',
           registrationNumber: 'KL-32-GH-3435',
@@ -1405,6 +1428,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
         time: '16:00',
         contactName: 'Kiran Nair',
         contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
         vehicleId: availableVehicleId,
         newVehicle: {
           makeAndModel: 'Maruti Swift',
@@ -1448,6 +1472,7 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
       .send({
         contactName: 'Kiran Nair',
         contactPhone: '+919845011223',
+        contactEmail: 'receiver@example.com',
       });
     expect(submitDraftRes.status).toBe(200);
     expect(mockVehicles.size).toBe(fleetSizeAfterFirst + 1);

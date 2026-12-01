@@ -12,14 +12,20 @@ function setup() {
 }
 
 describe('admin driver directory eligibility', () => {
-  it('filters before pagination and counting for active drivers with every required slot approved', async () => {
+  it('filters before pagination and counting for active/suspended drivers with required KYC slots approved (excluding PASSBOOK)', async () => {
     const { db, repository } = setup();
     await repository.findDriversDirectory(query);
     const where = db.driver.findMany.mock.calls[0][0].where;
     expect(where.AND).toEqual([
-      { status: 'ACTIVE' },
-      { documents: { every: { status: 'APPROVED' } } },
-      ...ONBOARDING_DOCUMENT_SLOTS.map(slot => ({ documents: { some: { ...slot, status: 'APPROVED' } } })),
+      { status: { in: ['ACTIVE', 'SUSPENDED'] } },
+      {
+        documents: {
+          every: {
+            OR: [{ documentType: 'PASSBOOK' }, { status: 'APPROVED' }],
+          },
+        },
+      },
+      ...REQUIRED_KYC_SLOTS.map(slot => ({ documents: { some: { ...slot, status: 'APPROVED' } } })),
     ]);
     expect(db.driver.count.mock.calls[0][0].where).toEqual(where);
   });

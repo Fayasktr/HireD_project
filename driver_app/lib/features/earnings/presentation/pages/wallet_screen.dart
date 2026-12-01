@@ -7,7 +7,7 @@ import 'package:driver_app/features/earnings/presentation/widgets/wallet_error_v
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_loaded_view.dart';
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_loading_view.dart';
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_title_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Logic-backed wallet screen wired to [WalletController].
 class WalletScreen extends StatelessWidget {

@@ -119,6 +119,27 @@ void main() {
       );
 
       expect(reqs.requiresCustomChecklist, isTrue);
+      expect(reqs.startEvidenceTypes, isNot(contains(TripEvidenceType.customStep)));
+    });
+
+    test('OTHER_WORKS includes CUSTOM_STEP when checklist has photo step', () {
+      final reqs = TripEvidenceRequirements.forTrip(
+        sampleTrip(
+          category: TripCategory.otherWorks,
+          otpRequired: false,
+          customChecklistConfig: const [
+            CustomChecklistConfigItem(
+              id: 'bill',
+              label: 'Upload fuel bill photo',
+              type: CustomChecklistItemType.photo,
+              required: true,
+            ),
+          ],
+        ),
+      );
+
+      expect(reqs.requiresCustomChecklist, isTrue);
+      expect(reqs.startEvidenceTypes, contains(TripEvidenceType.customStep));
     });
 
     test('OTHER_WORKS with otpRequired still requires OTP', () {

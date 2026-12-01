@@ -205,7 +205,7 @@ export class OrderDispatchService {
     }
 
     if (options.pickupRegionId && !driver.regionIds?.includes(options.pickupRegionId)) {
-      throw new ForbiddenError('The driver is not assigned to the trip pickup region.');
+      throw new BadRequestError('The driver is not assigned to the trip pickup region.');
     }
 
     const scheduledDateStr = toLocalIsoDate(scheduledAt, env.AVAILABILITY_TIMEZONE);

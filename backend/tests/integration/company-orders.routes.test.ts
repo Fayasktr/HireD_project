@@ -48,6 +48,7 @@ describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () =>
       isElectric: false,
       contactName: 'Rajesh Kumar',
       contactPhone: '+919876543210',
+      contactEmail: 'receiver@example.com',
       note: 'Pharmaceutical consignment. Fragile handling.',
     };
   };

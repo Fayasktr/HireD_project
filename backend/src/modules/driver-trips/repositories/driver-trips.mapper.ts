@@ -1,6 +1,8 @@
 import { Prisma } from '@prisma/client';
+import { tripOtpRecipient } from './trip-otp-email.repository.js';
 import {
   B2cTripType,
+  ClosureEvidenceDto,
   CustomChecklistConfigItem,
   DriverConcern,
   TripCategory,
@@ -22,8 +24,11 @@ export const ACTIVE_TRIP_INCLUDE = {
   execution: true,
   closure: true,
   commercial: true,
+  _count: { select: { expenses: true } },
+  b2cDetail: { select: { customerEmail: true } },
+  otpEmail: { select: { status: true, expiresAt: true } },
   order: {
-    select: { workType: true, pickupRegionId: true },
+    select: { workType: true, pickupRegionId: true, contact: { select: { contactEmail: true } } },
   },
 
   concerns: {
@@ -91,6 +96,15 @@ export function buildCloseExecutionUpdateData(input: CloseOngoingTripInput) {
   };
 }
 
+export function closureEvidenceJson(evidence: ClosureEvidenceDto): Prisma.InputJsonObject {
+  const { vehiclePhotos, location, ...readings } = evidence;
+  return {
+    ...readings,
+    ...(vehiclePhotos && { vehiclePhotos: { ...vehiclePhotos } }),
+    ...(location !== undefined && { location: location && { ...location } }),
+  };
+}
+
 export function buildCloseExecutionWhere(input: CloseOngoingTripInput): Prisma.TripExecutionWhereInput | undefined {
   if (input.otpChannel === 'NONE' || !input.otp) return undefined;
   if (input.otpChannel === 'YARD_RECEIVER_OTP') {
@@ -142,7 +156,7 @@ export function toDriverConcern(record: any): DriverConcern {
   };
 }
 
-export function toTripRecord(trip: any): TripRecord {
+export function toTripRecord(trip: any, otpEmailEnabled: boolean): TripRecord {
   const route = trip.route ?? {};
   const contact = trip.contact ?? {};
   const execution = trip.execution ?? {};
@@ -187,6 +201,14 @@ export function toTripRecord(trip: any): TripRecord {
     yardReceiverOtp: execution.yardReceiverOtp ?? null,
     b2cLinkOtp: execution.b2cLinkOtp ?? null,
     closeSelfiePath: execution.closeSelfiePath ?? null,
+    closureWorkflow: {
+      staged: trip.stagedClosure ?? false,
+      expenseCount: trip._count?.expenses ?? 0,
+      zeroExpensesConfirmed: Boolean(trip.zeroExpensesConfirmedAt),
+      evidence: trip.closureEvidence ?? null,
+      emailAvailable: otpEmailEnabled && Boolean(tripOtpRecipient(trip)),
+      email: otpEmailEnabled ? trip.otpEmail ?? null : null,
+    },
     startOdometerReading: execution.startOdometerReading ?? null,
     endOdometerReading: execution.endOdometerReading ?? null,
     odometerDistanceKm: execution.odometerDistanceKm ?? null,

@@ -1,6 +1,6 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum HistoryErrorKind { noInternet, unauthorized, notFound, generic }
 

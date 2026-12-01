@@ -4,7 +4,8 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/availability/domain/entities/tomorrow_availability.dart';
 import 'package:driver_app/features/availability/domain/usecases/submit_leave_request_usecase.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:fpdart/fpdart.dart' hide State;
 
 enum AvailabilityPromptDecision { available, leave }
 
@@ -56,6 +57,7 @@ class AvailabilityPromptDialog extends StatefulWidget {
 class _AvailabilityPromptDialogState extends State<AvailabilityPromptDialog> {
   late bool _askingReason = widget.startWithLeaveReason;
   final _reasonController = TextEditingController();
+  bool get isToday => widget.tomorrow.forDate.eqvDay(DateTime.now());
 
   @override
   void dispose() {
@@ -136,7 +138,7 @@ class _AvailabilityPromptDialogState extends State<AvailabilityPromptDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                AvailabilityStrings.promptTitle,
+                AvailabilityStrings.promptTitle(isToday),
                 style: AppTextStyles.titleMedium(
                   color: AppColors.textPrimary,
                   fontWeight: FontWeight.w700,
@@ -149,7 +151,7 @@ class _AvailabilityPromptDialogState extends State<AvailabilityPromptDialog> {
               ),
               const SizedBox(height: AppDimensions.space8),
               Text(
-                AvailabilityStrings.promptBody,
+                AvailabilityStrings.promptBody(isToday),
                 style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
               ),
             ],

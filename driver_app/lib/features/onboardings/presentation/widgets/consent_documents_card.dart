@@ -6,7 +6,7 @@ import 'package:driver_app/features/onboardings/domain/entities/document_upload_
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
 import 'package:driver_app/shared/widgets/check_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Lists every document with local / upload status for the consent screen.
 ///

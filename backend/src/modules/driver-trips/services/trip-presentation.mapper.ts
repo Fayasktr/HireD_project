@@ -1,4 +1,5 @@
 import type { TripSupportContact } from '@shared/ports/trip-support-contact.port.js';
+import { tripClosureOtpField } from '@shared/utils/otp.util.js';
 import {
   buildRouteShortLabel,
   extractShortPlaceName,
@@ -10,6 +11,7 @@ import {
 } from '../repositories/driver-trips.repository.js';
 import {
   DriverTrip,
+  TripClosureProgress,
   TripHistoryDetails,
   TripHistoryItem,
   TripStatus,
@@ -79,8 +81,35 @@ export class TripPresentationMapper {
       payoutHoldStatus: record.payoutHoldStatus,
       walletCreditAmount: record.walletCreditAmount === null ? null : Number(record.walletCreditAmount),
       hasCloseSelfie: Boolean(record.closeSelfiePath),
+      closureProgress: record.status === 'ONGOING' ? this.toClosureProgress(record, now) : null,
       pickupRegionId: record.pickupRegionId ?? null,
       supportContact,
+    };
+  }
+
+  toClosureProgress(record: TripRecord, now: Date): TripClosureProgress {
+    const workflow = record.closureWorkflow;
+    const expenseCount = workflow?.expenseCount ?? 0;
+    const zeroExpensesConfirmed = workflow?.zeroExpensesConfirmed ?? false;
+    const evidenceSubmitted = Boolean(workflow?.evidence);
+    const otpRequired = Boolean(tripClosureOtpField(record));
+    const email = workflow?.email;
+    let emailStatus: TripClosureProgress['emailStatus'];
+    if (!otpRequired) emailStatus = 'NOT_REQUIRED';
+    else if (!workflow?.emailAvailable && (!email || email.status === 'FAILED' || email.expiresAt <= now)) {
+      emailStatus = 'UNAVAILABLE';
+    } else if (!email) emailStatus = 'NOT_REQUESTED';
+    else emailStatus = email.expiresAt <= now ? 'EXPIRED' : email.status;
+
+    let nextStep: TripClosureProgress['nextStep'];
+    if (!expenseCount && !zeroExpensesConfirmed) nextStep = 'EXPENSES';
+    else if (!evidenceSubmitted) nextStep = 'CLOSURE_EVIDENCE';
+    else if (!otpRequired) nextStep = 'READY_TO_CLOSE';
+    else nextStep = emailStatus === 'NOT_REQUESTED' ? 'REQUEST_OTP' : 'ENTER_OTP';
+
+    return {
+      expenseCount, zeroExpensesConfirmed, evidenceSubmitted, otpRequired, emailStatus, nextStep,
+      emailLinkExpiresAt: emailStatus === 'UNAVAILABLE' || !otpRequired ? null : email?.expiresAt.toISOString() ?? null,
     };
   }
 

@@ -3,7 +3,7 @@ import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/profile/domain/entities/bank_verification_status.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Friendly chip for bank payout [BankVerificationStatus].
 class BankVerificationStatusChip extends StatelessWidget {

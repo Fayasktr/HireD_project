@@ -78,9 +78,18 @@ export class AdminDriversDirectoryRepository {
 
     if (!onboardingQueue) {
       where.AND = [
-        { status: DriverStatus.ACTIVE },
-        { documents: { every: { status: DriverDocumentStatus.APPROVED } } },
-        ...ONBOARDING_DOCUMENT_SLOTS.map((slot) => ({
+        ...(status ? [] : [{ status: { in: [DriverStatus.ACTIVE, DriverStatus.SUSPENDED] } }]),
+        {
+          documents: {
+            every: {
+              OR: [
+                { documentType: 'PASSBOOK' },
+                { status: DriverDocumentStatus.APPROVED },
+              ],
+            },
+          },
+        },
+        ...REQUIRED_KYC_SLOTS.map((slot) => ({
           documents: { some: { ...slot, status: DriverDocumentStatus.APPROVED } },
         })),
       ];

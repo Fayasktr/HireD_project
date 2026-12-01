@@ -261,6 +261,9 @@ describe('BookDriverPage — Inline Vehicle Booking & Saved/New Modes', () => {
     fireEvent.change(screen.getByLabelText(/CONTACT PHONE NUMBER/i), {
       target: { value: '9845011223' },
     });
+    fireEvent.change(screen.getByLabelText(/CONTACT EMAIL/i), {
+      target: { value: 'receiver@company.com' },
+    });
   }
 
   it('renders booking form directly with mandatory inline fields at 0 saved vehicles and invalidates fleet caches on submit', async () => {

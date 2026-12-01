@@ -9,7 +9,7 @@ import 'package:driver_app/features/history/presentation/pages/widgets/details/p
 import 'package:driver_app/features/history/presentation/pages/widgets/details/route_time_card.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/details/trip_header_card.dart';
 import 'package:driver_app/features/history/presentation/view_models/trip_details_view_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Scrollable body of Trip history details.
 ///

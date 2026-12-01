@@ -1,6 +1,6 @@
 import 'package:driver_app/features/history/presentation/view_models/outcome_presentation.dart';
 import 'package:driver_app/shared/widgets/app_status_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared outcome pill for History list cards and details header.
 class OutcomeBadge extends StatelessWidget {

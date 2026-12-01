@@ -11,7 +11,7 @@ import 'package:driver_app/features/history/presentation/content/history_strings
 import 'package:driver_app/features/history/presentation/view_models/issue_card_data.dart';
 import 'package:driver_app/features/history/presentation/view_models/issue_presentation.dart';
 import 'package:driver_app/features/history/presentation/view_models/outcome_presentation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum RouteTimeMode { closed, scheduled }
 

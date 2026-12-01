@@ -9,7 +9,9 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
+import { env } from '@config/env.config.js';
 import { createApp } from '../../src/app.js';
 import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
@@ -1908,6 +1910,9 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
   const conflictingDriverId = 'f5555555-2222-3333-4444-555555555555';
   const unavailableDriverId = 'f6666666-2222-3333-4444-555555555555';
 
+  const pickupRegionId = 'f7777777-2222-3333-4444-555555555555';
+  const outsideRegionDriverId = 'f8888888-2222-3333-4444-555555555555';
+
   const defaultScheduledAt = new Date('2026-10-25T10:00:00.000Z');
 
   beforeEach(() => {
@@ -1931,6 +1936,7 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
         status: OrderStatus.ACCEPTED,
         source: OrderSource.PHONE_WHATSAPP,
         companyId,
+        pickupRegionId,
         pickupAddress: 'Willingdon Island Wharf 2, Kochi',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -2022,6 +2028,7 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
 
     repo.seedDriver({
       id: activeDriverId,
+      regionIds: [pickupRegionId],
       driverCode: 'DRV-4001',
       fullName: 'Aravind Menon',
       phone: '+919876543220',
@@ -2034,6 +2041,7 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
 
     repo.seedDriver({
       id: conflictingDriverId,
+      regionIds: [pickupRegionId],
       driverCode: 'DRV-4002',
       fullName: 'Biju George',
       phone: '+919876543221',
@@ -2052,6 +2060,7 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
 
     repo.seedDriver({
       id: unavailableDriverId,
+      regionIds: [pickupRegionId],
       driverCode: 'DRV-4003',
       fullName: 'Gopal Krishna',
       phone: '+919876543222',
@@ -2063,13 +2072,36 @@ describe('Direct Driver Assignment & Atomic Trip Initialization API Integration 
     });
   });
 
-  it('POST /api/v1/staff/orders/:id/dispatch - successfully assigns driver and initializes trip with 201 Created', async () => {
-    const res = await request(app)
-      .post(`/api/v1/staff/orders/${acceptedOrderId}/dispatch`)
-      .send({
-        driverId: activeDriverId,
-      })
-      .expect(201);
+  it('lets a Super Admin assign a driver and initialize a trip through the authenticated dispatch route', async () => {
+    const authenticatedApp = createApp({ customAdminOrdersModule: createAdminOrdersModule(repo) });
+    repo.seedDriver({
+      id: outsideRegionDriverId,
+      driverCode: 'DRV-4004',
+      fullName: 'Driver Outside Region',
+      phone: '+919876543223',
+      status: 'ACTIVE',
+      regionIds: [],
+    });
+
+    const tokenFor = (role: 'SUPER_ADMIN' | 'HR') =>
+      jwt.sign({ sub: companyId, role, regionIds: [] }, env.JWT_ACCESS_SECRET, { expiresIn: '15m' });
+    const dispatch = (role: 'SUPER_ADMIN' | 'HR', driverId = activeDriverId) =>
+      request(authenticatedApp)
+        .post(`/api/v1/staff/orders/${acceptedOrderId}/dispatch`)
+        .set('Authorization', `Bearer ${tokenFor(role)}`)
+        .send({ driverId });
+
+    const findMatchingDrivers = vi.spyOn(repo, 'findMatchingDriversForOrder');
+    const details = await request(authenticatedApp)
+      .get(`/api/v1/staff/orders/${acceptedOrderId}`)
+      .set('Authorization', `Bearer ${tokenFor('SUPER_ADMIN')}`)
+      .expect(200);
+    expect(details.body.data.order.pickupRegionId).toBe(pickupRegionId);
+    expect(findMatchingDrivers).toHaveBeenCalledWith(expect.objectContaining({ regionIds: [pickupRegionId] }));
+    await dispatch('HR').expect(403);
+    const wrongRegion = await dispatch('SUPER_ADMIN', outsideRegionDriverId).expect(400);
+    expect(wrongRegion.body.error.message).toBe('The driver is not assigned to the trip pickup region.');
+    const res = await dispatch('SUPER_ADMIN').expect(201);
 
     expect(res.body.status).toBe('success');
     expect(res.body.data).toBeDefined();

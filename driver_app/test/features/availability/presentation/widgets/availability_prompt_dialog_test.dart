@@ -2,7 +2,7 @@ import 'package:driver_app/config/theme/app_theme.dart';
 import 'package:driver_app/features/availability/domain/entities/tomorrow_availability.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_prompt_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../fakes.dart';
@@ -41,7 +41,7 @@ void main() {
   testWidgets('should show yes and no actions for tomorrow', (tester) async {
     await openDialog(tester);
 
-    expect(find.text(AvailabilityStrings.promptTitle), findsOneWidget);
+    expect(find.text(AvailabilityStrings.promptTitle(false)), findsOneWidget);
     expect(find.text(AvailabilityStrings.promptYes), findsOneWidget);
     expect(find.text(AvailabilityStrings.promptNo), findsOneWidget);
     expect(find.byType(OutlinedButton), findsOneWidget);

@@ -10,7 +10,7 @@ import 'package:driver_app/features/profile/domain/usecases/update_driver_vehicl
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/vehicle_profile_controller.dart';
 import 'package:driver_app/features/profile/presentation/pages/vehicle_profile_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 

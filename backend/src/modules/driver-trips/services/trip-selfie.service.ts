@@ -69,7 +69,7 @@ export class TripSelfieService {
       throw new BadRequestError('End selfie object key does not belong to this driver and trip');
     }
     await this.verifySelfieObject(dto.selfiePath);
-    if (!(await this.repository.setCloseSelfiePath(tripId, driverId, dto.selfiePath))) {
+    if (!(await this.repository.setCloseSelfiePath(tripId, driverId, dto.selfiePath, dto.deferOtpEmail))) {
       throw new ConflictError('Trip is no longer available to close');
     }
   }

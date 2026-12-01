@@ -1,5 +1,5 @@
 import React from 'react'
-import { Folder, CheckCircle2, Clock, Ban } from 'lucide-react'
+import { Building2, Users, Mail, PauseCircle } from 'lucide-react'
 
 interface B2BMetricsCardsProps {
   totalCompanies?: number
@@ -20,55 +20,48 @@ export const B2BMetricsCards: React.FC<B2BMetricsCardsProps> = ({
     {
       label: 'TOTAL COMPANIES',
       value: totalCompanies,
-      subtitle: 'Registered B2B partner companies',
-      icon: Folder,
-      iconBg: 'bg-primary/10 text-primary',
+      icon: Building2,
+      iconBg: 'bg-info-bg text-primary border-info-border/70',
     },
     {
       label: 'ACTIVE',
       value: activeCompanies,
-      subtitle: 'Able to place orders',
-      icon: CheckCircle2,
-      iconBg: 'bg-emerald-500/10 text-emerald-600',
+      icon: Users,
+      iconBg: 'bg-info-bg text-primary border-info-border/70',
     },
     {
       label: 'INVITED',
       value: pendingCompanies,
-      subtitle: 'Awaiting first credential login',
-      icon: Clock,
-      iconBg: 'bg-amber-500/10 text-amber-600',
+      icon: Mail,
+      iconBg: 'bg-info-bg text-primary border-info-border/70',
     },
     {
       label: 'SUSPENDED',
       value: suspendedCompanies,
-      subtitle: 'Suspended by administrator',
-      icon: Ban,
-      iconBg: 'bg-rose-500/10 text-rose-600',
+      icon: PauseCircle,
+      iconBg: 'bg-info-bg text-primary border-info-border/70',
     },
   ]
 
   return (
-    <div className="grid grid-cols-2 min-[640px]:grid-cols-4 gap-2 sm:gap-2.5">
-      {cards.map((card, idx) => {
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
+      {cards.map((card) => {
         const Icon = card.icon
         return (
           <div
-            key={idx}
-            className="bg-surface rounded-xl p-2.5 sm:p-3.5 border border-border shadow-2xs transition-all hover:shadow-xs"
+            key={card.label}
+            className="bg-surface rounded-2xl p-3 sm:p-4 border border-border shadow-2xs transition-all hover:shadow-xs flex items-center gap-2.5 sm:gap-3.5"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-text-muted">
+            <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center shrink-0 ${card.iconBg}`}>
+              <Icon className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
                 {card.label}
               </span>
-              <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center ${card.iconBg}`}>
-                <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </div>
-            </div>
-            <div className="mt-2 sm:mt-2.5">
-              <span className="text-lg sm:text-xl font-bold tracking-tight text-text">
+              <span className="text-xl font-extrabold tracking-tight text-text tabular-nums block leading-tight mt-0.5">
                 {isLoading ? '...' : card.value}
               </span>
-              <p className="text-[10px] sm:text-xs text-text-muted mt-0.5 truncate">{card.subtitle}</p>
             </div>
           </div>
         )

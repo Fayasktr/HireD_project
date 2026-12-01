@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Clock, IndianRupee } from 'lucide-react'
+import { Clock, IndianRupee, Settings, Info } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { APPROVALS } from '@/Lib/Constants'
 import type { ApprovalRecord } from '@/Features/Approvals/Types'
@@ -23,31 +23,34 @@ export function CompanyRateChartSection({
   return (
     <section className="p-5 sm:p-6 rounded-2xl border border-border bg-surface shadow-2xs space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
-            <IndianRupee className="w-4 h-4 text-primary" />
-            <span>Client Per-Km Rate Chart</span>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="w-8 h-8 rounded-xl bg-info-bg text-primary border border-info-border/70 flex items-center justify-center shrink-0">
+            <IndianRupee className="w-4 h-4" />
+          </span>
+          <h2 className="text-sm font-bold text-text tracking-tight">
+            Client Per-Km Rate Chart
           </h2>
           <span
-            className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+            className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
               priceChart?.isDefault
-                ? 'bg-slate-100 text-slate-700 border-slate-200'
-                : 'bg-primary/10 text-primary border-primary/20'
+                ? 'bg-page text-text-muted border-border'
+                : 'bg-info-bg text-primary border-info-border'
             }`}
           >
             {priceChart?.isDefault ? 'Global Default' : 'Custom Override'}
           </span>
         </div>
         {onConfigure && (
-<Button
-          variant="secondary"
-          size="sm"
-          onClick={onConfigure}
-          className="text-xs py-1 px-2.5 h-auto cursor-pointer"
-        >
-          Configure Rate Chart
-        </Button>
-)}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onConfigure}
+            className="text-xs py-1.5 px-3 h-auto cursor-pointer font-semibold"
+          >
+            <Settings className="w-3.5 h-3.5 mr-1.5 text-text-muted" />
+            Configure Rate Chart
+          </Button>
+        )}
       </div>
 
       {pendingApproval && (
@@ -71,29 +74,34 @@ export function CompanyRateChartSection({
       )}
 
       {priceChart && Array.isArray(priceChart.bands) && priceChart.bands.length > 0 ? (
-        <div className="space-y-2">
-          <div className="divide-y divide-border rounded-xl border border-border bg-page/40 overflow-hidden text-xs">
-            {priceChart.bands.map((b, i) => (
-              <div key={b.id || i} className="p-3 flex items-center justify-between gap-3">
-                <span className="font-semibold text-text">
-                  {b.minDistanceKm} km {b.maxDistanceKm !== null ? `to ${b.maxDistanceKm} km` : 'and above'}
-                </span>
-                <div className="flex items-center gap-4 text-text-muted">
-                  <span>
-                    Base: <strong className="text-text font-mono">₹{b.baseFare}</strong>
+        <div className="space-y-3">
+          <div className="rounded-xl border border-border overflow-hidden text-xs">
+            <div className="grid grid-cols-3 bg-page/70 px-4 py-2.5 text-[11px] font-semibold text-text-muted border-b border-border">
+              <span>Distance Range</span>
+              <span className="text-center">Base Fare</span>
+              <span className="text-right">Rate / km</span>
+            </div>
+            <div className="divide-y divide-border/70 bg-surface">
+              {priceChart.bands.map((b, i) => (
+                <div key={b.id || i} className="grid grid-cols-3 items-center px-4 py-3">
+                  <span className="font-semibold text-text">
+                    {b.minDistanceKm} km {b.maxDistanceKm !== null ? `to ${b.maxDistanceKm} km` : 'and above'}
                   </span>
-                  <span>
-                    Rate:{' '}
-                    <strong className="text-primary font-mono font-bold">
-                      ₹{b.ratePerKm}/km
-                    </strong>
+                  <span className="font-bold text-text text-center tabular-nums">
+                    ₹{b.baseFare}
+                  </span>
+                  <span className="font-bold text-primary text-right tabular-nums">
+                    ₹{b.ratePerKm}/km
                   </span>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-          <p className="text-[11px] text-text-muted">
-            Applicable to all B2B bookings placed by {companyName}. Distance verified from reviewed odometer readings.
+          <p className="text-[11px] text-text-muted flex items-center gap-1.5">
+            <Info className="w-3.5 h-3.5 text-text-muted/70 shrink-0" />
+            <span>
+              Applicable to all B2B bookings placed by {companyName}. Distance verified from reviewed odometer readings.
+            </span>
           </p>
         </div>
       ) : (

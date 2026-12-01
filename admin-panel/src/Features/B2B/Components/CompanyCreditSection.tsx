@@ -45,39 +45,41 @@ export function CompanyCreditSection({
   return (
     <section className="p-5 sm:p-6 rounded-2xl border border-border bg-surface shadow-2xs space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
-          <CreditCard className="w-4 h-4 text-primary" />
+        <h2 className="text-sm font-bold text-text tracking-tight flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-xl bg-info-bg text-primary border border-info-border/70 flex items-center justify-center shrink-0">
+            <CreditCard className="w-4 h-4" />
+          </span>
           <span>Revolving Credit Status</span>
         </h2>
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
-            variant="secondary"
+            variant="outline"
             size="sm"
             onClick={onOpenHistory}
-            className="text-xs py-1 px-2.5 h-auto cursor-pointer"
+            className="text-xs py-1.5 px-3 h-auto cursor-pointer font-semibold"
           >
             Credit History
           </Button>
           {canRecordAdjustment && (
             <Button
-              variant="secondary"
+              variant="outline"
               size="sm"
               onClick={onOpenAdjustment}
-              className="text-xs py-1 px-2.5 h-auto cursor-pointer"
+              className="text-xs py-1.5 px-3 h-auto cursor-pointer font-semibold"
             >
               Record Adjustment
             </Button>
           )}
           {onOpenLimit && (
-<Button
-            variant="secondary"
-            size="sm"
-            onClick={onOpenLimit}
-            className="text-xs py-1 px-2.5 h-auto cursor-pointer"
-          >
-            Adjust Limit
-          </Button>
-)}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onOpenLimit}
+              className="text-xs py-1.5 px-3 h-auto cursor-pointer font-semibold"
+            >
+              Adjust Limit
+            </Button>
+          )}
         </div>
       </div>
 
@@ -105,13 +107,13 @@ export function CompanyCreditSection({
 
       {regions && regions.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted mr-1">
-            Regions:
+          <span className="text-xs font-medium text-text-muted mr-1">
+            Operating Regions
           </span>
           {regions.map((region) => (
             <span
               key={region.id}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-info-bg text-primary border border-info-border"
             >
               <MapPin className="w-3 h-3" />
               {region.name} ({region.code})
@@ -125,15 +127,15 @@ export function CompanyCreditSection({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="p-3 rounded-xl bg-page/60 border border-border">
               <span className="text-[11px] text-text-muted block font-medium">Credit Limit</span>
-              <span className="font-extrabold text-sm text-text font-mono mt-0.5 block">
+              <span className="font-extrabold text-sm text-text tabular-nums mt-0.5 block">
                 {formatCurrency(creditStatus.creditLimit)}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-page/60 border border-border">
+            <div className="p-3 rounded-xl bg-success-bg/50 border border-success-border/70">
               <span className="text-[11px] text-text-muted block font-medium">Available Credit</span>
               <span
-                className={`font-extrabold text-sm font-mono mt-0.5 block ${
-                  creditStatus.availableCredit < 0 ? 'text-rose-600' : 'text-emerald-700'
+                className={`font-extrabold text-sm tabular-nums mt-0.5 block ${
+                  creditStatus.availableCredit < 0 ? 'text-danger-text' : 'text-success-text'
                 }`}
               >
                 {formatCurrency(creditStatus.availableCredit)}
@@ -141,13 +143,13 @@ export function CompanyCreditSection({
             </div>
             <div className="p-3 rounded-xl bg-page/60 border border-border">
               <span className="text-[11px] text-text-muted block font-medium">Billed Unpaid</span>
-              <span className="font-semibold text-sm text-text font-mono mt-0.5 block">
+              <span className="font-bold text-sm text-text tabular-nums mt-0.5 block">
                 {formatCurrency(creditStatus.usedCredit)}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-page/60 border border-border">
               <span className="text-[11px] text-text-muted block font-medium">In-Flight Reserved</span>
-              <span className="font-semibold text-sm text-text font-mono mt-0.5 block">
+              <span className="font-bold text-sm text-text tabular-nums mt-0.5 block">
                 {formatCurrency(creditStatus.reservedCredit)}
               </span>
             </div>

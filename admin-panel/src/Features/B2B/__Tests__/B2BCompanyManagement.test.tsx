@@ -95,8 +95,8 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     })
 
     // Filter by SUSPENDED
-    const suspendedTab = screen.getByRole('button', { name: /SUSPENDED|Inactive/i })
-    await user.click(suspendedTab)
+    const statusSelect = screen.getByLabelText(/Filter by status/i)
+    await user.selectOptions(statusSelect, 'SUSPENDED')
 
     await waitFor(() => {
       expect(screen.getByText('Zenith Logistics India')).toBeInTheDocument()
@@ -104,8 +104,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     })
 
     // Restore to All Partners
-    const allTab = screen.getByRole('button', { name: /All Partners|All/i })
-    await user.click(allTab)
+    await user.selectOptions(statusSelect, 'ALL')
 
     await waitFor(() => {
       expect(screen.getByText('Metro Retail Pvt Ltd')).toBeInTheDocument()
@@ -139,8 +138,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
         })
       })
     )
-    const invitedTab = screen.getByRole('button', { name: 'INVITED' })
-    await user.click(invitedTab)
+    await user.selectOptions(screen.getByLabelText(/Filter by status/i), 'PENDING')
     expect(await screen.findByText('New Pending Logistics')).toBeInTheDocument()
     const pendingCard = screen.getByTestId('company-card-cmp_pending_1')
     expect(within(pendingCard).getByText(/Invited/i)).toBeInTheDocument()
@@ -237,7 +235,8 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
 
     // Click row action for Metro Retail
     const metroRow = screen.getByText('Metro Retail Pvt Ltd').closest('[data-testid^="company-card"]')! as HTMLElement
-    const editBtn = within(metroRow).getByRole('button', { name: /Edit Profile/i })
+    await user.click(within(metroRow).getByRole('button', { name: /Actions for Metro Retail Pvt Ltd/i }))
+    const editBtn = within(metroRow).getByRole('menuitem', { name: /Edit Profile/i })
     await user.click(editBtn)
 
     expect(await screen.findByRole('heading', { name: /Edit Corporate Partner Profile/i })).toBeInTheDocument()
@@ -273,7 +272,8 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(await screen.findByText('Metro Retail Pvt Ltd')).toBeInTheDocument()
 
     const metroRow = screen.getByText('Metro Retail Pvt Ltd').closest('[data-testid^="company-card"]')! as HTMLElement
-    const suspendBtn = within(metroRow).getByRole('button', { name: /Suspend Account/i })
+    await user.click(within(metroRow).getByRole('button', { name: /Actions for Metro Retail Pvt Ltd/i }))
+    const suspendBtn = within(metroRow).getByRole('menuitem', { name: /Suspend Account/i })
     await user.click(suspendBtn)
 
     expect(await screen.findByRole('heading', { name: /Suspend Corporate Partner/i })).toBeInTheDocument()
@@ -309,7 +309,8 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(await screen.findByText('Zenith Logistics India')).toBeInTheDocument()
 
     const zenithRow = screen.getByText('Zenith Logistics India').closest('[data-testid^="company-card"]')! as HTMLElement
-    const reactivateBtn = within(zenithRow).getByRole('button', { name: /Reactivate Account/i })
+    await user.click(within(zenithRow).getByRole('button', { name: /Actions for Zenith Logistics India/i }))
+    const reactivateBtn = within(zenithRow).getByRole('menuitem', { name: /Reactivate Account/i })
     await user.click(reactivateBtn)
 
     expect(await screen.findByRole('heading', { name: /Reactivate Corporate Partner/i })).toBeInTheDocument()
@@ -361,7 +362,7 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     expect(await screen.findByRole('heading', { name: 'Metro Retail Pvt Ltd' })).toBeInTheDocument()
     expect(screen.getByText('Corporate Billing Information')).toBeInTheDocument()
     expect(screen.queryByText('GSTIN')).not.toBeInTheDocument()
-    expect(screen.getByText('Primary Single Point of Contact (SPOC)')).toBeInTheDocument()
+    expect(screen.getByText('Primary Contact')).toBeInTheDocument()
     expect(screen.getByText('Total Orders')).toBeInTheDocument()
     expect(screen.getByText('Active In-Flight Trips')).toBeInTheDocument()
 
@@ -681,7 +682,8 @@ describe('B2B Corporate Partner Management Suite (EPIC-03 / US-012 to US-016)', 
     })
 
     const metroRow = (await screen.findByText('Metro Retail Pvt Ltd')).closest('[data-testid^="company-card"]')! as HTMLElement
-    await user.click(within(metroRow).getByRole('button', { name: /Edit Profile/i }))
+    await user.click(within(metroRow).getByRole('button', { name: /Actions for Metro Retail Pvt Ltd/i }))
+    await user.click(within(metroRow).getByRole('menuitem', { name: /Edit Profile/i }))
 
     const eranakulamBtn = await screen.findByRole('button', { name: /Ernakulam/i })
     await user.click(eranakulamBtn)

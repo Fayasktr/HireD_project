@@ -10,6 +10,7 @@ import {
   TripEntityType, TripHistoryQuery, TripPayoutHoldStatus, VehicleAnglePhotosDto,
 } from '../types/driver-trips.types.js';
 import { applyChartPayout } from '../services/trip-chart-payout.service.js';
+import { enqueueTripOtpEmail } from './trip-otp-email.repository.js';
 import { TripPayoutSnapshotService, tripPayoutSnapshotService } from '../services/trip-payout-snapshot.service.js';
 import {
   ACTIVE_TRIP_INCLUDE, buildCloseExecutionUpdateData, buildCloseExecutionWhere,
@@ -166,6 +167,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly payoutSnapshotService: TripPayoutSnapshotService = tripPayoutSnapshotService,
+    private readonly sendOtpEmail = false,
   ) {}
 
   async findActiveByDriverId(driverId: string): Promise<TripRecord[]> {
@@ -250,17 +252,21 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
   }
 
   async setCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean> {
-    const trip = await this.prisma.trip.findFirst({
-      where: { id: tripId, driverId, status: 'ONGOING' },
-      select: { id: true },
+    return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const trip = await tx.trip.updateMany({
+        where: { id: tripId, driverId, status: 'ONGOING' },
+        data: { updatedAt: now },
+      });
+      if (!trip.count) return false;
+      await tx.tripExecution.upsert({
+        where: { tripId },
+        create: { tripId, closeSelfiePath: objectKey },
+        update: { closeSelfiePath: objectKey },
+      });
+      if (this.sendOtpEmail) await enqueueTripOtpEmail(tx, tripId, now);
+      return true;
     });
-    if (!trip) return false;
-    await this.prisma.tripExecution.upsert({
-      where: { tripId },
-      create: { tripId, closeSelfiePath: objectKey },
-      update: { closeSelfiePath: objectKey },
-    });
-    return true;
   }
 
   async startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null> {

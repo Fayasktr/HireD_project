@@ -12,7 +12,7 @@ import 'package:driver_app/features/notifications/di/notifications_injector.dart
 import 'package:driver_app/features/notifications/domain/entities/driver_notification.dart';
 import 'package:driver_app/features/notifications/presentation/controllers/notifications_controller.dart';
 import 'package:driver_app/features/notifications/presentation/notifications_navigation.dart';
-import 'package:driver_app/features/notifications/presentation/widgets/notifications_popover_sheet.dart';
+import 'package:driver_app/features/notifications/presentation/widgets/notifications_popover_panel.dart';
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
@@ -32,7 +32,6 @@ import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
-import 'package:driver_app/shared/widgets/app_bottom_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -77,7 +76,8 @@ class _TripsScreenState extends State<TripsScreen> {
     _list = widget.listController ?? TripsInjector.tripListController();
     _actions =
         widget.actionsController ?? TripsInjector.tripActionsController();
-    _notifications = widget.notificationsController ??
+    _notifications =
+        widget.notificationsController ??
         NotificationsInjector.createController();
     _pushEvents = TripsInjector.tripPushEventStore();
     _lastPushRefreshRevision = _pushEvents.listRefreshRevision;
@@ -151,29 +151,65 @@ class _TripsScreenState extends State<TripsScreen> {
       (state) => state is AuthUserLoaded || state is AuthUserFailure,
     );
     bloc.add(const AuthUserRefreshRequested());
-    await Future.wait([
-      _list.load(),
-      authSettled,
-    ]);
+    await Future.wait([_list.load(), authSettled]);
     if (!mounted) return;
     setState(() {
       _bootstrapped = true;
     });
   }
 
-  // open notifications popover
-  Future<void> _openNotifications() async {
-    await showAppBottomSheet<void>(
+  // open notifications popover, anchored under the bell (web-style)
+  Future<void> _openNotifications(BuildContext bellContext) async {
+    final renderBox = bellContext.findRenderObject() as RenderBox?;
+    final bellTopLeft = renderBox?.localToGlobal(Offset.zero) ?? Offset.zero;
+    final bellSize = renderBox?.size ?? Size.zero;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final right = (screenWidth - (bellTopLeft.dx + bellSize.width)).clamp(
+      AppDimensions.screenPaddingH,
+      double.infinity,
+    );
+
+    await showGeneralDialog<void>(
       context: context,
-      builder: (_) => NotificationsPopoverSheet(
-        controller: _notifications,
-        onNotificationTap: _onNotificationTap,
-      ),
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return Stack(
+          children: [
+            Positioned(
+              top: bellTopLeft.dy + bellSize.height + AppDimensions.space8,
+              right: right,
+              child: NotificationsPopoverPanel(
+                controller: _notifications,
+                onNotificationTap: (notification) {
+                  Navigator.of(dialogContext).pop();
+                  _onNotificationTap(notification);
+                },
+              ),
+            ),
+          ],
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            alignment: Alignment.topRight,
+            scale: Tween<double>(begin: 0.95, end: 1).animate(curved),
+            child: child,
+          ),
+        );
+      },
     );
   }
 
   Future<void> _onNotificationTap(DriverNotification notification) async {
-    Navigator.of(context).pop();
     unawaited(_notifications.markAsRead(notification));
 
     switch (NotificationNavigation.destinationFor(notification)) {
@@ -251,9 +287,9 @@ class _TripsScreenState extends State<TripsScreen> {
                         kind: TripsErrorKind.generic,
                         title: TripsStrings.profileErrorTitle,
                         message: state.message,
-                        onRetry: () => context
-                            .read<AuthUserBloc>()
-                            .add(const AuthUserRefreshRequested()),
+                        onRetry: () => context.read<AuthUserBloc>().add(
+                          const AuthUserRefreshRequested(),
+                        ),
                       ),
                     ),
                   )
@@ -316,8 +352,8 @@ class _TripsScreenState extends State<TripsScreen> {
         ),
         Expanded(
           child: AppStateSwitcher(
-            stateKey: body == TripsBodyState.content ||
-                    body == TripsBodyState.empty
+            stateKey:
+                body == TripsBodyState.content || body == TripsBodyState.empty
                 ? '${body.name}-${_filter.name}'
                 : body.name,
             child: _buildBody(body, sections),

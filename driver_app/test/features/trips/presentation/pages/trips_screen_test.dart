@@ -8,7 +8,9 @@ import 'package:driver_app/features/notifications/domain/repositories/notificati
 import 'package:driver_app/features/notifications/domain/usecases/get_driver_notifications_usecase.dart';
 import 'package:driver_app/features/notifications/domain/usecases/mark_all_notifications_read_usecase.dart';
 import 'package:driver_app/features/notifications/domain/usecases/mark_notification_read_usecase.dart';
+import 'package:driver_app/features/notifications/presentation/content/notifications_strings.dart';
 import 'package:driver_app/features/notifications/presentation/controllers/notifications_controller.dart';
+import 'package:driver_app/features/notifications/presentation/widgets/notifications_popover_panel.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_usecase.dart';
@@ -284,6 +286,24 @@ void main() {
         find.bySemanticsLabel(RegExp(r'Notifications, 3 unread')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('should open the notifications popover from the bell',
+        (tester) async {
+      await _pumpScreen(
+        tester,
+        repo: _GatedTripRepository(tripsResult: const Right([])),
+      );
+      await _settle(tester);
+
+      await tester.tap(
+        find.bySemanticsLabel(RegExp(r'^Notifications$')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(NotificationsPopoverPanel), findsOneWidget);
+      expect(find.text(NotificationsStrings.emptyTitle), findsOneWidget);
     });
 
     testWidgets('should hide the bell badge when there are no unread',

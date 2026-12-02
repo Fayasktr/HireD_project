@@ -20,7 +20,9 @@ class TripsHomeHeader extends StatelessWidget {
 
   /// Badge count for the notification bell (0 hides the badge).
   final int unreadNotificationCount;
-  final VoidCallback onNotificationsPressed;
+
+  /// Called with the bell's context so the popover can anchor to it.
+  final ValueChanged<BuildContext> onNotificationsPressed;
 
   /// Signed-in driver's profile image URL, or `null`.
   final String? driverProfileUrl;
@@ -106,9 +108,11 @@ class TripsHomeHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppDimensions.space8),
-          NotificationsBellButton(
-            unreadCount: unreadNotificationCount,
-            onPressed: onNotificationsPressed,
+          Builder(
+            builder: (bellContext) => NotificationsBellButton(
+              unreadCount: unreadNotificationCount,
+              onPressed: () => onNotificationsPressed(bellContext),
+            ),
           ),
         ],
       ),

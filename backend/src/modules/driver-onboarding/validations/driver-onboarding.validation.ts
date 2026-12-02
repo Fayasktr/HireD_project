@@ -9,8 +9,8 @@ import {
   completePassbookUploadSchema,
   documentTypeSchema,
   passbookUploadUrlSchema,
-} from '@/shared/driver-documents/passbook.validation.js';
-import { upsertDriverAddressSchema } from '@/shared/driver-address/index.js';
+} from '../../../shared/driver-documents/index.js';
+import { upsertDriverAddressSchema } from '../../../shared/driver-address/index.js';
 
 export { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema, upsertDriverAddressSchema };
 

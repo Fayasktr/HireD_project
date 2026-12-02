@@ -1,6 +1,6 @@
-import { env } from '@/config/env.config.js';
+import { env } from '@config/env.config.js';
 import { Request, Response, NextFunction } from 'express';
-import { sendError, sendSuccess } from '@/shared/utils/response.util.js';
+import { sendError, sendSuccess } from '@shared/utils/response.util.js';
 import { IAuthService } from '../services/auth.service.js';
 import { AccountSuspendedError, DomainError, UnauthorizedError } from '../types/auth.types.js';
 

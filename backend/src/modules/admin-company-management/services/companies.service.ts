@@ -7,11 +7,11 @@
  */
 
 import crypto from 'node:crypto';
-import { logger } from '@/shared/utils/logger.util.js';
-import { DuplicateError, NotFoundError, BadRequestError } from '@/shared/errors/app.error.js';
-import { IEmailService, emailUtil } from '@/shared/utils/email.util.js';
-import { CompanyCreditSummary } from '@/shared/credit/revolving-credit.helper.js';
-import { IPasswordHasher, argon2PasswordHasher } from '@/shared/security/password-hasher.js';
+import { logger } from '../../../shared/utils/logger.util.js';
+import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
+import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
+import { CompanyCreditSummary } from '@shared/credit/revolving-credit.helper.js';
+import { IPasswordHasher, argon2PasswordHasher } from '../../../shared/security/index.js';
 import {
   ICompaniesService,
   ICompaniesRepository,

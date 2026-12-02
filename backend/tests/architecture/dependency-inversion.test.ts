@@ -5,10 +5,10 @@
 
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { IAuthRepository } from '@/modules/auth/repositories/auth.repository.js';
-import { UserEntity, RefreshTokenEntity, UserRole, UserStatus, CreateUserDto } from '@/modules/auth/types/auth.types.js';
-import { AuthService } from '@/modules/auth/services/auth.service.js';
-import { NotFoundError } from '@/shared/errors/app.error.js';
+import { IAuthRepository } from '../../src/modules/auth/repositories/auth.repository.js';
+import { UserEntity, RefreshTokenEntity, UserRole, UserStatus, CreateUserDto } from '../../src/modules/auth/types/auth.types.js';
+import { AuthService } from '../../src/modules/auth/services/auth.service.js';
+import { NotFoundError } from '../../src/shared/errors/app.error.js';
 
 /**
  * Pure In-Memory implementation of IAuthRepository.

@@ -3,16 +3,14 @@
  */
 
 import {
+  IAdminReportsRepository,
+  IDriverDelaysReportService,
   DriverDelaysQueryDto,
   DriverDelaysReportDto,
   DriverDelayItemDto,
   DriverDelaysSummaryDto,
 } from '../../types/admin-reports.types.js';
-import {
-  IAdminReportsRepository,
-  IDriverDelaysReportService,
-} from '../../types/admin-reports.raw.types.js';
-import { round2, paginate, parseDateRange, calculatePercentage } from '@/shared/reporting/reporting.helpers.js';
+import { round2, paginate, parseDateRange, calculatePercentage } from '../../../../shared/reporting/index.js';
 
 export class DriverDelaysReportService implements IDriverDelaysReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}

@@ -1,5 +1,5 @@
-import { ForbiddenError, UnauthorizedError } from '@/shared/errors/app.error.js';
-import { IPasswordHasher, argon2PasswordHasher } from '@/shared/security/password-hasher.js';
+import { ForbiddenError, UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { IPasswordHasher, argon2PasswordHasher } from '../../../shared/security/index.js';
 import { IDriverAuthRepository } from '../repositories/driver-auth.repository.js';
 import { ResetDriverPasswordDto, VerifyDriverPasswordResetOtpDto } from '../types/driver-auth.types.js';
 import { DriverPasswordResetTokenService, driverPasswordResetTokenService } from './driver-password-reset-token.service.js';

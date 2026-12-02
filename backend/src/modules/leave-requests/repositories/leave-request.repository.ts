@@ -6,8 +6,8 @@ import {
   Prisma,
   PrismaClient,
 } from '@prisma/client';
-import { BadRequestError } from '@/shared/errors/app.error.js';
-import { toUtcDateOnly } from '@/shared/utils/operating-hours.util.js';
+import { BadRequestError } from '@shared/errors/app.error.js';
+import { toUtcDateOnly } from '@shared/utils/operating-hours.util.js';
 import {
   FirstWeekAvailabilityEntryDto,
   ILeaveRequestRepository,

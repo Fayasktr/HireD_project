@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resetDriverPasswordSchema, sendOtpSchema, verifyDriverPasswordResetOtpSchema } from '@/modules/driver-auth/validations/driver-auth.validation.js';
+import { resetDriverPasswordSchema, sendOtpSchema, verifyDriverPasswordResetOtpSchema } from '../src/modules/driver-auth/validations/driver-auth.validation.js';
 
 describe('Driver authentication validation', () => {
   it.each(['+919900000001', '+916000000000'])('accepts Indian mobile number %s', (phone) => {

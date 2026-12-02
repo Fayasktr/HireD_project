@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createAdminDriverSchema } from '@/modules/admin-drivers/validations/admin-drivers.validation.js';
+import { createAdminDriverSchema } from '../../src/modules/admin-drivers/validations/admin-drivers.validation.js';
 
 describe('Admin Drivers Validation Schema Unit Tests', () => {
   it('should successfully validate a complete valid payload and sanitize fields', async () => {

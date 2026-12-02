@@ -3,7 +3,7 @@ import {
   getIndianRegistrationValidationError,
   isValidPermanentIndianRegistration,
   normalizeIndianRegistrationNumber,
-} from '@/shared/validation/vehicle-registration.util.js';
+} from '../../src/shared/validation/vehicle-registration.util.js';
 
 describe('Permanent Indian Vehicle Registration Validator', () => {
   it.each([

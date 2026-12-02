@@ -1,13 +1,13 @@
-import type { IAdminStatementsService } from '@/modules/admin-statements/types/admin-statements.types.js';
+import type { IAdminStatementsService } from '@modules/admin-statements/types/admin-statements.types.js';
 import { canReviewApproval } from '../approval-review.policy.js';
-import { env } from '@/config/env.config.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
-import { logger } from '@/shared/utils/logger.util.js';
+import { env } from '@config/env.config.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
+import { logger } from '@shared/utils/logger.util.js';
 import {
   calculateOperatingDueAt,
   calculateOperatingElapsedMs,
   OperatingHoursConfig,
-} from '@/shared/utils/operating-hours.util.js';
+} from '@shared/utils/operating-hours.util.js';
 import {
   ApprovalEscalationSweepResult,
   ApprovalListResponse,

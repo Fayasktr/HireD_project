@@ -1,8 +1,8 @@
 import { TripPayoutHoldStatus } from '@prisma/client';
-import { isDashboardTripDelayed } from '@/shared/utils/dashboard-trip-delay.util.js';
-import { ForbiddenError } from '@/shared/errors/app.error.js';
-import { hasPriceVisibility } from '@/shared/constants/staff-roles.js';
-import { resolveRegionScope } from '@/shared/utils/region-scope.util.js';
+import { isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util.js';
+import { ForbiddenError } from '@shared/errors/app.error.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import type {
   DashboardActor,
   DashboardAlertItemDto,

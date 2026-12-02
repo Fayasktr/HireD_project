@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AvailabilityResponseStatus, LeaveRequestStatus, type PrismaClient } from '@prisma/client';
-import { BadRequestError, ForbiddenError } from '@/shared/errors/app.error.js';
-import { PrismaLeaveRequestRepository } from '@/modules/leave-requests/repositories/leave-request.repository.js';
-import { LeaveRequestService } from '@/modules/leave-requests/services/leave-request.service.js';
+import { BadRequestError, ForbiddenError } from '../../src/shared/errors/app.error.js';
+import { PrismaLeaveRequestRepository } from '@modules/leave-requests/repositories/leave-request.repository.js';
+import { LeaveRequestService } from '../../src/modules/leave-requests/services/leave-request.service.js';
 import {
   FirstWeekAvailabilityEntryDto,
   ILeaveRequestRepository,
   LeaveRequestRecord,
   PromptCandidate,
-} from '@/modules/leave-requests/types/leave-request.types.js';
-import { INotificationService } from '@/modules/notifications/index.js';
+} from '../../src/modules/leave-requests/types/leave-request.types.js';
+import { INotificationService } from '../../src/modules/notifications/index.js';
 
 interface TestDriver {
   id: string;

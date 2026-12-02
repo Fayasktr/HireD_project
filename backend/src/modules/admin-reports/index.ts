@@ -8,12 +8,12 @@
 
 import { Router, RequestHandler } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import {
   IAdminReportsRepository,
   IAdminReportsService,
   IAdminReportsController,
-} from './types/admin-reports.raw.types.js';
+} from './types/admin-reports.types.js';
 import { PrismaAdminReportsRepository } from './repositories/admin-reports.repository.js';
 import { AdminReportsService } from './services/admin-reports.service.js';
 import { AdminReportsController } from './controllers/admin-reports.controller.js';
@@ -24,14 +24,7 @@ export * from './validations/admin-reports.validation.js';
 export * from './middlewares/admin-reports.middleware.js';
 export * from './repositories/admin-reports.repository.js';
 export * from './services/admin-reports.service.js';
-export * from './services/reports/billing-issues-report.service.js';
-export * from './services/reports/driver-delays-report.service.js';
-export * from './services/reports/client-performance-report.service.js';
-export * from './services/reports/driver-payouts-report.service.js';
-export * from './services/reports/trips-summary-report.service.js';
-export * from './services/reports/orders-summary-report.service.js';
-export * from './services/reports/driver-work-activity-report.service.js';
-export * from './services/reports/revenue-summary-report.service.js';
+export * from './services/reports/index.js';
 export * from './controllers/admin-reports.controller.js';
 export * from './routes/admin-reports.routes.js';
 

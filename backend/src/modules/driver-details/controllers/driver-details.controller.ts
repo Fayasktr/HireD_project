@@ -1,10 +1,6 @@
 import { Request, Response } from 'express';
-import { sendSuccess } from '@/shared/utils/response.util.js';
-import {
-  completePassbookUploadSchema,
-  documentTypeSchema,
-  passbookUploadUrlSchema,
-} from '@/shared/driver-documents/passbook.validation.js';
+import { sendSuccess } from '../../../shared/utils/response.util.js';
+import { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema } from '../../../shared/driver-documents/index.js';
 import {
   patchLocationSchema,
   patchOperationalDetailsSchema,
@@ -12,7 +8,7 @@ import {
   updateLocationSchema,
   updateOperationalDetailsSchema,
   updateVehicleSchema,
-} from '@/modules/driver-onboarding/validations/driver-onboarding.validation.js';
+} from '../../driver-onboarding/validations/driver-onboarding.validation.js';
 import { IDriverDetailsService } from '../services/driver-details.service.js';
 import { IDriverVehicleCapabilitiesService } from '../services/driver-vehicle-capabilities.service.js';
 import { IDriverAccountSecurityService } from '../services/driver-account-security.service.js';

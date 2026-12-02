@@ -4,11 +4,11 @@ import {
   MAX_CREDIT_AMOUNT,
   notifyCreditLimitReachedOrExceeded,
   recordCompanyCreditLedger,
-} from '@/shared/credit/revolving-credit.helper.js';
-import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@/shared/payout/outsourced-share.repository.js';
+} from '@shared/credit/revolving-credit.helper.js';
+import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository.js';
 import { canReviewApproval } from '../approval-review.policy.js';
-import { regionalApprovalWhere } from '@/shared/utils/approval-region-scope.util.js';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
+import { regionalApprovalWhere } from '@shared/utils/approval-region-scope.util.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
 import { enrichApprovalRecords } from './approvals-enrichment.helper.js';
 import {
   ApprovalRequestRecord,

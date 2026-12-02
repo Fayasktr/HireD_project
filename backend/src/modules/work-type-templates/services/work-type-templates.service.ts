@@ -1,4 +1,4 @@
-import { ConflictError, NotFoundError } from '@/shared/errors/app.error.js';
+import { ConflictError, NotFoundError } from '@shared/errors/app.error.js';
 import type { IWorkTypeTemplatesRepository } from '../repositories/work-type-templates.repository.js';
 import type {
   CreateWorkTypeTemplateDto,

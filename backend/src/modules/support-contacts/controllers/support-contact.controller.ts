@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { sendSuccess } from '@/shared/utils/response.util.js';
+import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { SupportContactService } from '../services/support-contact.service.js';
 import type { SupportContactInput } from '../validations/support-contact.validation.js';
 

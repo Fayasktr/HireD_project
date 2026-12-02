@@ -7,10 +7,8 @@
  */
 
 import { Router, RequestHandler } from 'express';
-import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
-import {
-  IAdminReportsController,
-} from '../types/admin-reports.raw.types.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
+import { IAdminReportsController } from '../types/admin-reports.types.js';
 import {
   billingIssuesQuerySchema,
   driverDelaysQuerySchema,

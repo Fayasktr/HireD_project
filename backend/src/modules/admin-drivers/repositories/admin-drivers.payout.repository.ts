@@ -2,14 +2,14 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import {
   postDriverPayout,
   postTripEarning,
-} from '@/modules/financial-ledger/repositories/ledger-posting.repository.js';
+} from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
 import {
   CreatePayoutBatchPersistenceInput,
   CreatePayoutBatchResult,
   DriverPayoutBatchWithRelations,
   PendingCreditedTripDto,
 } from '../types/admin-drivers.types.js';
-import { ConflictError } from '@/shared/errors/app.error.js';
+import { ConflictError } from '@shared/errors/app.error.js';
 import { driverNameSelect, mapPayoutBatchRecord } from './admin-drivers.repository.mapper.js';
 
 // driver wallet settlement and payout batch repository helpers

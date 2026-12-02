@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_CREDIT_AMOUNT } from '@/shared/credit/revolving-credit.helper.js';
-import { BadRequestError, NotFoundError } from '@/shared/errors/app.error.js';
-import type { IRouteDistanceProvider } from '@/shared/routing/route-distance.provider.js';
-import { estimateTransit } from '@/shared/utils/distance.util.js';
-import { PriceChartsService } from '@/modules/admin-price-charts/services/price-charts.service.js';
-import { DriverType } from '@/modules/admin-price-charts/types/price-charts.types.js';
+import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
+import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
+import { estimateTransit } from '@shared/utils/distance.util.js';
+import { PriceChartsService } from '@modules/admin-price-charts/services/price-charts.service.js';
+import { DriverType } from '@modules/admin-price-charts/types/price-charts.types.js';
 import {
   estimateClientFareQuerySchema,
   updateCreditLimitSchema,
-} from '@/modules/admin-price-charts/validations/price-charts.validation.js';
+} from '@modules/admin-price-charts/validations/price-charts.validation.js';
 
 class MockPriceChartsRepository {
   public defaultChart = {

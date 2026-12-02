@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { sendSuccess } from '@/shared/utils/response.util.js';
+import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { driverLoginSchema, driverLogoutSchema, refreshDriverTokenSchema, registerDeviceTokenSchema, registerDriverSchema, resetDriverPasswordSchema, sendOtpSchema, verifyDriverPasswordResetOtpSchema, verifyOtpSchema } from '../validations/driver-auth.validation.js';
 import { IDriverAuthService } from '../services/driver-auth.service.js';
 export class DriverAuthController {

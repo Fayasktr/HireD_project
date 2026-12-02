@@ -1,9 +1,9 @@
 // Shared Staff JWT + RBAC guard
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { UnauthorizedError, ForbiddenError } from '@/shared/errors/app.error.js';
-import { env } from '@/config/env.config.js';
-import { ALL_STAFF_ROLES } from '@/shared/constants/staff-roles.js';
+import { UnauthorizedError, ForbiddenError } from '../errors/app.error.js';
+import { env } from '../../config/env.config.js';
+import { ALL_STAFF_ROLES } from '../constants/staff-roles.js';
 
 export const DEFAULT_STAFF_ROLES = ALL_STAFF_ROLES;
 export const DEFAULT_ADMIN_ROLES = ALL_STAFF_ROLES;

@@ -1,14 +1,4 @@
-export interface DispatchedTripDetailsDto {
-  id: string;
-  code: string;
-  status: string;
-  driverId: string;
-  driverName: string;
-  driverPhone: string;
-  vehicleNumber: string;
-  scheduledAt: string;
-  dropOtp: string;
-}
+import type { DispatchedTripDetailsDto } from './admin-orders.dispatch.types.js';
 
 export enum OrderStatus {
   DRAFT = 'DRAFT',

@@ -8,15 +8,15 @@
 
 import { randomBytes, createHash } from 'node:crypto';
 import { IAuthRepository } from '../repositories/auth.repository.js';
-import { IPasswordHasher } from '@/shared/security/password-hasher.js';
+import { IPasswordHasher } from '../../../shared/security/password-hasher.js';
 import { Argon2PasswordHasher } from './argon2-password-hasher.js';
 import { IAccessTokenIssuer, JwtAccessTokenIssuer } from './access-token-issuer.js';
 import { ILoginLockoutStore, InMemoryLoginLockoutStore } from './login-lockout-store.js';
-import { env } from '@/config/env.config.js';
-import { IEmailService, emailUtil } from '@/shared/utils/email.util.js';
-import { logger } from '@/shared/utils/logger.util.js';
-import { BadRequestError, ConflictError, PasswordReusedError } from '@/shared/errors/app.error.js';
-import type { AdminChangePasswordInput } from '../validations/auth.validation.js';
+import { env } from '../../../config/env.config.js';
+import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
+import { logger } from '../../../shared/utils/logger.util.js';
+import { BadRequestError, ConflictError, PasswordReusedError } from '@shared/errors/app.error.js';
+import type { AdminChangePasswordInput } from '@modules/auth/validations/auth.validation.js';
 import {
   UserEntity,
   UserRole,

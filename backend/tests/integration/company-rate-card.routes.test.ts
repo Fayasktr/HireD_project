@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import express, { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PriceChartsController } from '@/modules/admin-price-charts/controllers/price-charts.controller.js';
-import { createCompanyPriceChartsRouter } from '@/modules/admin-price-charts/routes/price-charts.routes.js';
-import { PriceChartsService } from '@/modules/admin-price-charts/services/price-charts.service.js';
-import { errorHandlerMiddleware } from '@/shared/middleware/error.handler.middleware.js';
-import type { IRouteDistanceProvider } from '@/shared/routing/route-distance.provider.js';
+import { PriceChartsController } from '@modules/admin-price-charts/controllers/price-charts.controller.js';
+import { createCompanyPriceChartsRouter } from '@modules/admin-price-charts/routes/price-charts.routes.js';
+import { PriceChartsService } from '@modules/admin-price-charts/services/price-charts.service.js';
+import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
 
 describe('Company Rate Card & Fare Estimation Routes', () => {
   const companyId = randomUUID();

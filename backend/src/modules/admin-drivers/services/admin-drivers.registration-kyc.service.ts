@@ -21,9 +21,9 @@ import {
   ConflictError,
   DuplicateError,
   NotFoundError,
-} from '@/shared/errors/app.error.js';
-import { logger } from '@/shared/utils/logger.util.js';
-import { INotificationService } from '@/modules/notifications/index.js';
+} from '@shared/errors/app.error.js';
+import { logger } from '@shared/utils/logger.util.js';
+import { INotificationService } from '@modules/notifications/index.js';
 
 export interface RegistrationKycHost {
   readonly repository: IAdminDriversRepository;

@@ -16,15 +16,15 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminOrdersService } from '@/modules/admin-orders/services/admin-orders.service.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 import {
   AdminOrderEntity,
   AdminOrderProps,
   OrderStatus,
   OrderSource,
-} from '@/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError } from '@/shared/errors/app.error.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types.js';
+import { NotFoundError } from '../../src/shared/errors/app.error.js';
 
 describe('AdminOrdersService.freezeOrderPayroll Unit Tests (ADM-031 / US-068)', () => {
   let repository: InMemoryAdminOrdersRepository;

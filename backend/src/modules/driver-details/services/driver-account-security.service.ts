@@ -2,9 +2,9 @@ import {
   BadRequestError,
   ConflictError,
   NotFoundError,
-} from '@/shared/errors/app.error.js';
-import { argon2PasswordHasher, IPasswordHasher } from '@/shared/security/password-hasher.js';
-import { IPhoneOtpVerifier, createPhoneOtpVerifier } from '@/modules/driver-auth/services/phone-otp.verifier.js';
+} from '../../../shared/errors/app.error.js';
+import { argon2PasswordHasher, IPasswordHasher } from '../../../shared/security/index.js';
+import { IPhoneOtpVerifier, createPhoneOtpVerifier } from '../../driver-auth/services/phone-otp.verifier.js';
 import { IDriverAccountSecurityRepository } from '../repositories/driver-account-security.repository.js';
 import { createEmailOtpVerifier, IEmailOtpVerifier } from './email-otp.verifier.js';
 

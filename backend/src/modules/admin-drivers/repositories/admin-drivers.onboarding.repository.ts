@@ -12,11 +12,11 @@ import {
   REQUIRED_KYC_SLOTS,
   ReviewBankDocumentDto,
 } from '../types/admin-drivers.types.js';
-import { BadRequestError, ConflictError, NotFoundError } from '@/shared/errors/app.error.js';
+import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
 import {
   normalizeFieldRejectionReasons,
   normalizeRejectedFields,
-} from '@/shared/driver-bank/index.js';
+} from '@shared/driver-bank/index.js';
 import {
   driverPreferredZonesInclude,
   driverUserInclude,

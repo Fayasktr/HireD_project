@@ -18,7 +18,7 @@ import {
   UpdateStatementStatusInput,
   SettleBankPaymentInput,
   ListStatementsQueryDto,
-} from '@/modules/admin-statements/types/admin-statements.types.js';
+} from '../../src/modules/admin-statements/types/admin-statements.types.js';
 
 export class InMemoryAdminStatementsRepository implements IAdminStatementsRepository {
   public statements = new Map<string, StatementDetailWithRelations>();

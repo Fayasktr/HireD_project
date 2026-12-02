@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
-import { createApp } from '@/app.js';
-import { createCompanyAuthModule } from '@/modules/company-auth/index.js';
-import { companyTokenService } from '@/modules/company-auth/services/company-token.service.js';
+import { createApp } from '../../src/app.js';
+import { createCompanyAuthModule } from '../../src/modules/company-auth/index.js';
+import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
 import { createInMemoryCompanyTestHarness } from '../helpers/in-memory-company.repository.js';
 
 describe('Company Profile API Routes Integration Tests (PATCH /api/v1/company/profile)', () => {

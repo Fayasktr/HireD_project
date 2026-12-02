@@ -1,15 +1,15 @@
-import { INotificationService } from '@/modules/notifications/index.js';
+import { INotificationService } from '@modules/notifications/index.js';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@/shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port.js';
 import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
-} from '@/shared/errors/app.error.js';
-import { logger } from '@/shared/utils/logger.util.js';
+} from '@shared/errors/app.error.js';
+import { logger } from '@shared/utils/logger.util.js';
 import {
   BackdatedReviewItemDto,
   BackdatedTripRecord,

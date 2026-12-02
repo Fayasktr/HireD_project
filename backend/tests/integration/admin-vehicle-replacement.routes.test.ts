@@ -11,15 +11,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '@/app.js';
-import { createAdminTelemetryModule } from '@/modules/admin-telemetry/index.js';
+import { createApp } from '../../src/app.js';
+import { createAdminTelemetryModule } from '../../src/modules/admin-telemetry/index.js';
 import { InMemoryAdminTelemetryRepository } from '../helpers/in-memory-admin-telemetry.repository.js';
 import { InMemoryAdminVehicleReplacementRepository } from '../helpers/in-memory-admin-vehicle-replacement.repository.js';
 import {
   TripForReplacementRecord,
   VehicleForReplacementRecord,
-} from '@/modules/admin-telemetry/types/admin-vehicle-replacement.types.js';
-import { env } from '@/config/env.config.js';
+} from '../../src/modules/admin-telemetry/types/admin-vehicle-replacement.types.js';
+import { env } from '../../src/config/env.config.js';
 
 describe('Admin Vehicle Replacement API Routes Integration Tests (ADM-021 / US-051)', () => {
   let telemetryRepo: InMemoryAdminTelemetryRepository;

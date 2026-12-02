@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
-import { createApp } from '@/app.js';
-import { createAdminDriversModule } from '@/modules/admin-drivers/index.js';
+import { createApp } from '../../src/app.js';
+import { createAdminDriversModule } from '../../src/modules/admin-drivers/index.js';
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
-import { DriverStatus } from '@/modules/admin-drivers/types/admin-drivers.types.js';
+import { DriverStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 
 describe('Admin Drivers Routes Integration Tests (POST /api/v1/staff/drivers)', () => {
   let repository: InMemoryAdminDriversRepository;

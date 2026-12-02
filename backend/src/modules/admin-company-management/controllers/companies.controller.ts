@@ -1,5 +1,5 @@
-import { resolveRegionScope } from '@/shared/utils/region-scope.util.js';
-import { canViewCompanyFinance } from '@/shared/middleware/company-finance-access.middleware.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { canViewCompanyFinance } from '@shared/middleware/company-finance-access.middleware.js';
 import type { CompanyPublicDto } from '../types/companies.types.js';
 /**
  * ==============================================================================
@@ -11,8 +11,8 @@ import type { CompanyPublicDto } from '../types/companies.types.js';
 
 import { Request, Response, NextFunction } from 'express';
 import { ICompaniesService, ListCompaniesQueryDto } from '../types/companies.types.js';
-import { sendSuccess, sendError } from '@/shared/utils/response.util.js';
-import { AppError } from '@/shared/errors/app.error.js';
+import { sendSuccess, sendError } from '../../../shared/utils/response.util.js';
+import { AppError } from '../../../shared/errors/app.error.js';
 
 export interface ICompaniesController {
   createCompany(req: Request, res: Response, next?: NextFunction): Promise<void>;

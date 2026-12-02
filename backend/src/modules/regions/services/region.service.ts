@@ -1,4 +1,4 @@
-import { BadRequestError, DuplicateError, NotFoundError } from '@/shared/errors/app.error.js';
+import { BadRequestError, DuplicateError, NotFoundError } from '../../../shared/errors/app.error.js';
 import {
   CreateRegionDto,
   IPublicRegionService,

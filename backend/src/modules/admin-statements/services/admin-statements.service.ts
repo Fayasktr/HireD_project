@@ -6,10 +6,10 @@ import {
   DuplicateError,
   ForbiddenError,
   NotFoundError,
-} from '@/shared/errors/app.error.js';
-import { emailUtil, IEmailService } from '@/shared/utils/email.util.js';
-import { logger } from '@/shared/utils/logger.util.js';
-import { INotificationService, noopNotificationService } from '@/modules/notifications/index.js';
+} from '@shared/errors/app.error.js';
+import { emailUtil, IEmailService } from '@shared/utils/email.util.js';
+import { logger } from '@shared/utils/logger.util.js';
+import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
 import {
   ExportFormat,
   ExportStatementResultDto,

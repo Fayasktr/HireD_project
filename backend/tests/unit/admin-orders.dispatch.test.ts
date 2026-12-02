@@ -9,15 +9,15 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AdminOrdersService } from '@/modules/admin-orders/services/admin-orders.service.js';
-import type { INotificationService } from '@/modules/notifications/index.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
+import type { INotificationService } from '../../src/modules/notifications/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 import {
   AdminOrderEntity,
   OrderSource,
   OrderStatus,
-} from '@/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError, BadRequestError, ForbiddenError } from '@/shared/errors/app.error.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types.js';
+import { NotFoundError, BadRequestError, ForbiddenError } from '../../src/shared/errors/app.error.js';
 
 describe('AdminOrdersService - Direct Driver Dispatch Unit Tests (ADM-018 / US-041)', () => {
   let repo: InMemoryAdminOrdersRepository;

@@ -8,7 +8,7 @@
 
 import { Router, RequestHandler } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import {
   IAdminStatementsRepository,
   IAdminStatementsService,
@@ -21,12 +21,12 @@ import { createAdminStatementsRouter } from './routes/admin-statements.routes.js
 import { StatementBillingCalculator } from './services/statement-billing-calculator.js';
 import { HtmlStatementInvoicePresenter } from './services/statement-invoice-presenter.js';
 import { StatementExportPresenter } from './services/statement-export-presenter.js';
-import { IEmailService, emailUtil } from '@/shared/utils/email.util.js';
+import { IEmailService, emailUtil } from '../../shared/utils/email.util.js';
 import {
   INotificationService,
   notificationService as defaultNotificationService,
   noopNotificationService,
-} from '@/modules/notifications/index.js';
+} from '../notifications/index.js';
 
 export * from './types/admin-statements.types.js';
 export * from './validations/admin-statements.validation.js';

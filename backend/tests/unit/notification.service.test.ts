@@ -1,18 +1,18 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { DriverDevicePlatform } from '@prisma/client';
 import type { Messaging, BatchResponse } from 'firebase-admin/messaging';
-import { NotificationService } from '@/modules/notifications/services/notification.service.js';
-import { PrismaNotificationRepository } from '@/modules/notifications/repositories/notification.repository.js';
+import { NotificationService } from '../../src/modules/notifications/services/notification.service.js';
+import { PrismaNotificationRepository } from '../../src/modules/notifications/repositories/notification.repository.js';
 import {
   PrismaDriverDeviceRepository,
   type IDriverDeviceRepository,
   type ActiveDriverDeviceRecord,
-} from '@/modules/notifications/repositories/driver-device.repository.js';
+} from '../../src/modules/notifications/repositories/driver-device.repository.js';
 import { InMemoryNotificationRepository } from '../helpers/in-memory-notification.repository.js';
-import { AdminDriversService } from '@/modules/admin-drivers/services/admin-drivers.service.js';
+import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
-import { AdminDriverEntity, DriverStatus } from '@/modules/admin-drivers/types/admin-drivers.types.js';
-import { AdminOrdersService } from '@/modules/admin-orders/services/admin-orders.service.js';
+import { AdminDriverEntity, DriverStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 
 describe('NotificationService Unit Tests', () => {

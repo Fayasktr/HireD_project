@@ -5,7 +5,7 @@ import {
   IAdminDriversRepository,
   OnboardingDirectoryQueryDto,
 } from '../types/admin-drivers.types.js';
-import { logger } from '@/shared/utils/logger.util.js';
+import { logger } from '@shared/utils/logger.util.js';
 
 export interface DirectoryServiceHost {
   readonly repository: IAdminDriversRepository;

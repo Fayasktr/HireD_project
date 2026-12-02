@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
-import { notificationService } from '@/modules/notifications/index.js';
+import { notificationService } from '@modules/notifications/index.js';
 import { ApprovalsController } from './controllers/approvals.controller.js';
 import { PrismaApprovalsRepository } from './repositories/approvals.repository.js';
 import { createApprovalsRouter } from './routes/approvals.routes.js';

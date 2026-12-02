@@ -1,8 +1,8 @@
-import { BadRequestError, ForbiddenError } from '@/shared/errors/app.error.js';
+import { BadRequestError, ForbiddenError } from '@shared/errors/app.error.js';
 import { Request, Response, NextFunction } from 'express';
-import { hasPriceVisibility } from '@/shared/constants/staff-roles.js';
-import { resolveRegionScope } from '@/shared/utils/region-scope.util.js';
-import { sendSuccess } from '@/shared/utils/response.util.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { sendSuccess } from '@shared/utils/response.util.js';
 import { IAdminOrdersController, IAdminOrdersService, OrderActorContext } from '../types/admin-orders.types.js';
 
 export class AdminOrdersController implements IAdminOrdersController {

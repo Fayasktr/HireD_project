@@ -1,6 +1,6 @@
 import { jwtVerify, SignJWT } from 'jose';
-import { UnauthorizedError } from '@/shared/errors/app.error.js';
-import { env } from '@/config/env.config.js';
+import { UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { env } from '../../../config/env.config.js';
 
 const encoder = new TextEncoder();
 const AUDIENCE = 'driver-onboarding';

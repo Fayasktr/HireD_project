@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { postTripEarning } from '@/modules/financial-ledger/repositories/ledger-posting.repository.js';
+import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
 
 export async function lockOutsourcedTrip(tx: Prisma.TransactionClient, tripId: string): Promise<void> {
   await tx.$queryRaw`SELECT "id" FROM "trips" WHERE "id" = ${tripId}::uuid FOR UPDATE`;

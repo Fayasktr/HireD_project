@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ConflictError, ForbiddenError } from '@/shared/errors/app.error.js';
+import { ConflictError, ForbiddenError } from '@shared/errors/app.error.js';
 import {
   editPreStartTripSchema,
   editTripAmountSchema,
-} from '@/modules/admin-orders/validations/admin-trips-day3.validation.js';
-import { TripPreStartEditService } from '@/modules/admin-orders/services/trip-prestart-edit.service.js';
+} from '@modules/admin-orders/validations/admin-trips-day3.validation.js';
+import { TripPreStartEditService } from '@modules/admin-orders/services/trip-prestart-edit.service.js';
 import {
   TRIP_AMOUNT_BILLED_LOCK_MESSAGE,
   TripAmountEditService,
-} from '@/modules/admin-orders/services/trip-amount-edit.service.js';
-import { applyPriceMasking } from '@/modules/trip-logs/services/trip-logs.mapper.js';
-import { applyTripAmountEdit } from '@/modules/admin-orders/repositories/admin-orders-trip-edit.repository.js';
+} from '@modules/admin-orders/services/trip-amount-edit.service.js';
+import { applyPriceMasking } from '@modules/trip-logs/services/trip-logs.mapper.js';
+import { applyTripAmountEdit } from '@modules/admin-orders/repositories/admin-orders-trip-edit.repository.js';
 
 const REGION_KOCHI = '11111111-1111-4111-8111-111111111111';
 const REGION_TVM = '22222222-2222-4222-8222-222222222222';

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_CREDIT_AMOUNT } from '@/shared/credit/revolving-credit.helper.js';
+import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
 
 export const companyIdParamSchema = z
   .object({

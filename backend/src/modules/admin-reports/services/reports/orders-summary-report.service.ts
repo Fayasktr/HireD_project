@@ -4,16 +4,14 @@
 
 import { TripStatus, OrderStatus, OrderSource, TripOutcome } from '@prisma/client';
 import {
+  IAdminReportsRepository,
+  IOrdersSummaryReportService,
   OrdersSummaryQueryDto,
   OrdersSummaryReportDto,
   ChannelMetricsDto,
   OrderStatusCrossTabDto,
 } from '../../types/admin-reports.types.js';
-import {
-  IAdminReportsRepository,
-  IOrdersSummaryReportService,
-} from '../../types/admin-reports.raw.types.js';
-import { parseDateRange, calculatePercentage } from '@/shared/reporting/reporting.helpers.js';
+import { parseDateRange, calculatePercentage } from '../../../../shared/reporting/index.js';
 
 export class OrdersSummaryReportService implements IOrdersSummaryReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}

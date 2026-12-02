@@ -1,5 +1,5 @@
-import { env } from '@/config/env.config.js';
-import { Coordinates } from '@/shared/utils/distance.util.js';
+import { env } from '@config/env.config.js';
+import { Coordinates } from '@shared/utils/distance.util.js';
 import { GoogleRoutesProvider } from './google-routes.provider.js';
 import {
   HaversineRouteDistanceProvider,

@@ -7,13 +7,13 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminRecoveryService } from '@/modules/admin-recovery/services/admin-recovery.service.js';
+import { AdminRecoveryService } from '../../src/modules/admin-recovery/services/admin-recovery.service.js';
 import { InMemoryAdminRecoveryRepository } from '../helpers/in-memory-admin-recovery.repository.js';
 import {
   AdminTripRecoveryEntity,
   RescueDriverSummaryDto,
-} from '@/modules/admin-recovery/types/admin-recovery.types.js';
-import { NotFoundError, BadRequestError } from '@/shared/errors/app.error.js';
+} from '../../src/modules/admin-recovery/types/admin-recovery.types.js';
+import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
 
 describe('AdminRecoveryService — Recover Trip Unit Tests (ADM-029)', () => {
   let repository: InMemoryAdminRecoveryRepository;

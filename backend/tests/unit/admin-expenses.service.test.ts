@@ -8,15 +8,15 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminExpensesService } from '@/modules/admin-expenses/services/admin-expenses.service.js';
+import { AdminExpensesService } from '../../src/modules/admin-expenses/services/admin-expenses.service.js';
 import { InMemoryAdminExpensesRepository } from '../helpers/in-memory-admin-expenses.repository.js';
-import { AdminExpenseEntity } from '@/modules/admin-expenses/types/admin-expenses.types.js';
+import { AdminExpenseEntity } from '../../src/modules/admin-expenses/types/admin-expenses.types.js';
 import {
   NotFoundError,
   ConflictError,
   BadRequestError,
   UnauthorizedError,
-} from '@/shared/errors/app.error.js';
+} from '../../src/shared/errors/app.error.js';
 
 describe('AdminExpensesService Unit Tests (ADM-023 / US-055)', () => {
   let repository: InMemoryAdminExpensesRepository;

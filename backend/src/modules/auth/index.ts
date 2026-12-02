@@ -4,7 +4,7 @@
 // ==============================================================================
 
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import { IAuthRepository, PrismaAuthRepository } from './repositories/auth.repository.js';
 import { IAuthService, AuthService } from './services/auth.service.js';
 import { IAuthController, AuthController } from './controllers/auth.controller.js';
@@ -25,7 +25,7 @@ export * from './routes/auth.routes.js';
 export * from './validations/auth.schemas.js';
 export * from './validations/auth.validation.js';
 export * from './middlewares/auth.middleware.js';
-export type { IPasswordHasher } from '@/shared/security/password-hasher.js';
+export type { IPasswordHasher } from '../../shared/security/password-hasher.js';
 
 export interface AuthModule {
   repository: IAuthRepository;

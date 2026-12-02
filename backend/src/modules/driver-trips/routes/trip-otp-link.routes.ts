@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { asyncHandler } from '@/shared/utils/async.handler.util.js';
+import { asyncHandler } from '@shared/utils/async.handler.util.js';
 import type { TripOtpEmailRepository } from '../repositories/trip-otp-email.repository.js';
 import { verifyTripOtpLink } from '../services/trip-otp-link.service.js';
 

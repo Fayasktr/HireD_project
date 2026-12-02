@@ -2,7 +2,7 @@ import type {
   RecordTripActivityInput,
   TripActivityActorType,
   TripActivityEventType,
-} from '@/shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port.js';
 
 export type TripActivityCategory =
   | 'DISPATCH'

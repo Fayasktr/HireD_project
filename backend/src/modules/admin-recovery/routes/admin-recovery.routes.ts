@@ -9,7 +9,7 @@
  */
 
 import { Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import { IAdminRecoveryController } from '../types/admin-recovery.types.js';
 import {
   authenticateAdmin,

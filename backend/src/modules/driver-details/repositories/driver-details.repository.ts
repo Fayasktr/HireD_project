@@ -3,18 +3,18 @@ import {
   CompletePassbookUploadDto,
   DriverDocumentSide,
   DriverDocumentType,
-} from '@/shared/driver-documents/types.js';
+} from '../../../shared/driver-documents/index.js';
 import {
   normalizeFieldRejectionReasons,
   normalizeRejectedFields,
-} from '@/shared/driver-bank/index.js';
+} from '../../../shared/driver-bank/index.js';
 import {
   DRIVER_ADDRESS_SELECT,
   DriverAddressResponseDto,
   NormalizedDriverAddressInput,
   mapDriverAddressRecord,
   toDriverAddressPersistence,
-} from '@/shared/driver-address/index.js';
+} from '../../../shared/driver-address/index.js';
 import {
   DriverDetailsDocument,
   DriverDetailsRecord,

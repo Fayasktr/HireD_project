@@ -1,4 +1,4 @@
-import { NotFoundError } from '@/shared/errors/app.error.js';
+import { NotFoundError } from '@shared/errors/app.error.js';
 import type { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
 import type { DriverConcern } from '../types/driver-trips.types.js';
 

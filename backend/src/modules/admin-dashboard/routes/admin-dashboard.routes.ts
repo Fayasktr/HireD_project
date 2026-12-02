@@ -1,7 +1,7 @@
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
-import { authenticateAdmin } from '@/shared/middleware/authenticate-admin.middleware.js';
-import { validateQuery } from '@/shared/middleware/validate-request.middleware.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
+import { authenticateAdmin } from '@shared/middleware/authenticate-admin.middleware.js';
+import { validateQuery } from '@shared/middleware/validate-request.middleware.js';
 import type { AdminDashboardController } from '../controllers/admin-dashboard.controller.js';
 import {
   dashboardBaseQuerySchema,

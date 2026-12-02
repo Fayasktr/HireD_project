@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { DriverDevicePlatform } from '@prisma/client';
-import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '@/shared/errors/app.error.js';
-import { IPasswordHasher, argon2PasswordHasher } from '@/shared/security/password-hasher.js';
-import { DriverRecord, IDriverAuthRepository, REGISTRATION_CONTACT_CONFLICT } from '../repositories/driver-auth.repository.js';
+import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { IPasswordHasher, argon2PasswordHasher } from '../../../shared/security/index.js';
+import { DriverRecord, IDriverAuthRepository, REGISTRATION_CONTACT_CONFLICT } from '@modules/driver-auth/repositories/driver-auth.repository.js';
 import { DriverLoginDto, DriverLogoutDto, DriverProfile, DriverRegistrationResult, DriverSessionResult, RefreshDriverTokenDto, RegisterDeviceTokenDto, RegisterDriverDto, ResetDriverPasswordDto, VerifyDriverPasswordResetOtpDto, VerifyOtpDto } from '../types/driver-auth.types.js';
-import { OnboardingTokenIssuer, onboardingTokenService } from '@/modules/driver-onboarding/services/onboarding-token.service.js';
+import { OnboardingTokenIssuer, onboardingTokenService } from '../../driver-onboarding/services/onboarding-token.service.js';
 import { DriverTokenService, driverTokenService } from './driver-token.service.js';
 import { DriverPasswordResetService, IDriverPasswordResetService } from './driver-password-reset.service.js';
 import { DriverRefreshTokenIssuer, DriverSessionIssuer, DriverSessionService } from './driver-session.service.js';

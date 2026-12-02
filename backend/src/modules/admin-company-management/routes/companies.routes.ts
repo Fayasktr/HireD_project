@@ -1,5 +1,5 @@
-import { scopeLeadHeadTarget } from '@/shared/middleware/lead-head-review.middleware.js';
-import { requireCompanyFinance } from '@/shared/middleware/company-finance-access.middleware.js';
+import { scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware.js';
+import { requireCompanyFinance } from '@shared/middleware/company-finance-access.middleware.js';
 /**
  * ==============================================================================
  * Companies Routes: HTTP Route Definitions (V/Routes in MVCS)
@@ -10,8 +10,8 @@ import { requireCompanyFinance } from '@/shared/middleware/company-finance-acces
 
 import { RequestHandler, Router } from 'express';
 import { ICompaniesController } from '../controllers/companies.controller.js';
-import { authenticateStaff } from '@/shared/middleware/authenticate-admin.middleware.js';
-import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
 import {
   createCompanySchema,
   companyIdParamSchema,

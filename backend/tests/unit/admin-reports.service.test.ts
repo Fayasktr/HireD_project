@@ -16,14 +16,14 @@ import {
   calculatePercentage,
   paginate,
   parseDateRange,
-} from '@/modules/admin-reports/services/admin-reports.service.js';
+} from '../../src/modules/admin-reports/services/admin-reports.service.js';
 import { InMemoryAdminReportsRepository } from '../helpers/in-memory-admin-reports.repository.js';
 import {
   RawTripReportEntity,
   RawDriverReportEntity,
   RawCompanyReportEntity,
   RawOrderReportEntity,
-} from '@/modules/admin-reports/types/admin-reports.raw.types.js';
+} from '../../src/modules/admin-reports/types/admin-reports.types.js';
 
 describe('AdminReportsService Unit Tests (EPIC-17)', () => {
   let repository: InMemoryAdminReportsRepository;

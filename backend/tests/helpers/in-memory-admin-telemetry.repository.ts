@@ -11,7 +11,7 @@ import {
   LiveTripDelayInput,
   LiveTripRecord,
   LiveTripsQueryDto,
-} from '@/modules/admin-telemetry/types/admin-telemetry.types.js';
+} from '../../src/modules/admin-telemetry/types/admin-telemetry.types.js';
 
 export class InMemoryAdminTelemetryRepository implements IAdminTelemetryRepository {
   public store = new Map<string, LiveTripRecord>();

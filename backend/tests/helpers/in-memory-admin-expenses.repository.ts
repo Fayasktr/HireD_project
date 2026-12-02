@@ -12,7 +12,7 @@ import {
   IAdminExpensesRepository,
   ListExpensesQueryDto,
   UpdateExpenseReviewInput,
-} from '@/modules/admin-expenses/types/admin-expenses.types.js';
+} from '../../src/modules/admin-expenses/types/admin-expenses.types.js';
 
 export class InMemoryAdminExpensesRepository implements IAdminExpensesRepository {
   public expenses = new Map<string, AdminExpenseEntity>();

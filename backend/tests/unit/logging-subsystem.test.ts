@@ -15,8 +15,8 @@ import {
   errorStream,
   rejectionsStream,
   exceptionsLogPath,
-} from '@/shared/logging/index.js';
-import * as legacyLoggerUtil from '@/shared/utils/logger.util.js';
+} from '../../src/shared/logging/index.js';
+import * as legacyLoggerUtil from '../../src/shared/utils/logger.util.js';
 
 describe('HireD Logging Subsystem - Unit Tests', () => {
   afterEach(() => {

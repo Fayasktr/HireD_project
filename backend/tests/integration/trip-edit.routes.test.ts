@@ -2,12 +2,12 @@ import express from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { describe, expect, it, vi } from 'vitest';
-import { env } from '@/config/env.config.js';
-import { errorHandlerMiddleware } from '@/shared/middleware/error.handler.middleware.js';
-import { ConflictError } from '@/shared/errors/app.error.js';
-import { createAdminTripsRouter } from '@/modules/admin-orders/routes/admin-trips.routes.js';
-import { AdminOrdersController } from '@/modules/admin-orders/controllers/admin-orders.controller.js';
-import { TRIP_AMOUNT_BILLED_LOCK_MESSAGE } from '@/modules/admin-orders/services/trip-amount-edit.service.js';
+import { env } from '@config/env.config.js';
+import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware.js';
+import { ConflictError } from '@shared/errors/app.error.js';
+import { createAdminTripsRouter } from '@modules/admin-orders/routes/admin-trips.routes.js';
+import { AdminOrdersController } from '@modules/admin-orders/controllers/admin-orders.controller.js';
+import { TRIP_AMOUNT_BILLED_LOCK_MESSAGE } from '@modules/admin-orders/services/trip-amount-edit.service.js';
 
 const TRIP_ID = '11111111-1111-4111-8111-111111111111';
 const ADMIN_ID = '33333333-3333-4333-8333-333333333333';

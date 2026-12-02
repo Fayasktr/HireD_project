@@ -8,7 +8,7 @@
  */
 
 import { PrismaClient, Prisma } from '@prisma/client';
-import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
+import { prisma as defaultPrisma } from '../../../shared/database/prisma.js';
 import {
   CreateNotificationInput,
   INotificationRepository,

@@ -6,9 +6,9 @@ import {
   IAdminDriversController,
   IAdminDriversService,
 } from '../types/admin-drivers.types.js';
-import { sendSuccess, sendError } from '@/shared/utils/response.util.js';
-import { AppError, UnauthorizedError } from '@/shared/errors/app.error.js';
-import { resolveRegionScope } from '@/shared/utils/region-scope.util.js';
+import { sendSuccess, sendError } from '@shared/utils/response.util.js';
+import { AppError, UnauthorizedError } from '@shared/errors/app.error.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 
 export class AdminDriversController implements IAdminDriversController {
   constructor(private readonly service: IAdminDriversService) {}

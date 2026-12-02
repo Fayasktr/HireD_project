@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BadRequestError, ConflictError } from '@/shared/errors/app.error.js';
-import { IDriverDetailsRepository } from '@/modules/driver-details/repositories/driver-details.repository.js';
-import { DriverDetailsService } from '@/modules/driver-details/services/driver-details.service.js';
-import { DriverDocumentStorage } from '@/modules/driver-onboarding/services/s3-document-storage.service.js';
-import { DriverProfileImageStorage } from '@/modules/driver-details/services/s3-profile-image-storage.service.js';
-import { AdminDriversService } from '@/modules/admin-drivers/services/admin-drivers.service.js';
+import { BadRequestError, ConflictError } from '../../src/shared/errors/app.error.js';
+import { IDriverDetailsRepository } from '../../src/modules/driver-details/repositories/driver-details.repository.js';
+import { DriverDetailsService } from '../../src/modules/driver-details/services/driver-details.service.js';
+import { DriverDocumentStorage } from '../../src/modules/driver-onboarding/services/s3-document-storage.service.js';
+import { DriverProfileImageStorage } from '../../src/modules/driver-details/services/s3-profile-image-storage.service.js';
+import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
 import {
   AdminDriverEntity,
@@ -14,7 +14,7 @@ import {
   DriverDocumentSide,
   DriverStatus,
   REQUIRED_KYC_SLOTS,
-} from '@/modules/admin-drivers/types/admin-drivers.types.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 
 function makeDriverRecord(overrides: Record<string, unknown> = {}) {
   return {

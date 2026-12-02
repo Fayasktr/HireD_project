@@ -1,4 +1,4 @@
-import { NotFoundError } from '@/shared/errors/app.error.js';
+import { NotFoundError } from '@shared/errors/app.error.js';
 import { IDriverWalletRepository } from '../repositories/driver-wallet.repository.js';
 import {
   WalletDriverProfile,

@@ -13,8 +13,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { createApp } from '@/app.js';
-import { createAdminDriversModule } from '@/modules/admin-drivers/index.js';
+import { createApp } from '../../src/app.js';
+import { createAdminDriversModule } from '../../src/modules/admin-drivers/index.js';
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
 import {
   AdminDriverEntity,
@@ -24,7 +24,7 @@ import {
   DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
-} from '@/modules/admin-drivers/types/admin-drivers.types.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 
 describe('Admin Drivers Suspension & Fleet Audit Routes Integration Tests (ADM-010)', () => {
   let repository: InMemoryAdminDriversRepository;

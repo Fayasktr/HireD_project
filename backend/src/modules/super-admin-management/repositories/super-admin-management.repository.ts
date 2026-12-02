@@ -8,8 +8,8 @@ import {
   UpdateAdminDto,
   UpdateAdminStatusInput,
 } from '../types/super-admin-management.types.js';
-import { UserStatus } from '@/modules/auth/types/auth.types.js';
-import { DuplicateError } from '@/shared/errors/app.error.js';
+import { UserStatus } from '../../auth/types/auth.types.js';
+import { DuplicateError } from '../../../shared/errors/app.error.js';
 
 const ADMIN_ROLES: PrismaAdminRole[] = [
   PrismaAdminRole.SUPER_ADMIN,

@@ -29,7 +29,7 @@ import {
   ConflictError,
   BadRequestError,
   UnauthorizedError,
-} from '@/shared/errors/app.error.js';
+} from '../../../shared/errors/app.error.js';
 
 export class AdminExpensesService implements IAdminExpensesService {
   constructor(private readonly repository: IAdminExpensesRepository) {}

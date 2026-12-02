@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
 import { CompanyDashboardController } from './controllers/company-dashboard.controller.js';
 import { ICompanyDashboardRepository, PrismaCompanyDashboardRepository } from './repositories/company-dashboard.repository.js';
 import {

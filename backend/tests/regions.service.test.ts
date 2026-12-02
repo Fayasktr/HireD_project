@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { RegionService } from '@/modules/regions/services/region.service.js';
+import { RegionService } from '../src/modules/regions/services/region.service.js';
 import {
   IRegionRepository,
   ListRegionsQuery,
   RegionRecord,
   UpdateRegionDto,
-} from '@/modules/regions/types/region.types.js';
-import { BadRequestError, DuplicateError, NotFoundError } from '@/shared/errors/app.error.js';
+} from '../src/modules/regions/types/region.types.js';
+import { BadRequestError, DuplicateError, NotFoundError } from '../src/shared/errors/app.error.js';
 
 class InMemoryRegionRepository implements IRegionRepository {
   private readonly store = new Map<string, RegionRecord>();

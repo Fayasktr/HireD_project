@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
-import { env } from '@/config/env.config.js';
-import { UnauthorizedError } from '@/shared/errors/app.error.js';
-import { sendSuccess } from '@/shared/utils/response.util.js';
+import { env } from '@config/env.config.js';
+import { UnauthorizedError } from '@shared/errors/app.error.js';
+import { sendSuccess } from '@shared/utils/response.util.js';
 import {
   ICompanyAuthController,
   ICompanyAuthService,

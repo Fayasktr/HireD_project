@@ -10,9 +10,9 @@
 
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
-import type { INotificationService } from '@/modules/notifications/index.js';
-import type { ITripActivityLogger } from '@/shared/ports/trip-activity-logger.port.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
+import type { INotificationService } from '@modules/notifications/index.js';
+import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port.js';
 import {
   IAdminRecoveryRepository,
   IAdminRecoveryService,

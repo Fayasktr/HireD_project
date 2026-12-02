@@ -1,8 +1,8 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
-import { BadRequestError } from '@/shared/errors/app.error.js';
-import { logger } from '@/shared/logging/index.js';
-import { sendSuccess } from '@/shared/utils/response.util.js';
+import { BadRequestError } from '../errors/app.error.js';
+import { logger } from '../logging/index.js';
+import { sendSuccess } from '../utils/response.util.js';
 
 const uploadFailureSchema = z.object({
   objectKey: z.string().trim().min(1).max(512),

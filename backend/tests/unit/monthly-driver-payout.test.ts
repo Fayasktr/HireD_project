@@ -1,8 +1,8 @@
 import { describe,it,expect,vi } from 'vitest';
 import { Prisma } from '@prisma/client';
-import { monthlyPayoutQuery, payoutMonth, monthRange } from '@/modules/admin-drivers/payouts/monthly-payout.validation.js';
-import { MonthlyPayoutService, presentMonthlyPayout } from '@/modules/admin-drivers/payouts/monthly-payout.service.js';
-import { MonthlyPayoutRepository } from '@/modules/admin-drivers/payouts/monthly-payout.repository.js';
+import { monthlyPayoutQuery, payoutMonth, monthRange } from '../../src/modules/admin-drivers/payouts/monthly-payout.validation.js';
+import { MonthlyPayoutService, presentMonthlyPayout } from '../../src/modules/admin-drivers/payouts/monthly-payout.service.js';
+import { MonthlyPayoutRepository } from '../../src/modules/admin-drivers/payouts/monthly-payout.repository.js';
 const money=(n:number)=>new Prisma.Decimal(n);
 function fixture() {
  return {driver:{id:'driver',user:{fullName:'Test Driver'}},wallet:money(80),state:null,trips:[{id:'trip',execution:{completedAt:new Date('2026-01-31T23:59:59Z')},commercial:{walletCreditAmount:money(80),payoutStatus:'CREDITED',payoutBatchId:null},expenses:[{id:'expense',type:'PARKING',description:null,status:'APPROVED',amount:money(30),approvedAmount:money(20)}]}]} as any;

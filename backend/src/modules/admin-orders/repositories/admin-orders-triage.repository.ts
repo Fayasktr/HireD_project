@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { env } from '@/config/env.config.js';
-import { toLocalIsoDate } from '@/shared/utils/operating-hours.util.js';
+import { env } from '@config/env.config.js';
+import { toLocalIsoDate } from '@shared/utils/operating-hours.util.js';
 import {
   AdminOrderDetailCompanyDto,
   AdminOrderDetailEntity,

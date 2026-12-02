@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
-import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '@/shared/errors/app.error.js';
-import { computeReportingAt } from '@/shared/utils/schedule-date.util.js';
+import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '@shared/errors/app.error.js';
+import { computeReportingAt } from '@shared/utils/schedule-date.util.js';
 import {
   CompanyTripRequestEntity,
   CreateOrderRepoInput,

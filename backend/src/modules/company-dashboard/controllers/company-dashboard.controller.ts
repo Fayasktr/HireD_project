@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { UnauthorizedError } from '@/shared/errors/app.error.js';
-import { sendSuccess } from '@/shared/utils/response.util.js';
+import { UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { ICompanyDashboardService } from '../services/company-dashboard.service.js';
 import {
   companyDashboardAnalyticsQuerySchema,

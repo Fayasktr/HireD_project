@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildRouteShortLabel,
   extractShortPlaceName,
-} from '@/shared/location/short-place-name.util.js';
+} from '../../src/shared/location/short-place-name.util.js';
 
 describe('short-place-name.util', () => {
   it('extracts concise locality names from long Google Maps formatted addresses', () => {

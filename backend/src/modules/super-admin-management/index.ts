@@ -1,8 +1,8 @@
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
-import { argon2PasswordHasher, IPasswordHasher } from '@/shared/security/password-hasher.js';
-import { emailUtil, IEmailService } from '@/shared/utils/email.util.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
+import { argon2PasswordHasher, IPasswordHasher } from '../../shared/security/password-hasher.js';
+import { emailUtil, IEmailService } from '../../shared/utils/email.util.js';
 import { SuperAdminManagementController } from './controllers/super-admin-management.controller.js';
 import { PrismaAdminManagementRepository } from './repositories/super-admin-management.repository.js';
 import { createSuperAdminManagementRouter } from './routes/super-admin-management.routes.js';

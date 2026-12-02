@@ -1,7 +1,7 @@
 import { escalateDriverReviews } from './driver-review-escalation.js';
 import { PrismaClient } from '@prisma/client';
-import { logger } from '@/shared/utils/logger.util.js';
-import { createApprovalsModule, IApprovalsService } from '@/modules/admin-approvals/index.js';
+import { logger } from '@shared/utils/logger.util.js';
+import { createApprovalsModule, IApprovalsService } from '@modules/admin-approvals/index.js';
 
 const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 

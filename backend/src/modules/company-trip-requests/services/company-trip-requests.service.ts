@@ -4,27 +4,27 @@ import {
   estimateClientCharge,
   estimateClientChargesForDistances,
   notifyCreditHoldAdmins,
-} from '@/shared/credit/revolving-credit.helper.js';
-import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
+} from '@shared/credit/revolving-credit.helper.js';
+import { prisma as defaultPrisma } from '@shared/database/prisma.js';
 import {
   BadRequestError,
   ERROR_MESSAGES,
   NotFoundError,
   VehicleNotFoundError,
   VehicleUnavailableTodayError,
-} from '@/shared/errors/app.error.js';
+} from '@shared/errors/app.error.js';
 import {
   HaversineRouteDistanceProvider,
   IRouteDistanceProvider,
-} from '@/shared/routing/route-distance.provider.js';
-import { logger } from '@/shared/utils/logger.util.js';
-import { generateSixDigitOtp, resolveExistingB2bOtp } from '@/shared/utils/otp.util.js';
-import { formatLocalDate } from '@/shared/utils/schedule-date.util.js';
-import { ICompanyVehicleLookupRepository } from '@/modules/company-vehicles/repositories/company-vehicles.repository.js';
+} from '@shared/routing/route-distance.provider.js';
+import { logger } from '@shared/utils/logger.util.js';
+import { generateSixDigitOtp, resolveExistingB2bOtp } from '@shared/utils/otp.util.js';
+import { formatLocalDate } from '@shared/utils/schedule-date.util.js';
+import { ICompanyVehicleLookupRepository } from '@modules/company-vehicles/repositories/company-vehicles.repository.js';
 import type {
   CompanyVehicleRecord,
   InlineCompanyVehicleDto,
-} from '@/modules/company-vehicles/types/company-vehicles.types.js';
+} from '@modules/company-vehicles/types/company-vehicles.types.js';
 import {
   ICompanyTripRequestsRepository,
   PrismaCompanyTripRequestsRepository,

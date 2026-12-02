@@ -1,5 +1,5 @@
 import { Prisma, PrismaClient, TransactionPartyType } from '@prisma/client';
-import { BadRequestError } from '@/shared/errors/app.error.js';
+import { BadRequestError } from '../../../shared/errors/app.error.js';
 import { LedgerQuery } from '../validations/financial-ledger.validation.js';
 
 export interface LedgerScope { partyType?: TransactionPartyType; partyId?: string }

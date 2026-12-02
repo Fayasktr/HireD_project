@@ -10,7 +10,7 @@ import {
   UpdateDriverStatusPersistenceInput,
   UpdateDriverStatusPersistenceResult,
 } from '../types/admin-drivers.types.js';
-import { BadRequestError, NotFoundError } from '@/shared/errors/app.error.js';
+import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
 import {
   driverUserInclude,
   mapToDriverEntity,

@@ -1,5 +1,5 @@
-import { UserStatus } from '@/modules/auth/types/auth.types.js';
-import { ManageableStaffRole, StaffRole } from '@/shared/constants/staff-roles.js';
+import { UserStatus } from '../../auth/types/auth.types.js';
+import { ManageableStaffRole, StaffRole } from '../../../shared/constants/staff-roles.js';
 
 export type ManageableAdminRole = ManageableStaffRole;
 export type AdminRole = StaffRole;

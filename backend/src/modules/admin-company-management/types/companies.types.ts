@@ -6,7 +6,7 @@
  * ==============================================================================
  */
 
-import type { CompanyCreditSummary, CreditAdjustmentType } from '@/shared/credit/revolving-credit.helper.js';
+import type { CompanyCreditSummary, CreditAdjustmentType } from '@shared/credit/revolving-credit.helper.js';
 
 export interface CompanyRegionSummary {
   id: string;

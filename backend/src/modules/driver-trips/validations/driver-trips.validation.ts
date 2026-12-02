@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BadRequestError } from '@/shared/errors/app.error.js';
+import { BadRequestError } from '@shared/errors/app.error.js';
 import {
   AddTripExpenseDto,
   ClosureEvidenceDto,

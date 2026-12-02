@@ -8,11 +8,11 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AdminTelemetryService } from '@/modules/admin-telemetry/services/admin-telemetry.service.js';
+import { AdminTelemetryService } from '../../src/modules/admin-telemetry/services/admin-telemetry.service.js';
 import { InMemoryAdminTelemetryRepository } from '../helpers/in-memory-admin-telemetry.repository.js';
-import { LiveTripRecord } from '@/modules/admin-telemetry/types/admin-telemetry.types.js';
-import { NotFoundError } from '@/shared/errors/app.error.js';
-import type { PrivateObjectStorage } from '@/shared/storage/private-object-storage.js';
+import { LiveTripRecord } from '../../src/modules/admin-telemetry/types/admin-telemetry.types.js';
+import { NotFoundError } from '../../src/shared/errors/app.error.js';
+import type { PrivateObjectStorage } from '../../src/shared/storage/private-object-storage.js';
 
 describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
   let repository: InMemoryAdminTelemetryRepository;

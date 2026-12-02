@@ -1,16 +1,16 @@
-import { scopeStaffTarget } from '@/shared/middleware/lead-head-review.middleware.js';
+import { scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware.js';
 import { z } from 'zod';
-import { requireCompanyFinance } from '@/shared/middleware/company-finance-access.middleware.js';
+import { requireCompanyFinance } from '@shared/middleware/company-finance-access.middleware.js';
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
-import { authenticateStaff } from '@/shared/middleware/authenticate-admin.middleware.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
 import {
   validateBody,
   validateParams,
   validateQuery,
-} from '@/shared/middleware/validate-request.middleware.js';
-import { createCompanyAuthMiddleware } from '@/modules/company-auth/middlewares/company-auth.middleware.js';
-import { requireCompanyTenant } from '@/modules/company-trip-requests/middlewares/company-tenant.middleware.js';
+} from '@shared/middleware/validate-request.middleware.js';
+import { createCompanyAuthMiddleware } from '../../company-auth/middlewares/company-auth.middleware.js';
+import { requireCompanyTenant } from '../../company-trip-requests/middlewares/company-tenant.middleware.js';
 import { PriceChartsController } from '../controllers/price-charts.controller.js';
 import {
   companyIdParamSchema,

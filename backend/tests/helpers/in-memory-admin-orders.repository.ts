@@ -9,7 +9,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { calculateClientFare } from '@/shared/pricing/client-fare-calculator.js';
+import { calculateClientFare } from '../../src/shared/pricing/client-fare-calculator.js';
 import {
   AdminCompanySummaryDto,
   AdminOrderDetailCompanyDto,
@@ -54,7 +54,7 @@ import {
   SuggestedDriverDto,
   TriageCompanySummaryDto,
   TriageOrderEntity,
-} from '@/modules/admin-orders/types/admin-orders.types.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types.js';
 
 export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   private companies = new Map<string, AdminCompanySummaryDto>();

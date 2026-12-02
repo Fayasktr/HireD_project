@@ -1,11 +1,11 @@
-import { hasPriceVisibility } from '@/shared/constants/staff-roles.js';
-import { ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
+import { ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
 import type {
   ITripActivityLogger,
   RecordTripActivityInput,
-} from '@/shared/ports/trip-activity-logger.port.js';
-import { logger } from '@/shared/utils/logger.util.js';
-import { resolveRegionScope } from '@/shared/utils/region-scope.util.js';
+} from '@shared/ports/trip-activity-logger.port.js';
+import { logger } from '@shared/utils/logger.util.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
 import type {
   ITripLogsRepository,
   ITripLogsService,

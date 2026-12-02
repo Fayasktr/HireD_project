@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '@/app.js';
-import { env } from '@/config/env.config.js';
+import { createApp } from '../../src/app.js';
+import { env } from '../../src/config/env.config.js';
 
 const secret = env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026';
 const sign = (role: string) => jwt.sign({ sub: `${role.toLowerCase()}-id`, role, isSuperAdmin: role === 'SUPER_ADMIN' }, secret);

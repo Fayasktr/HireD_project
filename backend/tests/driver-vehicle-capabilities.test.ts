@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ConflictError, NotFoundError } from '@/shared/errors/app.error.js';
-import { IDriverVehicleCapabilitiesRepository } from '@/modules/driver-details/repositories/driver-vehicle-capabilities.repository.js';
-import { DriverVehicleCapabilitiesService } from '@/modules/driver-details/services/driver-vehicle-capabilities.service.js';
+import { ConflictError, NotFoundError } from '../src/shared/errors/app.error.js';
+import { IDriverVehicleCapabilitiesRepository } from '../src/modules/driver-details/repositories/driver-vehicle-capabilities.repository.js';
+import { DriverVehicleCapabilitiesService } from '../src/modules/driver-details/services/driver-vehicle-capabilities.service.js';
 
 function makeRepository(
   overrides: Partial<IDriverVehicleCapabilitiesRepository> = {},

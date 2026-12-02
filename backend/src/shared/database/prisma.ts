@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
-import { databaseConfig } from '@/config/database.config.js';
-import { logger } from '@/shared/utils/logger.util.js';
+import { databaseConfig } from '../../config/database.config.js';
+import { logger } from '../utils/logger.util.js';
 
 class PrismaService {
   private static instance: PrismaService | null = null;

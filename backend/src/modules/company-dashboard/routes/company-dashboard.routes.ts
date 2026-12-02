@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { createCompanyAuthMiddleware, validateQuery } from '@/modules/company-auth/middlewares/company-auth.middleware.js';
-import { asyncHandler } from '@/shared/utils/async.handler.util.js';
+import { createCompanyAuthMiddleware, validateQuery } from '../../company-auth/middlewares/company-auth.middleware.js';
+import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
 import { CompanyDashboardController } from '../controllers/company-dashboard.controller.js';
-import { requireCompanyTenant } from '@/modules/company-trip-requests/middlewares/company-tenant.middleware.js';
+import { requireCompanyTenant } from '../../company-trip-requests/middlewares/company-tenant.middleware.js';
 import {
   companyDashboardAnalyticsQuerySchema,
   companyDashboardOverviewQuerySchema,

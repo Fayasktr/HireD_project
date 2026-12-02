@@ -14,7 +14,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { AdminDriversService } from '@/modules/admin-drivers/services/admin-drivers.service.js';
+import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
 import {
   AdminDriverEntity,
@@ -23,7 +23,7 @@ import {
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
   DriverDirectoryQueryDto,
-} from '@/modules/admin-drivers/types/admin-drivers.types.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 
 describe('AdminDriversService - Driver Directory Desk (ADM-011)', () => {
   let repository: InMemoryAdminDriversRepository;

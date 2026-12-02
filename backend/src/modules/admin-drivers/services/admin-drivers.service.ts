@@ -1,5 +1,5 @@
-import { S3DriverDocumentStorage } from '@/infrastructure/storage/s3-private-object-storage.js';
-import type { DriverDocumentStorage } from '@/shared/storage/private-object-storage.js';
+import { S3DriverDocumentStorage } from '../../../infrastructure/storage/s3-private-object-storage.js';
+import type { DriverDocumentStorage } from '@shared/storage/private-object-storage.js';
 import {
   ActivateDriverResponseDto,
   AdminDriverAvailabilityDto,
@@ -33,12 +33,12 @@ import {
   UpdateDriverStatusDto,
   UpdateDriverStatusResult,
 } from '../types/admin-drivers.types.js';
-import { logger } from '@/shared/utils/logger.util.js';
+import { logger } from '@shared/utils/logger.util.js';
 import {
   INotificationService,
   notificationService as defaultNotificationService,
   noopNotificationService,
-} from '@/modules/notifications/index.js';
+} from '@modules/notifications/index.js';
 import { PrismaAdminDriversRepository } from '../repositories/admin-drivers.repository.js';
 import {
   generateDriverTemporaryPassword,

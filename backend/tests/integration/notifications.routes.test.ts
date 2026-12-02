@@ -11,14 +11,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { env } from '@/config/env.config.js';
-import { createApp } from '@/app.js';
-import { createNotificationModule } from '@/modules/notifications/index.js';
-import { NotificationService } from '@/modules/notifications/services/notification.service.js';
+import { env } from '../../src/config/env.config.js';
+import { createApp } from '../../src/app.js';
+import { createNotificationModule } from '../../src/modules/notifications/index.js';
+import { NotificationService } from '../../src/modules/notifications/services/notification.service.js';
 import { InMemoryNotificationRepository } from '../helpers/in-memory-notification.repository.js';
-import type { IDriverDeviceRepository } from '@/modules/notifications/repositories/driver-device.repository.js';
-import { driverTokenService } from '@/modules/driver-auth/services/driver-token.service.js';
-import { companyTokenService } from '@/modules/company-auth/services/company-token.service.js';
+import type { IDriverDeviceRepository } from '../../src/modules/notifications/repositories/driver-device.repository.js';
+import { driverTokenService } from '../../src/modules/driver-auth/services/driver-token.service.js';
+import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
 
 describe('Unified Notifications Route Integration Tests', () => {
   let inMemoryRepo: InMemoryNotificationRepository;

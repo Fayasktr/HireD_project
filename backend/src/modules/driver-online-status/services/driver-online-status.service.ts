@@ -3,7 +3,7 @@ import {
   BadRequestError,
   ConflictError,
   NotFoundError,
-} from '@/shared/errors/app.error.js';
+} from '../../../shared/errors/app.error.js';
 import {
   DriverOnlineStatusResponse,
   IDriverOnlineStatusRepository,

@@ -3,7 +3,7 @@ import {
   generateSixDigitOtp,
   normalizeSixDigitOtp,
   resolveExistingB2bOtp,
-} from '@/shared/utils/otp.util.js';
+} from '../../src/shared/utils/otp.util.js';
 
 describe('otp.util', () => {
   it('generateSixDigitOtp always produces a 6-digit numeric string', () => {

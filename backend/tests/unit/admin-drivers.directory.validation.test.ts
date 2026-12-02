@@ -15,8 +15,8 @@
 
 import { describe, it, expect } from 'vitest';
 import { ZodError } from 'zod';
-import { driverDirectoryQuerySchema } from '@/modules/admin-drivers/validations/admin-drivers.validation.js';
-import { DriverStatus } from '@/modules/admin-drivers/types/admin-drivers.types.js';
+import { driverDirectoryQuerySchema } from '../../src/modules/admin-drivers/validations/admin-drivers.validation.js';
+import { DriverStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 
 describe('Admin Drivers Directory Validation Schema Unit Tests (ADM-011)', () => {
   describe('UT-VAL-01: Default Values Injection', () => {

@@ -13,11 +13,11 @@ import {
   ReplacedVehicleResponseDto,
 } from '../types/admin-vehicle-replacement.types.js';
 import { DecimalLike } from '../types/admin-telemetry.types.js';
-import { NotFoundError, BadRequestError } from '@/shared/errors/app.error.js';
+import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@/shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port.js';
 
 export class AdminVehicleReplacementService implements IAdminVehicleReplacementService {
   constructor(

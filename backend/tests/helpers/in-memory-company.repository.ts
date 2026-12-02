@@ -11,7 +11,7 @@ import {
   CompanyCreditAdjustmentDto,
   CompanyCreditLedgerEntryDto,
   FindCreditHistoryOptions,
-} from '@/modules/admin-company-management/types/companies.types.js';
+} from '../../src/modules/admin-company-management/types/companies.types.js';
 import {
   ICompanyAuthRepository,
   CompanyEntity as AuthCompanyEntity,
@@ -20,14 +20,14 @@ import {
   CreateCompanyPasskeyRepoInput,
   CreateCompanyLoginLogRepoInput,
   UpdateCompanyProfileInput,
-} from '@/modules/company-auth/types/company-auth.types.js';
-import { buildCompanyCreditSummary, CompanyCreditSummary } from '@/shared/credit/revolving-credit.helper.js';
+} from '../../src/modules/company-auth/types/company-auth.types.js';
+import { buildCompanyCreditSummary, CompanyCreditSummary } from '../../src/shared/credit/revolving-credit.helper.js';
 import {
   NotFoundError,
   BadRequestError,
   ConflictError,
   EmailAlreadyExistsError,
-} from '@/shared/errors/app.error.js';
+} from '../../src/shared/errors/app.error.js';
 
 export interface InMemoryCompanyRecord {
   id: string;

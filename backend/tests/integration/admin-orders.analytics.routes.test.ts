@@ -18,15 +18,15 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import { env } from '@/config/env.config.js';
-import { createApp } from '@/app.js';
-import { createAdminOrdersModule } from '@/modules/admin-orders/index.js';
+import { env } from '../../src/config/env.config.js';
+import { createApp } from '../../src/app.js';
+import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 import {
   AdminOrderEntity,
   OrderStatus,
   OrderSource,
-} from '@/modules/admin-orders/types/admin-orders.types.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types.js';
 
 describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
   let repository: InMemoryAdminOrdersRepository;

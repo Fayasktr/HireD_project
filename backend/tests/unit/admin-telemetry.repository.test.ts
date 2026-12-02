@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '@prisma/client';
-import { PrismaAdminTelemetryRepository } from '@/modules/admin-telemetry/repositories/admin-telemetry.repository.js';
-import { isDashboardTripDelayed } from '@/shared/utils/dashboard-trip-delay.util.js';
+import { PrismaAdminTelemetryRepository } from '@modules/admin-telemetry/repositories/admin-telemetry.repository.js';
+import { isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util.js';
 
 describe('Trips Management delay filter', () => {
   it('only counts active trips whose scheduled time has passed', () => {

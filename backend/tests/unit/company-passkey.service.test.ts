@@ -14,13 +14,13 @@ import {
   CompanyPasskeyEntity,
   CreateCompanyPasskeyRepoInput,
   CompanyTokenService,
-} from '@/modules/company-auth/index.js';
+} from '../../src/modules/company-auth/index.js';
 import {
   BadRequestError,
   InvalidCredentialsError,
   NotFoundError,
   UnauthorizedError,
-} from '@/shared/errors/app.error.js';
+} from '../../src/shared/errors/app.error.js';
 
 class InMemoryCompanyPasskeyRepository implements ICompanyAuthRepository {
   public companies = new Map<string, CompanyEntity>();

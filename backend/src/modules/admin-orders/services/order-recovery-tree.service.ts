@@ -1,4 +1,4 @@
-import { NotFoundError } from '@/shared/errors/app.error.js';
+import { NotFoundError } from '@shared/errors/app.error.js';
 import {
   IAdminOrdersRepository,
   OrderRecoveryTreeDbTripRecord,

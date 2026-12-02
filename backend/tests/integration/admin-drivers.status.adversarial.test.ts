@@ -20,8 +20,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { createApp } from '@/app.js';
-import { createAdminDriversModule, AdminDriversModule } from '@/modules/admin-drivers/index.js';
+import { createApp } from '../../src/app.js';
+import { createAdminDriversModule, AdminDriversModule } from '../../src/modules/admin-drivers/index.js';
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
 import {
   AdminDriverEntity,
@@ -30,7 +30,7 @@ import {
   DriverDocumentType,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
-} from '@/modules/admin-drivers/types/admin-drivers.types.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 
 describe('Adversarial QA & Penetration Attacks: ADM-009 Driver Status Transition Desk', () => {
   let repository: InMemoryAdminDriversRepository;

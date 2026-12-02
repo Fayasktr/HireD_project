@@ -1,5 +1,7 @@
 import { DriverStatus, OrderSource, OrderStatus, TripStatus } from '@prisma/client';
 
+export * from './admin-reports.raw.types.js';
+
 export interface DateRangeFilterDto {
   regionId?: string;
   regionIds?: string[];

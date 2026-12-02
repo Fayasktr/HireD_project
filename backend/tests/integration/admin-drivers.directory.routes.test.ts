@@ -18,13 +18,13 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import type { RequestHandler } from 'express';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { createApp } from '@/app.js';
-import { createAdminDriversModule } from '@/modules/admin-drivers/index.js';
+import { createApp } from '../../src/app.js';
+import { createAdminDriversModule } from '../../src/modules/admin-drivers/index.js';
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
 import {
   AdminDriverEntity,
   DriverStatus,
-} from '@/modules/admin-drivers/types/admin-drivers.types.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
 
 describe('Admin Drivers Directory Routes Integration Tests (GET /api/v1/staff/drivers)', () => {
   let repository: InMemoryAdminDriversRepository;

@@ -10,15 +10,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '@/app.js';
-import { createAdminStatementsModule } from '@/modules/admin-statements/index.js';
+import { createApp } from '../../src/app.js';
+import { createAdminStatementsModule } from '../../src/modules/admin-statements/index.js';
 import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository.js';
 import {
   EligibleTripEntity,
   CompanyBillingInfoEntity,
-} from '@/modules/admin-statements/types/admin-statements.types.js';
-import { IEmailService } from '@/shared/utils/email.util.js';
-import { env } from '@/config/env.config.js';
+} from '../../src/modules/admin-statements/types/admin-statements.types.js';
+import { IEmailService } from '../../src/shared/utils/email.util.js';
+import { env } from '../../src/config/env.config.js';
 
 describe('Integration Tests: POST /api/v1/staff/statements/:id/settle-bank-payment (ADM-033 / US-073)', () => {
   let repository: InMemoryAdminStatementsRepository;

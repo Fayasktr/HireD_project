@@ -1,8 +1,8 @@
 import type { Request, RequestHandler } from 'express';
-import { hasPriceVisibility, STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
-import { prisma } from '@/shared/database/prisma.js';
-import { ForbiddenError } from '@/shared/errors/app.error.js';
-import { resolveRegionScope, type RegionScopedActor } from '@/shared/utils/region-scope.util.js';
+import { hasPriceVisibility, STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
+import { prisma } from '@shared/database/prisma.js';
+import { ForbiddenError } from '@shared/errors/app.error.js';
+import { resolveRegionScope, type RegionScopedActor } from '@shared/utils/region-scope.util.js';
 
 type Actor = RegionScopedActor & { canViewPrices?: boolean };
 type Policy = 'finance' | 'charts' | 'proposal';

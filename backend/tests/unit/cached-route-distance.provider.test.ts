@@ -2,15 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   buildRouteCacheKey,
   CachedRouteDistanceProvider,
-} from '@/shared/routing/cached-route-distance.provider.js';
-import { GoogleRoutesProvider } from '@/shared/routing/google-routes.provider.js';
+} from '@shared/routing/cached-route-distance.provider.js';
+import { GoogleRoutesProvider } from '@shared/routing/google-routes.provider.js';
 import {
   HaversineRouteDistanceProvider,
   IRouteDistanceProvider,
   resolvePrimaryRouteMetrics,
   RouteOption,
-} from '@/shared/routing/route-distance.provider.js';
-import { estimateTransit } from '@/shared/utils/distance.util.js';
+} from '@shared/routing/route-distance.provider.js';
+import { estimateTransit } from '@shared/utils/distance.util.js';
 
 const origin = { latitude: 9.93121, longitude: 76.26731 };
 const destination = { latitude: 10.15181, longitude: 76.39301 };

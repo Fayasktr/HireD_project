@@ -1,7 +1,7 @@
 import { createHash, randomInt } from 'node:crypto';
-import { env } from '@/config/env.config.js';
-import { ConflictError } from '@/shared/errors/app.error.js';
-import { emailUtil, IEmailService } from '@/shared/utils/email.util.js';
+import { env } from '../../../config/env.config.js';
+import { ConflictError } from '../../../shared/errors/app.error.js';
+import { emailUtil, IEmailService } from '../../../shared/utils/email.util.js';
 
 export interface IEmailOtpVerifier {
   send(driverId: string, email: string): Promise<void>;

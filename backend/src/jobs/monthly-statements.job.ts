@@ -1,8 +1,8 @@
 import { PrismaClient } from '@prisma/client';
-import { AdminStatementsService } from '@/modules/admin-statements/services/admin-statements.service.js';
-import { PrismaAdminStatementsRepository } from '@/modules/admin-statements/repositories/admin-statements.repository.js';
-import { BadRequestError, DuplicateError } from '@/shared/errors/app.error.js';
-import { logger } from '@/shared/utils/logger.util.js';
+import { AdminStatementsService } from '../modules/admin-statements/services/admin-statements.service.js';
+import { PrismaAdminStatementsRepository } from '../modules/admin-statements/repositories/admin-statements.repository.js';
+import { BadRequestError, DuplicateError } from '../shared/errors/app.error.js';
+import { logger } from '../shared/utils/logger.util.js';
 
 /** Generate the completed UTC calendar month. Existing company/month drafts are never replaced. */
 export async function generateMonthlyStatements(db: PrismaClient, now = new Date()): Promise<void> {

@@ -7,7 +7,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { Request, Response, NextFunction } from 'express';
-import { requireCompanyTenant, tenantGuard } from '@/modules/company-trip-requests/middlewares/company-tenant.middleware.js';
+import { requireCompanyTenant, tenantGuard } from '../../src/modules/company-trip-requests/middlewares/company-tenant.middleware.js';
 
 describe('Company Tenant Isolation Guard Middleware (CMP-003 / US-008)', () => {
   const validCompanyId = '8b48ef72-3e2a-4df9-a796-0efb7941b2e1';

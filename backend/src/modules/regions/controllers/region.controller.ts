@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
-import { AppError } from '@/shared/errors/app.error.js';
-import { sendError, sendSuccess } from '@/shared/utils/response.util.js';
+import { AppError } from '../../../shared/errors/app.error.js';
+import { sendError, sendSuccess } from '../../../shared/utils/response.util.js';
 import { IPublicRegionService, IRegionService } from '../types/region.types.js';
 
 export class RegionController {

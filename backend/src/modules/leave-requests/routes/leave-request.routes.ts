@@ -1,8 +1,8 @@
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
-import { authenticateAdmin } from '@/shared/middleware/authenticate-admin.middleware.js';
-import { validateBody, validateParams, validateQuery } from '@/shared/middleware/validate-request.middleware.js';
-import { asyncHandler } from '@/shared/utils/async.handler.util.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
+import { authenticateAdmin } from '@shared/middleware/authenticate-admin.middleware.js';
+import { validateBody, validateParams, validateQuery } from '@shared/middleware/validate-request.middleware.js';
+import { asyncHandler } from '@shared/utils/async.handler.util.js';
 import { LeaveRequestController } from '../controllers/leave-request.controller.js';
 import {
   firstWeekAvailabilitySchema,

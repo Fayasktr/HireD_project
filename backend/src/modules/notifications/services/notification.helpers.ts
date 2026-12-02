@@ -1,5 +1,5 @@
 import { BatchResponse, MulticastMessage } from 'firebase-admin/messaging';
-import { NotFoundError } from '@/shared/errors/app.error.js';
+import { NotFoundError } from '@shared/errors/app.error.js';
 import { ICompanyDeviceRepository } from '../repositories/company-device.repository.js';
 import { IDriverDeviceRepository } from '../repositories/driver-device.repository.js';
 import {

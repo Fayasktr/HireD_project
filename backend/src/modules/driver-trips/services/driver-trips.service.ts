@@ -1,15 +1,15 @@
-import type { IRouteDistanceProvider } from '@/shared/routing/route-distance.provider.js';
-import type { PrivateObjectStorage } from '@/shared/storage/private-object-storage.js';
-import { INotificationService, noopNotificationService } from '@/modules/notifications/index.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
+import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@/shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port.js';
 import {
   ITripSupportContactResolver,
   noopTripSupportContactResolver,
   TripSupportContact,
-} from '@/shared/ports/trip-support-contact.port.js';
+} from '@shared/ports/trip-support-contact.port.js';
 import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
 import {
   AddTripExpenseDto,

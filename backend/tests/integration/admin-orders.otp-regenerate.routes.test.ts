@@ -13,15 +13,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '@/app.js';
-import { createAdminOrdersModule } from '@/modules/admin-orders/index.js';
+import { createApp } from '../../src/app.js';
+import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 import {
   AdminOrderEntity,
   OrderStatus,
   OrderSource,
-} from '@/modules/admin-orders/types/admin-orders.types.js';
-import { env } from '@/config/env.config.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types.js';
+import { env } from '../../src/config/env.config.js';
 
 describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (ADM-024 / US-059)', () => {
   let repository: InMemoryAdminOrdersRepository;

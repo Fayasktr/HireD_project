@@ -4,7 +4,7 @@ import {
   DriverGearCapability,
   DriverVehicleCapability,
   PatchDriverVehicleDto,
-} from '@/modules/driver-onboarding/types/driver-onboarding.types.js';
+} from '../../driver-onboarding/types/driver-onboarding.types.js';
 
 export interface DriverVehicleCapabilitiesRecord {
   id: string;

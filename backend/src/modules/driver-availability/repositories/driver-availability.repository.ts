@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { toLocalIsoDate } from '@/shared/utils/operating-hours.util.js';
+import { toLocalIsoDate } from '@shared/utils/operating-hours.util.js';
 import { AvailabilityDate, IDriverTripDatesRepository } from '../types/driver-availability.types.js';
 
 const DRIVER_TIME_ZONE = 'Asia/Kolkata';

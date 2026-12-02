@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApprovalRequestType, ApprovalStatus } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
-import { enrichApprovalRecords } from '@/modules/admin-approvals/repositories/approvals-enrichment.helper.js';
+import { enrichApprovalRecords } from '@modules/admin-approvals/repositories/approvals-enrichment.helper.js';
 
 describe('enrichApprovalRecords', () => {
   it('batch-resolves maker/checker names, target labels, and region preference without N+1 queries', async () => {

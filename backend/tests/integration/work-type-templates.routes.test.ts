@@ -2,17 +2,17 @@ import express from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { env } from '@/config/env.config.js';
-import { companyTokenService } from '@/modules/company-auth/services/company-token.service.js';
-import { WorkTypeTemplatesController } from '@/modules/work-type-templates/controllers/work-type-templates.controller.js';
-import type { IWorkTypeTemplatesRepository } from '@/modules/work-type-templates/repositories/work-type-templates.repository.js';
+import { env } from '@config/env.config.js';
+import { companyTokenService } from '@modules/company-auth/services/company-token.service.js';
+import { WorkTypeTemplatesController } from '@modules/work-type-templates/controllers/work-type-templates.controller.js';
+import type { IWorkTypeTemplatesRepository } from '@modules/work-type-templates/repositories/work-type-templates.repository.js';
 import {
   createCompanyWorkTypeTemplatesRouter,
   createStaffWorkTypeTemplatesRouter,
-} from '@/modules/work-type-templates/routes/work-type-templates.routes.js';
-import { WorkTypeTemplatesService } from '@/modules/work-type-templates/services/work-type-templates.service.js';
-import type { WorkTypeTemplateRecord } from '@/modules/work-type-templates/types/work-type-templates.types.js';
-import { errorHandlerMiddleware } from '@/shared/middleware/error.handler.middleware.js';
+} from '@modules/work-type-templates/routes/work-type-templates.routes.js';
+import { WorkTypeTemplatesService } from '@modules/work-type-templates/services/work-type-templates.service.js';
+import type { WorkTypeTemplateRecord } from '@modules/work-type-templates/types/work-type-templates.types.js';
+import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware.js';
 
 describe('Work type templates routes (FR-804)', () => {
   let templates: WorkTypeTemplateRecord[];

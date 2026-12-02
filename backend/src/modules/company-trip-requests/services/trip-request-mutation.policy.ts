@@ -1,4 +1,4 @@
-import { BadRequestError } from '@/shared/errors/app.error.js';
+import { BadRequestError } from '../../../shared/errors/app.error.js';
 import { CompanyTripRequestEntity, OrderStatus } from '../types/company-trip-requests.types.js';
 
 type TripLike = { status: string } | null | undefined;

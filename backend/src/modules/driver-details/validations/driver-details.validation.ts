@@ -1,9 +1,7 @@
 import { z } from 'zod';
-import {
-  DRIVER_DOCUMENT_SIDES,
-} from '@/shared/driver-documents/types.js';
-import { upsertDriverAddressSchema } from '@/shared/driver-address/index.js';
-import { driverPhoneSchema } from '@/modules/driver-auth/validations/driver-auth.validation.js';
+import { DRIVER_DOCUMENT_SIDES } from '../../../shared/driver-documents/index.js';
+import { upsertDriverAddressSchema } from '../../../shared/driver-address/index.js';
+import { driverPhoneSchema } from '../../driver-auth/validations/driver-auth.validation.js';
 
 export { upsertDriverAddressSchema };
 

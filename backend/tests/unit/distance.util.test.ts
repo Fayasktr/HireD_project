@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { estimateTransit } from '@/shared/utils/distance.util.js';
+import { estimateTransit } from '../../src/shared/utils/distance.util.js';
 
 describe('Distance & Transit Estimation Utility', () => {
   it('returns 0 km and 0 mins when pickup and drop coordinates are identical', () => {

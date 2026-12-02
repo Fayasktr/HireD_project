@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { prismaService } from '@/shared/database/prisma.js';
+import { prismaService } from '@shared/database/prisma.js';
 import { WorkTypeTemplatesController } from './controllers/work-type-templates.controller.js';
 import { PrismaWorkTypeTemplatesRepository } from './repositories/work-type-templates.repository.js';
 import {

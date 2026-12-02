@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Request, Response } from 'express';
-import { DriverOnboardingController } from '@/modules/driver-onboarding/controllers/driver-onboarding.controller.js';
-import { IDriverOnboardingService } from '@/modules/driver-onboarding/services/driver-onboarding.service.js';
+import { DriverOnboardingController } from '../src/modules/driver-onboarding/controllers/driver-onboarding.controller.js';
+import { IDriverOnboardingService } from '../src/modules/driver-onboarding/services/driver-onboarding.service.js';
 
 function makeResponse(): Response {
   const response = {

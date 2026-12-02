@@ -10,7 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { DriverType, DriverVerificationStage } from '@prisma/client';
-import { resolveVerificationStage } from '@/modules/admin-drivers/policies/admin-drivers.verification-stage.policy.js';
+import { resolveVerificationStage } from '../../src/modules/admin-drivers/policies/admin-drivers.verification-stage.policy.js';
 import {
   AdminDriverEntity,
   AdminDriverDocumentEntity,
@@ -47,8 +47,8 @@ import {
   AdminDriverBankAccountRecord,
   UpdateDriverBankVerificationPersistence,
   AdminDriverAvailabilityDto,
-} from '@/modules/admin-drivers/types/admin-drivers.types.js';
-import { DuplicateError, NotFoundError, BadRequestError } from '@/shared/errors/app.error.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
 
 export interface InMemoryTripRecord {
   id: string;

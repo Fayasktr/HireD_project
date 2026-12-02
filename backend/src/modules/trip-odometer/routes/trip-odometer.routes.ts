@@ -1,9 +1,9 @@
-import { requireLeadHeadReviewGrant, scopeLeadHeadTarget } from '@/shared/middleware/lead-head-review.middleware.js';
+import { requireLeadHeadReviewGrant, scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware.js';
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
-import { authenticateStaff } from '@/shared/middleware/authenticate-admin.middleware.js';
-import { asyncHandler } from '@/shared/utils/async.handler.util.js';
-import { createDriverAccessTokenMiddleware } from '@/modules/driver-auth/middlewares/driver-auth.middleware.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
+import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
+import { createDriverAccessTokenMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware.js';
 import { TripOdometerController } from '../controllers/trip-odometer.controller.js';
 
 export function createDriverOdometerRouter(controller: TripOdometerController): Router {

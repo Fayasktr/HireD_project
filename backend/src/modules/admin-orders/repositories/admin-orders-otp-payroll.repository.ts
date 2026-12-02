@@ -1,7 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { rethrowLedgerConflict } from '@/modules/financial-ledger/repositories/ledger-conflict.js';
-import { postTripEarning } from '@/modules/financial-ledger/repositories/ledger-posting.repository.js';
-import { ConflictError } from '@/shared/errors/app.error.js';
+import { rethrowLedgerConflict } from '@modules/financial-ledger/repositories/ledger-conflict.js';
+import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
+import { ConflictError } from '@shared/errors/app.error.js';
 import {
   FreezeOrderPayrollRepoInput,
   FreezeOrderPayrollResult,

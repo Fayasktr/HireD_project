@@ -13,7 +13,7 @@ import {
   AdminRole as PrismaAdminRole,
   UserStatus as PrismaUserStatus,
 } from '@prisma/client';
-import { IBaseRepository, BasePrismaRepository } from '@/shared/database/base.repository.js';
+import { IBaseRepository, BasePrismaRepository } from '../../../shared/database/base.repository.js';
 import { UserEntity, RefreshTokenEntity, UserRole, UserStatus, CreateUserDto } from '../types/auth.types.js';
 
 /** @deprecated Prefer ILoginLockoutStore; re-exported for test/compat imports */

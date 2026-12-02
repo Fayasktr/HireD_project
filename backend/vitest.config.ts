@@ -7,7 +7,9 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   resolve: {
     alias: {
-      '@': path.resolve(rootDir, 'src'),
+      '@config': path.resolve(rootDir, 'src/config'),
+      '@shared': path.resolve(rootDir, 'src/shared'),
+      '@modules': path.resolve(rootDir, 'src/modules'),
     },
   },
   test: {

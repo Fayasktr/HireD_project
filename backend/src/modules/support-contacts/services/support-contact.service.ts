@@ -1,7 +1,7 @@
 import type {
   ITripSupportContactResolver,
   TripSupportContact,
-} from '@/shared/ports/trip-support-contact.port.js';
+} from '@shared/ports/trip-support-contact.port.js';
 import type {
   DriverSupportContactsResult,
   RegionalSupportGroup,

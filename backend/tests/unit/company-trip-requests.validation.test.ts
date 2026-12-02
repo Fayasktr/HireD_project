@@ -4,7 +4,7 @@ import {
   listCompanyTripRequestsSchema,
   saveCompanyTripRequestDraftSchema,
   updateCompanyTripRequestSchema,
-} from '@/modules/company-trip-requests/validations/company-trip-requests.validation.js';
+} from '../../src/modules/company-trip-requests/validations/company-trip-requests.validation.js';
 
 describe('Company Trip Request Validation Tests', () => {
   // get future date and time helper

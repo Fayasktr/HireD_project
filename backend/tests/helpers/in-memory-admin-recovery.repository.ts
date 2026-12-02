@@ -15,7 +15,7 @@ import {
   CancelTripRepoInput,
   RecoverTripRepoInput,
   RescueDriverSummaryDto,
-} from '@/modules/admin-recovery/types/admin-recovery.types.js';
+} from '../../src/modules/admin-recovery/types/admin-recovery.types.js';
 
 export class InMemoryAdminRecoveryRepository implements IAdminRecoveryRepository {
   public trips = new Map<string, AdminTripRecoveryEntity>();

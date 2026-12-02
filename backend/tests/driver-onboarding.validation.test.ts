@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { updateVehicleSchema } from '@/modules/driver-onboarding/validations/driver-onboarding.validation.js';
+import { updateVehicleSchema } from '../src/modules/driver-onboarding/validations/driver-onboarding.validation.js';
 
 describe('Driver onboarding vehicle validation', () => {
   it('rejects the removed legacy request shape', () => {

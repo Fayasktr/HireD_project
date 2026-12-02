@@ -4,7 +4,7 @@
 // ==============================================================================
 
 import { PrismaClient, Prisma } from '@prisma/client';
-import { DuplicateError, NotFoundError } from '@/shared/errors/app.error.js';
+import { DuplicateError, NotFoundError } from '../errors/app.error.js';
 
 export interface IBaseRepository<T, ID = string> {
   findById(id: ID): Promise<T | null>;

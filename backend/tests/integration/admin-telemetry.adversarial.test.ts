@@ -20,11 +20,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '@/app.js';
-import { createAdminTelemetryModule } from '@/modules/admin-telemetry/index.js';
+import { createApp } from '../../src/app.js';
+import { createAdminTelemetryModule } from '../../src/modules/admin-telemetry/index.js';
 import { InMemoryAdminTelemetryRepository } from '../helpers/in-memory-admin-telemetry.repository.js';
-import { LiveTripRecord } from '@/modules/admin-telemetry/types/admin-telemetry.types.js';
-import { env } from '@/config/env.config.js';
+import { LiveTripRecord } from '../../src/modules/admin-telemetry/types/admin-telemetry.types.js';
+import { env } from '../../src/config/env.config.js';
 
 describe('Adversarial QA & Bug Bounty Suite: Admin Telemetry (ADM-020 / US-047)', () => {
   let repository: InMemoryAdminTelemetryRepository;

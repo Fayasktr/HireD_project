@@ -4,8 +4,8 @@ import {
   estimateClientCharge,
   notifyCreditHoldAdmins,
   reserveCompanyCredit,
-} from '@/shared/credit/revolving-credit.helper.js';
-import { prismaService } from '@/shared/database/prisma.js';
+} from '@shared/credit/revolving-credit.helper.js';
+import { prismaService } from '../../../shared/database/prisma.js';
 import {
   AcceptOrderRepoInput,
   AdjustFareRepoInput,

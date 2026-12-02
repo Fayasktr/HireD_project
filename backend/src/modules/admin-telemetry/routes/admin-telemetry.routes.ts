@@ -1,6 +1,6 @@
 import { Router, RequestHandler } from 'express';
-import { scopeStaffTarget } from '@/shared/middleware/lead-head-review.middleware.js';
-import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
+import { scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
 import {
   authenticateAdmin,
   validateBody,

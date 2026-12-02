@@ -14,8 +14,8 @@ import {
   OrderTelemetryInfo,
   CancelOrderRepoInput,
   OrderCancellationResult,
-} from '@/modules/company-trip-requests/index.js';
-import { formatLocalDate } from '@/shared/utils/schedule-date.util.js';
+} from '../../src/modules/company-trip-requests/index.js';
+import { formatLocalDate } from '../../src/shared/utils/schedule-date.util.js';
 
 // in-memory repository for tests
 export class InMemoryCompanyTripRequestsRepository implements ICompanyTripRequestsRepository {

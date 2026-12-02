@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
-import { argon2PasswordHasher } from '@/shared/security/password-hasher.js';
-import { onboardingTokenService } from '@/modules/driver-onboarding/services/onboarding-token.service.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
+import { argon2PasswordHasher } from '../../shared/security/index.js';
+import { onboardingTokenService } from '../driver-onboarding/services/onboarding-token.service.js';
 import { PrismaDriverAuthRepository } from './repositories/driver-auth.repository.js';
 import { DriverAuthController } from './controllers/driver-auth.controller.js';
 import { createDriverAuthRouter } from './routes/driver-auth.routes.js';

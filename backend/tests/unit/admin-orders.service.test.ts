@@ -9,10 +9,10 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AdminOrdersService } from '@/modules/admin-orders/services/admin-orders.service.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
-import { OrderStatus, OrderSource } from '@/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError, BadRequestError } from '@/shared/errors/app.error.js';
+import { OrderStatus, OrderSource } from '../../src/modules/admin-orders/types/admin-orders.types.js';
+import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
 
 describe('AdminOrdersService Unit Tests (ADM-012)', () => {
   let repo: InMemoryAdminOrdersRepository;

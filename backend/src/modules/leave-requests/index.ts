@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
-import { env } from '@/config/env.config.js';
-import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
-import { INotificationService, notificationService as defaultNotificationService } from '@/modules/notifications/index.js';
+import { env } from '@config/env.config.js';
+import { prisma as defaultPrisma } from '@shared/database/prisma.js';
+import { INotificationService, notificationService as defaultNotificationService } from '@modules/notifications/index.js';
 import { LeaveRequestController } from './controllers/leave-request.controller.js';
 import { PrismaLeaveRequestRepository } from './repositories/leave-request.repository.js';
 import { createStaffLeaveRequestsRouter } from './routes/leave-request.routes.js';

@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { ApprovalsService } from '@/modules/admin-approvals/services/approvals.service.js';
+import { ApprovalsService } from '@modules/admin-approvals/services/approvals.service.js';
 import {
   ApprovalRequestRecord,
   ApprovalRequestType,
   ApprovalStatus,
   IApprovalEscalationNotifier,
   IApprovalsRepository,
-} from '@/modules/admin-approvals/types/approvals.types.js';
-import { calculateOperatingDueAt, OperatingHoursConfig } from '@/shared/utils/operating-hours.util.js';
+} from '@modules/admin-approvals/types/approvals.types.js';
+import { calculateOperatingDueAt, OperatingHoursConfig } from '@shared/utils/operating-hours.util.js';
 
 const IST_CONFIG: OperatingHoursConfig = {
   startTime: '09:00',

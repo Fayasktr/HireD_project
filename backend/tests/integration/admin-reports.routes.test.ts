@@ -9,10 +9,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '@/app.js';
-import { createAdminReportsModule } from '@/modules/admin-reports/index.js';
+import { createApp } from '../../src/app.js';
+import { createAdminReportsModule } from '../../src/modules/admin-reports/index.js';
 import { InMemoryAdminReportsRepository } from '../helpers/in-memory-admin-reports.repository.js';
-import { env } from '@/config/env.config.js';
+import { env } from '../../src/config/env.config.js';
 
 describe('Admin Reports API Routes Integration Tests (EPIC-17: ADM-040 to ADM-046)', () => {
   let repository: InMemoryAdminReportsRepository;

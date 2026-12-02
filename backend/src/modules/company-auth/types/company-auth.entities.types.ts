@@ -1,4 +1,4 @@
-import type { CompanyPublicDto, CompanyRegionDto, PasskeyDto } from './company-auth.dto.types.js';
+import type { CompanyPublicDto, CompanyRegionDto, PasskeyDto } from './company-auth.types.js';
 
 export enum CompanyLoginMethod {
   PASSWORD = 'PASSWORD',

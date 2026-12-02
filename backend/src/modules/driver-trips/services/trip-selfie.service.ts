@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestError, ConflictError, NotFoundError } from '@/shared/errors/app.error.js';
-import type { PrivateObjectStorage } from '@/shared/storage/private-object-storage.js';
+import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
 import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
 import {
   CloseSelfieUploadResult,

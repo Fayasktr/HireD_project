@@ -8,12 +8,12 @@
  */
 
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
-import { IEmailService, emailUtil } from '@/shared/utils/email.util.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
+import { IEmailService, emailUtil } from '../../shared/utils/email.util.js';
 import {
   argon2PasswordHasher,
   IPasswordHasher,
-} from '@/shared/security/password-hasher.js';
+} from '../../shared/security/password-hasher.js';
 import { PrismaCompanyAuthRepository } from './repositories/company-auth.repository.js';
 import { CompanyAuthService } from './services/company-auth.service.js';
 import { CompanyPasskeyService } from './services/company-passkey.service.js';

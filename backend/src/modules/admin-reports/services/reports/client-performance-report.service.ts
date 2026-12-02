@@ -4,16 +4,14 @@
 
 import { TripStatus, OrderStatus, TripOutcome } from '@prisma/client';
 import {
+  IAdminReportsRepository,
+  IClientPerformanceReportService,
   ClientPerformanceQueryDto,
   ClientPerformanceReportDto,
   ClientPerformanceItemDto,
   ClientPerformanceSummaryDto,
 } from '../../types/admin-reports.types.js';
-import {
-  IAdminReportsRepository,
-  IClientPerformanceReportService,
-} from '../../types/admin-reports.raw.types.js';
-import { round2, paginate, parseDateRange, calculatePercentage, resolveEffectiveRegions } from '@/shared/reporting/reporting.helpers.js';
+import { round2, paginate, parseDateRange, calculatePercentage, resolveEffectiveRegions } from '../../../../shared/reporting/index.js';
 
 export class ClientPerformanceReportService implements IClientPerformanceReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}

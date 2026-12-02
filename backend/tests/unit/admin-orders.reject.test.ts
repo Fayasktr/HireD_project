@@ -9,15 +9,15 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AdminOrdersService } from '@/modules/admin-orders/services/admin-orders.service.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 import {
   AdminOrderEntity,
   OrderSource,
   OrderStatus,
-} from '@/modules/admin-orders/types/admin-orders.types.js';
-import { IEmailService, SendEmailResult } from '@/shared/utils/email.util.js';
-import { NotFoundError, BadRequestError } from '@/shared/errors/app.error.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types.js';
+import { IEmailService, SendEmailResult } from '../../src/shared/utils/email.util.js';
+import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
 
 describe('AdminOrdersService - Reject Order Unit Tests (ADM-016 / US-036)', () => {
   let repo: InMemoryAdminOrdersRepository;

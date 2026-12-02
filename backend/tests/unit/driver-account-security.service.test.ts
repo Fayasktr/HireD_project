@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestError,
   ConflictError,
-} from '@/shared/errors/app.error.js';
-import { IDriverAccountSecurityRepository } from '@/modules/driver-details/repositories/driver-account-security.repository.js';
-import { DriverAccountSecurityService } from '@/modules/driver-details/services/driver-account-security.service.js';
-import { IEmailOtpVerifier } from '@/modules/driver-details/services/email-otp.verifier.js';
-import { IPhoneOtpVerifier } from '@/modules/driver-auth/services/phone-otp.verifier.js';
-import { IPasswordHasher } from '@/shared/security/password-hasher.js';
+} from '../../src/shared/errors/app.error.js';
+import { IDriverAccountSecurityRepository } from '../../src/modules/driver-details/repositories/driver-account-security.repository.js';
+import { DriverAccountSecurityService } from '../../src/modules/driver-details/services/driver-account-security.service.js';
+import { IEmailOtpVerifier } from '../../src/modules/driver-details/services/email-otp.verifier.js';
+import { IPhoneOtpVerifier } from '../../src/modules/driver-auth/services/phone-otp.verifier.js';
+import { IPasswordHasher } from '../../src/shared/security/password-hasher.js';
 
 function makeRepo(overrides: Partial<IDriverAccountSecurityRepository> = {}): IDriverAccountSecurityRepository {
   return {

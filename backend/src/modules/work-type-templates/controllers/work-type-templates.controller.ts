@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { sendSuccess } from '@/shared/utils/response.util.js';
+import { sendSuccess } from '@shared/utils/response.util.js';
 import type { WorkTypeTemplatesService } from '../services/work-type-templates.service.js';
 import type {
   CreateWorkTypeTemplateDto,

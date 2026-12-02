@@ -1,4 +1,4 @@
-import type { TripActivityEventType } from '@/shared/ports/trip-activity-logger.port.js';
+import type { TripActivityEventType } from '@shared/ports/trip-activity-logger.port.js';
 import type {
   TripActivityCategory,
   TripActivityLogItemDto,

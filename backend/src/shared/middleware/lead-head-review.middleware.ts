@@ -1,8 +1,8 @@
 import type { RequestHandler } from 'express';
-import { env } from '@/config/env.config.js';
-import { prisma } from '@/shared/database/prisma.js';
-import { resolveRegionScope } from '@/shared/utils/region-scope.util.js';
-import { ForbiddenError } from '@/shared/errors/app.error.js';
+import { env } from '@config/env.config.js';
+import { prisma } from '@shared/database/prisma.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { ForbiddenError } from '@shared/errors/app.error.js';
 
 type ScopedTarget = 'trip' | 'order' | 'driver' | 'company';
 

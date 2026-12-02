@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { FinancialLedgerService } from '../services/financial-ledger.service.js';
-import { sendSuccess } from '@/shared/utils/response.util.js';
+import { sendSuccess } from '../../../shared/utils/response.util.js';
 import { LedgerQuery } from '../validations/financial-ledger.validation.js';
 
 export class FinancialLedgerController {

@@ -11,14 +11,14 @@ vi.hoisted(() => {
 const { createVerification } = vi.hoisted(() => ({
   createVerification: vi.fn().mockResolvedValue({ status: 'pending' }),
 }));
-vi.mock('@/config/twilio.config.js', () => ({ twilioClient: { verify: { v2: { services: () => ({ verifications: { create: createVerification }, verificationChecks: { create: vi.fn().mockResolvedValue({ status: 'approved' }) } }) } } } }));
+vi.mock('../src/config/twilio.config.js', () => ({ twilioClient: { verify: { v2: { services: () => ({ verifications: { create: createVerification }, verificationChecks: { create: vi.fn().mockResolvedValue({ status: 'approved' }) } }) } } } }));
 import argon2 from 'argon2';
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { ConflictError, ForbiddenError, UnauthorizedError } from '@/shared/errors/app.error.js';
-import { DriverAuthService } from '@/modules/driver-auth/services/driver-auth.service.js';
-import { PrismaDriverAuthRepository, type DriverRecord, type IDriverAuthRepository } from '@/modules/driver-auth/repositories/driver-auth.repository.js';
-import type { DriverProfile } from '@/modules/driver-auth/types/driver-auth.types.js';
-import { onboardingTokenService } from '@/modules/driver-onboarding/services/onboarding-token.service.js';
+import { ConflictError, ForbiddenError, UnauthorizedError } from '../src/shared/errors/app.error.js';
+import { DriverAuthService } from '../src/modules/driver-auth/services/driver-auth.service.js';
+import { PrismaDriverAuthRepository, type DriverRecord, type IDriverAuthRepository } from '@modules/driver-auth/repositories/driver-auth.repository.js';
+import type { DriverProfile } from '../src/modules/driver-auth/types/driver-auth.types.js';
+import { onboardingTokenService } from '../src/modules/driver-onboarding/services/onboarding-token.service.js';
 
 function makeRepository(existing = false): IDriverAuthRepository {
   const driver: DriverRecord = { id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash: 'hash', status: 'PENDING_ONBOARDING' };

@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { sendSuccess } from '@/shared/utils/response.util.js';
+import { sendSuccess } from '@shared/utils/response.util.js';
 import type { AdminDashboardService } from '../services/admin-dashboard.service.js';
 import type {
   DashboardActor,

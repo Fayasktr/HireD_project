@@ -2,18 +2,18 @@ import express from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { env } from '@/config/env.config.js';
-import { SupportContactController } from '@/modules/support-contacts/controllers/support-contact.controller.js';
-import { SupportContactService } from '@/modules/support-contacts/services/support-contact.service.js';
-import type { RegionAdminContactRow, RegionSupportContactRepository } from '@/modules/support-contacts/repositories/prisma-region-support-contact.repository.js';
-import type { RegionAdminContact } from '@/modules/support-contacts/types/support-contact.types.js';
+import { env } from '../../src/config/env.config.js';
+import { SupportContactController } from '../../src/modules/support-contacts/controllers/support-contact.controller.js';
+import { SupportContactService } from '../../src/modules/support-contacts/services/support-contact.service.js';
+import type { RegionAdminContactRow, RegionSupportContactRepository } from '../../src/modules/support-contacts/repositories/prisma-region-support-contact.repository.js';
+import type { RegionAdminContact } from '../../src/modules/support-contacts/types/support-contact.types.js';
 import {
   createAdminSupportContactRouter,
   createDriverSupportContactRouter,
   createPublicSupportContactRouter,
-} from '@/modules/support-contacts/routes/support-contact.routes.js';
-import { driverTokenService } from '@/modules/driver-auth/services/driver-token.service.js';
-import { errorHandlerMiddleware } from '@/shared/middleware/error.handler.middleware.js';
+} from '../../src/modules/support-contacts/routes/support-contact.routes.js';
+import { driverTokenService } from '../../src/modules/driver-auth/services/driver-token.service.js';
+import { errorHandlerMiddleware } from '../../src/shared/middleware/error.handler.middleware.js';
 
 describe('Support contacts after backend normalization', () => {
   const contact = { phone: '+919876543210', whatsapp: '+919876543210', email: 'support@example.com' };

@@ -6,8 +6,8 @@
  * ==============================================================================
  */
 
-import { ConflictError } from '@/shared/errors/app.error.js';
-import { ACTIVE_TRIP_STATUSES } from '@/shared/utils/dashboard-trip-delay.util.js';
+import { ConflictError } from '@shared/errors/app.error.js';
+import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util.js';
 import { Prisma, PrismaClient } from '@prisma/client';
 import {
   IAdminVehicleReplacementRepository,

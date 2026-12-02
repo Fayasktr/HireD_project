@@ -1,13 +1,13 @@
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { errorHandlerMiddleware } from '@/shared/middleware/error.handler.middleware.js';
-import type { IRouteDistanceProvider } from '@/shared/routing/route-distance.provider.js';
-import type { PrivateObjectStorage } from '@/shared/storage/private-object-storage.js';
-import { asyncHandler } from '@/shared/utils/async.handler.util.js';
-import { DriverTripsController } from '@/modules/driver-trips/controllers/driver-trips.controller.js';
-import type { IDriverTripsRepository, TripRecord } from '@/modules/driver-trips/repositories/driver-trips.repository.js';
-import { DriverTripsService } from '@/modules/driver-trips/services/driver-trips.service.js';
+import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
+import { asyncHandler } from '@shared/utils/async.handler.util.js';
+import { DriverTripsController } from '@modules/driver-trips/controllers/driver-trips.controller.js';
+import type { IDriverTripsRepository, TripRecord } from '@modules/driver-trips/repositories/driver-trips.repository.js';
+import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service.js';
 
 const DRIVER_ID = '3a15a7da-3dc1-4772-b218-150e6376fc88';
 const TRIP_ID = '1d52b7b5-4595-47b2-a31d-4b53f2503e89';

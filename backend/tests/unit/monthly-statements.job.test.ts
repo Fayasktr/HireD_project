@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PrismaClient } from '@prisma/client';
-import { generateMonthlyStatements, startMonthlyStatementsJob } from '@/jobs/monthly-statements.job.js';
-import { AdminStatementsService } from '@/modules/admin-statements/services/admin-statements.service.js';
-import { DuplicateError } from '@/shared/errors/app.error.js';
+import { generateMonthlyStatements, startMonthlyStatementsJob } from '../../src/jobs/monthly-statements.job.js';
+import { AdminStatementsService } from '../../src/modules/admin-statements/services/admin-statements.service.js';
+import { DuplicateError } from '../../src/shared/errors/app.error.js';
 
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 describe('Monthly statements generation', () => {

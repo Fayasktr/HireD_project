@@ -1,13 +1,13 @@
-import { emailUtil, IEmailService } from '@/shared/utils/email.util.js';
+import { emailUtil, IEmailService } from '../../../shared/utils/email.util.js';
 import {
   INotificationService,
   notificationService as defaultNotificationService,
   noopNotificationService,
-} from '@/modules/notifications/index.js';
+} from '../../notifications/index.js';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@/shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port.js';
 import { PrismaAdminOrdersRepository } from '../repositories/admin-orders.repository.js';
 import {
   AcceptAdminOrderDto,

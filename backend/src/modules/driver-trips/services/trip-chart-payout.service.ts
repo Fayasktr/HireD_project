@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
-import { calculateChartPayout, isAfterEightPm } from '@/shared/payout/driver-chart-payout.calculator.js';
-import { PayoutCalculationResult } from '../utils/trip-payout-snapshot.calculator.js';
+import { calculateChartPayout, isAfterEightPm } from '@shared/payout/driver-chart-payout.calculator.js';
+import { PayoutCalculationResult } from './trip-payout-snapshot.service.js';
 
 export interface ChartPayoutContext {
   tripId: string;

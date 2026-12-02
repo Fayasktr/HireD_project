@@ -1,5 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { DuplicateError } from '@/shared/errors/app.error.js';
+import { DuplicateError } from '../../../shared/errors/app.error.js';
 import {
   IRegionRepository,
   ListRegionsQuery,

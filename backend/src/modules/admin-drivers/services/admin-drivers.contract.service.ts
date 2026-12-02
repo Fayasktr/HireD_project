@@ -1,6 +1,6 @@
 import { DriverType } from '@prisma/client';
-import { ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
-import { logger } from '@/shared/utils/logger.util.js';
+import { ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
+import { logger } from '@shared/utils/logger.util.js';
 import {
   DriverContractActor,
   UpdateDriverContractDto,

@@ -7,8 +7,8 @@
 | **Document Version** | 2.5.0 (Production-Grade Release Baseline) |
 | **System Classification** | C4 Architectural Model (Level 1: System Context, Level 2: Container Topology) |
 | **Target Audience** | Enterprise Solution Architects, DevOps / SRE Engineers, Security Auditors, Backend Leads |
-| **Primary Deployment** | AWS EC2 (Ubuntu 22.04 LTS), AWS S3, PostgreSQL 15 RDS, Nginx 1.24 |
-| **Primary Codebases** | [`CodeCrew/backend`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend), [`scaffold-templates/driver-app`](file:///c:/Users/FAYAS/Desktop/Buildathon/scaffold-templates/driver-app) |
+| **Primary Deployment** | AWS EC2 (Ubuntu 22.04 LTS), AWS S3, PostgreSQL 18 RDS, Nginx 1.24 |
+| **Primary Codebases** | [`backend/`](../../../backend), [`admin-panel/`](../../../admin-panel), [`b2b-portal/`](../../../b2b-portal), [`driver_app/`](../../../driver_app) |
 | **Status** | Approved & Implemented in Production |
 | **Last Updated** | October 2026 |
 
@@ -100,7 +100,7 @@ flowchart TD
     end
 
     subgraph DATA_TIER["Tier 4: Relational Persistence & Cloud Storage"]
-        POSTGRES[("Relational Database Container<br/>[PostgreSQL 15 RDS Engine]<br/>• 37 Normalized Prisma Models (3NF)<br/>• DECIMAL(12,2) Fixed-Point Precision<br/>• Pessimistic Row Locks (FOR UPDATE)<br/>• Rule INV-4 Database CHECK Constraints")]
+        POSTGRES[("Relational Database Container<br/>[PostgreSQL 18 RDS Engine]<br/>• 37 Normalized Prisma Models (3NF)<br/>• DECIMAL(12,2) Fixed-Point Precision<br/>• Pessimistic Row Locks (FOR UPDATE)<br/>• Rule INV-4 Database CHECK Constraints")]
 
         S3_BUCKET[("Private Cloud Object Vault<br/>[AWS S3 Bucket: hired-kyc-vault]<br/>• 256-bit AES Server-Side Encryption<br/>• Private Bucket ACL (Zero Public Access)<br/>• 15-Minute Short-Lived Presigned URLs")]
     end
@@ -142,7 +142,7 @@ The following matrix documents network ingress boundaries, transport protocols, 
 | `/api/v1/company/*` | B2B Portal (React) | Node.js Monolith | `443 -> 3000 (HTTPS)` | Bearer JWT (Company Scoped) | 60 requests / min / tenant | Strict Row-Level Multi-Tenant SQL Isolation (`WHERE company_id = $session_id`). |
 | `/api/v1/driver/*` | Driver App (Flutter) | Node.js Monolith | `443 -> 3000 (HTTPS)` | Bearer JWT (Driver Scoped) | 120 requests / min / driver | Mobile device tracking, secret 6-digit drop OTP validation, 4-step stepper guards. |
 | `/api/v1/admin/*` | Admin Web (React) | Node.js Monolith | `443 -> 3000 (HTTPS)` | Bearer JWT (Admin Scoped) | 120 requests / min / admin | RBAC (`SUPER_ADMIN` vs `ADMIN`), Rule INV-4 Two-Person Anti-Self-Approval enforcement. |
-| Database Pool (`5432`) | Node.js Monolith | PostgreSQL 15 | `5432/TCP (Encrypted TLS)` | PostgreSQL SCRAM-SHA-256 | Max 50 pool connections | ACID transactions, row-level pessimistic locks (`SELECT ... FOR UPDATE`), CHECK constraints. |
+| Database Pool (`5432`) | Node.js Monolith | PostgreSQL 18 | `5432/TCP (Encrypted TLS)` | PostgreSQL SCRAM-SHA-256 | Max 50 pool connections | ACID transactions, row-level pessimistic locks (`SELECT ... FOR UPDATE`), CHECK constraints. |
 | AWS S3 (`s3.amazonaws.com`) | Node.js & Mobile App | AWS S3 Vault | `443/TCP (HTTPS/TLS 1.3)` | AWS Signature Version 4 (SigV4) | AWS S3 Native Throttling | Encrypted private bucket, presigned upload URLs with strict 15-minute expiration. |
 
 ---

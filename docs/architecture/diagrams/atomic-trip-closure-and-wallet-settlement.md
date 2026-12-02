@@ -7,8 +7,8 @@
 | **Document Version** | 2.5.0 (Production-Grade Release Baseline) |
 | **System Classification** | Relational ACID Transaction Engine, Pessimistic Row Locking & Anti-Double-Spend Concurrency |
 | **Target Audience** | Backend Architects, Financial Systems Engineers, DBA / Database Specialists, QA Penetration Testers |
-| **Primary Code Models** | [`Trip`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L185), [`TripExecution`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L235), [`TripClosure`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L252), [`TripCommercial`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L261), [`Order`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L297) |
-| **Primary Modules** | [`driver-trips`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips), [`driver-wallet`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet) |
+| **Primary Code Models** | [`Trip`](../../../backend/prisma/schema.prisma#L185), [`TripExecution`](../../../backend/prisma/schema.prisma#L235), [`TripClosure`](../../../backend/prisma/schema.prisma#L252), [`TripCommercial`](../../../backend/prisma/schema.prisma#L261), [`Order`](../../../backend/prisma/schema.prisma#L297) |
+| **Primary Modules** | [`driver-trips`](../../../backend/src/modules/driver-trips), [`driver-wallet`](../../../backend/src/modules/driver-wallet) |
 | **Financial Standard** | Relational ACID, Fixed-Point Decimal (`DECIMAL(12, 2)`), Zero Float Drift |
 | **Status** | Approved & Implemented in Production |
 | **Last Updated** | October 2026 |
@@ -45,7 +45,7 @@ sequenceDiagram
     participant Gateway as API Gateway & Rate Guard
     participant TripCtrl as Driver Trips Controller
     participant TripSvc as Trip Execution & Settlement Service
-    participant DB as PostgreSQL 15 (trips, orders, commercials)
+    participant DB as PostgreSQL 18 (trips, orders, commercials)
 
     Note over Supervisor: Ramesh holds secret PIN (e.g. "849201") received via SMS/Portal
     Driver->>Supervisor: Arrives at dock, unloads commercial cargo

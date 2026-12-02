@@ -579,3 +579,16 @@ Content-Type: `application/json`
 
 ---
 
+
+
+---
+
+## Profile & Password Management (Phase 2)
+
+### `POST /api/v1/company/auth/change-password`
+Allows an authenticated B2B corporate user to change their password (`currentPassword`, `newPassword`).
+- **Auth:** `CompanyBearerAuth`
+
+### `PATCH /api/v1/company/profile`
+Updates editable corporate profile fields (e.g., contact name, phone, address) for the authenticated `companyId`.
+- **Auth:** `CompanyBearerAuth`

@@ -50,5 +50,5 @@ flowchart LR
 * 📋 **Master User Stories Specification:** [`../user-stories/README.md`](../user-stories/README.md)
 * 💼 **Business Rules & Use Cases:** [`../business-rules/business-rules-and-use-cases.md`](../business-rules/business-rules-and-use-cases.md)
 * 📡 **Master API Reference & Swagger UI:** [`../api/README.md`](../api/README.md)
-* 🗄️ **Database Schema & 37 Models:** [`../database/database-design-and-schema.md`](../database/database-design-and-schema.md)
+* 🗄️ **Database Schema & 63 Models:** [`../database/database-design-and-schema.md`](../database/database-design-and-schema.md)
 * 🚀 **CI/CD Pipeline & Automated Delivery:** [`../ci-cd/README.md`](../ci-cd/README.md)

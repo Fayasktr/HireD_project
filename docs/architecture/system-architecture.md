@@ -4,14 +4,14 @@
 | :--- | :--- |
 | **Document Title** | HireD Master System Architecture & Engineering Blueprint |
 | **Deliverable ID** | Master Deliverable 05 (Architecture Series) |
-| **Document Version** | 1.0.0 (Production-Grade Release Baseline) |
-| **System Classification** | Enterprise B2B On-Demand Commercial Driver Dispatch & Fleet Management Platform |
+| **Document Version** | 2.0.0 (Current Production Release Baseline) |
+| **System Classification** | Enterprise B2B & B2C On-Demand Commercial Driver Dispatch & Fleet Management Platform |
 | **Target Audience** | Principal Architects, Software Engineers, DevOps/SREs, QA Engineers, Security Auditors, Product Leadership |
-| **Monorepo Root** | [`CodeCrew/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew) |
-| **Primary Backend Service** | [`CodeCrew/backend/src`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src) |
-| **Database Schema** | [`CodeCrew/backend/prisma/schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma) |
+| **Monorepo Root** | [`CodeCrew/`](../../) |
+| **Primary Backend Service** | [`backend/src/`](../../backend/src) |
+| **Database Schema** | [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) |
 | **Document Status** | Approved Production Baseline |
-| **Last Updated** | October 2026 |
+| **Last Updated** | December 2026 |
 
 ---
 
@@ -133,7 +133,7 @@ To guarantee zero ambiguity across teams, this specification defines all foundat
 
 ### 2.1 The 7 Golden Commandments of HireD Engineering
 
-All software authored for the HireD platform must strictly adhere to the **7 Non-Negotiable Engineering Commandments** defined in the project constitution ([`GEMINI.md`](file:///c:/Users/FAYAS/Desktop/Buildathon/GEMINI.md)):
+All software authored for the HireD platform must strictly adhere to the **7 Non-Negotiable Engineering Commandments** defined in the project constitution ([`GEMINI.md`](../../GEMINI.md)):
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -168,7 +168,7 @@ All software authored for the HireD platform must strictly adhere to the **7 Non
 
 The architectural tenets are not passive guidelines; they are actively enforced through deterministic, automated verification gates in the development lifecycle:
 *   **Compile-Time Gate:** Continuous execution of `npx tsc --noEmit` ensures zero TypeScript typing bypasses (`any` is banned in business logic).
-*   **Runtime Environment Gate:** The application boot sequence executes [`env.config.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/env.config.ts) using Zod `.superRefine()`. If an environment secret is missing or contains placeholder values (e.g. `mock_brevo_api_key`) in production, the process crashes immediately before opening the HTTP port.
+*   **Runtime Environment Gate:** The application boot sequence executes [`env.config.ts`](../../backend/src/config/env.config.ts) using Zod `.superRefine()`. If an environment secret is missing or contains placeholder values (e.g. `mock_brevo_api_key`) in production, the process crashes immediately before opening the HTTP port.
 *   **Test Gate:** Automated Vitest suites execute happy paths, adversarial edge cases, cross-tenant IDOR injection attempts, and concurrency stress tests.
 *   **Database Migration Gate:** All database structural changes must be managed via version-controlled Prisma migrations with explicit foreign keys, indexes, and constraints. Raw unversioned SQL edits in production are prohibited.
 
@@ -370,7 +370,7 @@ HireD serves four distinct organizational personas, each operating through speci
 
 The **HireD Core Platform** encompasses:
 *   The high-performance Express/Node.js modular monolith API.
-*   The primary PostgreSQL 15 relational transactional database.
+*   The primary PostgreSQL 18 relational transactional database.
 *   Dedicated web portals for Operations Admins and Corporate B2B Clients.
 *   The native Flutter mobile application for drivers.
 
@@ -439,7 +439,7 @@ flowchart TD
 
 ### 5.1 Container Topology Overview
 
-HireD is architected around a **Pragmatic Modular Monolith** deployment model. Rather than fragmenting the domain across dozens of microservices with brittle network hops and distributed consensus issues, all business domains execute within a single high-performance Node.js runtime. This runtime serves three dedicated client presentation surfaces while persisting all transactional state to a high-capacity PostgreSQL 15 database and offloading media to AWS S3.
+HireD is architected around a **Pragmatic Modular Monolith** deployment model. Rather than fragmenting the domain across dozens of microservices with brittle network hops and distributed consensus issues, all business domains execute within a single high-performance Node.js runtime. This runtime serves three dedicated client presentation surfaces while persisting all transactional state to a high-capacity PostgreSQL 18 database (63 Prisma models) and offloading media to AWS S3.
 
 ### 5.2 Container Technology & Protocol Matrix
 
@@ -459,7 +459,7 @@ HireD is architected around a **Pragmatic Modular Monolith** deployment model. R
 │ Express API       │ Node.js 20 LTS,      │ Linux Daemon  │ HTTP / JSON REST, │ Rate Limiting, Helmet Headers,│
 │ Monolith Container│ Express.js, TS, Zod  │ Port 3000     │ Prisma Engine     │ Strict Zod Payload Validation │
 ├───────────────────┼──────────────────────┼───────────────┼───────────────────┼───────────────────────────────┤
-│ PostgreSQL 15     │ PostgreSQL 15,       │ Managed Cloud │ TCP / Port 5432,  │ TLS Encryption at Rest & Wire,│
+│ PostgreSQL 18     │ PostgreSQL 18,       │ Managed Cloud │ TCP / Port 5432,  │ TLS Encryption at Rest & Wire,│
 │ Database Container│ Prisma ORM Client    │ or Dedicated  │ PostgreSQL Wire   │ Row-Level Locks, ACID Guaran. │
 ├───────────────────┼──────────────────────┼───────────────┼───────────────────┼───────────────────────────────┤
 │ AWS S3 Object     │ AWS S3 REST API,     │ AWS Cloud     │ HTTPS (TLS 1.3),  │ AWS Signature Version 4,      │
@@ -482,11 +482,11 @@ flowchart TD
     end
 
     subgraph BACKEND_RUNTIME["Core Backend Processing Container"]
-        API_MONOLITH["HireD Modular Monolith API<br/>[Container: Node.js 20 LTS / Express / TypeScript]<br/>Port 3000<br/>Hosts 21 Modular Monolith Domains & Shared Infra"]
+        API_MONOLITH["HireD Modular Monolith API<br/>[Container: Node.js 20 LTS / Express / TypeScript]<br/>Port 3000<br/>Hosts 35 Modular Monolith Domains, 7 Jobs & Shared Infra"]
     end
 
     subgraph DATA_PERSISTENCE["Persistence & Storage Layer"]
-        POSTGRES["Primary Relational Database<br/>[Container: PostgreSQL 15 Engine]<br/>Port 5432<br/>Prisma Client, ACID Transactions, B-Tree Indexes"]
+        POSTGRES["Primary Relational Database<br/>[Container: PostgreSQL 18 Engine]<br/>Port 5432<br/>Prisma Client (63 Models), ACID Transactions, B-Tree Indexes"]
         AWS_S3["AWS S3 Cloud Storage<br/>[Container: AWS S3 Buckets]<br/>Private: KYC Documents & Receipts<br/>Public: Driver Profile Avatars"]
     end
 
@@ -516,50 +516,63 @@ flowchart TD
 
 # Section 6: C4 Level 3 — Component Breakdown
 
-### 6.1 The 21 Modular Monolith Domains across 6 Functional Subsystems
+### 6.1 The 35 Modular Monolith Domains across 6 Functional Subsystems
 
-The backend application source located at [`CodeCrew/backend/src/modules`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules) is partitioned into exactly **21 modular monolith domains**. These domains are grouped logically into 6 functional subsystems:
+The backend application source located at [`backend/src/modules/`](../../backend/src/modules) is partitioned into **35 modular monolith domains** (plus 7 scheduled background jobs in [`backend/src/jobs/`](../../backend/src/jobs)). These domains are grouped logically into 6 functional subsystems:
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
-│                   THE 21 MODULAR MONOLITH DOMAINS & FUNCTIONAL SUBSYSTEMS                        │
+│                   THE 35 MODULAR MONOLITH DOMAINS & FUNCTIONAL SUBSYSTEMS                        │
 ├───────────────────────────────────┬───────────────────────────────┬──────────────────────────────┤
 │ FUNCTIONAL SUBSYSTEM              │ MODULE DIRECTORY              │ PRIMARY ARCHITECTURAL ROLE   │
 ├───────────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
 │ Subsystem A: Identity, Access &   │ `modules/auth`                │ Staff & Super Admin JWT auth,│
-│ Organizational Governance         │                               │ refresh rotation, recovery.  │
-│                                   │ `modules/super-admin-managem.`│ Staff user roles, audit logs.│
-│                                   │ `modules/company-auth`        │ B2B client login & WebAuthn. │
-│                                   │ `modules/driver-auth`         │ Mobile driver phone & OTP.   │
+│ Organizational Governance         │ `modules/admin-profile`       │ staff self-profile & prefs,  │
+│                                   │ `modules/admin-recovery`      │ account/trip recovery,       │
+│                                   │ `modules/super-admin-managem.`│ staff user roles & RBAC,     │
+│                                   │ `modules/regions`             │ operating regions & geofence,│
+│                                   │ `modules/company-auth`        │ B2B client login & WebAuthn, │
+│                                   │ `modules/driver-auth`         │ mobile driver phone & OTP.   │
 ├───────────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
 │ Subsystem B: Fleet & Partner      │ `modules/admin-company-manag.`│ B2B tenant lifecycle & limits│
-│ Enterprise Management             │ `modules/company-vehicles`    │ Corporate fleet registration.│
-│                                   │ `modules/company-dashboard`   │ Tenant analytics & live trips│
+│ Enterprise Management             │ `modules/company-vehicles`    │ corporate fleet registration,│
+│                                   │ `modules/company-dashboard`   │ tenant analytics & live trips│
+│                                   │ `modules/company-statements`  │ tenant billing statements.   │
 ├───────────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
-│ Subsystem C: Driver Onboarding,   │ `modules/driver-onboarding`   │ Mobile multi-step KYC intake.│
-│ Vetting & Availability            │ `modules/admin-drivers`       │ Admin KYC document review.   │
-│                                   │ `modules/driver-details`      │ Driver profile & emergency.  │
-│                                   │ `modules/driver-availability` │ Shift calendar & scheduling. │
-│                                   │ `modules/driver-online-status`│ Real-time duty toggle & ping.│
+│ Subsystem C: Driver Onboarding,   │ `modules/driver-onboarding`   │ Mobile multi-step KYC intake,│
+│ Vetting & Availability            │ `modules/admin-drivers`       │ admin KYC document review,   │
+│                                   │ `modules/driver-details`      │ driver profile & emergency,  │
+│                                   │ `modules/driver-availability` │ shift calendar & scheduling, │
+│                                   │ `modules/driver-online-status`│ real-time duty toggle & ping,│
+│                                   │ `modules/leave-requests`      │ driver leave & SLA workflows.│
 ├───────────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
-│ Subsystem D: Order Triage, Smart  │ `modules/company-trip-requests`│ Client order placement desk. │
-│ Dispatch & Execution              │ `modules/admin-orders`        │ Order triage & smart dispatch│
-│                                   │ `modules/driver-trips`        │ Trip acceptance, route & OTP.│
-│                                   │ `modules/admin-telemetry`     │ Live fleet map & GPS tracking│
+│ Subsystem D: Order Triage, Smart  │ `modules/company-trip-requests`│ Client order placement desk, │
+│ Dispatch, Execution & Telemetry   │ `modules/admin-orders`        │ order triage & smart dispatch│
+│                                   │ `modules/admin-dashboard`     │ operations KPI & today trips,│
+│                                   │ `modules/driver-trips`        │ trip acceptance, route & OTP,│
+│                                   │ `modules/b2c-trips`           │ B2C trip creation & tracking,│
+│                                   │ `modules/trip-logs`           │ immutable trip audit logs,   │
+│                                   │ `modules/trip-odometer`       │ odometer photo & GPS verify, │
+│                                   │ `modules/admin-telemetry`     │ live fleet map & GPS tracking│
+│                                   │ `modules/work-type-templates` │ configurable trip checklists,│
+│                                   │ `modules/support-contacts`    │ regional/trip support desk.  │
 ├───────────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
-│ Subsystem E: Trip Recovery &      │ `modules/admin-recovery`      │ Breakdown handling, incident │
-│ Incident Management               │                               │ reassignments & attempt tree.│
+│ Subsystem E: Notifications        │ `modules/notifications`       │ Cross-surface FCM & in-app   │
+│                                   │                               │ notification hub.            │
 ├───────────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
-│ Subsystem F: Finance, Expenses,   │ `modules/admin-expenses`      │ Toll & fuel receipt auditing.│
-│ Payouts & Corporate Billing       │ `modules/driver-wallet`       │ Earnings ledger & balance.   │
-│                                   │ `modules/admin-statements`    │ Two-person monthly invoicing.│
-│                                   │ `modules/admin-reports`       │ Financial KPIs & summaries.  │
+│ Subsystem F: Finance, Approvals,  │ `modules/financial-ledger`    │ Double-entry & tx ledger,    │
+│ Payouts & Corporate Billing       │ `modules/admin-price-charts`  │ rate cards & fare pricing,   │
+│                                   │ `modules/admin-approvals`     │ dual-control approval queue, │
+│                                   │ `modules/admin-expenses`      │ toll & fuel receipt auditing,│
+│                                   │ `modules/driver-wallet`       │ earnings ledger & balance,   │
+│                                   │ `modules/admin-statements`    │ two-person monthly invoicing,│
+│                                   │ `modules/admin-reports`       │ financial KPIs & summaries.  │
 └───────────────────────────────────┴───────────────────────────────┴──────────────────────────────┘
 ```
 
 ### 6.2 Shared Infrastructure & Cross-Cutting Components
 
-All 21 domain modules sit atop a robust, reusable shared infrastructure layer located in [`CodeCrew/backend/src/shared`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared):
+All 35 domain modules sit atop a reusable shared infrastructure layer located in [`backend/src/shared/`](../../backend/src/shared):
 
 *   **Database Client Singleton (`shared/database/prisma.ts`):** Encapsulates the PrismaClient lifecycle, connection event listeners, and query timing logs. Exposes `prismaService.healthCheck()` for readiness probes.
 *   **Base Repository (`shared/database/base.repository.ts`):** Abstract class establishing standardized transactional boundaries (`withTransaction`), mapping helpers, and consistent entity resolution.
@@ -579,9 +592,9 @@ flowchart TD
     end
 
     subgraph SUBSYSTEMS["HireD Functional Monolith Subsystems"]
-        subgraph SUB_AUTH["Subsystem A: Identity & Access"]
-            MOD_AUTH["auth"]
-            MOD_SADM["super-admin-management"]
+        subgraph SUB_AUTH["Subsystem A: Identity & Governance"]
+            MOD_AUTH["auth / admin-profile / admin-recovery"]
+            MOD_SADM["super-admin-management / regions"]
             MOD_CO_AUTH["company-auth"]
             MOD_DRV_AUTH["driver-auth"]
         end
@@ -589,33 +602,33 @@ flowchart TD
         subgraph SUB_FLEET["Subsystem B: Fleet & Partners"]
             MOD_CO_MGT["admin-company-management"]
             MOD_CO_VEH["company-vehicles"]
-            MOD_CO_DASH["company-dashboard"]
+            MOD_CO_DASH["company-dashboard / company-statements"]
         end
 
-        subgraph SUB_DRIVER["Subsystem C: Driver Onboarding & Status"]
-            MOD_DRV_ONB["driver-onboarding"]
-            MOD_ADM_DRV["admin-drivers"]
+        subgraph SUB_DRIVER["Subsystem C: Driver Onboarding & Duty"]
+            MOD_DRV_ONB["driver-onboarding / admin-drivers"]
             MOD_DRV_DET["driver-details"]
-            MOD_DRV_AVL["driver-availability"]
+            MOD_DRV_AVL["driver-availability / leave-requests"]
             MOD_DRV_STS["driver-online-status"]
         end
 
-        subgraph SUB_DISPATCH["Subsystem D: Order Triage & Dispatch"]
-            MOD_CO_TRIP["company-trip-requests"]
-            MOD_ADM_ORD["admin-orders"]
-            MOD_DRV_TRP["driver-trips"]
-            MOD_ADM_TEL["admin-telemetry"]
+        subgraph SUB_DISPATCH["Subsystem D: Orders, Trips & Telemetry"]
+            MOD_CO_TRIP["company-trip-requests / work-type-templates"]
+            MOD_ADM_ORD["admin-orders / admin-dashboard"]
+            MOD_DRV_TRP["driver-trips / b2c-trips / trip-odometer"]
+            MOD_ADM_TEL["admin-telemetry / trip-logs / support-contacts"]
         end
 
-        subgraph SUB_RECOVERY["Subsystem E: Trip Recovery"]
-            MOD_ADM_REC["admin-recovery"]
+        subgraph SUB_NOTIFY["Subsystem E: Notifications & Jobs"]
+            MOD_NOTIFY["notifications"]
+            MOD_JOBS["7 Scheduled Jobs (backend/src/jobs)"]
         end
 
-        subgraph SUB_FINANCE["Subsystem F: Finance & Billing"]
-            MOD_ADM_EXP["admin-expenses"]
+        subgraph SUB_FINANCE["Subsystem F: Finance, Approvals & Billing"]
+            MOD_LEDGER["financial-ledger / admin-price-charts"]
+            MOD_ADM_EXP["admin-expenses / admin-approvals"]
             MOD_DRV_WLT["driver-wallet"]
-            MOD_ADM_STM["admin-statements"]
-            MOD_ADM_RPT["admin-reports"]
+            MOD_ADM_STM["admin-statements / admin-reports"]
         end
     end
 
@@ -631,7 +644,7 @@ flowchart TD
     MW_ZOD --> SUB_FLEET
     MW_ZOD --> SUB_DRIVER
     MW_ZOD --> SUB_DISPATCH
-    MW_ZOD --> SUB_RECOVERY
+    MW_ZOD --> SUB_NOTIFY
     MW_ZOD --> SUB_FINANCE
 
     %% Subsystem connections to Shared Infrastructure
@@ -645,7 +658,7 @@ flowchart TD
     classDef infraStyle fill:#005D5D,stroke:#003434,stroke-width:2px,color:#FFFFFF;
 
     class HTTP_IN,MW_LOG,MW_AUTH,MW_ZOD ingressStyle;
-    class MOD_AUTH,MOD_SADM,MOD_CO_AUTH,MOD_DRV_AUTH,MOD_CO_MGT,MOD_CO_VEH,MOD_CO_DASH,MOD_DRV_ONB,MOD_ADM_DRV,MOD_DRV_DET,MOD_DRV_AVL,MOD_DRV_STS,MOD_CO_TRIP,MOD_ADM_ORD,MOD_DRV_TRP,MOD_ADM_TEL,MOD_ADM_REC,MOD_ADM_EXP,MOD_DRV_WLT,MOD_ADM_STM,MOD_ADM_RPT subStyle;
+    class MOD_AUTH,MOD_SADM,MOD_CO_AUTH,MOD_DRV_AUTH,MOD_CO_MGT,MOD_CO_VEH,MOD_CO_DASH,MOD_DRV_ONB,MOD_DRV_DET,MOD_DRV_AVL,MOD_DRV_STS,MOD_CO_TRIP,MOD_ADM_ORD,MOD_DRV_TRP,MOD_ADM_TEL,MOD_NOTIFY,MOD_JOBS,MOD_LEDGER,MOD_ADM_EXP,MOD_DRV_WLT,MOD_ADM_STM subStyle;
     class PRISMA_CLIENT,APP_ERROR,PINO_LOGGER,S3_STORAGE infraStyle;
 ```
 
@@ -728,7 +741,7 @@ sequenceDiagram
     actor Driver as Commercial Driver
     actor Consignee as On-Site Consignee
     participant API as HireD Modular Monolith API
-    participant DB as PostgreSQL 15 Database
+    participant DB as PostgreSQL 18 Database
     participant S3 as AWS S3 Storage
     participant Twilio as Twilio / SMS Service
 
@@ -925,7 +938,7 @@ This protocol ensures zero media bytes traverse the Node.js process memory, main
 
 ### 8.5 Standard API Response Envelopes & Centralized Error Handling
 
-All HTTP responses emitted by the HireD API follow strict, standardized JSON response envelopes implemented via [`shared/utils/response.util.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/utils/response.util.ts):
+All HTTP responses emitted by the HireD API follow strict, standardized JSON response envelopes implemented via [`shared/utils/response.util.ts`](../../backend/src/shared/utils/response.util.ts):
 
 #### Standard Success Envelope (HTTP 200 / 201):
 ```json
@@ -954,7 +967,7 @@ All HTTP responses emitted by the HireD API follow strict, standardized JSON res
 }
 ```
 
-The global [`errorHandlerMiddleware`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/middleware/error.handler.middleware.ts) intercepts all unhandled exceptions, maps custom `AppError` subclasses to their designated HTTP status codes, suppresses internal stack traces in production, and logs error metadata to Pino streams.
+The global [`errorHandlerMiddleware`](../../backend/src/shared/middleware/error.handler.middleware.ts) intercepts all unhandled exceptions, maps custom `AppError` subclasses to their designated HTTP status codes, suppresses internal stack traces in production, and logs error metadata to Pino streams.
 
 ---
 
@@ -982,8 +995,8 @@ flowchart TD
     end
 
     subgraph PERSISTENCE_TIER["Managed Cloud Persistence Tier"]
-        PG_PRIMARY[("PostgreSQL 15 Primary<br/>(Transactional Read/Write)")]
-        PG_REPLICA[("PostgreSQL 15 Read Replica<br/>(Heavy Reporting Queries)")]
+        PG_PRIMARY[("PostgreSQL 18 Primary<br/>(Transactional Read/Write)")]
+        PG_REPLICA[("PostgreSQL 18 Read Replica<br/>(Heavy Reporting Queries)")]
         S3_CLOUD[("AWS S3 Multi-Region Storage<br/>(Encrypted Object Store)")]
     end
 
@@ -1058,7 +1071,7 @@ server {
 
 ### 9.3 Fail-Fast Environment Boot Engine
 
-Implemented in [`src/config/env.config.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/env.config.ts), the application employs a **Fail-Fast Boot Engine** using Zod. Before Express binds to any network port, the environment schema is parsed:
+Implemented in [`src/config/env.config.ts`](../../backend/src/config/env.config.ts), the application employs a **Fail-Fast Boot Engine** using Zod. Before Express binds to any network port, the environment schema is parsed:
 
 ```typescript
 // Verified Boot Engine Extract: src/config/env.config.ts
@@ -1084,7 +1097,7 @@ If any verification fails, the Node.js process crashes immediately, preventing d
 
 ### 9.4 Process Lifecycle, Signal Trapping & Graceful Shutdown
 
-To support zero-downtime rolling deployments, [`src/server.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/server.ts) traps OS termination signals (`SIGTERM` and `SIGINT`):
+To support zero-downtime rolling deployments, [`src/server.ts`](../../backend/src/server.ts) traps OS termination signals (`SIGTERM` and `SIGINT`):
 
 ```typescript
 // Graceful Shutdown Logic: src/server.ts
@@ -1111,7 +1124,7 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 
 ### 9.5 Health Checks & Readiness Probes
 
-The server exposes a dedicated health check endpoint at `/health` implemented in [`src/app.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/app.ts#L170-L183). Unlike naive checks that merely return `{ status: 'ok' }`, HireD actively queries the database engine via `prismaService.healthCheck()`:
+The server exposes a dedicated health check endpoint at `/health` implemented in [`src/app.ts`](../../backend/src/app.ts#L170-L183). Unlike naive checks that merely return `{ status: 'ok' }`, HireD actively queries the database engine via `prismaService.healthCheck()`:
 
 *   **Status 200 OK:** Database connection pool is live and accepting queries.
 *   **Status 503 Service Unavailable:** Database connection is severed or pool is exhausted. Load balancers immediately withdraw traffic from the degraded worker.
@@ -1140,7 +1153,15 @@ CodeCrew/backend/
 │   │   └── storage/
 │   │       ├── s3-private-object-storage.ts    # AWS S3 SDK v3 Presigned URL Generator
 │   │       └── s3-public-url-builder.ts        # CDN / Public Object URL Builder
-│   ├── shared/                                 # Reusable Infrastructure & Utilities
+│   ├── jobs/                                   # 7 Scheduled Background Jobs
+│   │   ├── approval-escalation.job.ts          # Dual-control approval SLA escalations
+│   │   ├── driver-availability-prompt.job.ts   # Daily driver availability push reminders
+│   │   ├── driver-review-escalation.ts         # Pending KYC review escalations
+│   │   ├── leave-escalation.job.ts             # Unactioned driver leave escalations
+│   │   ├── monthly-statements.job.ts           # Monthly corporate statement generation
+│   │   ├── pickup-delay.job.ts                 # Late pickup detection & alerts
+│   │   └── trip-otp-email.job.ts               # Trip OTP email notifications
+│   ├── shared/                                 # Reusable Infrastructure & Utilities (20 dirs)
 │   │   ├── database/
 │   │   │   ├── base.repository.ts              # Abstract Base Repository with Transactions
 │   │   │   └── prisma.ts                       # PrismaService Singleton
@@ -1160,18 +1181,24 @@ CodeCrew/backend/
 │   │       ├── email.util.ts                   # Brevo Transactional Email Client
 │   │       ├── logger.util.ts                  # Structured Pino Logger Singleton
 │   │       └── response.util.ts                # Standard JSON Envelope Formatter
-│   └── modules/                                # The 21 Encapsulated Domain Modules
+│   └── modules/                                # The 35 Encapsulated Domain Modules
+│       ├── admin-approvals/                    # Dual-Control Approval Queue & SLA Escalation
 │       ├── admin-company-management/           # B2B Client Lifecycle Management
+│       ├── admin-dashboard/                    # Operations KPI Summary & Today's Trips
 │       ├── admin-drivers/                      # Admin Driver Vetting & KYC Review
 │       ├── admin-expenses/                     # Toll & Fuel Expense Auditing Desk
 │       ├── admin-orders/                       # Centralized Order Intake & Dispatch
+│       ├── admin-price-charts/                 # Regional & Client Rate Card Pricing
+│       ├── admin-profile/                      # Staff Profile & Preferences
 │       ├── admin-recovery/                     # Incident Handling & Attempt Recovery
 │       ├── admin-reports/                      # Operations & Executive KPI Analytics
 │       ├── admin-statements/                   # Two-Person Invoicing & Statements
 │       ├── admin-telemetry/                    # Live Fleet GPS & Vehicle Tracking
 │       ├── auth/                               # Staff & Super Admin JWT Authentication
+│       ├── b2c-trips/                          # B2C Trip Creation & Public Tracking
 │       ├── company-auth/                       # B2B Enterprise Client Authentication
 │       ├── company-dashboard/                  # Corporate Fleet Analytics & Overview
+│       ├── company-statements/                 # B2B Corporate Monthly Statements
 │       ├── company-trip-requests/              # B2B Driver Booking & Trip Placement
 │       ├── company-vehicles/                   # Corporate Fleet Vehicle Inventory
 │       ├── driver-auth/                        # Mobile Driver Phone & OTP Authentication
@@ -1181,36 +1208,58 @@ CodeCrew/backend/
 │       ├── driver-online-status/               # Driver Duty Toggle (Online/Offline)
 │       ├── driver-trips/                       # Mobile Trip Execution & OTP Closure
 │       ├── driver-wallet/                      # Driver Wallet Ledger & Earnings History
-│       └── super-admin-management/             # Internal Operations Staff Management
+│       ├── financial-ledger/                   # Cross-Surface Transaction Ledger
+│       ├── leave-requests/                     # Driver Leave Requests & Admin Review
+│       ├── notifications/                      # Push & In-App Notification Hub
+│       ├── regions/                            # Operating Regions & Geofence Config
+│       ├── super-admin-management/             # Internal Operations Staff Management
+│       ├── support-contacts/                   # Regional & Trip Support Contacts
+│       ├── trip-logs/                          # Immutable Trip Activity & Audit Logs
+│       ├── trip-odometer/                      # Odometer Photo & GPS Verification
+│       └── work-type-templates/                # Configurable Work Type Checklists
 ```
 
 ### 10.2 Master Module-to-File Implementation Matrix
 
-The table below provides direct, clickable references to the implementation files for all 21 modular monolith domains:
+The table below provides direct relative references to all **35 modular monolith domains** in [`backend/src/modules/`](../../backend/src/modules):
 
-| # | Domain Module Name | Controller File | Service File | Repository File | Routes File |
-| :---: | :--- | :--- | :--- | :--- | :--- |
-| **01** | `auth` | [`auth.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/controllers/auth.controller.ts) | [`auth.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/services/auth.service.ts) | [`auth.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/repositories/auth.repository.ts) | [`auth.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/routes/auth.routes.ts) |
-| **02** | `super-admin-management` | [`super-admin.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) | [`super-admin.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/services/super-admin-management.service.ts) | [`super-admin.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/repositories/super-admin-management.repository.ts) | [`super-admin.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/routes/super-admin-management.routes.ts) |
-| **03** | `company-auth` | [`company-auth.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-auth/controllers/company-auth.controller.ts) | [`company-auth.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-auth/services/company-auth.service.ts) | [`company-auth.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-auth/repositories/company-auth.repository.ts) | [`company-auth.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-auth/routes/company-auth.routes.ts) |
-| **04** | `driver-auth` | [`driver-auth.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-auth/controllers/driver-auth.controller.ts) | [`driver-auth.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-auth/services/driver-auth.service.ts) | [`driver-auth.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-auth/repositories/driver-auth.repository.ts) | [`driver-auth.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-auth/routes/driver-auth.routes.ts) |
-| **05** | `admin-company-management` | [`admin-company.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/controllers/admin-company-management.controller.ts) | [`admin-company.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/services/admin-company-management.service.ts) | [`admin-company.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/repositories/admin-company-management.repository.ts) | [`admin-company.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/routes/admin-company-management.routes.ts) |
-| **06** | `company-vehicles` | [`company-vehicles.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/controllers/company-vehicles.controller.ts) | [`company-vehicles.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/services/company-vehicles.service.ts) | [`company-vehicles.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/repositories/company-vehicles.repository.ts) | [`company-vehicles.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/routes/company-vehicles.routes.ts) |
-| **07** | `company-dashboard` | [`company-dashboard.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-dashboard/controllers/company-dashboard.controller.ts) | [`company-dashboard.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-dashboard/services/company-dashboard.service.ts) | [`company-dashboard.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-dashboard/repositories/company-dashboard.repository.ts) | [`company-dashboard.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-dashboard/routes/company-dashboard.routes.ts) |
-| **08** | `driver-onboarding` | [`driver-onboarding.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) | [`driver-onboarding.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) | [`driver-onboarding.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/repositories/driver-onboarding.repository.ts) | [`driver-onboarding.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/routes/driver-onboarding.routes.ts) |
-| **09** | `admin-drivers` | [`admin-drivers.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-drivers/controllers/admin-drivers.controller.ts) | [`admin-drivers.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-drivers/services/admin-drivers.service.ts) | [`admin-drivers.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-drivers/repositories/admin-drivers.repository.ts) | [`admin-drivers.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-drivers/routes/admin-drivers.routes.ts) |
-| **10** | `driver-details` | [`driver-details.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-details/controllers/driver-details.controller.ts) | [`driver-details.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-details/services/driver-details.service.ts) | [`driver-details.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-details/repositories/driver-details.repository.ts) | [`driver-details.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-details/routes/driver-details.routes.ts) |
-| **11** | `driver-availability` | [`driver-availability.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/controllers/driver-availability.controller.ts) | [`driver-availability.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/services/driver-availability.service.ts) | [`driver-availability.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/repositories/driver-availability.repository.ts) | [`driver-availability.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/routes/driver-availability.routes.ts) |
-| **12** | `driver-online-status` | [`driver-online-status.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-online-status/controllers/driver-online-status.controller.ts) | [`driver-online-status.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-online-status/services/driver-online-status.service.ts) | [`driver-online-status.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-online-status/repositories/driver-online-status.repository.ts) | [`driver-online-status.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-online-status/routes/driver-online-status.routes.ts) |
-| **13** | `company-trip-requests` | [`company-trip.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) | [`company-trip.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) | [`company-trip.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/repositories/company-trip-requests.repository.ts) | [`company-trip.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/routes/company-trip-requests.routes.ts) |
-| **14** | `admin-orders` | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) | [`admin-orders.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/repositories/admin-orders.repository.ts) | [`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts) |
-| **15** | `driver-trips` | [`driver-trips.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/controllers/driver-trips.controller.ts) | [`driver-trips.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/services/driver-trips.service.ts) | [`driver-trips.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/repositories/driver-trips.repository.ts) | [`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts) |
-| **16** | `admin-telemetry` | [`admin-telemetry.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) | [`admin-telemetry.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) | [`admin-telemetry.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/repositories/admin-telemetry.repository.ts) | [`admin-telemetry.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/routes/admin-telemetry.routes.ts) |
-| **17** | `admin-recovery` | [`admin-recovery.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts) | [`admin-recovery.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/services/admin-recovery.service.ts) | [`admin-recovery.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/repositories/admin-recovery.repository.ts) | [`admin-recovery.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts) |
-| **18** | `admin-expenses` | [`admin-expenses.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/controllers/admin-expenses.controller.ts) | [`admin-expenses.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/services/admin-expenses.service.ts) | [`admin-expenses.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/repositories/admin-expenses.repository.ts) | [`admin-expenses.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/routes/admin-expenses.routes.ts) |
-| **19** | `driver-wallet` | [`driver-wallet.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/controllers/driver-wallet.controller.ts) | [`driver-wallet.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/services/driver-wallet.service.ts) | [`driver-wallet.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/repositories/driver-wallet.repository.ts) | [`driver-wallet.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/routes/driver-wallet.routes.ts) |
-| **20** | `admin-statements` | [`admin-statements.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) | [`admin-statements.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/services/admin-statements.service.ts) | [`admin-statements.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/repositories/admin-statements.repository.ts) | [`admin-statements.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/routes/admin-statements.routes.ts) |
-| **21** | `admin-reports` | [`admin-reports.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) | [`admin-reports.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/services/admin-reports.service.ts) | [`admin-reports.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/repositories/admin-reports.repository.ts) | [`admin-reports.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/routes/admin-reports.routes.ts) |
+| # | Domain Module | Module Directory | Surface Scope |
+| :---: | :--- | :--- | :--- |
+| **01** | `auth` | [`modules/auth`](../../backend/src/modules/auth) | Staff & Super Admin Auth |
+| **02** | `admin-profile` | [`modules/admin-profile`](../../backend/src/modules/admin-profile) | Staff Self-Profile |
+| **03** | `super-admin-management` | [`modules/super-admin-management`](../../backend/src/modules/super-admin-management) | Staff RBAC & Governance |
+| **04** | `regions` | [`modules/regions`](../../backend/src/modules/regions) | Public & Staff Regions |
+| **05** | `company-auth` | [`modules/company-auth`](../../backend/src/modules/company-auth) | B2B Auth & WebAuthn |
+| **06** | `driver-auth` | [`modules/driver-auth`](../../backend/src/modules/driver-auth) | Driver Phone & OTP Auth |
+| **07** | `admin-company-management` | [`modules/admin-company-management`](../../backend/src/modules/admin-company-management) | Admin B2B Accounts |
+| **08** | `company-vehicles` | [`modules/company-vehicles`](../../backend/src/modules/company-vehicles) | B2B Fleet Inventory |
+| **09** | `company-dashboard` | [`modules/company-dashboard`](../../backend/src/modules/company-dashboard) | B2B Analytics & Overview |
+| **10** | `company-statements` | [`modules/company-statements`](../../backend/src/modules/company-statements) | B2B Monthly Statements |
+| **11** | `driver-onboarding` | [`modules/driver-onboarding`](../../backend/src/modules/driver-onboarding) | Driver Multi-Step KYC |
+| **12** | `admin-drivers` | [`modules/admin-drivers`](../../backend/src/modules/admin-drivers) | Admin KYC Vetting |
+| **13** | `driver-details` | [`modules/driver-details`](../../backend/src/modules/driver-details) | Driver Profile & Bank |
+| **14** | `driver-availability` | [`modules/driver-availability`](../../backend/src/modules/driver-availability) | Driver Shift Calendar |
+| **15** | `driver-online-status` | [`modules/driver-online-status`](../../backend/src/modules/driver-online-status) | Driver Duty Toggle |
+| **16** | `leave-requests` | [`modules/leave-requests`](../../backend/src/modules/leave-requests) | Driver Leave & SLA |
+| **17** | `company-trip-requests` | [`modules/company-trip-requests`](../../backend/src/modules/company-trip-requests) | B2B Orders & Bookings |
+| **18** | `admin-orders` | [`modules/admin-orders`](../../backend/src/modules/admin-orders) | Staff Order Triage & Dispatch |
+| **19** | `admin-dashboard` | [`modules/admin-dashboard`](../../backend/src/modules/admin-dashboard) | Operations KPI Dashboard |
+| **20** | `driver-trips` | [`modules/driver-trips`](../../backend/src/modules/driver-trips) | Driver Trip Execution |
+| **21** | `b2c-trips` | [`modules/b2c-trips`](../../backend/src/modules/b2c-trips) | B2C Trips & Public Tracking |
+| **22** | `trip-logs` | [`modules/trip-logs`](../../backend/src/modules/trip-logs) | Trip Activity Audit Logs |
+| **23** | `trip-odometer` | [`modules/trip-odometer`](../../backend/src/modules/trip-odometer) | Odometer Capture & Verify |
+| **24** | `admin-telemetry` | [`modules/admin-telemetry`](../../backend/src/modules/admin-telemetry) | Live Fleet Telemetry |
+| **25** | `admin-recovery` | [`modules/admin-recovery`](../../backend/src/modules/admin-recovery) | Breakdown & Reassignment |
+| **26** | `work-type-templates` | [`modules/work-type-templates`](../../backend/src/modules/work-type-templates) | Checklist Templates |
+| **27** | `support-contacts` | [`modules/support-contacts`](../../backend/src/modules/support-contacts) | Support Desk Contacts |
+| **28** | `notifications` | [`modules/notifications`](../../backend/src/modules/notifications) | Cross-Surface Notifications |
+| **29** | `financial-ledger` | [`modules/financial-ledger`](../../backend/src/modules/financial-ledger) | Transaction Ledger |
+| **30** | `admin-price-charts` | [`modules/admin-price-charts`](../../backend/src/modules/admin-price-charts) | Rate Cards & Pricing |
+| **31** | `admin-approvals` | [`modules/admin-approvals`](../../backend/src/modules/admin-approvals) | Dual-Control Approvals |
+| **32** | `admin-expenses` | [`modules/admin-expenses`](../../backend/src/modules/admin-expenses) | Expense Auditing |
+| **33** | `driver-wallet` | [`modules/driver-wallet`](../../backend/src/modules/driver-wallet) | Driver Wallet & Payouts |
+| **34** | `admin-statements` | [`modules/admin-statements`](../../backend/src/modules/admin-statements) | Two-Person Statements |
+| **35** | `admin-reports` | [`modules/admin-reports`](../../backend/src/modules/admin-reports) | Financial & SLA Reports |
 
 ### 10.3 Core API Endpoint Routing Index
 
@@ -1283,7 +1332,7 @@ GET    /api/v1/admin/reports/financial-summary  -> AdminReportsController.getFin
 
 In the current Phase 1 baseline, HireD operates as an optimized **Modular Monolith**:
 *   Single deployed Node.js 20 service supporting up to 1,000 Daily Active Users (DAU) and 250 concurrent trips.
-*   Single PostgreSQL 15 instance utilizing local Prisma connection pooling (up to 20 connection slots).
+*   Single PostgreSQL 18 instance utilizing local Prisma connection pooling (up to 20 connection slots).
 *   In-memory event buses for asynchronous non-critical side effects (e.g., logging, push notification triggering).
 *   Low operational complexity, zero distributed network latency, and unified single-database transactions.
 

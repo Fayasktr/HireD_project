@@ -2,8 +2,8 @@
 
 | Metadata Attribute | Specification Value |
 | :--- | :--- |
-| **Engine** | PostgreSQL 15+ (Relational SQL Engine with JSONB and Row-Level Locking) |
-| **ORM & Migrations** | Prisma ORM 5.22.0 ([`schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma)) |
+| **Engine** | PostgreSQL 18 (Relational SQL Engine with JSONB and Row-Level Locking) |
+| **ORM & Migrations** | Prisma ORM 5.22.0 ([`schema.prisma`](../../backend/prisma/schema.prisma)) |
 | **Architecture Standard** | Normalized Third Normal Form (3NF) & Selective BCNF |
 | **Model Scope** | All 38 Relational Models across 7 Domain Clusters |
 | **Enum Scope** | All 27 PostgreSQL Native Enums |
@@ -23,7 +23,7 @@ Welcome to the **HireD Database Engineering & Architecture** hub. This directory
 | **Master Database Design & Data Dictionary** | Exhaustive data dictionary specifying all 38 Prisma models, 27 enums, column definitions, constraints, indexes, and B2B tenant isolation. | [database-design-and-schema.md](./database-design-and-schema.md) |
 | **Entity-Relationship (ER) Diagram** | Complete 38-model Mermaid ER diagram, visual relationships, cluster breakdowns, and 45+ relationship cardinality matrix. | [er-diagram.md](./er-diagram.md) |
 | **Database Normalization Review & Verification** | Forensic 3NF and BCNF audit documenting the completed normalization migrations, order/trip decompositions, and polymorphic identity. | [normalization-review.md](./normalization-review.md) |
-| **Production PostgreSQL DDL Schema** | Complete ANSI SQL / PostgreSQL 15+ DDL script for all 38 tables, 27 enums, check constraints, and performance indexes. | [schema.md](./schema.md) |
+| **Production PostgreSQL DDL Schema** | Complete ANSI SQL / PostgreSQL 18 DDL script for all 38 tables, 27 enums, check constraints, and performance indexes. | [schema.md](./schema.md) |
 | **Edge Cases & Concurrency Manual** | Deep-dive guide on race condition mitigation, row-level pessimistic locking (`SELECT ... FOR UPDATE`), and idempotent wallet crediting. | [edge-cases-and-concurrency.md](./edge-cases-and-concurrency.md) |
 | **Architecture Subsystem ER Perspective** | System architectural perspective of the 38-model schema organized across the 7 logical subsystem clusters. | [database-entity-relationship-architecture.md](../architecture/diagrams/database-entity-relationship-architecture.md) |
 
@@ -57,6 +57,6 @@ Welcome to the **HireD Database Engineering & Architecture** hub. This directory
 ## 4. Living Schema Traceability
 
 All database modifications must be executed via Prisma migrations:
-* **Schema Definition:** [`CodeCrew/backend/prisma/schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma)
-* **Migrations Directory:** [`CodeCrew/backend/prisma/migrations/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/migrations/)
+* **Schema Definition:** [`CodeCrew/backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma)
+* **Migrations Directory:** [`CodeCrew/backend/prisma/migrations/`](../../backend/prisma/migrations/)
 * **Developer Migration Guide:** [`../developer-migration-notes.md`](../developer-migration-notes.md)

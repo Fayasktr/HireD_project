@@ -50,6 +50,8 @@ All driver routes below use `/api/v1/driver/trips` and require the assigned driv
 
 For Other Works, the checklist is saved separately and validated at final close. If the response lists `error.details.missingChecklistItems`, save those answers and retry close using the same saved evidence. Use `customChecklistConfig` and `customChecklistItems` from the active trip to restore the checklist alongside `closureProgress`. See the [Other Works checklist API](other-works-option.md#42-save-a-checklist-item-during-the-trip).
 
+For Other Works, the checklist is saved separately and validated at final close. If the response lists `error.details.missingChecklistItems`, save those answers and retry close using the same saved evidence. Use `customChecklistConfig` and `customChecklistItems` from the active trip to restore the checklist alongside `closureProgress`. See the [Other Works checklist API](other-works-option.md#42-save-a-checklist-item-during-the-trip).
+
 An older client can continue to verify the selfie without `deferOtpEmail` and submit the full [legacy close payload](driver-trip-close-wallet-credit.md). Submitting evidence through the staged endpoint also opts in and reuses any active email previously requested by the legacy flow.
 
 Use a disposable migrated PostgreSQL database for the route integration suite. Set `TRIP_CLOSURE_TEST_DATABASE_URL` to its URL when running `tests/integration/driver-trip-closure.routes.test.ts`.

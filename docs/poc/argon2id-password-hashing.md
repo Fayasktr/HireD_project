@@ -10,9 +10,9 @@
 | **Classification** | Canonical Architectural & Technology Feasibility Specification |
 | **Owner (Role)** | Principal Systems Architect & Senior Technical Writer |
 | **Review Cycle** | Quarterly / Post-Sprint Baseline Audit |
-| **Last Updated** | 28 October 2026 |
-| **Source Implementations** | [`backend/src/shared/security/password-hasher.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/security/password-hasher.ts) |
-| **Cross-References** | [`poc-overview-and-strategy.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-technology-differentiators.md) |
+| **Last Updated** | 02 December 2026 |
+| **Source Implementations** | [`backend/src/shared/security/password-hasher.ts`](../../backend/src/shared/security/password-hasher.ts) |
+| **Cross-References** | [`poc-overview-and-strategy.md`](./poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](./poc-technology-differentiators.md) |
 
 ---
 
@@ -49,67 +49,31 @@ While HireD prioritizes passwordless passkeys, corporate accounts still maintain
 #### Architectural Invariants & Cryptographic Defense
 1. **Password Hashing Competition Winner:** Uses Argon2id, the consensus standard selected by the Password Hashing Competition (PHC).
 2. **Hybrid Memory Access:** Combines Argon2i's resistance to side-channel timing attacks with Argon2d's protection against GPU/ASIC parallelization.
-3. **Memory-Hard Parameters:** Configured with a minimum memory cost of 19,456 KiB (19 MiB), a time cost of 2 iterations, and 1 degree of parallelism, aligning with modern OWASP recommendations.
+3. **Memory-Hard Argon2id Mode:** Uses `argon2` (`^0.45.1`) with `type: argon2.argon2id` (library-managed memory-hard defaults) behind an `IPasswordHasher` port for dependency inversion.
 4. **Zero Plaintext Retention:** Plaintext passwords are processed immediately in memory and never written to logs, cached in memory stores, or returned in API responses.
 
 #### Production PoC Code: Argon2id Password Hasher
-The following implementation matches [`password-hasher.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/security/password-hasher.ts):
+The following implementation matches [`password-hasher.ts`](../../backend/src/shared/security/password-hasher.ts):
 
 ```typescript
 import argon2 from 'argon2';
-import { logger } from '../utils/logger.util.js';
 
 export interface IPasswordHasher {
-  hash(plainTextPassword: string): Promise<string>;
-  verify(hashedPassword: string, plainTextPassword: string): Promise<boolean>;
+  hash(plain: string): Promise<string>;
+  verify(hash: string, plain: string): Promise<boolean>;
 }
 
-export class Argon2idPasswordHasher implements IPasswordHasher {
-  /**
-   * OWASP-recommended parameters for Argon2id
-   */
-  private readonly hashingOptions: argon2.Options = {
-    type: argon2.argon2id,        // Hybrid mode: side-channel and GPU-resistant
-    memoryCost: 19456,             // 19 MiB RAM allocated per hashing operation
-    timeCost: 2,                  // 2 iterations across memory blocks
-    parallelism: 1,               // 1 processing thread
-    hashLength: 32,               // 256-bit output hash length
-  };
-
-  /**
-   * Generates a cryptographically salted Argon2id password hash
-   */
-  public async hash(plainTextPassword: string): Promise<string> {
-    if (!plainTextPassword || plainTextPassword.trim().length === 0) {
-      throw new Error('Cannot hash an empty or invalid password string');
-    }
-
-    try {
-      return await argon2.hash(plainTextPassword, this.hashingOptions);
-    } catch (error) {
-      logger.error({ error }, 'Cryptographic failure during Argon2id password hashing');
-      throw new Error('Secure password hashing operation failed');
-    }
+export class Argon2PasswordHasher implements IPasswordHasher {
+  async hash(plain: string): Promise<string> {
+    return argon2.hash(plain, { type: argon2.argon2id });
   }
 
-  /**
-   * Verifies an incoming candidate password against an existing Argon2id hash
-   */
-  public async verify(hashedPassword: string, plainTextPassword: string): Promise<boolean> {
-    if (!hashedPassword || !plainTextPassword) {
-      return false;
-    }
-
-    try {
-      return await argon2.verify(hashedPassword, plainTextPassword);
-    } catch (error) {
-      logger.warn({ error }, 'Argon2id password verification failed due to invalid hash format');
-      return false;
-    }
+  async verify(hash: string, plain: string): Promise<boolean> {
+    return argon2.verify(hash, plain);
   }
 }
 
-export const argon2PasswordHasher = new Argon2idPasswordHasher();
+export const argon2PasswordHasher = new Argon2PasswordHasher();
 ```
 
 #### Comparison Matrix: MD5 / SHA-256 vs. Bcrypt vs. Argon2id

@@ -700,3 +700,23 @@ Content-Type: `application/json`
 
 ---
 
+
+
+---
+
+## Driver Profile, Availability, Monthly Payouts & Leave Requests (Phase 2)
+
+### Driver Profile & Availability
+- `PATCH /api/v1/staff/drivers/{id}/profile` — Update driver profile fields (`DRIVER_MANAGEMENT`)
+- `GET /api/v1/staff/drivers/{id}/availability` — Inspect driver calendar availability (`DRIVER_DIRECTORY_READ`)
+
+### Monthly Driver Payouts (`/api/v1/staff/drivers/payouts/monthly*`)
+- `GET /api/v1/staff/drivers/payouts/monthly` — List monthly driver payout summaries (`month` YYYY-MM, `status`: `ALL` | `PENDING` | `SETTLED` | `ON_HOLD`, `search`, `page`, `limit`)
+- `GET /api/v1/staff/drivers/payouts/monthly/{driverId}` — Itemized monthly payout detail (`month` YYYY-MM required)
+- `POST /api/v1/staff/drivers/payouts/monthly/{driverId}/settle` — Settle monthly payout (`month`, optional `reason`; blocked for `LEAD_HEAD`)
+- `POST /api/v1/staff/drivers/payouts/monthly/{driverId}/hold` — Place monthly payout on hold (`month`, optional `reason`; blocked for `LEAD_HEAD`)
+
+### Staff Leave Requests (`/api/v1/staff/leave-requests*`)
+- `GET /api/v1/staff/leave-requests` — List driver leave requests (`status`, `forDate`, `driverId`, `regionId`, `escalatedOnly`, `page`, `limit`)
+- `PUT /api/v1/staff/leave-requests/first-week` — Set first-week onboarding availability entries for a driver (`driverId`, `entries[]`)
+- `PATCH /api/v1/staff/leave-requests/{id}/review` — Approve or reject a leave request (`action`: `APPROVE` | `REJECT`, optional `reviewReason`)

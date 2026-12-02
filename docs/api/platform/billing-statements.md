@@ -342,3 +342,23 @@ Content-Type: `application/json`
 
 ---
 
+
+
+---
+
+## Statement Exports, Adjustments & Staff Ledger (Phase 2)
+
+### `GET /api/v1/staff/statements/export`
+Exports the filtered statements ledger list.
+
+### `GET /api/v1/staff/statements/{id}/export/pdf`
+### `GET /api/v1/staff/statements/{id}/export/csv`
+### `GET /api/v1/staff/statements/{id}/export/excel`
+### `GET /api/v1/staff/statements/{id}/export`
+Exports a single statement in PDF, CSV, or Excel format (`format` query param on `/{id}/export`).
+
+### `POST /api/v1/staff/statements/{id}/adjustments`
+Applies a post-draft financial adjustment to a statement (`FINANCE_WRITE`).
+
+### `GET /api/v1/staff/transactions`
+Lists platform-wide financial ledger transactions (`FINANCE_WRITE`). Supports `partyType`, `partyId`, `referenceType` (`TRIP`, `STATEMENT`, `PAYOUT_BATCH`, `REVERSAL`), `referenceId`, `utrNumber`, `category`, `type`, `fromDate`, `toDate`, `cursor`, `limit`.

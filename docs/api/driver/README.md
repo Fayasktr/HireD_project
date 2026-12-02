@@ -10,8 +10,9 @@ This directory houses the comprehensive API specifications for the **HireD Drive
 | [**KYC Onboarding & S3 Document Uploads API**](./kyc-onboarding.md) | `Driver Mobile - KYC Onboarding` | 14 | Directs the 5-step applicant onboarding funnel: residential address, operational territory selection,... |
 | [**Profile, Banking Coordinates & Document Renewals API**](./profile-bank.md) | `Driver Mobile - Profile & Bank` | 22 | Provides authenticated drivers with profile inspection, residential address, IFSC and account number ... |
 | [**Duty Status & Calendar Availability API**](./duty-availability.md) | `Driver Mobile - Duty & Availability` | 5 | Manages commercial driver on-duty/off-duty online toggle and scheduled calendar ... |
-| [**Trip Execution, Selfies & Receiving Dock Handshake API**](./trips-execution.md) | `Driver Mobile - Trips & Execution` | 14 | Coordinates active trip assignments, departure selfie upload & validation, in-tr... |
-| [**Digital Wallet & Itemized Payout Ledger API**](./wallet-earnings.md) | `Driver Mobile - Wallet & Earnings` | 3 | Exposes real-time driver wallet balance, itemized transaction credits (trip fare... |
+| [**Trip Execution, Selfies, Odometer & Handshake API**](./trips-execution.md) | `Driver Mobile - Trips & Execution` | 29 | Coordinates active trip assignments, departure/closure selfies, checklists, odometer readings, concerns, expenses, and Receiving Dock OTP handshakes. |
+| [**Digital Wallet & Itemized Payout Ledger API**](./wallet-earnings.md) | `Driver Mobile - Wallet & Earnings` | 4 | Exposes real-time driver wallet balance, itemized transaction credits, and `/api/v1/driver/transactions` ledger. |
+| [**Driver Notifications API**](./notifications.md) | `Driver Mobile - Notifications` | 5 | Driver notification inbox and read-state management (`/api/v1/driver/notifications/*`). |
 
 ## Global Architectural Invariants
 

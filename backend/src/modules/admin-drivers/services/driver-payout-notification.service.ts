@@ -1,8 +1,8 @@
-import type { INotificationService } from '@modules/notifications/index';
+import type { INotificationPublisher } from '@modules/notifications/index';
 import { logger } from '@shared/utils/logger.util';
 
 export async function notifyDriverPayoutSettlement(
-  notifications: Pick<INotificationService, 'sendToDriver'>,
+  notifications: Pick<INotificationPublisher, 'sendToDriver'>,
   payoutBatchId: string,
   driverId: string,
   amount: string,

@@ -1,7 +1,7 @@
 import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error';
 import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider';
 import { logger } from '@shared/utils/logger.util';
-import { INotificationService, noopNotificationService } from '@modules/notifications/index';
+import { INotificationPublisher, noopNotificationService } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
@@ -42,7 +42,7 @@ export class DriverTripLifecycleService {
     private readonly policy: TripStatePolicy = tripStatePolicy,
     private readonly categoryPolicy: TripCategoryPolicyService = tripCategoryPolicyService,
     private readonly odometerCrosscheck: TripOdometerCrosscheckService = tripOdometerCrosscheckService,
-    private readonly notificationService: INotificationService = noopNotificationService,
+    private readonly notificationService: INotificationPublisher = noopNotificationService,
     private readonly routeDistanceProvider?: IRouteDistanceProvider,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
     private readonly supportContactResolver: ITripSupportContactResolver = noopTripSupportContactResolver,
@@ -384,9 +384,6 @@ export class DriverTripLifecycleService {
     orderId: string,
     payload: { title: string; body: string; type: string; data: Record<string, string> },
   ): Promise<void> {
-    if (typeof this.repository.findCompanyIdByOrderId !== 'function') {
-      return;
-    }
     try {
       const companyId = await this.repository.findCompanyIdByOrderId(orderId);
       if (!companyId) return;

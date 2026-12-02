@@ -23,7 +23,7 @@ import { HtmlStatementInvoicePresenter } from './services/statement-invoice-pres
 import { StatementExportPresenter } from './services/statement-export-presenter';
 import { IEmailService, emailUtil } from '../../shared/utils/email.util';
 import {
-  INotificationService,
+  INotificationPublisher,
   notificationService as defaultNotificationService,
   noopNotificationService,
 } from '../notifications/index';
@@ -53,18 +53,14 @@ export function createAdminStatementsModule(
   dbClientOrRepository: PrismaClient | IAdminStatementsRepository = defaultPrisma,
   emailService: IEmailService = emailUtil,
   authMiddleware?: RequestHandler,
-  notificationService?: INotificationService
+  notificationService?: INotificationPublisher
 ): AdminStatementsModule {
-  const repository =
-    typeof (dbClientOrRepository as IAdminStatementsRepository).findByCompanyAndMonth === 'function'
-      ? (dbClientOrRepository as IAdminStatementsRepository)
-      : new PrismaAdminStatementsRepository(dbClientOrRepository as PrismaClient);
-
-  const resolvedNotifier =
-    notificationService ??
-    (repository instanceof PrismaAdminStatementsRepository
-      ? defaultNotificationService
-      : noopNotificationService);
+  const customRepository = 'findByCompanyAndMonth' in dbClientOrRepository;
+  const repository = customRepository
+    ? dbClientOrRepository
+    : new PrismaAdminStatementsRepository(dbClientOrRepository);
+  const resolvedNotifier = notificationService
+    ?? (customRepository ? noopNotificationService : defaultNotificationService);
 
   const billingCalculator = new StatementBillingCalculator();
   const invoicePresenter = new HtmlStatementInvoicePresenter();

@@ -1,6 +1,6 @@
 import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider';
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
-import { INotificationService, noopNotificationService } from '@modules/notifications/index';
+import { INotificationPublisher, noopNotificationService } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
@@ -84,7 +84,7 @@ export class DriverTripsService implements IDriverTripsService {
     repository: IDriverTripsRepository,
     storage: PrivateObjectStorage,
     now: () => Date = () => new Date(),
-    notificationService: INotificationService = noopNotificationService,
+    notificationService: INotificationPublisher = noopNotificationService,
     routeDistanceProvider?: IRouteDistanceProvider,
     activityLogger: ITripActivityLogger = noopTripActivityLogger,
     supportContactResolver: ITripSupportContactResolver = noopTripSupportContactResolver,

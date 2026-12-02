@@ -52,6 +52,20 @@ export class InMemoryAdminVehicleReplacementRepository implements IAdminVehicleR
     return JSON.parse(JSON.stringify(trip));
   }
 
+  public async listReplacementVehicles(companyId: string, currentVehicleId: string | null) {
+    const candidates = [...this.vehicles.values()].filter((vehicle) =>
+      vehicle.companyId === companyId && vehicle.id !== currentVehicleId
+      && vehicle.isAvailable && !vehicle.deletedAt
+    );
+    const available = [];
+    for (const vehicle of candidates) {
+      if (await this.isVehicleEngagedInActiveTrip(vehicle.id)) continue;
+      const { id, registrationNumber, makeAndModel } = vehicle;
+      available.push({ id, registrationNumber, makeAndModel });
+    }
+    return available.sort((a, b) => a.registrationNumber.localeCompare(b.registrationNumber));
+  }
+
   /**
    * Finds a vehicle by ID
    */

@@ -31,7 +31,7 @@ export interface ICompanyVehicleLookupRepository {
     vehicleId: string,
     tx?: Prisma.TransactionClient
   ): Promise<CompanyVehicleRecord | null>;
-  findOrCreateByRegistration?(
+  findOrCreateByRegistration(
     companyId: string,
     vehicle: InlineCompanyVehicleDto,
     tx?: Prisma.TransactionClient

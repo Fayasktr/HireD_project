@@ -23,6 +23,7 @@ describe('TripOdometerService Unit Tests', () => {
       saveDriverExplanation: vi.fn(),
       listDiscrepancies: vi.fn(),
       resolveDiscrepancy: vi.fn(),
+      findRelevantAdminAndAccountsUserIds: vi.fn().mockResolvedValue([]),
       updateTripCommercialPayoutStatus: vi.fn(),
     };
     service = new TripOdometerService(repository);
@@ -341,7 +342,7 @@ describe('TripOdometerService Unit Tests', () => {
         status: 'COMPLETED',
         pickupRegionId: 'region-blr',
       });
-      (repository as any).findRelevantAdminAndAccountsUserIds = vi.fn().mockResolvedValue(['admin-u1', 'acct-u1']);
+      vi.mocked(repository.findRelevantAdminAndAccountsUserIds).mockResolvedValue(['admin-u1', 'acct-u1']);
 
       const serviceWithNotifications = new TripOdometerService(
         repository,
@@ -356,7 +357,7 @@ describe('TripOdometerService Unit Tests', () => {
         resolutionNotes: 'Adjusted to GPS',
       });
 
-      expect((repository as any).findRelevantAdminAndAccountsUserIds).toHaveBeenCalledWith('region-blr');
+      expect(repository.findRelevantAdminAndAccountsUserIds).toHaveBeenCalledWith('region-blr');
       expect(notificationService.sendToAdmin).toHaveBeenCalledTimes(2);
       expect(notificationService.sendToAdmin).toHaveBeenCalledWith(
         expect.objectContaining({

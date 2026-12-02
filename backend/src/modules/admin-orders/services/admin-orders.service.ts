@@ -1,14 +1,12 @@
 import { emailUtil, IEmailService } from '../../../shared/utils/email.util';
 import {
-  INotificationService,
-  notificationService as defaultNotificationService,
+  INotificationPublisher,
   noopNotificationService,
 } from '../../notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
 } from '@shared/ports/trip-activity-logger.port';
-import { PrismaAdminOrdersRepository } from '../repositories/admin-orders.repository';
 import {
   AcceptAdminOrderDto,
   AcceptedOrderResponseDto,
@@ -85,26 +83,20 @@ export class AdminOrdersService implements IAdminOrdersService {
   constructor(
     repo: IAdminOrdersRepository,
     emailService: IEmailService = emailUtil,
-    notificationService?: INotificationService,
+    notificationService: INotificationPublisher = noopNotificationService,
     activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {
-    const resolvedNotifier =
-      notificationService ??
-      (repo instanceof PrismaAdminOrdersRepository
-        ? defaultNotificationService
-        : noopNotificationService);
-
     this.analytics = new OrderAnalyticsService(repo);
-    this.dispatch = new OrderDispatchService(repo, resolvedNotifier, activityLogger);
+    this.dispatch = new OrderDispatchService(repo, notificationService, activityLogger);
     this.fareEstimate = new OrderFareEstimateService(repo);
-    this.intakeTriage = new OrderIntakeTriageService(repo, emailService, this.dispatch, resolvedNotifier);
+    this.intakeTriage = new OrderIntakeTriageService(repo, emailService, this.dispatch, notificationService);
     this.attemptTree = new OrderAttemptTreeService(repo);
     this.recoveryTree = new OrderRecoveryTreeService(repo);
     this.otp = new OrderOtpService(repo);
     this.payroll = new OrderPayrollService(repo);
-    this.preStartEdit = new TripPreStartEditService(repo, this.dispatch, resolvedNotifier, activityLogger);
-    this.amountEdit = new TripAmountEditService(repo, resolvedNotifier, activityLogger);
-    this.backdated = new TripBackdatedService(repo, resolvedNotifier, activityLogger);
+    this.preStartEdit = new TripPreStartEditService(repo, this.dispatch, notificationService, activityLogger);
+    this.amountEdit = new TripAmountEditService(repo, notificationService, activityLogger);
+    this.backdated = new TripBackdatedService(repo, notificationService, activityLogger);
   }
 
   public getOrderAnalytics(query: OrderAnalyticsQueryDto, now?: Date): Promise<OrderAnalyticsResponseDto> {

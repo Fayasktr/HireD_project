@@ -25,15 +25,14 @@ import {
 } from './order-nested.helpers';
 
 export interface ICompanyTripRequestsRepository {
-  runInTransaction?<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
+  runInTransaction<T>(fn: (tx?: Prisma.TransactionClient) => Promise<T>): Promise<T>;
   create(data: CreateOrderRepoInput, tx?: Prisma.TransactionClient): Promise<CompanyTripRequestEntity>;
   findById(id: string): Promise<CompanyTripRequestEntity | null>;
   findByIdAndCompanyId(id: string, companyId: string): Promise<CompanyTripRequestEntity | null>;
   findOrderTracking(id: string, companyId: string): Promise<OrderTrackingDetails | null>;
   findOrderWithTrip(id: string, companyId: string): Promise<OrderOtpOrderRecord | null>;
-  updateTripDropOtp(tripId: string, dropOtp: string): Promise<void>;
-  updateTripOtp?(tripId: string, field: 'dropOtp' | 'yardReceiverOtp', otp: string): Promise<void>;
-  updateOrderOtp?(orderId: string, field: 'deliveryOtp' | 'yardReceiverOtp', otp: string): Promise<void>;
+  updateTripOtp(tripId: string, field: 'dropOtp' | 'yardReceiverOtp', otp: string): Promise<void>;
+  updateOrderOtp(orderId: string, field: 'deliveryOtp' | 'yardReceiverOtp', otp: string): Promise<void>;
   cancelOrder(
     orderId: string,
     companyId: string,
@@ -59,8 +58,8 @@ export interface ICompanyTripRequestsRepository {
     excludeId?: string,
     tx?: Prisma.TransactionClient
   ): Promise<CompanyTripRequestEntity | null>;
-  findCompanyActiveRegionIds?(companyId: string): Promise<string[]>;
-  isRegionActive?(regionId: string): Promise<boolean>;
+  findCompanyActiveRegionIds(companyId: string): Promise<string[]>;
+  isRegionActive(regionId: string): Promise<boolean>;
 }
 
 export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequestsRepository {
@@ -70,7 +69,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     return mapOrderToDomain(record);
   }
 
-  public async runInTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  public async runInTransaction<T>(fn: (tx?: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     return this.prisma.$transaction(fn);
   }
 
@@ -169,10 +168,6 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
           }
         : null,
     };
-  }
-
-  public async updateTripDropOtp(tripId: string, dropOtp: string): Promise<void> {
-    await this.updateTripOtp(tripId, 'dropOtp', dropOtp);
   }
 
   public async updateTripOtp(

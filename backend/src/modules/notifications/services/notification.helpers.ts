@@ -1,78 +1,11 @@
 import { BatchResponse, MulticastMessage } from 'firebase-admin/messaging';
 import { NotFoundError } from '@shared/errors/app.error';
-import { ICompanyDeviceRepository } from '../repositories/company-device.repository';
-import { IDriverDeviceRepository } from '../repositories/driver-device.repository';
 import {
-  CreateNotificationInput,
-  INotificationRepository,
   MarkAllNotificationsReadResult,
   MarkNotificationReadResult,
   NotificationDto,
   NotificationListResponse,
 } from '../types/notification.types';
-
-// no-op notification repository for non-db test contexts
-export const noopNotificationRepository: INotificationRepository = {
-  async create(data: CreateNotificationInput): Promise<NotificationDto> {
-    const now = new Date().toISOString();
-    return {
-      id: '00000000-0000-0000-0000-000000000000',
-      userId: data.userId ?? null,
-      driverId: data.driverId ?? null,
-      companyId: data.companyId ?? null,
-      title: data.title,
-      body: data.body,
-      type: data.type ?? 'GENERAL',
-      data: data.data ?? {},
-      isMarkAsRead: false,
-      isRead: false,
-      readAt: null,
-      createdAt: now,
-      updatedAt: now,
-    };
-  },
-  async findById(): Promise<NotificationDto | null> {
-    return null;
-  },
-  async findByDriverId() {
-    return { notifications: [], totalCount: 0, unreadCount: 0 };
-  },
-  async findByCompanyId() {
-    return { notifications: [], totalCount: 0, unreadCount: 0 };
-  },
-  async findByUserId() {
-    return { notifications: [], totalCount: 0, unreadCount: 0 };
-  },
-  async findAllAdmin() {
-    return { notifications: [], totalCount: 0, unreadCount: 0 };
-  },
-  async markAsRead(): Promise<NotificationDto | null> {
-    return null;
-  },
-  async markAllAsRead(): Promise<number> {
-    return 0;
-  },
-};
-
-export const noopDriverDeviceRepository: IDriverDeviceRepository = {
-  async findActiveDevicesByDriverId() {
-    return [];
-  },
-  async findActiveDevicesByDriverIds() {
-    return [];
-  },
-  async deactivateDevice() {},
-  async deactivateByTokens() {},
-};
-
-export const noopCompanyDeviceRepository: ICompanyDeviceRepository = {
-  async upsertDevice() {},
-  async findActiveDevicesByCompanyId() {
-    return [];
-  },
-  async deactivateDevice() {},
-  async deactivateByTokens() {},
-};
 
 // format paginated notification response
 export function toNotificationListResponse(

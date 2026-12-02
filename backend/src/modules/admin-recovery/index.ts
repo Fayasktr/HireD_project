@@ -11,7 +11,7 @@
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../shared/database/prisma';
-import type { INotificationService } from '@modules/notifications/index';
+import type { INotificationPublisher } from '@modules/notifications/index';
 import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port';
 import {
   IAdminRecoveryRepository,
@@ -48,7 +48,7 @@ export function createAdminRecoveryModule(
   dbClientOrRepository: PrismaClient | IAdminRecoveryRepository = defaultPrisma,
   authMiddleware?: RequestHandler,
   activityLogger?: ITripActivityLogger,
-  notificationService?: INotificationService,
+  notificationService?: INotificationPublisher,
 ): AdminRecoveryModule {
   const repository =
     typeof (dbClientOrRepository as IAdminRecoveryRepository).interruptTrip === 'function'

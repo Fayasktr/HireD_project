@@ -17,11 +17,11 @@ import {
 } from '../types/admin-drivers.types';
 import { BadRequestError, NotFoundError } from '@shared/errors/app.error';
 import { logger } from '@shared/utils/logger.util';
-import { INotificationService } from '@modules/notifications/index';
+import { INotificationPublisher } from '@modules/notifications/index';
 
 export interface OnboardingServiceHost {
   readonly repository: IAdminDriversRepository;
-  readonly notificationService: INotificationService;
+  readonly notificationService: INotificationPublisher;
   safeGetDownloadUrl(objectKey: string | null): Promise<string | null>;
   getOnboardingDocuments(driverId: string): Promise<DriverOnboardingDocumentsResponseDto>;
 }

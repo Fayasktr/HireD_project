@@ -275,21 +275,16 @@ export class AuthService implements IAuthService {
     const newTokenHash = this.hashToken(newRawRefreshToken);
     const expiresAt = new Date(Date.now() + this.refreshExpiryDays * 24 * 60 * 60 * 1000);
 
-    if (this.authRepository.rotateRefreshToken) {
-      const rotated = await this.authRepository.rotateRefreshToken(
-        tokenHash,
-        user.id,
-        newTokenHash,
-        expiresAt,
-        ip ?? null,
-        userAgent ?? null
-      );
-      if (!rotated) {
-        throw new InvalidCredentialsError('Invalid or expired refresh token.');
-      }
-    } else {
-      await this.authRepository.revokeRefreshToken(tokenHash);
-      await this.authRepository.createRefreshToken(user.id, newTokenHash, expiresAt, ip ?? null, userAgent ?? null);
+    const rotated = await this.authRepository.rotateRefreshToken(
+      tokenHash,
+      user.id,
+      newTokenHash,
+      expiresAt,
+      ip ?? null,
+      userAgent ?? null
+    );
+    if (!rotated) {
+      throw new InvalidCredentialsError('Invalid or expired refresh token.');
     }
 
     return {

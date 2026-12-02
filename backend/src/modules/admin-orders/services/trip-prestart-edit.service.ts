@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { INotificationService } from '@modules/notifications/index';
+import { INotificationPublisher } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
@@ -28,7 +28,7 @@ export class TripPreStartEditService {
   constructor(
     private readonly repo: IAdminOrdersRepository,
     private readonly dispatch: OrderDispatchService,
-    private readonly notificationService: INotificationService,
+    private readonly notificationService: INotificationPublisher,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
 
@@ -38,10 +38,6 @@ export class TripPreStartEditService {
     editorAdminId: string,
     actor?: OrderActorContext,
   ): Promise<PreStartTripRecord> {
-    if (!this.repo.findPreStartTripById || !this.repo.applyPreStartTripEdit) {
-      throw new Error('Pre-start trip edit repository methods are not configured');
-    }
-
     const existing = await this.repo.findPreStartTripById(tripId);
     if (!existing) {
       throw new NotFoundError('Trip', tripId);
@@ -297,23 +293,21 @@ export class TripPreStartEditService {
       );
     }
 
-    if (this.repo.findReviewerAdminUserIds && typeof this.notificationService.sendToAdmin === 'function') {
-      try {
-        const adminIds = await this.repo.findReviewerAdminUserIds(editorAdminId);
-        for (const userId of adminIds) {
-          tasks.push(
-            this.notificationService.sendToAdmin({
-              userId,
-              title: 'Trip Edited Before Start',
-              body: `Trip ${after.code} was updated (${summary}).`,
-              type: notificationType,
-              data: { tripId: after.id, tripCode: after.code, changedFields: summary },
-            }),
-          );
-        }
-      } catch (err) {
-        logger.warn({ err, tripId: after.id }, 'Failed to resolve admin recipients for trip edit alert');
+    try {
+      const adminIds = await this.repo.findReviewerAdminUserIds(editorAdminId);
+      for (const userId of adminIds) {
+        tasks.push(
+          this.notificationService.sendToAdmin({
+            userId,
+            title: 'Trip Edited Before Start',
+            body: `Trip ${after.code} was updated (${summary}).`,
+            type: notificationType,
+            data: { tripId: after.id, tripCode: after.code, changedFields: summary },
+          }),
+        );
       }
+    } catch (err) {
+      logger.warn({ err, tripId: after.id }, 'Failed to resolve admin recipients for trip edit alert');
     }
 
     const results = await Promise.allSettled(tasks);

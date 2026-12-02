@@ -285,12 +285,12 @@ export class CompaniesService implements ICompaniesService {
         regionId: query.regionId,
         ...(query.regionIds ? { regionIds: query.regionIds } : {}),
       }),
-      this.companiesRepository.countStatusSummary?.(query.regionIds),
+      this.companiesRepository.countStatusSummary(query.regionIds),
     ]);
     return {
       items: items.map((company) => company.toJSON()),
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 0 },
-      ...(summary ? { summary } : {}),
+      summary,
     };
   }
 

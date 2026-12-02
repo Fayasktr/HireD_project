@@ -16,7 +16,7 @@ import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '@shared/database/prisma';
-import { INotificationService } from '@modules/notifications/index';
+import { INotificationPublisher, notificationService as defaultNotificationService } from '@modules/notifications/index';
 import {
   IAdminDriversRepository,
   IAdminDriversService,
@@ -50,14 +50,14 @@ export interface AdminDriversModule {
 export function createAdminDriversModule(
   dbClientOrRepository: PrismaClient | IAdminDriversRepository = defaultPrisma,
   authMiddleware?: RequestHandler,
-  notificationService?: INotificationService
+  notificationService?: INotificationPublisher
 ): AdminDriversModule {
-  const repository =
-    typeof (dbClientOrRepository as IAdminDriversRepository).createDriver === 'function'
-      ? (dbClientOrRepository as IAdminDriversRepository)
-      : new PrismaAdminDriversRepository(dbClientOrRepository as PrismaClient);
-
-  const service = new AdminDriversService(repository, undefined, notificationService);
+  const customRepository = 'createDriver' in dbClientOrRepository;
+  const repository = customRepository
+    ? dbClientOrRepository
+    : new PrismaAdminDriversRepository(dbClientOrRepository);
+  const notifier = notificationService ?? (customRepository ? undefined : defaultNotificationService);
+  const service = new AdminDriversService(repository, undefined, notifier);
   const controller = new AdminDriversController(service);
   const contractController = new AdminDriversContractController(service);
   const router = Router();

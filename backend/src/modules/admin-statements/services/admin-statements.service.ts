@@ -9,7 +9,7 @@ import {
 } from '@shared/errors/app.error';
 import { emailUtil, IEmailService } from '@shared/utils/email.util';
 import { logger } from '@shared/utils/logger.util';
-import { INotificationService, noopNotificationService } from '@modules/notifications/index';
+import { INotificationPublisher, noopNotificationService } from '@modules/notifications/index';
 import {
   ExportFormat,
   ExportStatementResultDto,
@@ -55,7 +55,7 @@ export class AdminStatementsService implements IAdminStatementsService {
     billingCalculator: StatementBillingCalculator = new StatementBillingCalculator(),
     invoicePresenter: IStatementInvoicePresenter = new HtmlStatementInvoicePresenter(),
     exportPresenter: IStatementExportPresenter = new StatementExportPresenter(),
-    private readonly notificationService: INotificationService = noopNotificationService
+    private readonly notificationService: INotificationPublisher = noopNotificationService
   ) {
     this.billingCalculator = billingCalculator;
     this.invoicePresenter = invoicePresenter;
@@ -299,7 +299,6 @@ export class AdminStatementsService implements IAdminStatementsService {
 
   public async adjustStatement(id: string, actorId: string, input: AdjustStatementDto, regionIds?: string[]): Promise<StatementDetailDto> {
     await this.findAccessibleStatement(id, regionIds);
-    if (!this.repository.adjustStatement) throw new Error('Statement adjustments are unavailable');
     const result = await this.repository.adjustStatement(id, actorId, input);
     return this.mapToDetailDto(result);
   }

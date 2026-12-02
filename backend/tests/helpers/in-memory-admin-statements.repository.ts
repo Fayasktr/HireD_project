@@ -7,6 +7,9 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { Prisma } from '@prisma/client';
+import type { AdjustStatementDto } from '@modules/admin-statements/validations/admin-statements.validation';
+import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error';
 import {
   IAdminStatementsRepository,
   StatementEntity,
@@ -25,12 +28,14 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
   public trips: EligibleTripEntity[] = [];
   public companies = new Map<string, CompanyBillingInfoEntity>();
   public companyRegions = new Map<string, string[]>();
+  private adjustmentReferences = new Set<string>();
 
   public clear(): void {
     this.statements.clear();
     this.trips = [];
     this.companies.clear();
     this.companyRegions.clear();
+    this.adjustmentReferences.clear();
   }
 
   public seedTrips(trips: EligibleTripEntity[]): void {
@@ -59,6 +64,43 @@ export class InMemoryAdminStatementsRepository implements IAdminStatementsReposi
       }
     }
     return null;
+  }
+
+  public async adjustStatement(id: string, actorId: string, input: AdjustStatementDto): Promise<StatementDetailWithRelations> {
+    const statement = this.statements.get(id);
+    if (!statement) throw new NotFoundError('Statement', id);
+    if (!['PUBLISHED', 'PAID'].includes(statement.status)) {
+      throw new ConflictError('Publish the statement before recording an adjustment');
+    }
+    const amount = new Prisma.Decimal(input.amount);
+    const paid = new Prisma.Decimal(statement.amountPaid ?? 0);
+    const credits = new Prisma.Decimal(statement.creditNoteTotal ?? 0);
+    const refunds = new Prisma.Decimal(statement.refundTotal ?? 0);
+    const outstanding = new Prisma.Decimal(statement.invoiceTotal ?? statement.totalTripAmount).minus(paid).minus(credits);
+    const isRefund = input.type === 'REFUND';
+    const limit = isRefund ? paid.minus(refunds) : outstanding;
+    if (amount.lte(0) || amount.gt(limit)) {
+      throw new BadRequestError(isRefund
+        ? 'Refund exceeds the remaining amount received'
+        : 'Credit note exceeds the outstanding balance');
+    }
+    const reference = input.reference.toUpperCase();
+    const key = isRefund ? `refund:${reference}` : `credit:${statement.companyId}:${reference}`;
+    if (this.adjustmentReferences.has(key)) throw new ConflictError('This adjustment reference has already been recorded');
+
+    const now = new Date();
+    const updated: StatementDetailWithRelations = isRefund
+      ? { ...statement, refundTotal: refunds.plus(amount).toFixed(2), updatedAt: now }
+      : {
+          ...statement,
+          creditNoteTotal: credits.plus(amount).toFixed(2),
+          outstandingBalance: outstanding.minus(amount).toNumber(),
+          ...(amount.equals(outstanding) ? { status: 'PAID', settledAt: now, settledByAdminId: actorId } : {}),
+          updatedAt: now,
+        };
+    this.adjustmentReferences.add(key);
+    this.statements.set(id, updated);
+    return updated;
   }
 
   public async findById(id: string): Promise<StatementDetailWithRelations | null> {

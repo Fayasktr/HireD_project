@@ -22,7 +22,7 @@ export class SuperAdminManagementService implements ISuperAdminManagementService
   }
 
   private async assertValidRegionIds(regionIds?: string[]): Promise<void> {
-    if (!regionIds || regionIds.length === 0 || !this.repository.findExistingRegionIds) return;
+    if (!regionIds || regionIds.length === 0) return;
     const existing = await this.repository.findExistingRegionIds(regionIds);
     const existingSet = new Set(existing);
     const missing = regionIds.filter((id) => !existingSet.has(id));

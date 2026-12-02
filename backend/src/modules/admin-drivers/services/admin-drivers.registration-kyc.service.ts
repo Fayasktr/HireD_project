@@ -23,11 +23,11 @@ import {
   NotFoundError,
 } from '@shared/errors/app.error';
 import { logger } from '@shared/utils/logger.util';
-import { INotificationService } from '@modules/notifications/index';
+import { INotificationPublisher } from '@modules/notifications/index';
 
 export interface RegistrationKycHost {
   readonly repository: IAdminDriversRepository;
-  readonly notificationService: INotificationService;
+  readonly notificationService: INotificationPublisher;
   generateTemporaryPassword(): string;
   generateDriverCode(): Promise<string>;
 }

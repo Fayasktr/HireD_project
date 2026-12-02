@@ -56,30 +56,11 @@ export class OrderFareEstimateService {
     orderId: string,
     driverId?: string,
   ): Promise<OrderEstimateContextRecord> {
-    if (this.repo.getOrderFareEstimateContext) {
-      const ctx = await this.repo.getOrderFareEstimateContext(orderId, driverId);
-      if (!ctx) {
-        throw new NotFoundError('Order not found');
-      }
-      return ctx;
-    }
-
-    const order = await this.repo.findOrderById(orderId);
-    if (!order) {
+    const context = await this.repo.getOrderFareEstimateContext(orderId, driverId);
+    if (!context) {
       throw new NotFoundError('Order not found');
     }
-
-    return {
-      orderId: order.id,
-      companyId: order.companyId || null,
-      distanceKm: order.distanceKm,
-      scheduledAt: order.scheduledAt,
-      storedAmount: order.amount,
-      storedEstimatedAmount: order.estimatedAmount,
-      clientChart: null,
-      driver: null,
-      driverChart: null,
-    };
+    return context;
   }
 
   private computeClientEstimate(

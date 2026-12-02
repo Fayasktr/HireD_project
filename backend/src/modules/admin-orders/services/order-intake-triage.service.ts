@@ -6,7 +6,7 @@ import { estimateTransit } from '@shared/utils/distance.util';
 import { IEmailService } from '@shared/utils/email.util';
 import { logger } from '@shared/utils/logger.util';
 import { generateSixDigitOtp } from '@shared/utils/otp.util';
-import { INotificationService, noopNotificationService } from '@modules/notifications/index';
+import { INotificationPublisher, noopNotificationService } from '@modules/notifications/index';
 import {
   AcceptAdminOrderDto,
   AcceptOrderRepoInput,
@@ -34,7 +34,7 @@ export class OrderIntakeTriageService {
     private readonly repo: IAdminOrdersRepository,
     private readonly emailService: IEmailService,
     private readonly dispatchService: OrderDispatchService,
-    private readonly notificationService: INotificationService = noopNotificationService,
+    private readonly notificationService: INotificationPublisher = noopNotificationService,
   ) {}
 
   private async generateOrderCode(): Promise<string> {
@@ -90,17 +90,15 @@ export class OrderIntakeTriageService {
     let creditHeldReason: string | null = null;
     let creditHoldMeta: { estimatedCharge: number; availableCredit: number } | null = null;
 
-    if (this.repo.checkCompanyCredit) {
-      const credit = await this.repo.checkCompanyCredit(dto.companyId, distanceKm, amount);
-      if (credit.exceedsCredit) {
-        status = OrderStatus.HELD_FOR_CREDIT_APPROVAL;
-        isCreditHeld = true;
-        creditHeldReason = 'Order exceeds available revolving credit limit';
-        creditHoldMeta = {
-          estimatedCharge: credit.estimatedCharge,
-          availableCredit: credit.availableCredit,
-        };
-      }
+    const credit = await this.repo.checkCompanyCredit(dto.companyId, distanceKm, amount);
+    if (credit.exceedsCredit) {
+      status = OrderStatus.HELD_FOR_CREDIT_APPROVAL;
+      isCreditHeld = true;
+      creditHeldReason = 'Order exceeds available revolving credit limit';
+      creditHoldMeta = {
+        estimatedCharge: credit.estimatedCharge,
+        availableCredit: credit.availableCredit,
+      };
     }
 
     const order = await this.repo.createOrder({
@@ -136,11 +134,11 @@ export class OrderIntakeTriageService {
       creditHeldReason,
     });
 
-    if (creditHoldMeta && this.repo.notifyCreditHold) {
+    if (creditHoldMeta) {
       await this.repo
         .notifyCreditHold(dto.companyId, order.code, creditHoldMeta.estimatedCharge, creditHoldMeta.availableCredit)
         .catch(() => {});
-    } else if (status === OrderStatus.ACCEPTED && amount && amount > 0 && this.repo.reserveCompanyCredit) {
+    } else if (status === OrderStatus.ACCEPTED && amount && amount > 0) {
       await this.repo.reserveCompanyCredit(dto.companyId, amount);
     }
 
@@ -269,9 +267,7 @@ export class OrderIntakeTriageService {
     }
 
     const canEditPrice = !actor || STAFF_ROLE_GROUPS.FINANCE_WRITE.some((role) => role === actor.role);
-    const chartEstimate = this.repo.estimateOrderClientCharge
-      ? await this.repo.estimateOrderClientCharge(order.companyId || null, order.distanceKm)
-      : 0;
+    const chartEstimate = await this.repo.estimateOrderClientCharge(order.companyId || null, order.distanceKm);
     const baselineEstimate = chartEstimate > 0 ? chartEstimate : (order.estimatedAmount ?? 0);
 
     let effectiveAmount: number;
@@ -312,7 +308,7 @@ export class OrderIntakeTriageService {
         ? dto.note.trim()
         : null;
 
-    if (order.companyId && this.repo.checkCompanyCredit) {
+    if (order.companyId) {
       const credit = await this.repo.checkCompanyCredit(order.companyId, order.distanceKm, effectiveAmount);
       if (credit.exceedsCredit) {
         const heldOrder = await this.repo.acceptOrder(orderId, {
@@ -324,11 +320,9 @@ export class OrderIntakeTriageService {
           isCreditHeld: true,
           creditHeldReason: 'Order exceeds available revolving credit limit',
         });
-        if (this.repo.notifyCreditHold) {
-          await this.repo
-            .notifyCreditHold(order.companyId, order.code, credit.estimatedCharge, credit.availableCredit)
-            .catch(() => {});
-        }
+        await this.repo
+          .notifyCreditHold(order.companyId, order.code, credit.estimatedCharge, credit.availableCredit)
+          .catch(() => {});
         return heldOrder.toAcceptedJSON();
       }
     }
@@ -347,7 +341,7 @@ export class OrderIntakeTriageService {
         { driverId: dto.driverId, opsOverrideConfirm: dto.opsOverrideConfirm },
         acceptance
       );
-      if (order.companyId && effectiveAmount > 0 && this.repo.reserveCompanyCredit) {
+      if (order.companyId && effectiveAmount > 0) {
         await this.repo.reserveCompanyCredit(order.companyId, effectiveAmount);
       }
       if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
@@ -373,7 +367,7 @@ export class OrderIntakeTriageService {
     }
 
     const updatedOrder = await this.repo.acceptOrder(orderId, acceptance);
-    if (order.companyId && effectiveAmount > 0 && this.repo.reserveCompanyCredit) {
+    if (order.companyId && effectiveAmount > 0) {
       await this.repo.reserveCompanyCredit(order.companyId, effectiveAmount);
     }
     if (order.companyId && typeof this.notificationService.sendToCompany === 'function') {
@@ -502,9 +496,6 @@ export class OrderIntakeTriageService {
     }
     if (order.status !== OrderStatus.HELD_FOR_CREDIT_APPROVAL) {
       throw new BadRequestError('Order is not held for credit approval');
-    }
-    if (!this.repo.decideCreditHoldOrder) {
-      throw new BadRequestError('Credit hold decision is not supported by repository');
     }
 
     if (dto.action === 'APPROVE') {

@@ -14,7 +14,10 @@ import { CompanyTokenService } from '../../src/modules/company-auth/services/com
 
 describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () => {
   const orderRepo = new InMemoryCompanyTripRequestsRepository();
-  const companyTripRequestsModule = createCompanyTripRequestsModule(orderRepo);
+  const companyTripRequestsModule = createCompanyTripRequestsModule(orderRepo, undefined, undefined, {
+    creditGuard: null,
+    workTypeTemplates: null,
+  });
   const app = createApp({ customCompanyTripRequestsModule: companyTripRequestsModule });
   const tokenService = new CompanyTokenService();
 

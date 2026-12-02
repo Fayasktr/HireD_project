@@ -35,11 +35,9 @@ import {
 } from '../types/admin-drivers.types';
 import { logger } from '@shared/utils/logger.util';
 import {
-  INotificationService,
-  notificationService as defaultNotificationService,
+  INotificationPublisher,
   noopNotificationService,
 } from '@modules/notifications/index';
-import { PrismaAdminDriversRepository } from '../repositories/admin-drivers.repository';
 import {
   generateDriverTemporaryPassword,
   generateUniqueDriverCode,
@@ -52,13 +50,8 @@ import {
   executeBatchOnboardingReview,
   fetchOnboardingDocuments,
 } from './admin-drivers.onboarding.service';
-import {
-  executeDriverActivation,
-  executeDriverReactivation,
-  executeDriverStatusUpdate,
-  executeDriverSuspension,
-  fetchDriverProfileDetails,
-} from './admin-drivers.lifecycle.service';
+import { DriverLifecycleService } from './admin-drivers.lifecycle.service';
+import { fetchDriverProfileDetails } from './admin-drivers.profile.service';
 import {
   fetchDriversDirectory,
   fetchOnboardingDirectory,
@@ -71,19 +64,15 @@ import {
 import { executeUpdateDriverContract } from './admin-drivers.contract.service';
 
 export class AdminDriversService implements IAdminDriversService {
+  private readonly lifecycle: DriverLifecycleService;
   public readonly storage: DriverDocumentStorage;
-  public readonly notificationService: INotificationService;
 
   constructor(
     public readonly repository: IAdminDriversRepository,
     storage?: DriverDocumentStorage,
-    notificationService?: INotificationService
+    public readonly notificationService: INotificationPublisher = noopNotificationService
   ) {
-    this.notificationService =
-      notificationService ??
-      (repository instanceof PrismaAdminDriversRepository
-        ? defaultNotificationService
-        : noopNotificationService);
+    this.lifecycle = new DriverLifecycleService(repository, notificationService);
     try {
       this.storage = storage ?? new S3DriverDocumentStorage();
     } catch {
@@ -155,29 +144,29 @@ export class AdminDriversService implements IAdminDriversService {
     driverId: string,
     dto: UpdateDriverStatusDto
   ): Promise<UpdateDriverStatusResult> {
-    return executeDriverStatusUpdate(this, driverId, dto);
+    return this.lifecycle.updateDriverStatus(driverId, dto);
   }
 
   public suspendDriver(
     driverId: string,
     dto: SuspendDriverDto
   ): Promise<SuspendDriverResponseDto> {
-    return executeDriverSuspension(this, driverId, dto);
+    return this.lifecycle.suspendDriver(driverId, dto);
   }
 
   public activateDriver(driverId: string): Promise<ActivateDriverResponseDto> {
-    return executeDriverActivation(this, driverId);
+    return this.lifecycle.activateDriver(driverId);
   }
 
   public reactivateDriver(driverId: string): Promise<ActivateDriverResponseDto> {
-    return executeDriverReactivation(this, driverId);
+    return this.lifecycle.reactivateDriver(driverId);
   }
 
   public getDriverProfile(
     driverId: string,
     actor?: DriverContractActor
   ): Promise<AdminDriverProfileDetailDto> {
-    return fetchDriverProfileDetails(this, driverId, actor);
+    return fetchDriverProfileDetails(this.repository, (id) => this.getDriverDocuments(id), driverId, actor);
   }
 
   public updateDriverContract(

@@ -66,6 +66,9 @@ describe('Backend Company Notification Emitters', () => {
     const mockRepo = {
       findOrderById: vi.fn().mockResolvedValue(baseOrder),
       findOrderDetailsById: vi.fn().mockResolvedValue(baseOrder),
+      estimateOrderClientCharge: vi.fn().mockResolvedValue(0),
+      checkCompanyCredit: vi.fn().mockResolvedValue({ exceedsCredit: false, estimatedCharge: 1200, availableCredit: 0 }),
+      reserveCompanyCredit: vi.fn().mockResolvedValue(undefined),
       acceptOrder: vi.fn().mockResolvedValue({
         toAcceptedJSON: () => ({
           id: 'ord-1',

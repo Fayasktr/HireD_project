@@ -356,7 +356,7 @@ export interface IAdminStatementsRepository {
   ): Promise<EligibleTripEntity[]>;
   createDraftWithLineItems(input: CreateStatementDraftInput): Promise<StatementDetailWithRelations>;
   updateStatus(id: string, input: UpdateStatementStatusInput): Promise<StatementDetailWithRelations>;
-  adjustStatement?(id: string, actorId: string, input: AdjustStatementDto): Promise<StatementDetailWithRelations>;
+  adjustStatement(id: string, actorId: string, input: AdjustStatementDto): Promise<StatementDetailWithRelations>;
   settleBankPayment(id: string, input: SettleBankPaymentInput): Promise<StatementDetailWithRelations>;
   list(query: ListStatementsQueryDto): Promise<{
     statements: StatementDetailWithRelations[];

@@ -47,7 +47,7 @@ function buildInterruptionDto(trip: OrderRecoveryTreeDbTripRecord): RecoveryTree
 }
 
 export class OrderRecoveryTreeService {
-  constructor(private readonly repo: IAdminOrdersRepository) {}
+  constructor(private readonly repo: Pick<IAdminOrdersRepository, 'findOrderRecoveryTree'>) {}
 
   // build recursive recovery tree and operational timeline
   public async getOrderRecoveryTree(orderId: string, regionIds?: string[]): Promise<OrderRecoveryTreeResponseDto> {

@@ -63,7 +63,7 @@ export interface IAuthRepository extends IBaseRepository<UserEntity, string> {
     userAgent?: string | null
   ): Promise<RefreshTokenEntity>;
   findRefreshToken(tokenHash: string): Promise<RefreshTokenEntity | null>;
-  rotateRefreshToken?(
+  rotateRefreshToken(
     oldTokenHash: string,
     userId: string,
     newTokenHash: string,

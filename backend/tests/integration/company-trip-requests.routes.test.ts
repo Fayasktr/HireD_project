@@ -131,7 +131,8 @@ describe('Company Trip Requests API Routes Integration Tests', () => {
     const tripRequestsModule = createCompanyTripRequestsModule(
       repository,
       mockVehicleLookupRepository,
-      new HaversineRouteDistanceProvider()
+      new HaversineRouteDistanceProvider(),
+      { creditGuard: null, workTypeTemplates: null },
     );
     app = createApp({
       customCompanyTripRequestsModule: tripRequestsModule,

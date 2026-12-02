@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { INotificationService } from '@modules/notifications/index';
+import { INotificationPublisher } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
@@ -22,7 +22,7 @@ export const TRIP_AMOUNT_BILLED_LOCK_MESSAGE =
 export class TripAmountEditService {
   constructor(
     private readonly repo: IAdminOrdersRepository,
-    private readonly notificationService: INotificationService,
+    private readonly notificationService: INotificationPublisher,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
 
@@ -32,10 +32,6 @@ export class TripAmountEditService {
     editorAdminId: string,
     actor?: OrderActorContext,
   ): Promise<EditTripAmountResultDto> {
-    if (!this.repo.findTripForAmountEdit || !this.repo.applyTripAmountEdit) {
-      throw new Error('Trip amount edit repository methods are not configured');
-    }
-
     const existing = await this.repo.findTripForAmountEdit(tripId);
     if (!existing) {
       throw new NotFoundError('Trip', tripId);
@@ -148,10 +144,6 @@ export class TripAmountEditService {
     newAmount: number,
     editorAdminId: string,
   ): Promise<void> {
-    if (!this.repo.findReviewerAdminUserIds || typeof this.notificationService.sendToAdmin !== 'function') {
-      return;
-    }
-
     try {
       const adminIds = await this.repo.findReviewerAdminUserIds(editorAdminId);
       await Promise.allSettled(

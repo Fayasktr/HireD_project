@@ -120,7 +120,7 @@ export class ApprovalsService implements IApprovalsService {
       throw new NotFoundError('Approval request not found');
     }
     if (record.targetType === 'STATEMENT' && statementRegionIds &&
-        (!statementRegionIds.length || !(await this.repository.statementHasRegionAccess?.(record.targetId, statementRegionIds, reviewer?.role === 'LEAD_HEAD')))) {
+        (!statementRegionIds.length || !(await this.repository.statementHasRegionAccess(record.targetId, statementRegionIds, reviewer?.role === 'LEAD_HEAD')))) {
       throw new ForbiddenError('You do not have access to this statement approval.');
     }
     await this.assertRegionalTarget(record, reviewer?.regionIds);
@@ -135,7 +135,7 @@ export class ApprovalsService implements IApprovalsService {
   private async assertRegionalTarget(record: Pick<ApprovalRequestRecord, 'targetType' | 'targetId'>, regionIds?: string[]) {
     if (!regionIds) return;
     if (regionIds.length && (record.targetId === 'GLOBAL' || record.targetType === 'B2C_PACKAGE')) return;
-    if (!regionIds.length || !(await this.repository.targetHasRegionAccess?.(record.targetType, record.targetId, regionIds))) {
+    if (!regionIds.length || !(await this.repository.targetHasRegionAccess(record.targetType, record.targetId, regionIds))) {
       throw new ForbiddenError('You do not have access to this approval’s region.');
     }
   }
@@ -199,10 +199,6 @@ export class ApprovalsService implements IApprovalsService {
   }
 
   async runEscalationSweep(now: Date = this.clock()): Promise<ApprovalEscalationSweepResult> {
-    if (!this.repository.findPendingUnescalated || !this.repository.markEscalatedAtomic) {
-      return { checkedCount: 0, escalatedCount: 0 };
-    }
-
     const pending = await this.repository.findPendingUnescalated();
     let escalatedCount = 0;
 
@@ -221,7 +217,7 @@ export class ApprovalsService implements IApprovalsService {
   }
 
   private async notifyEscalation(record: ApprovalRequestRecord): Promise<void> {
-    if (!this.notifier || !this.repository.findEscalationRecipients) return;
+    if (!this.notifier) return;
 
     try {
       const recipients = await this.repository.findEscalationRecipients(

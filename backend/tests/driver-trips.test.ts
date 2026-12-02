@@ -165,6 +165,8 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     findHistoryByDriverId: vi.fn().mockResolvedValue([]),
     findHistoryDetailsById: vi.fn().mockResolvedValue(null),
     findAccountsAdminUserIds: vi.fn().mockResolvedValue([]),
+    findCompanyIdByOrderId: vi.fn().mockResolvedValue(null),
+    saveDiscrepancyExplanation: vi.fn().mockResolvedValue(true),
     ...overrides,
   };
 }

@@ -1,12 +1,5 @@
 import { Prisma } from '@prisma/client';
 import {
-  checkCreditAvailability,
-  estimateClientCharge,
-  estimateClientChargesForDistances,
-  notifyCreditHoldAdmins,
-} from '@shared/credit/revolving-credit.helper';
-import { prisma as defaultPrisma } from '@shared/database/prisma';
-import {
   BadRequestError,
   ERROR_MESSAGES,
   NotFoundError,
@@ -27,7 +20,6 @@ import type {
 } from '@modules/company-vehicles/types/company-vehicles.types';
 import {
   ICompanyTripRequestsRepository,
-  PrismaCompanyTripRequestsRepository,
 } from '../repositories/company-trip-requests.repository';
 import {
   B2BTripCategory,
@@ -65,26 +57,6 @@ import {
 } from './trip-request-mutation.policy';
 import { ITripRequestSchedule } from './trip-request-schedule.service';
 
-function createDefaultCreditGuard(): CompanyCreditGuardPort {
-  return {
-    async checkOrderCreditHold(companyId, distanceKm) {
-      const estimatedCharge = await estimateClientCharge(defaultPrisma, companyId, distanceKm);
-      const credit = await checkCreditAvailability(defaultPrisma, companyId, estimatedCharge);
-      return {
-        exceedsCredit: credit.exceedsCredit,
-        estimatedCharge,
-        availableCredit: credit.availableCredit,
-      };
-    },
-    async notifyCreditHold(companyId, orderCode, estimatedCharge, availableCredit) {
-      await notifyCreditHoldAdmins(defaultPrisma, companyId, orderCode, estimatedCharge, availableCredit);
-    },
-    async estimateChargesForDistances(companyId, distances) {
-      return estimateClientChargesForDistances(defaultPrisma, companyId, distances);
-    },
-  };
-}
-
 export interface WorkTypeTemplatePort {
   findActiveByName(name: string): Promise<{
     checklistItems: Array<{ id: string; label: string; required: boolean }>;
@@ -93,47 +65,17 @@ export interface WorkTypeTemplatePort {
   } | null>;
 }
 
-function createDefaultWorkTypeTemplatePort(): WorkTypeTemplatePort {
-  return {
-    async findActiveByName(name: string) {
-      const row = await defaultPrisma.workTypeTemplate.findFirst({
-        where: { name: { equals: name.trim(), mode: 'insensitive' }, isActive: true },
-      });
-      if (!row) return null;
-      return {
-        checklistItems: Array.isArray(row.checklistItems)
-          ? (row.checklistItems as Array<{ id: string; label: string; required: boolean }>)
-          : [],
-        otpRequired: row.otpRequired,
-        yardRuleRequired: row.yardRuleRequired,
-      };
-    },
-  };
-}
-
 export class CompanyTripRequestsService {
-  private readonly creditGuard?: CompanyCreditGuardPort;
-  private readonly workTypeTemplates?: WorkTypeTemplatePort;
-
   constructor(
     private readonly repository: ICompanyTripRequestsRepository,
     private readonly vehicleLookupRepository: ICompanyVehicleLookupRepository,
     private readonly scheduleService: ITripRequestSchedule,
     private readonly orderCodeService: IOrderCodeGenerator,
     private readonly mutationPolicy: TripRequestMutationPolicy = tripRequestMutationPolicy,
-    creditGuard?: CompanyCreditGuardPort,
+    private readonly creditGuard?: CompanyCreditGuardPort,
     private readonly routeDistanceProvider: IRouteDistanceProvider = new HaversineRouteDistanceProvider(),
-    workTypeTemplates?: WorkTypeTemplatePort
-  ) {
-    this.creditGuard =
-      creditGuard ??
-      (repository instanceof PrismaCompanyTripRequestsRepository ? createDefaultCreditGuard() : undefined);
-    this.workTypeTemplates =
-      workTypeTemplates ??
-      (repository instanceof PrismaCompanyTripRequestsRepository
-        ? createDefaultWorkTypeTemplatePort()
-        : undefined);
-  }
+    private readonly workTypeTemplates?: WorkTypeTemplatePort
+  ) {}
 
   private async applyWorkTypeTemplate<T extends { category?: string | null; workType?: string | null; otpRequired?: boolean | null; yardRuleRequired?: boolean | null; customChecklistConfig?: unknown }>(
     dto: T
@@ -150,13 +92,6 @@ export class CompanyTripRequestsService {
       customChecklistConfig:
         dto.customChecklistConfig !== undefined ? dto.customChecklistConfig : template.checklistItems,
     };
-  }
-
-  private async runTransaction<T>(fn: (tx?: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-    if (this.repository.runInTransaction) {
-      return this.repository.runInTransaction((tx) => fn(tx));
-    }
-    return fn(undefined);
   }
 
   private assertVehicleAvailableToday(
@@ -205,9 +140,6 @@ export class CompanyTripRequestsService {
         tx
       );
     } else if (selection.newVehicle) {
-      if (!this.vehicleLookupRepository.findOrCreateByRegistration) {
-        throw new BadRequestError('Inline vehicle registration is not supported');
-      }
       const result = await this.vehicleLookupRepository.findOrCreateByRegistration(
         companyId,
         selection.newVehicle,
@@ -307,10 +239,6 @@ export class CompanyTripRequestsService {
     requestedRegionId: string | null | undefined,
     isDraft: boolean
   ): Promise<string | null | undefined> {
-    if (!this.repository.findCompanyActiveRegionIds) {
-      return requestedRegionId;
-    }
-
     const assignedRegionIds = await this.repository.findCompanyActiveRegionIds(companyId);
 
     if (assignedRegionIds.length === 1) {
@@ -331,7 +259,7 @@ export class CompanyTripRequestsService {
       return requestedRegionId ?? null;
     }
 
-    if (requestedRegionId && this.repository.isRegionActive) {
+    if (requestedRegionId) {
       const active = await this.repository.isRegionActive(requestedRegionId);
       if (!active) {
         throw new BadRequestError('Selected pickup region is invalid or inactive');
@@ -378,7 +306,7 @@ export class CompanyTripRequestsService {
       dto.estimatedAmount
     );
 
-    const created = await this.runTransaction(async (tx) => {
+    const created = await this.repository.runInTransaction(async (tx) => {
       const primaryVehicle = await this.resolveSubmittedVehicle(
         companyId,
         { vehicleId: dto.vehicleId, newVehicle: dto.newVehicle },
@@ -429,7 +357,7 @@ export class CompanyTripRequestsService {
     companyId: string,
     items: CompanyTripRequestEntity[]
   ): Promise<CompanyTripRequestEntity[]> {
-    if (!this.creditGuard?.estimateChargesForDistances || items.length === 0) {
+    if (!this.creditGuard || items.length === 0) {
       return items;
     }
 
@@ -617,7 +545,7 @@ export class CompanyTripRequestsService {
       validData.estimatedAmount
     );
 
-    const submitted = await this.runTransaction(async (tx) => {
+    const submitted = await this.repository.runInTransaction(async (tx) => {
       const primaryVehicle = await this.resolveSubmittedVehicle(
         companyId,
         { vehicleId: validData.vehicleId, newVehicle: validData.newVehicle },
@@ -713,13 +641,8 @@ export class CompanyTripRequestsService {
     const deliveryOtp = resolved.otp ?? generateSixDigitOtp();
     if (!rawStoredOtp || rawStoredOtp !== deliveryOtp) {
       if (order.trip?.id) {
-        const tripField = isReturn ? 'yardReceiverOtp' : 'dropOtp';
-        if (this.repository.updateTripOtp) {
-          await this.repository.updateTripOtp(order.trip.id, tripField, deliveryOtp);
-        } else {
-          await this.repository.updateTripDropOtp(order.trip.id, deliveryOtp);
-        }
-      } else if (this.repository.updateOrderOtp) {
+        await this.repository.updateTripOtp(order.trip.id, isReturn ? 'yardReceiverOtp' : 'dropOtp', deliveryOtp);
+      } else {
         await this.repository.updateOrderOtp(
           order.id,
           isReturn ? 'yardReceiverOtp' : 'deliveryOtp',
@@ -845,7 +768,7 @@ export class CompanyTripRequestsService {
         )
       : null;
 
-    const updated = await this.runTransaction(async (tx) => {
+    const updated = await this.repository.runInTransaction(async (tx) => {
       const primarySelection = dto.newVehicle
         ? { newVehicle: dto.newVehicle }
         : { vehicleId: dto.vehicleId !== undefined ? dto.vehicleId : existing.vehicleId };

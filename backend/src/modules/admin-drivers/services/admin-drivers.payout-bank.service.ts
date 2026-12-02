@@ -15,12 +15,12 @@ import {
 } from '../types/admin-drivers.types';
 import { BadRequestError, NotFoundError } from '@shared/errors/app.error';
 import { logger } from '@shared/utils/logger.util';
-import { INotificationService } from '@modules/notifications/index';
+import { INotificationPublisher } from '@modules/notifications/index';
 import { notifyDriverPayoutSettlement } from './driver-payout-notification.service';
 
 export interface PayoutBankServiceHost {
   readonly repository: IAdminDriversRepository;
-  readonly notificationService: INotificationService;
+  readonly notificationService: INotificationPublisher;
   safeGetDownloadUrl(objectKey: string | null): Promise<string | null>;
 }
 

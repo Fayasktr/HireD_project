@@ -85,6 +85,7 @@ describe('Driver trip short place names API', () => {
     ];
 
     const tripsRepo: IDriverTripsRepository = {
+      findCompanyIdByOrderId: vi.fn().mockResolvedValue(null),
       findActiveByDriverId: vi.fn().mockImplementation(async (id: string) =>
         trips.filter((t) => t.driverId === id),
       ),
@@ -108,9 +109,7 @@ describe('Driver trip short place names API', () => {
     };
 
     const storageStub = {} as PrivateObjectStorage;
-    const service = new DriverTripsService(tripsRepo, storageStub, undefined, {
-      getForTrip: vi.fn().mockResolvedValue(null),
-    });
+    const service = new DriverTripsService(tripsRepo, storageStub);
     const controller = new DriverTripsController(service);
 
     app = express();

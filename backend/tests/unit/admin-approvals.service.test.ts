@@ -13,6 +13,33 @@ import { BadRequestError, ForbiddenError, NotFoundError } from '../../src/shared
 class InMemoryApprovalsRepository implements IApprovalsRepository {
   private readonly store = new Map<string, ApprovalRequestRecord>();
 
+  readonly targetRegions = new Map<string, string[]>();
+
+  async statementHasRegionAccess(id: string, regionIds: string[], requireAll = false): Promise<boolean> {
+    const assigned = this.targetRegions.get(id) ?? [];
+    return assigned.some((regionId) => regionIds.includes(regionId))
+      && (!requireAll || assigned.every((regionId) => regionIds.includes(regionId)));
+  }
+
+  async targetHasRegionAccess(_targetType: string, id: string, regionIds: string[]): Promise<boolean> {
+    return this.statementHasRegionAccess(id, regionIds);
+  }
+
+  async findPendingUnescalated(): Promise<ApprovalRequestRecord[]> {
+    return [...this.store.values()].filter((record) => record.status === ApprovalStatus.PENDING && !record.slaEscalatedAt);
+  }
+
+  async markEscalatedAtomic(id: string, escalatedAt: Date): Promise<boolean> {
+    const record = this.store.get(id);
+    if (!record || record.status !== ApprovalStatus.PENDING || record.slaEscalatedAt) return false;
+    this.store.set(id, { ...record, slaEscalatedAt: escalatedAt });
+    return true;
+  }
+
+  async findEscalationRecipients(): Promise<string[]> {
+    return [];
+  }
+
   async findById(id: string): Promise<ApprovalRequestRecord | null> {
     return this.store.get(id) ?? null;
   }
@@ -91,6 +118,21 @@ describe('ApprovalsService Unit Tests', () => {
   beforeEach(() => {
     repository = new InMemoryApprovalsRepository();
     service = new ApprovalsService(repository);
+  });
+
+  it('enforces the assigned region for a repository implementation without Prisma', async () => {
+    repository.targetRegions.set('driver-id', ['region-kochi']);
+    const approval = await service.createApprovalRequest(requesterId, {
+      requestType: ApprovalRequestType.GENERAL,
+      targetType: 'DRIVER',
+      targetId: 'driver-id',
+      payloadJson: {},
+    });
+
+    const reviewer = { id: independentReviewerId, role: 'ADMIN', regionIds: ['region-kochi'] };
+    await expect(service.getApprovalById(approval.id, undefined, reviewer)).resolves.toMatchObject({ id: approval.id });
+    await expect(service.getApprovalById(approval.id, undefined, { ...reviewer, regionIds: ['region-tvm'] }))
+      .rejects.toThrow(ForbiddenError);
   });
 
   it('routes statement decisions through statement verification with the reviewer region scope', async () => {

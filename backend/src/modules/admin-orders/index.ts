@@ -11,7 +11,7 @@
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from '@shared/database/prisma';
-import { INotificationService } from '@modules/notifications/index';
+import { INotificationPublisher, notificationService as defaultNotificationService } from '@modules/notifications/index';
 import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port';
 import {
   IAdminOrdersRepository,
@@ -53,15 +53,15 @@ export function createAdminOrdersModule(
   dbClientOrRepository: PrismaClient | IAdminOrdersRepository = defaultPrisma,
   emailService?: IEmailService,
   authMiddleware?: RequestHandler,
-  notificationService?: INotificationService,
+  notificationService?: INotificationPublisher,
   activityLogger?: ITripActivityLogger
 ): AdminOrdersModule {
-  const repository =
-    typeof (dbClientOrRepository as IAdminOrdersRepository).createOrder === 'function'
-      ? (dbClientOrRepository as IAdminOrdersRepository)
-      : new PrismaAdminOrdersRepository(dbClientOrRepository as PrismaClient);
-
-  const service = new AdminOrdersService(repository, emailService, notificationService, activityLogger);
+  const customRepository = 'createOrder' in dbClientOrRepository;
+  const repository = customRepository
+    ? dbClientOrRepository
+    : new PrismaAdminOrdersRepository(dbClientOrRepository);
+  const notifier = notificationService ?? (customRepository ? undefined : defaultNotificationService);
+  const service = new AdminOrdersService(repository, emailService, notifier, activityLogger);
   const controller = new AdminOrdersController(service);
   const router = createAdminOrdersRouter(controller, authMiddleware);
   const tripsRouter = createAdminTripsRouter(controller, authMiddleware);

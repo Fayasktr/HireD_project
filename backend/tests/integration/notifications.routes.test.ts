@@ -45,7 +45,12 @@ describe('Unified Notifications Route Integration Tests', () => {
       deactivateByTokens: vi.fn().mockResolvedValue(undefined),
     };
 
-    service = new NotificationService(mockDeviceRepo, inMemoryRepo, undefined as any);
+    service = new NotificationService(mockDeviceRepo, inMemoryRepo, null, {
+      upsertDevice: vi.fn(),
+      findActiveDevicesByCompanyId: vi.fn().mockResolvedValue([]),
+      deactivateDevice: vi.fn(),
+      deactivateByTokens: vi.fn(),
+    });
     const notificationModule = createNotificationModule(service);
     app = createApp({ customNotificationModule: notificationModule });
 

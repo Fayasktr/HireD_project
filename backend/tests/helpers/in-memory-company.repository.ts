@@ -153,6 +153,26 @@ export class InMemoryCompaniesRepository implements ICompaniesRepository {
     return Array.from(this.store.values()).map((r) => this.toDomain(r));
   }
 
+  public async countStatusSummary(regionIds?: string[]) {
+    const companies = (await this.findAll()).filter((company) =>
+      !regionIds || company.regionIds.some((id) => regionIds.includes(id))
+    );
+    const suspendedCompanies = companies.filter((company) => company.isSuspended).length;
+    const activeCompanies = companies.filter((company) => company.isActive && !company.isSuspended).length;
+    const invitedCompanies = companies.filter((company) =>
+      !company.isActive && !company.isSuspended && company.mustChangePassword
+    ).length;
+    const pendingCompanies = companies.length - activeCompanies - suspendedCompanies;
+    return {
+      totalCompanies: companies.length,
+      activeCompanies,
+      invitedCompanies,
+      inactiveCompanies: pendingCompanies - invitedCompanies,
+      suspendedCompanies,
+      pendingCompanies,
+    };
+  }
+
   public async findAndCountAll(
     options: FindCompaniesQueryOptions
   ): Promise<{ items: AdminCompanyEntity[]; total: number }> {

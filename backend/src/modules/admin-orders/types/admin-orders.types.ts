@@ -116,7 +116,7 @@ export interface IAdminOrdersRepository {
     pickupLongitude?: number | null;
   }): Promise<SuggestedDriverDto[]>;
   findDriverForDispatch(driverId: string): Promise<DispatchCandidateDriverDto | null>;
-  listCandidateDrivers?(filter?: { regionId?: string; regionIds?: string[] }): Promise<DispatchCandidateDriverDto[]>;
+  listCandidateDrivers(filter?: { regionId?: string; regionIds?: string[] }): Promise<DispatchCandidateDriverDto[]>;
   atomicDispatchOrder(orderId: string, input: CreateTripFromOrderRepoInput): Promise<DispatchedOrderResult>;
   findTripById(tripId: string): Promise<AdminTripEntity | null>;
   reassignTripDriver(
@@ -138,21 +138,21 @@ export interface IAdminOrdersRepository {
     distanceKm: number,
     etaMinutes: number,
   ): Promise<DirectTripResponseDto>;
-  findDirectTripById?(id: string): Promise<BackdatedTripRecord | null>;
+  findDirectTripById(id: string): Promise<BackdatedTripRecord | null>;
   approveBackdatedTrip(id: string, approverStaffId: string): Promise<BackdatedTripRecord>;
-  rejectBackdatedTrip?(id: string, reviewerStaffId: string, reason: string): Promise<BackdatedTripRecord>;
-  createBackdatedTrip?(dto: CreateBackdatedTripDto, creatorAdminId: string): Promise<BackdatedReviewItemDto>;
-  findPendingBackdatedReviews?(page: number, limit: number, regionIds?: string[]): Promise<{ items: BackdatedReviewItemDto[]; total: number }>;
-  findReviewerAdminUserIds?(excludeAdminId: string): Promise<string[]>;
-  findPreStartTripById?(tripId: string): Promise<PreStartTripRecord | null>;
-  applyPreStartTripEdit?(
+  rejectBackdatedTrip(id: string, reviewerStaffId: string, reason: string): Promise<BackdatedTripRecord>;
+  createBackdatedTrip(dto: CreateBackdatedTripDto, creatorAdminId: string): Promise<BackdatedReviewItemDto>;
+  findPendingBackdatedReviews(page: number, limit: number, regionIds?: string[]): Promise<{ items: BackdatedReviewItemDto[]; total: number }>;
+  findReviewerAdminUserIds(excludeAdminId: string): Promise<string[]>;
+  findPreStartTripById(tripId: string): Promise<PreStartTripRecord | null>;
+  applyPreStartTripEdit(
     tripId: string,
     dto: EditPreStartTripDto,
     auditLog: TripEditAuditEntry[],
     onBeforeCommit?: (tx: Prisma.TransactionClient, updated: PreStartTripRecord) => Promise<void>,
   ): Promise<PreStartTripRecord>;
-  findTripForAmountEdit?(tripId: string): Promise<TripAmountRecord | null>;
-  applyTripAmountEdit?(params: {
+  findTripForAmountEdit(tripId: string): Promise<TripAmountRecord | null>;
+  applyTripAmountEdit(params: {
     tripId: string;
     code: string;
     status: string;
@@ -165,16 +165,16 @@ export interface IAdminOrdersRepository {
     auditLog: TripEditAuditEntry[];
     onBeforeCommit?: (tx: Prisma.TransactionClient) => Promise<void>;
   }): Promise<EditTripAmountResultDto>;
-  checkCompanyCredit?(companyId: string, distanceKm: number | null, explicitAmount?: number | null): Promise<{
+  checkCompanyCredit(companyId: string, distanceKm: number | null, explicitAmount?: number | null): Promise<{
     exceedsCredit: boolean;
     estimatedCharge: number;
     availableCredit: number;
   }>;
-  estimateOrderClientCharge?(companyId: string | null, distanceKm: number | null): Promise<number>;
-  getOrderFareEstimateContext?(orderId: string, driverId?: string): Promise<OrderEstimateContextRecord | null>;
-  reserveCompanyCredit?(companyId: string, amount: number): Promise<void>;
-  notifyCreditHold?(companyId: string, orderCode: string, estimatedCharge: number, availableCredit: number): Promise<void>;
-  decideCreditHoldOrder?(orderId: string, input: {
+  estimateOrderClientCharge(companyId: string | null, distanceKm: number | null): Promise<number>;
+  getOrderFareEstimateContext(orderId: string, driverId?: string): Promise<OrderEstimateContextRecord | null>;
+  reserveCompanyCredit(companyId: string, amount: number): Promise<void>;
+  notifyCreditHold(companyId: string, orderCode: string, estimatedCharge: number, availableCredit: number): Promise<void>;
+  decideCreditHoldOrder(orderId: string, input: {
     status: OrderStatus;
     isCreditHeld: boolean;
     creditHeldReason: string | null;

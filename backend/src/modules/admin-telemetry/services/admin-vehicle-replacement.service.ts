@@ -60,7 +60,7 @@ export class AdminVehicleReplacementService implements IAdminVehicleReplacementS
   async listReplacementVehicles(tripId: string) {
     const trip = await this.repository.findTripForReplacement(tripId);
     if (!trip) throw new NotFoundError('Trip not found');
-    if (trip.status !== 'ONGOING' || !trip.order?.companyId || !this.repository.listReplacementVehicles) return [];
+    if (trip.status !== 'ONGOING' || !trip.order?.companyId) return [];
     return this.repository.listReplacementVehicles(trip.order.companyId, trip.order.vehicleId);
   }
 

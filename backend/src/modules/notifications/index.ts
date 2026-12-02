@@ -1,24 +1,29 @@
-/**
- * ==============================================================================
- * Notifications Module Facade & DI Factory
- * File: index.ts
- * ==============================================================================
- */
-
-import {
-  NotificationController,
-} from './controllers/notification.controller';
+import { firebaseMessaging } from '@config/firebase.config';
+import { NotificationController } from './controllers/notification.controller';
+import { PrismaCompanyDeviceRepository } from './repositories/company-device.repository';
+import { PrismaDriverDeviceRepository } from './repositories/driver-device.repository';
+import { PrismaNotificationRepository } from './repositories/notification.repository';
 import {
   createAdminNotificationRouter,
   createCompanyNotificationRouter,
   createDriverNotificationRouter,
 } from './routes/notification.routes';
-import {
-  notificationService,
-} from './services/notification.service';
-import {
-  INotificationService,
-} from './types/notification.types';
+import { NotificationService } from './services/notification.service';
+import type { INotificationPublisher, INotificationService } from './types/notification.types';
+
+export const notificationService = new NotificationService(
+  new PrismaDriverDeviceRepository(),
+  new PrismaNotificationRepository(),
+  firebaseMessaging,
+  new PrismaCompanyDeviceRepository(),
+);
+
+export const noopNotificationService: INotificationPublisher = {
+  async sendToDriver() { return false; },
+  async sendToDrivers() { return 0; },
+  async sendToCompany() { return false; },
+  async sendToAdmin() { return false; },
+};
 
 export * from './types/notification.types';
 export * from './validations/notification.validation';

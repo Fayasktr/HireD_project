@@ -16,7 +16,7 @@ export interface ITripOdometerRepository {
     pickupRegionId?: string | null;
     gpsSignalPoor?: boolean;
   } | null>;
-  findRelevantAdminAndAccountsUserIds?(regionId: string | null): Promise<string[]>;
+  findRelevantAdminAndAccountsUserIds(regionId: string | null): Promise<string[]>;
   upsertStartOdometer(
     tripId: string,
     readingKm: number,

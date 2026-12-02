@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { DriverDevicePlatform } from '@prisma/client';
 import type { Messaging, BatchResponse } from 'firebase-admin/messaging';
+import type { ICompanyDeviceRepository } from '@modules/notifications/index';
 import { NotificationService } from '../../src/modules/notifications/services/notification.service';
 import { PrismaNotificationRepository } from '../../src/modules/notifications/repositories/notification.repository';
 import {
@@ -18,7 +19,8 @@ import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders
 describe('NotificationService Unit Tests', () => {
   let mockDeviceRepo: IDriverDeviceRepository;
   let mockNotificationRepo: InMemoryNotificationRepository;
-  let mockMessaging: Messaging;
+  let mockMessaging: Pick<Messaging, 'sendEachForMulticast'>;
+  let companyDevices: ICompanyDeviceRepository;
   let service: NotificationService;
 
   beforeEach(() => {
@@ -33,9 +35,15 @@ describe('NotificationService Unit Tests', () => {
 
     mockMessaging = {
       sendEachForMulticast: vi.fn(),
-    } as unknown as Messaging;
+    };
 
-    service = new NotificationService(mockDeviceRepo, mockNotificationRepo, mockMessaging);
+    companyDevices = {
+      upsertDevice: vi.fn(),
+      findActiveDevicesByCompanyId: vi.fn().mockResolvedValue([]),
+      deactivateDevice: vi.fn(),
+      deactivateByTokens: vi.fn(),
+    };
+    service = new NotificationService(mockDeviceRepo, mockNotificationRepo, mockMessaging, companyDevices);
   });
 
   describe('sendToDriver', () => {
@@ -233,20 +241,19 @@ describe('NotificationService Unit Tests', () => {
       findDevicesSpy.mockRestore();
     });
 
-    it('does not invoke PrismaNotificationRepository when NotificationService is constructed with 2-arg (mockDeviceRepo, mockMessaging) overload', async () => {
-      const createSpy = vi.spyOn(PrismaNotificationRepository.prototype, 'create');
-      vi.mocked(mockDeviceRepo.findActiveDevicesByDriverId).mockResolvedValue([]);
-
-      const twoArgService = new NotificationService(mockDeviceRepo, mockMessaging);
-      const sent = await twoArgService.sendToDriver({
-        driverId: 'non-db-driver-id',
+    it('persists company history and checks company devices with a substitute driver repository', async () => {
+      const sent = await service.sendToCompany({
+        companyId: 'company-1',
         title: 'Test Title',
         body: 'Test Body',
       });
 
-      expect(sent).toBe(false);
-      expect(createSpy).not.toHaveBeenCalled();
-      createSpy.mockRestore();
+      expect(sent).toBe(true);
+      expect(companyDevices.findActiveDevicesByCompanyId).toHaveBeenCalledWith('company-1');
+      const history = await service.getCompanyNotifications('company-1');
+      expect(history.notifications).toEqual([
+        expect.objectContaining({ title: 'Test Title', body: 'Test Body' }),
+      ]);
     });
 
     it('does not invoke PrismaNotificationRepository when AdminOrdersService uses an in-memory repository', async () => {

@@ -3,6 +3,8 @@ import { startMonthlyStatementsJob } from './jobs/monthly-statements.job';
 import { startDriverAvailabilityPromptJob } from './jobs/driver-availability-prompt.job';
 import { startLeaveEscalationJob } from './jobs/leave-escalation.job';
 import { startApprovalEscalationJob } from './jobs/approval-escalation.job';
+import { escalateDriverReviews } from './jobs/driver-review-escalation';
+import { createApprovalsModule } from '@modules/admin-approvals/index';
 import { startTripOtpEmailJob } from './jobs/trip-otp-email.job';
 // ==============================================================================
 // Server Lifecycle & Startup Harness
@@ -36,7 +38,11 @@ async function bootstrap(): Promise<void> {
   const stopAvailabilityPromptJob = startDriverAvailabilityPromptJob(prismaService.client);
   const stopLeaveEscalationJob = startLeaveEscalationJob(prismaService.client);
   const stopPickupDelayJob = startPickupDelayJob(prismaService.client);
-  const stopApprovalEscalationJob = startApprovalEscalationJob(prismaService.client);
+  const approvalService = createApprovalsModule(prismaService.client).service;
+  const stopApprovalEscalationJob = startApprovalEscalationJob(
+    () => approvalService.runEscalationSweep(),
+    () => escalateDriverReviews(prismaService.client),
+  );
   const stopTripOtpEmailJob = startTripOtpEmailJob(prismaService.client);
 
   const server = app.listen(env.PORT, () => {

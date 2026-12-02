@@ -282,7 +282,7 @@ export interface IAdminRecoveryRepository {
   interruptTrip(tripId: string, input: InterruptTripRepoInput): Promise<AdminTripRecoveryEntity>;
   failTrip(tripId: string, input: FailTripRepoInput): Promise<AdminTripRecoveryEntity>;
   cancelTrip(tripId: string, input: CancelTripRepoInput): Promise<AdminTripRecoveryEntity>;
-  cancelOrderAfterAttempt?(tripId: string, reason: string, adminId: string, regionIds?: string[]): Promise<{ orderId: string; orderCode: string; companyId: string | null }>;
+  cancelOrderAfterAttempt(tripId: string, reason: string, adminId: string, regionIds?: string[]): Promise<{ orderId: string; orderCode: string; companyId: string | null }>;
   spawnRescueTrip(
     parentTripId: string,
     input: RecoverTripRepoInput

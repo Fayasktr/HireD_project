@@ -7,7 +7,7 @@ import type { IRouteDistanceProvider } from '@shared/routing/route-distance.prov
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
 import { asyncHandler } from '@shared/utils/async.handler.util';
 import { createDriverAccessTokenMiddleware } from '@modules/driver-auth/middlewares/driver-auth.middleware';
-import { INotificationService, notificationService as defaultNotificationService } from '@modules/notifications/index';
+import { INotificationPublisher, notificationService as defaultNotificationService } from '@modules/notifications/index';
 import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port';
 import type { ITripSupportContactResolver } from '@shared/ports/trip-support-contact.port';
 import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage';
@@ -22,7 +22,7 @@ export { TripOtpEmailRepository };
 
 export type DriverTripsModuleDeps = {
   storage?: PrivateObjectStorage;
-  notificationService?: INotificationService;
+  notificationService?: INotificationPublisher;
   routeDistanceProvider?: IRouteDistanceProvider;
   activityLogger?: ITripActivityLogger;
   tripSupportContactResolver?: ITripSupportContactResolver;

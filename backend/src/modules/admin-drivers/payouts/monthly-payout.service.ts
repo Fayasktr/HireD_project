@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import type { INotificationService } from '@modules/notifications/index';
+import type { INotificationPublisher } from '@modules/notifications/index';
 import { notifyDriverPayoutSettlement } from '@modules/admin-drivers/services/driver-payout-notification.service';
 import { MonthlyPayoutRepository } from './monthly-payout.repository';
 import { z } from 'zod';
@@ -80,7 +80,7 @@ export function presentMonthlyPayout(data: PayoutData, month: string) {
 export class MonthlyPayoutService {
     constructor(
         private readonly repository: MonthlyPayoutRepository,
-        private readonly notifications: Pick<INotificationService, 'sendToDriver'>,
+        private readonly notifications: Pick<INotificationPublisher, 'sendToDriver'>,
     ) { }
     async list(query: z.infer<typeof monthlyPayoutQuery> & { regionIds?: string[] }) {
         const { regionIds } = query;

@@ -83,7 +83,7 @@ export interface IAdminManagementRepository {
   findById(id: string): Promise<AdminRecord | null>;
   findByEmail(email: string): Promise<AdminRecord | null>;
   emailExists(email: string): Promise<boolean>;
-  findExistingRegionIds?(regionIds: string[]): Promise<string[]>;
+  findExistingRegionIds(regionIds: string[]): Promise<string[]>;
   findAndCount(query: AdminListQuery): Promise<{ items: AdminRecord[]; total: number }>;
   create(input: {
     fullName?: string;

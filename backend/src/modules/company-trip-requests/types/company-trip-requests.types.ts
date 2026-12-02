@@ -512,7 +512,7 @@ export interface CompanyCreditGuardPort {
     estimatedCharge: number,
     availableCredit: number
   ): Promise<void>;
-  estimateChargesForDistances?(
+  estimateChargesForDistances(
     companyId: string,
     distances: Array<number | null | undefined>
   ): Promise<Array<number | null>>;

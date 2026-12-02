@@ -47,9 +47,9 @@ export interface AdminTelemetryModule {
   repository: IAdminTelemetryRepository;
   service: IAdminTelemetryService;
   controller: IAdminTelemetryController;
-  vehicleReplacementRepository: IAdminVehicleReplacementRepository;
-  vehicleReplacementService: IAdminVehicleReplacementService;
-  vehicleReplacementController: IAdminVehicleReplacementController;
+  vehicleReplacementRepository?: IAdminVehicleReplacementRepository;
+  vehicleReplacementService?: IAdminVehicleReplacementService;
+  vehicleReplacementController?: IAdminVehicleReplacementController;
   router: Router;
 }
 
@@ -65,37 +65,12 @@ export function createAdminTelemetryModule(
   activityLogger?: ITripActivityLogger,
   storage?: PrivateObjectStorage,
 ): AdminTelemetryModule {
-  const isTelemetryRepo =
-    typeof (dbClientOrRepository as IAdminTelemetryRepository).findLiveTrips === 'function';
-
+  const isTelemetryRepo = 'findLiveTrips' in dbClientOrRepository;
   const repository = isTelemetryRepo
-    ? (dbClientOrRepository as IAdminTelemetryRepository)
-    : new PrismaAdminTelemetryRepository(dbClientOrRepository as PrismaClient);
-
-  let vehicleReplacementRepository: IAdminVehicleReplacementRepository;
-
-  if (customVehicleReplacementRepo) {
-    vehicleReplacementRepository = customVehicleReplacementRepo;
-  } else if (
-    isTelemetryRepo &&
-    typeof (dbClientOrRepository as unknown as IAdminVehicleReplacementRepository).findTripForReplacement === 'function'
-  ) {
-    vehicleReplacementRepository = dbClientOrRepository as unknown as IAdminVehicleReplacementRepository;
-  } else if (isTelemetryRepo) {
-    // Safe fallback for testing environments where vehicle replacement is not the focus
-    vehicleReplacementRepository = {
-      findTripForReplacement: async () => null,
-      findVehicleById: async () => null,
-      isVehicleEngagedInActiveTrip: async () => false,
-      executeVehicleReplacement: async () => {
-        throw new Error('Vehicle replacement repository not configured in mock environment');
-      },
-    };
-  } else {
-    vehicleReplacementRepository = new PrismaAdminVehicleReplacementRepository(
-      dbClientOrRepository as PrismaClient
-    );
-  }
+    ? dbClientOrRepository
+    : new PrismaAdminTelemetryRepository(dbClientOrRepository);
+  const vehicleReplacementRepository = customVehicleReplacementRepo
+    ?? (isTelemetryRepo ? undefined : new PrismaAdminVehicleReplacementRepository(dbClientOrRepository));
 
   let resolvedStorage = storage;
   if (!resolvedStorage && !isTelemetryRepo) {
@@ -109,12 +84,12 @@ export function createAdminTelemetryModule(
   const service = new AdminTelemetryService(repository, resolvedStorage);
   const controller = new AdminTelemetryController(service);
 
-  const vehicleReplacementService = new AdminVehicleReplacementService(
-    vehicleReplacementRepository,
-    activityLogger
-  );
-  const vehicleReplacementController = new AdminVehicleReplacementController(vehicleReplacementService);
-
+  const vehicleReplacementService = vehicleReplacementRepository
+    ? new AdminVehicleReplacementService(vehicleReplacementRepository, activityLogger)
+    : undefined;
+  const vehicleReplacementController = vehicleReplacementService
+    ? new AdminVehicleReplacementController(vehicleReplacementService)
+    : undefined;
 
   const router = createAdminTelemetryRouter(
     controller,

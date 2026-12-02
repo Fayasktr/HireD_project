@@ -122,6 +122,7 @@ describe('Driver trip support contact routes', () => {
     ];
 
     const tripsRepo: IDriverTripsRepository = {
+      findCompanyIdByOrderId: vi.fn().mockResolvedValue(null),
       findActiveByDriverId: vi.fn().mockImplementation(async (id: string) =>
         trips.filter((t) => t.driverId === id),
       ),

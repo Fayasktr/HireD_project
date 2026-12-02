@@ -5,7 +5,7 @@ import { estimateTransit } from '@shared/utils/distance.util';
 import { logger } from '@shared/utils/logger.util';
 import { generateSixDigitOtp, normalizeSixDigitOtp } from '@shared/utils/otp.util';
 import { toLocalIsoDate } from '@shared/utils/operating-hours.util';
-import { INotificationService } from '@modules/notifications/index';
+import { INotificationPublisher } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
@@ -97,7 +97,7 @@ function assessTripSchedule(
 export class OrderDispatchService {
   constructor(
     private readonly repo: IAdminOrdersRepository,
-    private readonly notificationService: INotificationService,
+    private readonly notificationService: INotificationPublisher,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
 
@@ -105,10 +105,6 @@ export class OrderDispatchService {
   public async listCandidateDrivers(
     query: ListCandidateDriversQueryDto,
   ): Promise<CandidateDriverItemDto[]> {
-    if (!this.repo.listCandidateDrivers) {
-      return [];
-    }
-
     const scheduledAt = query.scheduledAt ?? new Date();
     const scheduledDateStr = toLocalIsoDate(scheduledAt, env.AVAILABILITY_TIMEZONE);
     const utcDateStr = scheduledAt.toISOString().slice(0, 10);
@@ -583,7 +579,7 @@ export class OrderDispatchService {
     tripId: string,
     approverAdminId: string
   ): Promise<{ id: string; code: string; isBackdated: boolean; backdatedApprovedById: string | null }> {
-    const trip = (await this.repo.findDirectTripById?.(tripId)) ?? (await this.repo.findTripById(tripId));
+    const trip = (await this.repo.findDirectTripById(tripId)) ?? (await this.repo.findTripById(tripId));
     if (!trip) {
       throw new NotFoundError('Trip not found');
     }

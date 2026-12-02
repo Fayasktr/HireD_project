@@ -323,7 +323,7 @@ export class TripOdometerService implements ITripOdometerService {
     originalDistanceKm: number | null,
     finalDistanceKm: number | null,
   ): Promise<void> {
-    if (!this.notificationService || !this.repository.findRelevantAdminAndAccountsUserIds) return;
+    if (!this.notificationService) return;
     try {
       const trip = await this.repository.findTripById(tripId);
       const recipientIds = await this.repository.findRelevantAdminAndAccountsUserIds(

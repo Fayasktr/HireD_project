@@ -9,7 +9,7 @@ import {
   OperatingHoursConfig,
   toLocalIsoDate,
 } from '@shared/utils/operating-hours.util';
-import { INotificationService } from '@modules/notifications/index';
+import { INotificationPublisher } from '@modules/notifications/index';
 import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import {
   DriverCalendarData,
@@ -53,7 +53,7 @@ export class LeaveRequestService implements ILeaveRequestService {
 
   constructor(
     private readonly repository: ILeaveRequestRepository,
-    private readonly notificationService: INotificationService,
+    private readonly notificationService: INotificationPublisher,
     config: Partial<LeaveRequestServiceConfig> = {},
   ) {
     this.operatingHours = config.operatingHours ?? DEFAULT_CONFIG.operatingHours;

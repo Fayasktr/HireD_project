@@ -1,15 +1,7 @@
-import { Messaging } from 'firebase-admin/messaging';
-import { firebaseMessaging as defaultMessaging } from '@config/firebase.config';
+import type { Messaging } from 'firebase-admin/messaging';
 import { logger } from '@shared/utils/logger.util';
-import {
-  ICompanyDeviceRepository,
-  PrismaCompanyDeviceRepository,
-} from '../repositories/company-device.repository';
-import {
-  IDriverDeviceRepository,
-  PrismaDriverDeviceRepository,
-} from '../repositories/driver-device.repository';
-import { PrismaNotificationRepository } from '../repositories/notification.repository';
+import type { ICompanyDeviceRepository } from '../repositories/company-device.repository';
+import type { IDriverDeviceRepository } from '../repositories/driver-device.repository';
 import {
   INotificationRepository,
   INotificationService,
@@ -27,42 +19,18 @@ import {
   buildSilentDataMulticastFcmMessage,
   buildWebMulticastFcmMessage,
   collectStaleFcmTokens,
-  noopCompanyDeviceRepository,
-  noopDriverDeviceRepository,
-  noopNotificationRepository,
   toMarkAllNotificationsReadResult,
   toMarkNotificationReadResult,
   toNotificationListResponse,
 } from './notification.helpers';
 
 export class NotificationService implements INotificationService {
-  private readonly notificationRepo: INotificationRepository;
-  private readonly messaging: Messaging;
-  private readonly companyDeviceRepo: ICompanyDeviceRepository;
-
   constructor(
-    private readonly deviceRepo: IDriverDeviceRepository = new PrismaDriverDeviceRepository(),
-    notificationRepoOrMessaging?: INotificationRepository | Messaging,
-    messaging?: Messaging,
-    companyDeviceRepo?: ICompanyDeviceRepository,
-  ) {
-    const isRealPrisma = deviceRepo instanceof PrismaDriverDeviceRepository;
-    const defaultRepo = isRealPrisma
-      ? new PrismaNotificationRepository()
-      : noopNotificationRepository;
-    this.companyDeviceRepo =
-      companyDeviceRepo ??
-      (isRealPrisma ? new PrismaCompanyDeviceRepository() : noopCompanyDeviceRepository);
-
-    if (notificationRepoOrMessaging && 'sendEachForMulticast' in notificationRepoOrMessaging) {
-      this.messaging = notificationRepoOrMessaging as Messaging;
-      this.notificationRepo = defaultRepo;
-    } else {
-      this.notificationRepo =
-        (notificationRepoOrMessaging as INotificationRepository) ?? defaultRepo;
-      this.messaging = messaging ?? defaultMessaging;
-    }
-  }
+    private readonly deviceRepo: IDriverDeviceRepository,
+    private readonly notificationRepo: INotificationRepository,
+    private readonly messaging: Pick<Messaging, 'sendEachForMulticast'> | null,
+    private readonly companyDeviceRepo: ICompanyDeviceRepository,
+  ) {}
 
   // persist in-app notification and dispatch FCM push alert to driver devices
   async sendToDriver(payload: SendDriverNotificationPayload): Promise<boolean> {
@@ -99,7 +67,7 @@ export class NotificationService implements INotificationService {
       }
 
       const tokens = devices.map((d) => d.fcmToken);
-      const successCount = await this.dispatchMulticast(tokens, payload.title, payload.body, payload.data);
+      const successCount = await this.dispatchMulticast(this.messaging, tokens, payload.title, payload.body, payload.data);
       return successCount > 0;
     } catch (err) {
       logger.error({ err, driverId: payload.driverId }, 'Non-blocking error during driver push notification dispatch');
@@ -134,7 +102,7 @@ export class NotificationService implements INotificationService {
       if (devices.length === 0) return 0;
 
       const tokens = devices.map((d) => d.fcmToken);
-      return await this.dispatchMulticast(tokens, title, body, data);
+      return await this.dispatchMulticast(this.messaging, tokens, title, body, data);
     } catch (err) {
       logger.error({ err, driverCount: driverIds.length }, 'Non-blocking error during batch driver push notification dispatch');
       return 0;
@@ -183,7 +151,7 @@ export class NotificationService implements INotificationService {
         action: 'NEW_NOTIFICATION',
       };
 
-      await this.dispatchCompanyMulticast(tokens, payload.title, payload.body, pushData);
+      await this.dispatchCompanyMulticast(this.messaging, tokens, payload.title, payload.body, pushData);
       return true;
     } catch (err) {
       logger.error({ err, companyId: payload.companyId }, 'Non-blocking error during company push notification dispatch');
@@ -334,13 +302,14 @@ export class NotificationService implements INotificationService {
   }
 
   private async dispatchMulticast(
+    messaging: Pick<Messaging, 'sendEachForMulticast'>,
     tokens: string[],
     title: string,
     body: string,
     data?: Record<string, string>,
   ): Promise<number> {
     const message = buildMulticastFcmMessage(tokens, title, body, data);
-    const response = await this.messaging.sendEachForMulticast(message);
+    const response = await messaging.sendEachForMulticast(message);
     const staleTokens = collectStaleFcmTokens(response, tokens);
 
     if (staleTokens.length > 0) {
@@ -354,13 +323,14 @@ export class NotificationService implements INotificationService {
   }
 
   private async dispatchCompanyMulticast(
+    messaging: Pick<Messaging, 'sendEachForMulticast'>,
     tokens: string[],
     title: string,
     body: string,
     data?: Record<string, string>,
   ): Promise<number> {
     const message = buildWebMulticastFcmMessage(tokens, title, body, data);
-    const response = await this.messaging.sendEachForMulticast(message);
+    const response = await messaging.sendEachForMulticast(message);
     const staleTokens = collectStaleFcmTokens(response, tokens);
 
     if (staleTokens.length > 0) {
@@ -393,10 +363,3 @@ export class NotificationService implements INotificationService {
     }
   }
 }
-
-export const notificationService = new NotificationService();
-export const noopNotificationService: INotificationService = new NotificationService(
-  noopDriverDeviceRepository,
-  noopNotificationRepository,
-  undefined as unknown as Messaging,
-);

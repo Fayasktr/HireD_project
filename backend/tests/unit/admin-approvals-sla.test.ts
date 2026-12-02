@@ -94,6 +94,8 @@ describe('Approval Operating-Hours SLA & Escalation', () => {
     };
 
     const repository: IApprovalsRepository = {
+      statementHasRegionAccess: vi.fn(),
+      targetHasRegionAccess: vi.fn(),
       findById: vi.fn(),
       findAndCount: vi.fn(),
       create: vi.fn(),

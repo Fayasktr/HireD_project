@@ -159,6 +159,24 @@ class InMemoryAuthRepository implements IAuthRepository {
     return this.refreshTokens.get(tokenHash) ?? null;
   }
 
+  public async rotateRefreshToken(
+    oldTokenHash: string,
+    userId: string,
+    newTokenHash: string,
+    expiresAt: Date,
+    ipAddress?: string | null,
+    userAgent?: string | null,
+  ): Promise<RefreshTokenEntity | null> {
+    const current = this.refreshTokens.get(oldTokenHash);
+    if (!current?.isValid() || current.userId !== userId) return null;
+
+    this.refreshTokens.set(
+      oldTokenHash,
+      new RefreshTokenEntity({ ...current, isRevoked: true, updatedAt: new Date() }),
+    );
+    return this.createRefreshToken(userId, newTokenHash, expiresAt, ipAddress, userAgent);
+  }
+
   public async revokeRefreshToken(tokenHash: string): Promise<boolean> {
     const token = this.refreshTokens.get(tokenHash);
     if (!token) return false;
@@ -194,6 +212,23 @@ describe('Dependency Inversion & Repository Pattern Validation', () => {
 
     expect(service).toBeDefined();
     expect(service.authRepository).toBe(inMemoryRepo);
+  });
+
+  it('issues only one replacement when two rotations claim the same token', async () => {
+    const repo: IAuthRepository = new InMemoryAuthRepository();
+    const user = await repo.create({ email: 'rotation@hired.com' });
+    const expiresAt = new Date(Date.now() + 60_000);
+    await repo.createRefreshToken(user.id, 'original', expiresAt);
+
+    const results = await Promise.all([
+      repo.rotateRefreshToken('original', user.id, 'replacement-first', expiresAt),
+      repo.rotateRefreshToken('original', user.id, 'replacement-second', expiresAt),
+    ]);
+
+    expect(results[0]).toMatchObject({ tokenHash: 'replacement-first', isRevoked: false });
+    expect(results[1]).toBeNull();
+    expect(await repo.findRefreshToken('original')).toMatchObject({ isRevoked: true });
+    expect(await repo.findRefreshToken('replacement-second')).toBeNull();
   });
 
   it('verifies Liskov Substitution Principle: polymorphic methods execute consistently', async () => {

@@ -17,7 +17,6 @@ import {
   companyIdParamSchema,
   updateCompanyStatusSchema,
   updateCompanyDetailsSchema,
-  updateCompanySplitsSchema,
   listCompaniesQuerySchema,
   creditAdjustmentSchema,
   creditHistoryQuerySchema,
@@ -38,7 +37,6 @@ export function createCompaniesRouter(
   const readAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.ALL });
   const writeAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.COMPANY_WRITE });
   const financeAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE_WRITE });
-  const splitsAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.COMPANY_SPLITS });
 
   router.get(
     '/',
@@ -111,15 +109,6 @@ export function createCompaniesRouter(
     validateParams(companyIdParamSchema),
     validateBody(updateCompanyStatusSchema),
     (req, res, next) => controller.updateStatus(req, res, next)
-  );
-
-  router.patch(
-    '/:id/splits',
-    splitsAuth,
-    validateParams(companyIdParamSchema),
-    requireCompanyFinance('finance', req => req.params.id),
-    validateBody(updateCompanySplitsSchema),
-    (req, res, next) => controller.updateSplits(req, res, next)
   );
 
   return router;

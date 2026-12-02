@@ -19,6 +19,7 @@ import {
   type InlineVehicleFieldErrors,
   type InlineVehicleFormState,
 } from '@/utils/inlineVehicleUtils';
+import { formatEtaDuration } from '../active-trips/activeTripsData';
 
 export interface BookingTransitModeSectionProps {
   category?: B2BTripCategory;
@@ -39,6 +40,9 @@ export interface BookingTransitModeSectionProps {
   onPickupTimeChange: (val: string) => void;
   endTime?: string;
   onEndTimeChange?: (val: string) => void;
+  estimatedDistanceKm?: number;
+  estimatedEtaMinutes?: number;
+  isEstimatingRoute?: boolean;
   vehicles?: CompanyVehicle[];
   selectedVehicleId?: string;
   onSelectVehicle?: (vehicleId: string) => void;
@@ -96,6 +100,9 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
   onPickupTimeChange,
   endTime,
   onEndTimeChange,
+  estimatedDistanceKm,
+  estimatedEtaMinutes,
+  isEstimatingRoute = false,
   vehicles = [],
   selectedVehicleId,
   onSelectVehicle,
@@ -258,6 +265,28 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           </div>
         )}
 
+        {/* Estimated Route Travel Time (shown once From & To are selected) */}
+        {typeof estimatedEtaMinutes === 'number' && estimatedEtaMinutes > 0 && (
+          <div
+            data-testid="booking-route-eta-banner"
+            className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-purple-50/70 border border-purple-200/80 text-xs text-slate-700"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Clock size={14} className="text-[#6F2794] shrink-0" />
+              <span className="truncate">
+                Est. Travel Time:{' '}
+                <strong className="text-[#6F2794]">~{formatEtaDuration(estimatedEtaMinutes)}</strong>
+                {typeof estimatedDistanceKm === 'number' && estimatedDistanceKm > 0
+                  ? ` (${estimatedDistanceKm} km)`
+                  : ''}
+              </span>
+            </div>
+            {isEstimatingRoute && (
+              <span className="text-[11px] text-slate-500 shrink-0">Updating...</span>
+            )}
+          </div>
+        )}
+
         {/* 2-column schedule inputs: Start Date and Start Time */}
         <div className="booking-field-row-divider booking-fields-grid-2">
           <div className="form-field-group">
@@ -340,10 +369,29 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
         <div className="booking-fields-grid-2 mt-3">
           {onEndTimeChange && (
             <div className="form-field-group">
-              <div className="form-field-header">
+              <div className="form-field-header flex items-center justify-between gap-2">
                 <label htmlFor="trip-end-time-input" className="form-field-label">
                   <span>END TIME</span>
                 </label>
+                {(() => {
+                  if (!pickupTime || typeof estimatedEtaMinutes !== 'number' || estimatedEtaMinutes <= 0) {
+                    return null;
+                  }
+                  const match = /^(\d{2}):(\d{2})/.exec(pickupTime);
+                  if (!match) return null;
+                  const totalMins = (Number(match[1]) * 60 + Number(match[2]) + Math.round(estimatedEtaMinutes)) % 1440;
+                  const suggested = `${String(Math.floor(totalMins / 60)).padStart(2, '0')}:${String(totalMins % 60).padStart(2, '0')}`;
+                  if (endTime === suggested) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => onEndTimeChange(suggested)}
+                      className="text-[11px] font-semibold text-[#6F2794] hover:underline cursor-pointer"
+                    >
+                      Use est. ({suggested})
+                    </button>
+                  );
+                })()}
               </div>
               <div className={`form-input-container hover:border-[#6F2794]/40 transition ${errors?.endTime ? 'has-error' : ''}`}>
                 <Clock size={15} className={errors?.endTime ? 'text-rose-500 shrink-0' : 'text-slate-400 shrink-0'} />
@@ -372,11 +420,11 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
               <span className="text-xs font-semibold">
                 {(() => {
                   const match = /^(\d{2}):(\d{2})/.exec(pickupTime || '');
-                  if (!match) return '1 hr before start time';
+                  if (!match) return 'Driver can report up to 1 hr before trip start';
                   const totalMins = (Number(match[1]) * 60 + Number(match[2]) - 60 + 1440) % 1440;
                   const hh = String(Math.floor(totalMins / 60)).padStart(2, '0');
                   const mm = String(totalMins % 60).padStart(2, '0');
-                  return `${hh}:${mm} (1 hr before start)`;
+                  return `From ${hh}:${mm} (up to 1 hr before trip start)`;
                 })()}
               </span>
             </div>

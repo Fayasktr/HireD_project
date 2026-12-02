@@ -152,38 +152,94 @@ When `category === 'OTHER_WORKS'`, `data.categoryView.otherWorksDetails` is popu
 > **Base URL:** `/api/v1/driver/trips`  
 > **Authentication:** Driver Bearer JWT (`Authorization: Bearer <token>`)
 
-### 4.1 Start `OTHER_WORKS` Trip
-`POST /api/v1/driver/trips/:id/start`
+### 4.1 Start an Other Works trip
 
-- **Required:** `startOdometerKm`, `startOdometerPhotoPath`, and `customChecklistItems` satisfying all items marked `required: true` in `trip.customChecklistConfig`.
-- **Optional:** `vehiclePhotos` (if provided, all supplied S3 keys are still verified).
+`POST /api/v1/driver/trips/:tripId/start`
 
-#### Example Request
+Send `selfiePath`, `startOdometerReading`, and `startOdometerPhotoPath`. `vehiclePhotos` is optional. The driver can start with an empty checklist. Older clients can still submit `customChecklistItems` at start. The backend saves those answers and verifies any supplied photo keys.
+
 ```json
 {
-  "startOdometerKm": 45210,
-  "startOdometerPhotoPath": "trips/trp-1/start-odo.jpg",
+  "selfiePath": "trip-start-selfies/<driverId>/<tripId>/<uuid-v4>",
+  "startOdometerReading": 45210,
+  "startOdometerPhotoPath": "trip-evidence/<driverId>/<tripId>/<uuid-v4>"
+}
+```
+
+### 4.2 Save a checklist item during the trip
+
+```http
+PATCH /api/v1/driver/trips/:tripId/checklist
+Authorization: Bearer <DRIVER_ACCESS_TOKEN>
+Content-Type: application/json
+```
+
+The assigned driver can save one configured item per request on an ongoing B2B `OTHER_WORKS` trip. Read `customChecklistConfig` and `customChecklistItems` from `GET /api/v1/driver/trips` to display the steps and restore saved answers. An empty `customChecklistItems` array means the driver has saved no answers.
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `id` | String | Use the ID from `customChecklistConfig` when it exists. Maximum 100 characters. |
+| `label` | String | Use the configured label for a legacy step without an ID. Omit `id` or pass an empty string for that step. Maximum 255 characters. |
+| `completed` | Boolean | Required. Send `false` to reopen the step. |
+| `value` | Number or string | For a completed `number` step, send a finite number. For a completed `text` step, send a non-empty string of up to 500 characters. |
+| `photoPath` | String | Required for a completed `photo` step. Send the uploaded object key, up to 512 characters. |
+
+A `checkbox` step needs only its identifier and `completed`. The server supplies the saved `label` and `type` from the configuration. The request rejects unknown fields, including `type`.
+
+```json
+{ "id": "liters-filled", "completed": true, "value": 22.5 }
+```
+
+To save a photo, request `POST /api/v1/driver/trips/:tripId/evidence/upload-url` with `{"evidenceType":"CUSTOM_STEP","contentType":"image/jpeg"}`. Upload the file using `PUT` to the returned `uploadUrl` with the same content type. Send the returned `objectKey` as `photoPath` in the checklist request. The API verifies that the photo belongs to the driver and trip and is a JPEG, PNG, or WebP from 1 byte to 10 MiB.
+
+Each save replaces that item's answer and preserves the other saved answers. Send `{ "id": "liters-filled", "completed": false }` to reopen the step and clear its value. The `200 OK` response returns the complete saved answer list in `data.customChecklistItems`.
+
+```json
+{
   "customChecklistItems": [
-    { "id": "chk-1", "label": "Collect job card from service advisor", "completed": true },
-    { "id": "chk-2", "label": "Confirm fuel level note", "completed": false }
+    {
+      "id": "liters-filled",
+      "label": "Liters filled",
+      "type": "number",
+      "completed": true,
+      "value": 22.5
+    }
   ]
 }
 ```
 
+| Status | When it occurs |
+| --- | --- |
+| `400 Bad Request` | Malformed payload, unconfigured step, invalid answer or upload, or unsupported trip category. |
+| `401 Unauthorized` | Missing or invalid driver token. |
+| `404 Not Found` | The trip does not exist or belongs to another driver. |
+| `409 Conflict` | The trip is outside the ongoing state or became unavailable while saving. |
+
+### 4.3 Close an Other Works trip
+
+`POST /api/v1/driver/trips/:tripId/close`
+
+The driver can save [closing evidence and request an OTP](driver-trip-closure-progress.md) while checklist items are incomplete. At final close, every step marked `required: true` must have a saved, completed answer with the evidence required by its type. Optional steps can stay incomplete. The check applies to both staged close and the [legacy close payload](driver-trip-close-wallet-credit.md). Closing requires a six-digit `otp` when `otpRequired` is `true`.
+
+If a required item is incomplete, final close returns `400 BAD_REQUEST`. The response's `error.details.missingChecklistItems` lists the configured steps to finish. This example shows the `error` object.
+
+```json
+{
+  "code": "BAD_REQUEST",
+  "message": "Complete the required checklist items before closing the trip",
+  "details": {
+    "missingChecklistItems": [
+      { "id": "fuel-bill", "label": "Fuel bill", "type": "photo", "required": true }
+    ]
+  }
+}
+```
+
+Save the missing answers and retry close. If a checklist edit races with close and close returns `409 Conflict`, reload the active trip and review the latest answers before retrying. A closed trip rejects further checklist edits.
+
 ---
 
-### 4.2 Close `OTHER_WORKS` Trip
-`POST /api/v1/driver/trips/:id/close`
-
-- **Required:** `endOdometerKm`, `endOdometerPhotoPath`.
-- **Optional:** `vehiclePhotos` (persisted as `closeVehiclePhotos` if provided).
-- **Conditional `otp`:**
-  - If `trip.otpRequired === true`: 6-digit `otp` (`^\d{6}$`) is required and verified against `trip.dropOtp`.
-  - If `trip.otpRequired === false`: `otp` may be omitted or `null`.
-
----
-
-### 4.3 Report Discrepancy on Close
+### 4.4 Report Discrepancy on Close
 `POST /api/v1/driver/trips/:id/discrepancy`
 
 Follows the same `otpRequired` rule: `otp` is required unless `trip.category === 'OTHER_WORKS'` and `trip.otpRequired === false`.
@@ -197,5 +253,5 @@ Follows the same `otpRequired` rule: `otp` is required unless `trip.category ===
 | `category === 'OTHER_WORKS'` without `workType` (B2B Portal) | `Work type is required for other works requests` |
 | `otpRequired: false` on non-`OTHER_WORKS` category | `Closure OTP is required for this trip category` |
 | `customChecklistConfig` on non-`OTHER_WORKS` category | `Custom checklist is only supported for other works requests` |
-| Driver starts trip with incomplete required checklist item | `All required custom checklist items must be completed before starting` |
+| Driver closes a trip with incomplete required checklist items | `Complete the required checklist items before closing the trip` |
 | Driver closes trip with `otpRequired: true` and wrong/missing OTP | `Invalid receiver OTP` |

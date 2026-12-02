@@ -46,6 +46,11 @@ const customChecklistItemSchema = z.object({
   photoPath: z.string().trim().min(1).max(512).nullish(),
 }).strict();
 
+const updateChecklistItemSchema = customChecklistItemSchema
+  .omit({ type: true })
+  .partial({ id: true, label: true })
+  .refine(({ id, label }) => Boolean(id || label), 'Provide an item id or legacy label');
+
 const startTripSchema = z.object({
   selfiePath: z.string().trim().min(1).max(512),
   startOdometerReading: twoDecimalNonNegativeSchema,
@@ -144,6 +149,10 @@ export function parseCloseTripRequest(tripId: string, body: unknown): { tripId: 
 
 export function parseClosureEvidenceRequest(tripId: string, body: unknown): { tripId: string; dto: ClosureEvidenceDto } {
   return parseTripRequest(tripId, body, closureEvidenceSchema);
+}
+
+export function parseUpdateChecklistItemRequest(tripId: string, body: unknown) {
+  return parseTripRequest(tripId, body, updateChecklistItemSchema);
 }
 
 export function parseEmptyTripRequest(tripId: string, body: unknown): string {

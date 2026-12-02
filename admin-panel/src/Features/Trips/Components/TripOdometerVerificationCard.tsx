@@ -217,32 +217,53 @@ export const TripOdometerVerificationCard: React.FC<TripOdometerVerificationCard
       {/* Distance Comparison & Variance */}
       <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
         <div className="p-2.5 bg-gray-50 rounded-xl border border-border">
-          <span className="text-[10px] font-semibold text-text-muted uppercase block">Odometer Dist</span>
+          <span className="text-[10px] font-semibold text-text-muted uppercase block">
+            Odometer Dist
+          </span>
           <p className="text-sm font-bold text-text mt-0.5">
             {odometerData.odometerDistanceKm != null
               ? `${odometerData.odometerDistanceKm.toFixed(1)} km`
               : '—'}
           </p>
+          <span className="text-[10px] text-text-muted block mt-0.5">End − Start meter</span>
         </div>
 
         <div className="p-2.5 bg-gray-50 rounded-xl border border-border">
-          <span className="text-[10px] font-semibold text-text-muted uppercase block">GPS Dist</span>
+          <span className="text-[10px] font-semibold text-text-muted uppercase block">
+            GPS Dist
+          </span>
           <p className="text-sm font-bold text-text mt-0.5">
-            {odometerData.gpsDistanceKm != null ? `${odometerData.gpsDistanceKm.toFixed(1)} km` : 'Missing'}
+            {odometerData.gpsDistanceKm != null
+              ? `${odometerData.gpsDistanceKm.toFixed(1)} km`
+              : 'Not recorded'}
           </p>
+          <span className="text-[10px] text-text-muted block mt-0.5">
+            {odometerData.gpsDistanceKm != null ? 'Tracked by app' : 'No GPS data sent'}
+          </span>
         </div>
 
         <div
           className={`p-2.5 rounded-xl border ${
-            isHighVariance
-              ? 'bg-amber-50 border-amber-200 text-amber-800'
-              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            discrepancy == null
+              ? isHeld || odometerData.gpsDistanceKm == null
+                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                : 'bg-gray-50 border-border text-text-muted'
+              : isHighVariance
+                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
           }`}
         >
           <span className="text-[10px] font-semibold uppercase block">Variance</span>
           <p className="text-sm font-bold mt-0.5">
-            {discrepancy != null ? `${discrepancy.toFixed(1)}%` : 'N/A'}
+            {discrepancy != null ? `${discrepancy.toFixed(1)}%` : 'Unavailable'}
           </p>
+          <span className="text-[10px] opacity-80 block mt-0.5">
+            {discrepancy == null
+              ? 'Needs GPS distance'
+              : isHighVariance
+                ? 'Exceeds 10% limit'
+                : 'Odometer vs GPS'}
+          </span>
         </div>
       </div>
 

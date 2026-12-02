@@ -25,6 +25,7 @@ lib/features/trips/trips_api_brief.md
 .history
 .svn/
 .swiftpm/
+.widget_preview/
 migrate_working_dir/
 android/key.properties
 
@@ -68,3 +69,5 @@ app.*.map.json
 
 # Concern local planning assets (not shipped with the app)
 /lib/features/concern/presentation/ref_images/
+
+pubspec.lock

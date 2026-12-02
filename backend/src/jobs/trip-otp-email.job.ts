@@ -1,17 +1,16 @@
 import type { PrismaClient } from '@prisma/client';
-import { env } from '@config/env.config.js';
+import { isBrevoEmailConfigured } from '@config/env.config.js';
 import { brevoEmailService, type IEmailService, type SendEmailResult } from '@shared/utils/email.util.js';
 import { logger } from '@shared/utils/logger.util.js';
-import { TripOtpEmailRepository, signTripOtpLink } from '@modules/driver-trips/index.js';
+import { TripOtpEmailRepository } from '@modules/driver-trips/index.js';
 
 const POLL_MS = 5_000;
 const MAX_ATTEMPTS = 3;
 
-type EmailQueue = Pick<TripOtpEmailRepository, 'expireAndFindPending' | 'claim' | 'finish'>;
+type EmailQueue = Pick<TripOtpEmailRepository, 'expireAndFindPending' | 'claim' | 'findActiveOtp' | 'finish'>;
 
 export async function sendPendingTripOtpEmail(
   queue: EmailQueue,
-  config: { origin: string; secret: string },
   emailService: Pick<IEmailService, 'sendEmail'>,
   clock: () => Date = () => new Date(),
 ): Promise<void> {
@@ -23,18 +22,19 @@ export async function sendPendingTripOtpEmail(
       await queue.finish(delivery.id, 'FAILED', now);
       continue;
     }
-    const url = new URL('/trip-otp', config.origin);
-    url.hash = signTripOtpLink(delivery.id, config.secret);
-    const link = url.href.replace(/"/g, '&quot;');
-    const instruction = 'Open the link and read the code to your HireD driver to close the trip.';
-    const expiry = 'This link expires when the trip closes or after 24 hours.';
+    const activeOtp = await queue.findActiveOtp(delivery.id, now);
+    if (!activeOtp) {
+      await queue.finish(delivery.id, 'FAILED', now);
+      continue;
+    }
+    const instruction = 'Share this code with your HireD driver when you are ready to close the trip.';
     let result: SendEmailResult;
     try {
       result = await emailService.sendEmail({
         toEmail: delivery.email,
         subject: 'Your HireD trip closure code',
-        textContent: `${instruction}\n\n${url.href}\n\n${expiry}`,
-        htmlContent: `<p>${instruction}</p><p><a href="${link}">View closure code</a></p><p>${expiry}</p>`,
+        textContent: `Your trip closure code is ${activeOtp.otp}.\n\n${instruction}`,
+        htmlContent: `<p>Your trip closure code is <strong>${activeOtp.otp}</strong>.</p><p>${instruction}</p>`,
         sensitive: true,
       });
     } catch {
@@ -57,8 +57,7 @@ export async function sendPendingTripOtpEmail(
 }
 
 export function startTripOtpEmailJob(db: PrismaClient): () => void {
-  const { TRIP_OTP_PUBLIC_ORIGIN: origin, TRIP_OTP_LINK_SECRET: secret } = env;
-  if (!origin || !secret) return () => undefined;
+  if (!isBrevoEmailConfigured) return () => undefined;
 
   const queue = new TripOtpEmailRepository(db);
   let running = false;
@@ -66,7 +65,7 @@ export function startTripOtpEmailJob(db: PrismaClient): () => void {
     if (running) return;
     running = true;
     try {
-      await sendPendingTripOtpEmail(queue, { origin, secret }, brevoEmailService);
+      await sendPendingTripOtpEmail(queue, brevoEmailService);
     } catch {
       logger.error('Trip OTP email queue sweep failed');
     } finally {

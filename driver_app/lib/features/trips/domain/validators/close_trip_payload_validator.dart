@@ -22,6 +22,31 @@ class CloseTripPayloadValidator {
     CloseTripRequest request, {
     double? startOdometerReading,
   }) {
+    if (!request.staged) {
+      final evidenceError = validateEvidence(
+        trip,
+        request,
+        startOdometerReading: startOdometerReading,
+      );
+      if (evidenceError != null) return evidenceError;
+    }
+
+    if (TripOtpResolution.isRequired(trip)) {
+      final otp = request.otp ?? '';
+      if (!otpValidator.canSubmit(otp)) {
+        return 'OTP must be exactly 6 digits';
+      }
+    }
+
+    return null;
+  }
+
+  /// Validates odometer and photo fields before `PUT .../closure-evidence`.
+  String? validateEvidence(
+    Trip trip,
+    CloseTripRequest request, {
+    double? startOdometerReading,
+  }) {
     final start = startOdometerReading ?? trip.startOdometerReading;
     if (start != null && request.endOdometerReading == start) {
       return TripsStrings.endOdometerUnchangedError;
@@ -32,14 +57,6 @@ class CloseTripPayloadValidator {
     if (request.endOdometerPhotoPath.trim().isEmpty) {
       return 'End odometer photo is required';
     }
-
-    if (TripOtpResolution.isRequired(trip)) {
-      final otp = request.otp ?? '';
-      if (!otpValidator.canSubmit(otp)) {
-        return 'OTP must be exactly 6 digits';
-      }
-    }
-
     return null;
   }
 

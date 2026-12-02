@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   X,
   MapPin,
@@ -9,6 +10,7 @@ import {
   Calendar,
   Navigation,
   CheckCircle2,
+  ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui'
 import { getTripNotes } from '@/Features/Trips/Utils/TripNotes'
@@ -29,6 +31,8 @@ export function LiveTripDetailDrawer({
   isOpen,
   onClose,
 }: LiveTripDetailDrawerProps) {
+  const navigate = useNavigate()
+  const location = useLocation()
   const [isCloseModalOpen, setIsCloseModalOpen] = useState(false)
 
   const closeTripMutation = useCloseTripWithoutOtp()
@@ -266,18 +270,34 @@ export function LiveTripDetailDrawer({
         </div>
 
         {/* Drawer Footer */}
-        <div className="p-4 border-t border-border bg-surface-muted/30 flex items-center justify-between gap-3">
-          <Button
-            type="button"
-            variant="danger"
-            onClick={() => setIsCloseModalOpen(true)}
-            disabled={closeTripMutation.isPending}
-            className="flex items-center gap-1.5 text-xs font-semibold rounded-xl h-9 px-3.5 shadow-2xs cursor-pointer disabled:opacity-50"
-            aria-label="Close trip without OTP"
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Close Trip without OTP</span>
-          </Button>
+        <div className="p-4 border-t border-border bg-surface-muted/30 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => setIsCloseModalOpen(true)}
+              disabled={closeTripMutation.isPending}
+              className="flex items-center gap-1.5 text-xs font-semibold rounded-xl h-9 px-3.5 shadow-2xs cursor-pointer disabled:opacity-50"
+              aria-label="Close trip without OTP"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Close Trip without OTP</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                onClose()
+                navigate(`/trips/${trip.id}`, {
+                  state: { from: `${location.pathname}${location.search}` },
+                })
+              }}
+              className="flex items-center gap-1.5 text-xs font-semibold rounded-xl h-9 px-3.5 cursor-pointer"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>View Trip Details</span>
+            </Button>
+          </div>
 
           <Button type="button" variant="secondary" onClick={onClose} className="h-9 px-3.5 text-xs">
             Close Inspection

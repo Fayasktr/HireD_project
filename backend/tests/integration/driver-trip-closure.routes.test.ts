@@ -166,6 +166,76 @@ describe.skipIf(!databaseUrl)('resumable driver trip closure on PostgreSQL', () 
     expect(await db.tripOtpEmail.count({ where: { tripId: trip.id } })).toBe(0);
   });
 
+  it('saves and corrects Other Works answers and checks the latest checklist at final close', async () => {
+    const { trip, path, selfiePath, evidence } = await fixture('OTHER_WORKS', 'checklist@example.test');
+    const required = { id: 'bill', label: 'Fuel bill', type: 'photo', required: true };
+    const optional = { label: 'Attendant', type: 'text', required: false };
+    await db.trip.update({ where: { id: trip.id }, data: {
+      status: 'ASSIGNED', otpRequired: true, customChecklistConfig: [required, optional],
+    } });
+    const client = api();
+    const patch = (item: object) => authorize(client.patch(`${path}/checklist`)).send(item);
+    const photoPath = `trip-evidence/${driverId}/${trip.id}/${randomUUID()}`;
+    const bill = { id: 'bill', completed: true, photoPath };
+    const attendant = { label: 'Attendant', completed: true, value: 'Raju' };
+    const close = (requestClient = client) => authorize(requestClient.post(`${path}/close`)).send({ otp: '482193' });
+
+    await client.patch(`${path}/checklist`).send(bill).expect(401);
+    const foreignToken = await driverTokenService.issueAccessToken(randomUUID(), 'ACTIVE');
+    await client.patch(`${path}/checklist`).set('Authorization', `Bearer ${foreignToken}`).send(bill).expect(404);
+    await patch(bill).expect(409);
+    const started = await authorize(client.post(`${path}/start`)).send({
+      selfiePath: `trip-start-selfies/${driverId}/${trip.id}/${randomUUID()}`,
+      startOdometerReading: 100, startOdometerPhotoPath: evidence.endOdometerPhotoPath,
+    }).expect(200);
+    expect(started.body.data.customChecklistItems).toEqual([]);
+    await patch({ ...bill, type: 'checkbox' }).expect(400);
+    await patch({ ...bill, photoPath: `trip-evidence/${driverId}/${randomUUID()}/${randomUUID()}` }).expect(400);
+
+    await authorize(client.put(`${path}/expenses/zero`)).expect(200);
+    await authorize(client.post(`${path}/end-selfie/verify`)).send({ selfiePath, deferOtpEmail: true }).expect(200);
+    await authorize(client.put(`${path}/closure-evidence`)).send(evidence).expect(200);
+    const requested = await authorize(client.post(`${path}/closure-otp`)).expect(200);
+    expect(requested.body.data).toMatchObject({ otpRequired: true, emailStatus: 'PENDING' });
+    const incomplete = await close().expect(400);
+    expect(incomplete.body.error.details).toEqual({ missingChecklistItems: [required] });
+
+    await Promise.all([patch(bill).expect(200), patch(attendant).expect(200)]);
+    const saved = (await progress(trip.id))?.customChecklistItems;
+    expect(saved).toHaveLength(2);
+    expect(saved).toEqual(expect.arrayContaining([
+      { ...bill, label: 'Fuel bill', type: 'photo' },
+      { ...attendant, id: '', type: 'text' },
+    ]));
+
+    const gate = new EventEmitter();
+    const checkingEvidence = once(gate, 'checking evidence');
+    const release = once(gate, 'release');
+    const paused = api(undefined, async () => {
+      gate.emit('checking evidence');
+      await release;
+      return uploadedImage();
+    });
+    const staleClose = close(paused).then(response => response);
+    await Promise.race([
+      checkingEvidence,
+      staleClose.then((response) => { throw new Error(`Close returned ${response.status} before checking evidence`); }),
+    ]);
+    try {
+      await patch({ id: 'bill', completed: false }).expect(200);
+    } finally {
+      gate.emit('release');
+    }
+    expect((await staleClose).status).toBe(409);
+    await close().expect(400);
+
+    const corrected = { ...bill, photoPath: `trip-evidence/${driverId}/${trip.id}/${randomUUID()}` };
+    await patch(corrected).expect(200);
+    const closed = await close().expect(200);
+    expect(closed.body.data.customChecklistItems).toContainEqual({ ...corrected, label: 'Fuel bill', type: 'photo' });
+    await patch(bill).expect(409);
+  });
+
   it('retries failed and expired deliveries, preserving the receiver code and retiring old links', async () => {
     const { trip, path, selfiePath, evidence } = await fixture('DELIVERY', 'receiver@example.test');
     let now = new Date();

@@ -24,7 +24,7 @@ import { formatPhoneNumber } from '@/Components/Ui'
 import { useOrderDetail } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
-import { formatVehicleLabel, formatDuration, formatOrderCategory } from '../Utils/OrderFormatters'
+import { formatVehicleLabel, formatDuration, formatOrderCategory, formatHumanReadableTimestamps } from '../Utils/OrderFormatters'
 
 interface OrderDetailDrawerProps {
   order: Order | null
@@ -352,7 +352,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                   {activeOrder.fareAdjustmentReason && (
                     <div className="p-2.5 rounded-lg bg-warning-bg border border-warning-border text-xs text-warning-text">
                       <span className="font-semibold">Fare Adjustment Note: </span>
-                      {activeOrder.fareAdjustmentReason}
+                      {formatHumanReadableTimestamps(activeOrder.fareAdjustmentReason)}
                     </div>
                   )}
                 </div>

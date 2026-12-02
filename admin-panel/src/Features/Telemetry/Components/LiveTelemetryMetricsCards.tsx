@@ -12,14 +12,14 @@ export function LiveTelemetryMetricsCards({
 }: LiveTelemetryMetricsCardsProps) {
   const cards = [
     {
-      title: 'Minor Delays',
+      title: 'Delayed',
       value: summary?.delayedCount ?? 0,
       icon: Clock,
       color: 'text-amber-600',
       bg: 'bg-amber-500/10',
     },
     {
-      title: 'Major Delays',
+      title: 'Critical Delay',
       value: summary?.criticalDelayCount ?? 0,
       icon: AlertTriangle,
       color: 'text-rose-600',

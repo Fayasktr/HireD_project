@@ -42,6 +42,7 @@ jobs:
             backend:
               - 'backend/**'
               - 'docker-compose.yml'
+              - 'docker-compose.prod.yml'
               - '.github/workflows/ci.yml'
             b2b:
               - 'b2b-portal/**'
@@ -61,7 +62,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         ports:
           - 5432:5432
         env:
@@ -140,6 +141,41 @@ jobs:
           wait "$server_pid"
           trap - EXIT
 
+  verify-backend-docker:
+    name: Verify backend Docker build
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build backend runner image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/Dockerfile
+          target: runner
+          push: false
+          cache-from: type=gha,scope=backend-runner
+          cache-to: type=gha,mode=max,scope=backend-runner
+
+      - name: Build backend migrator image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/Dockerfile
+          target: migrator
+          push: false
+          cache-from: type=gha,scope=backend-runner
+          cache-to: type=gha,mode=max,scope=backend-migrator
+
   verify-b2b:
     name: Verify B2B portal
     needs: changes
@@ -162,6 +198,10 @@ jobs:
       - name: Install B2B portal dependencies
         working-directory: b2b-portal
         run: npm ci --prefer-offline --no-audit --fund=false
+
+      - name: Test B2B portal
+        working-directory: b2b-portal
+        run: npm run test
 
       - name: Lint B2B portal
         working-directory: b2b-portal
@@ -240,3 +280,42 @@ jobs:
 
       - name: Test Flutter app
         run: flutter test --no-pub
+
+  ci-gate:
+    name: CI Gate
+    needs:
+      - changes
+      - verify-backend
+      - verify-backend-docker
+      - verify-b2b
+      - verify-admin
+      - verify-flutter
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate required quality gates
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          BACKEND_RESULT: ${{ needs.verify-backend.result }}
+          BACKEND_DOCKER_RESULT: ${{ needs.verify-backend-docker.result }}
+          B2B_RESULT: ${{ needs.verify-b2b.result }}
+          ADMIN_RESULT: ${{ needs.verify-admin.result }}
+          FLUTTER_RESULT: ${{ needs.verify-flutter.result }}
+        run: |
+          set -euo pipefail
+          for entry in \
+            "changes:$CHANGES_RESULT" \
+            "verify-backend:$BACKEND_RESULT" \
+            "verify-backend-docker:$BACKEND_DOCKER_RESULT" \
+            "verify-b2b:$B2B_RESULT" \
+            "verify-admin:$ADMIN_RESULT" \
+            "verify-flutter:$FLUTTER_RESULT"; do
+            name="${entry%%:*}"
+            result="${entry#*:}"
+            echo "$name: $result"
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "::error::Gate failed for $name ($result)"
+              exit 1
+            fi
+          done

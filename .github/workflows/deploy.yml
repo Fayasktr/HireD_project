@@ -1,0 +1,515 @@
+name: Continuous Deployment
+
+on:
+  workflow_run:
+    workflows: ["Continuous Integration"]
+    types: [completed]
+    branches: [develop, main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target deployment environment"
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+      deploy_backend:
+        description: "Deploy backend API"
+        required: true
+        default: true
+        type: boolean
+      deploy_admin:
+        description: "Deploy admin panel"
+        required: true
+        default: true
+        type: boolean
+      deploy_b2b:
+        description: "Deploy B2B portal"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event_name == 'workflow_dispatch' && inputs.environment || (github.event.workflow_run.head_branch == 'main' && 'production' || 'staging') }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "24"
+  REGISTRY: ghcr.io
+
+jobs:
+  prepare:
+    name: Resolve deployment plan
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      environment: ${{ steps.plan.outputs.environment }}
+      target_sha: ${{ steps.plan.outputs.target_sha }}
+      image_tag: ${{ steps.plan.outputs.image_tag }}
+      image_prefix: ${{ steps.plan.outputs.image_prefix }}
+      deploy_backend: ${{ steps.plan.outputs.deploy_backend }}
+      deploy_admin: ${{ steps.plan.outputs.deploy_admin }}
+      deploy_b2b: ${{ steps.plan.outputs.deploy_b2b }}
+    steps:
+      - name: Check out target revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Compute deployment targets
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_ENV: ${{ inputs.environment }}
+          INPUT_BACKEND: ${{ inputs.deploy_backend }}
+          INPUT_ADMIN: ${{ inputs.deploy_admin }}
+          INPUT_B2B: ${{ inputs.deploy_b2b }}
+          WORKFLOW_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          TARGET_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          REPO_NAME: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            target_env="$INPUT_ENV"
+            deploy_backend="$INPUT_BACKEND"
+            deploy_admin="$INPUT_ADMIN"
+            deploy_b2b="$INPUT_B2B"
+          else
+            if [[ "$WORKFLOW_BRANCH" == "main" ]]; then
+              target_env="production"
+            else
+              target_env="staging"
+            fi
+
+            if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+              changed_files=$(git diff --name-only HEAD~1 HEAD)
+            else
+              changed_files="backend/ admin-panel/ b2b-portal/"
+            fi
+
+            deploy_backend="false"
+            deploy_admin="false"
+            deploy_b2b="false"
+
+            if printf '%s\n' "$changed_files" | grep -qE '^(backend/|docker-compose\.prod\.yml|\.github/workflows/deploy\.yml)'; then
+              deploy_backend="true"
+            fi
+            if printf '%s\n' "$changed_files" | grep -qE '^(admin-panel/|\.github/workflows/deploy\.yml)'; then
+              deploy_admin="true"
+            fi
+            if printf '%s\n' "$changed_files" | grep -qE '^(b2b-portal/|\.github/workflows/deploy\.yml)'; then
+              deploy_b2b="true"
+            fi
+          fi
+
+          short_sha="${TARGET_SHA:0:12}"
+          image_prefix=$(printf '%s' "$REPO_NAME" | tr '[:upper:]' '[:lower:]')
+
+          {
+            echo "environment=$target_env"
+            echo "target_sha=$TARGET_SHA"
+            echo "image_tag=sha-$short_sha"
+            echo "image_prefix=$image_prefix"
+            echo "deploy_backend=$deploy_backend"
+            echo "deploy_admin=$deploy_admin"
+            echo "deploy_b2b=$deploy_b2b"
+          } >> "$GITHUB_OUTPUT"
+
+  build-backend-image:
+    name: Build and push backend images
+    needs: prepare
+    if: needs.prepare.outputs.deploy_backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      backend_image: ${{ steps.refs.outputs.backend_image }}
+      migrator_image: ${{ steps.refs.outputs.migrator_image }}
+    steps:
+      - name: Check out target revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.prepare.outputs.target_sha }}
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push backend runner image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/Dockerfile
+          target: runner
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_prefix }}-backend:${{ needs.prepare.outputs.image_tag }}
+            ${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_prefix }}-backend:${{ needs.prepare.outputs.environment }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.target_sha }}
+          cache-from: type=gha,scope=backend-runner
+          cache-to: type=gha,mode=max,scope=backend-runner
+
+      - name: Build and push backend migrator image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/Dockerfile
+          target: migrator
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_prefix }}-migrator:${{ needs.prepare.outputs.image_tag }}
+            ${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_prefix }}-migrator:${{ needs.prepare.outputs.environment }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.target_sha }}
+          cache-from: type=gha,scope=backend-runner
+          cache-to: type=gha,mode=max,scope=backend-migrator
+
+      - name: Export image references
+        id: refs
+        env:
+          IMAGE_PREFIX: ${{ needs.prepare.outputs.image_prefix }}
+          IMAGE_TAG: ${{ needs.prepare.outputs.image_tag }}
+        run: |
+          {
+            echo "backend_image=${REGISTRY}/${IMAGE_PREFIX}-backend:${IMAGE_TAG}"
+            echo "migrator_image=${REGISTRY}/${IMAGE_PREFIX}-migrator:${IMAGE_TAG}"
+          } >> "$GITHUB_OUTPUT"
+
+  deploy-backend:
+    name: Deploy backend (${{ needs.prepare.outputs.environment }})
+    needs: [prepare, build-backend-image]
+    if: needs.prepare.outputs.deploy_backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    environment: ${{ needs.prepare.outputs.environment }}
+    env:
+      DEPLOY_USER: ${{ vars.DEPLOY_USER || 'ubuntu' }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/hired' }}
+      HEALTHCHECK_URL: ${{ vars.HEALTHCHECK_URL || 'http://127.0.0.1:3000/health' }}
+      DOCKER_NETWORK: ${{ vars.DOCKER_NETWORK || 'host' }}
+      BACKEND_IMAGE: ${{ needs.build-backend-image.outputs.backend_image }}
+      MIGRATOR_IMAGE: ${{ needs.build-backend-image.outputs.migrator_image }}
+    steps:
+      - name: Check out target revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.prepare.outputs.target_sha }}
+          persist-credentials: false
+
+      - name: Validate deployment configuration
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+
+          : "${HOST:?DEPLOY_HOST secret is required in environment}"
+          : "${SSH_KEY:?DEPLOY_SSH_KEY secret is required in environment}"
+          : "${SSH_KNOWN_HOSTS:?DEPLOY_SSH_KNOWN_HOSTS secret is required in environment}"
+
+          [[ "$HOST" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "Invalid DEPLOY_HOST format"; exit 1; }
+          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "Invalid DEPLOY_USER format"; exit 1; }
+          [[ "$DEPLOY_PATH" =~ ^/[a-zA-Z0-9._/-]+$ ]] || { echo "DEPLOY_PATH must be absolute"; exit 1; }
+          [[ "$DOCKER_NETWORK" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "Invalid DOCKER_NETWORK format"; exit 1; }
+          [[ "$HEALTHCHECK_URL" =~ ^https?://[a-zA-Z0-9._:-]+/[a-zA-Z0-9._/?=&-]*$ ]] || {
+            echo "Invalid HEALTHCHECK_URL format"
+            exit 1
+          }
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+          ssh_dir="$RUNNER_TEMP/hired-ssh"
+          install -m 700 -d "$ssh_dir"
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/id_ed25519"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/id_ed25519" "$ssh_dir/known_hosts"
+          echo "SSH_DIR=$ssh_dir" >> "$GITHUB_ENV"
+
+      - name: Sync production compose file
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          set -Eeuo pipefail
+          ssh_opts=(-i "$SSH_DIR/id_ed25519" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$SSH_DIR/known_hosts")
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$HOST" "mkdir -p '$DEPLOY_PATH'"
+          scp "${ssh_opts[@]}" docker-compose.prod.yml "$DEPLOY_USER@$HOST:$DEPLOY_PATH/docker-compose.prod.yml"
+
+      - name: Run migrations and swap container
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          GHCR_USER: ${{ secrets.GHCR_USERNAME || github.actor }}
+          GHCR_TOKEN: ${{ secrets.GHCR_PULL_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          ssh_opts=(-i "$SSH_DIR/id_ed25519" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$SSH_DIR/known_hosts")
+
+          printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" "$DEPLOY_USER@$HOST" \
+            "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
+
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$HOST" \
+            "bash -s -- '$DEPLOY_PATH' '$BACKEND_IMAGE' '$MIGRATOR_IMAGE' '$HEALTHCHECK_URL' '$DOCKER_NETWORK'" <<'REMOTE_SCRIPT'
+          set -Eeuo pipefail
+
+          deploy_path="$1"
+          backend_image="$2"
+          migrator_image="$3"
+          healthcheck_url="$4"
+          docker_network="$5"
+
+          cd "$deploy_path"
+          test -f backend/.env
+
+          docker pull "$migrator_image"
+          docker pull "$backend_image"
+
+          # run forward-only migrations before shifting traffic
+          docker run --rm \
+            --env-file "$deploy_path/backend/.env" \
+            --network "$docker_network" \
+            "$migrator_image"
+
+          previous_image=""
+          if [[ -f .current-backend-image ]]; then
+            previous_image=$(cat .current-backend-image)
+            printf '%s\n' "$previous_image" > .previous-backend-image
+          fi
+
+          printf 'BACKEND_IMAGE=%s\n' "$backend_image" > .deploy.env
+          docker compose --env-file .deploy.env -f docker-compose.prod.yml up -d --remove-orphans backend
+
+          healthy="false"
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 3 "$healthcheck_url" >/dev/null; then
+              echo "Health check passed on attempt $attempt"
+              healthy="true"
+              break
+            fi
+            echo "Waiting for /health ($attempt/12)..."
+            sleep 5
+          done
+
+          if [[ "$healthy" != "true" ]]; then
+            echo "Health check failed; dumping logs and rolling back"
+            docker compose --env-file .deploy.env -f docker-compose.prod.yml logs --tail=100 backend || true
+            if [[ -n "$previous_image" ]]; then
+              printf 'BACKEND_IMAGE=%s\n' "$previous_image" > .deploy.env
+              docker compose --env-file .deploy.env -f docker-compose.prod.yml up -d --remove-orphans backend
+              echo "Rolled back to $previous_image"
+            fi
+            exit 1
+          fi
+
+          printf '%s\n' "$backend_image" > .current-backend-image
+          docker image prune -f --filter "until=168h" >/dev/null || true
+          REMOTE_SCRIPT
+
+      - name: Shred temporary SSH credentials
+        if: always()
+        run: |
+          ssh_dir="${SSH_DIR:-$RUNNER_TEMP/hired-ssh}"
+          if [[ -d "$ssh_dir" ]]; then
+            if command -v shred >/dev/null; then
+              find "$ssh_dir" -type f -exec shred -u {} \; 2>/dev/null || true
+            fi
+            rm -rf "$ssh_dir"
+          fi
+
+  deploy-admin:
+    name: Deploy admin panel (${{ needs.prepare.outputs.environment }})
+    needs: prepare
+    if: needs.prepare.outputs.deploy_admin == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ needs.prepare.outputs.environment }}
+    steps:
+      - name: Check out target revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.prepare.outputs.target_sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: admin-panel/package-lock.json
+
+      - name: Install and build admin panel
+        working-directory: admin-panel
+        env:
+          VITE_API_BASE_URL: ${{ vars.ADMIN_API_BASE_URL }}
+          VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.ADMIN_GOOGLE_MAPS_API_KEY }}
+          VITE_GOOGLE_MAPS_MAP_ID: ${{ vars.ADMIN_GOOGLE_MAPS_MAP_ID }}
+        run: |
+          npm ci --prefer-offline --no-audit --fund=false
+          npm run build
+
+      - name: Archive build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-panel-${{ needs.prepare.outputs.environment }}-${{ needs.prepare.outputs.image_tag }}
+          path: admin-panel/dist
+          retention-days: 14
+
+      - name: Deploy admin panel to Cloudflare Pages
+        if: vars.FRONTEND_DEPLOY_TARGET == 'cloudflare-pages'
+        working-directory: admin-panel
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT_NAME: ${{ vars.ADMIN_CF_PAGES_PROJECT }}
+          BRANCH_NAME: ${{ needs.prepare.outputs.environment == 'production' && 'main' || 'staging' }}
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN secret is required}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID secret is required}"
+          : "${PROJECT_NAME:?ADMIN_CF_PAGES_PROJECT variable is required}"
+          npx --yes wrangler@3 pages deploy dist \
+            --project-name "$PROJECT_NAME" \
+            --branch "$BRANCH_NAME"
+
+      - name: Deploy admin panel to AWS S3 + CloudFront
+        if: vars.FRONTEND_DEPLOY_TARGET == 'aws-s3'
+        working-directory: admin-panel
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_DEPLOY_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_DEPLOY_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+          S3_BUCKET: ${{ vars.ADMIN_S3_BUCKET }}
+          CLOUDFRONT_ID: ${{ vars.ADMIN_CLOUDFRONT_ID }}
+        run: |
+          set -euo pipefail
+          : "${S3_BUCKET:?ADMIN_S3_BUCKET variable is required}"
+          aws s3 sync dist/ "s3://$S3_BUCKET" --delete --exclude "index.html" \
+            --cache-control "public,max-age=31536000,immutable"
+          aws s3 cp dist/index.html "s3://$S3_BUCKET/index.html" \
+            --cache-control "no-cache,no-store,must-revalidate"
+          if [[ -n "$CLOUDFRONT_ID" ]]; then
+            aws cloudfront create-invalidation --distribution-id "$CLOUDFRONT_ID" --paths "/index.html"
+          fi
+
+      - name: Note unconfigured frontend target
+        if: vars.FRONTEND_DEPLOY_TARGET == ''
+        run: |
+          echo "Admin panel built and archived. Set FRONTEND_DEPLOY_TARGET to 'cloudflare-pages' or 'aws-s3' to publish automatically." >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-b2b:
+    name: Deploy B2B portal (${{ needs.prepare.outputs.environment }})
+    needs: prepare
+    if: needs.prepare.outputs.deploy_b2b == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ needs.prepare.outputs.environment }}
+    steps:
+      - name: Check out target revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.prepare.outputs.target_sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: b2b-portal/package-lock.json
+
+      - name: Install and build B2B portal
+        working-directory: b2b-portal
+        env:
+          VITE_API_BASE_URL: ${{ vars.B2B_API_BASE_URL }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.B2B_GOOGLE_MAPS_API_KEY }}
+          GOOGLE_MAPS_MAP_ID: ${{ vars.B2B_GOOGLE_MAPS_MAP_ID }}
+          MAP_API: ${{ secrets.B2B_MAP_API }}
+          VITE_FIREBASE_API_KEY: ${{ secrets.B2B_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.B2B_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.B2B_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.B2B_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.B2B_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.B2B_FIREBASE_APP_ID }}
+          VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.B2B_FIREBASE_MEASUREMENT_ID }}
+          VITE_FIREBASE_VAPID_KEY: ${{ secrets.B2B_FIREBASE_VAPID_KEY }}
+        run: |
+          npm ci --prefer-offline --no-audit --fund=false
+          npm run build
+
+      - name: Archive build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: b2b-portal-${{ needs.prepare.outputs.environment }}-${{ needs.prepare.outputs.image_tag }}
+          path: b2b-portal/dist
+          retention-days: 14
+
+      - name: Deploy B2B portal to Cloudflare Pages
+        if: vars.FRONTEND_DEPLOY_TARGET == 'cloudflare-pages'
+        working-directory: b2b-portal
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT_NAME: ${{ vars.B2B_CF_PAGES_PROJECT }}
+          BRANCH_NAME: ${{ needs.prepare.outputs.environment == 'production' && 'main' || 'staging' }}
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN secret is required}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID secret is required}"
+          : "${PROJECT_NAME:?B2B_CF_PAGES_PROJECT variable is required}"
+          npx --yes wrangler@3 pages deploy dist \
+            --project-name "$PROJECT_NAME" \
+            --branch "$BRANCH_NAME"
+
+      - name: Deploy B2B portal to AWS S3 + CloudFront
+        if: vars.FRONTEND_DEPLOY_TARGET == 'aws-s3'
+        working-directory: b2b-portal
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_DEPLOY_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_DEPLOY_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+          S3_BUCKET: ${{ vars.B2B_S3_BUCKET }}
+          CLOUDFRONT_ID: ${{ vars.B2B_CLOUDFRONT_ID }}
+        run: |
+          set -euo pipefail
+          : "${S3_BUCKET:?B2B_S3_BUCKET variable is required}"
+          aws s3 sync dist/ "s3://$S3_BUCKET" --delete --exclude "index.html" \
+            --cache-control "public,max-age=31536000,immutable"
+          aws s3 cp dist/index.html "s3://$S3_BUCKET/index.html" \
+            --cache-control "no-cache,no-store,must-revalidate"
+          if [[ -n "$CLOUDFRONT_ID" ]]; then
+            aws cloudfront create-invalidation --distribution-id "$CLOUDFRONT_ID" --paths "/index.html"
+          fi
+
+      - name: Note unconfigured frontend target
+        if: vars.FRONTEND_DEPLOY_TARGET == ''
+        run: |
+          echo "B2B portal built and archived. Set FRONTEND_DEPLOY_TARGET to 'cloudflare-pages' or 'aws-s3' to publish automatically." >> "$GITHUB_STEP_SUMMARY"

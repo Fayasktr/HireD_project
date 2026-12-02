@@ -67,6 +67,7 @@ class _TripsScreenState extends State<TripsScreen> {
   bool _ownsList = false;
   bool _ownsNotifications = false;
   int _lastPushRefreshRevision = 0;
+  int _lastPushReceivedRevision = 0;
 
   @override
   void initState() {
@@ -81,6 +82,7 @@ class _TripsScreenState extends State<TripsScreen> {
         NotificationsInjector.createController();
     _pushEvents = TripsInjector.tripPushEventStore();
     _lastPushRefreshRevision = _pushEvents.listRefreshRevision;
+    _lastPushReceivedRevision = _pushEvents.pushReceivedRevision;
     _flows = TripCardFlows(
       actions: _actions,
       onTripChanged: _upsertTrip,
@@ -108,6 +110,11 @@ class _TripsScreenState extends State<TripsScreen> {
 
   void _onPushEventsChanged() {
     if (!mounted) return;
+    // any push in the foreground -> re-fetch notifications instantly
+    if (_pushEvents.pushReceivedRevision != _lastPushReceivedRevision) {
+      _lastPushReceivedRevision = _pushEvents.pushReceivedRevision;
+      _notifications.refreshForPush();
+    }
     final revision = _pushEvents.listRefreshRevision;
     if (revision == _lastPushRefreshRevision) {
       setState(() {});

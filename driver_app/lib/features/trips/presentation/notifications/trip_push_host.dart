@@ -47,7 +47,8 @@ class _TripPushHostState extends State<TripPushHost>
     WidgetsBinding.instance.addObserver(this);
     _push = widget.pushService ?? PushNotificationService.instance;
     _events = widget.eventStore ?? TripsInjector.tripPushEventStore();
-    _queue = widget.queueProcessor ??
+    _queue =
+        widget.queueProcessor ??
         EvidenceUploadQueueProcessor(remote: TripsInjector.remoteDataSource());
     _connectivity = widget.connectivity ?? Connectivity();
     _unsubscribePush = _push.addDataHandler(_onPushData);
@@ -75,6 +76,9 @@ class _TripPushHostState extends State<TripPushHost>
   }
 
   Future<void> _onPushData(Map<String, dynamic> data) async {
+    // every push mirrors a notification row — badge/list re-fetch
+    _events.notePushReceived();
+
     final kind = TripEditNotificationRouter.classify(data);
     if (kind == TripEditNotificationKind.unknown) return;
 
@@ -84,23 +88,17 @@ class _TripPushHostState extends State<TripPushHost>
     final tripCode = data['tripCode']?.toString();
     final rawMessage = data['driverMessage']?.toString().trim();
     final changedFields = data['changedFields']?.toString();
-    final codeLabel =
-        (tripCode != null && tripCode.isNotEmpty) ? tripCode : 'this trip';
+    final codeLabel = (tripCode != null && tripCode.isNotEmpty)
+        ? tripCode
+        : 'this trip';
 
     switch (kind) {
       case TripEditNotificationKind.prestartEdited:
       case TripEditNotificationKind.activeEdited:
         final message = (rawMessage != null && rawMessage.isNotEmpty)
             ? rawMessage
-            : TripsStrings.tripEditedBanner(
-                codeLabel,
-                changedFields,
-              );
-        _events.applyEdit(
-          tripId: tripId,
-          tripCode: tripCode,
-          message: message,
-        );
+            : TripsStrings.tripEditedBanner(codeLabel, changedFields);
+        _events.applyEdit(tripId: tripId, tripCode: tripCode, message: message);
         _showSnack(message);
       case TripEditNotificationKind.reassigned:
         final message = TripsStrings.tripReassignedBanner(codeLabel);

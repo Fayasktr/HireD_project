@@ -179,7 +179,7 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="edit-scheduled-at" className="text-xs font-semibold text-text block mb-1">
-                Scheduled Pickup Time (IST) <span className="text-rose-500">*</span>
+                Trip Start Time (IST) <span className="text-rose-500">*</span>
               </label>
               <Input
                 id="edit-scheduled-at"
@@ -189,6 +189,17 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
                 onChange={(e) => setScheduledAt(e.target.value)}
                 disabled={!isEditable}
               />
+              {scheduledAt && !Number.isNaN(new Date(scheduledAt).getTime()) && (
+                <p className="text-[11px] text-primary font-medium mt-1">
+                  Driver reporting:{' '}
+                  {new Date(new Date(scheduledAt).getTime() - 60 * 60 * 1000).toLocaleTimeString('en-IN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true,
+                  })}{' '}
+                  (1 hr before start)
+                </p>
+              )}
             </div>
 
             <div>

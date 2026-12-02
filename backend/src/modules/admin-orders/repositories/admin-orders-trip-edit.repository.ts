@@ -1,13 +1,13 @@
-import { ConflictError } from '@shared/errors/app.error.js';
+import { ConflictError } from '@shared/errors/app.error';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { adjustCompanyCreditDelta } from '@shared/credit/revolving-credit.helper.js';
+import { adjustCompanyCreditDelta } from '@shared/credit/revolving-credit.helper';
 import {
   EditPreStartTripDto,
   EditTripAmountResultDto,
   PreStartTripRecord,
   TripAmountRecord,
   TripEditAuditEntry,
-} from '../types/admin-orders.dispatch.types.js';
+} from '../types/admin-orders.dispatch.types';
 
 function mapPreStartTripRecord(
   row: {

@@ -1,9 +1,9 @@
-import { ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { ConflictError, NotFoundError } from '../../../shared/errors/app.error';
 import {
   DriverVehicleCapabilities,
   PatchDriverVehicleDto,
-} from '../../driver-onboarding/types/driver-onboarding.types.js';
-import { IDriverVehicleCapabilitiesRepository } from '../repositories/driver-vehicle-capabilities.repository.js';
+} from '../../driver-onboarding/types/driver-onboarding.types';
+import { IDriverVehicleCapabilitiesRepository } from '../repositories/driver-vehicle-capabilities.repository';
 
 /** Post-login vehicle capability reads and partial updates (access-token flows). */
 export interface IDriverVehicleCapabilitiesService {

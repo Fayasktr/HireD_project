@@ -1,4 +1,4 @@
-import { LiveTripCategoryViewDto, LiveTripCommercialDto, LiveTripRecord } from '../types/admin-telemetry.types.js';
+import { LiveTripCategoryViewDto, LiveTripCommercialDto, LiveTripRecord } from '../types/admin-telemetry.types';
 
 export const TRIP_EDIT_LOCK_MESSAGE = 'Only trips that have not started can be edited';
 

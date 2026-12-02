@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { inlineCompanyVehicleSchema } from '@modules/company-vehicles/index.js';
-import { phoneSchema } from '@shared/validation/phone.js';
-import { normalizeIndianRegistrationNumber } from '@shared/validation/vehicle-registration.util.js';
-import { OrderStatus } from '../types/company-trip-requests.types.js';
+import { inlineCompanyVehicleSchema } from '@modules/company-vehicles/index';
+import { phoneSchema } from '@shared/validation/phone';
+import { normalizeIndianRegistrationNumber } from '@shared/validation/vehicle-registration.util';
+import { OrderStatus } from '../types/company-trip-requests.types';
 
 export const draftInlineVehicleSchema = z
   .object({

@@ -1,14 +1,14 @@
-import { emailUtil, IEmailService } from '../../../shared/utils/email.util.js';
+import { emailUtil, IEmailService } from '../../../shared/utils/email.util';
 import {
   INotificationService,
   notificationService as defaultNotificationService,
   noopNotificationService,
-} from '../../notifications/index.js';
+} from '../../notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
-import { PrismaAdminOrdersRepository } from '../repositories/admin-orders.repository.js';
+} from '@shared/ports/trip-activity-logger.port';
+import { PrismaAdminOrdersRepository } from '../repositories/admin-orders.repository';
 import {
   AcceptAdminOrderDto,
   AcceptedOrderResponseDto,
@@ -55,18 +55,18 @@ import {
   SplitPayoutDto,
   SplitPayoutResponseDto,
   TriageOrdersResponseDto,
-} from '../types/admin-orders.types.js';
-import { OrderAnalyticsService } from './order-analytics.service.js';
-import { OrderAttemptTreeService } from './order-attempt-tree.service.js';
-import { OrderDispatchService } from './order-dispatch.service.js';
-import { OrderFareEstimateService } from './order-fare-estimate.service.js';
-import { OrderIntakeTriageService } from './order-intake-triage.service.js';
-import { OrderOtpService } from './order-otp.service.js';
-import { OrderPayrollService } from './order-payroll.service.js';
-import { OrderRecoveryTreeService } from './order-recovery-tree.service.js';
-import { TripBackdatedService } from './trip-backdated.service.js';
-import { TripAmountEditService } from './trip-amount-edit.service.js';
-import { TripPreStartEditService } from './trip-prestart-edit.service.js';
+} from '../types/admin-orders.types';
+import { OrderAnalyticsService } from './order-analytics.service';
+import { OrderAttemptTreeService } from './order-attempt-tree.service';
+import { OrderDispatchService } from './order-dispatch.service';
+import { OrderFareEstimateService } from './order-fare-estimate.service';
+import { OrderIntakeTriageService } from './order-intake-triage.service';
+import { OrderOtpService } from './order-otp.service';
+import { OrderPayrollService } from './order-payroll.service';
+import { OrderRecoveryTreeService } from './order-recovery-tree.service';
+import { TripBackdatedService } from './trip-backdated.service';
+import { TripAmountEditService } from './trip-amount-edit.service';
+import { TripPreStartEditService } from './trip-prestart-edit.service';
 
 // thin facade delegating to focused admin-orders domain services
 export class AdminOrdersService implements IAdminOrdersService {

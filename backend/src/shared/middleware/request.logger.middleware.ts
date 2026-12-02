@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { randomUUID } from 'node:crypto';
-import { logger } from '../utils/logger.util.js';
+import { logger } from '../utils/logger.util';
 
 export const requestLoggerMiddleware = (req: Request, res: Response, next: NextFunction): void => {
   const startTime = Date.now();

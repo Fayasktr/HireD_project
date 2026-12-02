@@ -3,7 +3,7 @@
  */
 
 import argon2 from 'argon2';
-import { IPasswordHasher } from '../../../shared/security/password-hasher.js';
+import { IPasswordHasher } from '../../../shared/security/password-hasher';
 
 export class Argon2PasswordHasher implements IPasswordHasher {
   public async hash(plainPassword: string): Promise<string> {

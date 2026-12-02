@@ -1,15 +1,15 @@
 import type { PrismaClient } from '@prisma/client';
-import { env } from '../../config/env.config.js';
-import { prismaService } from '../../shared/database/prisma.js';
-import { SupportContactController } from './controllers/support-contact.controller.js';
-import { JsonSupportContactRepository } from './repositories/json-support-contact.repository.js';
-import { PrismaRegionSupportContactRepository } from './repositories/prisma-region-support-contact.repository.js';
+import { env } from '../../config/env.config';
+import { prismaService } from '../../shared/database/prisma';
+import { SupportContactController } from './controllers/support-contact.controller';
+import { JsonSupportContactRepository } from './repositories/json-support-contact.repository';
+import { PrismaRegionSupportContactRepository } from './repositories/prisma-region-support-contact.repository';
 import {
   createAdminSupportContactRouter,
   createDriverSupportContactRouter,
   createPublicSupportContactRouter,
-} from './routes/support-contact.routes.js';
-import { SupportContactService } from './services/support-contact.service.js';
+} from './routes/support-contact.routes';
+import { SupportContactService } from './services/support-contact.service';
 
 export function createSupportContactsModule(prisma: PrismaClient = prismaService.client) {
   const repository = new JsonSupportContactRepository(env.SUPPORT_CONTACT_FILE);

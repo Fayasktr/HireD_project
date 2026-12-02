@@ -3,7 +3,7 @@ import {
   OrderAttemptTreeDbRecord,
   OrderRecoveryTreeDbRecord,
   OrderRecoveryTreeDbTripRecord,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 import {
   driverUserSelect,
   flattenDriverIdentity,
@@ -11,7 +11,7 @@ import {
   flattenTripChildren,
   orderChildrenInclude,
   tripChildrenInclude,
-} from './order-nested.helpers.js';
+} from './order-nested.helpers';
 
 export async function findOrderAttemptTree(
   prisma: PrismaClient,

@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
-import { DriverOnboardingController } from '../controllers/driver-onboarding.controller.js';
-import { createOnboardingTokenMiddleware } from '../middlewares/driver-onboarding.middleware.js';
-import { DriverDetailsController } from '../../driver-details/controllers/driver-details.controller.js';
-import { reportDriverS3UploadFailure } from '../../../shared/storage/driver-s3-upload-failure.controller.js';
+import { asyncHandler } from '../../../shared/utils/async.handler.util';
+import { DriverOnboardingController } from '../controllers/driver-onboarding.controller';
+import { createOnboardingTokenMiddleware } from '../middlewares/driver-onboarding.middleware';
+import { DriverDetailsController } from '../../driver-details/controllers/driver-details.controller';
+import { reportDriverS3UploadFailure } from '../../../shared/storage/driver-s3-upload-failure.controller';
 
 export function createDriverOnboardingRouter(
   controller: DriverOnboardingController,

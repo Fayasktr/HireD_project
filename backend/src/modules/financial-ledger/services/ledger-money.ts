@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { BadRequestError } from '../../../shared/errors/app.error.js';
+import { BadRequestError } from '../../../shared/errors/app.error';
 
 /** Decimal strings only: never round an invalid posting amount silently. */
 export function ledgerAmount(value: string | Prisma.Decimal): Prisma.Decimal {

@@ -8,11 +8,11 @@
  */
 
 import { Router } from 'express';
-import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware.js';
-import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
-import { NotificationController } from '../controllers/notification.controller.js';
-import { createDriverAccessTokenMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware.js';
-import { createCompanyAuthMiddleware } from '../../company-auth/middlewares/company-auth.middleware.js';
+import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware';
+import { asyncHandler } from '../../../shared/utils/async.handler.util';
+import { NotificationController } from '../controllers/notification.controller';
+import { createDriverAccessTokenMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware';
+import { createCompanyAuthMiddleware } from '../../company-auth/middlewares/company-auth.middleware';
 
 export function createDriverNotificationRouter(
   controller: NotificationController,

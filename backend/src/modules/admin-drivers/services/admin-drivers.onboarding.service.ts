@@ -14,10 +14,10 @@ import {
   IAdminDriversRepository,
   ONBOARDING_DOCUMENT_SLOTS,
   ReviewBankDocumentDto,
-} from '../types/admin-drivers.types.js';
-import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { INotificationService } from '@modules/notifications/index.js';
+} from '../types/admin-drivers.types';
+import { BadRequestError, NotFoundError } from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
+import { INotificationService } from '@modules/notifications/index';
 
 export interface OnboardingServiceHost {
   readonly repository: IAdminDriversRepository;

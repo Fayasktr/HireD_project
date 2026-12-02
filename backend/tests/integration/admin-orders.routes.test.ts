@@ -11,17 +11,17 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
-import { env } from '@config/env.config.js';
-import { createApp } from '../../src/app.js';
-import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { env } from '@config/env.config';
+import { createApp } from '../../src/app';
+import { createAdminOrdersModule } from '../../src/modules/admin-orders/index';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 import {
   AdminOrderEntity,
   OrderSource,
   OrderStatus,
   TriageOrderEntity,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { IEmailService } from '../../src/shared/utils/email.util.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
+import { IEmailService } from '../../src/shared/utils/email.util';
 
 describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
   let repo: InMemoryAdminOrdersRepository;

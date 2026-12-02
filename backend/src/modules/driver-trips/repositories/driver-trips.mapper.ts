@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { tripOtpRecipient } from './trip-otp-email.repository.js';
+import { tripOtpRecipient } from './trip-otp-email.repository';
 import {
   B2cTripType,
   ClosureEvidenceDto,
@@ -10,14 +10,14 @@ import {
   TripEntityType,
   TripHistoryQuery,
   TripPayoutHoldStatus,
-} from '../types/driver-trips.types.js';
+} from '../types/driver-trips.types';
 import type {
   CloseOngoingTripInput,
   HistoryTripDetailsRecord,
   HistoryTripRecord,
   StartAssignedTripInput,
   TripRecord,
-} from './driver-trips.repository.js';
+} from './driver-trips.repository';
 
 export const ACTIVE_TRIP_INCLUDE = {
   route: true,

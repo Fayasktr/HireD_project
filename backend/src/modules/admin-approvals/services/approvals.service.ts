@@ -1,13 +1,13 @@
-import type { IAdminStatementsService } from '@modules/admin-statements/types/admin-statements.types.js';
-import { canReviewApproval } from '../approval-review.policy.js';
-import { env } from '@config/env.config.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
+import type { IAdminStatementsService } from '@modules/admin-statements/types/admin-statements.types';
+import { canReviewApproval } from '../approval-review.policy';
+import { env } from '@config/env.config';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
 import {
   calculateOperatingDueAt,
   calculateOperatingElapsedMs,
   OperatingHoursConfig,
-} from '@shared/utils/operating-hours.util.js';
+} from '@shared/utils/operating-hours.util';
 import {
   ApprovalEscalationSweepResult,
   ApprovalListResponse,
@@ -21,7 +21,7 @@ import {
   IApprovalsRepository,
   IApprovalsService,
   ListApprovalsQuery,
-} from '../types/approvals.types.js';
+} from '../types/approvals.types';
 
 export interface ApprovalsServiceOptions {
   notifier?: IApprovalEscalationNotifier;

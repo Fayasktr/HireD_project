@@ -15,22 +15,22 @@ import {
   LiveTripsQueryDto,
   LiveTripsResponseData,
   DecimalLike,
-} from '../types/admin-telemetry.types.js';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
-import { ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
+} from '../types/admin-telemetry.types';
+import { hasPriceVisibility } from '@shared/constants/staff-roles';
+import { ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
 import {
   buildTripCategoryView,
   mapCommercialForViewer,
   resolveTripEditLock,
-} from './trip-category-view.mapper.js';
+} from './trip-category-view.mapper';
 import {
   buildTripClosureDto,
   buildTripEvidenceDto,
   buildTripExpensesDto,
   buildTripPayoutSnapshotDto,
   buildTripReviewDto,
-} from './trip-evidence.mapper.js';
+} from './trip-evidence.mapper';
 
 export class AdminTelemetryService implements IAdminTelemetryService {
   constructor(

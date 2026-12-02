@@ -4,17 +4,17 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { UnauthorizedError } from '../../../shared/errors/app.error.js';
-import { honeypotTrap } from '../../../shared/middleware/honeypot.middleware.js';
-import type { ICompanyTokenService } from '../types/company-auth.types.js';
-import { companyTokenService } from '../services/company-token.service.js';
+import { UnauthorizedError } from '../../../shared/errors/app.error';
+import { honeypotTrap } from '../../../shared/middleware/honeypot.middleware';
+import type { ICompanyTokenService } from '../types/company-auth.types';
+import { companyTokenService } from '../services/company-token.service';
 
 import { ZodSchema } from 'zod';
 import {
   validateBody as sharedValidateBody,
   validateParams as sharedValidateParams,
   validateQuery as sharedValidateQuery,
-} from '../../../shared/middleware/validate-request.middleware.js';
+} from '../../../shared/middleware/validate-request.middleware';
 
 export { honeypotTrap };
 

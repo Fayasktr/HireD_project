@@ -1,15 +1,15 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import { argon2PasswordHasher } from '../../shared/security/index.js';
-import { onboardingTokenService } from '../driver-onboarding/services/onboarding-token.service.js';
-import { PrismaDriverAuthRepository } from './repositories/driver-auth.repository.js';
-import { DriverAuthController } from './controllers/driver-auth.controller.js';
-import { createDriverAuthRouter } from './routes/driver-auth.routes.js';
-import { DriverAuthService } from './services/driver-auth.service.js';
-import { DriverPasswordResetService } from './services/driver-password-reset.service.js';
-import { DriverSessionService } from './services/driver-session.service.js';
-import { createPhoneOtpVerifier } from './services/phone-otp.verifier.js';
-import { driverTokenService } from './services/driver-token.service.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma';
+import { argon2PasswordHasher } from '../../shared/security/index';
+import { onboardingTokenService } from '../driver-onboarding/services/onboarding-token.service';
+import { PrismaDriverAuthRepository } from './repositories/driver-auth.repository';
+import { DriverAuthController } from './controllers/driver-auth.controller';
+import { createDriverAuthRouter } from './routes/driver-auth.routes';
+import { DriverAuthService } from './services/driver-auth.service';
+import { DriverPasswordResetService } from './services/driver-password-reset.service';
+import { DriverSessionService } from './services/driver-session.service';
+import { createPhoneOtpVerifier } from './services/phone-otp.verifier';
+import { driverTokenService } from './services/driver-token.service';
 
 export function createDriverAuthModule(db: PrismaClient = defaultPrisma) {
   const repository = new PrismaDriverAuthRepository(db);

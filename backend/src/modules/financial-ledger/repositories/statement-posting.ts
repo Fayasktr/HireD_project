@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { postLedgerEntry } from './ledger-posting.repository.js';
+import { postLedgerEntry } from './ledger-posting.repository';
 
 type StatementPostingSource = {
   id: string; companyId: string; totalTripAmount: Prisma.Decimal;

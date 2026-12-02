@@ -1,13 +1,13 @@
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { authenticateAdmin } from '@shared/middleware/authenticate-admin.middleware.js';
-import { validateParams, validateQuery } from '@shared/middleware/validate-request.middleware.js';
-import { TripLogsController } from '../controllers/trip-logs.controller.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { authenticateAdmin } from '@shared/middleware/authenticate-admin.middleware';
+import { validateParams, validateQuery } from '@shared/middleware/validate-request.middleware';
+import { TripLogsController } from '../controllers/trip-logs.controller';
 import {
   exportTripLogsQuerySchema,
   listTripLogsQuerySchema,
   tripLogsParamSchema,
-} from '../validations/trip-logs.validation.js';
+} from '../validations/trip-logs.validation';
 
 export function createTripLogsRouter(
   controller: TripLogsController,

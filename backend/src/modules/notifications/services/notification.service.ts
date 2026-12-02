@@ -1,15 +1,15 @@
 import { Messaging } from 'firebase-admin/messaging';
-import { firebaseMessaging as defaultMessaging } from '@config/firebase.config.js';
-import { logger } from '@shared/utils/logger.util.js';
+import { firebaseMessaging as defaultMessaging } from '@config/firebase.config';
+import { logger } from '@shared/utils/logger.util';
 import {
   ICompanyDeviceRepository,
   PrismaCompanyDeviceRepository,
-} from '../repositories/company-device.repository.js';
+} from '../repositories/company-device.repository';
 import {
   IDriverDeviceRepository,
   PrismaDriverDeviceRepository,
-} from '../repositories/driver-device.repository.js';
-import { PrismaNotificationRepository } from '../repositories/notification.repository.js';
+} from '../repositories/driver-device.repository';
+import { PrismaNotificationRepository } from '../repositories/notification.repository';
 import {
   INotificationRepository,
   INotificationService,
@@ -21,7 +21,7 @@ import {
   SendAdminNotificationPayload,
   SendCompanyNotificationPayload,
   SendDriverNotificationPayload,
-} from '../types/notification.types.js';
+} from '../types/notification.types';
 import {
   buildMulticastFcmMessage,
   buildSilentDataMulticastFcmMessage,
@@ -33,7 +33,7 @@ import {
   toMarkAllNotificationsReadResult,
   toMarkNotificationReadResult,
   toNotificationListResponse,
-} from './notification.helpers.js';
+} from './notification.helpers';
 
 export class NotificationService implements INotificationService {
   private readonly notificationRepo: INotificationRepository;

@@ -12,8 +12,8 @@ import request from 'supertest';
 import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
-import { createApp } from '../../src/app.js';
-import { env } from '../../src/config/env.config.js';
+import { createApp } from '../../src/app';
+import { env } from '../../src/config/env.config';
 import {
   IAuthRepository,
   UserEntity,
@@ -27,7 +27,7 @@ import {
   AuthModule,
   CreateUserDto,
   InMemoryLoginLockoutStore,
-} from '../../src/modules/auth/index.js';
+} from '../../src/modules/auth/index';
 
 /**
  * High-speed In-Memory Auth Repository for isolated unit & integration testing

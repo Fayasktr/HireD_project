@@ -4,7 +4,7 @@ import {
   MANAGEABLE_STAFF_ROLES,
   hasPriceVisibility,
   isStaffRole,
-} from '../../src/shared/constants/staff-roles.js';
+} from '../../src/shared/constants/staff-roles';
 
 describe('staff-roles constants and helpers', () => {
   it('defines all 6 Phase 2 staff roles and 5 manageable staff roles', () => {

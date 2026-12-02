@@ -4,7 +4,7 @@ import {
   AdminOrderResponseDto,
   OrderSource,
   OrderStatus,
-} from './admin-orders.analytics.types.js';
+} from './admin-orders.analytics.types';
 
 export type TriageSlaBadge = 'URGENT' | 'NORMAL' | 'ADVANCE';
 

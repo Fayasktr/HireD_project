@@ -1,10 +1,10 @@
-import { NotFoundError } from '@shared/errors/app.error.js';
+import { NotFoundError } from '@shared/errors/app.error';
 import {
   IAdminOrdersRepository,
   OrderAttemptEventDto,
   OrderAttemptTreeResponseDto,
   OrderExecutionAttemptNodeDto,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 
 const VEHICLE_REPLACED_REGEX = /\[([^\]]+)\]\s*Vehicle replaced from (.+?) to ([^(]+) \(([^)]+)\)\.\s*Reason:\s*(.+?)\.\s*Stranded coordinates:\s*\(([-\d.]+),\s*([-\d.]+)\)/i;
 const DRIVER_REASSIGNED_REGEX = /\[([^\]]+)\]\s*(?:Driver\s+reassigned|Reassigned)\s+from\s+driver\s+([^\s]+)\s+to\s+([^\s.]+)\.?\s*(?:Reason:\s*(.+))?/i;

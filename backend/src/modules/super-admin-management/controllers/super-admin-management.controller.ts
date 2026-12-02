@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
-import { AppError } from '../../../shared/errors/app.error.js';
-import { sendError, sendSuccess } from '../../../shared/utils/response.util.js';
-import { ISuperAdminManagementService } from '../types/super-admin-management.types.js';
+import { AppError } from '../../../shared/errors/app.error';
+import { sendError, sendSuccess } from '../../../shared/utils/response.util';
+import { ISuperAdminManagementService } from '../types/super-admin-management.types';
 
 export class SuperAdminManagementController {
   constructor(private readonly service: ISuperAdminManagementService) {}

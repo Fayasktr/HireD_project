@@ -1,4 +1,4 @@
-import { NotFoundError, BadRequestError } from '@shared/errors/app.error.js';
+import { NotFoundError, BadRequestError } from '@shared/errors/app.error';
 import {
   FreezeOrderPayrollDto,
   FreezeOrderPayrollResponseDto,
@@ -7,7 +7,7 @@ import {
   SplitPayoutAllocationRepoItem,
   SplitPayoutDto,
   SplitPayoutResponseDto,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 
 export class OrderPayrollService {
   constructor(private readonly repo: IAdminOrdersRepository) {}

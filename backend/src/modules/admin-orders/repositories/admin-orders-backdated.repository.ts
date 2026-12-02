@@ -1,11 +1,11 @@
-import { creditEligibleOutsourcedShare } from '@shared/payout/outsourced-share.repository.js';
+import { creditEligibleOutsourcedShare } from '@shared/payout/outsourced-share.repository';
 import crypto from 'crypto';
 import { Prisma, PrismaClient, TripPayoutHoldStatus, TripPayoutStatus, TripStatus } from '@prisma/client';
 import {
   BackdatedReviewItemDto,
   BackdatedTripRecord,
   CreateBackdatedTripDto,
-} from '../types/admin-orders.dispatch.types.js';
+} from '../types/admin-orders.dispatch.types';
 
 export async function createBackdatedTripRecord(
   prisma: PrismaClient,

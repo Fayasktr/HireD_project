@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { phoneSchema } from '@shared/validation/phone.js';
+import { phoneSchema } from '@shared/validation/phone';
 
 export const editPreStartTripSchema = z
   .object({

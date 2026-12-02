@@ -1,5 +1,5 @@
-import { NotFoundError, BadRequestError } from '@shared/errors/app.error.js';
-import { generateSixDigitOtp } from '@shared/utils/otp.util.js';
+import { NotFoundError, BadRequestError } from '@shared/errors/app.error';
+import { generateSixDigitOtp } from '@shared/utils/otp.util';
 import {
   AdminOrderDetailEntity,
   IAdminOrdersRepository,
@@ -8,7 +8,7 @@ import {
   OverrideOtpLockoutResponseDto,
   RegenerateOrderOtpDto,
   RegenerateOrderOtpResponseDto,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 
 const INVALID_ORDER_STATUSES: OrderStatus[] = [
   OrderStatus.DRAFT,

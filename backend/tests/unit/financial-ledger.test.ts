@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ledgerAmount } from '../../src/modules/financial-ledger/services/ledger-money.js';
-import { FinancialLedgerService } from '../../src/modules/financial-ledger/services/financial-ledger.service.js';
-import { adminLedgerQuerySchema, tenantLedgerQuerySchema } from '../../src/modules/financial-ledger/validations/financial-ledger.validation.js';
-import { postLedgerEntry, reverseLedgerEntry } from '../../src/modules/financial-ledger/repositories/ledger-posting.repository.js';
-import { postStatementCharge, postStatementPayment } from '../../src/modules/financial-ledger/repositories/statement-posting.js';
+import { ledgerAmount } from '../../src/modules/financial-ledger/services/ledger-money';
+import { FinancialLedgerService } from '../../src/modules/financial-ledger/services/financial-ledger.service';
+import { adminLedgerQuerySchema, tenantLedgerQuerySchema } from '../../src/modules/financial-ledger/validations/financial-ledger.validation';
+import { postLedgerEntry, reverseLedgerEntry } from '../../src/modules/financial-ledger/repositories/ledger-posting.repository';
+import { postStatementCharge, postStatementPayment } from '../../src/modules/financial-ledger/repositories/statement-posting';
 import { Prisma } from '@prisma/client';
 
 const posting = {

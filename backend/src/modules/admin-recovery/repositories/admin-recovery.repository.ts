@@ -8,10 +8,10 @@
  */
 
 import { PrismaClient, Prisma } from '@prisma/client';
-import { BadRequestError, ConflictError, ForbiddenError } from '@shared/errors/app.error.js';
-import { releaseReservedCredit } from '@shared/credit/revolving-credit.helper.js';
-import { estimateTransit } from '@shared/utils/distance.util.js';
-import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util.js';
+import { BadRequestError, ConflictError, ForbiddenError } from '@shared/errors/app.error';
+import { releaseReservedCredit } from '@shared/credit/revolving-credit.helper';
+import { estimateTransit } from '@shared/utils/distance.util';
+import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util';
 import {
   AdminTripRecoveryEntity,
   IAdminRecoveryRepository,
@@ -22,7 +22,7 @@ import {
   RescueDriverSummaryDto,
   TripRecoveryStatus,
   RecoveryDetails,
-} from '../types/admin-recovery.types.js';
+} from '../types/admin-recovery.types';
 
 const tripRecoveryInclude = {
   driver: {

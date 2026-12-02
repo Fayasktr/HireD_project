@@ -1,8 +1,8 @@
 import { NextFunction, Request, Response } from 'express';
-import { AppError } from '../../../shared/errors/app.error.js';
-import { sendError, sendSuccess } from '../../../shared/utils/response.util.js';
-import { PriceChartsService } from '../services/price-charts.service.js';
-import { EstimateClientFareQuery } from '../types/price-charts.types.js';
+import { AppError } from '../../../shared/errors/app.error';
+import { sendError, sendSuccess } from '../../../shared/utils/response.util';
+import { PriceChartsService } from '../services/price-charts.service';
+import { EstimateClientFareQuery } from '../types/price-charts.types';
 
 function parseOptionalQueryNumber(val: unknown): number | undefined {
   if (val === undefined || val === null || val === '') return undefined;

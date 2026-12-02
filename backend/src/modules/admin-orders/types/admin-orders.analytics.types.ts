@@ -1,4 +1,4 @@
-import type { DispatchedTripDetailsDto } from './admin-orders.dispatch.types.js';
+import type { DispatchedTripDetailsDto } from './admin-orders.dispatch.types';
 
 export enum OrderStatus {
   DRAFT = 'DRAFT',

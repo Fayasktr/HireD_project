@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { patchVehicleSchema, updateVehicleSchema } from '../../src/modules/driver-onboarding/validations/driver-onboarding.validation.js';
+import { patchVehicleSchema, updateVehicleSchema } from '../../src/modules/driver-onboarding/validations/driver-onboarding.validation';
 
 const validCapabilities = {
   vehicleTypes: ['CAR', 'TRAVELLER'],

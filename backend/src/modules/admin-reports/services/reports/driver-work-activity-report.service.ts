@@ -10,8 +10,8 @@ import {
   DriverWorkActivityReportDto,
   DriverWorkActivityItemDto,
   DriverWorkActivitySummaryDto,
-} from '../../types/admin-reports.types.js';
-import { round2, round1, paginate, parseDateRange, calculatePercentage } from '../../../../shared/reporting/index.js';
+} from '../../types/admin-reports.types';
+import { round2, round1, paginate, parseDateRange, calculatePercentage } from '../../../../shared/reporting/index';
 
 export class DriverWorkActivityReportService implements IDriverWorkActivityReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}

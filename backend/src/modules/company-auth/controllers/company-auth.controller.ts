@@ -1,12 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
-import { env } from '@config/env.config.js';
-import { UnauthorizedError } from '@shared/errors/app.error.js';
-import { sendSuccess } from '@shared/utils/response.util.js';
+import { env } from '@config/env.config';
+import { UnauthorizedError } from '@shared/errors/app.error';
+import { sendSuccess } from '@shared/utils/response.util';
 import {
   ICompanyAuthController,
   ICompanyAuthService,
   ICompanyPasskeyService,
-} from '../types/company-auth.types.js';
+} from '../types/company-auth.types';
 
 const REFRESH_COOKIE_NAME = 'hired_company_refresh';
 

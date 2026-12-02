@@ -1,5 +1,5 @@
-import { S3DriverDocumentStorage } from '../../../infrastructure/storage/s3-private-object-storage.js';
-import type { DriverDocumentStorage } from '@shared/storage/private-object-storage.js';
+import { S3DriverDocumentStorage } from '../../../infrastructure/storage/s3-private-object-storage';
+import type { DriverDocumentStorage } from '@shared/storage/private-object-storage';
 import {
   ActivateDriverResponseDto,
   AdminDriverAvailabilityDto,
@@ -32,43 +32,43 @@ import {
   UpdateDriverContractResponseDto,
   UpdateDriverStatusDto,
   UpdateDriverStatusResult,
-} from '../types/admin-drivers.types.js';
-import { logger } from '@shared/utils/logger.util.js';
+} from '../types/admin-drivers.types';
+import { logger } from '@shared/utils/logger.util';
 import {
   INotificationService,
   notificationService as defaultNotificationService,
   noopNotificationService,
-} from '@modules/notifications/index.js';
-import { PrismaAdminDriversRepository } from '../repositories/admin-drivers.repository.js';
+} from '@modules/notifications/index';
+import { PrismaAdminDriversRepository } from '../repositories/admin-drivers.repository';
 import {
   generateDriverTemporaryPassword,
   generateUniqueDriverCode,
   getDriverKycDocuments,
   registerWalkInDriver,
   reviewSingleDriverDocument,
-} from './admin-drivers.registration-kyc.service.js';
+} from './admin-drivers.registration-kyc.service';
 import {
   executeBankDocumentReview,
   executeBatchOnboardingReview,
   fetchOnboardingDocuments,
-} from './admin-drivers.onboarding.service.js';
+} from './admin-drivers.onboarding.service';
 import {
   executeDriverActivation,
   executeDriverReactivation,
   executeDriverStatusUpdate,
   executeDriverSuspension,
   fetchDriverProfileDetails,
-} from './admin-drivers.lifecycle.service.js';
+} from './admin-drivers.lifecycle.service';
 import {
   fetchDriversDirectory,
   fetchOnboardingDirectory,
-} from './admin-drivers.directory.service.js';
+} from './admin-drivers.directory.service';
 import {
   executeDriverBankReview,
   executeDriverPayoutSettlement,
   fetchDriverBankDetails,
-} from './admin-drivers.payout-bank.service.js';
-import { executeUpdateDriverContract } from './admin-drivers.contract.service.js';
+} from './admin-drivers.payout-bank.service';
+import { executeUpdateDriverContract } from './admin-drivers.contract.service';
 
 export class AdminDriversService implements IAdminDriversService {
   public readonly storage: DriverDocumentStorage;

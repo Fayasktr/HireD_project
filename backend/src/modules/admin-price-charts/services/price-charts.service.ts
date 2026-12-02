@@ -1,18 +1,18 @@
-import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
+import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper';
 import {
   HaversineRouteDistanceProvider,
   IRouteDistanceProvider,
   resolvePrimaryRouteMetrics,
-} from '@shared/routing/route-distance.provider.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { env } from '@config/env.config.js';
-import { resolveRegionScope, type RegionScopedActor } from '@shared/utils/region-scope.util.js';
+} from '@shared/routing/route-distance.provider';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { env } from '@config/env.config';
+import { resolveRegionScope, type RegionScopedActor } from '@shared/utils/region-scope.util';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
-import { IApprovalsService } from '../../admin-approvals/types/approvals.types.js';
-import { PrismaPriceChartsRepository } from '../repositories/price-charts.repository.js';
+} from '@shared/ports/trip-activity-logger.port';
+import { IApprovalsService } from '../../admin-approvals/types/approvals.types';
+import { PrismaPriceChartsRepository } from '../repositories/price-charts.repository';
 import {
   ClientFareEstimateResponse,
   ClientRateCardResponse,
@@ -23,11 +23,11 @@ import {
   StaffEvidenceDto,
   UpsertClientPriceChartDto,
   UpsertDriverPayoutChartDto,
-} from '../types/price-charts.types.js';
+} from '../types/price-charts.types';
 import {
   calculateClientFareFromChart,
   formatClientPriceChart,
-} from './client-fare-estimator.js';
+} from './client-fare-estimator';
 
 export const OUTSOURCED_PAYOUT_HOLD_THRESHOLD = env.OUTSOURCED_PAYOUT_APPROVAL_LIMIT;
 export const DEFAULT_SALARIED_PAYOUT_PERCENT = 25.0;

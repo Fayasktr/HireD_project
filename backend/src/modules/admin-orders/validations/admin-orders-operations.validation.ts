@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { phoneSchema } from '@shared/validation/phone.js';
+import { phoneSchema } from '@shared/validation/phone';
 
 export const customChecklistConfigItemSchema = z.object({
   id: z.string().trim().min(1).max(100),

@@ -10,11 +10,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { createAdminTelemetryModule } from '../../src/modules/admin-telemetry/index.js';
-import { InMemoryAdminTelemetryRepository } from '../helpers/in-memory-admin-telemetry.repository.js';
-import { LiveTripRecord } from '../../src/modules/admin-telemetry/types/admin-telemetry.types.js';
-import { env } from '../../src/config/env.config.js';
+import { createApp } from '../../src/app';
+import { createAdminTelemetryModule } from '../../src/modules/admin-telemetry/index';
+import { InMemoryAdminTelemetryRepository } from '../helpers/in-memory-admin-telemetry.repository';
+import { LiveTripRecord } from '../../src/modules/admin-telemetry/types/admin-telemetry.types';
+import { env } from '../../src/config/env.config';
 
 describe('Admin Telemetry API Routes Integration Tests (ADM-020 / US-047)', () => {
   let repository: InMemoryAdminTelemetryRepository;

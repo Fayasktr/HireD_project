@@ -2,9 +2,9 @@ import { OrderStatus, Prisma, TripStatus } from '@prisma/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ICompanyDashboardRepository,
-} from '../../src/modules/company-dashboard/repositories/company-dashboard.repository.js';
-import { CompanyDashboardService } from '../../src/modules/company-dashboard/services/company-dashboard.service.js';
-import { CompanyDashboardLimits } from '../../src/modules/company-dashboard/types/company-dashboard.types.js';
+} from '../../src/modules/company-dashboard/repositories/company-dashboard.repository';
+import { CompanyDashboardService } from '../../src/modules/company-dashboard/services/company-dashboard.service';
+import { CompanyDashboardLimits } from '../../src/modules/company-dashboard/types/company-dashboard.types';
 
 const companyId = 'c0000000-0000-0000-0000-000000000001';
 const limits: CompanyDashboardLimits = { scheduledLimit: 4, activeLimit: 2, recentRequestLimit: 4 };

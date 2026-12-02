@@ -11,8 +11,8 @@ import {
   IAdminVehicleReplacementController,
   IAdminVehicleReplacementService,
   ReplaceVehicleRequestDto,
-} from '../types/admin-vehicle-replacement.types.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
+} from '../types/admin-vehicle-replacement.types';
+import { sendSuccess } from '../../../shared/utils/response.util';
 
 export class AdminVehicleReplacementController implements IAdminVehicleReplacementController {
   constructor(private readonly service: IAdminVehicleReplacementService) {}

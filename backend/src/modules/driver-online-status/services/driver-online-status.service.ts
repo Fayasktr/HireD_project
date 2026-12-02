@@ -3,12 +3,12 @@ import {
   BadRequestError,
   ConflictError,
   NotFoundError,
-} from '../../../shared/errors/app.error.js';
+} from '../../../shared/errors/app.error';
 import {
   DriverOnlineStatusResponse,
   IDriverOnlineStatusRepository,
   UpdateOnlineStatusDto,
-} from '../types/driver-online-status.types.js';
+} from '../types/driver-online-status.types';
 
 export interface IDriverOnlineStatusService {
   get(driverId: string): Promise<DriverOnlineStatusResponse>;

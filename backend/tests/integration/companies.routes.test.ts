@@ -8,9 +8,9 @@
 import { describe, it, expect } from 'vitest';
 import type { RequestHandler } from 'express';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { createAdminCompanyManagementModule } from '../../src/modules/admin-company-management/index.js';
-import { InMemoryCompaniesRepository } from '../helpers/in-memory-company.repository.js';
+import { createApp } from '../../src/app';
+import { createAdminCompanyManagementModule } from '../../src/modules/admin-company-management/index';
+import { InMemoryCompaniesRepository } from '../helpers/in-memory-company.repository';
 
 describe('Companies API Routes Integration Tests', () => {
   const companiesRepo = new InMemoryCompaniesRepository();

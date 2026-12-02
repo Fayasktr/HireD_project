@@ -1,6 +1,6 @@
 import { AvailabilityResponseStatus, LeaveRequestStatus } from '@prisma/client';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
 import {
   calculateOperatingDueAt,
   calculateOperatingElapsedMs,
@@ -8,9 +8,9 @@ import {
   isAtOrPastLocalTime,
   OperatingHoursConfig,
   toLocalIsoDate,
-} from '@shared/utils/operating-hours.util.js';
-import { INotificationService } from '@modules/notifications/index.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+} from '@shared/utils/operating-hours.util';
+import { INotificationService } from '@modules/notifications/index';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import {
   DriverCalendarData,
   EscalationSweepResult,
@@ -26,7 +26,7 @@ import {
   StaffActorContext,
   SubmitLeaveRequestDto,
   TomorrowCalendarStatus,
-} from '../types/leave-request.types.js';
+} from '../types/leave-request.types';
 
 export interface LeaveRequestServiceConfig {
   operatingHours: OperatingHoursConfig;

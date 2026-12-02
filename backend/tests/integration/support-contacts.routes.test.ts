@@ -2,18 +2,18 @@ import express from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { env } from '../../src/config/env.config.js';
-import { SupportContactController } from '../../src/modules/support-contacts/controllers/support-contact.controller.js';
-import { SupportContactService } from '../../src/modules/support-contacts/services/support-contact.service.js';
-import type { RegionAdminContactRow, RegionSupportContactRepository } from '../../src/modules/support-contacts/repositories/prisma-region-support-contact.repository.js';
-import type { RegionAdminContact } from '../../src/modules/support-contacts/types/support-contact.types.js';
+import { env } from '../../src/config/env.config';
+import { SupportContactController } from '../../src/modules/support-contacts/controllers/support-contact.controller';
+import { SupportContactService } from '../../src/modules/support-contacts/services/support-contact.service';
+import type { RegionAdminContactRow, RegionSupportContactRepository } from '../../src/modules/support-contacts/repositories/prisma-region-support-contact.repository';
+import type { RegionAdminContact } from '../../src/modules/support-contacts/types/support-contact.types';
 import {
   createAdminSupportContactRouter,
   createDriverSupportContactRouter,
   createPublicSupportContactRouter,
-} from '../../src/modules/support-contacts/routes/support-contact.routes.js';
-import { driverTokenService } from '../../src/modules/driver-auth/services/driver-token.service.js';
-import { errorHandlerMiddleware } from '../../src/shared/middleware/error.handler.middleware.js';
+} from '../../src/modules/support-contacts/routes/support-contact.routes';
+import { driverTokenService } from '../../src/modules/driver-auth/services/driver-token.service';
+import { errorHandlerMiddleware } from '../../src/shared/middleware/error.handler.middleware';
 
 describe('Support contacts after backend normalization', () => {
   const contact = { phone: '+919876543210', whatsapp: '+919876543210', email: 'support@example.com' };

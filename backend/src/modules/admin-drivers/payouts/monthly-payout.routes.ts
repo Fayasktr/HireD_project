@@ -1,10 +1,10 @@
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import { Router, RequestHandler } from 'express';
-import { MonthlyPayoutService } from './monthly-payout.service.js';
-import { monthlyPayoutQuery, monthlyPayoutParams, monthlyPayoutDetailQuery, monthlyPayoutAction } from './monthly-payout.validation.js';
-import { validateBody, validateParams, validateQuery, honeypotTrap } from '../middlewares/admin-drivers.middleware.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { ForbiddenError, UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { MonthlyPayoutService } from './monthly-payout.service';
+import { monthlyPayoutQuery, monthlyPayoutParams, monthlyPayoutDetailQuery, monthlyPayoutAction } from './monthly-payout.validation';
+import { validateBody, validateParams, validateQuery, honeypotTrap } from '../middlewares/admin-drivers.middleware';
+import { sendSuccess } from '../../../shared/utils/response.util';
+import { ForbiddenError, UnauthorizedError } from '../../../shared/errors/app.error';
 export function monthlyPayoutRouter(service: MonthlyPayoutService, auth: RequestHandler) {
     const router = Router();
     router.use(auth);

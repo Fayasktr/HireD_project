@@ -7,8 +7,8 @@
  */
 
 import { Router, RequestHandler } from 'express';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
-import { IAdminReportsController } from '../types/admin-reports.types.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles';
+import { IAdminReportsController } from '../types/admin-reports.types';
 import {
   billingIssuesQuerySchema,
   driverDelaysQuerySchema,
@@ -19,8 +19,8 @@ import {
   driverWorkActivityQuerySchema,
   revenueSummaryQuerySchema,
   driverPayoutTripsQuerySchema,
-} from '../validations/admin-reports.validation.js';
-import { authenticateAdmin, validateQuery } from '../middlewares/admin-reports.middleware.js';
+} from '../validations/admin-reports.validation';
+import { authenticateAdmin, validateQuery } from '../middlewares/admin-reports.middleware';
 
 export function createAdminReportsRouter(
   controller: IAdminReportsController,

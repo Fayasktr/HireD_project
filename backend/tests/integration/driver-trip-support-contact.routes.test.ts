@@ -1,16 +1,16 @@
 import express from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { driverTokenService } from '@modules/driver-auth/services/driver-token.service.js';
-import { DriverTripsController } from '@modules/driver-trips/controllers/driver-trips.controller.js';
-import type { IDriverTripsRepository, TripRecord } from '@modules/driver-trips/repositories/driver-trips.repository.js';
-import { createDriverTripsRouter } from '@modules/driver-trips/routes/driver-trips.routes.js';
-import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service.js';
-import type { RegionAdminContactRow, RegionSupportContactRepository } from '@modules/support-contacts/repositories/prisma-region-support-contact.repository.js';
-import { SupportContactService } from '@modules/support-contacts/services/support-contact.service.js';
-import type { RegionAdminContact } from '@modules/support-contacts/types/support-contact.types.js';
-import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
+import { driverTokenService } from '@modules/driver-auth/services/driver-token.service';
+import { DriverTripsController } from '@modules/driver-trips/controllers/driver-trips.controller';
+import type { IDriverTripsRepository, TripRecord } from '@modules/driver-trips/repositories/driver-trips.repository';
+import { createDriverTripsRouter } from '@modules/driver-trips/routes/driver-trips.routes';
+import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service';
+import type { RegionAdminContactRow, RegionSupportContactRepository } from '@modules/support-contacts/repositories/prisma-region-support-contact.repository';
+import { SupportContactService } from '@modules/support-contacts/services/support-contact.service';
+import type { RegionAdminContact } from '@modules/support-contacts/types/support-contact.types';
+import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
 
 describe('Driver trip support contact routes', () => {
   const driverId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';

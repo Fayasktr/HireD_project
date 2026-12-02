@@ -9,15 +9,15 @@
  */
 
 import { Request, Response } from 'express';
-import { UnauthorizedError } from '../../../shared/errors/app.error.js';
-import { INotificationService } from '../types/notification.types.js';
+import { UnauthorizedError } from '../../../shared/errors/app.error';
+import { INotificationService } from '../types/notification.types';
 import {
   adminListNotificationsQuerySchema,
   companyDeviceTokenSchema,
   deactivateCompanyDeviceSchema,
   listNotificationsQuerySchema,
   notificationIdParamSchema,
-} from '../validations/notification.validation.js';
+} from '../validations/notification.validation';
 
 export class NotificationController {
   constructor(private readonly service: INotificationService) {}

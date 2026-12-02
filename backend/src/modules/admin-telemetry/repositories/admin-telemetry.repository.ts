@@ -7,14 +7,14 @@
  */
 
 import { PrismaClient, Prisma } from '@prisma/client';
-import { calculateChartPayout, ChartBand } from '@shared/payout/driver-chart-payout.calculator.js';
-import { delayedTripCondition, isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util.js';
+import { calculateChartPayout, ChartBand } from '@shared/payout/driver-chart-payout.calculator';
+import { delayedTripCondition, isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util';
 import {
   IAdminTelemetryRepository,
   LiveTripDelayInput,
   LiveTripRecord,
   LiveTripsQueryDto,
-} from '../types/admin-telemetry.types.js';
+} from '../types/admin-telemetry.types';
 
 const liveTripInclude = {
   driver: {

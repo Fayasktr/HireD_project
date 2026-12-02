@@ -9,8 +9,8 @@ import {
   BillingIssuesReportDto,
   BillingIssueItemDto,
   BillingIssuesSummaryDto,
-} from '../../types/admin-reports.types.js';
-import { round2, paginate, parseDateRange, resolveEffectiveRegions } from '../../../../shared/reporting/index.js';
+} from '../../types/admin-reports.types';
+import { round2, paginate, parseDateRange, resolveEffectiveRegions } from '../../../../shared/reporting/index';
 
 export class BillingIssuesReportService implements IBillingIssuesReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}

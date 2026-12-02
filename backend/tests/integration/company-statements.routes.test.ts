@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import { PrismaClient } from '@prisma/client';
-import { createCompanyStatementsRouter } from '../../src/modules/company-statements/index.js';
-import { AdminStatementsService } from '../../src/modules/admin-statements/services/admin-statements.service.js';
+import { createCompanyStatementsRouter } from '../../src/modules/company-statements/index';
+import { AdminStatementsService } from '../../src/modules/admin-statements/services/admin-statements.service';
 
 const companyId = '11111111-1111-4111-8111-111111111111';
-vi.mock('../../src/modules/company-auth/middlewares/company-auth.middleware.js', () => ({
+vi.mock('../../src/modules/company-auth/middlewares/company-auth.middleware', () => ({
   createCompanyAuthMiddleware: () => (_req: unknown, res: express.Response, next: express.NextFunction) => {
     res.locals.companyId = '11111111-1111-4111-8111-111111111111'; next();
   },

@@ -1,5 +1,5 @@
 import { DriverVerificationStage, PrismaClient } from '@prisma/client';
-import { resolveVerificationStage } from '../policies/admin-drivers.verification-stage.policy.js';
+import { resolveVerificationStage } from '../policies/admin-drivers.verification-stage.policy';
 import {
   AdminDriverAvailabilityDto,
   AdminDriverBankAccountRecord,
@@ -12,8 +12,8 @@ import {
   DriverStatus,
   REQUIRED_KYC_SLOTS,
   UpdateDriverBankVerificationPersistence,
-} from '../types/admin-drivers.types.js';
-import { DuplicateError, NotFoundError } from '@shared/errors/app.error.js';
+} from '../types/admin-drivers.types';
+import { DuplicateError, NotFoundError } from '@shared/errors/app.error';
 import {
   driverUserInclude,
   mapBankAccountRecord,
@@ -22,7 +22,7 @@ import {
   resolveStoredEmail,
   toDriverCalendarDate,
   toVehicleTypes,
-} from './admin-drivers.repository.mapper.js';
+} from './admin-drivers.repository.mapper';
 
 // registration, KYC slot, bank account, and availability repository helpers
 export class AdminDriversKycRepository {

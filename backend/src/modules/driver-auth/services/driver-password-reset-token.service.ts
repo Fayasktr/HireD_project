@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { jwtVerify, SignJWT } from 'jose';
-import { env } from '../../../config/env.config.js';
-import { UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { env } from '../../../config/env.config';
+import { UnauthorizedError } from '../../../shared/errors/app.error';
 
 const encoder = new TextEncoder();
 const AUDIENCE = 'driver-password-reset';

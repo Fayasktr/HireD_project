@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
-import { HaversineRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
-import { estimateTransit } from '@shared/utils/distance.util.js';
-import { normalizeIndianRegistrationNumber } from '../../src/shared/validation/vehicle-registration.util.js';
-import { createApp } from '../../src/app.js';
-import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
-import { createCompanyTripRequestsModule } from '../../src/modules/company-trip-requests/index.js';
-import { OrderSource, OrderStatus } from '../../src/modules/company-trip-requests/types/company-trip-requests.types.js';
-import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository.js';
+import { HaversineRouteDistanceProvider } from '@shared/routing/route-distance.provider';
+import { estimateTransit } from '@shared/utils/distance.util';
+import { normalizeIndianRegistrationNumber } from '../../src/shared/validation/vehicle-registration.util';
+import { createApp } from '../../src/app';
+import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service';
+import { createCompanyTripRequestsModule } from '../../src/modules/company-trip-requests/index';
+import { OrderSource, OrderStatus } from '../../src/modules/company-trip-requests/types/company-trip-requests.types';
+import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository';
 
 describe('Company Trip Requests API Routes Integration Tests', () => {
   const companyId = 'c0000000-0000-0000-0000-000000000001';

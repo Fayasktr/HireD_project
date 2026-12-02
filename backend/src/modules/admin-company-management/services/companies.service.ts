@@ -7,11 +7,11 @@
  */
 
 import crypto from 'node:crypto';
-import { logger } from '../../../shared/utils/logger.util.js';
-import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
-import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
-import { CompanyCreditSummary } from '@shared/credit/revolving-credit.helper.js';
-import { IPasswordHasher, argon2PasswordHasher } from '../../../shared/security/index.js';
+import { logger } from '../../../shared/utils/logger.util';
+import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error';
+import { IEmailService, emailUtil } from '../../../shared/utils/email.util';
+import { CompanyCreditSummary } from '@shared/credit/revolving-credit.helper';
+import { IPasswordHasher, argon2PasswordHasher } from '../../../shared/security/index';
 import {
   ICompaniesService,
   ICompaniesRepository,
@@ -27,7 +27,7 @@ import {
   CompanyCreditAdjustmentDto,
   CompanyCreditHistoryQueryDto,
   CompanyCreditLedgerEntryDto,
-} from '../types/companies.types.js';
+} from '../types/companies.types';
 
 export class CompaniesService implements ICompaniesService {
   constructor(

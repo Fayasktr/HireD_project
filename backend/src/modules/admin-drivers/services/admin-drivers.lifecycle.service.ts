@@ -11,11 +11,11 @@ import {
   SuspendDriverResponseDto,
   UpdateDriverStatusDto,
   UpdateDriverStatusResult,
-} from '../types/admin-drivers.types.js';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
-import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { INotificationService } from '@modules/notifications/index.js';
+} from '../types/admin-drivers.types';
+import { hasPriceVisibility } from '@shared/constants/staff-roles';
+import { BadRequestError, NotFoundError } from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
+import { INotificationService } from '@modules/notifications/index';
 
 export interface LifecycleServiceHost {
   readonly repository: IAdminDriversRepository;

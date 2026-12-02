@@ -1,7 +1,7 @@
 import express from 'express';
 import request from 'supertest';
 import { describe,it,expect,vi } from 'vitest';
-import { monthlyPayoutRouter } from '../../src/modules/admin-drivers/payouts/monthly-payout.routes.js';
+import { monthlyPayoutRouter } from '../../src/modules/admin-drivers/payouts/monthly-payout.routes';
 const id='123e4567-e89b-42d3-a456-426614174000';
 function setup() {
  const service={list:vi.fn().mockResolvedValue({items:[]}),detail:vi.fn().mockResolvedValue({driverId:id}),action:vi.fn().mockResolvedValue({status:'SETTLED'})};

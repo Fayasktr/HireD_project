@@ -1,20 +1,20 @@
 import { Prisma } from '@prisma/client';
-import { INotificationService } from '@modules/notifications/index.js';
+import { INotificationService } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
-import { ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+} from '@shared/ports/trip-activity-logger.port';
+import { ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import {
   EditPreStartTripDto,
   IAdminOrdersRepository,
   OrderActorContext,
   PreStartTripRecord,
   TripEditAuditEntry,
-} from '../types/admin-orders.types.js';
-import { OrderDispatchService } from './order-dispatch.service.js';
+} from '../types/admin-orders.types';
+import { OrderDispatchService } from './order-dispatch.service';
 
 export const PRESTART_EDIT_LOCKED_MESSAGE = 'Only trips that have not started can be edited';
 

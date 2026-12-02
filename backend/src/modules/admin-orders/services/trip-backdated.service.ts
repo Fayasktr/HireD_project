@@ -1,22 +1,22 @@
-import { INotificationService } from '@modules/notifications/index.js';
+import { INotificationService } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port';
 import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
-} from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
+} from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
 import {
   BackdatedReviewItemDto,
   BackdatedTripRecord,
   CreateBackdatedTripDto,
   IAdminOrdersRepository,
   PendingBackdatedReviewsResponseDto,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 
 // back-dated trip creation and maker-checker review workflow
 export class TripBackdatedService {

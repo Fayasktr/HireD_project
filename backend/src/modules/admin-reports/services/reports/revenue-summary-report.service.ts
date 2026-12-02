@@ -10,8 +10,8 @@ import {
   RevenueSummaryReportDto,
   RevenueTrendPointDto,
   TopRevenueClientDto,
-} from '../../types/admin-reports.types.js';
-import { round2, parseDateRange, calculatePercentage, resolveEffectiveRegions } from '../../../../shared/reporting/index.js';
+} from '../../types/admin-reports.types';
+import { round2, parseDateRange, calculatePercentage, resolveEffectiveRegions } from '../../../../shared/reporting/index';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 

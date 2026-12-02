@@ -1,17 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Request, Response } from 'express';
-import { BadRequestError, ConflictError, NotFoundError } from '../src/shared/errors/app.error.js';
-import { DriverTripsController } from '../src/modules/driver-trips/controllers/driver-trips.controller.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../src/shared/errors/app.error';
+import { DriverTripsController } from '../src/modules/driver-trips/controllers/driver-trips.controller';
 import {
   IDriverTripsRepository,
   PrismaDriverTripsRepository,
   TripRecord,
-} from '../src/modules/driver-trips/repositories/driver-trips.repository.js';
-import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/services/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseStartTripRequest, parseTripHistoryQuery, parseVerifyCloseSelfieRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
-import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
-import { PrivateObjectStorage } from '../src/shared/storage/private-object-storage.js';
-import { createDriverTripHistoryRouter, createDriverTripsRouter } from '../src/modules/driver-trips/routes/driver-trips.routes.js';
+} from '../src/modules/driver-trips/repositories/driver-trips.repository';
+import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/services/driver-trips.service';
+import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseStartTripRequest, parseTripHistoryQuery, parseVerifyCloseSelfieRequest } from '../src/modules/driver-trips/validations/driver-trips.validation';
+import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation';
+import { PrivateObjectStorage } from '../src/shared/storage/private-object-storage';
+import { createDriverTripHistoryRouter, createDriverTripsRouter } from '../src/modules/driver-trips/routes/driver-trips.routes';
 
 const VALID_UUID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 

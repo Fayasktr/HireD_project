@@ -2,7 +2,7 @@ import type {
   AdminDriverDocumentResponseDto,
   AdminDriverEntity,
   AdminDriverResponseDto,
-} from './admin-drivers.entities.types.js';
+} from './admin-drivers.entities.types';
 
 export enum DriverStatus {
   PENDING_ONBOARDING = 'PENDING_ONBOARDING',

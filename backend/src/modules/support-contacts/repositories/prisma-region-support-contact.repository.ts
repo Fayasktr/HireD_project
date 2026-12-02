@@ -1,6 +1,6 @@
 import type { AdminRole, PrismaClient } from '@prisma/client';
-import { NotFoundError } from '@shared/errors/app.error.js';
-import type { RegionAdminContact, SupportRegionSummary } from '../types/support-contact.types.js';
+import { NotFoundError } from '@shared/errors/app.error';
+import type { RegionAdminContact, SupportRegionSummary } from '../types/support-contact.types';
 
 export type RegionAdminContactRow = {
   region: SupportRegionSummary;

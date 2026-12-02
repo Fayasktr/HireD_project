@@ -18,7 +18,7 @@ import type {
   RevenueSummaryReportDto,
   TripsSummaryDashboardDto,
   TripsSummaryQueryDto,
-} from './admin-reports.types.js';
+} from './admin-reports.types';
 
 export interface RawTripReportEntity {
   id: string;

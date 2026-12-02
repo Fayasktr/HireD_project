@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { phoneSchema } from '../../src/shared/validation/phone.js';
-import { driverPhoneSchema } from '../../src/modules/driver-auth/validations/driver-auth.validation.js';
-import { createCompanySchema, updateCompanyDetailsSchema } from '../../src/modules/admin-company-management/validations/companies.validation.js';
-import { createCompanyTripRequestSchema, saveCompanyTripRequestDraftSchema, updateCompanyTripRequestSchema } from '../../src/modules/company-trip-requests/validations/company-trip-requests.validation.js';
-import { createAdminOrderSchema, createDirectTripSchema, overrideOtpLockoutSchema } from '../../src/modules/admin-orders/validations/admin-orders.validation.js';
-import { registerSchema } from '../../src/modules/auth/validations/auth.validation.js';
-import { createAdminSchema, updateAdminSchema } from '../../src/modules/super-admin-management/validations/super-admin-management.validation.js';
+import { phoneSchema } from '../../src/shared/validation/phone';
+import { driverPhoneSchema } from '../../src/modules/driver-auth/validations/driver-auth.validation';
+import { createCompanySchema, updateCompanyDetailsSchema } from '../../src/modules/admin-company-management/validations/companies.validation';
+import { createCompanyTripRequestSchema, saveCompanyTripRequestDraftSchema, updateCompanyTripRequestSchema } from '../../src/modules/company-trip-requests/validations/company-trip-requests.validation';
+import { createAdminOrderSchema, createDirectTripSchema, overrideOtpLockoutSchema } from '../../src/modules/admin-orders/validations/admin-orders.validation';
+import { registerSchema } from '../../src/modules/auth/validations/auth.validation';
+import { createAdminSchema, updateAdminSchema } from '../../src/modules/super-admin-management/validations/super-admin-management.validation';
 
 describe('phone country code validation', () => {
   it.each(['9876543210', '919876543210', '+91 9876543210', '+0123456789', '+91abc', '+915123456789', '+91987654321', '+9198765432101'])('rejects %s', (phone) => {

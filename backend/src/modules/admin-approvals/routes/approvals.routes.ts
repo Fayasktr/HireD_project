@@ -1,18 +1,18 @@
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
-import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware';
 import {
   validateBody,
   validateParams,
   validateQuery,
-} from '../../../shared/middleware/validate-request.middleware.js';
-import { ApprovalsController } from '../controllers/approvals.controller.js';
+} from '../../../shared/middleware/validate-request.middleware';
+import { ApprovalsController } from '../controllers/approvals.controller';
 import {
   approvalIdParamSchema,
   createApprovalSchema,
   decideApprovalSchema,
   listApprovalsQuerySchema,
-} from '../validations/approvals.validation.js';
+} from '../validations/approvals.validation';
 
 export function createApprovalsRouter(
   controller: ApprovalsController,

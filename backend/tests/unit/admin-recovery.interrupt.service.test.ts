@@ -9,10 +9,10 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminRecoveryService } from '../../src/modules/admin-recovery/services/admin-recovery.service.js';
-import { InMemoryAdminRecoveryRepository } from '../helpers/in-memory-admin-recovery.repository.js';
-import { AdminTripRecoveryEntity } from '../../src/modules/admin-recovery/types/admin-recovery.types.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+import { AdminRecoveryService } from '../../src/modules/admin-recovery/services/admin-recovery.service';
+import { InMemoryAdminRecoveryRepository } from '../helpers/in-memory-admin-recovery.repository';
+import { AdminTripRecoveryEntity } from '../../src/modules/admin-recovery/types/admin-recovery.types';
+import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error';
 
 describe('AdminRecoveryService — Interrupt Trip Unit Tests (ADM-026)', () => {
   let repository: InMemoryAdminRecoveryRepository;

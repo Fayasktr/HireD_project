@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { DriverVerificationStage } from '@prisma/client';
-import { DriverStatus } from '../types/admin-drivers.types.js';
+import { DriverStatus } from '../types/admin-drivers.types';
 
-export * from './admin-drivers.onboarding.validation.js';
+export * from './admin-drivers.onboarding.validation';
 
 // driver status transition path parameters schema
 export const updateDriverStatusParamsSchema = z

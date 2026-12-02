@@ -6,14 +6,14 @@ import {
   Prisma,
   PrismaClient,
 } from '@prisma/client';
-import { BadRequestError } from '@shared/errors/app.error.js';
-import { toUtcDateOnly } from '@shared/utils/operating-hours.util.js';
+import { BadRequestError } from '@shared/errors/app.error';
+import { toUtcDateOnly } from '@shared/utils/operating-hours.util';
 import {
   FirstWeekAvailabilityEntryDto,
   ILeaveRequestRepository,
   LeaveRequestRecord,
   PromptCandidate,
-} from '../types/leave-request.types.js';
+} from '../types/leave-request.types';
 
 const leaveRequestInclude = {
   driver: {

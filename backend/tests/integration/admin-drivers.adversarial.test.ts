@@ -18,10 +18,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import argon2 from 'argon2';
-import { createApp } from '../../src/app.js';
-import { createAdminDriversModule, AdminDriversModule } from '../../src/modules/admin-drivers/index.js';
-import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
-import { DriverStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+import { createApp } from '../../src/app';
+import { createAdminDriversModule, AdminDriversModule } from '../../src/modules/admin-drivers/index';
+import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository';
+import { DriverStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types';
 
 describe('Adversarial QA & Penetration Attacks: POST /api/v1/staff/drivers', () => {
   let repository: InMemoryAdminDriversRepository;

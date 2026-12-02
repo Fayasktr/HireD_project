@@ -5,7 +5,7 @@ import {
   NormalizedDriverAddressInput,
   mapDriverAddressRecord,
   toDriverAddressPersistence,
-} from '../../../shared/driver-address/index.js';
+} from '../../../shared/driver-address/index';
 import {
   DriverDocumentRecord,
   DriverDocumentSide,
@@ -17,7 +17,7 @@ import {
   UpdateDriverLocationDto,
   UpdateDriverOperationalDetailsDto,
   UpdateDriverVehicleDto,
-} from '../types/driver-onboarding.types.js';
+} from '../types/driver-onboarding.types';
 
 export interface IDriverOnboardingRepository {
   findDriver(driverId: string): Promise<DriverOnboardingRecord | null>;

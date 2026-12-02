@@ -10,8 +10,8 @@ import {
   OrdersSummaryReportDto,
   ChannelMetricsDto,
   OrderStatusCrossTabDto,
-} from '../../types/admin-reports.types.js';
-import { parseDateRange, calculatePercentage } from '../../../../shared/reporting/index.js';
+} from '../../types/admin-reports.types';
+import { parseDateRange, calculatePercentage } from '../../../../shared/reporting/index';
 
 export class OrdersSummaryReportService implements IOrdersSummaryReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}

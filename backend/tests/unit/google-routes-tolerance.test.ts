@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BadRequestError } from '@shared/errors/app.error.js';
-import { GoogleRoutesProvider } from '@shared/routing/google-routes.provider.js';
-import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
-import { evaluateRouteDistanceTolerance } from '@shared/routing/route-tolerance.util.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import type { IDriverTripsRepository, TripRecord } from '@modules/driver-trips/repositories/driver-trips.repository.js';
-import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service.js';
-import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service.js';
+import { BadRequestError } from '@shared/errors/app.error';
+import { GoogleRoutesProvider } from '@shared/routing/google-routes.provider';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider';
+import { evaluateRouteDistanceTolerance } from '@shared/routing/route-tolerance.util';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
+import type { IDriverTripsRepository, TripRecord } from '@modules/driver-trips/repositories/driver-trips.repository';
+import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service';
+import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service';
 
 const origin = { latitude: 9.9772, longitude: 76.2756 };
 const destination = { latitude: 10.0067, longitude: 76.3626 };

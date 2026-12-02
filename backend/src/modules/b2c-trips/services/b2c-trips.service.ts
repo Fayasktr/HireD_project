@@ -1,13 +1,13 @@
 import crypto from 'crypto';
 import { B2CPackage } from '@prisma/client';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { generateSixDigitOtp } from '@shared/utils/otp.util.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { generateSixDigitOtp } from '@shared/utils/otp.util';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
-import { IApprovalsService } from '@modules/admin-approvals/types/approvals.types.js';
-import { IB2CTripsRepository } from '../repositories/b2c-trips.repository.js';
+} from '@shared/ports/trip-activity-logger.port';
+import { IApprovalsService } from '@modules/admin-approvals/types/approvals.types';
+import { IB2CTripsRepository } from '../repositories/b2c-trips.repository';
 import {
   B2CInvoiceResponse,
   B2COtpLinkResponse,
@@ -19,7 +19,7 @@ import {
   PublicTrackingResponse,
   SubmitCustomerFeedbackDto,
   UpdateB2CPackageDto,
-} from '../types/b2c-trips.types.js';
+} from '../types/b2c-trips.types';
 
 export const B2C_GST_TAX_RATE = 0.18;
 export const DEFAULT_B2C_BASE_PRICE = 500;

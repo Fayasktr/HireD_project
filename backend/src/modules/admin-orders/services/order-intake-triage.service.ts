@@ -1,12 +1,12 @@
 import crypto from 'node:crypto';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
-import { NotFoundError, BadRequestError, ForbiddenError } from '@shared/errors/app.error.js';
-import { estimateTransit } from '@shared/utils/distance.util.js';
-import { IEmailService } from '@shared/utils/email.util.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { generateSixDigitOtp } from '@shared/utils/otp.util.js';
-import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
+import { NotFoundError, BadRequestError, ForbiddenError } from '@shared/errors/app.error';
+import { estimateTransit } from '@shared/utils/distance.util';
+import { IEmailService } from '@shared/utils/email.util';
+import { logger } from '@shared/utils/logger.util';
+import { generateSixDigitOtp } from '@shared/utils/otp.util';
+import { INotificationService, noopNotificationService } from '@modules/notifications/index';
 import {
   AcceptAdminOrderDto,
   AcceptOrderRepoInput,
@@ -26,8 +26,8 @@ import {
   RejectAdminOrderDto,
   RejectedOrderResponseDto,
   TriageOrdersResponseDto,
-} from '../types/admin-orders.types.js';
-import { OrderDispatchService } from './order-dispatch.service.js';
+} from '../types/admin-orders.types';
+import { OrderDispatchService } from './order-dispatch.service';
 
 export class OrderIntakeTriageService {
   constructor(

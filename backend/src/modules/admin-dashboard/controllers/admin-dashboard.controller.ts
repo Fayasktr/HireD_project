@@ -1,11 +1,11 @@
 import type { NextFunction, Request, Response } from 'express';
-import { sendSuccess } from '@shared/utils/response.util.js';
-import type { AdminDashboardService } from '../services/admin-dashboard.service.js';
+import { sendSuccess } from '@shared/utils/response.util';
+import type { AdminDashboardService } from '../services/admin-dashboard.service';
 import type {
   DashboardActor,
   DashboardDateRegionQuery,
   DashboardTripsQuery,
-} from '../types/admin-dashboard.types.js';
+} from '../types/admin-dashboard.types';
 
 function getActor(req: Request, res: Response): DashboardActor {
   return ((req as unknown as { user?: DashboardActor }).user ?? res.locals.user) as DashboardActor;

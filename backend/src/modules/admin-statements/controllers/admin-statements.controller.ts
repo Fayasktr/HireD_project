@@ -11,10 +11,10 @@ import {
   IAdminStatementsController,
   IAdminStatementsService,
   ExportFormat,
-} from '../types/admin-statements.types.js';
-import { sendSuccess } from '@shared/utils/response.util.js';
-import { ForbiddenError, UnauthorizedError } from '@shared/errors/app.error.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+} from '../types/admin-statements.types';
+import { sendSuccess } from '@shared/utils/response.util';
+import { ForbiddenError, UnauthorizedError } from '@shared/errors/app.error';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
 
 export class AdminStatementsController implements IAdminStatementsController {
   constructor(private readonly service: IAdminStatementsService) {}

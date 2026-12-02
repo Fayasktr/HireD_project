@@ -14,15 +14,15 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { noopNotificationService } from '@modules/notifications/index.js';
-import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
-import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
+import { noopNotificationService } from '@modules/notifications/index';
+import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service';
+import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository';
 import {
   AdminDriverEntity,
   DriverStatus,
   SettleDriverPayoutsDto,
-} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
-import { BadRequestError, NotFoundError } from '../../src/shared/errors/app.error.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types';
+import { BadRequestError, NotFoundError } from '../../src/shared/errors/app.error';
 
 describe('AdminDriversService - Driver Wallet Settlement (ADM-034 / US-077)', () => {
   let repository: InMemoryAdminDriversRepository;

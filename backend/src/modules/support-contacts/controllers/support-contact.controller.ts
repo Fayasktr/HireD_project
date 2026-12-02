@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { SupportContactService } from '../services/support-contact.service.js';
-import type { SupportContactInput } from '../validations/support-contact.validation.js';
+import { sendSuccess } from '../../../shared/utils/response.util';
+import { SupportContactService } from '../services/support-contact.service';
+import type { SupportContactInput } from '../validations/support-contact.validation';
 
 export class SupportContactController {
   constructor(private readonly service: SupportContactService) {}

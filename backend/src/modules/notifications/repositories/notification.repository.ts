@@ -8,13 +8,13 @@
  */
 
 import { PrismaClient, Prisma } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../../shared/database/prisma.js';
+import { prisma as defaultPrisma } from '../../../shared/database/prisma';
 import {
   CreateNotificationInput,
   INotificationRepository,
   NotificationDto,
   NotificationScope,
-} from '../types/notification.types.js';
+} from '../types/notification.types';
 
 function mapNotificationToDto(record: any): NotificationDto {
   return {

@@ -1,4 +1,4 @@
-import type { TripSupportContact } from '@shared/ports/trip-support-contact.port.js';
+import type { TripSupportContact } from '@shared/ports/trip-support-contact.port';
 
 export type { TripSupportContact };
 

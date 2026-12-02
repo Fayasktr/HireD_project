@@ -26,7 +26,7 @@ import {
   RejectAdminOrderDto,
   RejectedOrderResponseDto,
   RejectOrderRepoInput,
-} from './admin-orders.analytics.types.js';
+} from './admin-orders.analytics.types';
 import {
   AdminOrderDetailEntity,
   CountTriageOrdersParams,
@@ -36,7 +36,7 @@ import {
   SuggestedDriverDto,
   TriageOrderEntity,
   TriageOrdersResponseDto,
-} from './admin-orders.triage.types.js';
+} from './admin-orders.triage.types';
 import {
   AdminTripEntity,
   BackdatedReviewItemDto,
@@ -62,13 +62,13 @@ import {
   ReassignTripRepoInput,
   TripAmountRecord,
   TripEditAuditEntry,
-} from './admin-orders.dispatch.types.js';
+} from './admin-orders.dispatch.types';
 import {
   OrderAttemptTreeDbRecord,
   OrderAttemptTreeResponseDto,
   OrderRecoveryTreeDbRecord,
   OrderRecoveryTreeResponseDto,
-} from './admin-orders.trees.types.js';
+} from './admin-orders.trees.types';
 import {
   FreezeOrderPayrollDto,
   FreezeOrderPayrollRepoInput,
@@ -87,13 +87,13 @@ import {
   SplitPayoutDto,
   SplitPayoutRepoInput,
   SplitPayoutResponseDto,
-} from './admin-orders.payroll.types.js';
+} from './admin-orders.payroll.types';
 
-export * from './admin-orders.analytics.types.js';
-export * from './admin-orders.triage.types.js';
-export * from './admin-orders.dispatch.types.js';
-export * from './admin-orders.trees.types.js';
-export * from './admin-orders.payroll.types.js';
+export * from './admin-orders.analytics.types';
+export * from './admin-orders.triage.types';
+export * from './admin-orders.dispatch.types';
+export * from './admin-orders.trees.types';
+export * from './admin-orders.payroll.types';
 
 export interface IAdminOrdersRepository {
   getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]>;

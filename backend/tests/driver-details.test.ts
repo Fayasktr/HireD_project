@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BadRequestError, ConflictError, NotFoundError } from '../src/shared/errors/app.error.js';
-import { IDriverDetailsRepository } from '../src/modules/driver-details/repositories/driver-details.repository.js';
-import { DriverDetailsService } from '../src/modules/driver-details/services/driver-details.service.js';
-import { DriverDocumentStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
-import { DriverProfileImageStorage } from '../src/modules/driver-details/services/s3-profile-image-storage.service.js';
-import type { IRegionRepository } from '../src/modules/regions/types/region.types.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../src/shared/errors/app.error';
+import { IDriverDetailsRepository } from '../src/modules/driver-details/repositories/driver-details.repository';
+import { DriverDetailsService } from '../src/modules/driver-details/services/driver-details.service';
+import { DriverDocumentStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service';
+import { DriverProfileImageStorage } from '../src/modules/driver-details/services/s3-profile-image-storage.service';
+import type { IRegionRepository } from '../src/modules/regions/types/region.types';
 
 const REGION_ID = '11111111-1111-4111-8111-111111111111';
 const REGION_ID_B = '22222222-2222-4222-8222-222222222222';

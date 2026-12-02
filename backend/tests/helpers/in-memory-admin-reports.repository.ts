@@ -13,7 +13,7 @@ import {
   RawOrderReportEntity,
   RawDriverReportEntity,
   RawCompanyReportEntity,
-} from '../../src/modules/admin-reports/types/admin-reports.types.js';
+} from '../../src/modules/admin-reports/types/admin-reports.types';
 
 export class InMemoryAdminReportsRepository implements IAdminReportsRepository {
   public trips: RawTripReportEntity[] = [];

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { EmailUtil } from '../../src/shared/utils/email.util.js';
+import { EmailUtil } from '../../src/shared/utils/email.util';
 
 describe('EmailUtil company emails', () => {
   it('uses the configured portal login URL, HireD Partner branding, and omits revenue split in the welcome email', async () => {

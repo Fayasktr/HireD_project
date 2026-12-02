@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { phoneSchema } from '@shared/validation/phone.js';
-import { OrderSource, OrderStatus } from '../types/admin-orders.types.js';
-import { tripClassificationFields } from './admin-orders-operations.validation.js';
+import { phoneSchema } from '@shared/validation/phone';
+import { OrderSource, OrderStatus } from '../types/admin-orders.types';
+import { tripClassificationFields } from './admin-orders-operations.validation';
 
 export const createAdminOrderSchema = z
   .object({
@@ -275,4 +275,4 @@ export const creditDecisionSchema = z
 
 export type CreditDecisionInput = z.infer<typeof creditDecisionSchema>;
 
-export * from './admin-orders-operations.validation.js';
+export * from './admin-orders-operations.validation';

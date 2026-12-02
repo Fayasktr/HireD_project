@@ -9,7 +9,7 @@ import { Writable } from 'node:stream';
 import pino from 'pino';
 import pretty from 'pino-pretty';
 import * as rfs from 'rotating-file-stream';
-import type { LoggingSubsystemPaths, LoggingSubsystemStreams } from './logger.types.js';
+import type { LoggingSubsystemPaths, LoggingSubsystemStreams } from './logger.types';
 
 export const LOGS_DIR: string = process.env.LOG_DIR
   ? path.resolve(process.env.LOG_DIR)

@@ -9,20 +9,20 @@
  */
 
 import { Router, RequestHandler } from 'express';
-import { IAdminExpensesController } from '../types/admin-expenses.types.js';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
+import { IAdminExpensesController } from '../types/admin-expenses.types';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles';
 import {
   authenticateAdmin,
   validateBody,
   validateQuery,
   validateParams,
   honeypotTrap,
-} from '../middlewares/admin-expenses.middleware.js';
+} from '../middlewares/admin-expenses.middleware';
 import {
   expenseIdParamSchema,
   listExpensesQuerySchema,
   reviewExpenseSchema,
-} from '../validations/admin-expenses.validation.js';
+} from '../validations/admin-expenses.validation';
 
 export function createAdminExpensesRouter(
   controller: IAdminExpensesController,

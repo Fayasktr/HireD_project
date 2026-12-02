@@ -1,9 +1,9 @@
 import { Prisma } from '@prisma/client';
-import { applyCreditAdjustment } from '@shared/credit/revolving-credit.helper.js';
-import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
-import { postLedgerEntry } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
-import { postStatementCharge, statementInvoiceTotal } from '@modules/financial-ledger/repositories/statement-posting.js';
-import type { AdjustStatementDto } from '../validations/admin-statements.validation.js';
+import { applyCreditAdjustment } from '@shared/credit/revolving-credit.helper';
+import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error';
+import { postLedgerEntry } from '@modules/financial-ledger/repositories/ledger-posting.repository';
+import { postStatementCharge, statementInvoiceTotal } from '@modules/financial-ledger/repositories/statement-posting';
+import type { AdjustStatementDto } from '../validations/admin-statements.validation';
 
 export async function applyStatementAdjustment(
   tx: Prisma.TransactionClient, id: string, actorId: string, input: AdjustStatementDto

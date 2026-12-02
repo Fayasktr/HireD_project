@@ -1,9 +1,9 @@
 import { Prisma } from '@prisma/client';
-import type { INotificationService } from '@modules/notifications/index.js';
-import { notifyDriverPayoutSettlement } from '@modules/admin-drivers/services/driver-payout-notification.service.js';
-import { MonthlyPayoutRepository } from './monthly-payout.repository.js';
+import type { INotificationService } from '@modules/notifications/index';
+import { notifyDriverPayoutSettlement } from '@modules/admin-drivers/services/driver-payout-notification.service';
+import { MonthlyPayoutRepository } from './monthly-payout.repository';
 import { z } from 'zod';
-import { monthlyPayoutQuery } from './monthly-payout.validation.js';
+import { monthlyPayoutQuery } from './monthly-payout.validation';
 type PayoutData = Awaited<ReturnType<MonthlyPayoutRepository['detail']>>;
 export function presentMonthlyPayout(data: PayoutData, month: string) {
     let earnings = new Prisma.Decimal(0), expenses = new Prisma.Decimal(0), outstanding = new Prisma.Decimal(0);

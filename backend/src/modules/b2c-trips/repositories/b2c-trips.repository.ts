@@ -9,8 +9,8 @@ import {
   TripEntityType,
   TripStatus,
 } from '@prisma/client';
-import { ConflictError } from '@shared/errors/app.error.js';
-import { B2CInvoiceResponse, CreateB2CPackageDto, UpdateB2CPackageDto } from '../types/b2c-trips.types.js';
+import { ConflictError } from '@shared/errors/app.error';
+import { B2CInvoiceResponse, CreateB2CPackageDto, UpdateB2CPackageDto } from '../types/b2c-trips.types';
 
 export interface IB2CTripsRepository {
   createPackage(dto: CreateB2CPackageDto): Promise<B2CPackage>;

@@ -4,9 +4,9 @@ import {
   BadRequestError,
   ConflictError,
   NotFoundError,
-} from '../src/shared/errors/app.error.js';
-import { DriverOnlineStatusService } from '../src/modules/driver-online-status/services/driver-online-status.service.js';
-import { IDriverOnlineStatusRepository } from '../src/modules/driver-online-status/types/driver-online-status.types.js';
+} from '../src/shared/errors/app.error';
+import { DriverOnlineStatusService } from '../src/modules/driver-online-status/services/driver-online-status.service';
+import { IDriverOnlineStatusRepository } from '../src/modules/driver-online-status/types/driver-online-status.types';
 
 function makeRepository(
   overrides: Partial<IDriverOnlineStatusRepository> = {},

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ISO_DATE_PATTERN } from '../types/driver-availability.types.js';
+import { ISO_DATE_PATTERN } from '../types/driver-availability.types';
 
 const isoDate = z
   .string()

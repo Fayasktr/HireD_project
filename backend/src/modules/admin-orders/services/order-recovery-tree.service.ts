@@ -1,4 +1,4 @@
-import { NotFoundError } from '@shared/errors/app.error.js';
+import { NotFoundError } from '@shared/errors/app.error';
 import {
   IAdminOrdersRepository,
   OrderRecoveryTreeDbTripRecord,
@@ -8,7 +8,7 @@ import {
   RecoveryTreeConcernDto,
   RecoveryTreeInterruptionDto,
   RecoveryTreeNodeDto,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 
 function safeIso(d: unknown): string {
   if (d instanceof Date) return d.toISOString();

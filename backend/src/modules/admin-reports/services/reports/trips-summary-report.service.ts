@@ -10,8 +10,8 @@ import {
   TripsSummaryDashboardDto,
   HourlyTripVolumeDto,
   TripStatusDistributionDto,
-} from '../../types/admin-reports.types.js';
-import { round1, parseDateRange, calculatePercentage } from '../../../../shared/reporting/index.js';
+} from '../../types/admin-reports.types';
+import { round1, parseDateRange, calculatePercentage } from '../../../../shared/reporting/index';
 
 export class TripsSummaryReportService implements ITripsSummaryReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}

@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
-import { DriverAuthController } from '../controllers/driver-auth.controller.js';
-import { createDriverAccessTokenMiddleware } from '../middlewares/driver-auth.middleware.js';
-import { validateBody } from '../../auth/middlewares/auth.middleware.js';
-import { driverLoginSchema, driverLogoutSchema, refreshDriverTokenSchema, registerDeviceTokenSchema, registerDriverSchema, resetDriverPasswordSchema, sendOtpSchema, verifyDriverPasswordResetOtpSchema, verifyOtpSchema } from '../validations/driver-auth.validation.js';
+import { asyncHandler } from '../../../shared/utils/async.handler.util';
+import { DriverAuthController } from '../controllers/driver-auth.controller';
+import { createDriverAccessTokenMiddleware } from '../middlewares/driver-auth.middleware';
+import { validateBody } from '../../auth/middlewares/auth.middleware';
+import { driverLoginSchema, driverLogoutSchema, refreshDriverTokenSchema, registerDeviceTokenSchema, registerDriverSchema, resetDriverPasswordSchema, sendOtpSchema, verifyDriverPasswordResetOtpSchema, verifyOtpSchema } from '../validations/driver-auth.validation';
 export function createDriverAuthRouter(controller: DriverAuthController): Router {
   const router = Router();
   router.post('/send-otp', validateBody(sendOtpSchema), asyncHandler(controller.sendOtp.bind(controller)));

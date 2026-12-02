@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma } from '../../shared/database/prisma.js';
-import { createCompanyAuthMiddleware } from '../company-auth/middlewares/company-auth.middleware.js';
-import { requireCompanyTenant } from '../company-trip-requests/middlewares/company-tenant.middleware.js';
-import { asyncHandler } from '../../shared/utils/async.handler.util.js';
-import { sendSuccess } from '../../shared/utils/response.util.js';
-import { NotFoundError } from '../../shared/errors/app.error.js';
-import { listStatementsQuerySchema, statementIdParamSchema } from '../admin-statements/validations/admin-statements.validation.js';
-import { AdminStatementsService } from '../admin-statements/services/admin-statements.service.js';
-import { PrismaAdminStatementsRepository } from '../admin-statements/repositories/admin-statements.repository.js';
+import { prisma } from '../../shared/database/prisma';
+import { createCompanyAuthMiddleware } from '../company-auth/middlewares/company-auth.middleware';
+import { requireCompanyTenant } from '../company-trip-requests/middlewares/company-tenant.middleware';
+import { asyncHandler } from '../../shared/utils/async.handler.util';
+import { sendSuccess } from '../../shared/utils/response.util';
+import { NotFoundError } from '../../shared/errors/app.error';
+import { listStatementsQuerySchema, statementIdParamSchema } from '../admin-statements/validations/admin-statements.validation';
+import { AdminStatementsService } from '../admin-statements/services/admin-statements.service';
+import { PrismaAdminStatementsRepository } from '../admin-statements/repositories/admin-statements.repository';
 
 export function createCompanyStatementsRouter(db: PrismaClient = prisma): Router {
   const router = Router();

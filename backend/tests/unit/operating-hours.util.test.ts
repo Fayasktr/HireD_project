@@ -4,7 +4,7 @@ import {
   getTomorrowIsoDate,
   isAtOrPastLocalTime,
   toLocalIsoDate,
-} from '../../src/shared/utils/operating-hours.util.js';
+} from '../../src/shared/utils/operating-hours.util';
 
 const IST_CONFIG = {
   startTime: '09:00',

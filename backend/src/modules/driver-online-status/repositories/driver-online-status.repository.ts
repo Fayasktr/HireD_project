@@ -3,7 +3,7 @@ import {
   DriverOnlineStatusRecord,
   DriverOnlineStatusResponse,
   IDriverOnlineStatusRepository,
-} from '../types/driver-online-status.types.js';
+} from '../types/driver-online-status.types';
 
 export class PrismaDriverOnlineStatusRepository implements IDriverOnlineStatusRepository {
   constructor(private readonly prisma: PrismaClient) {}

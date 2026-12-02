@@ -1,5 +1,5 @@
-import { StatementDetailWithRelations } from '../types/admin-statements.types.js';
-import { buildPdfInvoice } from './statement-pdf-invoice.builder.js';
+import { StatementDetailWithRelations } from '../types/admin-statements.types';
+import { buildPdfInvoice } from './statement-pdf-invoice.builder';
 
 export interface IStatementExportPresenter {
   generatePdfInvoice(statement: StatementDetailWithRelations): Buffer;

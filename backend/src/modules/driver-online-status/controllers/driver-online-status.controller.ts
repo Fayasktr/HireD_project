@@ -1,8 +1,8 @@
 import { Request, Response } from 'express';
-import { ValidationError } from '../../../shared/errors/app.error.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { IDriverOnlineStatusService } from '../services/driver-online-status.service.js';
-import { updateOnlineStatusSchema } from '../validations/driver-online-status.validation.js';
+import { ValidationError } from '../../../shared/errors/app.error';
+import { sendSuccess } from '../../../shared/utils/response.util';
+import { IDriverOnlineStatusService } from '../services/driver-online-status.service';
+import { updateOnlineStatusSchema } from '../validations/driver-online-status.validation';
 
 export class DriverOnlineStatusController {
   constructor(private readonly service: IDriverOnlineStatusService) {}

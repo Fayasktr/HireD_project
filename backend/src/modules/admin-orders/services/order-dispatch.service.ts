@@ -1,15 +1,15 @@
-import { env } from '@config/env.config.js';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { NotFoundError, BadRequestError, ForbiddenError, ConflictError } from '@shared/errors/app.error.js';
-import { estimateTransit } from '@shared/utils/distance.util.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { generateSixDigitOtp, normalizeSixDigitOtp } from '@shared/utils/otp.util.js';
-import { toLocalIsoDate } from '@shared/utils/operating-hours.util.js';
-import { INotificationService } from '@modules/notifications/index.js';
+import { env } from '@config/env.config';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { NotFoundError, BadRequestError, ForbiddenError, ConflictError } from '@shared/errors/app.error';
+import { estimateTransit } from '@shared/utils/distance.util';
+import { logger } from '@shared/utils/logger.util';
+import { generateSixDigitOtp, normalizeSixDigitOtp } from '@shared/utils/otp.util';
+import { toLocalIsoDate } from '@shared/utils/operating-hours.util';
+import { INotificationService } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port';
 import {
   AcceptOrderRepoInput,
   AvailabilityWarningDto,
@@ -27,7 +27,7 @@ import {
   OrderStatus,
   ReassignTripDto,
   ReassignedTripResponseDto,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 
 const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
 

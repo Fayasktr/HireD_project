@@ -2,7 +2,7 @@ import type { DriverVerificationStage } from '@prisma/client';
 import type {
   AdminDriverDocumentEntity,
   AdminDriverEntity,
-} from './admin-drivers.entities.types.js';
+} from './admin-drivers.entities.types';
 import type {
   AdminDriverBankFieldRejectionReasons,
   AdminDriverBankRejectedField,
@@ -13,7 +13,7 @@ import type {
   DriverDocumentStatus,
   DriverDocumentType,
   DriverStatus,
-} from './admin-drivers.kyc-bank.types.js';
+} from './admin-drivers.kyc-bank.types';
 
 export type DriverDirectorySortBy =
   | 'createdAt'

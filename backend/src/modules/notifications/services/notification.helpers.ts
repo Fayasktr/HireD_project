@@ -1,7 +1,7 @@
 import { BatchResponse, MulticastMessage } from 'firebase-admin/messaging';
-import { NotFoundError } from '@shared/errors/app.error.js';
-import { ICompanyDeviceRepository } from '../repositories/company-device.repository.js';
-import { IDriverDeviceRepository } from '../repositories/driver-device.repository.js';
+import { NotFoundError } from '@shared/errors/app.error';
+import { ICompanyDeviceRepository } from '../repositories/company-device.repository';
+import { IDriverDeviceRepository } from '../repositories/driver-device.repository';
 import {
   CreateNotificationInput,
   INotificationRepository,
@@ -9,7 +9,7 @@ import {
   MarkNotificationReadResult,
   NotificationDto,
   NotificationListResponse,
-} from '../types/notification.types.js';
+} from '../types/notification.types';
 
 // no-op notification repository for non-db test contexts
 export const noopNotificationRepository: INotificationRepository = {

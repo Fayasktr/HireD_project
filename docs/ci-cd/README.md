@@ -23,7 +23,7 @@ flowchart TD
     Trigger(["Git Event: push / pull_request<br/>(branches: main, develop)"]) --> Job1["Job 1: Detect Changed Areas (changes)<br/>dorny/paths-filter@v4.0.3 (SHA-pinned)"]
 
     subgraph Parallel_Quality_Gates["Parallel Quality Gates (Jobs 2 - 5)"]
-        Job1 -->|"backend/**, docker-compose.yml, ci.yml"| Job2["Job 2: Verify Backend (verify-backend)<br/>• postgres:16 service container (:5432)<br/>• npm ci --prefer-offline<br/>• prisma generate & prisma migrate deploy<br/>• npm run test (Vitest)<br/>• npm run lint (tsc --noEmit)<br/>• npm run build --ignore-scripts"]
+        Job1 -->|"backend/**, docker-compose.yml, ci.yml"| Job2["Job 2: Verify Backend (verify-backend)<br/>• postgres:16 service container (:5432)<br/>• npm ci --prefer-offline<br/>• prisma generate & prisma migrate deploy<br/>• npm run test (Vitest)<br/>• npm run lint (TypeScript and ESLint)<br/>• npm run build --ignore-scripts<br/>• Smoke-test compiled backend"]
         Job1 -->|"b2b-portal/**, ci.yml"| Job3["Job 3: Verify B2B Portal (verify-b2b)<br/>• npm ci --prefer-offline<br/>• npm run lint (oxlint)<br/>• npm run build (tsc -b && vite build)"]
         Job1 -->|"admin-panel/**, ci.yml"| Job4["Job 4: Verify Admin Panel (verify-admin)<br/>• npm ci --prefer-offline<br/>• npm run test (Vitest)<br/>• npm run lint (eslint .)<br/>• npm run build (tsc -b && vite build)"]
         Job1 -->|"driver_app/**, ci.yml"| Job5["Job 5: Verify Flutter Driver App (verify-flutter)<br/>• subosito/flutter-action@v2 (3.47.x)<br/>• cp .env.example .env<br/>• flutter pub get --enforce-lockfile<br/>• flutter analyze --no-pub<br/>• flutter test --no-pub"]
@@ -43,7 +43,7 @@ flowchart TD
 
 | :--- | :--- | :--- | :--- | :--- |
 | **`changes`** | Detect changed areas | Every `push` / `pull_request` on `main`, `develop` | Evaluates `backend/**`, `docker-compose.yml`, `b2b-portal/**`, `admin-panel/**`, `driver_app/**`, `.github/workflows/ci.yml`. | Outputs boolean flags (`backend`, `b2b`, `admin`, `flutter`). |
-| **`verify-backend`** | Verify backend | `needs.changes.outputs.backend == 'true'` | Spins up `postgres:16` on `:5432`; `npm ci`; `prisma:generate`; `prisma migrate deploy`; `npm run test`; `npm run lint` (`tsc --noEmit`); `npm run build --ignore-scripts`. | 0 TypeScript errors, 100% Vitest pass rate, clean `dist/` build. |
+| **`verify-backend`** | Verify backend | `needs.changes.outputs.backend == 'true'` | Starts `postgres:16`, installs dependencies, generates Prisma Client, applies migrations, tests, lints, builds and starts the compiled backend. | TypeScript, ESLint and Vitest pass. The compiled backend serves `/health` and `/api/v1/support` in production mode. |
 | **`verify-b2b`** | Verify B2B portal | `needs.changes.outputs.b2b == 'true'` | `npm ci`; `npm run lint` (`oxlint`); `npm run build` (`tsc -b && vite build`). | 0 lint errors, clean Vite bundle. |
 | **`verify-admin`** | Verify admin panel | `needs.changes.outputs.admin == 'true'` | `npm ci`; `npm run test` (Vitest); `npm run lint` (`eslint .`); `npm run build` (`tsc -b && vite build`). | 100% Vitest pass rate, 0 ESLint errors, clean Vite bundle. |
 | **`verify-flutter`** | Verify Flutter driver app | `needs.changes.outputs.flutter == 'true'` | Sets up Flutter `3.47.x`; copies `.env.example` to `.env`; `flutter pub get --enforce-lockfile`; `flutter analyze --no-pub`; `flutter test --no-pub`. | 0 analyzer issues, 100% Flutter unit/widget test pass rate. |

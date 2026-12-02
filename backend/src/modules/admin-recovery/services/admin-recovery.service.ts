@@ -10,7 +10,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { type INotificationService, noopNotificationService } from '@modules/notifications/index.js';
+import { type INotificationService, noopNotificationService } from '@modules/notifications/index';
 import {
   AdminTripRecoveryEntity,
   IAdminRecoveryRepository,
@@ -28,12 +28,12 @@ import {
   TripDispositionCode,
   RecoverTripDto,
   RecoveredTripResponseDto,
-} from '../types/admin-recovery.types.js';
-import { NotFoundError, BadRequestError, ConflictError, ForbiddenError } from '@shared/errors/app.error.js';
+} from '../types/admin-recovery.types';
+import { NotFoundError, BadRequestError, ConflictError, ForbiddenError } from '@shared/errors/app.error';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port';
 
 export class AdminRecoveryService implements IAdminRecoveryService {
   constructor(

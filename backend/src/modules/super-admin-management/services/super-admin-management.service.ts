@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto';
-import { BadRequestError, DuplicateError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error.js';
-import { IEmailService } from '../../../shared/utils/email.util.js';
-import { IPasswordHasher } from '../../../shared/security/password-hasher.js';
-import { UserStatus } from '../../auth/types/auth.types.js';
+import { BadRequestError, DuplicateError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error';
+import { IEmailService } from '../../../shared/utils/email.util';
+import { IPasswordHasher } from '../../../shared/security/password-hasher';
+import { UserStatus } from '../../auth/types/auth.types';
 import {
   AdminListQuery, AdminRecord, AdminResponse, CreateAdminDto, IAdminManagementRepository,
   ISuperAdminManagementService, ManageableAdminRole, UpdateAdminDto, UpdateAdminStatusDto,
-} from '../types/super-admin-management.types.js';
+} from '../types/super-admin-management.types';
 
 export class SuperAdminManagementService implements ISuperAdminManagementService {
   constructor(

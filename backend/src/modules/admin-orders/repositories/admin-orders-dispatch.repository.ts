@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import { Prisma, PrismaClient, TripPayoutStatus, TripStatus } from '@prisma/client';
-import { calculateChartPayout } from '@shared/payout/driver-chart-payout.calculator.js';
-import { ConflictError, NotFoundError } from '@shared/errors/app.error.js';
-import { lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository.js';
-import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util.js';
-import { releaseReservedCredit, reserveCompanyCredit } from '@shared/credit/revolving-credit.helper.js';
-import { buildRouteShortLabel, extractShortPlaceName } from '@shared/location/short-place-name.util.js';
+import { calculateChartPayout } from '@shared/payout/driver-chart-payout.calculator';
+import { ConflictError, NotFoundError } from '@shared/errors/app.error';
+import { lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository';
+import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util';
+import { releaseReservedCredit, reserveCompanyCredit } from '@shared/credit/revolving-credit.helper';
+import { buildRouteShortLabel, extractShortPlaceName } from '@shared/location/short-place-name.util';
 import {
   AdminTripEntity,
   CreateDirectTripDto,
@@ -16,19 +16,19 @@ import {
   OrderStatus,
   ReassignedTripDriverDto,
   ReassignTripRepoInput,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 import {
   orderDomainInclude,
   toOrderDomain,
   toPrismaOrderStatus,
   toTripDomain,
-} from './admin-orders-analytics.repository.js';
+} from './admin-orders-analytics.repository';
 import {
   driverUserSelect,
   flattenDriverIdentity,
   flattenOrderChildren,
   orderChildrenInclude,
-} from './order-nested.helpers.js';
+} from './order-nested.helpers';
 
 export async function findDriverForDispatch(
   prisma: PrismaClient,

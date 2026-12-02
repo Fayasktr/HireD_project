@@ -2,8 +2,8 @@
  * Invoice email HTML presentation port for published statements.
  */
 
-import { StatementDetailWithRelations } from '../types/admin-statements.types.js';
-import { env } from '../../../config/env.config.js';
+import { StatementDetailWithRelations } from '../types/admin-statements.types';
+import { env } from '../../../config/env.config';
 
 export interface IStatementInvoicePresenter {
   presentInvoiceHtml(statement: StatementDetailWithRelations): string;

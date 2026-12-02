@@ -8,36 +8,36 @@
  * ==============================================================================
  */
 
-import { MonthlyPayoutRepository } from './payouts/monthly-payout.repository.js';
-import { MonthlyPayoutService } from './payouts/monthly-payout.service.js';
-import { monthlyPayoutRouter } from './payouts/monthly-payout.routes.js';
-import { authenticateAdmin } from './middlewares/admin-drivers.middleware.js';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
+import { MonthlyPayoutRepository } from './payouts/monthly-payout.repository';
+import { MonthlyPayoutService } from './payouts/monthly-payout.service';
+import { monthlyPayoutRouter } from './payouts/monthly-payout.routes';
+import { authenticateAdmin } from './middlewares/admin-drivers.middleware';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '@shared/database/prisma.js';
-import { INotificationService } from '@modules/notifications/index.js';
+import { prisma as defaultPrisma } from '@shared/database/prisma';
+import { INotificationService } from '@modules/notifications/index';
 import {
   IAdminDriversRepository,
   IAdminDriversService,
   IAdminDriversController,
-} from './types/admin-drivers.types.js';
-import { PrismaAdminDriversRepository } from './repositories/admin-drivers.repository.js';
-import { AdminDriversService } from './services/admin-drivers.service.js';
-import { AdminDriversController } from './controllers/admin-drivers.controller.js';
-import { AdminDriversContractController } from './controllers/admin-drivers.contract.controller.js';
+} from './types/admin-drivers.types';
+import { PrismaAdminDriversRepository } from './repositories/admin-drivers.repository';
+import { AdminDriversService } from './services/admin-drivers.service';
+import { AdminDriversController } from './controllers/admin-drivers.controller';
+import { AdminDriversContractController } from './controllers/admin-drivers.contract.controller';
 import {
   createAdminDriversRouter,
   createAdminDriverOnboardingRouter,
-} from './routes/admin-drivers.routes.js';
+} from './routes/admin-drivers.routes';
 
-export * from './types/admin-drivers.types.js';
-export * from './validations/admin-drivers.validation.js';
-export * from './repositories/admin-drivers.repository.js';
-export * from './services/admin-drivers.service.js';
-export * from './controllers/admin-drivers.controller.js';
-export * from './middlewares/admin-drivers.middleware.js';
-export * from './routes/admin-drivers.routes.js';
+export * from './types/admin-drivers.types';
+export * from './validations/admin-drivers.validation';
+export * from './repositories/admin-drivers.repository';
+export * from './services/admin-drivers.service';
+export * from './controllers/admin-drivers.controller';
+export * from './middlewares/admin-drivers.middleware';
+export * from './routes/admin-drivers.routes';
 
 export interface AdminDriversModule {
   repository: IAdminDriversRepository;

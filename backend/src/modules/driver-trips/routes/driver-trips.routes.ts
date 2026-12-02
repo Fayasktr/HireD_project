@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { createDriverAccessTokenMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware.js';
-import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
-import { DriverTripsController } from '../controllers/driver-trips.controller.js';
+import { createDriverAccessTokenMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware';
+import { asyncHandler } from '../../../shared/utils/async.handler.util';
+import { DriverTripsController } from '../controllers/driver-trips.controller';
 
 export function createDriverTripsRouter(controller: DriverTripsController): Router {
   const router = Router();

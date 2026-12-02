@@ -1,5 +1,5 @@
-import { scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware.js';
-import { requireCompanyFinance } from '@shared/middleware/company-finance-access.middleware.js';
+import { scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware';
+import { requireCompanyFinance } from '@shared/middleware/company-finance-access.middleware';
 /**
  * ==============================================================================
  * Companies Routes: HTTP Route Definitions (V/Routes in MVCS)
@@ -9,9 +9,9 @@ import { requireCompanyFinance } from '@shared/middleware/company-finance-access
  */
 
 import { RequestHandler, Router } from 'express';
-import { ICompaniesController } from '../controllers/companies.controller.js';
-import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
+import { ICompaniesController } from '../controllers/companies.controller';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles';
 import {
   createCompanySchema,
   companyIdParamSchema,
@@ -20,13 +20,13 @@ import {
   listCompaniesQuerySchema,
   creditAdjustmentSchema,
   creditHistoryQuerySchema,
-} from '../validations/companies.validation.js';
+} from '../validations/companies.validation';
 import {
   honeypotTrap,
   validateBody,
   validateParams,
   validateQuery,
-} from '../middlewares/companies.middleware.js';
+} from '../middlewares/companies.middleware';
 
 export function createCompaniesRouter(
   controller: ICompaniesController,

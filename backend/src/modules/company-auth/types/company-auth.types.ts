@@ -10,9 +10,9 @@ import {
   CompanyLoginMethod,
   CompanyPasskeyEntity,
   CompanyPasswordResetTokenEntity,
-} from './company-auth.entities.types.js';
+} from './company-auth.entities.types';
 
-export * from './company-auth.entities.types.js';
+export * from './company-auth.entities.types';
 
 export interface CompanyRegionDto {
   id: string;

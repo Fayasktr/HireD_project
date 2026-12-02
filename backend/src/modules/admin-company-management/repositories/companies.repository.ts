@@ -7,14 +7,14 @@
  */
 
 import { PrismaClient, Prisma, UserStatus } from '@prisma/client';
-import { BasePrismaRepository } from '../../../shared/database/base.repository.js';
-import { DuplicateError } from '../../../shared/errors/app.error.js';
+import { BasePrismaRepository } from '../../../shared/database/base.repository';
+import { DuplicateError } from '../../../shared/errors/app.error';
 import {
   applyCreditAdjustment,
   buildCompanyCreditSummary,
   recordCompanyCreditLedger,
   CompanyCreditSummary,
-} from '@shared/credit/revolving-credit.helper.js';
+} from '@shared/credit/revolving-credit.helper';
 import {
   CompanyEntity,
   CompanyProps,
@@ -29,7 +29,7 @@ import {
   FindCreditHistoryOptions,
   FindCompaniesQueryOptions,
   ICompaniesRepository,
-} from '../types/companies.types.js';
+} from '../types/companies.types';
 
 const companyWithUserInclude = {
   user: {

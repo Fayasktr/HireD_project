@@ -1,19 +1,19 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { DriverDevicePlatform } from '@prisma/client';
 import type { Messaging, BatchResponse } from 'firebase-admin/messaging';
-import { NotificationService } from '../../src/modules/notifications/services/notification.service.js';
-import { PrismaNotificationRepository } from '../../src/modules/notifications/repositories/notification.repository.js';
+import { NotificationService } from '../../src/modules/notifications/services/notification.service';
+import { PrismaNotificationRepository } from '../../src/modules/notifications/repositories/notification.repository';
 import {
   PrismaDriverDeviceRepository,
   type IDriverDeviceRepository,
   type ActiveDriverDeviceRecord,
-} from '../../src/modules/notifications/repositories/driver-device.repository.js';
-import { InMemoryNotificationRepository } from '../helpers/in-memory-notification.repository.js';
-import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
-import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
-import { AdminDriverEntity, DriverStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+} from '../../src/modules/notifications/repositories/driver-device.repository';
+import { InMemoryNotificationRepository } from '../helpers/in-memory-notification.repository';
+import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service';
+import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository';
+import { AdminDriverEntity, DriverStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 
 describe('NotificationService Unit Tests', () => {
   let mockDeviceRepo: IDriverDeviceRepository;

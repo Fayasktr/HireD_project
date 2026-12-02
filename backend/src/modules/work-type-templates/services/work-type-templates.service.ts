@@ -1,10 +1,10 @@
-import { ConflictError, NotFoundError } from '@shared/errors/app.error.js';
-import type { IWorkTypeTemplatesRepository } from '../repositories/work-type-templates.repository.js';
+import { ConflictError, NotFoundError } from '@shared/errors/app.error';
+import type { IWorkTypeTemplatesRepository } from '../repositories/work-type-templates.repository';
 import type {
   CreateWorkTypeTemplateDto,
   UpdateWorkTypeTemplateDto,
   WorkTypeTemplateRecord,
-} from '../types/work-type-templates.types.js';
+} from '../types/work-type-templates.types';
 
 export class WorkTypeTemplatesService {
   constructor(private readonly repository: IWorkTypeTemplatesRepository) {}

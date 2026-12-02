@@ -4,13 +4,13 @@ import {
   DRIVER_FUEL_CAPABILITIES,
   DRIVER_GEAR_CAPABILITIES,
   DRIVER_VEHICLE_CAPABILITIES,
-} from '../types/driver-onboarding.types.js';
+} from '../types/driver-onboarding.types';
 import {
   completePassbookUploadSchema,
   documentTypeSchema,
   passbookUploadUrlSchema,
-} from '../../../shared/driver-documents/index.js';
-import { upsertDriverAddressSchema } from '../../../shared/driver-address/index.js';
+} from '../../../shared/driver-documents/index';
+import { upsertDriverAddressSchema } from '../../../shared/driver-address/index';
 
 export { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema, upsertDriverAddressSchema };
 

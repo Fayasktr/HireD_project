@@ -1,16 +1,16 @@
 import { Prisma } from '@prisma/client';
-import { BadRequestError } from '@shared/errors/app.error.js';
+import { BadRequestError } from '@shared/errors/app.error';
 import {
   calculateClientFare,
   ClientPricingModeValue,
-} from '@shared/pricing/client-fare-calculator.js';
+} from '@shared/pricing/client-fare-calculator';
 import {
   ClientFareEstimateResponse,
   ClientRateCardBandResponse,
   ClientRateCardResponse,
   ClientRateCardSource,
   CreditStatusResponse,
-} from '../types/price-charts.types.js';
+} from '../types/price-charts.types';
 
 interface RawClientBand {
   id: string;

@@ -1,11 +1,11 @@
-import { BadRequestError } from '@shared/errors/app.error.js';
-import { extractShortPlaceName } from '@shared/location/short-place-name.util.js';
+import { BadRequestError } from '@shared/errors/app.error';
+import { extractShortPlaceName } from '@shared/location/short-place-name.util';
 import {
   IRouteDistanceProvider,
   resolvePrimaryRouteMetrics,
-} from '@shared/routing/route-distance.provider.js';
-import { estimateTransit } from '@shared/utils/distance.util.js';
-import { logger } from '@shared/utils/logger.util.js';
+} from '@shared/routing/route-distance.provider';
+import { estimateTransit } from '@shared/utils/distance.util';
+import { logger } from '@shared/utils/logger.util';
 import {
   B2BTripCategory,
   CompanyTripRequestEntity,
@@ -18,9 +18,9 @@ import {
   OrderStatus,
   SaveCompanyTripRequestDraftDto,
   UpdateCompanyTripRequestDto,
-} from '../types/company-trip-requests.types.js';
-import { createCompanyTripRequestSchema } from '../validations/company-trip-requests.validation.js';
-import { ITripRequestSchedule } from './trip-request-schedule.service.js';
+} from '../types/company-trip-requests.types';
+import { createCompanyTripRequestSchema } from '../validations/company-trip-requests.validation';
+import { ITripRequestSchedule } from './trip-request-schedule.service';
 
 export interface ResolvedVehicleLike {
   id: string;

@@ -1,10 +1,10 @@
 import type { Request, Response } from 'express';
-import { sendSuccess } from '@shared/utils/response.util.js';
-import type { WorkTypeTemplatesService } from '../services/work-type-templates.service.js';
+import { sendSuccess } from '@shared/utils/response.util';
+import type { WorkTypeTemplatesService } from '../services/work-type-templates.service';
 import type {
   CreateWorkTypeTemplateDto,
   UpdateWorkTypeTemplateDto,
-} from '../types/work-type-templates.types.js';
+} from '../types/work-type-templates.types';
 
 export class WorkTypeTemplatesController {
   constructor(private readonly service: WorkTypeTemplatesService) {}

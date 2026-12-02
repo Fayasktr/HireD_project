@@ -4,20 +4,20 @@ import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { PrismaClient, type AdminRole } from '@prisma/client';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { escalateDriverReviews } from '../../src/jobs/driver-review-escalation.js';
-import { calculateOperatingDueAt } from '@shared/utils/operating-hours.util.js';
-import { env } from '@config/env.config.js';
-import { ApprovalsService, PrismaApprovalsRepository, createApprovalsModule } from '@modules/admin-approvals/index.js';
-import { PriceChartsController } from '@modules/admin-price-charts/controllers/price-charts.controller.js';
-import { PrismaPriceChartsRepository } from '@modules/admin-price-charts/repositories/price-charts.repository.js';
-import { createStaffTripCommercialsRouter } from '@modules/admin-price-charts/routes/price-charts.routes.js';
-import { PriceChartsService } from '@modules/admin-price-charts/services/price-charts.service.js';
-import { PrismaDriverTripsRepository } from '@modules/driver-trips/repositories/driver-trips.repository.js';
-import { TripOdometerRepository } from '@modules/trip-odometer/repositories/trip-odometer.repository.js';
-import { TripOdometerService } from '@modules/trip-odometer/services/trip-odometer.service.js';
-import { reassignTripDriver } from '@modules/admin-orders/repositories/admin-orders-dispatch.repository.js';
-import { PrismaAdminTelemetryRepository } from '@modules/admin-telemetry/repositories/admin-telemetry.repository.js';
-import { OUTSOURCED_PAYOUT_HOLD_THRESHOLD } from '@modules/admin-price-charts/services/price-charts.service.js';
+import { escalateDriverReviews } from '../../src/jobs/driver-review-escalation';
+import { calculateOperatingDueAt } from '@shared/utils/operating-hours.util';
+import { env } from '@config/env.config';
+import { ApprovalsService, PrismaApprovalsRepository, createApprovalsModule } from '@modules/admin-approvals/index';
+import { PriceChartsController } from '@modules/admin-price-charts/controllers/price-charts.controller';
+import { PrismaPriceChartsRepository } from '@modules/admin-price-charts/repositories/price-charts.repository';
+import { createStaffTripCommercialsRouter } from '@modules/admin-price-charts/routes/price-charts.routes';
+import { PriceChartsService } from '@modules/admin-price-charts/services/price-charts.service';
+import { PrismaDriverTripsRepository } from '@modules/driver-trips/repositories/driver-trips.repository';
+import { TripOdometerRepository } from '@modules/trip-odometer/repositories/trip-odometer.repository';
+import { TripOdometerService } from '@modules/trip-odometer/services/trip-odometer.service';
+import { reassignTripDriver } from '@modules/admin-orders/repositories/admin-orders-dispatch.repository';
+import { PrismaAdminTelemetryRepository } from '@modules/admin-telemetry/repositories/admin-telemetry.repository';
+import { OUTSOURCED_PAYOUT_HOLD_THRESHOLD } from '@modules/admin-price-charts/services/price-charts.service';
 
 // Use an explicitly configured, migrated test database with synthetic fixtures.
 const url = vi.hoisted(() => {

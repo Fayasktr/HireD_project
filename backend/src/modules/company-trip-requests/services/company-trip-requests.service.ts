@@ -4,31 +4,31 @@ import {
   estimateClientCharge,
   estimateClientChargesForDistances,
   notifyCreditHoldAdmins,
-} from '@shared/credit/revolving-credit.helper.js';
-import { prisma as defaultPrisma } from '@shared/database/prisma.js';
+} from '@shared/credit/revolving-credit.helper';
+import { prisma as defaultPrisma } from '@shared/database/prisma';
 import {
   BadRequestError,
   ERROR_MESSAGES,
   NotFoundError,
   VehicleNotFoundError,
   VehicleUnavailableTodayError,
-} from '@shared/errors/app.error.js';
+} from '@shared/errors/app.error';
 import {
   HaversineRouteDistanceProvider,
   IRouteDistanceProvider,
-} from '@shared/routing/route-distance.provider.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { generateSixDigitOtp, resolveExistingB2bOtp } from '@shared/utils/otp.util.js';
-import { formatLocalDate } from '@shared/utils/schedule-date.util.js';
-import { ICompanyVehicleLookupRepository } from '@modules/company-vehicles/repositories/company-vehicles.repository.js';
+} from '@shared/routing/route-distance.provider';
+import { logger } from '@shared/utils/logger.util';
+import { generateSixDigitOtp, resolveExistingB2bOtp } from '@shared/utils/otp.util';
+import { formatLocalDate } from '@shared/utils/schedule-date.util';
+import { ICompanyVehicleLookupRepository } from '@modules/company-vehicles/repositories/company-vehicles.repository';
 import type {
   CompanyVehicleRecord,
   InlineCompanyVehicleDto,
-} from '@modules/company-vehicles/types/company-vehicles.types.js';
+} from '@modules/company-vehicles/types/company-vehicles.types';
 import {
   ICompanyTripRequestsRepository,
   PrismaCompanyTripRequestsRepository,
-} from '../repositories/company-trip-requests.repository.js';
+} from '../repositories/company-trip-requests.repository';
 import {
   B2BTripCategory,
   CancelOrderRepoInput,
@@ -44,8 +44,8 @@ import {
   OrderTrackingDetails,
   SaveCompanyTripRequestDraftDto,
   UpdateCompanyTripRequestDto,
-} from '../types/company-trip-requests.types.js';
-import { CancelCompanyOrderDto } from '../validations/company-trip-requests.validation.js';
+} from '../types/company-trip-requests.types';
+import { CancelCompanyOrderDto } from '../validations/company-trip-requests.validation';
 import {
   buildCreateDraftInput,
   buildCreateTripRequestInput,
@@ -57,13 +57,13 @@ import {
   resolveUpdatedAuthoritativeTransit,
   resolveUpdatedSchedule,
   validateDraftSubmissionPayload,
-} from './company-trip-requests.helper.js';
-import { IOrderCodeGenerator } from './order-code.service.js';
+} from './company-trip-requests.helper';
+import { IOrderCodeGenerator } from './order-code.service';
 import {
   TripRequestMutationPolicy,
   tripRequestMutationPolicy,
-} from './trip-request-mutation.policy.js';
-import { ITripRequestSchedule } from './trip-request-schedule.service.js';
+} from './trip-request-mutation.policy';
+import { ITripRequestSchedule } from './trip-request-schedule.service';
 
 function createDefaultCreditGuard(): CompanyCreditGuardPort {
   return {

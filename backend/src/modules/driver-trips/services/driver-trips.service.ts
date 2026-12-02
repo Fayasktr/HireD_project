@@ -1,16 +1,16 @@
-import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
+import { INotificationService, noopNotificationService } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port';
 import {
   ITripSupportContactResolver,
   noopTripSupportContactResolver,
   TripSupportContact,
-} from '@shared/ports/trip-support-contact.port.js';
-import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
+} from '@shared/ports/trip-support-contact.port';
+import { IDriverTripsRepository } from '../repositories/driver-trips.repository';
 import {
   AddTripExpenseDto,
   ClosureEvidenceDto,
@@ -37,16 +37,16 @@ import {
   TripHistoryQuery,
   UpdateTripChecklistItemDto,
   VerifyCloseSelfieDto,
-} from '../types/driver-trips.types.js';
-import { DriverConcernService } from './driver-concern.service.js';
-import { DriverTripLifecycleService } from './driver-trip-lifecycle.service.js';
-import { TripCategoryPolicyService } from './trip-category-policy.service.js';
-import { TripExpenseService } from './trip-expense.service.js';
-import { TripHistoryQueryService } from './trip-history-query.service.js';
-import { TripOdometerCrosscheckService } from './trip-odometer-crosscheck.service.js';
-import { TripPresentationMapper } from './trip-presentation.mapper.js';
-import { TripSelfieService } from './trip-selfie.service.js';
-import { TripStatePolicy } from './trip-state.policy.js';
+} from '../types/driver-trips.types';
+import { DriverConcernService } from './driver-concern.service';
+import { DriverTripLifecycleService } from './driver-trip-lifecycle.service';
+import { TripCategoryPolicyService } from './trip-category-policy.service';
+import { TripExpenseService } from './trip-expense.service';
+import { TripHistoryQueryService } from './trip-history-query.service';
+import { TripOdometerCrosscheckService } from './trip-odometer-crosscheck.service';
+import { TripPresentationMapper } from './trip-presentation.mapper';
+import { TripSelfieService } from './trip-selfie.service';
+import { TripStatePolicy } from './trip-state.policy';
 
 export interface IDriverTripsService {
   getMyTrips(driverId: string): Promise<DriverTripsResult>;

@@ -17,7 +17,7 @@ import {
   DriverFuelCapability,
   DriverGearCapability,
 } from '@prisma/client';
-import { ensureAdminUser, ensureDriverProfile, ensureSimpleTrip } from './seed-helpers.js';
+import { ensureAdminUser, ensureDriverProfile, ensureSimpleTrip } from './seed-helpers';
 
 function driverCapabilitiesFromLabel(vehicleLabel: string): {
   vehicleTypes: DriverVehicleCapability[];

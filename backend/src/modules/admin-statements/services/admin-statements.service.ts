@@ -1,4 +1,4 @@
-import type { AdjustStatementDto } from '../validations/admin-statements.validation.js';
+import type { AdjustStatementDto } from '../validations/admin-statements.validation';
 import { Prisma } from '@prisma/client';
 import {
   BadRequestError,
@@ -6,10 +6,10 @@ import {
   DuplicateError,
   ForbiddenError,
   NotFoundError,
-} from '@shared/errors/app.error.js';
-import { emailUtil, IEmailService } from '@shared/utils/email.util.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
+} from '@shared/errors/app.error';
+import { emailUtil, IEmailService } from '@shared/utils/email.util';
+import { logger } from '@shared/utils/logger.util';
+import { INotificationService, noopNotificationService } from '@modules/notifications/index';
 import {
   ExportFormat,
   ExportStatementResultDto,
@@ -30,7 +30,7 @@ import {
   StatementLineItemEntity,
   StatementSummaryDto,
   VerifyStatementDto,
-} from '../types/admin-statements.types.js';
+} from '../types/admin-statements.types';
 import {
   buildSingleStatementExport,
   buildStatementDraftInput,
@@ -39,10 +39,10 @@ import {
   mapStatementLineItemToDto,
   mapStatementToDetailDto,
   mapStatementToSummaryDto,
-} from './admin-statements.mapper.js';
-import { StatementBillingCalculator } from './statement-billing-calculator.js';
-import { IStatementExportPresenter, StatementExportPresenter } from './statement-export-presenter.js';
-import { HtmlStatementInvoicePresenter, IStatementInvoicePresenter } from './statement-invoice-presenter.js';
+} from './admin-statements.mapper';
+import { StatementBillingCalculator } from './statement-billing-calculator';
+import { IStatementExportPresenter, StatementExportPresenter } from './statement-export-presenter';
+import { HtmlStatementInvoicePresenter, IStatementInvoicePresenter } from './statement-invoice-presenter';
 
 export class AdminStatementsService implements IAdminStatementsService {
   private readonly billingCalculator: StatementBillingCalculator;

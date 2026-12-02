@@ -11,17 +11,17 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { PrismaClient, OrderStatus as PrismaOrderStatus } from '@prisma/client';
-import { listTriageOrdersQuerySchema } from '../../src/modules/admin-orders/validations/admin-orders.validation.js';
+import { listTriageOrdersQuerySchema } from '../../src/modules/admin-orders/validations/admin-orders.validation';
 import {
   OrderStatus,
   OrderSource,
   AdminOrderDetailEntity,
   TriageOrderEntity,
   TriageCompanySummaryDto,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
-import { PrismaAdminOrdersRepository } from '../../src/modules/admin-orders/repositories/admin-orders.repository.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
+import { PrismaAdminOrdersRepository } from '../../src/modules/admin-orders/repositories/admin-orders.repository';
 
 describe('Admin orders list database filters', () => {
   it.each([

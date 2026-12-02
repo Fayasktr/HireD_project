@@ -1,26 +1,26 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { getSharedRouteDistanceProvider } from '@shared/routing/cached-route-distance.provider.js';
-import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import { ICompanyTripRequestsRepository, PrismaCompanyTripRequestsRepository } from './repositories/company-trip-requests.repository.js';
-import { ICompanyVehicleLookupRepository, PrismaCompanyVehiclesRepository } from '../company-vehicles/repositories/company-vehicles.repository.js';
-import { CompanyTripRequestsService } from './services/company-trip-requests.service.js';
-import { OrderCodeService } from './services/order-code.service.js';
-import { TripRequestScheduleService } from './services/trip-request-schedule.service.js';
-import { CompanyTripRequestsController } from './controllers/company-trip-requests.controller.js';
-import { createCompanyTripRequestsRouter } from './routes/company-trip-requests.routes.js';
+import { getSharedRouteDistanceProvider } from '@shared/routing/cached-route-distance.provider';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider';
+import { prisma as defaultPrisma } from '../../shared/database/prisma';
+import { ICompanyTripRequestsRepository, PrismaCompanyTripRequestsRepository } from './repositories/company-trip-requests.repository';
+import { ICompanyVehicleLookupRepository, PrismaCompanyVehiclesRepository } from '../company-vehicles/repositories/company-vehicles.repository';
+import { CompanyTripRequestsService } from './services/company-trip-requests.service';
+import { OrderCodeService } from './services/order-code.service';
+import { TripRequestScheduleService } from './services/trip-request-schedule.service';
+import { CompanyTripRequestsController } from './controllers/company-trip-requests.controller';
+import { createCompanyTripRequestsRouter } from './routes/company-trip-requests.routes';
 
-export * from './types/company-trip-requests.types.js';
-export * from './validations/company-trip-requests.validation.js';
-export * from './repositories/company-trip-requests.repository.js';
-export * from './services/company-trip-requests.service.js';
-export * from './services/order-code.service.js';
-export * from './services/trip-request-schedule.service.js';
-export * from './services/trip-request-mutation.policy.js';
-export * from './controllers/company-trip-requests.controller.js';
-export * from './middlewares/company-tenant.middleware.js';
-export * from './routes/company-trip-requests.routes.js';
+export * from './types/company-trip-requests.types';
+export * from './validations/company-trip-requests.validation';
+export * from './repositories/company-trip-requests.repository';
+export * from './services/company-trip-requests.service';
+export * from './services/order-code.service';
+export * from './services/trip-request-schedule.service';
+export * from './services/trip-request-mutation.policy';
+export * from './controllers/company-trip-requests.controller';
+export * from './middlewares/company-tenant.middleware';
+export * from './routes/company-trip-requests.routes';
 
 export interface CompanyTripRequestsModule {
   repository: ICompanyTripRequestsRepository;

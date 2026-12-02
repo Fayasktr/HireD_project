@@ -7,27 +7,27 @@
 
 import {
   NotificationController,
-} from './controllers/notification.controller.js';
+} from './controllers/notification.controller';
 import {
   createAdminNotificationRouter,
   createCompanyNotificationRouter,
   createDriverNotificationRouter,
-} from './routes/notification.routes.js';
+} from './routes/notification.routes';
 import {
   notificationService,
-} from './services/notification.service.js';
+} from './services/notification.service';
 import {
   INotificationService,
-} from './types/notification.types.js';
+} from './types/notification.types';
 
-export * from './types/notification.types.js';
-export * from './validations/notification.validation.js';
-export * from './repositories/company-device.repository.js';
-export * from './repositories/driver-device.repository.js';
-export * from './repositories/notification.repository.js';
-export * from './services/notification.service.js';
-export * from './controllers/notification.controller.js';
-export * from './routes/notification.routes.js';
+export * from './types/notification.types';
+export * from './validations/notification.validation';
+export * from './repositories/company-device.repository';
+export * from './repositories/driver-device.repository';
+export * from './repositories/notification.repository';
+export * from './services/notification.service';
+export * from './controllers/notification.controller';
+export * from './routes/notification.routes';
 
 export interface NotificationModule {
   service: INotificationService;

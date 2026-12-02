@@ -12,8 +12,8 @@ import {
   WalletSalarySummary,
   WalletTransaction,
   WalletTripMetaRecord,
-} from '../types/driver-wallet.types.js';
-import { formatSalaryTitle, istMonthRange } from './driver-wallet.period.js';
+} from '../types/driver-wallet.types';
+import { formatSalaryTitle, istMonthRange } from './driver-wallet.period';
 
 export function toMoneyNumber(value: Prisma.Decimal | number | string): number {
   return Number(new Prisma.Decimal(value).toDecimalPlaces(2).toString());

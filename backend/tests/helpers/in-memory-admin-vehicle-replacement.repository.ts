@@ -12,7 +12,7 @@ import {
   VehicleForReplacementRecord,
   ReplaceVehicleTxInput,
   ReplaceVehicleTxResult,
-} from '../../src/modules/admin-telemetry/types/admin-vehicle-replacement.types.js';
+} from '../../src/modules/admin-telemetry/types/admin-vehicle-replacement.types';
 
 export class InMemoryAdminVehicleReplacementRepository implements IAdminVehicleReplacementRepository {
   public trips = new Map<string, TripForReplacementRecord>();

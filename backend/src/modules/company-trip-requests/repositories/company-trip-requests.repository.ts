@@ -1,7 +1,7 @@
 import { Prisma, PrismaClient, TripCategory, TripStatus } from '@prisma/client';
-import { releaseReservedCredit } from '@shared/credit/revolving-credit.helper.js';
-import { prismaService } from '@shared/database/prisma.js';
-import { getLocalDateRange } from '@shared/utils/schedule-date.util.js';
+import { releaseReservedCredit } from '@shared/credit/revolving-credit.helper';
+import { prismaService } from '@shared/database/prisma';
+import { getLocalDateRange } from '@shared/utils/schedule-date.util';
 import {
   CancelOrderRepoInput,
   CompanyTripRequestEntity,
@@ -12,7 +12,7 @@ import {
   OrderOtpOrderRecord,
   OrderStatus,
   OrderTrackingDetails,
-} from '../types/company-trip-requests.types.js';
+} from '../types/company-trip-requests.types';
 import {
   buildOrderCreateData,
   buildOrderUpdateData,
@@ -22,7 +22,7 @@ import {
   OrderWithTripAssignment,
   rethrowOrderCreateConflict,
   tripAssignmentInclude,
-} from './order-nested.helpers.js';
+} from './order-nested.helpers';
 
 export interface ICompanyTripRequestsRepository {
   runInTransaction?<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;

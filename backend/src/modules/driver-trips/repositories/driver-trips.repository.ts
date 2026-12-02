@@ -1,24 +1,24 @@
 import { isDeepStrictEqual } from 'node:util';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { hasUnapprovedOutsourcedShare } from '@shared/payout/outsourced-share.repository.js';
-import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
-import { convertReservedToUsedCredit, estimateClientCharge } from '@shared/credit/revolving-credit.helper.js';
-import { BadRequestError, ConflictError } from '@shared/errors/app.error.js';
+import { hasUnapprovedOutsourcedShare } from '@shared/payout/outsourced-share.repository';
+import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository';
+import { convertReservedToUsedCredit, estimateClientCharge } from '@shared/credit/revolving-credit.helper';
+import { BadRequestError, ConflictError } from '@shared/errors/app.error';
 import {
   B2cTripType, ClosureEvidenceDto, Coordinates, CustomChecklistConfigItem, CustomChecklistItemDto,
   DriverConcern, DriverPayoutRateConfig, DriverType,
   HandoverChecklistDto, TripCategory,
   TripClosureEmailDelivery, TripEntityType, TripHistoryQuery, TripPayoutHoldStatus, VehicleAnglePhotosDto,
-} from '../types/driver-trips.types.js';
-import { applyChartPayout } from '../services/trip-chart-payout.service.js';
-import { enqueueTripOtpEmail } from './trip-otp-email.repository.js';
-import { TripPayoutSnapshotService, tripPayoutSnapshotService } from '../services/trip-payout-snapshot.service.js';
+} from '../types/driver-trips.types';
+import { applyChartPayout } from '../services/trip-chart-payout.service';
+import { enqueueTripOtpEmail } from './trip-otp-email.repository';
+import { TripPayoutSnapshotService, tripPayoutSnapshotService } from '../services/trip-payout-snapshot.service';
 import {
   ACTIVE_TRIP_INCLUDE, buildCloseExecutionUpdateData, buildCloseExecutionWhere,
   buildHistoryWhere, buildStartExecutionData, closureEvidenceJson,
   HISTORY_DETAILS_INCLUDE, HISTORY_TRIP_INCLUDE, toDriverConcern,
   toHistoryTripDetailsRecord, toHistoryTripRecord, toTripRecord,
-} from './driver-trips.mapper.js';
+} from './driver-trips.mapper';
 
 type DecimalLike = number | string | { toString(): string };
 

@@ -21,7 +21,7 @@ import {
   ConflictError,
   EmailAlreadyExistsError,
   NotFoundError,
-} from '../../../shared/errors/app.error.js';
+} from '../../../shared/errors/app.error';
 import {
   AtomicPasswordResetInput,
   CompanyEntity,
@@ -36,7 +36,7 @@ import {
   ICompanyPasswordResetRepository,
   ICompanyRefreshTokenRepository,
   UpdateCompanyProfileInput,
-} from '../types/company-auth.types.js';
+} from '../types/company-auth.types';
 
 /** Company row + linked user credentials (email/phone/password live on users). */
 type CompanyWithUser = PrismaCompany & {

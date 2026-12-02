@@ -1,11 +1,11 @@
 import { Request, Response } from 'express';
-import { UnauthorizedError } from '../../../shared/errors/app.error.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { ICompanyDashboardService } from '../services/company-dashboard.service.js';
+import { UnauthorizedError } from '../../../shared/errors/app.error';
+import { sendSuccess } from '../../../shared/utils/response.util';
+import { ICompanyDashboardService } from '../services/company-dashboard.service';
 import {
   companyDashboardAnalyticsQuerySchema,
   companyDashboardOverviewQuerySchema,
-} from '../validations/company-dashboard.validation.js';
+} from '../validations/company-dashboard.validation';
 
 export class CompanyDashboardController {
   constructor(private readonly service: ICompanyDashboardService) {}

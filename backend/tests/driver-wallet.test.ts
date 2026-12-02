@@ -1,18 +1,18 @@
 import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
-import { DriverWalletController } from '@modules/driver-wallet/controllers/driver-wallet.controller.js';
+import { DriverWalletController } from '@modules/driver-wallet/controllers/driver-wallet.controller';
 import {
   IDriverWalletRepository,
   PrismaDriverWalletRepository,
-} from '@modules/driver-wallet/repositories/driver-wallet.repository.js';
-import { DriverWalletService } from '@modules/driver-wallet/services/driver-wallet.service.js';
+} from '@modules/driver-wallet/repositories/driver-wallet.repository';
+import { DriverWalletService } from '@modules/driver-wallet/services/driver-wallet.service';
 import {
   istMonthOf,
   istMonthRange,
   istMonthsStartingInRange,
-} from '@modules/driver-wallet/services/driver-wallet.period.js';
-import { parseWalletDateRange } from '@modules/driver-wallet/validations/driver-wallet.validation.js';
+} from '@modules/driver-wallet/services/driver-wallet.period';
+import { parseWalletDateRange } from '@modules/driver-wallet/validations/driver-wallet.validation';
 
 const driverId = '3a15a7da-3dc1-4772-b218-150e6376fc88';
 const now = new Date('2026-11-22T12:00:00.000Z'); // Nov 2026 IST

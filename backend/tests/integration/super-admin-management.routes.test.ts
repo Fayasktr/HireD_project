@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { env } from '../../src/config/env.config.js';
-import { createSuperAdminManagementModule } from '../../src/modules/super-admin-management/index.js';
-import { UserStatus } from '../../src/modules/auth/types/auth.types.js';
+import { createApp } from '../../src/app';
+import { env } from '../../src/config/env.config';
+import { createSuperAdminManagementModule } from '../../src/modules/super-admin-management/index';
+import { UserStatus } from '../../src/modules/auth/types/auth.types';
 import type {
   IAdminManagementRepository,
   AdminListQuery,
@@ -12,7 +12,7 @@ import type {
   ManageableAdminRole,
   StaffRegionSummary,
   UpdateAdminDto,
-} from '../../src/modules/super-admin-management/types/super-admin-management.types.js';
+} from '../../src/modules/super-admin-management/types/super-admin-management.types';
 
 const superAdminId = 'a1111111-1111-1111-1111-111111111111';
 const adminId = 'a2222222-2222-2222-2222-222222222222';

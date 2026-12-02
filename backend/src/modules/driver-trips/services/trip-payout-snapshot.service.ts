@@ -3,7 +3,7 @@ import {
   DriverPayoutRateConfig,
   DriverType,
   PayoutSnapshot,
-} from '../types/driver-trips.types.js';
+} from '../types/driver-trips.types';
 
 type DecimalLike = number | string | Prisma.Decimal | { toString(): string };
 

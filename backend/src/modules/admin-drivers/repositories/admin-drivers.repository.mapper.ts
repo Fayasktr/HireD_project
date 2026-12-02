@@ -9,11 +9,11 @@ import {
   DriverStatus,
   ImpactedUpcomingTripDto,
   DriverPayoutBatchWithRelations,
-} from '../types/admin-drivers.types.js';
+} from '../types/admin-drivers.types';
 import {
   normalizeFieldRejectionReasons,
   normalizeRejectedFields,
-} from '@shared/driver-bank/index.js';
+} from '@shared/driver-bank/index';
 
 export const DRIVER_TIME_ZONE = 'Asia/Kolkata';
 

@@ -52,7 +52,7 @@ import {
   PROD_ROUTES,
   PROD_STAFF,
   type CompanySeed,
-} from './prod-seed-data.js';
+} from './prod-seed-data';
 
 dotenv.config({ path: new URL('../.env', import.meta.url) });
 

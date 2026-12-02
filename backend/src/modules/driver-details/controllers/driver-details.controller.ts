@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema } from '../../../shared/driver-documents/index.js';
+import { sendSuccess } from '../../../shared/utils/response.util';
+import { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema } from '../../../shared/driver-documents/index';
 import {
   patchLocationSchema,
   patchOperationalDetailsSchema,
@@ -8,10 +8,10 @@ import {
   updateLocationSchema,
   updateOperationalDetailsSchema,
   updateVehicleSchema,
-} from '../../driver-onboarding/validations/driver-onboarding.validation.js';
-import { IDriverDetailsService } from '../services/driver-details.service.js';
-import { IDriverVehicleCapabilitiesService } from '../services/driver-vehicle-capabilities.service.js';
-import { IDriverAccountSecurityService } from '../services/driver-account-security.service.js';
+} from '../../driver-onboarding/validations/driver-onboarding.validation';
+import { IDriverDetailsService } from '../services/driver-details.service';
+import { IDriverVehicleCapabilitiesService } from '../services/driver-vehicle-capabilities.service';
+import { IDriverAccountSecurityService } from '../services/driver-account-security.service';
 import {
   changeDriverPasswordSchema,
   completeDocumentUploadSchema,
@@ -24,7 +24,7 @@ import {
   upsertDriverAddressSchema,
   verifyEmailUpdateOtpSchema,
   verifyPhoneUpdateOtpSchema,
-} from '../validations/driver-details.validation.js';
+} from '../validations/driver-details.validation';
 
 export class DriverDetailsController {
   constructor(

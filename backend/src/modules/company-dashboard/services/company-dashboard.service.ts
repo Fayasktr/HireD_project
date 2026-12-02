@@ -1,6 +1,6 @@
 import { OrderStatus, TripStatus } from '@prisma/client';
-import { resolveExistingB2bOtp } from '@shared/utils/otp.util.js';
-import { ICompanyDashboardRepository } from '../repositories/company-dashboard.repository.js';
+import { resolveExistingB2bOtp } from '@shared/utils/otp.util';
+import { ICompanyDashboardRepository } from '../repositories/company-dashboard.repository';
 import {
   CompanyBadgeCounts,
   CompanyDashboardLimits,
@@ -11,7 +11,7 @@ import {
   ScheduledDepartureItem,
   ActiveJourneyItem,
   RecentTransportRequestItem,
-} from '../types/company-dashboard.types.js';
+} from '../types/company-dashboard.types';
 
 interface AnalyticsBucketWindow {
   key: string;

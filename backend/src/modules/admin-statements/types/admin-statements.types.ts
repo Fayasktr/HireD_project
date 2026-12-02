@@ -1,4 +1,4 @@
-import type { AdjustStatementDto } from '../validations/admin-statements.validation.js';
+import type { AdjustStatementDto } from '../validations/admin-statements.validation';
 /**
  * ==============================================================================
  * Admin Statements Module Types & Contracts (EPIC-16: ADM-035 to ADM-039)

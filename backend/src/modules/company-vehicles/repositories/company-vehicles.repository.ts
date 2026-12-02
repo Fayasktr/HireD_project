@@ -1,14 +1,14 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { prisma as defaultPrisma } from '@shared/database/prisma.js';
-import { normalizeIndianRegistrationNumber } from '@shared/validation/vehicle-registration.util.js';
+import { prisma as defaultPrisma } from '@shared/database/prisma';
+import { normalizeIndianRegistrationNumber } from '@shared/validation/vehicle-registration.util';
 import {
   CompanyVehicleRecord,
   CreateCompanyVehicleDto,
   InlineCompanyVehicleDto,
   ListCompanyVehiclesQuery,
   UpdateCompanyVehicleDto,
-} from '../types/company-vehicles.types.js';
+} from '../types/company-vehicles.types';
 
 export type CompanyVehicleDeletionResult = 'deleted' | 'not_found' | 'active_trip';
 

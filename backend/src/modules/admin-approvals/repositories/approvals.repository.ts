@@ -4,12 +4,12 @@ import {
   MAX_CREDIT_AMOUNT,
   notifyCreditLimitReachedOrExceeded,
   recordCompanyCreditLedger,
-} from '@shared/credit/revolving-credit.helper.js';
-import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository.js';
-import { canReviewApproval } from '../approval-review.policy.js';
-import { regionalApprovalWhere } from '@shared/utils/approval-region-scope.util.js';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { enrichApprovalRecords } from './approvals-enrichment.helper.js';
+} from '@shared/credit/revolving-credit.helper';
+import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository';
+import { canReviewApproval } from '../approval-review.policy';
+import { regionalApprovalWhere } from '@shared/utils/approval-region-scope.util';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { enrichApprovalRecords } from './approvals-enrichment.helper';
 import {
   ApprovalRequestRecord,
   ApprovalReviewer,
@@ -17,7 +17,7 @@ import {
   ApprovalStatus,
   IApprovalsRepository,
   ListApprovalsQuery,
-} from '../types/approvals.types.js';
+} from '../types/approvals.types';
 
 interface ClientBandPayload {
   minDistanceKm: number;

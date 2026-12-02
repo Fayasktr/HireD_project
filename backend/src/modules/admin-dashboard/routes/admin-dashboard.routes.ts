@@ -1,12 +1,12 @@
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { authenticateAdmin } from '@shared/middleware/authenticate-admin.middleware.js';
-import { validateQuery } from '@shared/middleware/validate-request.middleware.js';
-import type { AdminDashboardController } from '../controllers/admin-dashboard.controller.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { authenticateAdmin } from '@shared/middleware/authenticate-admin.middleware';
+import { validateQuery } from '@shared/middleware/validate-request.middleware';
+import type { AdminDashboardController } from '../controllers/admin-dashboard.controller';
 import {
   dashboardBaseQuerySchema,
   dashboardTripsQuerySchema,
-} from '../validations/admin-dashboard.validation.js';
+} from '../validations/admin-dashboard.validation';
 
 const DASHBOARD_TRIPS_ROLES = [
   'SUPER_ADMIN',

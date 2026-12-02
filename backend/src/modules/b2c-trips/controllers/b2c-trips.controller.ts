@@ -1,14 +1,14 @@
 import { Request, Response } from 'express';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
-import { ForbiddenError, UnauthorizedError } from '@shared/errors/app.error.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
-import { IB2CTripsService } from '../services/b2c-trips.service.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles';
+import { ForbiddenError, UnauthorizedError } from '@shared/errors/app.error';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
+import { IB2CTripsService } from '../services/b2c-trips.service';
 import {
   createB2CPackageSchema,
   createB2CTripSchema,
   submitCustomerFeedbackSchema,
   updateB2CPackageSchema,
-} from '../validations/b2c-trips.validation.js';
+} from '../validations/b2c-trips.validation';
 
 export class B2CTripsController {
   constructor(private readonly service: IB2CTripsService) {}

@@ -314,10 +314,10 @@ COPY tsconfig*.json ./
 COPY prisma ./prisma/
 
 RUN npm ci
-RUN npx prisma generate
 
 # Compile TypeScript source
 COPY src ./src
+COPY scripts/build.mjs ./scripts/build.mjs
 RUN npm run build
 RUN npm prune --production
 
@@ -342,6 +342,7 @@ COPY --chown=hireduser:hiredgroup --from=builder /usr/src/app/node_modules ./nod
 COPY --chown=hireduser:hiredgroup --from=builder /usr/src/app/dist ./dist
 COPY --chown=hireduser:hiredgroup --from=builder /usr/src/app/prisma ./prisma
 COPY --chown=hireduser:hiredgroup --from=builder /usr/src/app/package.json ./package.json
+COPY --chown=hireduser:hiredgroup config ./config
 
 # Drop root privileges
 USER hireduser

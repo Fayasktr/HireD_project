@@ -1,23 +1,23 @@
-import type { TripSupportContact } from '@shared/ports/trip-support-contact.port.js';
-import { tripClosureOtpField } from '@shared/utils/otp.util.js';
+import type { TripSupportContact } from '@shared/ports/trip-support-contact.port';
+import { tripClosureOtpField } from '@shared/utils/otp.util';
 import {
   buildRouteShortLabel,
   extractShortPlaceName,
-} from '../../../shared/location/short-place-name.util.js';
+} from '../../../shared/location/short-place-name.util';
 import {
   HistoryTripDetailsRecord,
   HistoryTripRecord,
   TripRecord,
-} from '../repositories/driver-trips.repository.js';
+} from '../repositories/driver-trips.repository';
 import {
   DriverTrip,
   TripClosureProgress,
   TripHistoryDetails,
   TripHistoryItem,
   TripStatus,
-} from '../types/driver-trips.types.js';
-import { computeReportingAt } from '@shared/utils/schedule-date.util.js';
-import { tripStatePolicy } from './trip-state.policy.js';
+} from '../types/driver-trips.types';
+import { computeReportingAt } from '@shared/utils/schedule-date.util';
+import { tripStatePolicy } from './trip-state.policy';
 
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
 

@@ -17,14 +17,14 @@ import {
   OrderSource,
   OrderStatus,
   RejectOrderRepoInput,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 import {
   companyUserSelect,
   flattenCompanyContact,
   flattenOrderChildren,
   orderChildrenInclude,
   parsePayrollFreezeFromNotes,
-} from './order-nested.helpers.js';
+} from './order-nested.helpers';
 
 export const orderDomainInclude = {
   ...orderChildrenInclude,

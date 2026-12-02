@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
-import { OrderCodeConflictError } from '../../../shared/errors/app.error.js';
-import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
-import { CompanyTripRequestEntity, CreateOrderRepoInput } from '../types/company-trip-requests.types.js';
+import { OrderCodeConflictError } from '../../../shared/errors/app.error';
+import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository';
+import { CompanyTripRequestEntity, CreateOrderRepoInput } from '../types/company-trip-requests.types';
 
 export interface IOrderCodeGenerator {
   createWithUniqueCode(

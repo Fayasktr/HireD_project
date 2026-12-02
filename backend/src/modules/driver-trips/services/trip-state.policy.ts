@@ -1,4 +1,4 @@
-import { ConflictError } from '@shared/errors/app.error.js';
+import { ConflictError } from '@shared/errors/app.error';
 
 export const TRIP_START_UNLOCK_BUFFER_MS = 60 * 60 * 1000;
 

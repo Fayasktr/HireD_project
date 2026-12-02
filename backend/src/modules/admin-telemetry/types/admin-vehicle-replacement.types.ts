@@ -7,7 +7,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { DecimalLike } from './admin-telemetry.types.js';
+import { DecimalLike } from './admin-telemetry.types';
 
 /**
  * Route parameters for PATCH /api/v1/admin/trips/:id/replace-vehicle

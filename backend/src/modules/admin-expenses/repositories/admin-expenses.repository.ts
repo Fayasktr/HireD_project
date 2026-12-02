@@ -15,7 +15,7 @@ import {
   IAdminExpensesRepository,
   ListExpensesQueryDto,
   UpdateExpenseReviewInput,
-} from '../types/admin-expenses.types.js';
+} from '../types/admin-expenses.types';
 
 const expenseDetailInclude = {
   trip: {

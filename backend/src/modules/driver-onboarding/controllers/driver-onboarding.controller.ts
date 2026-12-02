@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { IDriverOnboardingService } from '../services/driver-onboarding.service.js';
+import { sendSuccess } from '../../../shared/utils/response.util';
+import { IDriverOnboardingService } from '../services/driver-onboarding.service';
 import {
   completePassbookUploadSchema,
   completeUploadSchema,
@@ -13,7 +13,7 @@ import {
   updateVehicleSchema,
   uploadUrlSchema,
   upsertDriverAddressSchema,
-} from '../validations/driver-onboarding.validation.js';
+} from '../validations/driver-onboarding.validation';
 
 export class DriverOnboardingController {
   constructor(private readonly service: IDriverOnboardingService) {}

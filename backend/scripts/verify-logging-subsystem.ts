@@ -15,7 +15,7 @@ import {
   combinedStream,
   errorStream,
   rejectionsStream,
-} from '../src/shared/logging/index.js';
+} from '../src/shared/logging/index';
 
 // ----------------------------------------------------------------------------
 // Child crash sub-process execution mode

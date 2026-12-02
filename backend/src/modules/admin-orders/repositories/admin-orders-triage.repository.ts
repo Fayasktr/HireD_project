@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { env } from '@config/env.config.js';
-import { toLocalIsoDate } from '@shared/utils/operating-hours.util.js';
+import { env } from '@config/env.config';
+import { toLocalIsoDate } from '@shared/utils/operating-hours.util';
 import {
   AdminOrderDetailCompanyDto,
   AdminOrderDetailEntity,
@@ -10,11 +10,11 @@ import {
   OrderSource,
   SuggestedDriverDto,
   TriageOrderEntity,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 import {
   fromPrismaOrderStatus,
   toPrismaOrderStatus,
-} from './admin-orders-analytics.repository.js';
+} from './admin-orders-analytics.repository';
 import {
   companyUserSelect,
   driverUserSelect,
@@ -24,7 +24,7 @@ import {
   flattenTripChildren,
   orderChildrenInclude,
   tripChildrenInclude,
-} from './order-nested.helpers.js';
+} from './order-nested.helpers';
 
 export const triageInclude = {
   ...orderChildrenInclude,

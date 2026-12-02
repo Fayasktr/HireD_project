@@ -1,8 +1,8 @@
 import { TripPayoutHoldStatus } from '@prisma/client';
-import { isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util.js';
-import { ForbiddenError } from '@shared/errors/app.error.js';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util';
+import { ForbiddenError } from '@shared/errors/app.error';
+import { hasPriceVisibility } from '@shared/constants/staff-roles';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import type {
   DashboardActor,
   DashboardAlertItemDto,
@@ -18,7 +18,7 @@ import type {
   EvidenceReviewStatus,
   IAdminDashboardRepository,
   RawDashboardTripRecord,
-} from '../types/admin-dashboard.types.js';
+} from '../types/admin-dashboard.types';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 

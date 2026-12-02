@@ -3,13 +3,13 @@ import { PrismaClient } from '@prisma/client';
 import express from 'express';
 import request from 'supertest';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { PrismaDriverTripsRepository } from '@modules/driver-trips/repositories/driver-trips.repository.js';
-import { TripOtpEmailRepository } from '@modules/driver-trips/repositories/trip-otp-email.repository.js';
-import { createTripOtpLinkRouter } from '@modules/driver-trips/routes/trip-otp-link.routes.js';
-import { signTripOtpLink } from '@modules/driver-trips/services/trip-otp-link.service.js';
-import { EmailUtil } from '@shared/utils/email.util.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { sendPendingTripOtpEmail } from '../../src/jobs/trip-otp-email.job.js';
+import { PrismaDriverTripsRepository } from '@modules/driver-trips/repositories/driver-trips.repository';
+import { TripOtpEmailRepository } from '@modules/driver-trips/repositories/trip-otp-email.repository';
+import { createTripOtpLinkRouter } from '@modules/driver-trips/routes/trip-otp-link.routes';
+import { signTripOtpLink } from '@modules/driver-trips/services/trip-otp-link.service';
+import { EmailUtil } from '@shared/utils/email.util';
+import { logger } from '@shared/utils/logger.util';
+import { sendPendingTripOtpEmail } from '../../src/jobs/trip-otp-email.job';
 
 const secret = 'test-secret-for-trip-otp-links-only';
 const origin = 'https://api.example.test';
@@ -29,7 +29,7 @@ it.each([
   vi.stubEnv('TRIP_OTP_LINK_SECRET', secret);
   vi.resetModules();
   try {
-    const config = import('@config/env.config.js');
+    const config = import('@config/env.config');
     if (allowed) await expect(config).resolves.toMatchObject({ env: { TRIP_OTP_PUBLIC_ORIGIN: linkOrigin } });
     else await expect(config).rejects.toThrow('TRIP_OTP_PUBLIC_ORIGIN: Must be an HTTPS origin');
   } finally {

@@ -5,10 +5,10 @@ import {
   OnboardingDirectoryQueryDto,
   IAdminDriversController,
   IAdminDriversService,
-} from '../types/admin-drivers.types.js';
-import { sendSuccess, sendError } from '@shared/utils/response.util.js';
-import { AppError, UnauthorizedError } from '@shared/errors/app.error.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+} from '../types/admin-drivers.types';
+import { sendSuccess, sendError } from '@shared/utils/response.util';
+import { AppError, UnauthorizedError } from '@shared/errors/app.error';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
 
 export class AdminDriversController implements IAdminDriversController {
   constructor(private readonly service: IAdminDriversService) {}

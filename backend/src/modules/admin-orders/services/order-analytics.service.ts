@@ -3,7 +3,7 @@ import {
   OrderAnalyticsQueryDto,
   OrderAnalyticsResponseDto,
   OrderAnalyticsTimeframe,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;

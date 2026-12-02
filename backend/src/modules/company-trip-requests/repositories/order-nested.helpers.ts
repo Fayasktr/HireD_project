@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
-import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '@shared/errors/app.error.js';
-import { computeReportingAt } from '@shared/utils/schedule-date.util.js';
+import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '@shared/errors/app.error';
+import { computeReportingAt } from '@shared/utils/schedule-date.util';
 import {
   CompanyTripRequestEntity,
   CreateOrderRepoInput,
@@ -12,7 +12,7 @@ import {
   OrderTelemetryInfo,
   OrderTrackingDetails,
   OrderTrackingStep,
-} from '../types/company-trip-requests.types.js';
+} from '../types/company-trip-requests.types';
 
 export function num(value: unknown): number | null {
   if (value === null || value === undefined) return null;

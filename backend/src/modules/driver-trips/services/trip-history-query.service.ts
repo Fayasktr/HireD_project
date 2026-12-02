@@ -1,11 +1,11 @@
-import { NotFoundError } from '../../../shared/errors/app.error.js';
-import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
+import { NotFoundError } from '../../../shared/errors/app.error';
+import { IDriverTripsRepository } from '../repositories/driver-trips.repository';
 import {
   TripHistoryDetails,
   TripHistoryPage,
   TripHistoryQuery,
-} from '../types/driver-trips.types.js';
-import { TripPresentationMapper, tripPresentationMapper } from './trip-presentation.mapper.js';
+} from '../types/driver-trips.types';
+import { TripPresentationMapper, tripPresentationMapper } from './trip-presentation.mapper';
 
 export class TripHistoryQueryService {
   constructor(

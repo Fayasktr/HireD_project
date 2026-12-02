@@ -1,9 +1,9 @@
-import { BadRequestError, ForbiddenError } from '@shared/errors/app.error.js';
+import { BadRequestError, ForbiddenError } from '@shared/errors/app.error';
 import { Request, Response, NextFunction } from 'express';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
-import { sendSuccess } from '@shared/utils/response.util.js';
-import { IAdminOrdersController, IAdminOrdersService, OrderActorContext } from '../types/admin-orders.types.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
+import { sendSuccess } from '@shared/utils/response.util';
+import { IAdminOrdersController, IAdminOrdersService, OrderActorContext } from '../types/admin-orders.types';
 
 export class AdminOrdersController implements IAdminOrdersController {
   constructor(private readonly service: IAdminOrdersService) {}

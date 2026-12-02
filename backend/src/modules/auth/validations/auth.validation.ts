@@ -7,8 +7,8 @@
  */
 
 import { z } from 'zod';
-import { phoneSchema } from '../../../shared/validation/phone.js';
-import { UserRole } from '../types/auth.types.js';
+import { phoneSchema } from '../../../shared/validation/phone';
+import { UserRole } from '../types/auth.types';
 
 /**
  * Zod validation schema for US-001 Admin Secure Login

@@ -1,10 +1,10 @@
-import type { TripActivityEventType } from '@shared/ports/trip-activity-logger.port.js';
+import type { TripActivityEventType } from '@shared/ports/trip-activity-logger.port';
 import type {
   TripActivityCategory,
   TripActivityLogItemDto,
   TripActivityLogRow,
   TripLegacyAuditSource,
-} from '../types/trip-logs.types.js';
+} from '../types/trip-logs.types';
 
 const EVENT_CATEGORY_MAP: Record<TripActivityEventType, TripActivityCategory> = {
   TRIP_CREATED: 'DISPATCH',

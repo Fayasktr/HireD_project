@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
-import { sendSuccess } from '@shared/utils/response.util.js';
-import { MarkAvailableDto, SubmitLeaveRequestDto } from '@modules/leave-requests/index.js';
-import { IDriverAvailabilityService } from '../services/driver-availability.service.js';
+import { sendSuccess } from '@shared/utils/response.util';
+import { MarkAvailableDto, SubmitLeaveRequestDto } from '@modules/leave-requests/index';
+import { IDriverAvailabilityService } from '../services/driver-availability.service';
 
 export class DriverAvailabilityController {
   constructor(private readonly service: IDriverAvailabilityService) {}

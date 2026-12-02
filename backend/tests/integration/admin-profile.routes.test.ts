@@ -5,8 +5,8 @@ import request from 'supertest';
 import type { PrismaClient } from '@prisma/client';
 
 import jwt from 'jsonwebtoken';
-import { env } from '../../src/config/env.config.js';
-import { createAdminProfileRouter } from '../../src/modules/admin-profile/index.js';
+import { env } from '../../src/config/env.config';
+import { createAdminProfileRouter } from '../../src/modules/admin-profile/index';
 
 const admin = { contactEmail: null, contactPhone: null, whatsappOperationsNumber: null, emergencyNumber: null, zones: [], user: { fullName: 'Admin', email: 'admin@example.com' } };
 const findUnique = vi.fn();

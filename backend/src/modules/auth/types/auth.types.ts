@@ -6,7 +6,7 @@
  * ==============================================================================
  */
 
-import { isStaffRole as checkStaffRole } from '../../../shared/constants/staff-roles.js';
+import { isStaffRole as checkStaffRole } from '../../../shared/constants/staff-roles';
 
 export enum UserRole {
   SUPER_ADMIN = 'SUPER_ADMIN',

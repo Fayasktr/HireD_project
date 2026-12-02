@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { sendSuccess } from '@shared/utils/response.util.js';
-import { IDriverTripsService } from '../services/driver-trips.service.js';
+import { sendSuccess } from '@shared/utils/response.util';
+import { IDriverTripsService } from '../services/driver-trips.service';
 import {
   parseAddTripExpenseRequest,
   parseClosureEvidenceRequest,
@@ -17,7 +17,7 @@ import {
   parseTripId,
   parseUpdateChecklistItemRequest,
   parseVerifyCloseSelfieRequest,
-} from '../validations/driver-trips.validation.js';
+} from '../validations/driver-trips.validation';
 
 export class DriverTripsController {
   constructor(private readonly service: IDriverTripsService) {}

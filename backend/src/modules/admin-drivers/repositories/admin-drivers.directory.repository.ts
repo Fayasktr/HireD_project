@@ -11,7 +11,7 @@ import {
   ONBOARDING_DOCUMENT_SLOTS,
   ONBOARDING_QUEUE_STATUSES,
   REQUIRED_KYC_SLOTS,
-} from '../types/admin-drivers.types.js';
+} from '../types/admin-drivers.types';
 import {
   DRIVER_VEHICLE_CAPABILITIES,
   driverPreferredZonesInclude,
@@ -20,7 +20,7 @@ import {
   mapApiEmail,
   mapDriverPreferredZones,
   toDriverCalendarDate,
-} from './admin-drivers.repository.mapper.js';
+} from './admin-drivers.repository.mapper';
 
 // driver directory search, multi-filter, and pagination repository helpers
 export class AdminDriversDirectoryRepository {

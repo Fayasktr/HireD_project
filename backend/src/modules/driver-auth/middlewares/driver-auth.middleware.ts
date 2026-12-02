@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
-import { UnauthorizedError } from '../../../shared/errors/app.error.js';
-import { DriverTokenService, driverTokenService } from '../services/driver-token.service.js';
-import { OnboardingTokenVerifier, onboardingTokenService } from '../../driver-onboarding/services/onboarding-token.service.js';
+import { UnauthorizedError } from '../../../shared/errors/app.error';
+import { DriverTokenService, driverTokenService } from '../services/driver-token.service';
+import { OnboardingTokenVerifier, onboardingTokenService } from '../../driver-onboarding/services/onboarding-token.service';
 
 export function createDriverAccessTokenMiddleware(tokenService: DriverTokenService = driverTokenService) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {

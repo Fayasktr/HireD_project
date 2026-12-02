@@ -6,7 +6,7 @@ import type {
   CreateAdminDriverDto,
   CreateAdminDriverResult,
   CreateDriverPersistenceInput,
-} from './admin-drivers.entities.types.js';
+} from './admin-drivers.entities.types';
 import type {
   ActivateDriverResponseDto,
   AdminDriverBankAccountRecord,
@@ -32,7 +32,7 @@ import type {
   UpdateDriverStatusPersistenceInput,
   UpdateDriverStatusPersistenceResult,
   UpdateDriverStatusResult,
-} from './admin-drivers.kyc-bank.types.js';
+} from './admin-drivers.kyc-bank.types';
 import type {
   AdminDriverListItemDto,
   BatchReviewOnboardingDocumentsDto,
@@ -54,7 +54,7 @@ import type {
   PendingCreditedTripDto,
   ReviewBankDocumentDto,
   SettleDriverPayoutsDto,
-} from './admin-drivers.directory-payout.types.js';
+} from './admin-drivers.directory-payout.types';
 
 import type {
   DriverContractActor,
@@ -62,12 +62,12 @@ import type {
   UpdateDriverContractDto,
   UpdateDriverContractPersistenceInput,
   UpdateDriverContractResponseDto,
-} from './admin-drivers.contract.types.js';
+} from './admin-drivers.contract.types';
 
-export * from './admin-drivers.entities.types.js';
-export * from './admin-drivers.kyc-bank.types.js';
-export * from './admin-drivers.directory-payout.types.js';
-export * from './admin-drivers.contract.types.js';
+export * from './admin-drivers.entities.types';
+export * from './admin-drivers.kyc-bank.types';
+export * from './admin-drivers.directory-payout.types';
+export * from './admin-drivers.contract.types';
 
 // repository contract interface
 export interface IAdminDriversRepository {

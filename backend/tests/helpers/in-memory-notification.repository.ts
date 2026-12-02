@@ -13,7 +13,7 @@ import {
   INotificationRepository,
   NotificationDto,
   NotificationScope,
-} from '../../src/modules/notifications/types/notification.types.js';
+} from '../../src/modules/notifications/types/notification.types';
 
 export class InMemoryNotificationRepository implements INotificationRepository {
   private notifications = new Map<string, NotificationDto>();

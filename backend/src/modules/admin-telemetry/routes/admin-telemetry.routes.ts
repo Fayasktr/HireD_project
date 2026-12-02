@@ -1,23 +1,23 @@
 import { Router, RequestHandler } from 'express';
-import { scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware.js';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
+import { scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
 import {
   authenticateAdmin,
   validateBody,
   validateParams,
   validateQuery,
-} from '../middlewares/admin-telemetry.middleware.js';
-import { IAdminTelemetryController } from '../types/admin-telemetry.types.js';
-import { IAdminVehicleReplacementController } from '../types/admin-vehicle-replacement.types.js';
+} from '../middlewares/admin-telemetry.middleware';
+import { IAdminTelemetryController } from '../types/admin-telemetry.types';
+import { IAdminVehicleReplacementController } from '../types/admin-vehicle-replacement.types';
 import {
   liveTripsQuerySchema,
   tripsListQuerySchema,
   tripIdParamSchema,
-} from '../validations/admin-telemetry.validation.js';
+} from '../validations/admin-telemetry.validation';
 import {
   replaceVehicleBodySchema,
   replaceVehicleParamSchema,
-} from '../validations/admin-vehicle-replacement.validation.js';
+} from '../validations/admin-vehicle-replacement.validation';
 
 export function createAdminTelemetryRouter(
   controller: IAdminTelemetryController,

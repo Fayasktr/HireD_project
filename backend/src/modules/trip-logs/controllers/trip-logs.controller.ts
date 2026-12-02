@@ -1,10 +1,10 @@
 import { NextFunction, Request, Response } from 'express';
-import { sendSuccess } from '@shared/utils/response.util.js';
+import { sendSuccess } from '@shared/utils/response.util';
 import type {
   ITripLogsService,
   TripLogsActorContext,
   TripLogsQueryDto,
-} from '../types/trip-logs.types.js';
+} from '../types/trip-logs.types';
 
 export class TripLogsController {
   constructor(private readonly service: ITripLogsService) {}

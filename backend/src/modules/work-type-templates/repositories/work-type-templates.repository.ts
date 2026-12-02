@@ -4,7 +4,7 @@ import type {
   UpdateWorkTypeTemplateDto,
   WorkTypeChecklistItem,
   WorkTypeTemplateRecord,
-} from '../types/work-type-templates.types.js';
+} from '../types/work-type-templates.types';
 
 export interface IWorkTypeTemplatesRepository {
   listAll(): Promise<WorkTypeTemplateRecord[]>;

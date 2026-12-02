@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
-import { IDriverWalletService } from '../services/driver-wallet.service.js';
-import { WalletTransactionsResult } from '../types/driver-wallet.types.js';
-import { parseWalletDateRange } from '../validations/driver-wallet.validation.js';
+import { IDriverWalletService } from '../services/driver-wallet.service';
+import { WalletTransactionsResult } from '../types/driver-wallet.types';
+import { parseWalletDateRange } from '../validations/driver-wallet.validation';
 
 export class DriverWalletController {
   constructor(private readonly service: IDriverWalletService) {}

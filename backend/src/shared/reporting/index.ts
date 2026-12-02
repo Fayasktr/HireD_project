@@ -11,4 +11,4 @@ export {
   resolveEffectiveRegions,
   type ReportDateRangeFilter,
   type ReportPaginationMeta,
-} from './reporting.helpers.js';
+} from './reporting.helpers';

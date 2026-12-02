@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
-import { BadRequestError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
-import { parseLocalSchedule } from '../../../shared/utils/schedule-date.util.js';
-import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
+import { BadRequestError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error';
+import { parseLocalSchedule } from '../../../shared/utils/schedule-date.util';
+import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository';
 
 export interface ITripRequestSchedule {
   parse(date: string, time: string): Date;

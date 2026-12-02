@@ -20,7 +20,7 @@ import type {
   RegistrationResponseJSON,
   AuthenticationResponseJSON,
 } from '@simplewebauthn/server';
-import { env } from '../../../config/env.config.js';
+import { env } from '../../../config/env.config';
 import {
   AppError,
   BadRequestError,
@@ -28,7 +28,7 @@ import {
   InvalidCredentialsError,
   NotFoundError,
   UnauthorizedError,
-} from '../../../shared/errors/app.error.js';
+} from '../../../shared/errors/app.error';
 import {
   CompanyAuthResult,
   CompanyLoginMethod,
@@ -39,8 +39,8 @@ import {
   ICompanyRefreshTokenRepository,
   ICompanyTokenService,
   PasskeyDto,
-} from '../types/company-auth.types.js';
-import { companyTokenService } from './company-token.service.js';
+} from '../types/company-auth.types';
+import { companyTokenService } from './company-token.service';
 
 type PasskeyServicePorts = ICompanyAccountRepository &
   ICompanyPasskeyRepository &

@@ -1,12 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
-import { AppError, getUserFriendlyErrorMessage, UnauthorizedError } from '@shared/errors/app.error.js';
-import { sendError, sendSuccess } from '@shared/utils/response.util.js';
-import { CompanyTripRequestsService } from '../services/company-trip-requests.service.js';
-import { CompanyTripRequestEntity, OrderStatus } from '../types/company-trip-requests.types.js';
+import { AppError, getUserFriendlyErrorMessage, UnauthorizedError } from '@shared/errors/app.error';
+import { sendError, sendSuccess } from '@shared/utils/response.util';
+import { CompanyTripRequestsService } from '../services/company-trip-requests.service';
+import { CompanyTripRequestEntity, OrderStatus } from '../types/company-trip-requests.types';
 import {
   presentTripRequestDetailItem,
   presentTripRequestListItem,
-} from './company-trip-requests.presenter.js';
+} from './company-trip-requests.presenter';
 
 export class CompanyTripRequestsController {
   constructor(private readonly service: CompanyTripRequestsService) {}

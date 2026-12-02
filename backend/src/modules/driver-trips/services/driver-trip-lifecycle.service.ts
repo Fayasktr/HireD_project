@@ -1,17 +1,17 @@
-import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
-import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
+import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider';
+import { logger } from '@shared/utils/logger.util';
+import { INotificationService, noopNotificationService } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port';
 import {
   ITripSupportContactResolver,
   noopTripSupportContactResolver,
   TripSupportContact,
-} from '@shared/ports/trip-support-contact.port.js';
-import type { IDriverTripsRepository, TripRecord } from '../repositories/driver-trips.repository.js';
+} from '@shared/ports/trip-support-contact.port';
+import type { IDriverTripsRepository, TripRecord } from '../repositories/driver-trips.repository';
 import {
   ClosureEvidenceDto,
   CloseTripDto,
@@ -24,12 +24,12 @@ import {
   SubmitDiscrepancyExplanationResult,
   TripClosureProgress,
   UpdateTripChecklistItemDto,
-} from '../types/driver-trips.types.js';
-import { TripCategoryPolicyService, tripCategoryPolicyService } from './trip-category-policy.service.js';
-import { TripOdometerCrosscheckService, tripOdometerCrosscheckService } from './trip-odometer-crosscheck.service.js';
-import { TripPresentationMapper, tripPresentationMapper } from './trip-presentation.mapper.js';
-import { TripSelfieService } from './trip-selfie.service.js';
-import { TripStatePolicy, tripStatePolicy } from './trip-state.policy.js';
+} from '../types/driver-trips.types';
+import { TripCategoryPolicyService, tripCategoryPolicyService } from './trip-category-policy.service';
+import { TripOdometerCrosscheckService, tripOdometerCrosscheckService } from './trip-odometer-crosscheck.service';
+import { TripPresentationMapper, tripPresentationMapper } from './trip-presentation.mapper';
+import { TripSelfieService } from './trip-selfie.service';
+import { TripStatePolicy, tripStatePolicy } from './trip-state.policy';
 
 const UUID_V4_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

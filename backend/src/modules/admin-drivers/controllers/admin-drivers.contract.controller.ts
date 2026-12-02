@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
-import { AppError, UnauthorizedError } from '@shared/errors/app.error.js';
-import { sendError, sendSuccess } from '@shared/utils/response.util.js';
-import { IAdminDriversService } from '../types/admin-drivers.types.js';
+import { AppError, UnauthorizedError } from '@shared/errors/app.error';
+import { sendError, sendSuccess } from '@shared/utils/response.util';
+import { IAdminDriversService } from '../types/admin-drivers.types';
 
 export class AdminDriversContractController {
   constructor(private readonly service: IAdminDriversService) {}

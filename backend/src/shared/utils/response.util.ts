@@ -4,7 +4,7 @@
 // ==============================================================================
 
 import { Response } from 'express';
-import { ApiResponse } from '../types/common.types.js';
+import { ApiResponse } from '../types/common.types';
 
 export function sendSuccess<T>(
   res: Response,

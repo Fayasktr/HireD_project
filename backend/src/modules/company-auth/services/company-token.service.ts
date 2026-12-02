@@ -9,14 +9,14 @@
 
 import { createHash, randomUUID } from 'node:crypto';
 import { decodeJwt, jwtVerify, SignJWT } from 'jose';
-import { env } from '../../../config/env.config.js';
-import { UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { env } from '../../../config/env.config';
+import { UnauthorizedError } from '../../../shared/errors/app.error';
 import type {
   CompanyAccessTokenPayload,
   CompanySetupTokenPayload,
   ICompanyTokenService,
   IssuedCompanyToken,
-} from '../types/company-auth.types.js';
+} from '../types/company-auth.types';
 
 const encoder = new TextEncoder();
 const ACCESS_AUDIENCE = 'company-api';

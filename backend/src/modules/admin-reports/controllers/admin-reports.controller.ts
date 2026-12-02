@@ -7,13 +7,13 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import {
   IAdminReportsController,
   IAdminReportsService,
-} from '../types/admin-reports.types.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
+} from '../types/admin-reports.types';
+import { sendSuccess } from '../../../shared/utils/response.util';
 
 export class AdminReportsController implements IAdminReportsController {
   constructor(private readonly service: IAdminReportsService) {}

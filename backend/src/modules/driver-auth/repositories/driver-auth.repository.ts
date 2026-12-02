@@ -1,6 +1,6 @@
 import { DriverDevicePlatform, Prisma, PrismaClient, UserStatus } from '@prisma/client';
-import { ConflictError } from '@shared/errors/app.error.js';
-import { DriverAuthStatus, DriverProfile, RegisterDriverDto } from '../types/driver-auth.types.js';
+import { ConflictError } from '@shared/errors/app.error';
+import { DriverAuthStatus, DriverProfile, RegisterDriverDto } from '../types/driver-auth.types';
 
 export interface DriverRecord { id: string; email: string | null; phone: string; passwordHash: string; status: DriverAuthStatus; }
 export interface DriverRefreshTokenRecord {

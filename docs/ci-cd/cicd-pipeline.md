@@ -43,8 +43,9 @@
   2. `npm run prisma:generate`
   3. `npx prisma migrate deploy`
   4. `npm run test` (`vitest run --pool=forks`)
-  5. `npm run lint` (`tsc --noEmit`)
-  6. `npm run build --ignore-scripts` (`tsc -p tsconfig.build.json`)
+  5. `npm run lint` (TypeScript and ESLint)
+  6. `npm run build --ignore-scripts` (compile Node-compatible ESM to `dist/`)
+  7. Start `node dist/server.js` with `NODE_ENV=production` and check `/health` and `/api/v1/support` against the CI environment.
 
 #### Job 3: `verify-b2b`
 - **Condition:** `needs.changes.outputs.b2b == 'true'`

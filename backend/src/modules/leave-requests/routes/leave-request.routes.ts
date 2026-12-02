@@ -1,15 +1,15 @@
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { authenticateAdmin } from '@shared/middleware/authenticate-admin.middleware.js';
-import { validateBody, validateParams, validateQuery } from '@shared/middleware/validate-request.middleware.js';
-import { asyncHandler } from '@shared/utils/async.handler.util.js';
-import { LeaveRequestController } from '../controllers/leave-request.controller.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { authenticateAdmin } from '@shared/middleware/authenticate-admin.middleware';
+import { validateBody, validateParams, validateQuery } from '@shared/middleware/validate-request.middleware';
+import { asyncHandler } from '@shared/utils/async.handler.util';
+import { LeaveRequestController } from '../controllers/leave-request.controller';
 import {
   firstWeekAvailabilitySchema,
   leaveRequestIdParamSchema,
   listLeaveRequestsQuerySchema,
   reviewLeaveRequestSchema,
-} from '../validations/leave-request.validation.js';
+} from '../validations/leave-request.validation';
 
 export function createStaffLeaveRequestsRouter(
   controller: LeaveRequestController,

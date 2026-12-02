@@ -1,10 +1,10 @@
 import { OrderStatus, Prisma, PrismaClient, TripStatus } from '@prisma/client';
-import { prisma as defaultPrisma } from '@shared/database/prisma.js';
+import { prisma as defaultPrisma } from '@shared/database/prisma';
 import {
   CompanyBadgeCounts,
   CompanyDashboardLimits,
   DashboardAnalyticsPeriod,
-} from '../types/company-dashboard.types.js';
+} from '../types/company-dashboard.types';
 
 export interface CompanyDashboardWindow {
   date: string;

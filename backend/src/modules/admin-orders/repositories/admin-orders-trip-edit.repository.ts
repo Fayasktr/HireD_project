@@ -1,4 +1,6 @@
 import { ConflictError } from '@shared/errors/app.error';
+import { lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository';
+import { assertDriverTripSchedule } from '@shared/repositories/driver-trip-schedule.repository';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { adjustCompanyCreditDelta } from '@shared/credit/revolving-credit.helper';
 import {
@@ -112,10 +114,18 @@ export async function applyPreStartTripEdit(
   onBeforeCommit?: (tx: Prisma.TransactionClient, updated: PreStartTripRecord) => Promise<void>,
 ): Promise<PreStartTripRecord> {
   return prisma.$transaction(async (tx) => {
-    const existing = await tx.trip.findUnique({
+    if (dto.driverId !== undefined || dto.scheduledAt !== undefined) {
+      await lockOutsourcedTrip(tx, tripId);
+    }
+    const existing = await tx.trip.findUniqueOrThrow({
       where: { id: tripId },
       select: {
         company: true,
+        driverId: true,
+        scheduledAt: true,
+        scheduledStartAt: true,
+        scheduledEndAt: true,
+        route: { select: { etaMinutes: true } },
         updatedAt: true,
         contact: { select: { contactName: true, contactPhone: true } },
         b2cDetail: { select: { id: true } },
@@ -125,9 +135,26 @@ export async function applyPreStartTripEdit(
     const tripData: Prisma.TripUpdateInput = {
       editAuditLog: updatedAuditLog as unknown as Prisma.InputJsonValue,
     };
-    if (dto.driverId !== undefined) tripData.driver = { connect: { id: dto.driverId } };
+    const driverChanged = dto.driverId !== undefined && dto.driverId !== existing.driverId;
+    const scheduleOffset = dto.scheduledAt ? dto.scheduledAt.getTime() - existing.scheduledAt.getTime() : 0;
+    const scheduledStartAt = existing.scheduledStartAt
+      ? new Date(existing.scheduledStartAt.getTime() + scheduleOffset)
+      : null;
+    const scheduledEndAt = existing.scheduledEndAt
+      ? new Date(existing.scheduledEndAt.getTime() + scheduleOffset)
+      : null;
+    if (driverChanged || scheduleOffset !== 0) {
+      await assertDriverTripSchedule(tx, dto.driverId ?? existing.driverId, {
+        start: scheduledStartAt ?? dto.scheduledAt ?? existing.scheduledAt,
+        end: scheduledEndAt,
+        etaMinutes: existing.route?.etaMinutes,
+      }, tripId);
+    }
+    if (driverChanged) tripData.driver = { connect: { id: dto.driverId } };
     if (dto.scheduledAt !== undefined) {
       tripData.scheduledAt = dto.scheduledAt;
+      if (scheduledStartAt) tripData.scheduledStartAt = scheduledStartAt;
+      if (scheduledEndAt) tripData.scheduledEndAt = scheduledEndAt;
       tripData.pickupDelayAlertedAt = null;
     }
     if (dto.notes !== undefined) tripData.notes = dto.notes;
@@ -197,7 +224,11 @@ export async function applyPreStartTripEdit(
 
     if (updated.order) {
       const orderRoute: Prisma.OrderRouteCreateWithoutOrderInput = {};
-      if (dto.scheduledAt !== undefined) orderRoute.scheduledAt = dto.scheduledAt;
+      if (dto.scheduledAt !== undefined) {
+        orderRoute.scheduledAt = dto.scheduledAt;
+        if (scheduledStartAt) orderRoute.scheduledStartAt = scheduledStartAt;
+        if (scheduledEndAt) orderRoute.scheduledEndAt = scheduledEndAt;
+      }
       if (dto.pickupAddress !== undefined) orderRoute.pickupAddress = dto.pickupAddress;
       if (dto.pickupLatitude !== undefined) orderRoute.pickupLatitude = dto.pickupLatitude;
       if (dto.pickupLongitude !== undefined) orderRoute.pickupLongitude = dto.pickupLongitude;

@@ -10,6 +10,7 @@ import {
   TripStatus,
 } from '@prisma/client';
 import { ConflictError } from '@shared/errors/app.error';
+import { assertDriverTripSchedule } from '@shared/repositories/driver-trip-schedule.repository';
 import { B2CInvoiceResponse, CreateB2CPackageDto, UpdateB2CPackageDto } from '../types/b2c-trips.types';
 
 export interface IB2CTripsRepository {
@@ -142,6 +143,10 @@ export class B2CTripsRepository implements IB2CTripsRepository {
     execution: { dropOtp: string | null } | null;
   }> {
     return this.prisma.$transaction(async (tx) => {
+      await assertDriverTripSchedule(tx, params.driverId, {
+        start: params.scheduledAt,
+        etaMinutes: params.etaMinutes ?? 30,
+      });
       const trip = await tx.trip.create({
         data: {
           code: params.tripCode,

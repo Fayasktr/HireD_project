@@ -12,6 +12,7 @@ import { BadRequestError, ConflictError, ForbiddenError } from '@shared/errors/a
 import { releaseReservedCredit } from '@shared/credit/revolving-credit.helper';
 import { estimateTransit } from '@shared/utils/distance.util';
 import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util';
+import { lockDriverTripSchedule } from '@shared/repositories/driver-trip-schedule.repository';
 import {
   AdminTripRecoveryEntity,
   IAdminRecoveryRepository,
@@ -396,6 +397,7 @@ export class PrismaAdminRecoveryRepository implements IAdminRecoveryRepository {
       }
 
       const driverRegion = source.pickupRegionId;
+      await lockDriverTripSchedule(tx, input.rescueDriverId);
       const driver = await tx.driver.findFirst({
         where: {
           id: input.rescueDriverId,

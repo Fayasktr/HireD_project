@@ -164,6 +164,7 @@ describe('Trip pickupRegionId persistence on dispatch and direct/backdated creat
       scheduledAt: new Date('2026-11-29T08:00:00.000Z'),
     });
     const tx = {
+      $queryRaw: vi.fn(),
       order: {
         findUniqueOrThrow: vi.fn().mockResolvedValue({
           id: 'order-1',
@@ -221,6 +222,7 @@ describe('Trip pickupRegionId persistence on dispatch and direct/backdated creat
       },
       trip: {
         findUnique: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
         create: tripCreate,
       },
       driver: {
@@ -260,17 +262,17 @@ describe('Trip pickupRegionId persistence on dispatch and direct/backdated creat
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-    const directPrisma = {
+    const directTx = {
+      $queryRaw: vi.fn(),
       trip: {
         findUnique: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
         create: tripCreate,
       },
-      driver: {
-        findUnique: vi.fn().mockResolvedValue(null),
-      },
-      driverPayoutChart: {
-        findFirst: vi.fn().mockResolvedValue(null),
-      },
+    };
+    const directPrisma = {
+      trip: directTx.trip,
+      $transaction: vi.fn((cb: (client: typeof directTx) => Promise<unknown>) => cb(directTx)),
     } as unknown as PrismaClient;
 
     await createDirectTrip(

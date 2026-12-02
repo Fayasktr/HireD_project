@@ -27,6 +27,17 @@ services:
     networks:
       - hired-net
 
+  migrator:
+    image: ${MIGRATOR_IMAGE:-unused}
+    profiles: ["migrate"]
+    init: true
+    env_file:
+      - ./backend/.env
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - hired-net
+
   postgres:
     image: postgres:18
     container_name: hired-postgres

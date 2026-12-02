@@ -36,6 +36,9 @@ export interface TripRecord {
   /** From linked order when category is OTHER_WORKS; otherwise null. */
   workType: string | null;
   scheduledAt: Date;
+  scheduledStartAt?: Date | null;
+  scheduledEndAt?: Date | null;
+  reportingAt?: Date | null;
   pickupLatitude: DecimalLike;
   pickupLongitude: DecimalLike;
   destinationLatitude: DecimalLike;
@@ -150,6 +153,9 @@ export interface HistoryTripRecord {
   id: string;
   code: string;
   scheduledAt: Date;
+  scheduledStartAt?: Date | null;
+  scheduledEndAt?: Date | null;
+  reportingAt?: Date | null;
   endedAt: Date;
   pickupAddress: string;
   dropAddress: string;

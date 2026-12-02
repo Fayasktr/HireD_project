@@ -73,7 +73,11 @@ export class DriverTripLifecycleService {
     this.policy.requireAssigned(trip.status, 'Only an assigned trip can be started');
 
     const startedAt = this.now();
-    this.policy.requireWithinStartWindow(trip.scheduledAt, startedAt);
+    this.policy.requireWithinStartWindow(
+      trip.scheduledStartAt ?? trip.scheduledAt,
+      startedAt,
+      trip.reportingAt
+    );
 
     // validate category-specific start evidence
     const evidenceKeys = this.categoryPolicy.validateStartEvidence(trip, dto);

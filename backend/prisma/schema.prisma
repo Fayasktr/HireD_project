@@ -662,6 +662,9 @@ model Trip {
   closureEvidence       Json?          @map("closure_evidence")
   customChecklistConfig Json?          @map("custom_checklist_config")
   scheduledAt           DateTime       @map("scheduled_at") @db.Timestamptz(6)
+  scheduledStartAt      DateTime?      @map("scheduled_start_at") @db.Timestamptz(6)
+  scheduledEndAt        DateTime?      @map("scheduled_end_at") @db.Timestamptz(6)
+  reportingAt           DateTime?      @map("reporting_at") @db.Timestamptz(6)
   /// Display / guest label for registered or one-time requesters (not a company_id FK)
   company               String                     @db.VarChar(200)
   notes                 String?                    @db.VarChar(2000)
@@ -705,6 +708,7 @@ model Trip {
 
   @@index([recoveryOrderId])
   @@index([driverId, status, scheduledAt])
+  @@index([driverId, status, scheduledStartAt])
   @@index([pickupRegionId])
   @@index([category])
   @@index([isBackdated])
@@ -920,13 +924,17 @@ model OrderRoute {
   dropShortName   String?   @map("drop_short_name") @db.VarChar(150)
   dropLatitude    Decimal?  @map("drop_latitude") @db.Decimal(9, 6)
   dropLongitude   Decimal?  @map("drop_longitude") @db.Decimal(9, 6)
-  scheduledAt     DateTime? @map("scheduled_at") @db.Timestamptz(6)
-  distanceKm      Decimal?  @map("distance_km") @db.Decimal(10, 2)
-  etaMinutes      Int?      @map("eta_minutes")
+  scheduledAt      DateTime? @map("scheduled_at") @db.Timestamptz(6)
+  scheduledStartAt DateTime? @map("scheduled_start_at") @db.Timestamptz(6)
+  scheduledEndAt   DateTime? @map("scheduled_end_at") @db.Timestamptz(6)
+  reportingAt      DateTime? @map("reporting_at") @db.Timestamptz(6)
+  distanceKm       Decimal?  @map("distance_km") @db.Decimal(10, 2)
+  etaMinutes       Int?      @map("eta_minutes")
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([scheduledAt])
+  @@index([scheduledStartAt])
   @@map("order_routes")
 }
 

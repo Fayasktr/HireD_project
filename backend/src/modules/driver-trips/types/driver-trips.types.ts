@@ -92,6 +92,9 @@ export interface DriverTrip {
   /** OTHER_WORKS label from the source order; null for other categories. */
   workType: string | null;
   scheduledAt: string;
+  scheduledStartAt?: string | null;
+  scheduledEndAt?: string | null;
+  reportingAt?: string | null;
   scheduledLabel: string;
   isToday: boolean;
   startLocked: boolean;

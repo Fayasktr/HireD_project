@@ -432,12 +432,97 @@ Map<String, dynamic> backendDriverTripsListPayload(
 ) =>
     {'trips': trips};
 
+/// Updated API shape: vehicle, secondaryVehicle, vehicleChangeDetails,
+/// contactEmail, startLocation, expenses (Dec 2026 backend update).
+Map<String, dynamic> vehicleChangeWithVehiclesPayload() {
+  Map<String, dynamic> vehicle(
+    String id,
+    String model,
+    String reg,
+    String transmission,
+    String fuel,
+    String type,
+  ) =>
+      {
+        'id': id,
+        'makeAndModel': model,
+        'registrationNumber': reg,
+        'transmission': transmission,
+        'fuelType': fuel,
+        'vehicleType': type,
+        'automatic': transmission == 'AUTOMATIC',
+        'isElectric': false,
+      };
+
+  final primary =
+      vehicle('veh-1', 'Maruti Dzire', 'KL07AA1111', 'MANUAL', 'PETROL', 'SEDAN');
+  final secondary = vehicle(
+      'veh-2', 'Hyundai Creta', 'KL07BB2222', 'AUTOMATIC', 'DIESEL', 'SUV');
+
+  return {
+    ...backendDriverTripBase(
+      id: 'vc-new-1',
+      code: 'TRP-20261202-4036',
+      category: 'VEHICLE_CHANGE',
+      status: 'ongoing',
+      startedAt: '2026-12-02T18:30:00.000Z',
+      startOdometerReading: 42100,
+    ),
+    'contactEmail': 'john@jdprivate.example',
+    'startLocation': _coord(9.972516, 76.396526),
+    'vehicle': primary,
+    'secondaryVehicle': secondary,
+    'vehicleChangeDetails': {
+      'primaryVehicle': primary,
+      'secondaryVehicle': secondary,
+      'legs': [
+        {
+          'leg': 1,
+          'role': 'PRIMARY',
+          'vehicle': primary,
+          'pickup': _coord(9.972516, 76.396526),
+          'destination': _coord(9.933343, 76.439387),
+          'pickupAddress': 'Ambalamugal',
+          'dropAddress': 'Thiruvaniyoor',
+          'routeShortLabel': 'Ambalamugal → Thiruvaniyoor',
+          'distanceKm': 8,
+          'etaMinutes': 16,
+        },
+        {
+          'leg': 2,
+          'role': 'SECONDARY',
+          'vehicle': secondary,
+          'pickup': _coord(9.933343, 76.439387),
+          'destination': _coord(9.972516, 76.396526),
+          'pickupAddress': 'Thiruvaniyoor',
+          'dropAddress': 'Ambalamugal',
+          'routeShortLabel': 'Thiruvaniyoor → Ambalamugal',
+          'distanceKm': 8,
+          'etaMinutes': 16,
+        },
+      ],
+    },
+    'expenses': [
+      {
+        'id': 'exp-uuid',
+        'type': 'TOLL',
+        'amount': 150,
+        'description': 'NH bypass toll',
+        'receiptPath': 'trip-expenses/exp-uuid.jpg',
+        'status': 'SUBMITTED',
+        'createdAt': '2026-12-02T18:35:00.000Z',
+      },
+    ],
+  };
+}
+
 Map<String, dynamic> ongoingResumableClosurePayload({
   int savedExpenseCount = 0,
   bool zeroExpensesConfirmed = false,
   bool closureEvidenceSubmitted = false,
   bool otpRequired = true,
   String emailRequestStatus = 'NOT_REQUESTED',
+  String? emailLinkExpiresAt,
   String nextStep = 'EXPENSES',
   bool hasCloseSelfie = false,
   String category = 'DELIVERY',
@@ -451,12 +536,14 @@ Map<String, dynamic> ongoingResumableClosurePayload({
       hasCloseSelfie: hasCloseSelfie,
       startedAt: '2026-11-24T04:45:00.000Z',
       startOdometerReading: 12000,
+      // Live backend keys (TripClosureProgress), not legacy app-invented keys.
       closureProgress: {
-        'savedExpenseCount': savedExpenseCount,
+        'expenseCount': savedExpenseCount,
         'zeroExpensesConfirmed': zeroExpensesConfirmed,
-        'closureEvidenceSubmitted': closureEvidenceSubmitted,
+        'evidenceSubmitted': closureEvidenceSubmitted,
         'otpRequired': otpRequired,
-        'emailRequestStatus': emailRequestStatus,
+        'emailStatus': emailRequestStatus,
+        'emailLinkExpiresAt': emailLinkExpiresAt,
         'nextStep': nextStep,
       },
     );

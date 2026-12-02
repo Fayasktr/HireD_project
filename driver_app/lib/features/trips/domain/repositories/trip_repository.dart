@@ -2,6 +2,8 @@ import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
 import 'package:driver_app/features/trips/domain/entities/closure_otp_dispatch_result.dart';
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
+import 'package:driver_app/features/trips/domain/entities/save_trip_checklist_item_request.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
@@ -18,6 +20,13 @@ abstract class TripRepository {
   Future<Either<Failure, Trip>> startTrip({
     required String tripId,
     required StartTripRequest request,
+  });
+
+  /// Saves one OTHER_WORKS checklist answer; returns the full saved list.
+  Future<Either<Failure, List<CustomChecklistItemCompletion>>>
+      saveChecklistItem({
+    required String tripId,
+    required SaveTripChecklistItemRequest request,
   });
 
   /// Upload start selfie immediately; returns S3 object key.

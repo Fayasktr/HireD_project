@@ -25,6 +25,7 @@ String bankDetailsErrorMessage(Failure failure) {
     NotFoundFailure() => raw.isEmpty
         ? OnboardingStrings.bankSaveFailed
         : raw,
+    _ => raw.isEmpty ? OnboardingStrings.bankSaveFailed : raw,
   };
 }
 

@@ -23,11 +23,21 @@ class TripPushNotice {
 class TripPushEventStore extends ChangeNotifier {
   TripPushNotice? _notice;
   int _listRefreshRevision = 0;
+  int _pushReceivedRevision = 0;
 
   TripPushNotice? get notice => _notice;
 
   /// Bumped when trips list should reload from the network.
   int get listRefreshRevision => _listRefreshRevision;
+
+  /// Bumped on every FCM data payload (foreground, opened, or initial).
+  int get pushReceivedRevision => _pushReceivedRevision;
+
+  /// Any push arrived — notifications list/badge should re-fetch.
+  void notePushReceived() {
+    _pushReceivedRevision++;
+    notifyListeners();
+  }
 
   void applyEdit({
     required String tripId,
@@ -70,5 +80,6 @@ class TripPushEventStore extends ChangeNotifier {
   void reset() {
     _notice = null;
     _listRefreshRevision = 0;
+    _pushReceivedRevision = 0;
   }
 }

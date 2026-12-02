@@ -10,8 +10,7 @@ import 'package:driver_app/features/notifications/domain/usecases/mark_notificat
 import 'package:driver_app/features/notifications/presentation/content/notifications_strings.dart';
 import 'package:driver_app/features/notifications/presentation/controllers/notifications_controller.dart';
 import 'package:driver_app/features/notifications/presentation/widgets/notifications_bell_button.dart';
-import 'package:driver_app/features/notifications/presentation/widgets/notifications_popover_sheet.dart';
-import 'package:driver_app/shared/widgets/app_bottom_sheet.dart';
+import 'package:driver_app/features/notifications/presentation/widgets/notifications_popover_panel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -20,16 +19,15 @@ DriverNotification _n(
   String id, {
   bool read = false,
   String title = 'Trip assigned',
-}) =>
-    DriverNotification(
-      id: id,
-      title: title,
-      body: 'Body $id',
-      type: 'TRIP_ASSIGNED',
-      data: const {'tripId': 't1'},
-      isRead: read,
-      createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
-    );
+}) => DriverNotification(
+  id: id,
+  title: title,
+  body: 'Body $id',
+  type: 'TRIP_ASSIGNED',
+  data: const {'tripId': 't1'},
+  isRead: read,
+  createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
+);
 
 class _FakeRepository implements NotificationsRepository {
   _FakeRepository(this.result);
@@ -42,8 +40,7 @@ class _FakeRepository implements NotificationsRepository {
   Future<Either<Failure, DriverNotificationPage>> getNotifications({
     int page = 1,
     int limit = 20,
-  }) async =>
-      result;
+  }) async => result;
 
   @override
   Future<Either<Failure, Unit>> markAsRead(String notificationId) async {
@@ -75,22 +72,16 @@ Future<NotificationsController> _pumpSheet(
     MaterialApp(
       theme: AppTheme.lightTheme,
       home: Scaffold(
-        body: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => showAppBottomSheet<void>(
-              context: context,
-              builder: (_) => NotificationsPopoverSheet(
-                controller: controller,
-                onNotificationTap: onTap ?? (_) {},
-              ),
-            ),
-            child: const Text('open'),
+        body: Align(
+          alignment: Alignment.topRight,
+          child: NotificationsPopoverPanel(
+            controller: controller,
+            onNotificationTap: onTap ?? (_) {},
           ),
         ),
       ),
     ),
   );
-  await tester.tap(find.text('open'));
   await tester.pump();
   unawaited(controller.refresh());
   await tester.pump();
@@ -135,20 +126,19 @@ void main() {
       );
 
       expect(find.byType(Badge), findsNothing);
-      expect(
-        find.bySemanticsLabel(RegExp(r'^Notifications$')),
-        findsOneWidget,
-      );
+      expect(find.bySemanticsLabel(RegExp(r'^Notifications$')), findsOneWidget);
     });
   });
 
-  group('NotificationsPopoverSheet', () {
-    testWidgets('groups NEW and EARLIER with mark-all-as-read',
-        (tester) async {
+  group('NotificationsPopoverPanel', () {
+    testWidgets('groups NEW and EARLIER with mark-all-as-read', (tester) async {
       final repo = _FakeRepository(
         Right(
           DriverNotificationPage(
-            notifications: [_n('a'), _n('b', read: true, title: 'Old news')],
+            notifications: [
+              _n('a'),
+              _n('b', read: true, title: 'Old news'),
+            ],
             totalCount: 2,
             unreadCount: 1,
             hasMore: false,
@@ -176,8 +166,9 @@ void main() {
       expect(find.text(NotificationsStrings.markAllAsRead), findsNothing);
     });
 
-    testWidgets('shows the empty state when there are no notifications',
-        (tester) async {
+    testWidgets('shows the empty state when there are no notifications', (
+      tester,
+    ) async {
       final repo = _FakeRepository(
         const Right(
           DriverNotificationPage(
@@ -194,8 +185,7 @@ void main() {
       expect(find.text(NotificationsStrings.emptyBody), findsOneWidget);
     });
 
-    testWidgets('shows an error with retry when loading fails',
-        (tester) async {
+    testWidgets('shows an error with retry when loading fails', (tester) async {
       final repo = _FakeRepository(
         const Left(NetworkFailure('No internet connection')),
       );

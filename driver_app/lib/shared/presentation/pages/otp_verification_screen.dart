@@ -33,6 +33,7 @@ class OtpVerificationScreen extends StatefulWidget {
     this.resendSecondsRemaining = 0,
     this.verifyLabel = 'Verify',
     this.errorMessage,
+    this.infoMessage,
   });
 
   final OtpVerificationMode mode;
@@ -46,6 +47,9 @@ class OtpVerificationScreen extends StatefulWidget {
   final int resendSecondsRemaining;
   final String verifyLabel;
   final String? errorMessage;
+
+  /// Inline notice shown in the body (avoids a floating snackbar over Verify).
+  final String? infoMessage;
 
   @override
   State<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
@@ -215,6 +219,29 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                  ],
+                  if (widget.infoMessage != null) ...[
+                    const SizedBox(height: AppDimensions.space16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.space12,
+                        vertical: AppDimensions.space10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.infoLight,
+                        borderRadius:
+                            BorderRadius.circular(AppDimensions.radiusMd),
+                        border: Border.all(color: AppColors.infoBorder),
+                      ),
+                      child: Text(
+                        widget.infoMessage!,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.bodyMedium(
+                          color: AppColors.infoText,
+                        ),
+                      ),
+                    ),
                   ],
                   const SizedBox(height: AppDimensions.space20),
                   OtpInputRow(

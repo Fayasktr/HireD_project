@@ -21,6 +21,10 @@ class TripManagementEndpointManager {
   static String tripStartingApiEndpoint(String tripId) =>
       '$_base/$tripId/start';
 
+  /// `PATCH /api/v1/driver/trips/:tripId/checklist`
+  static String tripChecklistItemApiEndpoint(String tripId) =>
+      '$_base/$tripId/checklist';
+
   /// `POST /api/v1/driver/trips/:tripId/expenses/receipt/upload-url`
   static String tripExpenseReceiptUploadUrlApiEndpoint(String tripId) =>
       '$_base/$tripId/expenses/receipt/upload-url';

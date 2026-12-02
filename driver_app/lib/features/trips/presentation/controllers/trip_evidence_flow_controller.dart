@@ -8,13 +8,125 @@ import 'package:driver_app/features/trips/domain/services/trip_evidence_requirem
 import 'package:driver_app/features/trips/presentation/view_models/trip_evidence_flow_step.dart';
 import 'package:flutter/foundation.dart';
 
+/// Snapshot of in-progress evidence wizard state (in-session draft).
+class TripEvidenceDraft {
+  TripEvidenceDraft.fromFlow(TripEvidenceFlowController flow)
+    : step = flow.step,
+      frontPath = flow.frontPath,
+      backPath = flow.backPath,
+      leftPath = flow.leftPath,
+      rightPath = flow.rightPath,
+      secondaryFrontPath = flow.secondaryFrontPath,
+      secondaryBackPath = flow.secondaryBackPath,
+      secondaryLeftPath = flow.secondaryLeftPath,
+      secondaryRightPath = flow.secondaryRightPath,
+      keyHandoverConfirmed = flow.keyHandoverConfirmed,
+      handoverNotes = flow.handoverNotes,
+      checklistCompletions = Map.of(flow.checklistCompletions),
+      checklistPhotoPaths = Map.of(flow.checklistPhotoPaths),
+      checklistNumberInputs = Map.of(flow.checklistNumberInputs),
+      checklistTextValues = Map.of(flow.checklistTextValues),
+      startSelfieObjectKey = flow.startSelfieObjectKey,
+      closeSelfieVerified = flow.closeSelfieVerified,
+      startOdometerReading = flow.startOdometerReading,
+      startOdometerPhotoPath = flow.startOdometerPhotoPath,
+      endOdometerReading = flow.endOdometerReading,
+      endOdometerPhotoPath = flow.endOdometerPhotoPath;
+
+  final TripEvidenceFlowStep step;
+  final String? frontPath;
+  final String? backPath;
+  final String? leftPath;
+  final String? rightPath;
+  final String? secondaryFrontPath;
+  final String? secondaryBackPath;
+  final String? secondaryLeftPath;
+  final String? secondaryRightPath;
+  final bool keyHandoverConfirmed;
+  final String? handoverNotes;
+  final Map<String, bool> checklistCompletions;
+  final Map<String, String> checklistPhotoPaths;
+  final Map<String, String> checklistNumberInputs;
+  final Map<String, String> checklistTextValues;
+  final String? startSelfieObjectKey;
+  final bool closeSelfieVerified;
+  final double? startOdometerReading;
+  final String? startOdometerPhotoPath;
+  final double? endOdometerReading;
+  final String? endOdometerPhotoPath;
+
+  void applyTo(TripEvidenceFlowController flow) {
+    flow
+      ..frontPath = frontPath
+      ..backPath = backPath
+      ..leftPath = leftPath
+      ..rightPath = rightPath
+      ..secondaryFrontPath = secondaryFrontPath
+      ..secondaryBackPath = secondaryBackPath
+      ..secondaryLeftPath = secondaryLeftPath
+      ..secondaryRightPath = secondaryRightPath
+      ..keyHandoverConfirmed = keyHandoverConfirmed
+      ..handoverNotes = handoverNotes
+      ..startSelfieObjectKey = startSelfieObjectKey
+      ..closeSelfieVerified = closeSelfieVerified
+      ..startOdometerReading = startOdometerReading
+      ..startOdometerPhotoPath = startOdometerPhotoPath
+      ..endOdometerReading = endOdometerReading
+      ..endOdometerPhotoPath = endOdometerPhotoPath;
+    flow.checklistCompletions.addAll(checklistCompletions);
+    flow.checklistPhotoPaths.addAll(checklistPhotoPaths);
+    flow.checklistNumberInputs.addAll(checklistNumberInputs);
+    flow.checklistTextValues.addAll(checklistTextValues);
+    if (flow.plan.contains(step)) flow.goTo(step);
+  }
+}
+
 /// Presentation state machine for Phase 2 evidence start/close.
 class TripEvidenceFlowController extends ChangeNotifier {
   TripEvidenceFlowController({required Trip trip})
-      : _trip = trip,
-        _plan = TripEvidenceFlowPlan.forTrip(trip),
-        _reqs = TripEvidenceRequirements.forTrip(trip),
-        _step = TripEvidenceFlowPlan.forTrip(trip).steps.first;
+    : _trip = trip,
+      _plan = TripEvidenceFlowPlan.forTrip(trip),
+      _reqs = TripEvidenceRequirements.forTrip(trip),
+      _step = TripEvidenceFlowPlan.forTrip(trip).steps.first {
+    _seedSavedChecklist();
+  }
+
+  void _seedSavedChecklist() {
+    for (final saved in _trip.customChecklistItems) {
+      final config = _configForSaved(saved);
+      if (config == null) continue;
+      final key = config.id;
+      switch (config.type) {
+        case CustomChecklistItemType.checkbox:
+          checklistCompletions[key] = saved.completed;
+        case CustomChecklistItemType.photo:
+          if (saved.photoPath != null && saved.photoPath!.isNotEmpty) {
+            checklistPhotoPaths[key] = saved.photoPath!;
+          }
+        case CustomChecklistItemType.number:
+          if (saved.value is num) {
+            checklistNumberInputs[key] = '${saved.value}';
+          }
+        case CustomChecklistItemType.text:
+          if (saved.value is String) {
+            checklistTextValues[key] = saved.value as String;
+          }
+      }
+    }
+  }
+
+  CustomChecklistConfigItem? _configForSaved(
+    CustomChecklistItemCompletion saved,
+  ) {
+    final config = _trip.customChecklistConfig ?? const [];
+    for (final item in config) {
+      if (item.id.isNotEmpty && item.id == saved.id) return item;
+    }
+    for (final item in config) {
+      if (item.label == saved.label) return item;
+    }
+    return null;
+  }
 
   Trip _trip;
   TripEvidenceFlowPlan _plan;
@@ -182,6 +294,15 @@ class TripEvidenceFlowController extends ChangeNotifier {
     return parsed;
   }
 
+  /// True when any entered input is well-formed (empty is allowed at start;
+  /// required checklist steps are enforced during the trip / at close).
+  bool isChecklistInputWellFormed(CustomChecklistConfigItem item) {
+    if (item.type != CustomChecklistItemType.number) return true;
+    final raw = checklistNumberInputs[item.id]?.trim() ?? '';
+    if (raw.isEmpty) return true;
+    return parseChecklistNumber(raw) != null;
+  }
+
   bool isChecklistItemValid(CustomChecklistConfigItem item) {
     switch (item.type) {
       case CustomChecklistItemType.checkbox:
@@ -199,12 +320,16 @@ class TripEvidenceFlowController extends ChangeNotifier {
     }
   }
 
+  /// Only answered items are sent at start; empty means start with none.
   List<CustomChecklistItemCompletion>? get customChecklistItems {
     if (!_reqs.requiresCustomChecklist) return null;
     final config = _trip.customChecklistConfig ?? const [];
-    return [
-      for (final item in config) _buildChecklistCompletion(item),
+    final answered = [
+      for (final item in config)
+        if (_buildChecklistCompletion(item).completed)
+          _buildChecklistCompletion(item),
     ];
+    return answered.isEmpty ? null : answered;
   }
 
   CustomChecklistItemCompletion _buildChecklistCompletion(
@@ -276,9 +401,30 @@ class TripEvidenceFlowController extends ChangeNotifier {
     if (_reqs.requiresCustomChecklist) {
       final config = _trip.customChecklistConfig ?? const [];
       for (final item in config) {
-        if (!isChecklistItemValid(item)) return false;
+        if (!isChecklistInputWellFormed(item)) return false;
       }
     }
+    return true;
+  }
+
+  /// Moves to the previous step within [wizardSteps]; false when already first.
+  ///
+  /// A completed selfie step is locked: once the selfie is uploaded /
+  /// verified, back from the next step leaves the flow instead of
+  /// revisiting the selfie.
+  bool retreatWithin(List<TripEvidenceFlowStep> wizardSteps) {
+    final index = wizardSteps.indexOf(_step);
+    if (index <= 0) return false;
+    final previous = wizardSteps[index - 1];
+    if (previous == TripEvidenceFlowStep.startSelfie &&
+        canAdvanceFromStartSelfie) {
+      return false;
+    }
+    if (previous == TripEvidenceFlowStep.closeSelfie &&
+        canAdvanceFromCloseSelfie) {
+      return false;
+    }
+    goTo(previous);
     return true;
   }
 
@@ -324,7 +470,8 @@ class TripEvidenceFlowController extends ChangeNotifier {
       TripEvidenceFlowStep.startOdometer => canAdvanceFromStartOdometer,
       TripEvidenceFlowStep.execution => true,
       TripEvidenceFlowStep.closeSelfie => canAdvanceFromCloseSelfie,
-      TripEvidenceFlowStep.closeVehiclePhotos => canAdvanceFromCloseVehiclePhotos,
+      TripEvidenceFlowStep.closeVehiclePhotos =>
+        canAdvanceFromCloseVehiclePhotos,
       TripEvidenceFlowStep.endOdometer => canAdvanceFromEndOdometer,
       TripEvidenceFlowStep.discrepancyExplanation => canAdvanceFromDiscrepancy,
       TripEvidenceFlowStep.otp => true,

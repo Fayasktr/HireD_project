@@ -39,6 +39,8 @@ function formatScheduledIst(iso: string): string {
 }
 
 function formatStatusLabel(status: string): string {
+  if (status === 'ONGOING') return 'Active'
+  if (status === 'CLOSED') return 'Completed'
   return status
     .toLowerCase()
     .split('_')
@@ -157,7 +159,6 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
               </span>
             )}
           </div>
-
           {/* Segmented Quick-Triage Tabs */}
           <div className="flex flex-wrap items-center gap-1.5">
             <div className="inline-flex items-center p-0.5 rounded-lg bg-page border border-border">
@@ -197,7 +198,7 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
             </div>
 
             <Link
-              to={TRIPS}
+              to={filters.regionId ? `${TRIPS}?regionId=${encodeURIComponent(filters.regionId)}` : TRIPS}
               className="inline-flex items-center gap-1 pl-2 text-xs font-semibold text-primary hover:underline"
             >
               <span>Open Total Trips</span>
@@ -274,10 +275,10 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
               <option value="">All Statuses</option>
               <option value="ASSIGNED">Assigned</option>
               <option value="DRIVER_REACHED_PICKUP">Reached Pickup</option>
-              <option value="ONGOING">Ongoing</option>
+              <option value="ONGOING">Active</option>
               <option value="DRIVER_REACHED_DESTINATION">Reached Destination</option>
               <option value="ISSUE_IN_BETWEEN_TRIP">Issue in Trip</option>
-              <option value="CLOSED">Closed (Completed)</option>
+              <option value="CLOSED">Completed</option>
               <option value="CANCELLED">Cancelled</option>
             </select>
             <ChevronDown className="w-3 h-3 text-text-muted pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />

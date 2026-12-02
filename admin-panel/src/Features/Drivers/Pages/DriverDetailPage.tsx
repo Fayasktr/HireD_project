@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeft, ArrowUpRight, Wallet, Calendar, MapPin, Route } from 'lucide-react'
-import { Link, generatePath, useParams } from 'react-router-dom'
+import { Link, generatePath, useLocation, useParams } from 'react-router-dom'
 import { Alert, Badge, Button, Select, Spinner } from '@/Components/Ui'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
@@ -145,6 +145,8 @@ function DriverTrips({ driverId }: { driverId: string }) {
 
 export function DriverDetailPage() {
   const { driverId = '' } = useParams()
+  const location = useLocation()
+  const backTarget = (location.state as { from?: string } | null)?.from || DRIVERS
   const { can, canAny } = usePermission()
   const { canViewPrices } = usePriceVisibility()
   const { data: driver, isPending, isError, refetch } = useDriverDetail(driverId)
@@ -154,7 +156,7 @@ export function DriverDetailPage() {
 
   return (
     <div className="space-y-5">
-      <Link to={DRIVERS} className={`${linkClass} text-sm`}>
+      <Link to={backTarget} className={`${linkClass} text-sm`}>
         <ArrowLeft size={16} aria-hidden="true" /> Back to Fleet Directory
       </Link>
       {isPending && <Spinner ariaLabel="Loading driver profile" />}

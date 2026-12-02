@@ -66,6 +66,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     if (p.startsWith('/orders')) {
       return 'Orders Inbox'
     }
+    if (p.startsWith('/trip-logs')) {
+      return 'Trip Activity Logs'
+    }
     if (p.startsWith('/trips')) {
       return 'Trips Management'
     }
@@ -89,6 +92,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     }
     if (p.startsWith('/admin-management') || p.startsWith('/admins')) {
       return 'Admin Management'
+    }
+    if (p.startsWith('/payroll/monthly')) {
+      return 'Driver Monthly Payout'
     }
     if (p.startsWith('/payroll')) {
       return 'Commercial Payroll & Driver Settlement Desk'

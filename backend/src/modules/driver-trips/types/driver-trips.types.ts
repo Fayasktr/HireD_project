@@ -27,6 +27,48 @@ export interface Coordinates {
   longitude: number;
 }
 
+export interface TripVehicleDetails {
+  id: string | null;
+  makeAndModel: string | null;
+  registrationNumber: string | null;
+  transmission: string | null;
+  fuelType: string | null;
+  vehicleType: string | null;
+  automatic?: boolean;
+  isElectric?: boolean;
+}
+
+export interface VehicleChangeRouteLeg {
+  leg: 1 | 2;
+  role: 'PRIMARY' | 'SECONDARY';
+  vehicle: TripVehicleDetails | null;
+  pickup: Coordinates;
+  destination: Coordinates;
+  pickupAddress: string;
+  dropAddress: string;
+  pickupShortName: string | null;
+  dropShortName: string | null;
+  routeShortLabel: string | null;
+  distanceKm: number;
+  etaMinutes: number;
+}
+
+export interface VehicleChangeDetailsDto {
+  primaryVehicle: TripVehicleDetails | null;
+  secondaryVehicle: TripVehicleDetails | null;
+  legs: [VehicleChangeRouteLeg, VehicleChangeRouteLeg];
+}
+
+export interface TripExpenseItem {
+  id: string;
+  type: string;
+  amount: number;
+  description: string | null;
+  receiptPath: string | null;
+  status: string;
+  createdAt: string;
+}
+
 export interface VehicleAnglePhotosDto {
   front: string;
   back: string;
@@ -114,10 +156,14 @@ export interface DriverTrip {
   routeShortLabel: string | null;
   company: string;
   vehicleNeeded: string;
+  vehicle: TripVehicleDetails | null;
+  secondaryVehicle?: TripVehicleDetails | null;
+  vehicleChangeDetails?: VehicleChangeDetailsDto | null;
   distanceKm: number;
   etaMinutes: number;
   contactName: string;
   contactPhone: string;
+  contactEmail: string;
   contactCompanyLabel: string;
   notes: string | null;
   startedAt: string | null;
@@ -132,6 +178,7 @@ export interface DriverTrip {
   explanationRequired?: boolean;
   walletCreditAmount: number | null;
   hasCloseSelfie: boolean;
+  expenses: TripExpenseItem[];
   closureProgress: TripClosureProgress | null;
   pickupRegionId: string | null;
   supportContact: TripSupportContact | null;

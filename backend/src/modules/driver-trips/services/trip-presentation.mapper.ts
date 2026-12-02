@@ -42,6 +42,28 @@ export class TripPresentationMapper {
       record.scheduledEndAt ??
       (record.etaMinutes > 0 ? new Date(startAt.getTime() + record.etaMinutes * 60_000) : null);
     const isToday = this.sameDay(this.calendarDay(startAt), this.calendarDay(now));
+    const pickup = {
+      latitude: Number(record.pickupLatitude),
+      longitude: Number(record.pickupLongitude),
+    };
+    const destination = {
+      latitude: Number(record.destinationLatitude),
+      longitude: Number(record.destinationLongitude),
+    };
+    const pickupShortName = record.pickupShortName ?? extractShortPlaceName(record.pickupAddress);
+    const dropShortName = record.dropShortName ?? extractShortPlaceName(record.dropAddress);
+    const routeShortLabel =
+      record.routeShortLabel ??
+      buildRouteShortLabel(
+        record.pickupAddress,
+        record.dropAddress,
+        record.pickupShortName,
+        record.dropShortName,
+      );
+    const distanceKm = Number(record.distanceKm);
+    const primaryVehicle = record.vehicle ?? null;
+    const secondaryVehicle = record.category === 'VEHICLE_CHANGE' ? (record.secondaryVehicle ?? null) : null;
+
     return {
       id: record.id,
       code: record.code,
@@ -64,32 +86,63 @@ export class TripPresentationMapper {
       isToday,
       startLocked: record.status === 'ASSIGNED' && tripStatePolicy.isStartLocked(startAt, now, reportingAt),
       latestConcern: record.latestConcern,
-      pickup: {
-        latitude: Number(record.pickupLatitude),
-        longitude: Number(record.pickupLongitude),
-      },
-      destination: {
-        latitude: Number(record.destinationLatitude),
-        longitude: Number(record.destinationLongitude),
-      },
+      pickup,
+      destination,
       pickupAddress: record.pickupAddress,
       dropAddress: record.dropAddress,
-      pickupShortName: record.pickupShortName ?? extractShortPlaceName(record.pickupAddress),
-      dropShortName: record.dropShortName ?? extractShortPlaceName(record.dropAddress),
-      routeShortLabel:
-        record.routeShortLabel ??
-        buildRouteShortLabel(
-          record.pickupAddress,
-          record.dropAddress,
-          record.pickupShortName,
-          record.dropShortName,
-        ),
+      pickupShortName,
+      dropShortName,
+      routeShortLabel,
       company: record.company,
       vehicleNeeded: record.vehicleNeeded,
-      distanceKm: Number(record.distanceKm),
+      vehicle: primaryVehicle,
+      ...(record.category === 'VEHICLE_CHANGE' && {
+        secondaryVehicle,
+        vehicleChangeDetails: {
+          primaryVehicle,
+          secondaryVehicle,
+          legs: [
+            {
+              leg: 1,
+              role: 'PRIMARY',
+              vehicle: primaryVehicle,
+              pickup,
+              destination,
+              pickupAddress: record.pickupAddress,
+              dropAddress: record.dropAddress,
+              pickupShortName,
+              dropShortName,
+              routeShortLabel,
+              distanceKm,
+              etaMinutes: record.etaMinutes,
+            },
+            {
+              leg: 2,
+              role: 'SECONDARY',
+              vehicle: secondaryVehicle,
+              pickup: destination,
+              destination: pickup,
+              pickupAddress: record.dropAddress,
+              dropAddress: record.pickupAddress,
+              pickupShortName: dropShortName,
+              dropShortName: pickupShortName,
+              routeShortLabel: buildRouteShortLabel(
+                record.dropAddress,
+                record.pickupAddress,
+                dropShortName,
+                pickupShortName,
+              ),
+              distanceKm,
+              etaMinutes: record.etaMinutes,
+            },
+          ],
+        },
+      }),
+      distanceKm,
       etaMinutes: record.etaMinutes,
       contactName: record.contactName,
       contactPhone: record.contactPhone,
+      contactEmail: record.contactEmail ?? '',
       contactCompanyLabel: record.contactCompanyLabel,
       notes: record.notes,
       startedAt: record.startedAt?.toISOString() ?? null,
@@ -103,6 +156,7 @@ export class TripPresentationMapper {
       payoutHoldStatus: record.payoutHoldStatus,
       walletCreditAmount: record.walletCreditAmount === null ? null : Number(record.walletCreditAmount),
       hasCloseSelfie: Boolean(record.closeSelfiePath),
+      expenses: record.expenses ?? [],
       closureProgress: record.status === 'ONGOING' ? this.toClosureProgress(record, now) : null,
       pickupRegionId: record.pickupRegionId ?? null,
       supportContact,

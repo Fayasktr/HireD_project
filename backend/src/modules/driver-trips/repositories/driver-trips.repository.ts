@@ -8,7 +8,7 @@ import {
   B2cTripType, ClosureEvidenceDto, Coordinates, CustomChecklistConfigItem, CustomChecklistItemDto,
   DriverConcern, DriverPayoutRateConfig, DriverType,
   HandoverChecklistDto, TripCategory,
-  TripClosureEmailDelivery, TripEntityType, TripHistoryQuery, TripPayoutHoldStatus, VehicleAnglePhotosDto,
+  TripClosureEmailDelivery, TripEntityType, TripExpenseItem, TripHistoryQuery, TripPayoutHoldStatus, TripVehicleDetails, VehicleAnglePhotosDto,
 } from '../types/driver-trips.types';
 import { applyChartPayout } from '../services/trip-chart-payout.service';
 import { enqueueTripOtpEmail } from './trip-otp-email.repository';
@@ -52,10 +52,13 @@ export interface TripRecord {
   routeShortLabel: string | null;
   company: string;
   vehicleNeeded: string;
+  vehicle?: TripVehicleDetails | null;
+  secondaryVehicle?: TripVehicleDetails | null;
   distanceKm: DecimalLike;
   etaMinutes: number;
   contactName: string;
   contactPhone: string;
+  contactEmail?: string;
   contactCompanyLabel: string;
   notes: string | null;
   concernPending: boolean;
@@ -74,6 +77,7 @@ export interface TripRecord {
   startLocation: Coordinates | null;
   completedAt: Date | null;
   walletCreditAmount: DecimalLike | null;
+  expenses?: TripExpenseItem[];
   closureWorkflow?: {
     staged: boolean;
     expenseCount: number;

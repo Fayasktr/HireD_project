@@ -76,27 +76,32 @@ class _AddressDetailsScreenState extends State<AddressDetailsScreen> {
       return;
     }
 
-    final result = await _getAddress();
-    if (!mounted) return;
-    result.fold(
-      (_) {
-        // 404 / errors → empty form; driver can enter address fresh.
-      },
-      (address) {
-        void apply(AddressFieldControllers c, ResidentialAddressFields f) {
-          c.houseName.text = f.houseName;
-          c.addressLine.text = f.addressLine;
-          c.district.text = f.district;
-          c.state.text = f.state;
-          c.pinCode.text = f.pinCode;
-        }
+    try {
+      final result = await _getAddress();
+      if (!mounted) return;
+      result.fold(
+        (_) {
+          // 404 / errors → empty form; driver can enter address fresh.
+        },
+        (address) {
+          void apply(AddressFieldControllers c, ResidentialAddressFields f) {
+            c.houseName.text = f.houseName;
+            c.addressLine.text = f.addressLine;
+            c.district.text = f.district;
+            c.state.text = f.state;
+            c.pinCode.text = f.pinCode;
+          }
 
-        apply(_permanent, address.permanent);
-        apply(_current, address.current);
-        _sameAsPermanent = address.sameAsPermanent;
-      },
-    );
-    setState(() => _isLoading = false);
+          apply(_permanent, address.permanent);
+          apply(_current, address.current);
+          _sameAsPermanent = address.sameAsPermanent;
+        },
+      );
+    } catch (_) {
+      // fall back to empty form if prefill throws
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override

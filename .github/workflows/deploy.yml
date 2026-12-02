@@ -212,7 +212,6 @@ jobs:
       DEPLOY_USER: ${{ vars.DEPLOY_USER || 'ubuntu' }}
       DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/hired' }}
       HEALTHCHECK_URL: ${{ vars.HEALTHCHECK_URL || 'http://127.0.0.1:3000/health' }}
-      DOCKER_NETWORK: ${{ vars.DOCKER_NETWORK || 'host' }}
       BACKEND_IMAGE: ${{ needs.build-backend-image.outputs.backend_image }}
       MIGRATOR_IMAGE: ${{ needs.build-backend-image.outputs.migrator_image }}
     steps:
@@ -237,7 +236,6 @@ jobs:
           [[ "$HOST" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "Invalid DEPLOY_HOST format"; exit 1; }
           [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "Invalid DEPLOY_USER format"; exit 1; }
           [[ "$DEPLOY_PATH" =~ ^/[a-zA-Z0-9._/-]+$ ]] || { echo "DEPLOY_PATH must be absolute"; exit 1; }
-          [[ "$DOCKER_NETWORK" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "Invalid DOCKER_NETWORK format"; exit 1; }
           [[ "$HEALTHCHECK_URL" =~ ^https?://[a-zA-Z0-9._:-]+/[a-zA-Z0-9._/?=&-]*$ ]] || {
             echo "Invalid HEALTHCHECK_URL format"
             exit 1
@@ -278,14 +276,13 @@ jobs:
             "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
 
           ssh "${ssh_opts[@]}" "$DEPLOY_USER@$HOST" \
-            "bash -s -- '$DEPLOY_PATH' '$BACKEND_IMAGE' '$MIGRATOR_IMAGE' '$HEALTHCHECK_URL' '$DOCKER_NETWORK'" <<'REMOTE_SCRIPT'
+            "bash -s -- '$DEPLOY_PATH' '$BACKEND_IMAGE' '$MIGRATOR_IMAGE' '$HEALTHCHECK_URL'" <<'REMOTE_SCRIPT'
           set -Eeuo pipefail
 
           deploy_path="$1"
           backend_image="$2"
           migrator_image="$3"
           healthcheck_url="$4"
-          docker_network="$5"
 
           cd "$deploy_path"
           test -f backend/.env
@@ -294,10 +291,8 @@ jobs:
           docker pull "$backend_image"
 
           # run forward-only migrations before shifting traffic
-          docker run --rm \
-            --env-file "$deploy_path/backend/.env" \
-            --network "$docker_network" \
-            "$migrator_image"
+          printf 'BACKEND_IMAGE=%s\nMIGRATOR_IMAGE=%s\n' "$backend_image" "$migrator_image" > .deploy.env
+          docker compose --env-file .deploy.env -f docker-compose.prod.yml run --rm migrator
 
           previous_image=""
           if [[ -f .current-backend-image ]]; then
@@ -305,7 +300,6 @@ jobs:
             printf '%s\n' "$previous_image" > .previous-backend-image
           fi
 
-          printf 'BACKEND_IMAGE=%s\n' "$backend_image" > .deploy.env
           docker compose --env-file .deploy.env -f docker-compose.prod.yml up -d --remove-orphans backend
 
           healthy="false"

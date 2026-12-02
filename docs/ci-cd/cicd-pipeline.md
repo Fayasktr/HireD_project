@@ -61,7 +61,6 @@ Create two environments in **GitHub → Settings → Environments**:
 | Variable | `DEPLOY_USER` | Optional | SSH user (default: `ubuntu`) |
 | Variable | `DEPLOY_PATH` | Optional | Remote app directory containing `backend/.env` (default: `/opt/hired`) |
 | Variable | `HEALTHCHECK_URL` | Optional | Healthcheck URL on host (default: `http://127.0.0.1:3000/health`) |
-| Variable | `DOCKER_NETWORK` | Optional | Docker network for migrator container (default: `host`) |
 
 #### Frontend Deployment (per environment)
 | Type | Name | Required | Description |
@@ -130,8 +129,8 @@ Because database migrations are **forward-only** (expand-and-contract), roll bac
 ### Runbook 4: Prisma Migration Drift / Failed Migration Recovery
 ```bash
 cd /opt/hired
-docker run --rm --env-file backend/.env --network host <migrator-image> npx --no-install prisma migrate status
+docker compose --env-file .deploy.env -f docker-compose.prod.yml run --rm migrator npx --no-install prisma migrate status
 # After resolving SQL issue:
-docker run --rm --env-file backend/.env --network host <migrator-image> npx --no-install prisma migrate resolve --applied <migration_name>
-docker run --rm --env-file backend/.env --network host <migrator-image>
+docker compose --env-file .deploy.env -f docker-compose.prod.yml run --rm migrator npx --no-install prisma migrate resolve --applied <migration_name>
+docker compose --env-file .deploy.env -f docker-compose.prod.yml run --rm migrator
 ```

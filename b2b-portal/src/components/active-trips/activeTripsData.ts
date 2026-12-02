@@ -24,6 +24,16 @@ export function formatINR(amount: number): string {
   }).format(amount);
 }
 
+export function formatEtaDuration(minutes: number): string {
+  const safeMins = Math.max(0, Math.round(minutes));
+  if (safeMins >= 60) {
+    const hrs = Math.floor(safeMins / 60);
+    const rem = safeMins % 60;
+    return rem > 0 ? `${hrs}h ${rem}m` : `${hrs}h`;
+  }
+  return `${safeMins} mins`;
+}
+
 /**
  * Maps backend Active Trip API projection to presentation ActiveTripItem
  */

@@ -8,6 +8,7 @@ import {
   Radio,
 } from 'lucide-react';
 import type { ActiveTripsSummaryMetrics } from './activeTripsTypes';
+import { formatEtaDuration } from './activeTripsData';
 
 interface SummaryCardProps {
   metrics: ActiveTripsSummaryMetrics;

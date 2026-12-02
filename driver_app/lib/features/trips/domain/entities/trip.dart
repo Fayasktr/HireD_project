@@ -18,6 +18,9 @@ class Trip {
     required this.driverId,
     required this.status,
     required this.scheduledAt,
+    this.scheduledStartAt,
+    this.scheduledEndAt,
+    this.reportingAt,
     required this.pickup,
     required this.destination,
     this.startLocation,
@@ -67,6 +70,9 @@ class Trip {
   final String driverId;
   final TripStatus status;
   final DateTime scheduledAt;
+  final DateTime? scheduledStartAt;
+  final DateTime? scheduledEndAt;
+  final DateTime? reportingAt;
   final TripLocation pickup;
   final TripLocation destination;
 
@@ -150,9 +156,10 @@ class Trip {
   bool get isClosed => status == TripStatus.closed;
   bool get isB2c => entityType == TripEntityType.b2c;
 
-  /// UTC instant when the Start button becomes available.
+  /// UTC instant when the Start button becomes available (reporting time = 1h before start).
   DateTime get startUnlockAt =>
-      scheduledAt.toUtc().subtract(startUnlockBuffer);
+      reportingAt?.toUtc() ??
+      (scheduledStartAt ?? scheduledAt).toUtc().subtract(startUnlockBuffer);
 
   /// Whether Start is still locked by the schedule buffer at [now].
   bool isStartLockedAt([DateTime? now]) {

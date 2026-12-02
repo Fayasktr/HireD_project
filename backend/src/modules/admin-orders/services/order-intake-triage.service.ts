@@ -216,6 +216,9 @@ export class OrderIntakeTriageService {
     const suggestedDrivers = await this.repo.findMatchingDriversForOrder({
       ...(regionIds && { regionIds }),
       vehicleNeeded: order.vehicleNeeded,
+      ...(order.category === 'VEHICLE_CHANGE' && order.secondaryVehicle?.vehicleType
+        ? { secondaryVehicleType: order.secondaryVehicle.vehicleType }
+        : {}),
       scheduledAt: order.scheduledAt,
       pickupLatitude: order.pickupLatitude,
       pickupLongitude: order.pickupLongitude,

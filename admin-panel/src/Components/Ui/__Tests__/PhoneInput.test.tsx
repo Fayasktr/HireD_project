@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import { PhoneInput } from '../PhoneInput'
-import { formatPhoneNumber } from '../PhoneInput.constants'
+import { formatPhoneNumber, validatePhoneForCountry } from '../PhoneInput.constants'
 
 describe('PhoneInput UI Component', () => {
   it('renders with label and defaults to India (+91) dial code', () => {
@@ -165,6 +165,80 @@ describe('PhoneInput UI Component', () => {
     // Neither country code wrapper has trapped z-20 class
     expect(triggers[0].parentElement?.parentElement).not.toHaveClass('z-20')
     expect(triggers[1].parentElement?.parentElement).not.toHaveClass('z-20')
+  })
+
+  describe('unified container & country-code validation', () => {
+    it('renders country dropdown, vertical divider, and input inside a single gapless container', () => {
+      render(
+        <PhoneInput
+          id="unified-phone"
+          label="Customer Phone"
+          value=""
+          onChange={() => {}}
+        />
+      )
+
+      const group = screen.getByTestId('phone-input-group')
+      const trigger = screen.getByTestId('dropdown-trigger')
+      expect(group).toHaveClass('flex', 'items-center', 'rounded-xl', 'border')
+      expect(group).not.toHaveClass('gap-2')
+      expect(group.querySelector('.w-px.bg-border')).not.toBeNull()
+      expect(trigger).toHaveClass('!border-0', 'rounded-l-xl', '!w-auto', '!pl-2.5', '!pr-1.5')
+      expect(group.firstElementChild).toHaveClass('w-auto', 'shrink-0')
+      expect(group.firstElementChild).not.toHaveClass('w-28')
+    })
+
+    it('validates phone numbers based on selected country code on blur and country switch', async () => {
+      const user = userEvent.setup()
+
+      const ControlledPhone = () => {
+        const [country, setCountry] = useState('+91')
+        const [phone, setPhone] = useState('')
+        return (
+          <PhoneInput
+            id="country-valid-phone"
+            label="Mobile"
+            required
+            countryCode={country}
+            onCountryCodeChange={setCountry}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+        )
+      }
+
+      render(<ControlledPhone />)
+      const input = screen.getByLabelText(/Mobile/i)
+
+      // Invalid Indian number (starts with 1 and short)
+      await user.type(input, '12345')
+      await user.tab()
+      expect(
+        screen.getByText(/Phone number must be exactly 10 digits for India \(\+91\)/i)
+      ).toBeInTheDocument()
+
+      // Switch to UAE (+971) and enter valid 9-digit UAE mobile
+      await user.click(screen.getByTestId('dropdown-trigger'))
+      await user.click(screen.getByRole('option', { name: /United Arab Emirates/i }))
+      await user.clear(input)
+      await user.type(input, '501234567')
+      expect(
+        screen.queryByText(/Enter a valid 8-9 digit UAE/i)
+      ).not.toBeInTheDocument()
+
+      // Switch to Qatar (+974) with 9-digit value -> triggers Qatar 8-digit validation
+      await user.click(screen.getByTestId('dropdown-trigger'))
+      await user.click(screen.getByRole('option', { name: /Qatar/i }))
+      expect(screen.getByText(/Enter a valid 8-digit Qatar \(\+974\)/i)).toBeInTheDocument()
+    })
+
+    it('validates country rules accurately in validatePhoneForCountry utility', () => {
+      expect(validatePhoneForCountry('9847112233', '+91', { required: true })).toBeNull()
+      expect(validatePhoneForCountry('1234567890', '+91', { required: true })).toMatch(/India \(\+91\)/)
+      expect(validatePhoneForCountry('501234567', '+971', { required: true })).toBeNull()
+      expect(validatePhoneForCountry('33123456', '+974', { required: true })).toBeNull()
+      expect(validatePhoneForCountry('331234567', '+974', { required: true })).toMatch(/Qatar \(\+974\)/)
+    })
   })
 
   describe('formatPhoneNumber utility', () => {

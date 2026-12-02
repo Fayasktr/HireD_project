@@ -22,6 +22,7 @@ import { toast } from '@/Store/UseToastStore'
 import { CheckCircle2, RotateCcw, ShieldCheck, Sparkles, UserCheck } from 'lucide-react'
 import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import type { Order } from '@/Features/Orders/Types'
+import { formatOrderVehicleSummary } from '@/Features/Orders/Utils/OrderFormatters'
 
 interface AcceptOrderModalProps {
   order: Order | null
@@ -242,9 +243,29 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
           </span>
         </div>
         <div className="flex justify-between gap-2">
-          <span className="text-text-muted">Vehicle Requested:</span>
-          <span className="font-medium text-text text-right">{order.vehicleNeeded.replace(/_/g, ' ')}</span>
+          <span className="text-text-muted">
+            {order.category === 'VEHICLE_CHANGE' ? 'Primary Vehicle:' : 'Vehicle Requested:'}
+          </span>
+          <span className="font-medium text-text text-right">
+            {formatOrderVehicleSummary(order.vehicle, order.vehicleNeeded)}
+          </span>
         </div>
+        {order.category === 'VEHICLE_CHANGE' && (order.secondaryVehicle || order.draftVehicleData) && (
+          <div className="flex justify-between gap-2">
+            <span className="text-text-muted">Swap / Return Vehicle:</span>
+            <span className="font-medium text-text text-right">
+              {order.secondaryVehicle
+                ? formatOrderVehicleSummary(order.secondaryVehicle)
+                : order.draftVehicleData?.registrationNumber || 'Pending Verification'}
+            </span>
+          </div>
+        )}
+        {order.category === 'OTHER_WORKS' && order.workType && (
+          <div className="flex justify-between gap-2">
+            <span className="text-text-muted">Work Type:</span>
+            <span className="font-medium text-text text-right">{order.workType}</span>
+          </div>
+        )}
         <div className="flex justify-between gap-2">
           <span className="text-text-muted">Schedule & Distance:</span>
           <span className="font-medium text-text text-right">

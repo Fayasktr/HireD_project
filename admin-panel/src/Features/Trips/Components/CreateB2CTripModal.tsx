@@ -5,6 +5,8 @@ import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { Select } from '@/Components/Ui/Select'
 import { PhoneInput } from '@/Components/Ui/PhoneInput'
+import { getCountryPhoneRule, validatePhoneForCountry } from '@/Components/Ui/PhoneInput.constants'
+import { MapLocationPicker, type LocationCoordinates } from './MapLocationPicker'
 import { useB2CPackages, useCreateB2CTrip } from '../Hooks/UseB2CQueries'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
 import { toast } from '@/Store/UseToastStore'
@@ -28,8 +30,16 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
   const [customerPhone, setCustomerPhone] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
   const [extraContactPhone, setExtraContactPhone] = useState('')
-  const [pickupAddress, setPickupAddress] = useState('')
-  const [dropAddress, setDropAddress] = useState('')
+  const [pickupLocation, setPickupLocation] = useState<LocationCoordinates>({
+    address: '',
+    latitude: 0,
+    longitude: 0,
+  })
+  const [dropLocation, setDropLocation] = useState<LocationCoordinates>({
+    address: '',
+    latitude: 0,
+    longitude: 0,
+  })
   const [selectedDriverId, setSelectedDriverId] = useState('')
   const [scheduledDatetime, setScheduledDatetime] = useState('')
   const [notes, setNotes] = useState('')
@@ -63,17 +73,17 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
   const handleTripTypeChange = (type: B2CTripType) => {
     setTripType(type)
     if (type === 'ROUND_TRIP') {
-      setDropAddress(pickupAddress)
+      setDropLocation({ ...pickupLocation })
       clearFieldError('dropAddress')
     }
   }
 
-  // Sync pickup address to drop address when in ROUND_TRIP mode
-  const handlePickupChange = (value: string) => {
-    setPickupAddress(value)
+  // Sync pickup location to drop location when in ROUND_TRIP mode
+  const handlePickupChange = (loc: LocationCoordinates) => {
+    setPickupLocation(loc)
     clearFieldError('pickupAddress')
     if (tripType === 'ROUND_TRIP') {
-      setDropAddress(value)
+      setDropLocation({ ...loc })
     }
   }
 
@@ -86,8 +96,9 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
       errors.customerName = 'Customer name is required (min 2 chars).'
     }
     const cleanPhone = customerPhone.replace(/\D/g, '')
-    if (cleanPhone.length !== 10) {
-      errors.customerPhone = 'Enter a valid 10-digit mobile number.'
+    const phoneValidationError = validatePhoneForCountry(cleanPhone, countryCode, { required: true })
+    if (phoneValidationError) {
+      errors.customerPhone = phoneValidationError
     }
     if (customerEmail.trim()) {
       const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -101,10 +112,10 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
         errors.extraContactPhone = 'Enter a valid secondary phone number.'
       }
     }
-    if (pickupAddress.trim().length < 5) {
+    if (pickupLocation.address.trim().length < 5) {
       errors.pickupAddress = 'Pickup address must be at least 5 characters.'
     }
-    if (tripType === 'ONE_WAY' && dropAddress.trim().length < 5) {
+    if (tripType === 'ONE_WAY' && dropLocation.address.trim().length < 5) {
       errors.dropAddress = 'Drop address is required for ONE_WAY trips (min 5 chars).'
     }
     if (!selectedDriverId) {
@@ -129,6 +140,10 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
 
       const scheduledIso = new Date(scheduledDatetime).toISOString()
 
+      const hasPickupCoords = pickupLocation.latitude !== 0 || pickupLocation.longitude !== 0
+      const effectiveDrop = tripType === 'ROUND_TRIP' ? pickupLocation : dropLocation
+      const hasDropCoords = effectiveDrop.latitude !== 0 || effectiveDrop.longitude !== 0
+
       const trip = await createTripMutation.mutateAsync({
         tripType,
         customerName: customerName.trim(),
@@ -136,8 +151,12 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
         customerEmail: customerEmail.trim() || undefined,
         extraContactPhone: formattedExtraPhone,
         packageId: packageId || undefined,
-        pickupAddress: pickupAddress.trim(),
-        dropAddress: tripType === 'ROUND_TRIP' ? pickupAddress.trim() : dropAddress.trim(),
+        pickupAddress: pickupLocation.address.trim(),
+        pickupLatitude: hasPickupCoords ? pickupLocation.latitude : undefined,
+        pickupLongitude: hasPickupCoords ? pickupLocation.longitude : undefined,
+        dropAddress: effectiveDrop.address.trim(),
+        dropLatitude: hasDropCoords ? effectiveDrop.latitude : undefined,
+        dropLongitude: hasDropCoords ? effectiveDrop.longitude : undefined,
         driverId: selectedDriverId,
         scheduledAt: scheduledIso,
         notes: notes.trim() || undefined,
@@ -278,13 +297,14 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
                 label="Customer Phone Number"
                 required
                 countryCode={countryCode}
-                countryCodeWidth="w-20"
-                onCountryCodeChange={setCountryCode}
-                maxLength={10}
-                placeholder="10-digit mobile"
+                onCountryCodeChange={(nextCode) => {
+                  setCountryCode(nextCode)
+                  clearFieldError('customerPhone')
+                }}
                 value={customerPhone}
                 onChange={(e) => {
-                  const cleaned = e.target.value.replace(/\D/g, '').slice(0, 10)
+                  const maxDigits = getCountryPhoneRule(countryCode)?.maxDigits ?? 15
+                  const cleaned = e.target.value.replace(/\D/g, '').slice(0, maxDigits)
                   setCustomerPhone(cleaned)
                   clearFieldError('customerPhone')
                 }}
@@ -328,7 +348,7 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
           </div>
         </div>
 
-        {/* 3. Pickup & Destination Routes */}
+        {/* 3. Pickup & Destination Routes (Google Maps / Location Picker) */}
         <div className="p-4 bg-gray-50/70 border border-border rounded-2xl space-y-3">
           <div className="flex items-center gap-2">
             <MapPin className="w-4 h-4 text-primary" />
@@ -337,50 +357,29 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
             </h3>
           </div>
 
-          <div className="space-y-3 text-xs">
-            <div>
-              <label htmlFor="b2c-pickup-address" className="text-xs font-semibold text-text block mb-1">
-                Pickup Address <span className="text-rose-500">*</span>
-              </label>
-              <Input
-                id="b2c-pickup-address"
-                placeholder="e.g. Flat 4B, Skyline Apartments, MG Road, Kochi"
-                value={pickupAddress}
-                onChange={(e) => handlePickupChange(e.target.value)}
-                error={fieldErrors.pickupAddress}
-                required
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label htmlFor="b2c-drop-address" className="text-xs font-semibold text-text">
-                  Destination Drop Address {tripType === 'ONE_WAY' && <span className="text-rose-500">*</span>}
-                </label>
-                {tripType === 'ROUND_TRIP' && (
-                  <span className="text-[11px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-                    Returns to Pickup Point
-                  </span>
-                )}
-              </div>
-              <Input
-                id="b2c-drop-address"
-                placeholder={
-                  tripType === 'ROUND_TRIP'
-                    ? 'Synced to Pickup Location for Round Trip'
-                    : 'e.g. Cochin International Airport, Terminal 1'
-                }
-                value={dropAddress}
-                onChange={(e) => {
-                  setDropAddress(e.target.value)
-                  clearFieldError('dropAddress')
-                }}
-                disabled={tripType === 'ROUND_TRIP'}
-                error={fieldErrors.dropAddress}
-                required={tripType === 'ONE_WAY'}
-              />
-            </div>
-          </div>
+          <MapLocationPicker
+            pickup={pickupLocation}
+            drop={dropLocation}
+            onPickupChange={handlePickupChange}
+            onDropChange={(loc) => {
+              setDropLocation(loc)
+              clearFieldError('dropAddress')
+            }}
+            pickupError={fieldErrors.pickupAddress}
+            dropError={fieldErrors.dropAddress}
+            pickupId="b2c-pickup-address"
+            dropId="b2c-drop-address"
+            pickupLabel="Pickup Address"
+            dropLabel="Destination Drop Address"
+            dropRequired={tripType === 'ONE_WAY'}
+            dropDisabled={tripType === 'ROUND_TRIP'}
+            dropDisabledBadge="Returns to Pickup Point"
+            dropPlaceholder={
+              tripType === 'ROUND_TRIP'
+                ? 'Synced to Pickup Location for Round Trip'
+                : 'Click to search or pin on map...'
+            }
+          />
         </div>
 
         {/* 4. Driver Assignment & Schedule */}

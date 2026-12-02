@@ -29,7 +29,13 @@ export interface IB2CTripsRepository {
     customerEmail?: string;
     extraContactPhone?: string;
     pickupAddress: string;
+    pickupLatitude?: number;
+    pickupLongitude?: number;
     dropAddress: string;
+    destinationLatitude?: number;
+    destinationLongitude?: number;
+    distanceKm?: number;
+    etaMinutes?: number;
     dropOtp: string;
     packageId?: string;
     trackingToken: string;
@@ -116,7 +122,13 @@ export class B2CTripsRepository implements IB2CTripsRepository {
     customerEmail?: string;
     extraContactPhone?: string;
     pickupAddress: string;
+    pickupLatitude?: number;
+    pickupLongitude?: number;
     dropAddress: string;
+    destinationLatitude?: number;
+    destinationLongitude?: number;
+    distanceKm?: number;
+    etaMinutes?: number;
     dropOtp: string;
     packageId?: string;
     trackingToken: string;
@@ -148,16 +160,16 @@ export class B2CTripsRepository implements IB2CTripsRepository {
       const route = await tx.tripRoute.create({
         data: {
           tripId: trip.id,
-          pickupLatitude: new Prisma.Decimal(9.9816),
-          pickupLongitude: new Prisma.Decimal(76.2999),
-          destinationLatitude: new Prisma.Decimal(10.0159),
-          destinationLongitude: new Prisma.Decimal(76.3419),
+          pickupLatitude: new Prisma.Decimal(params.pickupLatitude ?? 9.9816),
+          pickupLongitude: new Prisma.Decimal(params.pickupLongitude ?? 76.2999),
+          destinationLatitude: new Prisma.Decimal(params.destinationLatitude ?? 10.0159),
+          destinationLongitude: new Prisma.Decimal(params.destinationLongitude ?? 76.3419),
           pickupAddress: params.pickupAddress,
           dropAddress: params.dropAddress,
           routeShortLabel: `${params.pickupAddress.slice(0, 20)} -> ${params.dropAddress.slice(0, 20)}`,
           vehicleNeeded: 'Car',
-          distanceKm: new Prisma.Decimal(10.0),
-          etaMinutes: 30,
+          distanceKm: new Prisma.Decimal(params.distanceKm ?? 10.0),
+          etaMinutes: params.etaMinutes ?? 30,
         },
         select: { pickupAddress: true, dropAddress: true },
       });

@@ -14,10 +14,10 @@ import {
   OrderAnalyticsBucketRecord,
   OrderAnalyticsCounts,
   OrderAnalyticsRange,
-  OrderSource,
   OrderStatus,
   RejectOrderRepoInput,
 } from '../types/admin-orders.types';
+import { buildBaseOrderPropsFromRecord } from './order-category-details.mapper';
 import {
   companyUserSelect,
   flattenCompanyContact,
@@ -54,46 +54,15 @@ export function fromPrismaOrderStatus(status: PrismaOrderStatus): OrderStatus {
 export function toOrderDomain(record: OrderDomainRecord): AdminOrderEntity {
   const flat = flattenOrderChildren(record);
   const payroll = parsePayrollFreezeFromNotes(record.notes);
+  const status = fromPrismaOrderStatus(record.status);
   return new AdminOrderEntity({
-    id: record.id,
-    code: record.code,
-    status: fromPrismaOrderStatus(record.status),
-    source: record.source as OrderSource,
-    companyId: record.companyId || '',
-    pickupRegionId: record.pickupRegionId,
-    pickupAddress: flat.pickupAddress || '',
-    pickupLatitude: flat.pickupLatitude ?? 0,
-    pickupLongitude: flat.pickupLongitude ?? 0,
-    dropAddress: flat.dropAddress || '',
-    dropLatitude: flat.dropLatitude ?? 0,
-    dropLongitude: flat.dropLongitude ?? 0,
-    scheduledAt: flat.scheduledAt ?? new Date(),
-    vehicleNeeded: flat.vehicleNeeded || '',
-    automatic: flat.automatic,
-    isElectric: flat.isElectric,
-    contactName: flat.contactName || '',
-    contactPhone: flat.contactPhone || '',
-    notes: record.notes,
-    distanceKm: flat.distanceKm,
-    etaMinutes: flat.etaMinutes,
-    amount: flat.amount,
-    estimatedAmount: flat.estimatedAmount,
-    fareConfirmedAt: flat.fareConfirmedAt,
-    fareConfirmedBy: flat.fareConfirmedBy,
-    fareAdjustmentNote: flat.fareAdjustmentNote,
-    deliveryOtp: record.deliveryOtp,
-    rejectionReason: flat.rejectionReason,
-    rejectionNotedAt: flat.rejectionNotedAt,
+    ...buildBaseOrderPropsFromRecord(record, flat, status),
     isPayrollFrozen: payroll.isPayrollFrozen,
     payrollFrozenAt: payroll.payrollFrozenAt,
     payrollFrozenBy: payroll.payrollFrozenBy,
     frozenDriverShare: payroll.frozenDriverShare,
     frozenCompanyShare: payroll.frozenCompanyShare,
     splitPayoutAllocated: payroll.splitPayoutAllocated,
-    isCreditHeld: record.isCreditHeld ?? false,
-    creditHeldReason: record.creditHeldReason ?? null,
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
   });
 }
 

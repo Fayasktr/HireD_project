@@ -7,6 +7,7 @@ import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_c
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/onboardings/domain/repositories/onboarding_profile_repository.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/get_residential_address_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_residential_address_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/address_details_screen.dart';
@@ -93,6 +94,7 @@ Future<void> _pump(
   WidgetTester tester, {
   VoidCallback? onContinue,
   SaveResidentialAddressUseCase? saveAddress,
+  GetResidentialAddressUseCase? getAddress,
 }) async {
   tester.view.physicalSize = const Size(390 * 3, 1200 * 3);
   tester.view.devicePixelRatio = 3;
@@ -104,9 +106,12 @@ Future<void> _pump(
       home: AddressDetailsScreen(
         onContinue: onContinue,
         saveAddress: saveAddress,
+        getAddress: getAddress ??
+            GetResidentialAddressUseCase(_FakeProfileRepository()),
       ),
     ),
   );
+  await tester.pump();
   await tester.pump();
 }
 

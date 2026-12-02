@@ -72,15 +72,27 @@ class TripActionsController {
   final Set<String> _closureEvidenceSubmitted = {};
   final Map<String, TripEvidenceDraft> _evidenceDrafts = {};
 
-  TripEvidenceDraft? evidenceDraftFor(String tripId) =>
-      _evidenceDrafts[tripId];
+  // Drafts are kept per phase: start photos must never leak into close.
+  static String _draftKey(String tripId, String phase) => '$phase:$tripId';
 
-  void saveEvidenceDraft(String tripId, TripEvidenceFlowController flow) {
-    _evidenceDrafts[tripId] = TripEvidenceDraft.fromFlow(flow);
+  TripEvidenceDraft? evidenceDraftFor(
+    String tripId, {
+    String phase = 'start',
+  }) => _evidenceDrafts[_draftKey(tripId, phase)];
+
+  void saveEvidenceDraft(
+    String tripId,
+    TripEvidenceFlowController flow, {
+    String phase = 'start',
+  }) {
+    _evidenceDrafts[_draftKey(tripId, phase)] = TripEvidenceDraft.fromFlow(
+      flow,
+    );
   }
 
   void clearEvidenceDraft(String tripId) {
-    _evidenceDrafts.remove(tripId);
+    _evidenceDrafts.remove(_draftKey(tripId, 'start'));
+    _evidenceDrafts.remove(_draftKey(tripId, 'close'));
   }
 
   TripExpenseDraft expenseDraftFor(String tripId) {
@@ -158,16 +170,14 @@ class TripActionsController {
   }
 
   Future<Either<Failure, List<CustomChecklistItemCompletion>>>
-      saveChecklistItem({
+  saveChecklistItem({
     required Trip trip,
     required CustomChecklistConfigItem item,
     required SaveTripChecklistItemRequest request,
   }) async {
     final useCase = saveTripChecklistItemUseCase;
     if (useCase == null) {
-      return const Left(
-        ValidationFailure('Checklist use case not configured'),
-      );
+      return const Left(ValidationFailure('Checklist use case not configured'));
     }
     return useCase(trip: trip, item: item, request: request);
   }
@@ -198,6 +208,9 @@ class TripActionsController {
     }
 
     for (final expense in expenses) {
+      // Rows seeded from the server payload keep their server id — they are
+      // already saved, so do not POST them again. Local rows use `local-` ids.
+      if (!expense.id.startsWith('local-')) continue;
       final type = _expenseTypeFromLabel(expense.type);
       if (type == null) {
         return Left(ValidationFailure('Unknown expense type: ${expense.type}'));
@@ -268,7 +281,8 @@ class TripActionsController {
       outgoing = CloseTripRequest.stagedClose(otp: request.otp);
     } else {
       final draft = expenseDraftFor(trip.id);
-      final zeroExpenses = request.confirmZeroExpenses ||
+      final zeroExpenses =
+          request.confirmZeroExpenses ||
           draft.hadNoExpenses ||
           draft.expenses.isEmpty ||
           (trip.closureProgress?.zeroExpensesConfirmed ?? false);
@@ -284,21 +298,18 @@ class TripActionsController {
         location: request.location,
       );
     }
-    final result = await closeTripUseCase(
-      trip: trip,
-      request: outgoing,
-    );
+    final result = await closeTripUseCase(trip: trip, request: outgoing);
     result.fold((_) {}, (_) {
       _closeSelfiesVerified.remove(trip.id);
       _closureEvidenceSubmitted.remove(trip.id);
       _expenseDrafts.remove(trip.id);
-      _evidenceDrafts.remove(trip.id);
+      clearEvidenceDraft(trip.id);
     });
     return result;
   }
 
   Future<Either<Failure, DiscrepancyExplanationResult>>
-      submitDiscrepancyExplanation({
+  submitDiscrepancyExplanation({
     required String tripId,
     required String driverExplanation,
   }) {

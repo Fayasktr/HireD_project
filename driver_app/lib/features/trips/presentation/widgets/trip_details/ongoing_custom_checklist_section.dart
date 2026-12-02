@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
@@ -11,33 +13,38 @@ import 'package:driver_app/features/trips/presentation/evidence/trip_evidence_ca
 import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
-import 'package:driver_app/shared/widgets/evidence_photo_slot.dart';
 import 'package:flutter/services.dart';
 import 'package:fpdart/fpdart.dart' hide State;
 import 'package:material_ui/material_ui.dart';
 
-/// Editable OTHER_WORKS checklist on an ongoing trip.
+/// OTHER_WORKS checklist on an ongoing trip, as a compact task list.
 ///
-/// Each step saves independently via PATCH so drivers can complete steps
-/// in any order during the trip (photo when they get the item, ID when
-/// they receive it, and so on).
+/// Each row shows the step, its state (green tick when done) and one action:
+/// Complete (checkbox saves instantly; photo opens a capture/preview sheet;
+/// text/number opens an entry sheet). Completed steps get Redo, and photos
+/// also get Show to preview the saved image. Every save is independent via
+/// PATCH so steps can be done in any order during the trip.
 class OngoingCustomChecklistSection extends StatefulWidget {
   const OngoingCustomChecklistSection({
     super.key,
     required this.trip,
     required this.onSave,
     this.capturePhoto,
+    this.readOnly = false,
   });
 
   final Trip trip;
-  final Future<Either<Failure, List<CustomChecklistItemCompletion>>>
-      Function(
+  final Future<Either<Failure, List<CustomChecklistItemCompletion>>> Function(
     CustomChecklistConfigItem item,
     SaveTripChecklistItemRequest request,
-  ) onSave;
+  )
+  onSave;
 
   /// Test seam for camera capture.
   final Future<String?> Function(BuildContext context)? capturePhoto;
+
+  /// Preview mode (trip not started yet): rows render without actions.
+  final bool readOnly;
 
   @override
   State<OngoingCustomChecklistSection> createState() =>
@@ -46,116 +53,245 @@ class OngoingCustomChecklistSection extends StatefulWidget {
 
 class _OngoingCustomChecklistSectionState
     extends State<OngoingCustomChecklistSection> {
-  final Map<String, TextEditingController> _controllers = {};
   String? _savingKey;
 
   String _keyFor(CustomChecklistConfigItem item) =>
       item.id.isNotEmpty ? item.id : item.label;
 
-  @override
-  void initState() {
-    super.initState();
-    _seedControllers();
-  }
-
-  @override
-  void didUpdateWidget(covariant OngoingCustomChecklistSection oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.trip.customChecklistItems !=
-        widget.trip.customChecklistItems) {
-      _seedControllers();
-    }
-  }
-
-  void _seedControllers() {
-    for (final item in widget.trip.customChecklistConfig ?? const []) {
-      if (item.type != CustomChecklistItemType.number &&
-          item.type != CustomChecklistItemType.text) {
-        continue;
-      }
-      final saved = widget.trip.savedChecklistAnswer(item);
-      final value = saved?.value;
-      final text = value == null ? '' : '$value';
-      final controller = _controllers.putIfAbsent(
-        _keyFor(item),
-        TextEditingController.new,
-      );
-      if (controller.text != text) controller.text = text;
-    }
-  }
-
-  @override
-  void dispose() {
-    for (final controller in _controllers.values) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
-
   Future<void> _save(
     CustomChecklistConfigItem item,
-    SaveTripChecklistItemRequest request,
-  ) async {
+    SaveTripChecklistItemRequest request, {
+    bool silent = false,
+  }) async {
     if (_savingKey != null) return;
     setState(() => _savingKey = _keyFor(item));
     final result = await widget.onSave(item, request);
     if (!mounted) return;
     setState(() => _savingKey = null);
-    result.fold(
-      (failure) => AppSnackBar.error(context, failure.message),
-      (_) => AppSnackBar.success(context, TripsStrings.checklistSaved),
+    result.fold((failure) => AppSnackBar.error(context, failure.message), (_) {
+      if (!silent) {
+        AppSnackBar.success(context, TripsStrings.checklistSaved);
+      }
+    });
+  }
+
+  Future<String?> _capture() {
+    return widget.capturePhoto != null
+        ? widget.capturePhoto!(context)
+        : captureTripEvidencePhoto(context).then((file) => file?.path);
+  }
+
+  // ---- per-type actions -------------------------------------------------
+
+  void _onComplete(CustomChecklistConfigItem item) {
+    switch (item.type) {
+      case CustomChecklistItemType.checkbox:
+        _save(
+          item,
+          SaveTripChecklistItemRequest.fromConfig(item, completed: true),
+        );
+      case CustomChecklistItemType.photo:
+        _showPhotoSheet(item);
+      case CustomChecklistItemType.number:
+      case CustomChecklistItemType.text:
+        _showValueSheet(item);
+    }
+  }
+
+  void _onRedo(CustomChecklistConfigItem item) {
+    switch (item.type) {
+      case CustomChecklistItemType.checkbox:
+        _save(
+          item,
+          SaveTripChecklistItemRequest.fromConfig(item, completed: false),
+        );
+      case CustomChecklistItemType.photo:
+        _showPhotoSheet(item);
+      case CustomChecklistItemType.number:
+      case CustomChecklistItemType.text:
+        _showValueSheet(item);
+    }
+  }
+
+  /// Capture -> preview -> Upload sheet for photo steps.
+  Future<void> _showPhotoSheet(CustomChecklistConfigItem item) async {
+    var localPath = await _capture();
+    if (!mounted || localPath == null) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.radiusLg),
+        ),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(AppDimensions.space16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.label, style: AppTextStyles.titleMedium()),
+                    const SizedBox(height: AppDimensions.space8),
+                    Text(
+                      TripsStrings.checklistPhotoStepHint,
+                      style: AppTextStyles.bodyMedium(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.space16),
+                    if (localPath != null)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusMd,
+                        ),
+                        child: Image.file(
+                          File(localPath!),
+                          height: 220,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            height: 220,
+                            color: AppColors.surfaceAlt,
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.image_not_supported_outlined,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: AppDimensions.space16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppButton(
+                            label: TripsStrings.checklistTakePhoto,
+                            variant: AppButtonVariant.secondary,
+                            onPressed: () async {
+                              final path = await _capture();
+                              if (path != null) {
+                                setSheetState(() => localPath = path);
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: AppDimensions.space12),
+                        Expanded(
+                          child: AppButton(
+                            key: ValueKey(
+                              'ongoing_checklist_upload_${_keyFor(item)}',
+                            ),
+                            label: TripsStrings.checklistUploadPhoto,
+                            onPressed: localPath == null
+                                ? null
+                                : () {
+                                    Navigator.of(sheetContext).pop();
+                                    _save(
+                                      item,
+                                      SaveTripChecklistItemRequest.fromConfig(
+                                        item,
+                                        completed: true,
+                                        photoPath: localPath,
+                                      ),
+                                    );
+                                  },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
-  Future<void> _capturePhoto(CustomChecklistConfigItem item) async {
-    final path = widget.capturePhoto != null
-        ? await widget.capturePhoto!(context)
-        : (await captureTripEvidencePhoto(context))?.path;
-    if (path == null || !mounted) return;
+  /// Preview dialog for a saved photo step.
+  void _showSavedPhoto(
+    CustomChecklistConfigItem item,
+    CustomChecklistItemCompletion saved,
+  ) {
+    final path = saved.photoPath;
+    final localFile = path != null && !path.startsWith('trip-evidence/')
+        ? File(path)
+        : null;
+    final canShowImage = localFile != null && localFile.existsSync();
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(item.label),
+        content: canShowImage
+            ? Image.file(localFile, fit: BoxFit.contain)
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: AppColors.success,
+                  ),
+                  const SizedBox(width: AppDimensions.space8),
+                  Text(TripsStrings.checklistPhotoSaved),
+                ],
+              ),
+        actions: [
+          TextButton(
+            key: ValueKey('ongoing_checklist_redo_${_keyFor(item)}_dialog'),
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              _showPhotoSheet(item);
+            },
+            child: Text(TripsStrings.checklistRedo),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(TripsStrings.continueLabel),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Single-field bottom sheet for text / number steps.
+  Future<void> _showValueSheet(CustomChecklistConfigItem item) async {
+    final saved = widget.trip.savedChecklistAnswer(item);
+    final value = await showModalBottomSheet<Object>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.radiusLg),
+        ),
+      ),
+      builder: (_) => _ChecklistValueSheet(
+        item: item,
+        initialValue: saved?.value == null ? '' : '${saved!.value}',
+        sheetKey: _keyFor(item),
+      ),
+    );
+    if (value == null || !mounted) return;
     await _save(
       item,
       SaveTripChecklistItemRequest.fromConfig(
         item,
         completed: true,
-        photoPath: path,
+        value: value,
       ),
     );
   }
 
-  void _saveTextOrNumber(CustomChecklistConfigItem item) {
-    final raw = _controllers[_keyFor(item)]?.text.trim() ?? '';
-    if (item.type == CustomChecklistItemType.number) {
-      final parsed = num.tryParse(raw);
-      if (parsed == null || !parsed.isFinite) {
-        AppSnackBar.error(
-          context,
-          'Enter a valid number for "${item.label}"',
-        );
-        return;
-      }
-      _save(
-        item,
-        SaveTripChecklistItemRequest.fromConfig(
-          item,
-          completed: true,
-          value: parsed,
-        ),
-      );
-      return;
-    }
-    if (raw.isEmpty) {
-      AppSnackBar.error(context, 'Enter details for "${item.label}"');
-      return;
-    }
-    _save(
-      item,
-      SaveTripChecklistItemRequest.fromConfig(
-        item,
-        completed: true,
-        value: raw,
-      ),
-    );
-  }
+  // ---- list UI ------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -193,7 +329,9 @@ class _OngoingCustomChecklistSectionState
         ],
         const SizedBox(height: AppDimensions.space8),
         Text(
-          TripsStrings.ongoingChecklistSubtitle,
+          widget.readOnly
+              ? TripsStrings.checklistPreviewSubtitle
+              : TripsStrings.ongoingChecklistSubtitle,
           style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
         ),
         const SizedBox(height: AppDimensions.space8),
@@ -217,170 +355,196 @@ class _OngoingCustomChecklistSectionState
     final saved = widget.trip.savedChecklistAnswer(item);
     final completed = saved?.completed ?? false;
     final saving = _savingKey == _keyFor(item);
-    final label = item.required ? '${item.label} *' : item.label;
+    final key = _keyFor(item);
 
-    switch (item.type) {
-      case CustomChecklistItemType.checkbox:
-        return CheckboxListTile(
-          key: ValueKey('ongoing_checklist_checkbox_${_keyFor(item)}'),
-          value: completed,
-          onChanged: saving
-              ? null
-              : (value) => _save(
-                    item,
-                    SaveTripChecklistItemRequest.fromConfig(
-                      item,
-                      completed: value ?? false,
-                    ),
-                  ),
-          activeColor: AppColors.primary,
-          title: Text(label, style: AppTextStyles.bodyMedium()),
-          controlAffinity: ListTileControlAffinity.leading,
-        );
-      case CustomChecklistItemType.photo:
-        final savedPath = saved?.photoPath;
-        final hasSavedPhoto =
-            completed && savedPath != null && savedPath.isNotEmpty;
-        return Padding(
-          key: ValueKey('ongoing_checklist_photo_${_keyFor(item)}'),
-          padding: const EdgeInsets.all(AppDimensions.space16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: AppTextStyles.bodyMedium(
-                  fontWeight: FontWeight.w500,
+    final status = switch (item.type) {
+      CustomChecklistItemType.photo =>
+        completed
+            ? TripsStrings.checklistPhotoSaved
+            : TripsStrings.checklistPending,
+      CustomChecklistItemType.number || CustomChecklistItemType.text =>
+        completed && saved?.value != null
+            ? TripsStrings.checklistValueSaved(saved!.value!)
+            : TripsStrings.checklistPending,
+      CustomChecklistItemType.checkbox =>
+        completed ? TripsStrings.checklistSaved : TripsStrings.checklistPending,
+    };
+
+    return Padding(
+      key: ValueKey('ongoing_checklist_row_$key'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.space12,
+        vertical: AppDimensions.space8,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            completed
+                ? Icons.check_circle_rounded
+                : Icons.radio_button_unchecked_rounded,
+            size: AppDimensions.iconMd,
+            color: completed ? AppColors.success : AppColors.textMuted,
+          ),
+          const SizedBox(width: AppDimensions.space12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.required ? '${item.label} *' : item.label,
+                  style: AppTextStyles.bodyMedium(fontWeight: FontWeight.w500),
                 ),
-              ),
-              const SizedBox(height: AppDimensions.space8),
-              if (hasSavedPhoto)
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      size: AppDimensions.iconSm,
-                      color: AppColors.success,
-                    ),
-                    const SizedBox(width: AppDimensions.space8),
-                    Expanded(
-                      child: Text(
-                        TripsStrings.checklistPhotoSaved,
-                        style: AppTextStyles.bodyMedium(
-                          color: AppColors.successText,
-                        ),
-                      ),
-                    ),
-                    AppButton(
-                      label: TripsStrings.checklistReopen,
-                      variant: AppButtonVariant.text,
-                      compact: true,
-                      expand: false,
-                      onPressed: saving
-                          ? null
-                          : () => _save(
-                                item,
-                                SaveTripChecklistItemRequest.fromConfig(
-                                  item,
-                                  completed: false,
-                                ),
-                              ),
-                    ),
-                  ],
-                )
-              else
-                SizedBox(
-                  width: 220,
-                  child: EvidencePhotoSlot(
-                    label: label,
-                    imagePath: null,
-                    onTap: saving ? () {} : () => _capturePhoto(item),
-                    onRetake: saving ? () {} : () => _capturePhoto(item),
+                const SizedBox(height: 2),
+                Text(
+                  status,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodySmall(
+                    color: completed
+                        ? AppColors.successText
+                        : AppColors.textSecondary,
                   ),
                 ),
-              if (saving) ...[
-                const SizedBox(height: AppDimensions.space8),
-                const LinearProgressIndicator(),
               ],
-            ],
+            ),
           ),
-        );
-      case CustomChecklistItemType.number:
-      case CustomChecklistItemType.text:
-        final isNumber = item.type == CustomChecklistItemType.number;
-        return Padding(
-          key: ValueKey(
-            'ongoing_checklist_${isNumber ? 'number' : 'text'}_${_keyFor(item)}',
-          ),
-          padding: const EdgeInsets.all(AppDimensions.space16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: AppTextStyles.bodyMedium(
-                  fontWeight: FontWeight.w500,
-                ),
+          const SizedBox(width: AppDimensions.space8),
+          if (widget.readOnly)
+            const SizedBox.shrink()
+          else if (saving)
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else if (!completed)
+            AppButton(
+              key: ValueKey('ongoing_checklist_complete_$key'),
+              label: TripsStrings.checklistComplete,
+              variant: AppButtonVariant.secondary,
+              compact: true,
+              expand: false,
+              onPressed: () => _onComplete(item),
+            )
+          else ...[
+            if (item.type == CustomChecklistItemType.photo)
+              AppButton(
+                key: ValueKey('ongoing_checklist_show_$key'),
+                label: TripsStrings.checklistShow,
+                variant: AppButtonVariant.text,
+                compact: true,
+                expand: false,
+                onPressed: () => _showSavedPhoto(item, saved!),
               ),
-              const SizedBox(height: AppDimensions.space8),
-              AppTextField(
-                controller: _controllers.putIfAbsent(
-                  _keyFor(item),
-                  TextEditingController.new,
-                ),
-                hintText: isNumber
-                    ? TripsStrings.checklistNumberHint
-                    : TripsStrings.checklistTextHint,
-                keyboardType: isNumber
-                    ? const TextInputType.numberWithOptions(decimal: true)
-                    : TextInputType.text,
-                textCapitalization: isNumber
-                    ? TextCapitalization.none
-                    : TextCapitalization.sentences,
-                inputFormatters: isNumber
-                    ? [
-                        FilteringTextInputFormatter.allow(
-                          RegExp(r'^-?\d*\.?\d*'),
-                        ),
-                      ]
-                    : null,
-              ),
-              const SizedBox(height: AppDimensions.space8),
-              Row(
-                children: [
-                  if (completed) ...[
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      size: AppDimensions.iconSm,
-                      color: AppColors.success,
-                    ),
-                    const SizedBox(width: AppDimensions.space8),
-                    Expanded(
-                      child: Text(
-                        TripsStrings.checklistSaved,
-                        style: AppTextStyles.bodyMedium(
-                          color: AppColors.successText,
-                        ),
-                      ),
-                    ),
-                  ] else
-                    const Spacer(),
-                  AppButton(
-                    label: completed
-                        ? TripsStrings.continueLabel
-                        : TripsStrings.checklistCompleteStep,
-                    variant: AppButtonVariant.secondary,
-                    compact: true,
-                    expand: false,
-                    isLoading: saving,
-                    onPressed:
-                        saving ? null : () => _saveTextOrNumber(item),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
+            AppButton(
+              key: ValueKey('ongoing_checklist_redo_$key'),
+              label: TripsStrings.checklistRedo,
+              variant: AppButtonVariant.text,
+              compact: true,
+              expand: false,
+              onPressed: () => _onRedo(item),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Bottom sheet owning its text controller for one text/number step.
+class _ChecklistValueSheet extends StatefulWidget {
+  const _ChecklistValueSheet({
+    required this.item,
+    required this.initialValue,
+    required this.sheetKey,
+  });
+
+  final CustomChecklistConfigItem item;
+  final String initialValue;
+  final String sheetKey;
+
+  @override
+  State<_ChecklistValueSheet> createState() => _ChecklistValueSheetState();
+}
+
+class _ChecklistValueSheetState extends State<_ChecklistValueSheet> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final item = widget.item;
+    final isNumber = item.type == CustomChecklistItemType.number;
+    final raw = _controller.text.trim();
+    if (isNumber) {
+      final parsed = num.tryParse(raw);
+      if (parsed == null || !parsed.isFinite) {
+        AppSnackBar.error(context, 'Enter a valid number for "${item.label}"');
+        return;
+      }
+      Navigator.of(context).pop(parsed);
+      return;
     }
+    if (raw.isEmpty) {
+      AppSnackBar.error(context, 'Enter details for "${item.label}"');
+      return;
+    }
+    Navigator.of(context).pop(raw);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final isNumber = item.type == CustomChecklistItemType.number;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppDimensions.space16,
+          AppDimensions.space16,
+          AppDimensions.space16,
+          AppDimensions.space16 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(item.label, style: AppTextStyles.titleMedium()),
+            const SizedBox(height: AppDimensions.space16),
+            AppTextField(
+              key: ValueKey('ongoing_checklist_input_${widget.sheetKey}'),
+              controller: _controller,
+              hintText: isNumber
+                  ? TripsStrings.checklistNumberHint
+                  : TripsStrings.checklistTextHint,
+              keyboardType: isNumber
+                  ? const TextInputType.numberWithOptions(decimal: true)
+                  : TextInputType.text,
+              textCapitalization: isNumber
+                  ? TextCapitalization.none
+                  : TextCapitalization.sentences,
+              inputFormatters: isNumber
+                  ? [FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d*'))]
+                  : null,
+            ),
+            const SizedBox(height: AppDimensions.space16),
+            AppButton(
+              key: ValueKey('ongoing_checklist_submit_${widget.sheetKey}'),
+              label: TripsStrings.checklistSubmit,
+              onPressed: _submit,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

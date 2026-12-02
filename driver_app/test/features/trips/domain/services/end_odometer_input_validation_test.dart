@@ -14,13 +14,13 @@ void main() {
       );
     });
 
-    test('allows end below start', () {
+    test('rejects end below start', () {
       expect(
         EndOdometerInputValidation.validate(
           endOdometerReading: 99,
           startOdometerReading: 100,
         ),
-        isNull,
+        TripsStrings.endOdometerLowerThanStartError,
       );
     });
 

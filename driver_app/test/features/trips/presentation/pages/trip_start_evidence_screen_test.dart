@@ -141,24 +141,48 @@ void main() {
     expect(find.text(TripsStrings.preTripPhotosTitle), findsOneWidget);
 
     // Complete checkbox, photo, and number; leave optional text empty.
-    await tester.tap(find.byKey(const ValueKey('checklist_checkbox_chk-1')));
-    await tester.pump();
-
-    final photoFinder = find.descendant(
-      of: find.byKey(const ValueKey('checklist_photo_chk-2')),
-      matching: find.byType(EvidencePhotoSlot),
+    // Same compact list as trip details: Complete per row.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('ongoing_checklist_complete_chk-1')),
     );
-    await tester.ensureVisible(photoFinder);
-    await tester.tap(photoFinder);
-    await tester.pump();
-
-    final numberField = find.descendant(
-      of: find.byKey(const ValueKey('checklist_number_chk-3')),
-      matching: find.byType(EditableText),
+    await tester.tap(
+      find.byKey(const ValueKey('ongoing_checklist_complete_chk-1')),
     );
-    await tester.ensureVisible(numberField);
-    await tester.enterText(numberField, '25.5');
-    await tester.pump();
+    await tester.pumpAndSettle();
+    ScaffoldMessenger.of(tester.element(find.byType(TripStartEvidenceScreen)))
+        .clearSnackBars();
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('ongoing_checklist_complete_chk-2')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('ongoing_checklist_complete_chk-2')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('ongoing_checklist_upload_chk-2')),
+    );
+    await tester.pumpAndSettle();
+    ScaffoldMessenger.of(tester.element(find.byType(TripStartEvidenceScreen)))
+        .clearSnackBars();
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('ongoing_checklist_complete_chk-3')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('ongoing_checklist_complete_chk-3')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('ongoing_checklist_input_chk-3')),
+      '25.5',
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('ongoing_checklist_submit_chk-3')),
+    );
+    await tester.pumpAndSettle();
+    ScaffoldMessenger.of(tester.element(find.byType(TripStartEvidenceScreen)))
+        .clearSnackBars();
 
     // Advance to Start odometer.
     await tester.tap(find.text(TripsStrings.continueLabel));

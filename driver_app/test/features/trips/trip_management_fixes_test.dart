@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:driver_app/config/theme/app_theme.dart';
 import 'package:driver_app/core/storage/secure_storage_service.dart';
@@ -11,12 +12,17 @@ import 'package:driver_app/features/trips/domain/entities/closure_otp_dispatch_r
 import 'package:driver_app/features/trips/domain/entities/closure_progress.dart';
 import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/save_trip_checklist_item_request.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/usecases/save_trip_checklist_item_usecase.dart';
+import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_evidence_flow_controller.dart';
 import 'package:driver_app/features/trips/presentation/view_models/trip_evidence_flow_step.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/ongoing_custom_checklist_section.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_contact_card.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_info_section.dart';
+import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -37,6 +43,8 @@ class _Storage extends SecureStorageService {
   @override
   Future<void> delete(String key) async => values.remove(key);
 }
+
+void _noop() {}
 
 const _config = [
   CustomChecklistConfigItem(
@@ -122,7 +130,10 @@ void main() {
         );
       }
       expect(ClosureEmailStatus.fromApi(null), ClosureEmailStatus.notRequested);
-      expect(ClosureEmailStatus.fromApi('junk'), ClosureEmailStatus.notRequested);
+      expect(
+        ClosureEmailStatus.fromApi('junk'),
+        ClosureEmailStatus.notRequested,
+      );
     });
   });
 
@@ -172,8 +183,10 @@ void main() {
       // Config in fixture uses its own ids; verify parse round-trip only.
       final trip = TripModel.fromJson(payload).toEntity();
       expect(trip.customChecklistItems, hasLength(1));
-      expect(trip.customChecklistItems.first.photoPath,
-          'trip-evidence/d/t/uuid');
+      expect(
+        trip.customChecklistItems.first.photoPath,
+        'trip-evidence/d/t/uuid',
+      );
     });
 
     test('missingRequiredChecklistItems uses saved answers by id/label', () {
@@ -191,10 +204,7 @@ void main() {
           ),
         ],
       );
-      expect(
-        trip.missingRequiredChecklistItems.map((e) => e.id),
-        ['chk-id'],
-      );
+      expect(trip.missingRequiredChecklistItems.map((e) => e.id), ['chk-id']);
     });
   });
 
@@ -353,7 +363,10 @@ void main() {
       expect(controller.checklistCompletions['chk-done'], isTrue);
       expect(controller.checklistNumberInputs['chk-liters'], '10');
       final answered = controller.customChecklistItems!;
-      expect(answered.map((e) => e.id), containsAll(['chk-done', 'chk-liters']));
+      expect(
+        answered.map((e) => e.id),
+        containsAll(['chk-done', 'chk-liters']),
+      );
 
       controller.goTo(TripEvidenceFlowStep.startOdometer);
       expect(
@@ -418,9 +431,7 @@ void main() {
         );
       });
       final ds = TripRemoteDataSourceImpl(
-        tokens: TokenManager(
-          _Storage({StorageKeys.accessToken: 'token-1'}),
-        ),
+        tokens: TokenManager(_Storage({StorageKeys.accessToken: 'token-1'})),
         client: client,
       );
       final saved = await ds.saveChecklistItem(
@@ -463,9 +474,7 @@ void main() {
         );
       });
       final ds = TripRemoteDataSourceImpl(
-        tokens: TokenManager(
-          _Storage({StorageKeys.accessToken: 'token-1'}),
-        ),
+        tokens: TokenManager(_Storage({StorageKeys.accessToken: 'token-1'})),
         client: client,
       );
 
@@ -490,8 +499,393 @@ void main() {
   });
 
   group('Ongoing checklist widget', () {
-    testWidgets('renders saved progress and saves text step on tap',
+    Trip owTrip() => sampleTrip(
+      status: TripStatus.ongoing,
+      category: TripCategory.otherWorks,
+      workType: 'Refuel',
+      customChecklistConfig: _config,
+      customChecklistItems: const [
+        CustomChecklistItemCompletion(
+          id: 'chk-done',
+          label: 'Confirm tank cap',
+          completed: true,
+        ),
+      ],
+    );
+
+    testWidgets('list rows show progress, ticks and Complete actions', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: OngoingCustomChecklistSection(
+                trip: owTrip(),
+                capturePhoto: (_) async => null,
+                onSave: (item, request) async => const Right([]),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 of 4 steps completed'), findsOneWidget);
+      expect(find.text('Package photo *'), findsOneWidget);
+      // Completed checkbox row: tick + Redo, no Complete.
+      expect(
+        find.byKey(const ValueKey('ongoing_checklist_redo_chk-done')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('ongoing_checklist_complete_chk-done')),
+        findsNothing,
+      );
+      // Pending rows expose a single Complete action each.
+      expect(
+        find.byKey(const ValueKey('ongoing_checklist_complete_chk-id')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('ongoing_checklist_complete_chk-photo')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('readOnly preview shows steps without any actions', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: OngoingCustomChecklistSection(
+                trip: owTrip(),
+                readOnly: true,
+                capturePhoto: (_) async => null,
+                onSave: (item, request) async => const Right([]),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(TripsStrings.checklistPreviewSubtitle), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('ongoing_checklist_complete_chk-photo')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('ongoing_checklist_redo_chk-done')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('text step completes via bottom sheet', (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      SaveTripChecklistItemRequest? captured;
+      final trip = owTrip();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: OngoingCustomChecklistSection(
+                trip: trip,
+                capturePhoto: (_) async => null,
+                onSave: (item, request) async {
+                  captured = request;
+                  return const Right([]);
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey('ongoing_checklist_complete_chk-id')),
+      );
+      await tester.pumpAndSettle();
+      // Sheet title is the task label.
+      expect(find.text('Package ID'), findsWidgets);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('ongoing_checklist_input_chk-id')),
+        'PKG-42',
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('ongoing_checklist_submit_chk-id')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(captured, isNotNull);
+      expect(captured!.completed, isTrue);
+      expect(captured!.value, 'PKG-42');
+      expect(captured!.toJson().containsKey('type'), isFalse);
+    });
+
+    testWidgets('photo step completes via capture-preview-upload sheet', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      SaveTripChecklistItemRequest? captured;
+      final trip = owTrip();
+      final photoFile =
+          File('${Directory.systemTemp.path}/checklist_pkg_test.png')
+            ..writeAsBytesSync(const [
+              0x89,
+              0x50,
+              0x4E,
+              0x47,
+              0x0D,
+              0x0A,
+              0x1A,
+              0x0A,
+              0x00,
+              0x00,
+              0x00,
+              0x0D,
+              0x49,
+              0x48,
+              0x44,
+              0x52,
+              0x00,
+              0x00,
+              0x00,
+              0x01,
+              0x00,
+              0x00,
+              0x00,
+              0x01,
+              0x08,
+              0x06,
+              0x00,
+              0x00,
+              0x00,
+              0x1F,
+              0x15,
+              0xC4,
+              0x89,
+              0x00,
+              0x00,
+              0x00,
+              0x0A,
+              0x49,
+              0x44,
+              0x41,
+              0x54,
+              0x78,
+              0x9C,
+              0x63,
+              0x00,
+              0x01,
+              0x00,
+              0x00,
+              0x05,
+              0x00,
+              0x01,
+              0x0D,
+              0x0A,
+              0x2D,
+              0xB4,
+              0x00,
+              0x00,
+              0x00,
+              0x00,
+              0x49,
+              0x45,
+              0x4E,
+              0x44,
+              0xAE,
+              0x42,
+              0x60,
+              0x82,
+            ]);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: OngoingCustomChecklistSection(
+                trip: trip,
+                capturePhoto: (_) async => photoFile.path,
+                onSave: (item, request) async {
+                  captured = request;
+                  return const Right([]);
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey('ongoing_checklist_complete_chk-photo')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('ongoing_checklist_upload_chk-photo')),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey('ongoing_checklist_upload_chk-photo')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(captured, isNotNull);
+      expect(captured!.completed, isTrue);
+      expect(captured!.photoPath, photoFile.path);
+    });
+
+    testWidgets('contact card shows name, phone and email', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: TripContactCard(
+              name: 'Ops Desk',
+              companyLabel: 'Acme',
+              initials: 'OD',
+              onCall: _noop,
+              phone: '+919876543210',
+              email: 'ops@acme.test',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Ops Desk'), findsOneWidget);
+      expect(find.text('+919876543210'), findsOneWidget);
+      expect(find.text('ops@acme.test'), findsOneWidget);
+    });
+
+    testWidgets('info section shows assigned vehicles and VC legs',
         (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final trip = TripModel.fromJson(
+        vehicleChangeWithVehiclesPayload(),
+      ).toEntity();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(body: TripInfoSection(trip: trip)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Maruti Dzire · KL07AA1111'), findsOneWidget);
+      expect(find.text('Hyundai Creta · KL07BB2222'), findsWidgets);
+      expect(find.text('Vehicle 1 leg'), findsOneWidget);
+      expect(find.text('Vehicle 2 leg'), findsOneWidget);
+    });
+
+    test('parses vehicle, VC legs, startLocation and saved expenses', () {
+      final trip = TripModel.fromJson(
+        vehicleChangeWithVehiclesPayload(),
+      ).toEntity();
+
+      expect(trip.vehicle?.makeAndModel, 'Maruti Dzire');
+      expect(trip.vehicle?.label, 'Maruti Dzire · KL07AA1111');
+      expect(trip.secondaryVehicle?.registrationNumber, 'KL07BB2222');
+      expect(trip.vehicleChangeLegs, hasLength(2));
+      expect(trip.vehicleChangeLegs.first.legIndex, 1);
+      expect(trip.vehicleChangeLegs.first.role, 'PRIMARY');
+      expect(
+        trip.vehicleChangeLegs.first.vehicle?.makeAndModel,
+        'Maruti Dzire',
+      );
+      expect(trip.vehicleChangeLegs.last.routeLabel,
+          'Thiruvaniyoor → Ambalamugal');
+      expect(trip.startLocation?.latitude, 9.972516);
+      expect(trip.contactEmail, 'john@jdprivate.example');
+      expect(trip.savedExpenses, hasLength(1));
+      expect(trip.savedExpenses.first.type, 'TOLL');
+      expect(trip.savedExpenses.first.amount, 150);
+    });
+
+    test('TripModel parses contactEmail from payload', () {
+      final payload = otherWorksTypedChecklistAssignedPayload()
+        ..['contactEmail'] = 'ops@acme.test';
+      final trip = TripModel.fromJson(payload).toEntity();
+      expect(trip.contactEmail, 'ops@acme.test');
+      expect(trip.contactPhone, isNotEmpty);
+    });
+
+    testWidgets('number step completes via bottom sheet', (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      SaveTripChecklistItemRequest? captured;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: OngoingCustomChecklistSection(
+                trip: owTrip(),
+                capturePhoto: (_) async => null,
+                onSave: (item, request) async {
+                  captured = request;
+                  return const Right([]);
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey('ongoing_checklist_complete_chk-liters')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('ongoing_checklist_input_chk-liters')),
+        '25.5',
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('ongoing_checklist_submit_chk-liters')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(captured?.completed, isTrue);
+      expect(captured?.value, 25.5);
+    });
+
+    testWidgets('Redo on completed text row reopens sheet seeded for edit', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -505,13 +899,14 @@ void main() {
         customChecklistConfig: _config,
         customChecklistItems: const [
           CustomChecklistItemCompletion(
-            id: 'chk-done',
-            label: 'Confirm tank cap',
+            id: 'chk-id',
+            label: 'Package ID',
+            type: CustomChecklistItemType.text,
             completed: true,
+            value: 'PKG-1',
           ),
         ],
       );
-
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
@@ -522,15 +917,7 @@ void main() {
                 capturePhoto: (_) async => null,
                 onSave: (item, request) async {
                   captured = request;
-                  return Right([
-                    CustomChecklistItemCompletion(
-                      id: item.id,
-                      label: item.label,
-                      type: item.type,
-                      completed: request.completed,
-                      value: request.value,
-                    ),
-                  ]);
+                  return const Right([]);
                 },
               ),
             ),
@@ -539,21 +926,124 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('1 of 4 steps completed'), findsOneWidget);
-      expect(find.text('Package photo *'), findsWidgets);
-
-      final textField = find.byType(TextField).first;
-      await tester.ensureVisible(textField);
-      await tester.enterText(textField, 'PKG-42');
-      await tester.pump();
-      // First Mark complete belongs to the text step (photo has no button).
-      await tester.tap(find.text('Mark complete').first);
+      expect(find.text('Saved: PKG-1'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('ongoing_checklist_redo_chk-id')),
+      );
       await tester.pumpAndSettle();
 
-      expect(captured, isNotNull);
-      expect(captured!.completed, isTrue);
-      expect(captured!.value, 'PKG-42');
-      expect(captured!.toJson().containsKey('type'), isFalse);
+      final field = tester.widget<AppTextField>(
+        find.byKey(const ValueKey('ongoing_checklist_input_chk-id')),
+      );
+      expect(field.controller.text, 'PKG-1');
+
+      await tester.enterText(
+        find.byKey(const ValueKey('ongoing_checklist_input_chk-id')),
+        'PKG-2',
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('ongoing_checklist_submit_chk-id')),
+      );
+      await tester.pumpAndSettle();
+      expect(captured?.value, 'PKG-2');
+    });
+
+    testWidgets('completed photo row has Show (preview) and Redo', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final trip = sampleTrip(
+        status: TripStatus.ongoing,
+        category: TripCategory.otherWorks,
+        workType: 'Refuel',
+        customChecklistConfig: _config,
+        customChecklistItems: const [
+          CustomChecklistItemCompletion(
+            id: 'chk-photo',
+            label: 'Package photo',
+            type: CustomChecklistItemType.photo,
+            completed: true,
+            photoPath: 'trip-evidence/d/t/uuid-1',
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: OngoingCustomChecklistSection(
+                trip: trip,
+                capturePhoto: (_) async => null,
+                onSave: (item, request) async => const Right([]),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('ongoing_checklist_show_chk-photo')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('ongoing_checklist_redo_chk-photo')),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey('ongoing_checklist_show_chk-photo')),
+      );
+      await tester.pumpAndSettle();
+      // Server object key has no local file: dialog confirms saved state.
+      expect(find.text('Photo saved'), findsWidgets);
+      expect(find.byType(AlertDialog), findsOneWidget);
+    });
+
+    testWidgets('checkbox Complete saves immediately; Redo reopens', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      SaveTripChecklistItemRequest? captured;
+      final trip = sampleTrip(
+        status: TripStatus.ongoing,
+        category: TripCategory.otherWorks,
+        workType: 'Refuel',
+        customChecklistConfig: _config,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: OngoingCustomChecklistSection(
+                trip: trip,
+                capturePhoto: (_) async => null,
+                onSave: (item, request) async {
+                  captured = request;
+                  return const Right([]);
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey('ongoing_checklist_complete_chk-done')),
+      );
+      await tester.pumpAndSettle();
+      expect(captured?.completed, isTrue);
     });
   });
 }

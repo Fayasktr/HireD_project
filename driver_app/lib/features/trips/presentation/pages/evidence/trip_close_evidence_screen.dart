@@ -67,10 +67,11 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   @override
   void initState() {
     super.initState();
-    _actions = widget.actionsController ?? TripsInjector.tripActionsController();
+    _actions =
+        widget.actionsController ?? TripsInjector.tripActionsController();
     _flow = TripEvidenceFlowController(trip: widget.trip)
       ..startOdometerReading = widget.trip.startOdometerReading;
-    final draft = _actions.evidenceDraftFor(widget.trip.id);
+    final draft = _actions.evidenceDraftFor(widget.trip.id, phase: 'close');
     if (draft != null) {
       draft.applyTo(_flow);
     }
@@ -80,7 +81,8 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     _odometerController.addListener(_revalidateOdometerInput);
 
     final progress = widget.trip.closureProgress;
-    final resumeAtOtp = (progress?.canResumeAtOtp ?? false) ||
+    final resumeAtOtp =
+        (progress?.canResumeAtOtp ?? false) ||
         _actions.hasClosureEvidence(widget.trip);
     final resumeReadyToClose = progress?.isReadyToClose ?? false;
 
@@ -119,8 +121,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     if (draft == null || !_closeSteps.contains(_flow.step)) {
       if (_flow.plan.contains(TripEvidenceFlowStep.closeSelfie)) {
         _flow.goTo(TripEvidenceFlowStep.closeSelfie);
-      } else if (_flow.plan
-          .contains(TripEvidenceFlowStep.closeVehiclePhotos)) {
+      } else if (_flow.plan.contains(TripEvidenceFlowStep.closeVehiclePhotos)) {
         _flow.goTo(TripEvidenceFlowStep.closeVehiclePhotos);
       } else {
         _flow.goTo(TripEvidenceFlowStep.endOdometer);
@@ -136,7 +137,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   }
 
   void _persistDraft() {
-    _actions.saveEvidenceDraft(widget.trip.id, _flow);
+    _actions.saveEvidenceDraft(widget.trip.id, _flow, phase: 'close');
   }
 
   bool _handleBack() {
@@ -156,6 +157,9 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
 
   void _revalidateOdometerInput() {
     final reading = double.tryParse(_odometerController.text.trim());
+    // Keep the typed reading in the draft so leaving/reopening keeps it.
+    _flow.endOdometerReading = reading;
+    _persistDraft();
     final error = reading == null
         ? null
         : EndOdometerInputValidation.validate(
@@ -166,11 +170,18 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     _odometerError.value = error;
   }
 
-  Future<void> _captureAndVerifyCloseSelfie() async {
+  Future<void> _captureAndVerifyCloseSelfie({bool retake = false}) async {
+    // Already verified (e.g. after stepping back): just move forward.
+    if (!retake && _flow.canAdvanceFromCloseSelfie) {
+      _flow.advance();
+      return;
+    }
     final selfiePath = widget.captureSelfie != null
         ? await widget.captureSelfie!(context)
-        : (await captureTripSelfie(context, purpose: TripSelfiePurpose.close))
-            ?.path;
+        : (await captureTripSelfie(
+            context,
+            purpose: TripSelfiePurpose.close,
+          ))?.path;
     if (selfiePath == null || !mounted) return;
 
     showTripProcessingDialog(
@@ -187,14 +198,11 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     }
     if (!mounted) return;
 
-    upload.fold(
-      (failure) => AppSnackBar.error(context, failure.message),
-      (_) {
-        _flow.closeSelfieVerified = true;
-        _flow.advance();
-        AppSnackBar.success(context, TripsStrings.selfieUploaded);
-      },
-    );
+    upload.fold((failure) => AppSnackBar.error(context, failure.message), (_) {
+      _flow.closeSelfieVerified = true;
+      _flow.advance();
+      AppSnackBar.success(context, TripsStrings.selfieUploaded);
+    });
   }
 
   Future<void> _captureSlot(String slot) async {
@@ -378,10 +386,9 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
           subtitle: TripsStrings.otpSubtitleFor(widget.trip),
           infoMessage: infoMessage,
           supportPhone: widget.trip.contactPhone,
-          onResend:
-              staged && _actions.requestClosureOtpUseCase != null
-                  ? _handleResendOtpEmail
-                  : null,
+          onResend: staged && _actions.requestClosureOtpUseCase != null
+              ? _handleResendOtpEmail
+              : null,
           onVerify: (otp) async {
             final outcome = await _actions.closeTrip(
               trip: widget.trip,
@@ -457,31 +464,28 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
       Navigator.of(context, rootNavigator: true).pop();
     }
     if (!mounted) return;
-    await outcome.fold(
-      (failure) async {
-        if (failure is ChecklistIncompleteFailure) {
-          AppSnackBar.error(
-            context,
-            failure.missingItems.isEmpty
-                ? failure.message
-                : TripsStrings.checklistRequiredMissing(
-                    failure.missingItems
-                        .map((e) => e.label)
-                        .toList(growable: false),
-                  ),
-          );
-          if (mounted) Navigator.of(context).pop();
-          return;
-        }
-        if (failure is ConflictFailure) {
-          AppSnackBar.error(context, TripsStrings.checklistChangedReloadHint);
-          if (mounted) Navigator.of(context).pop();
-          return;
-        }
-        AppSnackBar.error(context, failure.message);
-      },
-      (close) => _finishAfterClose(close),
-    );
+    await outcome.fold((failure) async {
+      if (failure is ChecklistIncompleteFailure) {
+        AppSnackBar.error(
+          context,
+          failure.missingItems.isEmpty
+              ? failure.message
+              : TripsStrings.checklistRequiredMissing(
+                  failure.missingItems
+                      .map((e) => e.label)
+                      .toList(growable: false),
+                ),
+        );
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+      if (failure is ConflictFailure) {
+        AppSnackBar.error(context, TripsStrings.checklistChangedReloadHint);
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+      AppSnackBar.error(context, failure.message);
+    }, (close) => _finishAfterClose(close));
   }
 
   Future<void> _finishAfterClose(CloseTripResult close) async {
@@ -636,70 +640,71 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
         }
       },
       child: ListenableBuilder(
-      listenable: _flow,
-      builder: (context, _) {
-        final step = _flow.step;
-        if (step == TripEvidenceFlowStep.otp ||
-            step == TripEvidenceFlowStep.completed) {
+        listenable: _flow,
+        builder: (context, _) {
+          final step = _flow.step;
+          if (step == TripEvidenceFlowStep.otp ||
+              step == TripEvidenceFlowStep.completed) {
+            return Scaffold(
+              backgroundColor: AppColors.bg,
+              appBar: AppBar(
+                title: Text(
+                  TripsStrings.closeTrip,
+                  style: AppTextStyles.titleMedium(),
+                ),
+              ),
+              body: ListView(
+                padding: const EdgeInsets.all(AppDimensions.space16),
+                children: _savedBody(),
+              ),
+              bottomNavigationBar: PrimaryBottomBar(
+                label: _otpRequiredForClose
+                    ? TripsStrings.verifyOtpToClose
+                    : TripsStrings.completeClosure,
+                onPressed: () {
+                  if (!_isAdvancing) _onSavedBottomPressed();
+                },
+                enabled: !_isAdvancing,
+                isLoading: _isAdvancing,
+              ),
+            );
+          }
           return Scaffold(
             backgroundColor: AppColors.bg,
             appBar: AppBar(
-              title: Text(
-                TripsStrings.closeTrip,
-                style: AppTextStyles.titleMedium(),
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                onPressed: () {
+                  if (!_handleBack()) {
+                    Navigator.of(context).pop();
+                  }
+                },
               ),
+              title: Text(_title, style: AppTextStyles.titleMedium()),
             ),
             body: ListView(
               padding: const EdgeInsets.all(AppDimensions.space16),
-              children: _savedBody(),
+              children: [
+                TripEvidenceStepHeader(
+                  stepIndex: _stepIndex,
+                  stepCount: _wizardSteps.length,
+                  progress: _stepProgress,
+                ),
+                if (step == TripEvidenceFlowStep.closeSelfie) ..._selfieBody(),
+                if (step == TripEvidenceFlowStep.closeVehiclePhotos)
+                  ..._vehicleBody(),
+                if (step == TripEvidenceFlowStep.endOdometer)
+                  ..._odometerBody(),
+              ],
             ),
             bottomNavigationBar: PrimaryBottomBar(
-              label: _otpRequiredForClose
-                  ? TripsStrings.verifyOtpToClose
-                  : TripsStrings.completeClosure,
-              onPressed: () {
-                if (!_isAdvancing) _onSavedBottomPressed();
-              },
+              label: _bottomLabel,
+              onPressed: _onBottomPressed,
               enabled: !_isAdvancing,
               isLoading: _isAdvancing,
             ),
           );
-        }
-        return Scaffold(
-          backgroundColor: AppColors.bg,
-          appBar: AppBar(
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded),
-              onPressed: () {
-                if (!_handleBack()) {
-                  Navigator.of(context).pop();
-                }
-              },
-            ),
-            title: Text(_title, style: AppTextStyles.titleMedium()),
-          ),
-          body: ListView(
-            padding: const EdgeInsets.all(AppDimensions.space16),
-            children: [
-              TripEvidenceStepHeader(
-                stepIndex: _stepIndex,
-                stepCount: _wizardSteps.length,
-                progress: _stepProgress,
-              ),
-              if (step == TripEvidenceFlowStep.closeSelfie) ..._selfieBody(),
-              if (step == TripEvidenceFlowStep.closeVehiclePhotos)
-                ..._vehicleBody(),
-              if (step == TripEvidenceFlowStep.endOdometer) ..._odometerBody(),
-            ],
-          ),
-          bottomNavigationBar: PrimaryBottomBar(
-            label: _bottomLabel,
-            onPressed: _onBottomPressed,
-            enabled: !_isAdvancing,
-            isLoading: _isAdvancing,
-          ),
-        );
-      },
+        },
       ),
     );
   }
@@ -714,7 +719,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
       const SizedBox(height: AppDimensions.space16),
       TripEvidenceSelfieCard(
         captured: verified,
-        onTap: _captureAndVerifyCloseSelfie,
+        onTap: () => _captureAndVerifyCloseSelfie(retake: verified),
       ),
     ];
   }
@@ -743,6 +748,13 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
         TripsStrings.odometerReadingLabel,
         style: AppTextStyles.fieldLabel(),
       ),
+      if (widget.trip.startOdometerReading != null) ...[
+        const SizedBox(height: AppDimensions.space4),
+        Text(
+          TripsStrings.startingReading(widget.trip.startOdometerReading!),
+          style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
+        ),
+      ],
       const SizedBox(height: AppDimensions.space8),
       AppTextField(
         controller: _odometerController,
@@ -770,10 +782,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
                 ),
                 const SizedBox(width: AppDimensions.space8),
                 Expanded(
-                  child: Text(
-                    error,
-                    style: AppTextStyles.errorCaption(),
-                  ),
+                  child: Text(error, style: AppTextStyles.errorCaption()),
                 ),
               ],
             ),
@@ -832,5 +841,4 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
       _ => slot,
     };
   }
-
 }

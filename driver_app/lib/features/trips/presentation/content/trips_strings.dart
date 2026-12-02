@@ -102,21 +102,21 @@ class TripsStrings {
   static const String scheduledLabelTitle = 'Scheduled';
 
   static String entityTypeLabel(TripEntityType type) => switch (type) {
-        TripEntityType.b2b => 'B2B',
-        TripEntityType.b2c => 'B2C',
-      };
+    TripEntityType.b2b => 'B2B',
+    TripEntityType.b2c => 'B2C',
+  };
 
   static String categoryLabel(TripCategory category) => switch (category) {
-        TripCategory.delivery => 'Delivery',
-        TripCategory.returnTrip => 'Return',
-        TripCategory.vehicleChange => 'Vehicle change',
-        TripCategory.otherWorks => 'Other works',
-      };
+    TripCategory.delivery => 'Delivery',
+    TripCategory.returnTrip => 'Return',
+    TripCategory.vehicleChange => 'Vehicle change',
+    TripCategory.otherWorks => 'Other works',
+  };
 
   static String b2cTypeLabel(TripB2cType type) => switch (type) {
-        TripB2cType.oneWay => 'One way',
-        TripB2cType.roundTrip => 'Round trip',
-      };
+    TripB2cType.oneWay => 'One way',
+    TripB2cType.roundTrip => 'Round trip',
+  };
 
   static String tripTypeSummary(Trip trip) {
     final work = trip.workType?.trim();
@@ -151,8 +151,7 @@ class TripsStrings {
   static const String stepLeg2Started = 'V2 start';
   static const String stepLeg2Expenses = 'V2 spend';
   static const String stepExchangeCompleted = 'Done';
-  static String vehicleChangeLegLabel(int legIndex) =>
-      'Vehicle $legIndex leg';
+  static String vehicleChangeLegLabel(int legIndex) => 'Vehicle $legIndex leg';
   static String startVehicleLeg(int legIndex) => 'Start vehicle $legIndex';
   static String closeVehicleLeg(int legIndex) => 'Close vehicle $legIndex';
   static String expensesForVehicleLeg(int legIndex) =>
@@ -183,6 +182,17 @@ class TripsStrings {
   static const String checklistPhotoSaved = 'Photo saved';
   static const String checklistReopen = 'Reopen';
   static const String checklistCompleteStep = 'Mark complete';
+  static const String checklistComplete = 'Complete';
+  static const String checklistRedo = 'Redo';
+  static const String checklistShow = 'Show';
+  static const String checklistTakePhoto = 'Take photo';
+  static const String checklistUploadPhoto = 'Upload';
+  static const String checklistSubmit = 'Submit';
+  static const String checklistPending = 'Not completed';
+  static const String checklistPreviewSubtitle =
+      'You will complete these steps during the trip after starting.';
+  static const String checklistPhotoStepHint = 'Take a photo for this step.';
+  static String checklistValueSaved(Object value) => 'Saved: $value';
   static String checklistProgress(int done, int total) =>
       '$done of $total steps completed';
   static String checklistRequiredMissing(List<String> labels) =>
@@ -256,6 +266,11 @@ class TripsStrings {
       'One or more legs need admin review before wallet credit.';
   static const String endOdometerUnchangedError =
       'The starting and ending values are same.';
+  static const String endOdometerLowerThanStartError =
+      'Ending reading cannot be less than the starting reading.';
+  static const String secondaryVehicleLabel = 'Secondary vehicle';
+  static String startingReading(double value) =>
+      'Starting reading: ${value % 1 == 0 ? value.toInt() : value.toStringAsFixed(1)} km';
   static const String viewTripReport = 'View trip report';
   static const String backToTrips = 'Back to trips';
   static const String tripReportTitle = 'Trip Report';
@@ -324,5 +339,4 @@ class TripsStrings {
         return status.toUpperCase();
     }
   }
-
 }

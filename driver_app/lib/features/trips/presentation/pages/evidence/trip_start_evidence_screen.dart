@@ -4,6 +4,8 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/evidence_capture_source.dart';
+import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/features/trips/domain/entities/save_trip_checklist_item_request.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_evidence_type.dart';
@@ -16,15 +18,16 @@ import 'package:driver_app/features/trips/presentation/selfie/trip_selfie_captur
 import 'package:driver_app/features/trips/presentation/view_models/trip_evidence_flow_step.dart';
 import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_loader.dart';
-import 'package:driver_app/features/trips/presentation/widgets/evidence/custom_checklist_section.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_details/ongoing_custom_checklist_section.dart';
 import 'package:driver_app/features/trips/presentation/widgets/evidence/trip_evidence_selfie_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/evidence/trip_evidence_step_header.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/evidence_photo_slot.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:fpdart/fpdart.dart' hide State;
+import 'package:material_ui/material_ui.dart';
 
 /// Start selfie → pre-trip photos → start odometer → start API.
 class TripStartEvidenceScreen extends StatefulWidget {
@@ -52,13 +55,13 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
   late final TripEvidenceFlowController _flow;
   late final TripActionsController _actions;
   late final TextEditingController _odometerController;
-  final Map<String, TextEditingController> _checklistControllers = {};
 
   @override
   void initState() {
     super.initState();
     _flow = TripEvidenceFlowController(trip: widget.trip);
-    _actions = widget.actionsController ?? TripsInjector.tripActionsController();
+    _actions =
+        widget.actionsController ?? TripsInjector.tripActionsController();
     final draft = _actions.evidenceDraftFor(widget.trip.id);
     if (draft != null) {
       draft.applyTo(_flow);
@@ -67,18 +70,13 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
     _odometerController = TextEditingController(
       text: _flow.startOdometerReading?.toString() ?? '',
     );
-    for (final item in widget.trip.customChecklistConfig ?? const []) {
-      if (item.type == CustomChecklistItemType.number ||
-          item.type == CustomChecklistItemType.text) {
-        final saved = item.type == CustomChecklistItemType.number
-            ? _flow.checklistNumberInputs[item.id]
-            : _flow.checklistTextValues[item.id];
-        _checklistControllers.putIfAbsent(
-          item.id,
-          () => TextEditingController(text: saved ?? ''),
-        );
-      }
-    }
+    // Keep the typed reading in the draft so leaving/reopening keeps it.
+    _odometerController.addListener(() {
+      _flow.startOdometerReading = double.tryParse(
+        _odometerController.text.trim(),
+      );
+      _persistDraft();
+    });
   }
 
   void _persistDraft() {
@@ -89,9 +87,6 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
   void dispose() {
     _persistDraft();
     _flow.removeListener(_persistDraft);
-    for (final controller in _checklistControllers.values) {
-      controller.dispose();
-    }
     _flow.dispose();
     _odometerController.dispose();
     super.dispose();
@@ -102,18 +97,18 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
     return false;
   }
 
-  TextEditingController _checklistControllerFor(String itemId) {
-    return _checklistControllers.putIfAbsent(
-      itemId,
-      TextEditingController.new,
-    );
-  }
-
-  Future<void> _captureAndUploadStartSelfie() async {
+  Future<void> _captureAndUploadStartSelfie({bool retake = false}) async {
+    // Already uploaded (e.g. after stepping back): just move forward.
+    if (!retake && _flow.canAdvanceFromStartSelfie) {
+      _flow.advance();
+      return;
+    }
     final selfiePath = widget.captureSelfie != null
         ? await widget.captureSelfie!(context)
-        : (await captureTripSelfie(context, purpose: TripSelfiePurpose.start))
-            ?.path;
+        : (await captureTripSelfie(
+            context,
+            purpose: TripSelfiePurpose.start,
+          ))?.path;
     if (selfiePath == null || !mounted) return;
 
     showTripProcessingDialog(
@@ -130,14 +125,13 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
     }
     if (!mounted) return;
 
-    uploaded.fold(
-      (failure) => AppSnackBar.error(context, failure.message),
-      (objectKey) {
-        _flow.startSelfieObjectKey = objectKey;
-        _flow.advance();
-        AppSnackBar.success(context, TripsStrings.selfieUploaded);
-      },
-    );
+    uploaded.fold((failure) => AppSnackBar.error(context, failure.message), (
+      objectKey,
+    ) {
+      _flow.startSelfieObjectKey = objectKey;
+      _flow.advance();
+      AppSnackBar.success(context, TripsStrings.selfieUploaded);
+    });
   }
 
   Future<String?> _pickCameraPhoto() async {
@@ -161,17 +155,42 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
     }
   }
 
-  Future<void> _captureChecklistPhoto(String itemId) async {
-    final path = await _pickCameraPhoto();
-    if (path == null || !mounted) return;
-    final err = _flow.setChecklistPhoto(
-      id: itemId,
-      path: path,
-      source: EvidenceCaptureSource.camera,
-    );
-    if (err != null && mounted) {
-      AppSnackBar.error(context, err);
+  // Same compact list as trip details; answers stay local in the flow
+  // and ride along with the start request (checklist is optional here).
+  Future<Either<Failure, List<CustomChecklistItemCompletion>>>
+  _saveChecklistItemLocally(
+    CustomChecklistConfigItem item,
+    SaveTripChecklistItemRequest request,
+  ) async {
+    switch (item.type) {
+      case CustomChecklistItemType.checkbox:
+        _flow.setChecklistCheckbox(item.id, request.completed);
+      case CustomChecklistItemType.photo:
+        final path = request.photoPath;
+        if (request.completed && path != null && path.isNotEmpty) {
+          _flow.setChecklistPhoto(
+            id: item.id,
+            path: path,
+            source: EvidenceCaptureSource.camera,
+          );
+        } else {
+          _flow.checklistPhotoPaths.remove(item.id);
+          setState(() {});
+        }
+      case CustomChecklistItemType.number:
+        _flow.setChecklistNumber(
+          item.id,
+          request.completed ? '${request.value ?? ''}' : '',
+        );
+        setState(() {});
+      case CustomChecklistItemType.text:
+        _flow.setChecklistText(
+          item.id,
+          request.completed ? '${request.value ?? ''}' : '',
+        );
+        setState(() {});
     }
+    return Right(_flow.customChecklistItems ?? const []);
   }
 
   Future<void> _submitStart() async {
@@ -197,9 +216,8 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
       subtitle: TripsStrings.startingTripSubtitle,
     );
 
-    final gps =
-        await (widget.deviceLocation ?? TripsInjector.deviceLocation())
-            .currentPosition();
+    final gps = await (widget.deviceLocation ?? TripsInjector.deviceLocation())
+        .currentPosition();
     final request = StartTripRequest(
       selfiePath: selfieKey,
       startOdometerReading: reading,
@@ -211,7 +229,10 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
       location: gps.location,
     );
 
-    final started = await _actions.startTrip(trip: widget.trip, request: request);
+    final started = await _actions.startTrip(
+      trip: widget.trip,
+      request: request,
+    );
     if (mounted) {
       Navigator.of(context, rootNavigator: true).pop();
     }
@@ -292,41 +313,43 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
         }
       },
       child: ListenableBuilder(
-      listenable: _flow,
-      builder: (context, _) {
-        final step = _flow.step;
-        return Scaffold(
-          backgroundColor: AppColors.bg,
-          appBar: AppBar(
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded),
-              onPressed: () {
-                if (!_handleBack()) {
-                  Navigator.of(context).pop();
-                }
-              },
+        listenable: _flow,
+        builder: (context, _) {
+          final step = _flow.step;
+          return Scaffold(
+            backgroundColor: AppColors.bg,
+            appBar: AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                onPressed: () {
+                  if (!_handleBack()) {
+                    Navigator.of(context).pop();
+                  }
+                },
+              ),
+              title: Text(_title, style: AppTextStyles.titleMedium()),
             ),
-            title: Text(_title, style: AppTextStyles.titleMedium()),
-          ),
-      body: ListView(
-        padding: const EdgeInsets.all(AppDimensions.space16),
-        children: [
-          TripEvidenceStepHeader(
-            stepIndex: _stepIndex,
-            stepCount: _wizardSteps.length,
-            progress: _stepProgress,
-          ),
-          if (step == TripEvidenceFlowStep.startSelfie) ..._selfieBody(),
-          if (step == TripEvidenceFlowStep.preTripPhotos) ..._preTripBody(),
-          if (step == TripEvidenceFlowStep.startOdometer) ..._odometerBody(),
-        ],
-      ),
-          bottomNavigationBar: PrimaryBottomBar(
-            label: _bottomLabel,
-            onPressed: _onBottomPressed,
-          ),
-        );
-      },
+            body: ListView(
+              padding: const EdgeInsets.all(AppDimensions.space16),
+              children: [
+                TripEvidenceStepHeader(
+                  stepIndex: _stepIndex,
+                  stepCount: _wizardSteps.length,
+                  progress: _stepProgress,
+                ),
+                if (step == TripEvidenceFlowStep.startSelfie) ..._selfieBody(),
+                if (step == TripEvidenceFlowStep.preTripPhotos)
+                  ..._preTripBody(),
+                if (step == TripEvidenceFlowStep.startOdometer)
+                  ..._odometerBody(),
+              ],
+            ),
+            bottomNavigationBar: PrimaryBottomBar(
+              label: _bottomLabel,
+              onPressed: _onBottomPressed,
+            ),
+          );
+        },
       ),
     );
   }
@@ -341,14 +364,15 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
       const SizedBox(height: AppDimensions.space16),
       TripEvidenceSelfieCard(
         captured: uploaded,
-        onTap: _captureAndUploadStartSelfie,
+        onTap: () => _captureAndUploadStartSelfie(retake: uploaded),
       ),
     ];
   }
 
   List<Widget> _preTripBody() {
     final reqs = _flow.requirements;
-    final hasAnyPhoto = reqs.requiresVehiclePhotos ||
+    final hasAnyPhoto =
+        reqs.requiresVehiclePhotos ||
         reqs.requiresSecondaryVehiclePhotos ||
         reqs.startEvidenceTypes.contains(TripEvidenceType.customStep);
     return [
@@ -360,7 +384,10 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
       ),
       const SizedBox(height: AppDimensions.space16),
       if (reqs.requiresVehiclePhotos) ...[
-        Text(TripsStrings.vehiclePhotosTitle, style: AppTextStyles.titleSmall()),
+        Text(
+          TripsStrings.vehiclePhotosTitle,
+          style: AppTextStyles.titleSmall(),
+        ),
         const SizedBox(height: AppDimensions.space8),
         _photoGrid(const ['front', 'back', 'left', 'right']),
         const SizedBox(height: AppDimensions.space16),
@@ -396,14 +423,17 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
             controlAffinity: ListTileControlAffinity.leading,
           ),
         ),
-      if (reqs.requiresCustomChecklist)
-        CustomChecklistSection(
-          items: widget.trip.customChecklistConfig ?? const [],
-          flow: _flow,
-          workType: widget.trip.workType,
-          controllerFor: _checklistControllerFor,
-          onCapturePhoto: _captureChecklistPhoto,
+      if (reqs.requiresCustomChecklist) ...[
+        const SizedBox(height: AppDimensions.space16),
+        OngoingCustomChecklistSection(
+          // Reflect flow-local answers (not yet sent to the server).
+          trip: widget.trip.copyWith(
+            customChecklistItems: _flow.customChecklistItems ?? const [],
+          ),
+          capturePhoto: (_) => _pickCameraPhoto(),
+          onSave: _saveChecklistItemLocally,
         ),
+      ],
     ];
   }
 
@@ -485,5 +515,4 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
       _ => slot,
     };
   }
-
 }

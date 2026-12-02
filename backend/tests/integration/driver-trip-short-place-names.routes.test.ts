@@ -50,6 +50,7 @@ describe('Driver trip short place names API', () => {
       b2cLinkOtp: null,
       closeSelfiePath: null,
       startOdometerReading: null,
+      startLocation: null,
       endOdometerReading: null,
       odometerDistanceKm: null,
       gpsDistanceKm: null,

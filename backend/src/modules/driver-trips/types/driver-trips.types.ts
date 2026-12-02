@@ -121,6 +121,7 @@ export interface DriverTrip {
   contactCompanyLabel: string;
   notes: string | null;
   startedAt: string | null;
+  startLocation: Coordinates | null;
   completedAt: string | null;
   startOdometerReading: number | null;
   endOdometerReading: number | null;

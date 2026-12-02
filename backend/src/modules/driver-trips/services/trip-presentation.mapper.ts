@@ -84,6 +84,7 @@ export class TripPresentationMapper {
       contactCompanyLabel: record.contactCompanyLabel,
       notes: record.notes,
       startedAt: record.startedAt?.toISOString() ?? null,
+      startLocation: record.startLocation,
       completedAt: record.completedAt?.toISOString() ?? null,
       startOdometerReading: record.startOdometerReading === null ? null : Number(record.startOdometerReading),
       endOdometerReading: record.endOdometerReading === null ? null : Number(record.endOdometerReading),

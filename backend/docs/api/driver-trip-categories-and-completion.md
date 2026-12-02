@@ -93,6 +93,7 @@ Each item in `data.trips` includes the existing trip fields plus:
   "b2cType": null,
   "otpRequired": true,
   "customChecklistConfig": null,
+  "startLocation": null,
   "startOdometerReading": null,
   "endOdometerReading": null,
   "odometerDistanceKm": null,
@@ -103,7 +104,9 @@ Each item in `data.trips` includes the existing trip fields plus:
 }
 ```
 
-For B2B `OTHER_WORKS`, each trip also includes `customChecklistItems` with its saved answers. Use these with `customChecklistConfig` to [resume the checklist](other-works-option.md#42-save-a-checklist-item-during-the-trip).
+`startLocation` is the saved trip-start GPS point as `{ latitude: number, longitude: number }`, or `null` when either coordinate is missing. The trip start response returns the same field in `data`. The `pickup` field describes the planned pickup point.
+
+Use [closure progress](driver-trip-closure-progress.md) to resume an ongoing trip. For B2B `OTHER_WORKS`, use `customChecklistItems` with `customChecklistConfig` to [resume the checklist](other-works-option.md#42-save-a-checklist-item-during-the-trip).
 
 ---
 
@@ -128,7 +131,7 @@ Content-Type: application/json
 | `handoverChecklist` | `{ keyHandoverConfirmed: boolean, notes?: string \| null }` | `VEHICLE_CHANGE` | `keyHandoverConfirmed` must be `true` |
 | `customChecklistItems` | `Array<{ id: string, label: string, type?: 'checkbox' \| 'photo' \| 'number' \| 'text', completed: boolean, value?: string \| number \| null, photoPath?: string \| null }>` | Optional for `OTHER_WORKS` | Older clients can still submit answers at start. Save new answers during the trip with `PATCH /:tripId/checklist`. |
 | `selfiePath` | `string` | **All categories** | Driver start selfie key under `trip-start-selfies/<driverId>/<tripId>/<uuid>` |
-| `location` | `{ latitude: number, longitude: number } \| null` | Optional | Pickup GPS coordinates |
+| `location` | `{ latitude: number, longitude: number } \| null` | Optional | Device GPS coordinates captured at trip start |
 
 ### Example Payloads by Category
 

@@ -90,7 +90,10 @@ describe.skipIf(!databaseUrl)('resumable driver trip closure on PostgreSQL', () 
     await client.post(`${path}/closure-otp`).expect(401);
     const foreignToken = await driverTokenService.issueAccessToken(randomUUID(), 'ACTIVE');
     await client.put(`${path}/closure-evidence`).set('Authorization', `Bearer ${foreignToken}`).send(evidence).expect(404);
-    expect((await progress(trip.id))?.closureProgress).toMatchObject({ expenseCount: 0, nextStep: 'EXPENSES' });
+    expect(await progress(trip.id)).toMatchObject({
+      startLocation: null,
+      closureProgress: { expenseCount: 0, nextStep: 'EXPENSES' },
+    });
     await authorize(client.put(`${path}/closure-evidence`)).send(evidence).expect(400);
     await authorize(client.post(`${path}/expenses`)).send({ type: 'fuel', amount: 50 }).expect(200);
     expect((await progress(trip.id))?.closureProgress).toMatchObject({ expenseCount: 1, nextStep: 'CLOSURE_EVIDENCE' });
@@ -184,11 +187,15 @@ describe.skipIf(!databaseUrl)('resumable driver trip closure on PostgreSQL', () 
     const foreignToken = await driverTokenService.issueAccessToken(randomUUID(), 'ACTIVE');
     await client.patch(`${path}/checklist`).set('Authorization', `Bearer ${foreignToken}`).send(bill).expect(404);
     await patch(bill).expect(409);
+    const startLocation = { latitude: 9.978201, longitude: 76.284301 };
     const started = await authorize(client.post(`${path}/start`)).send({
       selfiePath: `trip-start-selfies/${driverId}/${trip.id}/${randomUUID()}`,
       startOdometerReading: 100, startOdometerPhotoPath: evidence.endOdometerPhotoPath,
+      location: startLocation,
     }).expect(200);
     expect(started.body.data.customChecklistItems).toEqual([]);
+    expect(started.body.data.startLocation).toEqual(startLocation);
+    expect((await progress(trip.id))?.startLocation).toEqual(startLocation);
     await patch({ ...bill, type: 'checkbox' }).expect(400);
     await patch({ ...bill, photoPath: `trip-evidence/${driverId}/${randomUUID()}/${randomUUID()}` }).expect(400);
 

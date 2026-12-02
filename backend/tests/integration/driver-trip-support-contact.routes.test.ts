@@ -91,6 +91,7 @@ describe('Driver trip support contact routes', () => {
       b2cLinkOtp: null,
       closeSelfiePath: null,
       startOdometerReading: null,
+      startLocation: null,
       endOdometerReading: null,
       odometerDistanceKm: null,
       gpsDistanceKm: null,

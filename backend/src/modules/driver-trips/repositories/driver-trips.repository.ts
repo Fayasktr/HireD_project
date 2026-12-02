@@ -5,7 +5,7 @@ import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-p
 import { convertReservedToUsedCredit, estimateClientCharge } from '@shared/credit/revolving-credit.helper.js';
 import { BadRequestError, ConflictError } from '@shared/errors/app.error.js';
 import {
-  B2cTripType, ClosureEvidenceDto, CustomChecklistConfigItem, CustomChecklistItemDto,
+  B2cTripType, ClosureEvidenceDto, Coordinates, CustomChecklistConfigItem, CustomChecklistItemDto,
   DriverConcern, DriverPayoutRateConfig, DriverType,
   HandoverChecklistDto, TripCategory,
   TripClosureEmailDelivery, TripEntityType, TripHistoryQuery, TripPayoutHoldStatus, VehicleAnglePhotosDto,
@@ -71,6 +71,7 @@ export interface TripRecord {
   discrepancyPercent: DecimalLike | null;
   payoutHoldStatus: TripPayoutHoldStatus;
   startedAt: Date | null;
+  startLocation: Coordinates | null;
   completedAt: Date | null;
   walletCreditAmount: DecimalLike | null;
   closureWorkflow?: {

@@ -56,6 +56,7 @@ const assignedTrip: TripRecord = {
   b2cLinkOtp: null,
   closeSelfiePath: null,
   startOdometerReading: null,
+  startLocation: null,
   endOdometerReading: null,
   odometerDistanceKm: null,
   gpsDistanceKm: null,
@@ -129,6 +130,8 @@ function toPrismaTrip(trip: TripRecord, concerns: any[] = []) {
       b2cLinkOtp: trip.b2cLinkOtp ?? null,
       closeSelfiePath: trip.closeSelfiePath,
       startOdometerReading: trip.startOdometerReading,
+      startLatitude: trip.startLocation?.latitude ?? null,
+      startLongitude: trip.startLocation?.longitude ?? null,
       endOdometerReading: trip.endOdometerReading,
       odometerDistanceKm: trip.odometerDistanceKm,
       gpsDistanceKm: trip.gpsDistanceKm,
@@ -352,6 +355,7 @@ describe('Get my trips', () => {
         contactCompanyLabel: 'On-site contact · Sharma Travels',
         notes: 'Pickup from main lobby.',
         startedAt: null,
+        startLocation: null,
         completedAt: null,
         startOdometerReading: null,
         endOdometerReading: null,
@@ -366,6 +370,25 @@ describe('Get my trips', () => {
         supportContact: null,
       },
     ]);
+  });
+
+  it.each([
+    { latitude: '0.000000', longitude: '76.123456', expected: { latitude: 0, longitude: 76.123456 } },
+    { latitude: '9.977200', longitude: null, expected: null },
+  ])('returns the saved start GPS only when both coordinates exist ($latitude, $longitude)', async ({
+    latitude, longitude, expected,
+  }) => {
+    const row = toPrismaTrip({ ...assignedTrip, status: 'ONGOING' });
+    const findMany = vi.fn().mockResolvedValue([{
+      ...row,
+      execution: { ...row.execution, startLatitude: latitude, startLongitude: longitude },
+    }]);
+    const repository = new PrismaDriverTripsRepository({ trip: { findMany } } as any);
+    const service = new DriverTripsService(repository, makeStorage());
+
+    const { trips } = await service.getMyTrips(assignedTrip.driverId);
+
+    expect(trips[0]?.startLocation).toEqual(expected);
   });
 
   it('returns an empty list when the driver has no active trips', async () => {
@@ -420,7 +443,13 @@ describe('Start trip', () => {
   };
 
   it('atomically changes an owned assigned trip to ongoing', async () => {
-    const ongoingTrip: TripRecord = { ...assignedTrip, status: 'ONGOING', startedAt: serverTime, startOdometerReading: '42100' };
+    const ongoingTrip: TripRecord = {
+      ...assignedTrip,
+      status: 'ONGOING',
+      startedAt: serverTime,
+      startOdometerReading: '42100',
+      startLocation: dto.location,
+    };
     const repository = makeRepository({
       findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
       startAssignedTrip: vi.fn().mockResolvedValue(ongoingTrip),
@@ -449,6 +478,7 @@ describe('Start trip', () => {
       id: assignedTrip.id,
       status: 'ongoing',
       startedAt: serverTime.toISOString(),
+      startLocation: dto.location,
       startLocked: false,
       startOdometerReading: 42100,
     });

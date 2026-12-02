@@ -217,6 +217,9 @@ export function toTripRecord(trip: any, otpEmailEnabled: boolean): TripRecord {
       email: otpEmailEnabled ? trip.otpEmail ?? null : null,
     },
     startOdometerReading: execution.startOdometerReading ?? null,
+    startLocation: execution.startLatitude != null && execution.startLongitude != null
+      ? { latitude: Number(execution.startLatitude), longitude: Number(execution.startLongitude) }
+      : null,
     endOdometerReading: execution.endOdometerReading ?? null,
     odometerDistanceKm: execution.odometerDistanceKm ?? null,
     gpsDistanceKm: execution.gpsDistanceKm ?? null,

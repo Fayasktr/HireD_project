@@ -1,6 +1,7 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
+import 'package:driver_app/features/trips/domain/entities/closure_otp_dispatch_result.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
@@ -39,10 +40,26 @@ abstract class TripRepository {
     String? receiptPath,
   });
 
+  /// Persists explicit zero-expense confirmation so closure evidence unlocks.
+  Future<Either<Failure, Unit>> confirmZeroExpenses({
+    required String tripId,
+  });
+
   /// Legacy Phase 1 close selfie — unused by Phase 2 close flow.
   Future<Either<Failure, Unit>> verifyCloseSelfie({
     required String tripId,
     required String selfiePath,
+  });
+
+  /// Persists complete closure evidence set before OTP/final close.
+  Future<Either<Failure, Unit>> submitClosureEvidence({
+    required String tripId,
+    required CloseTripRequest request,
+  });
+
+  /// Queues the signed OTP email after closure evidence is saved.
+  Future<Either<Failure, ClosureOtpDispatchResult>> requestClosureOtp({
+    required String tripId,
   });
 
   Future<Either<Failure, CloseTripResult>> closeTrip({

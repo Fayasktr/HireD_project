@@ -1,3 +1,4 @@
+import 'package:driver_app/features/trips/domain/entities/closure_progress.dart';
 import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
@@ -60,6 +61,7 @@ class TripModel {
     this.legIndex,
     this.legs = const [],
     this.startLockedFromApi,
+    this.closureProgress,
   });
 
   final String id;
@@ -108,6 +110,7 @@ class TripModel {
   final int? legIndex;
   final List<TripLeg> legs;
   final bool? startLockedFromApi;
+  final ClosureProgress? closureProgress;
 
   factory TripModel.fromJson(Map<String, dynamic> json) {
     final pickup = _coord(json['pickup']);
@@ -163,7 +166,13 @@ class TripModel {
       legIndex: _asInt(json['legIndex']),
       legs: _legsFromJson(json['legs']),
       startLockedFromApi: json['startLocked'] as bool?,
+      closureProgress: _closureProgress(json['closureProgress']),
     );
+  }
+
+  static ClosureProgress? _closureProgress(Object? raw) {
+    if (raw is! Map) return null;
+    return ClosureProgress.fromJson(Map<String, dynamic>.from(raw));
   }
 
   static List<TripLeg> _legsFromJson(Object? raw) {
@@ -260,6 +269,7 @@ class TripModel {
       legIndex: legIndex,
       legs: legs,
       startLockedFromApi: startLockedFromApi,
+      closureProgress: closureProgress,
     );
   }
 
@@ -324,6 +334,7 @@ class TripModel {
       legIndex: legIndex,
       legs: legs ?? this.legs,
       startLockedFromApi: startLockedFromApi,
+      closureProgress: closureProgress,
     );
   }
 

@@ -116,11 +116,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   TripExpenseDraft get _draft =>
       _actions.expenseDraftFor(_actions.actionTripId(_trip));
 
-  bool get _expensesReady {
-    final draft = _draft;
-    if (draft.isReady) return true;
-    return _trip.activeLeg?.hasExpenses ?? false;
-  }
+  bool get _expensesReady => _actions.expensesReadyFor(_trip);
 
   String? get _startedAtLabel {
     final startedAt = _trip.activeLeg?.startedAt ?? _trip.startedAt;
@@ -432,6 +428,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
             trip: _trip,
             canCloseTrip: _actions.canCloseTrip(_trip),
             hasCloseSelfie: _actions.hasCloseSelfie(_actions.actionTrip(_trip)),
+            hasClosureEvidence:
+                _actions.hasClosureEvidence(_actions.actionTrip(_trip)),
+            closureProgress: _trip.closureProgress,
             expensesReady: _expensesReady,
             expensesTotal: draft.totalAmount,
             onStartTrip: _onStartTrip,

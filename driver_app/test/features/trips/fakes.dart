@@ -2,6 +2,8 @@ import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/trips/data/datasources/trip_remote_datasource.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
+import 'package:driver_app/features/trips/domain/entities/closure_otp_dispatch_result.dart';
+import 'package:driver_app/features/trips/domain/entities/closure_progress.dart';
 import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
@@ -50,6 +52,7 @@ Trip sampleTrip({
   int? legIndex,
   List<TripLeg> legs = const [],
   bool? startLockedFromApi,
+  ClosureProgress? closureProgress,
   String contactName = 'Ops Desk',
   String contactPhone = '+919876543210',
 }) {
@@ -74,6 +77,7 @@ Trip sampleTrip({
     legIndex: legIndex,
     legs: legs,
     startLockedFromApi: startLockedFromApi,
+    closureProgress: closureProgress,
     contactName: contactName,
     contactPhone: contactPhone,
   );
@@ -131,7 +135,10 @@ class FakeTripRepository implements TripRepository {
     this.tripsResult,
     this.startResult,
     this.addExpenseResult = const Right(unit),
+    this.confirmZeroExpensesResult = const Right(unit),
     this.verifyCloseSelfieResult = const Right(unit),
+    this.submitClosureEvidenceResult = const Right(unit),
+    this.requestClosureOtpResult,
     this.uploadStartSelfieResult,
     this.closeResult,
     this.evidenceUploadResult,
@@ -141,7 +148,10 @@ class FakeTripRepository implements TripRepository {
   Either<Failure, List<Trip>>? tripsResult;
   Either<Failure, Trip>? startResult;
   Either<Failure, Unit> addExpenseResult;
+  Either<Failure, Unit> confirmZeroExpensesResult;
   Either<Failure, Unit> verifyCloseSelfieResult;
+  Either<Failure, Unit> submitClosureEvidenceResult;
+  Either<Failure, ClosureOtpDispatchResult>? requestClosureOtpResult;
   Either<Failure, String>? uploadStartSelfieResult;
   Either<Failure, CloseTripResult>? closeResult;
   Either<Failure, TripEvidenceUploadUrl>? evidenceUploadResult;
@@ -151,6 +161,9 @@ class FakeTripRepository implements TripRepository {
   int closeCallCount = 0;
   int verifyCallCount = 0;
   int verifyCloseSelfieCallCount = 0;
+  int confirmZeroExpensesCallCount = 0;
+  int submitClosureEvidenceCallCount = 0;
+  int requestClosureOtpCallCount = 0;
   int uploadStartSelfieCallCount = 0;
   int addExpenseCallCount = 0;
   int evidenceUploadCallCount = 0;
@@ -158,6 +171,7 @@ class FakeTripRepository implements TripRepository {
 
   StartTripRequest? lastStartRequest;
   CloseTripRequest? lastCloseRequest;
+  CloseTripRequest? lastClosureEvidenceRequest;
   String? lastSelfiePath;
   String? lastUploadStartSelfiePath;
   TripLocation? lastStartLocation;
@@ -233,6 +247,14 @@ class FakeTripRepository implements TripRepository {
   }
 
   @override
+  Future<Either<Failure, Unit>> confirmZeroExpenses({
+    required String tripId,
+  }) async {
+    confirmZeroExpensesCallCount++;
+    return confirmZeroExpensesResult;
+  }
+
+  @override
   Future<Either<Failure, Unit>> verifyCloseSelfie({
     required String tripId,
     required String selfiePath,
@@ -240,6 +262,30 @@ class FakeTripRepository implements TripRepository {
     verifyCloseSelfieCallCount++;
     lastSelfiePath = selfiePath;
     return verifyCloseSelfieResult;
+  }
+
+  @override
+  Future<Either<Failure, Unit>> submitClosureEvidence({
+    required String tripId,
+    required CloseTripRequest request,
+  }) async {
+    submitClosureEvidenceCallCount++;
+    lastClosureEvidenceRequest = request;
+    return submitClosureEvidenceResult;
+  }
+
+  @override
+  Future<Either<Failure, ClosureOtpDispatchResult>> requestClosureOtp({
+    required String tripId,
+  }) async {
+    requestClosureOtpCallCount++;
+    return requestClosureOtpResult ??
+        Right(
+          ClosureOtpDispatchResult(
+            status: ClosureEmailStatus.queued,
+            expiresAt: DateTime.utc(2026, 12, 1, 18, 0),
+          ),
+        );
   }
 
   @override
@@ -348,9 +394,31 @@ class FakeTripRemoteDataSource implements TripRemoteDataSource {
   }
 
   @override
+  Future<void> confirmZeroExpenses({
+    required String tripId,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<void> verifyCloseSelfie({
     required String tripId,
     required String selfiePath,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> submitClosureEvidence({
+    required String tripId,
+    required CloseTripRequest request,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<ClosureOtpDispatchResult> requestClosureOtp({
+    required String tripId,
   }) async {
     throw UnimplementedError();
   }

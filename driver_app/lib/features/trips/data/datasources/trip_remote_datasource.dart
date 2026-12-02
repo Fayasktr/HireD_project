@@ -1,5 +1,6 @@
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
+import 'package:driver_app/features/trips/domain/entities/closure_otp_dispatch_result.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
@@ -45,12 +46,23 @@ abstract class TripRemoteDataSource {
     String? receiptPath,
   });
 
+  Future<void> confirmZeroExpenses({
+    required String tripId,
+  });
+
   /// Upload close selfie to S3 and verify it before OTP close.
-  ///
-  /// Legacy — Phase 1+ close drops mandatory selfie; kept for presentation bridge.
   Future<void> verifyCloseSelfie({
     required String tripId,
     required String selfiePath,
+  });
+
+  Future<void> submitClosureEvidence({
+    required String tripId,
+    required CloseTripRequest request,
+  });
+
+  Future<ClosureOtpDispatchResult> requestClosureOtp({
+    required String tripId,
   });
 
   Future<CloseTripResult> closeTrip({

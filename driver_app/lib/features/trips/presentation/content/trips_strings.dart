@@ -72,6 +72,7 @@ class TripsStrings {
   static const String addExpense = 'Add expense';
   static const String closeTrip = 'Close trip';
   static const String verifyOtp = 'Verify OTP';
+  static const String completeClosure = 'Complete closure';
   static const String tripStarted = 'Trip started';
   static const String mapsLaunchFailed = 'Could not open Google Maps.';
   static const String dialFailed = 'Could not open the phone dialer.';
@@ -215,6 +216,8 @@ class TripsStrings {
   static const String explanationSubmitted =
       'Explanation submitted. Payout stays on hold for review.';
   static const String closingTripTitle = 'Closing your trip…';
+  static const String savingEvidenceTitle = 'Saving closure evidence…';
+  static const String requestingOtpTitle = 'Requesting OTP…';
   static const String submittingExplanationTitle = 'Submitting explanation…';
   static const String startedPrefix = 'Started';
   static const String closedPrefix = 'Closed';
@@ -259,6 +262,17 @@ class TripsStrings {
   static const String logExpensesFirst =
       'Log your expenses first to close the trip.';
   static const String expensesLoggedPrefix = 'Expenses logged:';
+  static const String zeroExpensesConfirmedHint = 'No expenses confirmed';
+  static const String closureEvidenceSavedHint =
+      'Closure evidence saved. Verify OTP to close trip.';
+  static const String closureReadyToCloseHint =
+      'Closure evidence saved. Ready to complete trip.';
+  static const String otpEmailSent = 'OTP email requested';
+  static const String otpEmailFallbackHint =
+      'Could not send OTP email. Use the portal or contact OTP to close.';
+
+  static String savedExpensesHint(int count) =>
+      count == 1 ? '1 expense saved' : '$count expenses saved';
 
   static String tripEditedBanner(String tripCode, String? changedFields) {
     final fields = changedFields?.trim();

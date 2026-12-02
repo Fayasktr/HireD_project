@@ -153,6 +153,7 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     setCloseSelfiePath: vi.fn().mockResolvedValue(true),
     confirmZeroExpenses: vi.fn(),
     saveClosureEvidence: vi.fn(),
+    saveChecklistItem: vi.fn(),
     requestClosureOtp: vi.fn(),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
     closeOngoingTrip: vi.fn().mockResolvedValue(null),
@@ -456,9 +457,9 @@ describe('Start trip', () => {
   });
 
   it('uses a conditional update and stores null coordinates when GPS is unavailable', async () => {
-    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, orderId: null });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const update = vi.fn().mockResolvedValue(toPrismaTrip({ ...assignedTrip, status: 'ONGOING', startedAt: serverTime }));
-    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, update } }));
+    const transaction = vi.fn(async (operation) => operation({ trip: { updateMany, update } }));
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
     await repository.startAssignedTrip({
@@ -475,19 +476,18 @@ describe('Start trip', () => {
       location: null,
     });
 
-    expect(findFirst).toHaveBeenCalledWith({
+    expect(updateMany).toHaveBeenCalledWith({
       where: {
         id: assignedTrip.id,
         driverId: assignedTrip.driverId,
         status: 'ASSIGNED',
         scheduledAt: { lte: serverTime },
       },
-      select: { id: true, orderId: true },
+      data: { status: 'ONGOING' },
     });
     expect(update).toHaveBeenCalledWith({
       where: { id: assignedTrip.id },
       data: {
-        status: 'ONGOING',
         execution: {
           upsert: {
             create: expect.objectContaining({

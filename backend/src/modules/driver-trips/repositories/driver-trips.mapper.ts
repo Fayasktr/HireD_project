@@ -4,6 +4,7 @@ import {
   B2cTripType,
   ClosureEvidenceDto,
   CustomChecklistConfigItem,
+  CustomChecklistItemDto,
   DriverConcern,
   TripCategory,
   TripEntityType,
@@ -175,6 +176,9 @@ export function toTripRecord(trip: any, otpEmailEnabled: boolean): TripRecord {
     b2cType: (trip.b2cType ?? null) as B2cTripType | null,
     otpRequired: trip.otpRequired ?? true,
     customChecklistConfig: (trip.customChecklistConfig ?? null) as CustomChecklistConfigItem[] | null,
+    ...(trip.category === 'OTHER_WORKS' && trip.entityType !== 'B2C' && {
+      customChecklistItems: (execution.customChecklistItems ?? []) as CustomChecklistItemDto[],
+    }),
     workType: trip.order?.workType ?? null,
     scheduledAt: trip.scheduledAt,
     scheduledStartAt: trip.scheduledStartAt ?? trip.scheduledAt ?? null,

@@ -15,7 +15,7 @@ Every `Trip` (and `Order`) carries classification fields that drive dynamic star
 | `category` | `DELIVERY` \| `RETURN` \| `VEHICLE_CHANGE` \| `OTHER_WORKS` | `DELIVERY` | Operational workflow category |
 | `b2cType` | `ONE_WAY` \| `ROUND_TRIP` \| `null` | `null` | Required when `entityType = B2C` |
 | `otpRequired` | `boolean` | `true` | Configurable per trip; only `B2B` + `OTHER_WORKS` may set `false` |
-| `customChecklistConfig` | `Array<{ id: string; label: string; type?: 'checkbox' \| 'photo' \| 'number' \| 'text'; required: boolean }>` \| `null` | `null` | Typed checklist steps for `OTHER_WORKS` (`type` defaults to `'checkbox'`) |
+| `customChecklistConfig` | `Array<{ id?: string; label: string; type?: 'checkbox' \| 'photo' \| 'number' \| 'text'; required: boolean }>` \| `null` | `null` | Typed checklist steps for `OTHER_WORKS` (`type` defaults to `'checkbox'`) |
 
 ### Category Rules Summary
 
@@ -24,14 +24,14 @@ Every `Trip` (and `Order`) carries classification fields that drive dynamic star
 | 1 | **B2B Delivery** | `B2B` | `DELIVERY` | `null` | Start odometer reading + photo, 4 vehicle angle photos (`front`, `back`, `left`, `right`) | End odometer reading + photo, **Receiver OTP** (`dropOtp`) | Auto-credit or hold payout |
 | 2 | **B2B Return** | `B2B` | `RETURN` | `null` | Start odometer reading + photo, 4 vehicle angle photos | End odometer reading + photo, **Yard Receiver OTP** (`yardReceiverOtp`) | Auto-credit or hold payout |
 | 3 | **B2B Vehicle Change** | `B2B` | `VEHICLE_CHANGE` | `null` | Start odometer reading + photo, Vehicle 1 (4 angles) + Vehicle 2 (4 angles) + **Key Handover Checklist** (`keyHandoverConfirmed: true`) | End odometer reading + photo, **Receiver OTP** (`dropOtp`), handover verified | Auto-credit or hold payout |
-| 4 | **B2B Other Works** | `B2B` | `OTHER_WORKS` | `null` | Start odometer reading + photo, Admin-configured **Custom Checklist** (all required items completed) | End odometer reading + photo, **Optional OTP** (enforced only if `otpRequired === true`) | Auto-credit or hold payout |
+| 4 | **B2B Other Works** | `B2B` | `OTHER_WORKS` | `null` | Start selfie and odometer reading + photo | End odometer reading + photo, required **Custom Checklist** items completed during the trip, and OTP if `otpRequired === true` | Auto-credit or hold payout |
 | 5 | **B2C One-Way / Round-Trip** | `B2C` | `DELIVERY` | `ONE_WAY` \| `ROUND_TRIP` | Start odometer reading + photo, 4 vehicle angle photos | End odometer reading + photo, **Customer Dynamic Link OTP** (`b2cLinkOtp`) | Auto-credit or hold payout **+ Auto-notify `ACCOUNTS` admins** |
 
 ---
 
 ## 2. Presigned Evidence Photo Upload URL
 
-Before calling `/start` or `/close`, the driver app requests server-owned S3 presigned upload URLs for each required photo (odometer photos and 4-angle vehicle photos).
+Request a presigned upload URL for each evidence photo, including any Other Works checklist photo. The checklist uses `CUSTOM_STEP`.
 
 ```http
 POST /api/v1/driver/trips/:tripId/evidence/upload-url
@@ -68,7 +68,7 @@ Content-Type: application/json
 }
 ```
 
-> **Verification Rule:** All submitted photo object keys in `/start` and `/close` must match `trip-evidence/<driverId>/<tripId>/<uuid-v4>` and pass S3 `HEAD` metadata validation (allowed MIME type, size `1 byte` to `10 MiB`).
+> **Verification Rule:** All submitted photo object keys in `/start`, `/checklist`, and `/close` must match `trip-evidence/<driverId>/<tripId>/<uuid-v4>` and pass S3 `HEAD` metadata validation (allowed MIME type, size `1 byte` to `10 MiB`).
 
 ---
 
@@ -103,6 +103,8 @@ Each item in `data.trips` includes the existing trip fields plus:
 }
 ```
 
+For B2B `OTHER_WORKS`, each trip also includes `customChecklistItems` with its saved answers. Use these with `customChecklistConfig` to [resume the checklist](other-works-option.md#42-save-a-checklist-item-during-the-trip).
+
 ---
 
 ## 4. Start Trip (`POST /api/v1/driver/trips/:tripId/start`)
@@ -124,8 +126,8 @@ Content-Type: application/json
 | `vehiclePhotos` | `{ front, back, left, right }` | `DELIVERY`, `RETURN`, `VEHICLE_CHANGE`, `B2C` | 4 S3 object keys for primary vehicle angles |
 | `secondaryVehiclePhotos` | `{ front, back, left, right }` | `VEHICLE_CHANGE` | 4 S3 object keys for the replacement/exchanged vehicle |
 | `handoverChecklist` | `{ keyHandoverConfirmed: boolean, notes?: string \| null }` | `VEHICLE_CHANGE` | `keyHandoverConfirmed` must be `true` |
-| `customChecklistItems` | `Array<{ id: string, label: string, type?: 'checkbox' \| 'photo' \| 'number' \| 'text', completed: boolean, value?: string \| number \| null, photoPath?: string \| null }>` | `OTHER_WORKS` | Every item marked `required: true` in `trip.customChecklistConfig` must have `completed: true` plus `photoPath` (for `photo`), finite number `value` (for `number`), or non-empty string `value` (for `text`) |
-| `selfiePath` | `string \| null` | Optional | Optional driver start selfie key (`trip-start-selfies/<driverId>/<tripId>/<uuid>`) |
+| `customChecklistItems` | `Array<{ id: string, label: string, type?: 'checkbox' \| 'photo' \| 'number' \| 'text', completed: boolean, value?: string \| number \| null, photoPath?: string \| null }>` | Optional for `OTHER_WORKS` | Older clients can still submit answers at start. Save new answers during the trip with `PATCH /:tripId/checklist`. |
+| `selfiePath` | `string` | **All categories** | Driver start selfie key under `trip-start-selfies/<driverId>/<tripId>/<uuid>` |
 | `location` | `{ latitude: number, longitude: number } \| null` | Optional | Pickup GPS coordinates |
 
 ### Example Payloads by Category
@@ -133,6 +135,7 @@ Content-Type: application/json
 #### A. B2B Delivery / B2B Return / B2C
 ```json
 {
+  "selfiePath": "trip-start-selfies/<driverId>/<tripId>/<uuid-v4>",
   "startOdometerReading": 42100.5,
   "startOdometerPhotoPath": "trip-evidence/<driverId>/<tripId>/<uuid-1>",
   "vehiclePhotos": {
@@ -148,6 +151,7 @@ Content-Type: application/json
 #### B. B2B Vehicle Change
 ```json
 {
+  "selfiePath": "trip-start-selfies/<driverId>/<tripId>/<uuid-v4>",
   "startOdometerReading": 18450,
   "startOdometerPhotoPath": "trip-evidence/<driverId>/<tripId>/<uuid-1>",
   "vehiclePhotos": {
@@ -173,13 +177,9 @@ Content-Type: application/json
 #### C. B2B Other Works
 ```json
 {
+  "selfiePath": "trip-start-selfies/<driverId>/<tripId>/<uuid-v4>",
   "startOdometerReading": 55200,
   "startOdometerPhotoPath": "trip-evidence/<driverId>/<tripId>/<uuid-1>",
-  "customChecklistItems": [
-    { "id": "chk-1", "label": "Inspect service bay job card", "type": "checkbox", "completed": true },
-    { "id": "chk-2", "label": "Upload fuel bill photo", "type": "photo", "completed": true, "photoPath": "trips/trip-1/custom_step/bill.jpg" },
-    { "id": "chk-3", "label": "Liters filled", "type": "number", "completed": true, "value": 25.5 }
-  ],
   "location": { "latitude": 9.9772, "longitude": 76.2756 }
 }
 ```
@@ -188,13 +188,15 @@ Content-Type: application/json
 
 | Status | Condition |
 | --- | --- |
-| `400 Bad Request` | Invalid Zod payload, unknown fields, missing required category photos/checklist, invalid S3 object key prefix, or S3 object verification failure |
+| `400 Bad Request` | Invalid Zod payload, unknown fields, missing required photos or vehicle-change handover confirmation, invalid S3 object key prefix, or S3 object verification failure |
 | `404 Not Found` | Trip does not exist or does not belong to the authenticated driver |
 | `409 Conflict` | Trip is not in `ASSIGNED` status, or current server time is before `trip.scheduledAt` |
 
 ---
 
 ## 5. Close Trip (`POST /api/v1/driver/trips/:tripId/close`)
+
+For Other Works, final close also requires all mandatory [checklist answers](other-works-option.md#43-close-an-other-works-trip). Missing items appear in `error.details.missingChecklistItems`.
 
 Closes an `ONGOING` trip after enforcing:
 1. Category-specific end evidence & odometer verification

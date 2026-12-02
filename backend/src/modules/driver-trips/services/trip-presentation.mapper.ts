@@ -43,6 +43,9 @@ export class TripPresentationMapper {
       b2cType: record.b2cType,
       otpRequired: record.otpRequired,
       customChecklistConfig: record.customChecklistConfig,
+      ...(record.entityType === 'B2B' && record.category === 'OTHER_WORKS' && {
+        customChecklistItems: record.customChecklistItems ?? [],
+      }),
       workType: record.workType,
       scheduledAt: startAt.toISOString(),
       scheduledStartAt: startAt.toISOString(),

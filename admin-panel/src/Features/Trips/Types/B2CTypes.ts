@@ -51,7 +51,13 @@ export interface CreateB2CTripInput {
   extraContactPhone?: string
   packageId?: string
   pickupAddress: string
+  pickupLatitude?: number
+  pickupLongitude?: number
   dropAddress?: string
+  dropLatitude?: number
+  dropLongitude?: number
+  distanceKm?: number
+  etaMinutes?: number
   pickupRegionId?: string
   driverId: string
   scheduledAt: string

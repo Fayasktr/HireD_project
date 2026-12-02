@@ -49,7 +49,13 @@ export interface CreateB2CTripDto {
   extraContactPhone?: string;
   packageId?: string;
   pickupAddress: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
   dropAddress?: string;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  distanceKm?: number;
+  etaMinutes?: number;
   pickupRegionId?: string;
   driverId: string;
   scheduledAt: string; // ISO date

@@ -4,6 +4,7 @@ import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { Select } from '@/Components/Ui/Select'
 import { PhoneInput } from '@/Components/Ui/PhoneInput'
+import { getCountryPhoneRule, validatePhoneForCountry } from '@/Components/Ui/PhoneInput.constants'
 import { Alert } from '@/Components/Ui/Alert'
 import { MapLocationPicker } from './MapLocationPicker'
 import { useCreateTrip } from '../Hooks/UseTripQueries'
@@ -130,13 +131,13 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
       errors.clientName = 'Client name must be at least 2 characters.'
     }
 
-    const cleanedPhone = contactPersonPhone.replace(/\D/g, '').slice(0, 10)
-    if (!cleanedPhone) {
-      errors.contactPhone = 'Contact phone number is required.'
-    } else if (cleanedPhone.length !== 10) {
-      errors.contactPhone = 'Phone number must be exactly 10 digits.'
-    } else if (!/^[6-9]\d{9}$/.test(cleanedPhone)) {
-      errors.contactPhone = 'Please enter a valid 10-digit Indian phone number starting with 6, 7, 8, or 9.'
+    const maxDigits = getCountryPhoneRule(countryCode)?.maxDigits ?? 15
+    const cleanedPhone = contactPersonPhone.replace(/\D/g, '').slice(0, maxDigits)
+    const phoneValidationError = !cleanedPhone
+      ? 'Contact phone number is required.'
+      : validatePhoneForCountry(cleanedPhone, countryCode, { required: true })
+    if (phoneValidationError) {
+      errors.contactPhone = phoneValidationError
     }
 
     if (!pickupLocation.address.trim()) {
@@ -257,13 +258,14 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 label="Contact Phone Number"
                 required
                 countryCode={countryCode}
-                countryCodeWidth="w-20"
-                onCountryCodeChange={setCountryCode}
-                maxLength={10}
-                placeholder="10-digit mobile (e.g. 9847112233)"
+                onCountryCodeChange={(nextCode) => {
+                  setCountryCode(nextCode)
+                  clearFieldError('contactPhone')
+                }}
                 value={contactPersonPhone}
                 onChange={(e) => {
-                  const cleaned = e.target.value.replace(/\D/g, '').slice(0, 10)
+                  const maxDigits = getCountryPhoneRule(countryCode)?.maxDigits ?? 15
+                  const cleaned = e.target.value.replace(/\D/g, '').slice(0, maxDigits)
                   setContactPersonPhone(cleaned)
                   clearFieldError('contactPhone')
                 }}

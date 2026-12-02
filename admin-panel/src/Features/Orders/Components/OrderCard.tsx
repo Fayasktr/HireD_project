@@ -90,6 +90,16 @@ export const OrderCard: React.FC<OrderCardProps> = ({
             {formatOrderCategory(order.category)}
           </span>
         )}
+        {order.category === 'OTHER_WORKS' && order.workType && (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+            {order.workType}
+          </span>
+        )}
+        {(order.category === 'B2C' || order.entityType === 'B2C') && order.b2cType && (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+            {order.b2cType === 'ROUND_TRIP' ? 'Round Trip' : 'One Way'}
+          </span>
+        )}
       </div>
 
       {/* ─────────────────────────────────────────────────────────────
@@ -105,12 +115,12 @@ export const OrderCard: React.FC<OrderCardProps> = ({
           <div className="min-w-0 flex flex-col">
             <span
               className="font-bold text-text text-sm group-hover:text-primary transition-colors truncate"
-              title={order.companyName}
+              title={order.companyName || order.contactName || 'Retail Customer'}
             >
-              {order.companyName}
+              {order.companyName || order.contactName || 'Retail Customer'}
             </span>
             <span className="text-text-muted text-xs">
-              Corporate Client
+              {order.entityType === 'B2C' || order.category === 'B2C' ? 'Retail Customer' : 'Corporate Client'}
             </span>
           </div>
         </div>

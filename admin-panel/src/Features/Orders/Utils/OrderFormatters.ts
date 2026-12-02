@@ -1,4 +1,4 @@
-import type { Order } from '@/Features/Orders/Types'
+import type { Order, OrderVehicle } from '@/Features/Orders/Types'
 
 export function formatVehicleLabel(vehicle?: string | null): string {
   if (!vehicle || vehicle === '—') return '—'
@@ -65,6 +65,34 @@ export function formatOrderCategory(category?: string | null): string {
   return category
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+export function formatOrderVehicleSummary(
+  vehicle?: OrderVehicle | null,
+  fallbackNeeded?: string | null,
+): string {
+  const plate = vehicle?.vehicleNumber
+  const model = vehicle?.makeAndModel
+  const typeLabel = formatVehicleLabel(vehicle?.vehicleType || fallbackNeeded)
+  if (plate && model) return `${plate} - ${model}`
+  if (plate) return `${plate} (${typeLabel})`
+  if (model) return model
+  return typeLabel
+}
+
+export function formatIstTimestamp(iso?: string | null): string {
+  if (!iso) return ''
+  const parsed = new Date(iso)
+  if (Number.isNaN(parsed.getTime())) return ''
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }).format(parsed)
 }
 
 export function formatHumanReadableTimestamps(text: string): string {

@@ -433,5 +433,59 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
       const allowed = await service.getLiveTripById('a0000000-0000-0000-0000-000000000210', 'ACCOUNTS', ['reg-blr']);
       expect(allowed.id).toBe('a0000000-0000-0000-0000-000000000210');
     });
+
+    it('projects top-level B2C and category OTP fields for ADMIN/SUPER_ADMIN/OPERATIONS_EXECUTIVE and masks OTPs for ACCOUNTS', async () => {
+      const b2cTripId = 'a0000000-0000-0000-0000-000000000220';
+      const returnTripId = 'a0000000-0000-0000-0000-000000000221';
+
+      repository.addTrip(
+        createMockRecord({
+          id: b2cTripId,
+          entityType: 'B2C',
+          b2cType: 'ROUND_TRIP',
+          dropOtp: '654321',
+          b2cLinkOtp: '654321',
+          b2cDetail: {
+            customerName: 'Anjali Menon',
+            customerPhone: '+919847001122',
+            customerEmail: 'anjali@example.com',
+            extraContactPhone: null,
+            trackingToken: 'tok-b2c-99',
+          },
+        }),
+      );
+
+      repository.addTrip(
+        createMockRecord({
+          id: returnTripId,
+          entityType: 'B2B',
+          category: 'RETURN',
+          dropOtp: '112233',
+          yardReceiverOtp: '998877',
+        }),
+      );
+
+      const adminB2c = await service.getLiveTripById(b2cTripId, 'ADMIN');
+      expect(adminB2c.entityType).toBe('B2C');
+      expect(adminB2c.b2cType).toBe('ROUND_TRIP');
+      expect(adminB2c.b2cDetail?.customerName).toBe('Anjali Menon');
+      expect(adminB2c.b2cLinkOtp).toBe('654321');
+      expect(adminB2c.categoryView?.b2cDetails?.b2cLinkOtp).toBe('654321');
+
+      const opsReturn = await service.getLiveTripById(returnTripId, 'OPERATIONS_EXECUTIVE');
+      expect(opsReturn.category).toBe('RETURN');
+      expect(opsReturn.yardReceiverOtp).toBe('998877');
+      expect(opsReturn.categoryView?.returnDetails?.yardReceiverOtp).toBe('998877');
+
+      const accountsB2c = await service.getLiveTripById(b2cTripId, 'ACCOUNTS');
+      expect(accountsB2c.dropOtp).toBeNull();
+      expect(accountsB2c.b2cLinkOtp).toBeNull();
+      expect(accountsB2c.categoryView?.b2cDetails?.b2cLinkOtp).toBeNull();
+
+      const accountsReturn = await service.getLiveTripById(returnTripId, 'ACCOUNTS');
+      expect(accountsReturn.dropOtp).toBeNull();
+      expect(accountsReturn.yardReceiverOtp).toBeNull();
+      expect(accountsReturn.categoryView?.returnDetails?.yardReceiverOtp).toBeNull();
+    });
   });
 });

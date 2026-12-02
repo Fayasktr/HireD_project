@@ -10,9 +10,11 @@ interface OrderVehicleDetailsProps {
 export const OrderVehicleDetails: React.FC<OrderVehicleDetailsProps> = ({ order }) => {
   const plate = order.vehicle?.vehicleNumber || order.vehicleNumber
   const model = order.vehicle?.makeAndModel || order.makeAndModel || formatVehicleLabel(order.vehicleNeeded)
-  const isAuto = order.gearType === 'AUTOMATIC' || order.automatic
-  const isElectric = order.fuelType === 'ELECTRIC' || order.isElectric
-  const rawFuel = order.fuelType
+  const isAuto = order.gearType === 'AUTOMATIC' || order.automatic || order.vehicle?.transmission === 'AUTOMATIC'
+  const isElectric = order.fuelType === 'ELECTRIC' || order.isElectric || order.vehicle?.fuelType?.toUpperCase() === 'ELECTRIC'
+  const rawFuel = order.fuelType || order.vehicle?.fuelType
+  const secondary = order.category === 'VEHICLE_CHANGE' ? (order.secondaryVehicle || order.categoryDetails?.vehicleChangeDetails?.secondaryVehicle) : null
+  const draftSecondary = order.category === 'VEHICLE_CHANGE' && !secondary ? order.draftVehicleData : null
 
   // Formatted transmission label
   const transmissionLabel = isAuto ? 'Automatic' : 'Manual'
@@ -34,7 +36,7 @@ export const OrderVehicleDetails: React.FC<OrderVehicleDetailsProps> = ({ order 
 
       <div className="min-w-0 flex flex-col">
         <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wider mb-1 block">
-          Vehicle
+          {secondary || draftSecondary ? 'Primary & Swap Vehicles' : 'Vehicle'}
         </span>
 
         {/* Plate & Model Group */}
@@ -46,6 +48,22 @@ export const OrderVehicleDetails: React.FC<OrderVehicleDetailsProps> = ({ order 
             {model}
           </span>
         </div>
+
+        {(secondary || draftSecondary) && (
+          <div className="mt-1.5 pt-1.5 border-t border-dashed border-border flex flex-col min-w-0">
+            <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wider">
+              Swap Vehicle
+            </span>
+            <span className="font-mono text-xs font-bold text-text tracking-tight truncate">
+              {secondary?.vehicleNumber || draftSecondary?.registrationNumber || 'Pending Plate'}
+            </span>
+            <span className="text-xs text-text-muted font-medium truncate max-w-[180px]">
+              {secondary?.makeAndModel ||
+                draftSecondary?.makeAndModel ||
+                formatVehicleLabel(secondary?.vehicleType || draftSecondary?.vehicleType)}
+            </span>
+          </div>
+        )}
 
         {/* Spec pills */}
         <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">

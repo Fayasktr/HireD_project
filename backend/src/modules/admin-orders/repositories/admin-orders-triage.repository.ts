@@ -7,7 +7,6 @@ import {
   AdminOrderDetailTripDto,
   CountTriageOrdersParams,
   FindTriageOrdersParams,
-  OrderSource,
   SuggestedDriverDto,
   TriageOrderEntity,
 } from '../types/admin-orders.types';
@@ -15,6 +14,10 @@ import {
   fromPrismaOrderStatus,
   toPrismaOrderStatus,
 } from './admin-orders-analytics.repository';
+import {
+  buildBaseOrderPropsFromRecord,
+  buildDetailTripDto,
+} from './order-category-details.mapper';
 import {
   companyUserSelect,
   driverUserSelect,
@@ -33,7 +36,7 @@ export const triageInclude = {
       id: true,
       companyName: true,
       contactPerson: true,
-      user: { select: { phone: true } },
+      user: { select: { phone: true, email: true } },
     },
   },
   trip: {
@@ -49,6 +52,8 @@ export const triageInclude = {
           user: { select: { fullName: true, phone: true } },
         },
       },
+      execution: tripChildrenInclude.execution,
+      b2cDetail: tripChildrenInclude.b2cDetail,
     },
   },
 } satisfies Prisma.OrderInclude;
@@ -57,58 +62,22 @@ export type TriageRecord = Prisma.OrderGetPayload<{ include: typeof triageInclud
 
 export function toTriageDomain(record: TriageRecord): TriageOrderEntity {
   const flat = flattenOrderChildren(record);
+  const tripFlat = record.trip ? flattenTripChildren(record.trip) : null;
+  const status = fromPrismaOrderStatus(record.status);
+  const baseProps = buildBaseOrderPropsFromRecord(record, flat, status, tripFlat);
+
   return new TriageOrderEntity({
-    id: record.id,
-    code: record.code,
-    status: fromPrismaOrderStatus(record.status),
-    source: record.source as OrderSource,
-    companyId: record.companyId || '',
-    entityType: record.entityType,
-    category: record.category,
-    b2cType: record.b2cType,
-    pickupRegionId: record.pickupRegionId,
+    ...baseProps,
+    hasScheduledAt: flat.scheduledAt != null,
     company: record.company
       ? {
           id: record.company.id,
           companyName: record.company.companyName,
           contactPerson: record.company.contactPerson,
           contactPhone: record.company.user?.phone ?? '',
+          contactEmail: record.company.user?.email ?? '',
         }
       : null,
-    vehicle: flat.vehicle
-      ? {
-          vehicleType: flat.vehicle.vehicleType ?? '',
-          fuelType: flat.vehicle.fuelType ?? '',
-          vehicleNumber: flat.vehicle.registrationNumber ?? '',
-          makeAndModel: flat.vehicle.makeAndModel ?? '',
-        }
-      : null,
-    pickupAddress: flat.pickupAddress || '',
-    pickupLatitude: flat.pickupLatitude ?? 0,
-    pickupLongitude: flat.pickupLongitude ?? 0,
-    dropAddress: flat.dropAddress || '',
-    dropLatitude: flat.dropLatitude ?? 0,
-    dropLongitude: flat.dropLongitude ?? 0,
-    scheduledAt: flat.scheduledAt ?? new Date(),
-    hasScheduledAt: flat.scheduledAt != null,
-    vehicleNeeded: flat.vehicleNeeded || '',
-    automatic: flat.automatic,
-    isElectric: flat.isElectric,
-    contactName: flat.contactName || '',
-    contactPhone: flat.contactPhone || '',
-    notes: record.notes,
-    distanceKm: flat.distanceKm,
-    etaMinutes: flat.etaMinutes,
-    amount: flat.amount,
-    estimatedAmount: flat.estimatedAmount,
-    fareConfirmedAt: flat.fareConfirmedAt,
-    fareConfirmedBy: flat.fareConfirmedBy,
-    fareAdjustmentNote: flat.fareAdjustmentNote,
-    deliveryOtp: record.deliveryOtp,
-    rejectionReason: flat.rejectionReason,
-    rejectionNotedAt: flat.rejectionNotedAt,
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
     tripId: record.trip?.id ?? null,
     trip: record.trip
       ? {
@@ -269,62 +238,21 @@ export async function findOrderDetailsById(
     : null;
 
   const tripDto: AdminOrderDetailTripDto | null = record.trip
-    ? {
-        id: record.trip.id,
-        code: record.trip.code,
-        status: record.trip.status,
-        driverId: record.trip.driverId,
-        driverName: driverFlat?.fullName ?? '',
-        driverPhone: driverFlat?.phone ?? '',
-        vehicleNumber: flat.vehicle?.registrationNumber ?? null,
-        scheduledAt: record.trip.scheduledAt.toISOString(),
-        startedAt: tripFlat?.startedAt ? tripFlat.startedAt.toISOString() : null,
-        completedAt: tripFlat?.completedAt ? tripFlat.completedAt.toISOString() : null,
-      }
+    ? buildDetailTripDto({
+        trip: record.trip,
+        tripFlat,
+        driverFlat,
+        primaryVehicleNumber: flat.vehicle?.registrationNumber ?? null,
+        secondaryVehicleNumber: flat.secondaryVehicle?.registrationNumber ?? null,
+      })
     : null;
 
+  const status = fromPrismaOrderStatus(record.status);
+  const baseProps = buildBaseOrderPropsFromRecord(record, flat, status, tripFlat);
+
   return new AdminOrderDetailEntity({
-    id: record.id,
-    code: record.code,
-    status: fromPrismaOrderStatus(record.status),
-    source: record.source as OrderSource,
-    companyId: record.companyId || '',
-    entityType: record.entityType,
-    category: record.category,
-    b2cType: record.b2cType,
-    pickupRegionId: record.pickupRegionId,
-    pickupAddress: flat.pickupAddress || '',
-    pickupLatitude: flat.pickupLatitude ?? 0,
-    pickupLongitude: flat.pickupLongitude ?? 0,
-    dropAddress: flat.dropAddress || '',
-    dropLatitude: flat.dropLatitude ?? 0,
-    dropLongitude: flat.dropLongitude ?? 0,
-    scheduledAt: flat.scheduledAt ?? new Date(),
-    vehicleNeeded: flat.vehicleNeeded || '',
-    automatic: flat.automatic,
-    isElectric: flat.isElectric,
-    contactName: flat.contactName || '',
-    contactPhone: flat.contactPhone || '',
-    notes: record.notes,
-    distanceKm: flat.distanceKm,
-    etaMinutes: flat.etaMinutes,
-    amount: flat.amount,
-    estimatedAmount: flat.estimatedAmount,
-    fareConfirmedAt: flat.fareConfirmedAt,
-    fareConfirmedBy: flat.fareConfirmedBy,
-    fareAdjustmentNote: flat.fareAdjustmentNote,
-    deliveryOtp: record.deliveryOtp,
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
+    ...baseProps,
     company: companyDto,
-    vehicle: flat.vehicle
-      ? {
-          vehicleType: flat.vehicle.vehicleType ?? '',
-          fuelType: flat.vehicle.fuelType ?? '',
-          vehicleNumber: flat.vehicle.registrationNumber ?? '',
-          makeAndModel: flat.vehicle.makeAndModel ?? '',
-        }
-      : null,
     trip: tripDto,
     cancellationFee: flat.cancellationFee,
     cancellationReason: flat.cancellationReason,
@@ -335,11 +263,24 @@ export async function findOrderDetailsById(
   });
 }
 
+function driverMatchesVehicleType(capabilities: string[], requiredType: string): boolean {
+  const required = requiredType.trim().toLowerCase();
+  if (!required) return false;
+  return capabilities.some((capability) => {
+    const driverVehicle = capability.trim().toLowerCase();
+    return (
+      driverVehicle.length > 0 &&
+      (driverVehicle.includes(required) || required.includes(driverVehicle))
+    );
+  });
+}
+
 export async function findMatchingDriversForOrder(
   prisma: PrismaClient,
   params: {
     regionIds?: string[];
     vehicleNeeded: string;
+    secondaryVehicleType?: string | null;
     scheduledAt: Date | null;
     pickupLatitude?: number | null;
     pickupLongitude?: number | null;
@@ -379,18 +320,11 @@ export async function findMatchingDriversForOrder(
   const matchedDrivers: SuggestedDriverDto[] = [];
 
   for (const driver of drivers) {
-    const orderVehicle = (params.vehicleNeeded || '').trim().toLowerCase();
-    const vehicleMatches =
-      orderVehicle.length > 0 &&
-      driver.vehicleTypes.some((capability) => {
-        const driverVehicle = capability.trim().toLowerCase();
-        return (
-          driverVehicle.length > 0 &&
-          (driverVehicle.includes(orderVehicle) || orderVehicle.includes(driverVehicle))
-        );
-      });
+    const primaryMatches = driverMatchesVehicleType(driver.vehicleTypes, params.vehicleNeeded || '');
+    const secondaryMatches = !params.secondaryVehicleType?.trim()
+      || driverMatchesVehicleType(driver.vehicleTypes, params.secondaryVehicleType);
 
-    if (!vehicleMatches) continue;
+    if (!primaryMatches || !secondaryMatches) continue;
 
     let availabilityStatus: 'AVAILABLE' | 'LEAVE_PENDING' | 'NOT_MARKED' = 'AVAILABLE';
     if (orderDateStr && driver.leaveRequests.length > 0) {

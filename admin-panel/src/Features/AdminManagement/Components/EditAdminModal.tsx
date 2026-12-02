@@ -155,8 +155,8 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
         label="Phone Number"
         value={phone}
         countryCode={countryCode}
-        countryCodeWidth="w-24"
         onCountryCodeChange={setCountryCode}
+        disableCountryValidation
         placeholder="e.g. 98765 43210"
         onChange={(e) => {
           setPhone(e.target.value)

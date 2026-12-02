@@ -327,12 +327,8 @@ export const TripsPage: React.FC = () => {
   return (
     <div className="@container space-y-5">
       {/* Action Header: 1 Primary CTA + Secondary Menu */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-text-muted">
-          Monitor active dispatches, triage unassigned bookings, and resolve odometer variance holds.
-        </p>
-
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {secondaryActionItems.length > 0 && (
             <DropdownMenu
               align="right"

@@ -203,8 +203,8 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
             required
             placeholder="e.g. 98765 43210"
             countryCode={countryCode}
-            countryCodeWidth="w-24"
             onCountryCodeChange={setCountryCode}
+            disableCountryValidation
             value={phone}
             onChange={(e) => {
               setPhone(e.target.value)

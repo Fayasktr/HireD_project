@@ -15,7 +15,7 @@ import {
   LiveTripsResponseData,
   DecimalLike,
 } from '../types/admin-telemetry.types';
-import { hasPriceVisibility } from '@shared/constants/staff-roles';
+import { hasPriceVisibility, hasTripOtpVisibility } from '@shared/constants/staff-roles';
 import { ForbiddenError, NotFoundError } from '@shared/errors/app.error';
 import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
 import {
@@ -60,7 +60,7 @@ export class AdminTelemetryService implements IAdminTelemetryService {
   /**
    * Maps a raw database record to a secure, sanitized LiveTripDto
    */
-  private mapRecordToDto(record: LiveTripRecord, showPrices: boolean): LiveTripDto {
+  private mapRecordToDto(record: LiveTripRecord, showPrices: boolean, showOtp = true): LiveTripDto {
     const now = Date.now();
     const scheduledTime = new Date(record.scheduledAt).getTime();
     const startedTime = record.startedAt ? new Date(record.startedAt).getTime() : null;
@@ -179,7 +179,33 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       },
       startSelfieVerified: Boolean(record.startSelfiePath),
       closeSelfieVerified: Boolean(record.closeSelfiePath),
-      dropOtp: record.dropOtp ?? null,
+      dropOtp: showOtp ? (record.dropOtp ?? null) : null,
+      yardReceiverOtp: showOtp ? (record.yardReceiverOtp ?? null) : null,
+      b2cLinkOtp: showOtp ? (record.b2cLinkOtp ?? null) : null,
+      ...(record.entityType !== undefined ? { entityType: record.entityType } : {}),
+      ...(record.category !== undefined ? { category: record.category } : {}),
+      ...(record.b2cType !== undefined ? { b2cType: record.b2cType ?? null } : {}),
+      ...(record.otpRequired !== undefined ? { otpRequired: record.otpRequired } : {}),
+      ...(record.customChecklistConfig !== undefined ? { customChecklistConfig: record.customChecklistConfig ?? null } : {}),
+      ...(record.b2cDetail !== undefined
+        ? {
+            b2cDetail: record.b2cDetail
+              ? {
+                  customerName: record.b2cDetail.customerName,
+                  customerPhone: record.b2cDetail.customerPhone,
+                  customerEmail: record.b2cDetail.customerEmail ?? null,
+                  extraContactPhone: record.b2cDetail.extraContactPhone ?? null,
+                  trackingToken: record.b2cDetail.trackingToken,
+                  customerRating: record.b2cDetail.customerRating ?? null,
+                  customerFeedback: record.b2cDetail.customerFeedback ?? null,
+                  isOnTime: record.b2cDetail.isOnTime ?? null,
+                  invoicedAt: record.b2cDetail.invoicedAt
+                    ? new Date(record.b2cDetail.invoicedAt).toISOString()
+                    : null,
+                }
+              : null,
+          }
+        : {}),
       notes: record.notes,
       pickupRegionId: record.pickupRegionId ?? null,
       ...resolveTripEditLock(record.status),
@@ -194,7 +220,9 @@ export class AdminTelemetryService implements IAdminTelemetryService {
       backdatedRejectedById: record.backdatedRejectedById ?? null,
       backdatedJustification: record.backdatedJustification ?? null,
       backdatedRejectionReason: record.backdatedRejectionReason ?? null,
-      categoryView: buildTripCategoryView(record),
+      categoryView: buildTripCategoryView(
+        showOtp ? record : { ...record, dropOtp: null, yardReceiverOtp: null, b2cLinkOtp: null },
+      ),
       commercial: mapCommercialForViewer(record, showPrices),
       ...(record.odometerVerification !== undefined
         ? {
@@ -222,7 +250,8 @@ export class AdminTelemetryService implements IAdminTelemetryService {
 
     const { records, total, summary } = await this.repository.findLiveTrips(query);
     const showPrices = viewerRole === undefined || hasPriceVisibility({ role: viewerRole, canViewPrices });
-    const trips = records.map((record) => this.mapRecordToDto(record, showPrices));
+    const showOtp = viewerRole === undefined || hasTripOtpVisibility(viewerRole);
+    const trips = records.map((record) => this.mapRecordToDto(record, showPrices, showOtp));
     const totalPages = Math.ceil(total / limit) || 1;
 
     return {
@@ -250,7 +279,8 @@ export class AdminTelemetryService implements IAdminTelemetryService {
     }
 
     const showPrices = viewerRole === undefined || hasPriceVisibility({ role: viewerRole, canViewPrices });
-    const baseDto = this.mapRecordToDto(record, showPrices);
+    const showOtp = viewerRole === undefined || hasTripOtpVisibility(viewerRole);
+    const baseDto = this.mapRecordToDto(record, showPrices, showOtp);
     const canViewChecklistPhotos = viewerRole === 'SUPER_ADMIN' || regionIds !== undefined;
     const [evidence, expenses] = await Promise.all([
       buildTripEvidenceDto(record, canViewChecklistPhotos, this.storage),

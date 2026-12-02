@@ -91,6 +91,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     zone?: string | null;
     locality?: string | null;
     vehicleType?: string | null;
+    vehicleTypes?: string[];
     vehicleNumber?: string | null;
     vehicleModel?: string | null;
     unavailableDates?: (Date | string)[];
@@ -192,6 +193,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     zone?: string | null;
     locality?: string | null;
     vehicleType?: string | null;
+    vehicleTypes?: string[];
     vehicleNumber?: string | null;
     vehicleModel?: string | null;
     unavailableDates?: (Date | string)[];
@@ -488,6 +490,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
             companyName: rawCompany.companyName,
             contactPerson: rawCompany.contactPerson,
             contactPhone: rawCompany.contactPhone,
+            contactEmail: rawCompany.contactEmail,
           }
         : null;
 
@@ -517,28 +520,54 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         status: order.status,
         source: order.source,
         companyId: order.companyId,
+        pickupRegionId: order.pickupRegionId,
+        entityType: order.entityType,
+        category: order.category,
+        b2cType: order.b2cType,
+        otpRequired: order.otpRequired,
+        yardRuleRequired: order.yardRuleRequired,
+        workType: order.workType,
+        customChecklistConfig: order.customChecklistConfig,
         company: companySummary,
+        vehicleId: order.vehicleId,
         vehicle: 'vehicle' in order ? (order as unknown as TriageOrderEntity).vehicle : null,
+        secondaryVehicleId: order.secondaryVehicleId,
+        secondaryVehicle: order.secondaryVehicle,
+        draftVehicleData: order.draftVehicleData,
         pickupAddress: order.pickupAddress,
+        pickupShortName: order.pickupShortName,
         pickupLatitude: order.pickupLatitude,
         pickupLongitude: order.pickupLongitude,
         dropAddress: order.dropAddress,
+        dropShortName: order.dropShortName,
         dropLatitude: order.dropLatitude,
         dropLongitude: order.dropLongitude,
         scheduledAt: order.scheduledAt,
+        scheduledStartAt: order.scheduledStartAt,
+        scheduledEndAt: order.scheduledEndAt,
+        reportingAt: order.reportingAt,
         vehicleNeeded: order.vehicleNeeded,
         automatic: order.automatic,
         isElectric: order.isElectric,
         contactName: order.contactName,
         contactPhone: order.contactPhone,
+        additionalPhones: order.additionalPhones,
+        contactEmail: order.contactEmail,
         notes: order.notes,
         distanceKm: order.distanceKm,
         etaMinutes: order.etaMinutes,
         amount: order.amount,
+        estimatedAmount: order.estimatedAmount,
         fareConfirmedAt: order.fareConfirmedAt,
         fareConfirmedBy: order.fareConfirmedBy,
         fareAdjustmentNote: order.fareAdjustmentNote,
         deliveryOtp: order.deliveryOtp,
+        yardReceiverOtp: order.yardReceiverOtp,
+        b2cLinkOtp: order.b2cLinkOtp,
+        rejectionReason: order.rejectionReason,
+        rejectionNotedAt: order.rejectionNotedAt,
+        isCreditHeld: order.isCreditHeld,
+        creditHeldReason: order.creditHeldReason,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
         tripId,
@@ -624,26 +653,49 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         source: order.source,
         companyId: order.companyId,
         pickupRegionId: order.pickupRegionId,
+        entityType: order.entityType,
+        category: order.category,
+        b2cType: order.b2cType,
+        otpRequired: order.otpRequired,
+        yardRuleRequired: order.yardRuleRequired,
+        workType: order.workType,
+        customChecklistConfig: order.customChecklistConfig,
         pickupAddress: order.pickupAddress,
+        pickupShortName: order.pickupShortName,
         pickupLatitude: order.pickupLatitude,
         pickupLongitude: order.pickupLongitude,
         dropAddress: order.dropAddress,
+        dropShortName: order.dropShortName,
         dropLatitude: order.dropLatitude,
         dropLongitude: order.dropLongitude,
         scheduledAt: order.scheduledAt,
+        scheduledStartAt: order.scheduledStartAt,
+        scheduledEndAt: order.scheduledEndAt,
+        reportingAt: order.reportingAt,
+        vehicleId: order.vehicleId,
+        secondaryVehicleId: order.secondaryVehicleId,
+        secondaryVehicle: order.secondaryVehicle,
+        draftVehicleData: order.draftVehicleData,
         vehicleNeeded: order.vehicleNeeded,
         automatic: order.automatic,
         isElectric: order.isElectric,
         contactName: order.contactName,
         contactPhone: order.contactPhone,
+        additionalPhones: order.additionalPhones,
+        contactEmail: order.contactEmail,
         notes: order.notes,
         distanceKm: order.distanceKm,
         etaMinutes: order.etaMinutes,
         amount: order.amount,
+        estimatedAmount: order.estimatedAmount,
         fareConfirmedAt: order.fareConfirmedAt,
         fareConfirmedBy: order.fareConfirmedBy,
         fareAdjustmentNote: order.fareAdjustmentNote,
         deliveryOtp: order.deliveryOtp,
+        yardReceiverOtp: order.yardReceiverOtp,
+        b2cLinkOtp: order.b2cLinkOtp,
+        isCreditHeld: order.isCreditHeld,
+        creditHeldReason: order.creditHeldReason,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
         company: order.company ?? companyDto,
@@ -665,26 +717,49 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       source: order.source,
       companyId: order.companyId,
       pickupRegionId: order.pickupRegionId,
+      entityType: order.entityType,
+      category: order.category,
+      b2cType: order.b2cType,
+      otpRequired: order.otpRequired,
+      yardRuleRequired: order.yardRuleRequired,
+      workType: order.workType,
+      customChecklistConfig: order.customChecklistConfig,
       pickupAddress: order.pickupAddress,
+      pickupShortName: order.pickupShortName,
       pickupLatitude: order.pickupLatitude,
       pickupLongitude: order.pickupLongitude,
       dropAddress: order.dropAddress,
+      dropShortName: order.dropShortName,
       dropLatitude: order.dropLatitude,
       dropLongitude: order.dropLongitude,
       scheduledAt: order.scheduledAt,
+      scheduledStartAt: order.scheduledStartAt,
+      scheduledEndAt: order.scheduledEndAt,
+      reportingAt: order.reportingAt,
+      vehicleId: order.vehicleId,
+      secondaryVehicleId: order.secondaryVehicleId,
+      secondaryVehicle: order.secondaryVehicle,
+      draftVehicleData: order.draftVehicleData,
       vehicleNeeded: order.vehicleNeeded,
       automatic: order.automatic,
       isElectric: order.isElectric,
       contactName: order.contactName,
       contactPhone: order.contactPhone,
+      additionalPhones: order.additionalPhones,
+      contactEmail: order.contactEmail,
       notes: order.notes,
       distanceKm: order.distanceKm,
       etaMinutes: order.etaMinutes,
       amount: order.amount,
+      estimatedAmount: order.estimatedAmount,
       fareConfirmedAt: order.fareConfirmedAt,
       fareConfirmedBy: order.fareConfirmedBy,
       fareAdjustmentNote: order.fareAdjustmentNote,
       deliveryOtp: order.deliveryOtp,
+      yardReceiverOtp: order.yardReceiverOtp,
+      b2cLinkOtp: order.b2cLinkOtp,
+      isCreditHeld: order.isCreditHeld,
+      creditHeldReason: order.creditHeldReason,
       createdAt: order.createdAt,
       updatedAt: order.updatedAt,
       company: companyDto,
@@ -826,6 +901,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
   public async findMatchingDriversForOrder(params: {
     vehicleNeeded: string;
+    secondaryVehicleType?: string | null;
     scheduledAt: Date | null;
     pickupLatitude?: number | null;
     pickupLongitude?: number | null;
@@ -837,20 +913,31 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
     const matchedDrivers: SuggestedDriverDto[] = [];
 
+    const matchesCapability = (capabilities: string[], requiredType: string) => {
+      const reqLower = requiredType.trim().toLowerCase();
+      if (!reqLower) return false;
+      return capabilities.some((cap) => {
+        const capLower = cap.trim().toLowerCase();
+        return capLower.length > 0 && (capLower.includes(reqLower) || reqLower.includes(capLower));
+      });
+    };
+
     for (const driver of allDrivers) {
       if (driver.status !== 'ACTIVE') {
         continue;
       }
 
-      // 1. Vehicle matching
-      const driverVehicle = (driver.vehicleType || '').trim().toLowerCase();
-      const orderVehicle = (params.vehicleNeeded || '').trim().toLowerCase();
-      const vehicleMatches =
-        driverVehicle.length > 0 &&
-        orderVehicle.length > 0 &&
-        (driverVehicle.includes(orderVehicle) || orderVehicle.includes(driverVehicle));
+      // 1. Vehicle matching (including secondary vehicle when present)
+      const capabilities = driver.vehicleTypes?.length
+        ? driver.vehicleTypes
+        : driver.vehicleType
+          ? [driver.vehicleType]
+          : [];
+      const primaryMatches = matchesCapability(capabilities, params.vehicleNeeded || '');
+      const secondaryMatches = !params.secondaryVehicleType?.trim()
+        || matchesCapability(capabilities, params.secondaryVehicleType);
 
-      if (!vehicleMatches) {
+      if (!primaryMatches || !secondaryMatches) {
         continue;
       }
 

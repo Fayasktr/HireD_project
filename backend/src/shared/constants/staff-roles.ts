@@ -55,3 +55,7 @@ export function hasPriceVisibility(user: { role?: string; canViewPrices?: boolea
   }
   return false;
 }
+
+export function hasTripOtpVisibility(role: string | undefined | null): boolean {
+  return role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'OPERATIONS_EXECUTIVE';
+}

@@ -147,9 +147,6 @@ class ApiConstants {
   static const String driverProfilePictureComplete =
       '$driverMe/profile-picture/complete';
 
-  /// `GET` / `PUT /driver/me/online-status` — Trips home Online/Offline toggle.
-  static const String driverOnlineStatus = '$driverMe/online-status';
-
   /// In-app notifications for the signed-in driver (`/driver/notifications`).
   static const String driverNotifications = '/driver/notifications';
 

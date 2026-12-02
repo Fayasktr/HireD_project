@@ -6,8 +6,6 @@ import 'package:driver_app/features/authentication/presentation/pages/sign_in_sc
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
 import 'package:driver_app/features/home/domain/entities/onboarding_driver_status.dart';
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
-import 'package:driver_app/features/online_status/di/online_status_injector.dart';
-import 'package:driver_app/features/online_status/presentation/controllers/online_status_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/image_source_sheet.dart';
 import 'package:driver_app/features/profile/di/profile_injector.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
@@ -19,7 +17,6 @@ import 'package:driver_app/features/profile/presentation/pages/personal_info_scr
 import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/residential_address_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/vehicle_profile_screen.dart';
-import 'package:driver_app/features/profile/presentation/widgets/driver_online_status_chip.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_header_card.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_menu_section.dart';
 import 'package:driver_app/shared/auth/domain/entities/authenticated_driver.dart';
@@ -38,13 +35,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Driver Profile tab — brand header + account / support / logout menus.
 class DriverProfileScreen extends ConsumerStatefulWidget {
-  const DriverProfileScreen({
-    super.key,
-    this.onlineStatusController,
-  });
-
-  /// Optional inject for tests; otherwise created via [OnlineStatusInjector].
-  final OnlineStatusController? onlineStatusController;
+  const DriverProfileScreen({super.key});
 
   @override
   ConsumerState<DriverProfileScreen> createState() =>
@@ -52,8 +43,6 @@ class DriverProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
-  late final OnlineStatusController _onlineStatus;
-  late final bool _ownsOnlineStatus;
   late final ProfilePictureUpdateController _photoController;
   String? _operatingRegionTrailing;
   DriverType? _driverType;
@@ -63,11 +52,7 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
   @override
   void initState() {
     super.initState();
-    final injected = widget.onlineStatusController;
-    _ownsOnlineStatus = injected == null;
-    _onlineStatus = injected ?? OnlineStatusInjector.controller();
     _photoController = ProfileInjector.createProfilePictureUpdateController();
-    _onlineStatus.load();
     _loadOperatingRegionTrailing();
     _loadDriverType();
   }
@@ -75,16 +60,12 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
   @override
   void dispose() {
     _photoController.dispose();
-    if (_ownsOnlineStatus) {
-      _onlineStatus.dispose();
-    }
     super.dispose();
   }
 
   Future<void> _refreshProfile() async {
     if (!mounted) return;
     context.read<AuthUserBloc>().add(const AuthUserRefreshRequested());
-    await _onlineStatus.load();
     await Future.wait<void>([
       _loadOperatingRegionTrailing(),
       _loadDriverType(),
@@ -256,12 +237,6 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                             color: AppColors.primary,
                             fontWeight: FontWeight.w800,
                           ),
-                        ),
-                      ),
-                      ListenableBuilder(
-                        listenable: _onlineStatus,
-                        builder: (context, _) => DriverOnlineStatusChip(
-                          isOnline: _onlineStatus.isOnline,
                         ),
                       ),
                     ],

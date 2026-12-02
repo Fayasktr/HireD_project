@@ -1,6 +1,7 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/document_slot.dart';
 import 'package:driver_app/features/onboardings/domain/entities/document_type.dart';
+import 'package:driver_app/features/onboardings/domain/entities/document_upload_phase.dart';
 import 'package:driver_app/features/onboardings/domain/entities/image_pick_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -146,6 +147,114 @@ void main() {
     );
     expect(controller.nextIncompleteAfter(DocumentType.pan), DocumentType.policeClearance);
     expect(controller.nextIncompleteAfter(DocumentType.policeClearance), isNull);
+  });
+
+  test('uploadCurrentDocument uploads only that document', () async {
+    final onboarding = FakeDocumentOnboardingRepository();
+    final controller = controllerWith(
+      repository,
+      onboardingRepository: onboarding,
+    );
+
+    await controller.pickImage(front, ImagePickSource.gallery);
+    await controller.pickImage(back, ImagePickSource.gallery);
+
+    final failure =
+        await controller.uploadCurrentDocument(DocumentType.drivingLicence);
+
+    expect(failure, isNull);
+    expect(onboarding.uploadOrder, [DocumentType.drivingLicence]);
+    expect(
+      controller.phaseFor(DocumentType.drivingLicence),
+      DocumentUploadPhase.uploaded,
+    );
+    expect(onboarding.submitCalled, isFalse);
+  });
+
+  test('upload failure marks the document failed and does not submit',
+      () async {
+    final onboarding = FakeDocumentOnboardingRepository(
+      uploadResult: const Left(NetworkFailure()),
+    );
+    final controller = controllerWith(
+      repository,
+      onboardingRepository: onboarding,
+    );
+
+    await controller.pickImage(front, ImagePickSource.gallery);
+    await controller.pickImage(back, ImagePickSource.gallery);
+
+    final failure =
+        await controller.uploadCurrentDocument(DocumentType.drivingLicence);
+
+    expect(failure, isA<NetworkFailure>());
+    expect(
+      controller.phaseFor(DocumentType.drivingLicence),
+      DocumentUploadPhase.failed,
+    );
+    expect(onboarding.submitCalled, isFalse);
+  });
+
+  test('re-picking a side of an uploaded document resets its phase',
+      () async {
+    final onboarding = FakeDocumentOnboardingRepository();
+    final controller = controllerWith(
+      repository,
+      onboardingRepository: onboarding,
+    );
+
+    await controller.pickImage(front, ImagePickSource.gallery);
+    await controller.pickImage(back, ImagePickSource.gallery);
+    await controller.uploadCurrentDocument(DocumentType.drivingLicence);
+    expect(
+      controller.phaseFor(DocumentType.drivingLicence),
+      DocumentUploadPhase.uploaded,
+    );
+
+    await controller.pickImage(front, ImagePickSource.camera);
+
+    expect(
+      controller.phaseFor(DocumentType.drivingLicence),
+      DocumentUploadPhase.idle,
+    );
+  });
+
+  test('submitForReview requires every document uploaded first', () async {
+    final onboarding = FakeDocumentOnboardingRepository();
+    final controller = controllerWith(
+      repository,
+      onboardingRepository: onboarding,
+    );
+
+    final failure = await controller.submitForReview();
+
+    expect(failure, isA<ValidationFailure>());
+    expect(onboarding.submitCalled, isFalse);
+  });
+
+  test('submitForReview submits once all documents are uploaded', () async {
+    final onboarding = FakeDocumentOnboardingRepository();
+    final controller = controllerWith(
+      repository,
+      onboardingRepository: onboarding,
+    );
+
+    for (final type in DocumentType.values) {
+      for (final side in type.sides) {
+        await controller.pickImage(
+          DocumentSlot(type, side),
+          ImagePickSource.gallery,
+        );
+      }
+      await controller.uploadCurrentDocument(type);
+    }
+
+    final failure = await controller.submitForReview();
+
+    expect(failure, isNull);
+    expect(onboarding.submitCalled, isTrue);
+    expect(onboarding.onboardingCompleted, isTrue);
+    expect(onboarding.uploadOrder, DocumentType.values);
   });
 
   test('does not notify after dispose', () async {

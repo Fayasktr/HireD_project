@@ -86,7 +86,7 @@ export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem 
     tripAmount: rawTripAmount,
     status: isOngoing ? 'IN_TRANSIT' : 'DRIVER_ARRIVING',
     statusLabel: isOngoing ? 'IN TRANSIT' : 'ASSIGNED & EN ROUTE',
-    etaDisplay: `${etaMins} mins`,
+    etaDisplay: formatEtaDuration(etaMins),
     distanceDisplay: `${distanceKm} km`,
     distanceLeftDisplay: `${distanceKm} km`,
     timeline: [
@@ -136,7 +136,7 @@ export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem 
     },
     telemetry: {
       statusText: isOngoing
-        ? `In Transit to destination • Driver: ${driverName} • ETA: ${etaMins} mins`
+        ? `In Transit to destination • Driver: ${driverName} • ETA: ${formatEtaDuration(etaMins)}`
         : `Driver ${driverName} assigned and preparing pickup`,
       speed: isOngoing ? '42 km/h' : '0 km/h',
       traffic: 'Moderate',

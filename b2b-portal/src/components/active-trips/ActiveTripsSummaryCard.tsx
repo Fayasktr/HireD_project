@@ -54,7 +54,7 @@ export const ActiveTripsSummaryCard: React.FC<SummaryCardProps> = ({ metrics }) 
             <Clock size={18} />
           </div>
           <div>
-            <div className="metric-number">{metrics.averageEtaMinutes} mins</div>
+            <div className="metric-number">{formatEtaDuration(metrics.averageEtaMinutes)}</div>
             <div className="metric-title">Avg. ETA</div>
             <div className="metric-subtitle">Across all active trips</div>
           </div>

@@ -172,6 +172,58 @@ void main() {
       c.dispose();
     });
 
+    test('back from close vehicle photos is locked once selfie verified', () {
+      final c = TripEvidenceFlowController(
+        trip: sampleTrip(status: TripStatus.ongoing),
+      );
+      const wizard = [
+        TripEvidenceFlowStep.closeSelfie,
+        TripEvidenceFlowStep.closeVehiclePhotos,
+        TripEvidenceFlowStep.endOdometer,
+      ];
+      c.closeSelfieVerified = true;
+      c.goTo(TripEvidenceFlowStep.closeVehiclePhotos);
+      expect(c.retreatWithin(wizard), isFalse);
+      expect(c.step, TripEvidenceFlowStep.closeVehiclePhotos);
+
+      // Vehicle photos can still be revisited from the odometer step.
+      c.goTo(TripEvidenceFlowStep.endOdometer);
+      expect(c.retreatWithin(wizard), isTrue);
+      expect(c.step, TripEvidenceFlowStep.closeVehiclePhotos);
+      c.dispose();
+    });
+
+    test('back from pre-trip photos is locked once start selfie uploaded', () {
+      final c = TripEvidenceFlowController(
+        trip: sampleTrip(entityType: TripEntityType.b2c),
+      );
+      const wizard = [
+        TripEvidenceFlowStep.startSelfie,
+        TripEvidenceFlowStep.preTripPhotos,
+        TripEvidenceFlowStep.startOdometer,
+      ];
+      c.startSelfieObjectKey = 'trip-start-selfies/selfie.jpg';
+      c.goTo(TripEvidenceFlowStep.preTripPhotos);
+      expect(c.retreatWithin(wizard), isFalse);
+      expect(c.step, TripEvidenceFlowStep.preTripPhotos);
+      c.dispose();
+    });
+
+    test('back to the start selfie still works before upload', () {
+      final c = TripEvidenceFlowController(
+        trip: sampleTrip(entityType: TripEntityType.b2c),
+      );
+      const wizard = [
+        TripEvidenceFlowStep.startSelfie,
+        TripEvidenceFlowStep.preTripPhotos,
+        TripEvidenceFlowStep.startOdometer,
+      ];
+      c.goTo(TripEvidenceFlowStep.preTripPhotos);
+      expect(c.retreatWithin(wizard), isTrue);
+      expect(c.step, TripEvidenceFlowStep.startSelfie);
+      c.dispose();
+    });
+
     test('state survives step back and forward again', () {
       final c = TripEvidenceFlowController(
         trip: sampleTrip(status: TripStatus.ongoing),
@@ -314,10 +366,14 @@ void main() {
         await tester.tap(slot);
         await tester.pump();
       }
+      // Back exits the wizard — the selfie step is locked once uploaded.
       await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
       await tester.pumpAndSettle();
-      expect(find.text(TripsStrings.startSelfieTitle), findsOneWidget);
-      await tester.tap(find.text(TripsStrings.selfieConsentProceed).last);
+      expect(find.text('open'), findsOneWidget);
+      expect(find.text(TripsStrings.startSelfieTitle), findsNothing);
+
+      // Reopening restores straight to vehicle photos, photos kept.
+      await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(find.text(TripsStrings.vehiclePhotosTitle), findsWidgets);
 
@@ -360,17 +416,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
-      await tester.pumpAndSettle();
       expect(find.text('open'), findsOneWidget);
 
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      // Draft resumes where the driver left, selfie already uploaded:
-      // proceeding must NOT capture/upload the selfie again.
-      expect(repo.uploadStartSelfieCallCount, 1);
-      await tester.tap(find.text(TripsStrings.selfieConsentProceed).last);
-      await tester.pumpAndSettle();
+      // Draft resumes on vehicle photos, selfie already uploaded:
+      // it must NOT capture/upload the selfie again.
       expect(repo.uploadStartSelfieCallCount, 1);
       expect(find.text(TripsStrings.vehiclePhotosTitle), findsWidgets);
 
@@ -609,8 +660,9 @@ void main() {
       },
     );
 
-    testWidgets('CLOSE shows starting reading and rejects end below start',
-        (tester) async {
+    testWidgets('CLOSE shows starting reading and rejects end below start', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -727,11 +779,14 @@ void main() {
       await tester.tap(odoSlot);
       await tester.pump();
 
-      // Back goes to close selfie (previous wizard step), never blank.
+      // Back exits the close flow — the selfie step is locked once verified.
       await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
       await tester.pumpAndSettle();
-      expect(find.text(TripsStrings.closeSelfieTitle), findsOneWidget);
-      await tester.tap(find.text(TripsStrings.selfieConsentProceed).last);
+      expect(find.text('open'), findsOneWidget);
+      expect(result, isNull);
+
+      // Reopening skips the verified selfie, back on end odometer.
+      await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(find.text(TripsStrings.endOdometerTitle), findsOneWidget);
 

@@ -763,6 +763,148 @@ void main() {
       expect(captured!.photoPath, photoFile.path);
     });
 
+    testWidgets('Show previews the photo uploaded this session', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final photoFile =
+          File('${Directory.systemTemp.path}/checklist_preview_test.png')
+            ..writeAsBytesSync(const [
+              0x89,
+              0x50,
+              0x4E,
+              0x47,
+              0x0D,
+              0x0A,
+              0x1A,
+              0x0A,
+              0x00,
+              0x00,
+              0x00,
+              0x0D,
+              0x49,
+              0x48,
+              0x44,
+              0x52,
+              0x00,
+              0x00,
+              0x00,
+              0x01,
+              0x00,
+              0x00,
+              0x00,
+              0x01,
+              0x08,
+              0x06,
+              0x00,
+              0x00,
+              0x00,
+              0x1F,
+              0x15,
+              0xC4,
+              0x89,
+              0x00,
+              0x00,
+              0x00,
+              0x0A,
+              0x49,
+              0x44,
+              0x41,
+              0x54,
+              0x78,
+              0x9C,
+              0x63,
+              0x00,
+              0x01,
+              0x00,
+              0x00,
+              0x05,
+              0x00,
+              0x01,
+              0x0D,
+              0x0A,
+              0x2D,
+              0xB4,
+              0x00,
+              0x00,
+              0x00,
+              0x00,
+              0x49,
+              0x45,
+              0x4E,
+              0x44,
+              0xAE,
+              0x42,
+              0x60,
+              0x82,
+            ]);
+
+      var current = owTrip();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: StatefulBuilder(
+                builder: (context, setState) => OngoingCustomChecklistSection(
+                  trip: current,
+                  capturePhoto: (_) async => photoFile.path,
+                  onSave: (item, request) async {
+                    // Server echoes the S3 key, not the local path.
+                    const saved = CustomChecklistItemCompletion(
+                      id: 'chk-photo',
+                      label: 'Package photo',
+                      type: CustomChecklistItemType.photo,
+                      completed: true,
+                      photoPath: 'trip-evidence/checklist/photo.jpg',
+                    );
+                    setState(() {
+                      current = current.copyWith(
+                        customChecklistItems: [
+                          ...current.customChecklistItems.where(
+                            (e) => e.id != 'chk-photo',
+                          ),
+                          saved,
+                        ],
+                      );
+                    });
+                    return const Right([saved]);
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey('ongoing_checklist_complete_chk-photo')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('ongoing_checklist_upload_chk-photo')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('ongoing_checklist_show_chk-photo')),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey('ongoing_checklist_show_chk-photo')),
+      );
+      await tester.pumpAndSettle();
+
+      // Preview dialog shows the captured image, not just "Photo saved".
+      expect(find.byType(Image), findsOneWidget);
+    });
+
     testWidgets('contact card shows name, phone and email', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -784,8 +926,9 @@ void main() {
       expect(find.text('ops@acme.test'), findsOneWidget);
     });
 
-    testWidgets('info section shows assigned vehicles and VC legs',
-        (tester) async {
+    testWidgets('info section shows assigned vehicles and VC legs', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -823,8 +966,10 @@ void main() {
         trip.vehicleChangeLegs.first.vehicle?.makeAndModel,
         'Maruti Dzire',
       );
-      expect(trip.vehicleChangeLegs.last.routeLabel,
-          'Thiruvaniyoor → Ambalamugal');
+      expect(
+        trip.vehicleChangeLegs.last.routeLabel,
+        'Thiruvaniyoor → Ambalamugal',
+      );
       expect(trip.startLocation?.latitude, 9.972516);
       expect(trip.contactEmail, 'john@jdprivate.example');
       expect(trip.savedExpenses, hasLength(1));

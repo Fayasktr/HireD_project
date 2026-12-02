@@ -55,6 +55,10 @@ class _OngoingCustomChecklistSectionState
     extends State<OngoingCustomChecklistSection> {
   String? _savingKey;
 
+  /// Local file per item key for photos uploaded this session — after a
+  /// save the trip only carries the S3 key, which cannot be previewed.
+  final Map<String, String> _localPhotoPaths = {};
+
   String _keyFor(CustomChecklistConfigItem item) =>
       item.id.isNotEmpty ? item.id : item.label;
 
@@ -192,6 +196,8 @@ class _OngoingCustomChecklistSectionState
                             onPressed: localPath == null
                                 ? null
                                 : () {
+                                    _localPhotoPaths[_keyFor(item)] =
+                                        localPath!;
                                     Navigator.of(sheetContext).pop();
                                     _save(
                                       item,
@@ -222,10 +228,18 @@ class _OngoingCustomChecklistSectionState
     CustomChecklistItemCompletion saved,
   ) {
     final path = saved.photoPath;
-    final localFile = path != null && !path.startsWith('trip-evidence/')
-        ? File(path)
-        : null;
+    // After a save the trip carries the S3 key (`trip-evidence/...`), not
+    // the local file — preview the file captured this session instead.
+    final localPath =
+        _localPhotoPaths[_keyFor(item)] ??
+        (path != null && !path.startsWith('trip-evidence/') ? path : null);
+    final localFile = localPath != null ? File(localPath) : null;
     final canShowImage = localFile != null && localFile.existsSync();
+    final networkUrl =
+        path != null &&
+            (path.startsWith('http://') || path.startsWith('https://'))
+        ? path
+        : null;
 
     showDialog<void>(
       context: context,
@@ -233,6 +247,8 @@ class _OngoingCustomChecklistSectionState
         title: Text(item.label),
         content: canShowImage
             ? Image.file(localFile, fit: BoxFit.contain)
+            : networkUrl != null
+            ? Image.network(networkUrl, fit: BoxFit.contain)
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

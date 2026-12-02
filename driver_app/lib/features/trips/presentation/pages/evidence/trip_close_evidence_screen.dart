@@ -129,9 +129,11 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     }
     if (_actions.hasCloseSelfie(widget.trip)) {
       _flow.closeSelfieVerified = true;
-      if (_flow.step == TripEvidenceFlowStep.closeSelfie) {
-        _flow.advance();
-      }
+    }
+    // Selfie already verified (server or draft): skip its step.
+    if (_flow.step == TripEvidenceFlowStep.closeSelfie &&
+        _flow.canAdvanceFromCloseSelfie) {
+      _flow.advance();
     }
     _flow.addListener(_persistDraft);
   }

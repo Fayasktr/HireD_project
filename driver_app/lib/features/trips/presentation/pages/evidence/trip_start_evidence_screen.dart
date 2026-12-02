@@ -66,6 +66,11 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
     if (draft != null) {
       draft.applyTo(_flow);
     }
+    // Selfie already uploaded in a previous visit: skip its step.
+    if (_flow.step == TripEvidenceFlowStep.startSelfie &&
+        _flow.canAdvanceFromStartSelfie) {
+      _flow.advance();
+    }
     _flow.addListener(_persistDraft);
     _odometerController = TextEditingController(
       text: _flow.startOdometerReading?.toString() ?? '',

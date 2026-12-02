@@ -11,27 +11,27 @@ import 'package:flutter/foundation.dart';
 /// Snapshot of in-progress evidence wizard state (in-session draft).
 class TripEvidenceDraft {
   TripEvidenceDraft.fromFlow(TripEvidenceFlowController flow)
-      : step = flow.step,
-        frontPath = flow.frontPath,
-        backPath = flow.backPath,
-        leftPath = flow.leftPath,
-        rightPath = flow.rightPath,
-        secondaryFrontPath = flow.secondaryFrontPath,
-        secondaryBackPath = flow.secondaryBackPath,
-        secondaryLeftPath = flow.secondaryLeftPath,
-        secondaryRightPath = flow.secondaryRightPath,
-        keyHandoverConfirmed = flow.keyHandoverConfirmed,
-        handoverNotes = flow.handoverNotes,
-        checklistCompletions = Map.of(flow.checklistCompletions),
-        checklistPhotoPaths = Map.of(flow.checklistPhotoPaths),
-        checklistNumberInputs = Map.of(flow.checklistNumberInputs),
-        checklistTextValues = Map.of(flow.checklistTextValues),
-        startSelfieObjectKey = flow.startSelfieObjectKey,
-        closeSelfieVerified = flow.closeSelfieVerified,
-        startOdometerReading = flow.startOdometerReading,
-        startOdometerPhotoPath = flow.startOdometerPhotoPath,
-        endOdometerReading = flow.endOdometerReading,
-        endOdometerPhotoPath = flow.endOdometerPhotoPath;
+    : step = flow.step,
+      frontPath = flow.frontPath,
+      backPath = flow.backPath,
+      leftPath = flow.leftPath,
+      rightPath = flow.rightPath,
+      secondaryFrontPath = flow.secondaryFrontPath,
+      secondaryBackPath = flow.secondaryBackPath,
+      secondaryLeftPath = flow.secondaryLeftPath,
+      secondaryRightPath = flow.secondaryRightPath,
+      keyHandoverConfirmed = flow.keyHandoverConfirmed,
+      handoverNotes = flow.handoverNotes,
+      checklistCompletions = Map.of(flow.checklistCompletions),
+      checklistPhotoPaths = Map.of(flow.checklistPhotoPaths),
+      checklistNumberInputs = Map.of(flow.checklistNumberInputs),
+      checklistTextValues = Map.of(flow.checklistTextValues),
+      startSelfieObjectKey = flow.startSelfieObjectKey,
+      closeSelfieVerified = flow.closeSelfieVerified,
+      startOdometerReading = flow.startOdometerReading,
+      startOdometerPhotoPath = flow.startOdometerPhotoPath,
+      endOdometerReading = flow.endOdometerReading,
+      endOdometerPhotoPath = flow.endOdometerPhotoPath;
 
   final TripEvidenceFlowStep step;
   final String? frontPath;
@@ -84,10 +84,10 @@ class TripEvidenceDraft {
 /// Presentation state machine for Phase 2 evidence start/close.
 class TripEvidenceFlowController extends ChangeNotifier {
   TripEvidenceFlowController({required Trip trip})
-      : _trip = trip,
-        _plan = TripEvidenceFlowPlan.forTrip(trip),
-        _reqs = TripEvidenceRequirements.forTrip(trip),
-        _step = TripEvidenceFlowPlan.forTrip(trip).steps.first {
+    : _trip = trip,
+      _plan = TripEvidenceFlowPlan.forTrip(trip),
+      _reqs = TripEvidenceRequirements.forTrip(trip),
+      _step = TripEvidenceFlowPlan.forTrip(trip).steps.first {
     _seedSavedChecklist();
   }
 
@@ -408,10 +408,23 @@ class TripEvidenceFlowController extends ChangeNotifier {
   }
 
   /// Moves to the previous step within [wizardSteps]; false when already first.
+  ///
+  /// A completed selfie step is locked: once the selfie is uploaded /
+  /// verified, back from the next step leaves the flow instead of
+  /// revisiting the selfie.
   bool retreatWithin(List<TripEvidenceFlowStep> wizardSteps) {
     final index = wizardSteps.indexOf(_step);
     if (index <= 0) return false;
-    goTo(wizardSteps[index - 1]);
+    final previous = wizardSteps[index - 1];
+    if (previous == TripEvidenceFlowStep.startSelfie &&
+        canAdvanceFromStartSelfie) {
+      return false;
+    }
+    if (previous == TripEvidenceFlowStep.closeSelfie &&
+        canAdvanceFromCloseSelfie) {
+      return false;
+    }
+    goTo(previous);
     return true;
   }
 
@@ -457,7 +470,8 @@ class TripEvidenceFlowController extends ChangeNotifier {
       TripEvidenceFlowStep.startOdometer => canAdvanceFromStartOdometer,
       TripEvidenceFlowStep.execution => true,
       TripEvidenceFlowStep.closeSelfie => canAdvanceFromCloseSelfie,
-      TripEvidenceFlowStep.closeVehiclePhotos => canAdvanceFromCloseVehiclePhotos,
+      TripEvidenceFlowStep.closeVehiclePhotos =>
+        canAdvanceFromCloseVehiclePhotos,
       TripEvidenceFlowStep.endOdometer => canAdvanceFromEndOdometer,
       TripEvidenceFlowStep.discrepancyExplanation => canAdvanceFromDiscrepancy,
       TripEvidenceFlowStep.otp => true,

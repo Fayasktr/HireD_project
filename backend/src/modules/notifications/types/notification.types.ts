@@ -83,12 +83,18 @@ export interface RegisterCompanyDevicePayload {
   platform?: string;
 }
 
+export interface RegisterAdminDevicePayload {
+  fcmToken: string;
+  platform?: string;
+}
+
 export interface SendAdminNotificationPayload {
   userId: string;
   title: string;
   body: string;
   type?: string;
   data?: Record<string, string>;
+  skipPersist?: boolean;
 }
 
 export interface NotificationScope {
@@ -158,4 +164,6 @@ export interface INotificationService extends INotificationPublisher {
   getAdminReadNotifications(userId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse>;
   markAdminNotificationRead(userId: string, notificationId: string): Promise<MarkNotificationReadResult>;
   markAllAdminNotificationsRead(userId: string): Promise<MarkAllNotificationsReadResult>;
+  registerAdminDevice(userId: string, payload: RegisterAdminDevicePayload): Promise<void>;
+  deactivateAdminDevice(userId: string, fcmToken: string): Promise<void>;
 }

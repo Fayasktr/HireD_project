@@ -54,10 +54,10 @@ export function ReportsHeader({
   }
 
   return (
-    <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5 bg-surface px-3 py-2.5 rounded-2xl border border-border shadow-2xs">
+    <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5 bg-surface p-3 rounded-2xl border border-border shadow-2xs">
       {/* Left: Date Presets & Custom Range */}
-      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
-        <div className="grid grid-cols-4 sm:flex items-center gap-0.5 bg-page p-1 rounded-xl border border-border w-full sm:w-auto sm:h-9">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2 w-full xl:w-auto">
+        <div className="grid grid-cols-2 sm:flex items-center gap-1 bg-page p-1 rounded-xl border border-border w-full sm:w-auto">
           <button
             type="button"
             onClick={() => handlePreset('today')}
@@ -104,23 +104,23 @@ export function ReportsHeader({
           </button>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-start gap-1.5 bg-page border border-border px-2.5 h-9 rounded-xl shadow-2xs w-full sm:w-auto">
+        <div className="grid grid-cols-[1fr_auto_1fr] sm:flex items-center gap-2 bg-page border border-border px-2.5 h-9 rounded-xl shadow-2xs w-full sm:w-auto">
           <input
             id="start-date-filter"
             aria-label="Start date"
             type="date"
             value={startDate}
             onChange={(e) => onDateChange(e.target.value, endDate)}
-            className="flex-1 sm:flex-none sm:w-[100px] bg-transparent border-0 text-[11px] text-text font-medium focus:outline-none cursor-pointer"
+            className="min-w-0 w-full sm:w-[110px] bg-transparent border-0 text-[11px] text-text font-medium focus:outline-none cursor-pointer"
           />
-          <span className="text-text-muted text-[11px]">→</span>
+          <span className="text-text-muted text-[11px] shrink-0">→</span>
           <input
             id="end-date-filter"
             aria-label="End date"
             type="date"
             value={endDate}
             onChange={(e) => onDateChange(startDate, e.target.value)}
-            className="flex-1 sm:flex-none sm:w-[100px] bg-transparent border-0 text-[11px] text-text font-medium focus:outline-none cursor-pointer"
+            className="min-w-0 w-full sm:w-[110px] bg-transparent border-0 text-[11px] text-text font-medium focus:outline-none cursor-pointer"
           />
         </div>
       </div>

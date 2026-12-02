@@ -187,4 +187,18 @@ export class NotificationController {
     const data = await this.service.markAllAdminNotificationsRead(userId);
     res.status(HTTP_STATUS.OK).json({ status: 'success', data });
   }
+
+  public async registerAdminDevice(req: Request, res: Response): Promise<void> {
+    const userId = this.getAdminUserId(req, res);
+    const payload = companyDeviceTokenSchema.parse(req.body);
+    await this.service.registerAdminDevice(userId, payload);
+    res.status(200).json({ status: 'success', message: 'Device token registered' });
+  }
+
+  public async deactivateAdminDevice(req: Request, res: Response): Promise<void> {
+    const userId = this.getAdminUserId(req, res);
+    const { fcmToken } = deactivateCompanyDeviceSchema.parse(req.body);
+    await this.service.deactivateAdminDevice(userId, fcmToken);
+    res.status(200).json({ status: 'success', message: 'Device token deactivated' });
+  }
 }

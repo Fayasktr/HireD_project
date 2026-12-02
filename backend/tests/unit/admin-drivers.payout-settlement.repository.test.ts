@@ -42,10 +42,15 @@ function setup() {
 describe('Payout settlement persistence', () => {
   it('blocks held periods even when discovery occurred before the hold', async () => {
     const { repository, tx, input } = setup();
-    tx.driverMonthlyPayout.findMany.mockResolvedValue([{driverId:'driver',month:'2026-01'}] as any);
+    tx.driverMonthlyPayout.findMany.mockResolvedValue([
+      { driverId: 'driver', month: '2025-12' },
+      { driverId: 'driver', month: '2026-01' },
+    ]);
     tx.trip.findFirst.mockResolvedValue({id:'trip'} as any);
     await expect(repository.createPayoutBatch(input)).rejects.toThrow('on hold');
     expect(tx.driverPayoutBatch.create).not.toHaveBeenCalled();
+    expect(tx.trip.findFirst).toHaveBeenCalledTimes(1);
+    expect(tx.trip.findFirst.mock.calls[0][0].where.OR).toHaveLength(2);
   });
   it('records a batch and claims pending earnings in a serializable transaction', async () => {
     const { repository, prisma, tx, input } = setup();

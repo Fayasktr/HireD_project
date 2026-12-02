@@ -36,6 +36,22 @@ async function fixture() {
 }
 
 describe.skipIf(!url)('Financial ledger on PostgreSQL', () => {
+  it('rejects a selected trip in a held UTC month without settling the ledger', async () => {
+    const { input, driver, trip } = await fixture();
+    await db!.tripExecution.create({
+      data: { tripId: trip.id, completedAt: new Date('2045-02-01T00:00:00.000Z') },
+    });
+    await db!.driverMonthlyPayout.createMany({
+      data: [
+        { driverId: driver.id, month: '2045-01', onHold: true },
+        { driverId: driver.id, month: '2045-02', onHold: true },
+      ],
+    });
+    await expect(new PrismaAdminDriversRepository(db!).createPayoutBatch(input))
+      .rejects.toThrow('Payout includes a month that is on hold');
+    expect(await db!.financialTransaction.count({ where: { partyId: driver.id } })).toBe(0);
+  });
+
   it('atomically records legacy credit and payout debit and replays an existing posting', async () => {
     const { trip, driver, input } = await fixture();
     const repository = new PrismaAdminDriversRepository(db!);

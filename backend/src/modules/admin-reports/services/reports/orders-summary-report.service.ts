@@ -10,8 +10,13 @@ import {
   OrdersSummaryReportDto,
   ChannelMetricsDto,
   OrderStatusCrossTabDto,
+  OrderSummaryRow,
 } from '../../types/admin-reports.types';
 import { parseDateRange, calculatePercentage } from '../../../../shared/reporting/index';
+
+function totalFrom(rows: OrderSummaryRow[]): number {
+  return rows.reduce((total, row) => total + row.count, 0);
+}
 
 export class OrdersSummaryReportService implements IOrdersSummaryReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}
@@ -21,7 +26,7 @@ export class OrdersSummaryReportService implements IOrdersSummaryReportService {
     const { startDate, endDate } = parseDateRange(dto);
     const sourceFilter = dto.source && dto.source !== 'ALL' ? (dto.source as OrderSource) : undefined;
 
-    const orders = await this.repository.findOrdersForReports({
+    const orders = await this.repository.countOrdersForSummary({
       ...(dto.regionIds && { regionIds: dto.regionIds }),
       startDate,
       endDate,
@@ -29,26 +34,26 @@ export class OrdersSummaryReportService implements IOrdersSummaryReportService {
       source: sourceFilter,
     });
 
-    const totalOrders = orders.length;
+    const totalOrders = totalFrom(orders);
 
     // Channel Analytics Breakdown
     const channelsList: OrderSource[] = [OrderSource.B2B_PORTAL, OrderSource.PHONE_WHATSAPP];
     const channels: ChannelMetricsDto[] = channelsList.map((channel) => {
       const channelOrders = orders.filter((o) => o.source === channel);
-      const chTotal = channelOrders.length;
-      const chCompleted = channelOrders.filter(
+      const chTotal = totalFrom(channelOrders);
+      const chCompleted = totalFrom(channelOrders.filter(
         (o) =>
-          o.trip?.outcome === 'COMPLETED' ||
-          (o.trip?.status === 'CLOSED' && o.trip?.outcome !== 'CANCELLED' && o.trip?.outcome !== 'MISSED') ||
-          (o.status === OrderStatus.ACCEPTED && o.trip?.status === TripStatus.CLOSED)
-      ).length;
-      const chCancelled = channelOrders.filter(
+          o.outcome === 'COMPLETED' ||
+          (o.tripStatus === 'CLOSED' && o.outcome !== 'CANCELLED' && o.outcome !== 'MISSED') ||
+          (o.status === OrderStatus.ACCEPTED && o.tripStatus === TripStatus.CLOSED)
+      ));
+      const chCancelled = totalFrom(channelOrders.filter(
         (o) =>
           o.status === OrderStatus.CANCELLED ||
           o.status === OrderStatus.REJECTED ||
-          o.trip?.status === TripStatus.CANCELLED ||
-          o.trip?.outcome === TripOutcome.CANCELLED
-      ).length;
+          o.tripStatus === TripStatus.CANCELLED ||
+          o.outcome === TripOutcome.CANCELLED
+      ));
 
       return {
         channel,
@@ -74,15 +79,16 @@ export class OrdersSummaryReportService implements IOrdersSummaryReportService {
 
     const statusBreakdown: OrderStatusCrossTabDto[] = statusList.map((status) => {
       const matching = orders.filter((o) => o.status === status);
-      const portalCount = matching.filter((o) => o.source === OrderSource.B2B_PORTAL).length;
-      const phoneCount = matching.filter((o) => o.source === OrderSource.PHONE_WHATSAPP).length;
+      const total = totalFrom(matching);
+      const portalCount = totalFrom(matching.filter((o) => o.source === OrderSource.B2B_PORTAL));
+      const phoneCount = totalFrom(matching.filter((o) => o.source === OrderSource.PHONE_WHATSAPP));
 
       return {
         status,
-        total: matching.length,
+        total,
         portalCount,
         phoneCount,
-        percentageOfTotal: calculatePercentage(matching.length, totalOrders),
+        percentageOfTotal: calculatePercentage(total, totalOrders),
       };
     });
 

@@ -115,8 +115,8 @@ export interface IAdminOrdersRepository {
     pickupLatitude?: number | null;
     pickupLongitude?: number | null;
   }): Promise<SuggestedDriverDto[]>;
-  findDriverForDispatch(driverId: string): Promise<DispatchCandidateDriverDto | null>;
-  listCandidateDrivers(filter?: { regionId?: string; regionIds?: string[] }): Promise<DispatchCandidateDriverDto[]>;
+  findDriverForDispatch(driverId: string, forDate?: Date): Promise<DispatchCandidateDriverDto | null>;
+  listCandidateDrivers(filter: { forDate: Date; regionId?: string; regionIds?: string[] }): Promise<DispatchCandidateDriverDto[]>;
   atomicDispatchOrder(orderId: string, input: CreateTripFromOrderRepoInput): Promise<DispatchedOrderResult>;
   findTripById(tripId: string): Promise<AdminTripEntity | null>;
   reassignTripDriver(

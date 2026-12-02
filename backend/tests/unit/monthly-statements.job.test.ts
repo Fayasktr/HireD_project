@@ -11,8 +11,13 @@ describe('Monthly statements generation', () => {
       .mockRejectedValueOnce(new DuplicateError('Statement', 'month', '2025-12'))
       .mockRejectedValueOnce(new Error('temporary database failure'))
       .mockResolvedValueOnce({} as never);
-    const db = { company: { findMany: vi.fn().mockResolvedValue([{ id: 'one' }, { id: 'two' }, { id: 'three' }]) } } as unknown as PrismaClient;
+    const findMany = vi.fn().mockResolvedValue([{ id: 'one' }, { id: 'two' }, { id: 'three' }]);
+    const db = { company: { findMany } } as unknown as PrismaClient;
     await generateMonthlyStatements(db, new Date('2026-01-01T00:00:00Z'));
+    expect(findMany).toHaveBeenCalledWith({
+      where: { statements: { none: { month: '2025-12' } } },
+      select: { id: true },
+    });
     expect(generate).toHaveBeenCalledTimes(3);
     expect(generate).toHaveBeenLastCalledWith(null, { companyId: 'three', month: '2025-12' });
   });

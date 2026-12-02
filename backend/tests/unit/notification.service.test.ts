@@ -175,6 +175,23 @@ describe('NotificationService Unit Tests', () => {
   });
 
   describe('sendToDrivers', () => {
+    it('bounds inbox writes and continues attempting later recipients after one failure', async () => {
+      let inFlight = 0;
+      let peak = 0;
+      const write = vi.spyOn(mockNotificationRepo, 'create').mockImplementation(async ({ driverId }) => {
+        peak = Math.max(peak, ++inFlight);
+        await Promise.resolve();
+        inFlight--;
+        if (driverId === 'd-0') throw new Error('Inbox unavailable');
+        return {} as Awaited<ReturnType<typeof mockNotificationRepo.create>>;
+      });
+      const driverIds = Array.from({ length: 65 }, (_, index) => `d-${index}`);
+      vi.mocked(mockDeviceRepo.findActiveDevicesByDriverIds).mockResolvedValue([]);
+      await expect(service.sendToDrivers(driverIds, 'Title', 'Body')).resolves.toBe(0);
+      expect(write).toHaveBeenCalledTimes(65);
+      expect(peak).toBe(32);
+      expect(mockDeviceRepo.findActiveDevicesByDriverIds).toHaveBeenCalledWith(driverIds);
+    });
     it('returns 0 immediately if driverIds is empty', async () => {
       const count = await service.sendToDrivers([], 'Title', 'Body');
       expect(count).toBe(0);

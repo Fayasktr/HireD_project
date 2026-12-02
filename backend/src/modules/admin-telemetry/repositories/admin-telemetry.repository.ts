@@ -11,9 +11,9 @@ import { calculateChartPayout, ChartBand } from '@shared/payout/driver-chart-pay
 import { delayedTripCondition, isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util';
 import {
   IAdminTelemetryRepository,
-  LiveTripDelayInput,
   LiveTripRecord,
   LiveTripsQueryDto,
+  LiveTripsSummaryDto,
 } from '../types/admin-telemetry.types';
 
 const liveTripInclude = {
@@ -488,8 +488,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
   public async findLiveTrips(query: LiveTripsQueryDto): Promise<{
     records: LiveTripRecord[];
     total: number;
-    summary: { totalOngoing: number; totalAssigned: number };
-    delayInputs: LiveTripDelayInput[];
+    summary: LiveTripsSummaryDto;
   }> {
     const now = new Date();
     const where = this.buildWhereClause(query);
@@ -502,8 +501,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     const sortOrder = query.sortOrder ?? 'desc';
     const orderBy = this.buildOrderBy(sortBy, sortOrder);
 
-    // Execute queries in parallel — delayInputs are unpaginated so summary.totalDelayed is accurate
-    const [records, total, totalOngoing, totalAssigned, delayRows, activeChart] =
+    const [records, total, [counts], activeChart] =
       await Promise.all([
         this.prisma.trip.findMany({
           where,
@@ -513,17 +511,26 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
           include: liveTripInclude,
         }),
         this.prisma.trip.count({ where }),
-        this.prisma.trip.count({ where: { status: 'ONGOING' } }),
-        this.prisma.trip.count({ where: { status: 'ASSIGNED' } }),
-        this.prisma.trip.findMany({
-          where: { status: { in: ['ONGOING', 'ASSIGNED'] } },
-          select: {
-            status: true,
-            scheduledAt: true,
-            execution: { select: { startedAt: true } },
-            route: { select: { etaMinutes: true } },
-          },
-        }),
+        // Keep global counters and the full-minute delay threshold used by the live summary.
+        this.prisma.$queryRaw<Array<{
+          totalOngoing: bigint;
+          totalAssigned: bigint;
+          totalDelayed: bigint;
+        }>>`
+          SELECT
+            COUNT(*) FILTER (WHERE t.status = 'ONGOING') AS "totalOngoing",
+            COUNT(*) FILTER (WHERE t.status = 'ASSIGNED') AS "totalAssigned",
+            COUNT(*) FILTER (
+              WHERE (t.status = 'ASSIGNED' AND t.scheduled_at < ${now}::timestamptz)
+                OR (t.status = 'ONGOING'
+                  AND date_trunc('milliseconds', e.started_at) <= ${now}::timestamptz
+                    - (COALESCE(r.eta_minutes, 0)::bigint + 1) * INTERVAL '1 minute')
+            ) AS "totalDelayed"
+          FROM trips t
+          LEFT JOIN trip_executions e ON e.trip_id = t.id AND t.status = 'ONGOING'
+          LEFT JOIN trip_routes r ON r.trip_id = t.id AND t.status = 'ONGOING'
+          WHERE t.status IN ('ONGOING', 'ASSIGNED')
+        `,
         this.prisma.driverPayoutChart.findFirst({
           where: { isActive: true },
           include: { bands: true },
@@ -531,21 +538,14 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
         }),
       ]);
 
-    const delayInputs: LiveTripDelayInput[] = delayRows.map((row) => ({
-      status: row.status,
-      startedAt: row.execution?.startedAt ?? null,
-      scheduledAt: row.scheduledAt,
-      etaMinutes: row.route?.etaMinutes ?? 0,
-    }));
-
     return {
       records: records.map((row) => this.mapToLiveTripRecord(row, now, activeChart)),
       total,
       summary: {
-        totalOngoing,
-        totalAssigned,
+        totalOngoing: Number(counts.totalOngoing),
+        totalAssigned: Number(counts.totalAssigned),
+        totalDelayed: Number(counts.totalDelayed),
       },
-      delayInputs,
     };
   }
 

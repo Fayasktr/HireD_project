@@ -710,6 +710,7 @@ model Trip {
   @@index([driverId, status, scheduledAt])
   @@index([driverId, status, scheduledStartAt])
   @@index([pickupRegionId])
+  @@index([pickupRegionId, scheduledAt])
   @@index([category])
   @@index([isBackdated])
   @@map("trips")

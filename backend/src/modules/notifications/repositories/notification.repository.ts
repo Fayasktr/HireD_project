@@ -71,26 +71,7 @@ export class PrismaNotificationRepository implements INotificationRepository {
       ...(filter?.type ? { type: filter.type } : {}),
     };
 
-    const page = filter?.page ?? 1;
-    const limit = filter?.limit ?? 20;
-    const skip = (page - 1) * limit;
-
-    const [records, totalCount, unreadCount] = await Promise.all([
-      this.prisma.notification.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: limit,
-      }),
-      this.prisma.notification.count({ where }),
-      this.prisma.notification.count({ where: { driverId, isMarkAsRead: false } }),
-    ]);
-
-    return {
-      notifications: records.map(mapNotificationToDto),
-      totalCount,
-      unreadCount,
-    };
+    return this.findPage(where, { driverId, isMarkAsRead: false }, filter);
   }
 
   async findByCompanyId(
@@ -104,26 +85,7 @@ export class PrismaNotificationRepository implements INotificationRepository {
       ...(filter?.type ? { type: filter.type } : {}),
     };
 
-    const page = filter?.page ?? 1;
-    const limit = filter?.limit ?? 20;
-    const skip = (page - 1) * limit;
-
-    const [records, totalCount, unreadCount] = await Promise.all([
-      this.prisma.notification.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: limit,
-      }),
-      this.prisma.notification.count({ where }),
-      this.prisma.notification.count({ where: { companyId, userId: null, isMarkAsRead: false } }),
-    ]);
-
-    return {
-      notifications: records.map(mapNotificationToDto),
-      totalCount,
-      unreadCount,
-    };
+    return this.findPage(where, { companyId, userId: null, isMarkAsRead: false }, filter);
   }
 
   async findByUserId(
@@ -136,26 +98,7 @@ export class PrismaNotificationRepository implements INotificationRepository {
       ...(filter?.type ? { type: filter.type } : {}),
     };
 
-    const page = filter?.page ?? 1;
-    const limit = filter?.limit ?? 20;
-    const skip = (page - 1) * limit;
-
-    const [records, totalCount, unreadCount] = await Promise.all([
-      this.prisma.notification.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: limit,
-      }),
-      this.prisma.notification.count({ where }),
-      this.prisma.notification.count({ where: { userId, isMarkAsRead: false } }),
-    ]);
-
-    return {
-      notifications: records.map(mapNotificationToDto),
-      totalCount,
-      unreadCount,
-    };
+    return this.findPage(where, { userId, isMarkAsRead: false }, filter);
   }
 
   async findAllAdmin(
@@ -169,31 +112,29 @@ export class PrismaNotificationRepository implements INotificationRepository {
       ...(filter?.type ? { type: filter.type } : {}),
     };
 
+    return this.findPage(where, { ...where, isMarkAsRead: false }, filter);
+  }
+
+  private async findPage(
+    where: Prisma.NotificationWhereInput,
+    unreadWhere: Prisma.NotificationWhereInput,
+    filter?: { page?: number; limit?: number },
+  ) {
     const page = filter?.page ?? 1;
     const limit = filter?.limit ?? 20;
-    const skip = (page - 1) * limit;
-
-    const unreadWhere: Prisma.NotificationWhereInput = {
-      ...where,
-      isMarkAsRead: false,
-    };
-
+    const shareCount = where.isMarkAsRead === false && where.type === unreadWhere.type;
+    const total = this.prisma.notification.count({ where });
     const [records, totalCount, unreadCount] = await Promise.all([
       this.prisma.notification.findMany({
         where,
         orderBy: { createdAt: 'desc' },
-        skip,
+        skip: (page - 1) * limit,
         take: limit,
       }),
-      this.prisma.notification.count({ where }),
-      this.prisma.notification.count({ where: unreadWhere }),
+      total,
+      shareCount ? total : this.prisma.notification.count({ where: unreadWhere }),
     ]);
-
-    return {
-      notifications: records.map(mapNotificationToDto),
-      totalCount,
-      unreadCount,
-    };
+    return { notifications: records.map(mapNotificationToDto), totalCount, unreadCount };
   }
 
   async markAsRead(id: string, scope?: NotificationScope): Promise<NotificationDto | null> {

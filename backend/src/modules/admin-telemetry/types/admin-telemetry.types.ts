@@ -547,25 +547,13 @@ export interface LiveTripRecord {
 }
 
 /**
- * Minimal timing fields used by the service to evaluate delay heuristics.
- */
-export interface LiveTripDelayInput {
-  status: string;
-  startedAt: Date | null;
-  scheduledAt: Date;
-  etaMinutes: number;
-}
-
-/**
  * Repository interface contract (Dependency Inversion Principle)
  */
 export interface IAdminTelemetryRepository {
   findLiveTrips(query: LiveTripsQueryDto): Promise<{
     records: LiveTripRecord[];
     total: number;
-    summary: Omit<LiveTripsSummaryDto, 'totalDelayed'>;
-    /** All ONGOING/ASSIGNED trips (unpaginated) for accurate delayed counts. */
-    delayInputs: LiveTripDelayInput[];
+    summary: LiveTripsSummaryDto;
   }>;
   findLiveTripById(tripId: string): Promise<LiveTripRecord | null>;
 }

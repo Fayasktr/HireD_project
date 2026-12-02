@@ -19,6 +19,8 @@ describe('operating-hours.util', () => {
     // 2026-11-23 19:00 UTC is 2026-11-24 00:30 IST
     const dt = new Date('2026-11-23T19:00:00.000Z');
     expect(toLocalIsoDate(dt, 'Asia/Kolkata')).toBe('2026-11-24');
+    expect(toLocalIsoDate(dt, 'UTC')).toBe('2026-11-23');
+    expect(toLocalIsoDate(dt, 'Asia/Kolkata')).toBe('2026-11-24');
     expect(getTomorrowIsoDate(dt, 'Asia/Kolkata')).toBe('2026-11-25');
   });
 

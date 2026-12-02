@@ -24,9 +24,8 @@ export class DriverOnlineStatusService implements IDriverOnlineStatusService {
   }
 
   async update(driverId: string, dto: UpdateOnlineStatusDto): Promise<DriverOnlineStatusResponse> {
-    const driver = await this.requireDriver(driverId);
-
     if (dto.isOnline) {
+      const driver = await this.requireDriver(driverId);
       this.assertCanGoOnline(driver.status);
     } else {
       await this.assertCanGoOffline(driverId);
@@ -55,7 +54,9 @@ export class DriverOnlineStatusService implements IDriverOnlineStatusService {
   }
 
   private async assertCanGoOffline(driverId: string): Promise<void> {
-    if (await this.repository.hasOngoingTrip(driverId)) {
+    const driver = await this.repository.findOfflineGuard(driverId);
+    if (!driver) throw new NotFoundError('Driver', driverId);
+    if (driver.hasOngoingTrip) {
       throw new ConflictError(
         'You have an ongoing trip. Finish or close it before going offline.',
       );

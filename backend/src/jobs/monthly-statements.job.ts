@@ -9,7 +9,10 @@ export async function generateMonthlyStatements(db: PrismaClient, now = new Date
   const previous = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
   const month = previous.toISOString().slice(0, 7);
   const service = new AdminStatementsService(new PrismaAdminStatementsRepository(db));
-  const companies = await db.company.findMany({ select: { id: true } });
+  const companies = await db.company.findMany({
+    where: { statements: { none: { month } } },
+    select: { id: true },
+  });
   for (const company of companies) {
     try {
       await service.generateStatementDraft(null, { companyId: company.id, month });

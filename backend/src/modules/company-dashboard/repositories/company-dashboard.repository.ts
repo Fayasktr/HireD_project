@@ -154,13 +154,12 @@ export class PrismaCompanyDashboardRepository implements ICompanyDashboardReposi
   constructor(private readonly prisma: PrismaClient = defaultPrisma) {}
 
   async getBadgeCounts(companyId: string): Promise<CompanyBadgeCounts> {
-    const [fleetCount, pendingRequestsCount, activeTripsCount, totalRequestsCount] = await Promise.all([
+    const [fleetCount, orderCounts, activeTripsCount] = await Promise.all([
       this.prisma.companyVehicle.count({ where: { companyId, deletedAt: null } }),
-      this.prisma.order.count({
-        where: {
-          companyId,
-          status: { in: [OrderStatus.RECEIVED, OrderStatus.HELD_FOR_CREDIT_APPROVAL] },
-        },
+      this.prisma.order.groupBy({
+        by: ['status'],
+        where: { companyId, status: { not: OrderStatus.DRAFT } },
+        _count: { _all: true },
       }),
       this.prisma.trip.count({
         where: {
@@ -168,9 +167,16 @@ export class PrismaCompanyDashboardRepository implements ICompanyDashboardReposi
           order: { companyId },
         },
       }),
-      this.prisma.order.count({ where: { companyId, status: { not: OrderStatus.DRAFT } } }),
     ]);
 
+    let pendingRequestsCount = 0;
+    let totalRequestsCount = 0;
+    for (const { status, _count } of orderCounts) {
+      totalRequestsCount += _count._all;
+      if (status === OrderStatus.RECEIVED || status === OrderStatus.HELD_FOR_CREDIT_APPROVAL) {
+        pendingRequestsCount += _count._all;
+      }
+    }
     return { fleetCount, pendingRequestsCount, activeTripsCount, totalRequestsCount };
   }
 

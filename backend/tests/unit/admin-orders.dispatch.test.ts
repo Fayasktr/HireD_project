@@ -9,6 +9,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { env } from '@config/env.config';
 import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
 import type { INotificationService } from '../../src/modules/notifications/index';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
@@ -413,6 +414,25 @@ describe('AdminOrdersService - Direct Driver Dispatch Unit Tests (ADM-018 / US-0
   });
 
   describe('Candidate Drivers Sorting & Leave Filtering', () => {
+    it('queries the next local leave date after IST midnight while the UTC day is unchanged', async () => {
+      const list = vi.spyOn(repo, 'listCandidateDrivers');
+      const previousTimezone = env.AVAILABILITY_TIMEZONE;
+      env.AVAILABILITY_TIMEZONE = 'Asia/Kolkata';
+      try {
+        await service.listCandidateDrivers({ scheduledAt: new Date('2026-10-24T18:29:59.999Z') });
+        await service.listCandidateDrivers({ scheduledAt: new Date('2026-10-24T18:30:00.000Z') });
+      } finally {
+        env.AVAILABILITY_TIMEZONE = previousTimezone;
+      }
+
+      expect(list).toHaveBeenNthCalledWith(1, expect.objectContaining({
+        forDate: new Date('2026-10-24T00:00:00.000Z'),
+      }));
+      expect(list).toHaveBeenNthCalledWith(2, expect.objectContaining({
+        forDate: new Date('2026-10-25T00:00:00.000Z'),
+      }));
+    });
+
     it('excludes drivers on approved leave and sorts Available -> Pending Leave -> Unmarked -> Busy', async () => {
       const pendingLeaveDriverId = 'e5555555-5555-5555-5555-555555555555';
       const unmarkedDriverId = 'e6666666-6666-6666-6666-666666666666';

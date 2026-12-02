@@ -170,11 +170,12 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     return findMatchingDriversForOrder(this.prisma, params);
   }
 
-  public findDriverForDispatch(driverId: string): Promise<DispatchCandidateDriverDto | null> {
-    return findDriverForDispatch(this.prisma, driverId);
+  public findDriverForDispatch(driverId: string, forDate?: Date): Promise<DispatchCandidateDriverDto | null> {
+    return findDriverForDispatch(this.prisma, driverId, forDate);
   }
 
-  public listCandidateDrivers(filter?: {
+  public listCandidateDrivers(filter: {
+    forDate: Date;
     regionId?: string;
     regionIds?: string[];
   }): Promise<DispatchCandidateDriverDto[]> {

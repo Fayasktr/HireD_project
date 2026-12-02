@@ -8,9 +8,9 @@
 
 import {
   IAdminTelemetryRepository,
-  LiveTripDelayInput,
   LiveTripRecord,
   LiveTripsQueryDto,
+  LiveTripsSummaryDto,
 } from '../../src/modules/admin-telemetry/types/admin-telemetry.types';
 
 export class InMemoryAdminTelemetryRepository implements IAdminTelemetryRepository {
@@ -45,22 +45,19 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
   public async findLiveTrips(query: LiveTripsQueryDto): Promise<{
     records: LiveTripRecord[];
     total: number;
-    summary: { totalOngoing: number; totalAssigned: number };
-    delayInputs: LiveTripDelayInput[];
+    summary: LiveTripsSummaryDto;
   }> {
     let allRecords = Array.from(this.store.values());
 
     // Calculate global active summaries
     const totalOngoing = allRecords.filter((r) => r.status === 'ONGOING').length;
     const totalAssigned = allRecords.filter((r) => r.status === 'ASSIGNED').length;
-    const delayInputs: LiveTripDelayInput[] = allRecords
-      .filter((r) => r.status === 'ONGOING' || r.status === 'ASSIGNED')
-      .map((r) => ({
-        status: r.status,
-        startedAt: r.startedAt,
-        scheduledAt: r.scheduledAt,
-        etaMinutes: r.etaMinutes,
-      }));
+    const now = Date.now();
+    const totalDelayed = allRecords.filter((r) =>
+      (r.status === 'ASSIGNED' && r.scheduledAt.getTime() < now)
+      || (r.status === 'ONGOING' && r.startedAt
+        && Math.floor((now - r.startedAt.getTime()) / 60_000) > r.etaMinutes),
+    ).length;
 
     // Status filtering
     if (query.status === 'CLOSED') {
@@ -143,8 +140,8 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
       summary: {
         totalOngoing,
         totalAssigned,
+        totalDelayed,
       },
-      delayInputs,
     };
   }
 

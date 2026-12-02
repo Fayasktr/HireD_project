@@ -30,9 +30,17 @@ import {
   orderChildrenInclude,
 } from './order-nested.helpers';
 
+const dispatchLeaveSelect = {
+  id: true,
+  forDate: true,
+  responseStatus: true,
+  requestStatus: true,
+} satisfies Prisma.LeaveRequestSelect;
+
 export async function findDriverForDispatch(
   prisma: PrismaClient,
   driverId: string,
+  forDate?: Date,
 ): Promise<DispatchCandidateDriverDto | null> {
   const driver = await prisma.driver.findUnique({
     where: { id: driverId },
@@ -40,14 +48,7 @@ export async function findDriverForDispatch(
       ...driverUserSelect,
       regionId: true,
       assignedRegions: { select: { regionId: true } },
-      leaveRequests: {
-        select: {
-          id: true,
-          forDate: true,
-          responseStatus: true,
-          requestStatus: true,
-        },
-      },
+      leaveRequests: forDate ? { where: { forDate }, select: dispatchLeaveSelect } : false,
       trips: {
         where: { status: { in: ACTIVE_TRIP_STATUSES } },
         select: {
@@ -70,23 +71,23 @@ export async function findDriverForDispatch(
     vehicleNumber: null,
     status: flat.status ?? '',
     regionIds: [...(driver.regionId ? [driver.regionId] : []), ...(driver.assignedRegions ?? []).map(({ regionId }) => regionId)],
-    leaveRequests: driver.leaveRequests,
+    leaveRequests: driver.leaveRequests ?? [],
     activeTrips: driver.trips,
   };
 }
 
 export async function listCandidateDrivers(
   prisma: PrismaClient,
-  filter?: { regionId?: string; regionIds?: string[] },
+  filter: { forDate: Date; regionId?: string; regionIds?: string[] },
 ): Promise<DispatchCandidateDriverDto[]> {
-  const regionFilter = filter?.regionId
+  const regionFilter = filter.regionId
     ? {
         OR: [
           { regionId: filter.regionId },
           { assignedRegions: { some: { regionId: filter.regionId } } },
         ],
       }
-    : filter?.regionIds
+    : filter.regionIds
       ? {
           OR: [
             { regionId: { in: filter.regionIds } },
@@ -104,12 +105,8 @@ export async function listCandidateDrivers(
       ...driverUserSelect,
       driverType: true,
       leaveRequests: {
-        select: {
-          id: true,
-          forDate: true,
-          responseStatus: true,
-          requestStatus: true,
-        },
+        where: { forDate: filter.forDate },
+        select: dispatchLeaveSelect,
       },
       trips: {
         where: { status: { in: ACTIVE_TRIP_STATUSES } },

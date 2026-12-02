@@ -913,7 +913,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     return matchedDrivers;
   }
 
-  public async findDriverForDispatch(driverId: string): Promise<DispatchCandidateDriverDto | null> {
+  public async findDriverForDispatch(driverId: string, forDate?: Date): Promise<DispatchCandidateDriverDto | null> {
     const driver = this.drivers.get(driverId);
     if (!driver) {
       return null;
@@ -942,18 +942,21 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       vehicleNumber: driver.vehicleNumber ?? null,
       status: driver.status,
       unavailableDates: unavail,
-      leaveRequests: driver.leaveRequests ?? [],
+      leaveRequests: forDate ? (driver.leaveRequests ?? []).filter((leave) => {
+        const date = leave.forDate instanceof Date ? leave.forDate.toISOString() : leave.forDate;
+        return date.slice(0, 10) === forDate.toISOString().slice(0, 10);
+      }) : [],
       activeTrips: trips,
       regionIds: driver.regionIds,
     };
   }
 
-  public async listCandidateDrivers(filter?: { regionId?: string; regionIds?: string[] }): Promise<DispatchCandidateDriverDto[]> {
+  public async listCandidateDrivers(filter: { forDate: Date; regionId?: string; regionIds?: string[] }): Promise<DispatchCandidateDriverDto[]> {
     const result: DispatchCandidateDriverDto[] = [];
     for (const driver of this.drivers.values()) {
-      if (filter?.regionId && !driver.regionIds?.includes(filter.regionId)) continue;
-      if (filter?.regionIds && !driver.regionIds?.some((id) => filter.regionIds?.includes(id))) continue;
-      const candidate = await this.findDriverForDispatch(driver.id);
+      if (filter.regionId && !driver.regionIds?.includes(filter.regionId)) continue;
+      if (filter.regionIds && !driver.regionIds?.some((id) => filter.regionIds?.includes(id))) continue;
+      const candidate = await this.findDriverForDispatch(driver.id, filter.forDate);
       if (candidate) result.push(candidate);
     }
     return result;

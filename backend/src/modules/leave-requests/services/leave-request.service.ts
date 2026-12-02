@@ -69,11 +69,11 @@ export class LeaveRequestService implements ILeaveRequestService {
     const todayIso = toLocalIsoDate(now, this.operatingHours.timeZone);
     const checkInDate = this.getCheckInDate(now);
 
-    const rows = await this.repository.findDriverCalendarRows(driverId, todayIso);
+    const rows = await this.repository.findDriverCalendarRows(driverId, todayIso, checkInDate);
     const unavailableDates: string[] = [];
     const pendingLeaveDates: string[] = [];
     const rejectedLeaveDates: string[] = [];
-    let checkInRow: LeaveRequestRecord | null = null;
+    let checkInRow: (typeof rows)[number] | null = null;
 
     for (const row of rows) {
       if (row.responseStatus === AvailabilityResponseStatus.NO) {
@@ -350,7 +350,7 @@ export class LeaveRequestService implements ILeaveRequestService {
     }
   }
 
-  private toTomorrowStatus(row: LeaveRequestRecord): TomorrowCalendarStatus {
+  private toTomorrowStatus(row: Pick<LeaveRequestRecord, 'responseStatus' | 'requestStatus'>): TomorrowCalendarStatus {
     if (row.responseStatus === AvailabilityResponseStatus.YES) return 'YES';
     if (row.responseStatus === AvailabilityResponseStatus.NO) {
       if (row.requestStatus === LeaveRequestStatus.APPROVED) return 'UNAVAILABLE';

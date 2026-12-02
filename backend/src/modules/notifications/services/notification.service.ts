@@ -86,11 +86,12 @@ export class NotificationService implements INotificationService {
     if (driverIds.length === 0) return 0;
     const notificationType = type ?? data?.type ?? 'GENERAL';
 
-    await Promise.allSettled(
-      driverIds.map((driverId) =>
+    const batchSize = 32;
+    for (let offset = 0; offset < driverIds.length; offset += batchSize) {
+      await Promise.allSettled(driverIds.slice(offset, offset + batchSize).map((driverId) =>
         this.notificationRepo.create({ driverId, title, body, type: notificationType, data })
-      )
-    );
+      ));
+    }
 
     try {
       if (!this.messaging) {

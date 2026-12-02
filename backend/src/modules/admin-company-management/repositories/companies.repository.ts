@@ -231,23 +231,26 @@ export class PrismaCompaniesRepository
         ? { regions: { some: { regionId: { in: regionIds } } } }
         : {};
 
-      const [
-        totalCompanies,
-        activeCompanies,
-        invitedCompanies,
-        inactiveCompanies,
-        suspendedCompanies,
-      ] = await this.prisma.$transaction([
-        this.prisma.company.count({ where: baseWhere }),
-        this.prisma.company.count({ where: { ...baseWhere, isActive: true, isSuspended: false } }),
-        this.prisma.company.count({
-          where: { ...baseWhere, isActive: false, isSuspended: false, mustChangePassword: true },
-        }),
-        this.prisma.company.count({
-          where: { ...baseWhere, isActive: false, isSuspended: false, mustChangePassword: false },
-        }),
-        this.prisma.company.count({ where: { ...baseWhere, isSuspended: true } }),
-      ]);
+      const groups = await this.prisma.company.groupBy({
+        by: ['isActive', 'isSuspended', 'mustChangePassword'],
+        where: baseWhere,
+        _count: { _all: true },
+      });
+
+      let totalCompanies = 0;
+      let activeCompanies = 0;
+      let invitedCompanies = 0;
+      let inactiveCompanies = 0;
+      let suspendedCompanies = 0;
+
+      for (const group of groups) {
+        const count = group._count._all;
+        totalCompanies += count;
+        if (group.isSuspended) suspendedCompanies += count;
+        else if (group.isActive) activeCompanies += count;
+        else if (group.mustChangePassword) invitedCompanies += count;
+        else inactiveCompanies += count;
+      }
 
       return {
         totalCompanies,

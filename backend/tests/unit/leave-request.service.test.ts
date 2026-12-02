@@ -45,9 +45,10 @@ class InMemoryLeaveRequestRepository implements ILeaveRequestRepository {
     return this.rows.get(id) ?? null;
   }
 
-  async findDriverCalendarRows(driverId: string, fromDate: string) {
+  async findDriverCalendarRows(driverId: string, fromDate: string, checkInDate: string) {
     return [...this.rows.values()]
       .filter((r) => r.driverId === driverId && r.forDate >= fromDate)
+      .filter((r) => r.forDate === checkInDate || r.responseStatus === AvailabilityResponseStatus.NO)
       .sort((a, b) => a.forDate.localeCompare(b.forDate));
   }
 

@@ -13,7 +13,7 @@ function makeRepository(
 ): IDriverOnlineStatusRepository {
   return {
     findById: vi.fn().mockResolvedValue({ id: 'driver-1', status: 'ACTIVE', isOnline: false }),
-    hasOngoingTrip: vi.fn().mockResolvedValue(false),
+    findOfflineGuard: vi.fn().mockResolvedValue({ hasOngoingTrip: false }),
     updateOnlineStatus: vi.fn().mockImplementation(async (_id: string, isOnline: boolean) => ({ isOnline })),
     ...overrides,
   };
@@ -44,13 +44,14 @@ describe('DriverOnlineStatusService', () => {
     const service = new DriverOnlineStatusService(repository);
 
     await expect(service.update('driver-1', { isOnline: false })).resolves.toEqual({ isOnline: false });
-    expect(repository.hasOngoingTrip).toHaveBeenCalledWith('driver-1');
+    expect(repository.findOfflineGuard).toHaveBeenCalledWith('driver-1');
+    expect(repository.findById).not.toHaveBeenCalled();
   });
 
   it('rejects going offline while a trip is ongoing', async () => {
     const repository = makeRepository({
       findById: vi.fn().mockResolvedValue({ id: 'driver-1', status: 'ACTIVE', isOnline: true }),
-      hasOngoingTrip: vi.fn().mockResolvedValue(true),
+      findOfflineGuard: vi.fn().mockResolvedValue({ hasOngoingTrip: true }),
     });
     const service = new DriverOnlineStatusService(repository);
 
@@ -77,9 +78,14 @@ describe('DriverOnlineStatusService', () => {
   });
 
   it('throws when the driver no longer exists', async () => {
-    const repository = makeRepository({ findById: vi.fn().mockResolvedValue(null) });
+    const repository = makeRepository({
+      findById: vi.fn().mockResolvedValue(null),
+      findOfflineGuard: vi.fn().mockResolvedValue(null),
+    });
     const service = new DriverOnlineStatusService(repository);
 
     await expect(service.get('missing')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.update('missing', { isOnline: false })).rejects.toBeInstanceOf(NotFoundError);
+    expect(repository.updateOnlineStatus).not.toHaveBeenCalled();
   });
 });

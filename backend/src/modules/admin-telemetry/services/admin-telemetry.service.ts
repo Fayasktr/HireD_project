@@ -9,7 +9,6 @@
 import {
   IAdminTelemetryRepository,
   IAdminTelemetryService,
-  LiveTripDelayInput,
   LiveTripDto,
   LiveTripRecord,
   LiveTripsQueryDto,
@@ -37,26 +36,6 @@ export class AdminTelemetryService implements IAdminTelemetryService {
     private readonly repository: IAdminTelemetryRepository,
     private readonly storage?: PrivateObjectStorage,
   ) {}
-
-  /**
-   * Delay heuristics for live ops summary (kept in the service layer, not the repository).
-   */
-  private countDelayedTrips(inputs: LiveTripDelayInput[], now = Date.now()): number {
-    let totalDelayed = 0;
-    for (const record of inputs) {
-      if (record.status === 'ONGOING' && record.startedAt) {
-        const elapsedMinutes = Math.floor((now - new Date(record.startedAt).getTime()) / 60000);
-        if (elapsedMinutes > record.etaMinutes) {
-          totalDelayed++;
-        }
-      } else if (record.status === 'ASSIGNED' && record.scheduledAt) {
-        if (new Date(record.scheduledAt).getTime() < now) {
-          totalDelayed++;
-        }
-      }
-    }
-    return totalDelayed;
-  }
 
   /**
    * Defensively converts Prisma Decimal or Decimal-like values to standard JavaScript numbers
@@ -241,16 +220,13 @@ export class AdminTelemetryService implements IAdminTelemetryService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
 
-    const { records, total, summary, delayInputs } = await this.repository.findLiveTrips(query);
+    const { records, total, summary } = await this.repository.findLiveTrips(query);
     const showPrices = viewerRole === undefined || hasPriceVisibility({ role: viewerRole, canViewPrices });
     const trips = records.map((record) => this.mapRecordToDto(record, showPrices));
     const totalPages = Math.ceil(total / limit) || 1;
 
     return {
-      summary: {
-        ...summary,
-        totalDelayed: this.countDelayedTrips(delayInputs),
-      },
+      summary,
       trips,
       pagination: {
         total,

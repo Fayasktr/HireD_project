@@ -20,6 +20,15 @@ import { computeReportingAt } from '@shared/utils/schedule-date.util';
 import { tripStatePolicy } from './trip-state.policy';
 
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
+const timeFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: DISPLAY_TIME_ZONE, hour: 'numeric', minute: '2-digit', hour12: true,
+});
+const shortDateFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: DISPLAY_TIME_ZONE, month: 'short', day: 'numeric',
+});
+const calendarDayFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: DISPLAY_TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric',
+});
 
 export class TripPresentationMapper {
   toDriverTrip(
@@ -225,31 +234,17 @@ export class TripPresentationMapper {
     const today = this.calendarDay(now);
     const tomorrow = new Date(Date.UTC(today.year, today.month - 1, today.day + 1));
     const tomorrowDay = { year: tomorrow.getUTCFullYear(), month: tomorrow.getUTCMonth() + 1, day: tomorrow.getUTCDate() };
-    const time = new Intl.DateTimeFormat('en-US', {
-      timeZone: DISPLAY_TIME_ZONE,
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    }).format(scheduledAt);
+    const time = timeFormatter.format(scheduledAt);
 
     if (this.sameDay(scheduledDay, today)) return `Today · ${time}`;
     if (this.sameDay(scheduledDay, tomorrowDay)) return `Tomorrow · ${time}`;
 
-    const date = new Intl.DateTimeFormat('en-US', {
-      timeZone: DISPLAY_TIME_ZONE,
-      month: 'short',
-      day: 'numeric',
-    }).format(scheduledAt);
+    const date = shortDateFormatter.format(scheduledAt);
     return `${date} · ${time}`;
   }
 
   calendarDay(value: Date): { year: number; month: number; day: number } {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: DISPLAY_TIME_ZONE,
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-    }).formatToParts(value);
+    const parts = calendarDayFormatter.formatToParts(value);
     const numberPart = (type: 'year' | 'month' | 'day'): number =>
       Number(parts.find((part) => part.type === type)?.value);
     return { year: numberPart('year'), month: numberPart('month'), day: numberPart('day') };

@@ -4,7 +4,7 @@ import { NotFoundError, BadRequestError, ForbiddenError, ConflictError } from '@
 import { estimateTransit } from '@shared/utils/distance.util';
 import { logger } from '@shared/utils/logger.util';
 import { generateSixDigitOtp, normalizeSixDigitOtp } from '@shared/utils/otp.util';
-import { toLocalIsoDate } from '@shared/utils/operating-hours.util';
+import { toLocalIsoDate, toUtcDateOnly } from '@shared/utils/operating-hours.util';
 import { INotificationPublisher } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
@@ -110,6 +110,7 @@ export class OrderDispatchService {
     const utcDateStr = scheduledAt.toISOString().slice(0, 10);
 
     const drivers = await this.repo.listCandidateDrivers({
+      forDate: toUtcDateOnly(scheduledDateStr),
       regionId: query.regionId,
       regionIds: query.regionIds,
     });
@@ -199,7 +200,8 @@ export class OrderDispatchService {
     const label = options.isReplacement ? 'Replacement driver' : 'Driver';
     const selectLabel = options.isReplacement ? 'Selected replacement driver' : 'Selected driver';
 
-    const driver = await this.repo.findDriverForDispatch(driverId);
+    const scheduledDateStr = toLocalIsoDate(scheduledAt, env.AVAILABILITY_TIMEZONE);
+    const driver = await this.repo.findDriverForDispatch(driverId, toUtcDateOnly(scheduledDateStr));
     if (!driver || driver.status !== 'ACTIVE') {
       throw new BadRequestError(`${selectLabel} is not active or not found`);
     }
@@ -208,7 +210,6 @@ export class OrderDispatchService {
       throw new BadRequestError('The driver is not assigned to the trip pickup region.');
     }
 
-    const scheduledDateStr = toLocalIsoDate(scheduledAt, env.AVAILABILITY_TIMEZONE);
     const utcDateStr = scheduledAt.toISOString().slice(0, 10);
     let availabilityWarning: AvailabilityWarningDto | undefined;
 

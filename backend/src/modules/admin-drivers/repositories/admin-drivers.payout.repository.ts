@@ -25,6 +25,13 @@ const payableEarnings: Prisma.TripCommercialWhereInput = {
   ],
 };
 
+function heldMonthTripFilter(hold: { driverId: string; month: string }): Prisma.TripWhereInput {
+  const start = new Date(`${hold.month}-01T00:00:00.000Z`);
+  const end = new Date(start);
+  end.setUTCMonth(end.getUTCMonth() + 1);
+  return { driverId: hold.driverId, execution: { completedAt: { gte: start, lt: end } } };
+}
+
 export class AdminDriversPayoutRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -93,12 +100,7 @@ export class AdminDriversPayoutRepository {
 
     const holds = await this.prisma.driverMonthlyPayout.findMany({ where: { onHold: true } });
     if (holds.length) {
-      whereClause.NOT = holds.map((hold) => {
-        const start = new Date(`${hold.month}-01T00:00:00.000Z`);
-        const end = new Date(start);
-        end.setUTCMonth(end.getUTCMonth() + 1);
-        return { driverId: hold.driverId, execution: { completedAt: { gte: start, lt: end } } };
-      });
+      whereClause.NOT = holds.map(heldMonthTripFilter);
     }
 
     const records = await this.db.trip.findMany({
@@ -142,16 +144,15 @@ export class AdminDriversPayoutRepository {
             },
           });
 
-          const heldPeriods = await tx.driverMonthlyPayout.findMany({ where: { onHold: true } });
-          for (const hold of heldPeriods) {
-            const start = new Date(`${hold.month}-01T00:00:00.000Z`);
-            const end = new Date(start);
-            end.setUTCMonth(end.getUTCMonth() + 1);
+          const heldPeriods = await tx.driverMonthlyPayout.findMany({
+            where: { onHold: true, driver: { trips: { some: { id: { in: input.tripIds } } } } },
+            select: { month: true, driverId: true },
+          });
+          for (let offset = 0; offset < heldPeriods.length; offset += 100) {
             const heldTrip = await tx.trip.findFirst({
               where: {
                 id: { in: input.tripIds },
-                driverId: hold.driverId,
-                execution: { completedAt: { gte: start, lt: end } },
+                OR: heldPeriods.slice(offset, offset + 100).map(heldMonthTripFilter),
               },
               select: { id: true },
             });

@@ -73,6 +73,12 @@ class _FakeProfileRepository implements DriverProfileRepository {
       Left(const ServerFailure());
 
   @override
+  Future<Either<Failure, Unit>> uploadPassbook(
+    PickedDocumentImage image,
+  ) async =>
+      const Right(unit);
+
+  @override
   Future<Either<Failure, List<DriverDocument>>> getDocuments() async =>
       const Right([]);
 

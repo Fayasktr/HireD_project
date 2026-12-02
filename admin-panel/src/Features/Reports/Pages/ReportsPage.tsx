@@ -1,5 +1,7 @@
 import { useState, useMemo } from 'react'
 import { ChevronLeft, ChevronRight, Lock } from 'lucide-react'
+import { useQueryParamsUpdater } from '@/Hooks/UseQueryParamsUpdater'
+import { QueryErrorState } from '@/Components/Ui/QueryErrorState'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { ReportsHeader } from '../Components/ReportsHeader'
@@ -20,6 +22,7 @@ import type { ReportTab, BillingIssueType, PayoutStatusFilter, DriverTypeFilter 
 const REPORT_PAGE_LIMIT = 20
 
 export function ReportsPage() {
+  const [searchParams, updateParams] = useQueryParamsUpdater()
   const { role, isSuperAdmin } = usePermission()
   const { canViewPrices } = usePriceVisibility()
 
@@ -30,13 +33,21 @@ export function ReportsPage() {
     return []
   }, [isSuperAdmin, role])
 
-  const [selectedTab, setSelectedTab] = useState<ReportTab>('REVENUE_OVERVIEW')
-  const activeTab: ReportTab | undefined = allowedTabs.includes(selectedTab) ? selectedTab : allowedTabs[0]
+  const tabParam = searchParams.get('tab') as ReportTab | null
+  const activeTab: ReportTab | undefined =
+    tabParam && allowedTabs.includes(tabParam) ? tabParam : allowedTabs[0]
 
-  const [startDate, setStartDate] = useState<string>('')
-  const [endDate, setEndDate] = useState<string>('')
-  const [regionId, setRegionId] = useState<string>('')
-  const [page, setPage] = useState<number>(1)
+  const startDate = searchParams.get('from') || ''
+  const endDate = searchParams.get('to') || ''
+  const regionId = searchParams.get('region') || ''
+  const page = Math.max(1, Number(searchParams.get('page')) || 1)
+  const setPage = (nextPage: number | ((p: number) => number)) => {
+    const resolved = typeof nextPage === 'function' ? nextPage(page) : nextPage
+    updateParams((next) => {
+      if (resolved <= 1) next.delete('page')
+      else next.set('page', String(resolved))
+    })
+  }
 
   // Sub-report filters
   const [minOrders, setMinOrders] = useState<number | undefined>(undefined)
@@ -46,8 +57,11 @@ export function ReportsPage() {
   const [minVariance, setMinVariance] = useState<number | undefined>(undefined)
 
   const handleSelectTab = (tab: ReportTab) => {
-    setSelectedTab(tab)
-    setPage(1)
+    updateParams((next) => {
+      if (tab === allowedTabs[0]) next.delete('tab')
+      else next.set('tab', tab)
+      next.delete('page')
+    })
   }
 
   // Queries — fetch only the active tab's dataset
@@ -208,6 +222,12 @@ export function ReportsPage() {
     (activeTab === 'DRIVER_PAYOUTS' && driverPayoutsQuery.isLoading) ||
     (activeTab === 'BILLING_ISSUES' && billingIssuesQuery.isLoading)
 
+  const isCurrentError =
+    (activeTab === 'REVENUE_OVERVIEW' && revenueSummaryQuery.isError) ||
+    (activeTab === 'CLIENT_PERFORMANCE' && clientPerformanceQuery.isError) ||
+    (activeTab === 'DRIVER_PAYOUTS' && driverPayoutsQuery.isError) ||
+    (activeTab === 'BILLING_ISSUES' && billingIssuesQuery.isError)
+
   return (
     <div className="space-y-6">
       <ReportsHeader
@@ -215,13 +235,20 @@ export function ReportsPage() {
         endDate={endDate}
         regionId={regionId}
         onDateChange={(s, e) => {
-          setStartDate(s)
-          setEndDate(e)
-          setPage(1)
+          updateParams((next) => {
+            if (s) next.set('from', s)
+            else next.delete('from')
+            if (e) next.set('to', e)
+            else next.delete('to')
+            next.delete('page')
+          })
         }}
         onRegionChange={(r) => {
-          setRegionId(r)
-          setPage(1)
+          updateParams((next) => {
+            if (r) next.set('region', r)
+            else next.delete('region')
+            next.delete('page')
+          })
         }}
         onRefresh={handleRefresh}
         onExport={handleExport}
@@ -235,6 +262,14 @@ export function ReportsPage() {
       />
 
       <div className="pt-2">
+        {isCurrentError ? (
+          <QueryErrorState
+            title="Failed to load report"
+            message="Could not fetch report data from the server. Please try again."
+            onRetry={handleRefresh}
+          />
+        ) : (
+          <>
         {activeTab === 'REVENUE_OVERVIEW' && (
           <RevenueOverviewReportView
             data={revenueSummaryQuery.data}
@@ -292,7 +327,6 @@ export function ReportsPage() {
             }}
           />
         )}
-
         {activePagination && activePagination.totalPages > 1 && (
           <div className="mt-4 flex items-center justify-between px-4 py-3 rounded-2xl border border-border bg-surface text-xs">
             <span className="text-text-muted font-medium">
@@ -322,6 +356,8 @@ export function ReportsPage() {
               </button>
             </div>
           </div>
+        )}
+          </>
         )}
       </div>
     </div>

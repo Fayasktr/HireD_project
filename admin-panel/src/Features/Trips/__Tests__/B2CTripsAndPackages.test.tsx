@@ -135,7 +135,7 @@ describe('Workstream 5: B2C Trips, Packages, OTP Link & Invoicing Suite', () => 
       const dropInput = screen.getByPlaceholderText(/Synced to Pickup Location for Round Trip/i)
       expect(dropInput).toBeDisabled()
       expect(dropInput).toHaveValue('Marine Drive Walkway, Kochi')
-      expect(screen.getByText(/Returns to Pickup Point \(FR-806\)/i)).toBeInTheDocument()
+      expect(screen.getByText(/Returns to Pickup Point/i)).toBeInTheDocument()
     })
 
     it('submits a valid B2C retail booking with optional secondary phone and active driver', async () => {

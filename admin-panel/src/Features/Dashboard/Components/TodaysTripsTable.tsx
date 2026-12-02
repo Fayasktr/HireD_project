@@ -39,6 +39,8 @@ function formatScheduledIst(iso: string): string {
 }
 
 function formatStatusLabel(status: string): string {
+  if (status === 'ONGOING') return 'Active'
+  if (status === 'CLOSED') return 'Completed'
   return status
     .toLowerCase()
     .split('_')
@@ -157,9 +159,8 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
               </span>
             )}
           </div>
-
           <Link
-            to={TRIPS}
+            to={filters.regionId ? `${TRIPS}?regionId=${encodeURIComponent(filters.regionId)}` : TRIPS}
             className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline shrink-0"
           >
             <span>Open Total Trips</span>

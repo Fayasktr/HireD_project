@@ -7,9 +7,12 @@ import 'package:driver_app/features/trips/domain/repositories/trip_repository.da
 import 'package:driver_app/features/trips/domain/services/trip_device_location.dart';
 import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/close_trip_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/confirm_zero_expenses_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/get_driver_trips_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/request_closure_otp_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/request_trip_evidence_upload_url_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/submit_closure_evidence_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/submit_discrepancy_explanation_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/upload_start_selfie_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/verify_close_selfie_usecase.dart';
@@ -83,8 +86,17 @@ class TripsInjector {
   static AddTripExpenseUseCase addTripExpenseUseCase() =>
       AddTripExpenseUseCase(repository());
 
+  static ConfirmZeroExpensesUseCase confirmZeroExpensesUseCase() =>
+      ConfirmZeroExpensesUseCase(repository());
+
   static VerifyCloseSelfieUseCase verifyCloseSelfieUseCase() =>
       VerifyCloseSelfieUseCase(repository());
+
+  static SubmitClosureEvidenceUseCase submitClosureEvidenceUseCase() =>
+      SubmitClosureEvidenceUseCase(repository());
+
+  static RequestClosureOtpUseCase requestClosureOtpUseCase() =>
+      RequestClosureOtpUseCase(repository());
 
   static TripListController tripListController() {
     return TripListController(getDriverTripsUseCase());
@@ -95,7 +107,10 @@ class TripsInjector {
       startTripUseCase: startTripUseCase(),
       uploadStartSelfieUseCase: uploadStartSelfieUseCase(),
       addExpenseUseCase: addTripExpenseUseCase(),
+      confirmZeroExpensesUseCase: confirmZeroExpensesUseCase(),
       verifyCloseSelfieUseCase: verifyCloseSelfieUseCase(),
+      submitClosureEvidenceUseCase: submitClosureEvidenceUseCase(),
+      requestClosureOtpUseCase: requestClosureOtpUseCase(),
       closeTripUseCase: closeTripUseCase(),
       submitDiscrepancyExplanationUseCase:
           submitDiscrepancyExplanationUseCase(),

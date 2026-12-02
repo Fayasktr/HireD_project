@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/trips/domain/entities/closure_progress.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
@@ -22,6 +23,8 @@ class TripDetailsBottomBar extends StatelessWidget {
     required this.expensesReady,
     required this.expensesTotal,
     this.hasCloseSelfie = false,
+    this.hasClosureEvidence = false,
+    this.closureProgress,
     this.onStartTrip,
     this.onAddExpense,
     this.onCloseTrip,
@@ -32,9 +35,14 @@ class TripDetailsBottomBar extends StatelessWidget {
   final bool expensesReady;
   final double expensesTotal;
   final bool hasCloseSelfie;
+  final bool hasClosureEvidence;
+  final ClosureProgress? closureProgress;
   final VoidCallback? onStartTrip;
   final VoidCallback? onAddExpense;
   final VoidCallback? onCloseTrip;
+
+  ClosureProgress? get _effectiveProgress =>
+      closureProgress ?? trip.closureProgress;
 
   /// Identity of the visible variant — drives the animated swap.
   String get _variantKey {
@@ -43,12 +51,12 @@ class TripDetailsBottomBar extends StatelessWidget {
         trip,
         expensesReady: expensesReady,
       );
-      return 'vc-${action.kind.name}-${action.legIndex}-$hasCloseSelfie';
+      return 'vc-${action.kind.name}-${action.legIndex}-$hasCloseSelfie-$hasClosureEvidence';
     }
     if (trip.status == TripStatus.assigned) {
       return trip.startLocked ? 'locked' : 'start';
     }
-    return '${trip.status.name}-$hasCloseSelfie-$expensesReady';
+    return '${trip.status.name}-$hasCloseSelfie-$hasClosureEvidence-$expensesReady-${_effectiveProgress?.nextStep.name}';
   }
 
   Widget? _buildActions() {
@@ -92,6 +100,8 @@ class TripDetailsBottomBar extends StatelessWidget {
         onCloseTrip: onCloseTrip,
         closeEnabled: canCloseTrip,
         hasCloseSelfie: hasCloseSelfie,
+        hasClosureEvidence: hasClosureEvidence,
+        closureProgress: _effectiveProgress,
       );
     }
     return null;
@@ -147,6 +157,8 @@ class TripDetailsBottomBar extends StatelessWidget {
           onCloseTrip: onCloseTrip,
           closeEnabled: canCloseTrip,
           hasCloseSelfie: hasCloseSelfie,
+          hasClosureEvidence: hasClosureEvidence,
+          closureProgress: _effectiveProgress,
           addExpenseLabel: TripsStrings.expensesForVehicleLeg(legIndex),
           closeLabel: TripsStrings.closeVehicleLeg(legIndex),
         );
@@ -239,6 +251,8 @@ class _OngoingActions extends StatelessWidget {
     required this.expensesTotal,
     required this.closeEnabled,
     this.hasCloseSelfie = false,
+    this.hasClosureEvidence = false,
+    this.closureProgress,
     this.onAddExpense,
     this.onCloseTrip,
     this.addExpenseLabel,
@@ -249,19 +263,51 @@ class _OngoingActions extends StatelessWidget {
   final double expensesTotal;
   final bool closeEnabled;
   final bool hasCloseSelfie;
+  final bool hasClosureEvidence;
+  final ClosureProgress? closureProgress;
   final VoidCallback? onAddExpense;
   final VoidCallback? onCloseTrip;
   final String? addExpenseLabel;
   final String? closeLabel;
 
+  String get _hintText {
+    if (!expensesReady) return TripsStrings.logExpensesFirst;
+    final progress = closureProgress;
+    if ((progress?.canResumeAtOtp ?? false) || hasClosureEvidence) {
+      return TripsStrings.closureEvidenceSavedHint;
+    }
+    if (progress?.isReadyToClose ?? false) {
+      return TripsStrings.closureReadyToCloseHint;
+    }
+    if (expensesTotal > 0) {
+      return '${TripsStrings.expensesLoggedPrefix} ₹${expensesTotal.toStringAsFixed(0)}';
+    }
+    if ((progress?.savedExpenseCount ?? 0) > 0) {
+      return TripsStrings.savedExpensesHint(progress!.savedExpenseCount);
+    }
+    if (progress?.zeroExpensesConfirmed ?? false) {
+      return TripsStrings.zeroExpensesConfirmedHint;
+    }
+    return '${TripsStrings.expensesLoggedPrefix} ₹${expensesTotal.toStringAsFixed(0)}';
+  }
+
+  String get _closeButtonLabel {
+    if (closeLabel != null) return closeLabel!;
+    if (closureProgress?.isReadyToClose ?? false) {
+      return TripsStrings.completeClosure;
+    }
+    if ((closureProgress?.canResumeAtOtp ?? false) ||
+        hasClosureEvidence ||
+        hasCloseSelfie) {
+      return TripsStrings.verifyOtp;
+    }
+    return TripsStrings.closeTrip;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final hint = expensesReady
-        ? '${TripsStrings.expensesLoggedPrefix} ₹${expensesTotal.toStringAsFixed(0)}'
-        : TripsStrings.logExpensesFirst;
-
-    final closeLabelResolved = closeLabel ??
-        (hasCloseSelfie ? TripsStrings.verifyOtp : TripsStrings.closeTrip);
+    final hint = _hintText;
+    final closeLabelResolved = _closeButtonLabel;
 
     return Column(
       mainAxisSize: MainAxisSize.min,

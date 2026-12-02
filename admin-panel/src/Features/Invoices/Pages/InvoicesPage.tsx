@@ -16,6 +16,7 @@ import { useStatement, useStatements } from '../Hooks/UseStatementQueries'
 import { calculateSummary } from '../Api/StatementApi'
 import { exportInvoicesToCsv, exportInvoicesToExcel } from '../Utils/InvoicesExport'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
+import { QueryErrorState } from '@/Components/Ui/QueryErrorState'
 import type { Statement, StatementWorkflowTab } from '../Types'
 
 export function InvoicesPage() {
@@ -45,7 +46,7 @@ export function InvoicesPage() {
   const effectiveStatus = (appliedFilters.status || (selectedTab !== 'ALL' ? selectedTab : undefined)) as StatementWorkflowTab | undefined
 
   // Single unified API call to statements with query params
-  const { data: statementsData, isLoading, refetch } = useStatements({
+  const { data: statementsData, isLoading, isError, refetch } = useStatements({
     status: effectiveStatus,
     search: appliedFilters.searchQuery || undefined,
     month: appliedFilters.month || undefined,
@@ -240,29 +241,37 @@ export function InvoicesPage() {
           <StatementMetricsCards summary={summaryData} isLoading={isLoading} />
 
           {/* 3. Statements Data Table & Workflow Tabs */}
-          <StatementsTable
-            statements={statementsData?.statements || []}
-            isLoading={isLoading}
-            selectedTab={selectedTab}
-            onSelectTab={setSelectedTab}
-            searchQuery={appliedFilters.searchQuery}
-            onSearchChange={(search) => setAppliedFilters((prev) => ({ ...prev, searchQuery: search }))}
-            selectedMonth={appliedFilters.month}
-            onMonthChange={(month) => setAppliedFilters((prev) => ({ ...prev, month }))}
-            selectedCompanyId={appliedFilters.companyId}
-            onCompanyChange={(companyId) => setAppliedFilters((prev) => ({ ...prev, companyId }))}
-            selectedStatusFilter={appliedFilters.status}
-            onStatusFilterChange={(status) => setAppliedFilters((prev) => ({ ...prev, status }))}
-            onClearFilters={handleClearFilters}
-            onViewDetails={(s) => setInspectingStatement(s)}
-            onSignOff={(s) => setSigningOffStatement(s)}
-            onVerify={(s) => setVerifyingStatement(s)}
-            onPublish={(s) => setPublishingStatement(s)}
-            onSettle={(s) => setSettlingStatement(s)}
-            summary={summaryData}
-            onOpenFilterDrawer={() => setIsFilterDrawerOpen(true)}
-            activeFiltersCount={activeFiltersCount}
-          />
+          {isError ? (
+            <QueryErrorState
+              title="Failed to load statements"
+              message="Could not fetch billing statements. Please try again."
+              onRetry={() => void refetch()}
+            />
+          ) : (
+            <StatementsTable
+              statements={statementsData?.statements || []}
+              isLoading={isLoading}
+              selectedTab={selectedTab}
+              onSelectTab={setSelectedTab}
+              searchQuery={appliedFilters.searchQuery}
+              onSearchChange={(search) => setAppliedFilters((prev) => ({ ...prev, searchQuery: search }))}
+              selectedMonth={appliedFilters.month}
+              onMonthChange={(month) => setAppliedFilters((prev) => ({ ...prev, month }))}
+              selectedCompanyId={appliedFilters.companyId}
+              onCompanyChange={(companyId) => setAppliedFilters((prev) => ({ ...prev, companyId }))}
+              selectedStatusFilter={appliedFilters.status}
+              onStatusFilterChange={(status) => setAppliedFilters((prev) => ({ ...prev, status }))}
+              onClearFilters={handleClearFilters}
+              onViewDetails={(s) => setInspectingStatement(s)}
+              onSignOff={(s) => setSigningOffStatement(s)}
+              onVerify={(s) => setVerifyingStatement(s)}
+              onPublish={(s) => setPublishingStatement(s)}
+              onSettle={(s) => setSettlingStatement(s)}
+              summary={summaryData}
+              onOpenFilterDrawer={() => setIsFilterDrawerOpen(true)}
+              activeFiltersCount={activeFiltersCount}
+            />
+          )}
         </>
       )}
 

@@ -6,12 +6,17 @@ import 'package:driver_app/features/online_status/domain/repositories/online_sta
 import 'package:driver_app/features/online_status/domain/usecases/get_online_status_usecase.dart';
 import 'package:driver_app/features/online_status/domain/usecases/update_online_status_usecase.dart';
 import 'package:driver_app/features/online_status/presentation/controllers/online_status_controller.dart';
+import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
+import 'package:driver_app/features/trips/domain/entities/closure_progress.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_usecase.dart';
-import 'package:driver_app/features/trips/domain/usecases/get_driver_trips_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/close_trip_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/confirm_zero_expenses_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/get_driver_trips_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/request_closure_otp_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/submit_closure_evidence_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/submit_discrepancy_explanation_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/upload_start_selfie_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/verify_close_selfie_usecase.dart';
@@ -54,7 +59,10 @@ TripActionsController _createActions(FakeTripRepository repo) {
     startTripUseCase: StartTripUseCase(repo),
     uploadStartSelfieUseCase: UploadStartSelfieUseCase(repo),
     addExpenseUseCase: AddTripExpenseUseCase(repo),
+    confirmZeroExpensesUseCase: ConfirmZeroExpensesUseCase(repo),
     verifyCloseSelfieUseCase: VerifyCloseSelfieUseCase(repo),
+    submitClosureEvidenceUseCase: SubmitClosureEvidenceUseCase(repo),
+    requestClosureOtpUseCase: RequestClosureOtpUseCase(repo),
     closeTripUseCase: CloseTripUseCase(repo),
     submitDiscrepancyExplanationUseCase:
         SubmitDiscrepancyExplanationUseCase(repo),
@@ -137,6 +145,159 @@ void main() {
 
       expect(find.text(TripsStrings.verifyOtp), findsOneWidget);
       expect(find.text(TripsStrings.closeTrip), findsNothing);
+    });
+
+    testWidgets('shows saved expenses / zero-confirmed / OTP / ready-to-close resume states',
+        (tester) async {
+      await tester.pumpWidget(
+        wrap(
+          TripDetailsBottomBar(
+            trip: sampleTrip(
+              status: TripStatus.ongoing,
+              closureProgress: const ClosureProgress(
+                savedExpenseCount: 2,
+                nextStep: ClosureNextStep.closureEvidence,
+              ),
+            ),
+            canCloseTrip: true,
+            expensesReady: true,
+            expensesTotal: 0,
+            onCloseTrip: () {},
+          ),
+        ),
+      );
+      expect(find.text('2 expenses saved'), findsOneWidget);
+      expect(find.text(TripsStrings.closeTrip), findsOneWidget);
+
+      await tester.pumpWidget(
+        wrap(
+          TripDetailsBottomBar(
+            trip: sampleTrip(
+              status: TripStatus.ongoing,
+              closureProgress: const ClosureProgress(
+                zeroExpensesConfirmed: true,
+                nextStep: ClosureNextStep.closureEvidence,
+              ),
+            ),
+            canCloseTrip: true,
+            expensesReady: true,
+            expensesTotal: 0,
+            onCloseTrip: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(TripsStrings.zeroExpensesConfirmedHint), findsOneWidget);
+
+      await tester.pumpWidget(
+        wrap(
+          TripDetailsBottomBar(
+            trip: sampleTrip(
+              status: TripStatus.ongoing,
+              closureProgress: const ClosureProgress(
+                closureEvidenceSubmitted: true,
+                otpRequired: true,
+                nextStep: ClosureNextStep.enterOtp,
+              ),
+            ),
+            canCloseTrip: true,
+            expensesReady: true,
+            expensesTotal: 0,
+            onCloseTrip: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(TripsStrings.closureEvidenceSavedHint), findsOneWidget);
+      expect(find.text(TripsStrings.verifyOtp), findsOneWidget);
+
+      await tester.pumpWidget(
+        wrap(
+          TripDetailsBottomBar(
+            trip: sampleTrip(
+              status: TripStatus.ongoing,
+              closureProgress: const ClosureProgress(
+                closureEvidenceSubmitted: true,
+                otpRequired: false,
+                nextStep: ClosureNextStep.readyToClose,
+              ),
+            ),
+            canCloseTrip: true,
+            expensesReady: true,
+            expensesTotal: 0,
+            onCloseTrip: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(TripsStrings.closureReadyToCloseHint), findsOneWidget);
+      expect(find.text(TripsStrings.completeClosure), findsOneWidget);
+    });
+  });
+
+  group('TripActionsController resumable closure persistence', () {
+    test('persistExpenses(hadNoExpenses: true) calls PUT /expenses/zero',
+        () async {
+      final repo = FakeTripRepository();
+      final controller = _createActions(repo);
+      final trip = sampleTrip(status: TripStatus.ongoing);
+
+      final res = await controller.persistExpenses(
+        trip: trip,
+        expenses: const [],
+        hadNoExpenses: true,
+      );
+
+      expect(res.isRight(), isTrue);
+      expect(repo.confirmZeroExpensesCallCount, 1);
+      expect(controller.canCloseTrip(trip), isTrue);
+    });
+
+    test('canCloseTrip and hasCloseSelfie unlock from closureProgress after restart',
+        () {
+      final repo = FakeTripRepository();
+      final controller = _createActions(repo);
+      final trip = sampleTrip(
+        status: TripStatus.ongoing,
+        closureProgress: const ClosureProgress(
+          savedExpenseCount: 1,
+          closureEvidenceSubmitted: true,
+          nextStep: ClosureNextStep.requestOtp,
+        ),
+      );
+
+      expect(controller.canCloseTrip(trip), isTrue);
+      expect(controller.hasClosureEvidence(trip), isTrue);
+      expect(controller.hasCloseSelfie(trip), isTrue);
+    });
+
+    test('submitClosureEvidence + staged closeTrip resets tracking flags',
+        () async {
+      final repo = FakeTripRepository();
+      final controller = _createActions(repo);
+      final trip = sampleTrip(
+        status: TripStatus.ongoing,
+        startOdometerReading: 100,
+      );
+
+      final evRes = await controller.submitClosureEvidence(
+        trip: trip,
+        request: sampleCloseRequest(
+          otp: null,
+          vehiclePhotos: sampleVehiclePhotos,
+        ),
+      );
+      expect(evRes.isRight(), isTrue);
+      expect(controller.hasClosureEvidence(trip), isTrue);
+
+      final closeRes = await controller.closeTrip(
+        trip: trip,
+        request: const CloseTripRequest.stagedClose(otp: '123456'),
+      );
+      expect(closeRes.isRight(), isTrue);
+      expect(controller.hasClosureEvidence(trip), isFalse);
+      expect(repo.lastCloseRequest?.staged, isTrue);
+      expect(repo.lastCloseRequest?.otp, '123456');
     });
   });
 

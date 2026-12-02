@@ -160,7 +160,7 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Book B2C Retail Trip (FR-805, FR-806)"
+      title="Book B2C Retail Trip"
       description="Create a consumer driver trip with package-based billing and customer OTP closure."
       className="max-w-3xl"
     >
@@ -203,7 +203,7 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
                 }`}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Round Trip (FR-806)</span>
+                <span>Round Trip</span>
               </button>
             </div>
           </div>
@@ -294,7 +294,7 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
 
             <div>
               <label htmlFor="b2c-customer-email" className="text-xs font-semibold text-text block mb-1">
-                Customer Email (Optional - FR-1107)
+                Customer Email (Optional)
               </label>
               <Input
                 id="b2c-customer-email"
@@ -311,7 +311,7 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
 
             <div>
               <label htmlFor="b2c-extra-phone" className="text-xs font-semibold text-text block mb-1">
-                Alternate Contact Phone (Optional - FR-1107)
+                Alternate Contact Phone (Optional)
               </label>
               <Input
                 id="b2c-extra-phone"
@@ -359,7 +359,7 @@ export const CreateB2CTripModal: React.FC<CreateB2CTripModalProps> = ({
                 </label>
                 {tripType === 'ROUND_TRIP' && (
                   <span className="text-[11px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-                    Returns to Pickup Point (FR-806)
+                    Returns to Pickup Point
                   </span>
                 )}
               </div>

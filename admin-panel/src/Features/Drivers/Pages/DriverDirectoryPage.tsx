@@ -21,13 +21,11 @@ export const DriverDirectoryPage: React.FC = () => {
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, updateParams] = useQueryParamsUpdater()
-  const { role, isSuperAdmin } = usePermission()
-  const isHR = !isSuperAdmin && role === 'HR'
-  const showAvailabilityTab = !isHR
+  const { isSuperAdmin } = usePermission()
 
   const [search, setSearch] = useState<string>(() => searchParams.get('q') ?? '')
   const debouncedSearch = useDebounce(search.trim(), 300)
-  const currentTab = !isHR && searchParams.get('tab') === 'availability' ? 'AVAILABILITY' : 'FLEET'
+  const currentTab = searchParams.get('tab') === 'availability' ? 'AVAILABILITY' : 'FLEET'
 
   useEffect(() => {
     const currentQ = searchParams.get('q') ?? ''

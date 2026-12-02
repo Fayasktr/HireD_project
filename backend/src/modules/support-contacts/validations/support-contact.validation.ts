@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { phoneSchema } from '../../../shared/validation/phone.js';
+import { phoneSchema } from '../../../shared/validation/phone';
 
 const e164PhoneSchema = phoneSchema;
 

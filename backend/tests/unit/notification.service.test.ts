@@ -1,24 +1,26 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { DriverDevicePlatform } from '@prisma/client';
 import type { Messaging, BatchResponse } from 'firebase-admin/messaging';
-import { NotificationService } from '../../src/modules/notifications/services/notification.service.js';
-import { PrismaNotificationRepository } from '../../src/modules/notifications/repositories/notification.repository.js';
+import type { IAdminDeviceRepository, ICompanyDeviceRepository } from '@modules/notifications/index';
+import { NotificationService } from '../../src/modules/notifications/services/notification.service';
+import { PrismaNotificationRepository } from '../../src/modules/notifications/repositories/notification.repository';
 import {
   PrismaDriverDeviceRepository,
   type IDriverDeviceRepository,
   type ActiveDriverDeviceRecord,
-} from '../../src/modules/notifications/repositories/driver-device.repository.js';
-import { InMemoryNotificationRepository } from '../helpers/in-memory-notification.repository.js';
-import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
-import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
-import { AdminDriverEntity, DriverStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+} from '../../src/modules/notifications/repositories/driver-device.repository';
+import { InMemoryNotificationRepository } from '../helpers/in-memory-notification.repository';
+import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service';
+import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository';
+import { AdminDriverEntity, DriverStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 
 describe('NotificationService Unit Tests', () => {
   let mockDeviceRepo: IDriverDeviceRepository;
   let mockNotificationRepo: InMemoryNotificationRepository;
-  let mockMessaging: Messaging;
+  let mockMessaging: Pick<Messaging, 'sendEachForMulticast'>;
+  let companyDevices: ICompanyDeviceRepository;
   let service: NotificationService;
 
   beforeEach(() => {
@@ -33,9 +35,15 @@ describe('NotificationService Unit Tests', () => {
 
     mockMessaging = {
       sendEachForMulticast: vi.fn(),
-    } as unknown as Messaging;
+    };
 
-    service = new NotificationService(mockDeviceRepo, mockNotificationRepo, mockMessaging);
+    companyDevices = {
+      upsertDevice: vi.fn(),
+      findActiveDevicesByCompanyId: vi.fn().mockResolvedValue([]),
+      deactivateDevice: vi.fn(),
+      deactivateByTokens: vi.fn(),
+    };
+    service = new NotificationService(mockDeviceRepo, mockNotificationRepo, mockMessaging, companyDevices);
   });
 
   describe('sendToDriver', () => {
@@ -167,6 +175,23 @@ describe('NotificationService Unit Tests', () => {
   });
 
   describe('sendToDrivers', () => {
+    it('bounds inbox writes and continues attempting later recipients after one failure', async () => {
+      let inFlight = 0;
+      let peak = 0;
+      const write = vi.spyOn(mockNotificationRepo, 'create').mockImplementation(async ({ driverId }) => {
+        peak = Math.max(peak, ++inFlight);
+        await Promise.resolve();
+        inFlight--;
+        if (driverId === 'd-0') throw new Error('Inbox unavailable');
+        return {} as Awaited<ReturnType<typeof mockNotificationRepo.create>>;
+      });
+      const driverIds = Array.from({ length: 65 }, (_, index) => `d-${index}`);
+      vi.mocked(mockDeviceRepo.findActiveDevicesByDriverIds).mockResolvedValue([]);
+      await expect(service.sendToDrivers(driverIds, 'Title', 'Body')).resolves.toBe(0);
+      expect(write).toHaveBeenCalledTimes(65);
+      expect(peak).toBe(32);
+      expect(mockDeviceRepo.findActiveDevicesByDriverIds).toHaveBeenCalledWith(driverIds);
+    });
     it('returns 0 immediately if driverIds is empty', async () => {
       const count = await service.sendToDrivers([], 'Title', 'Body');
       expect(count).toBe(0);
@@ -233,20 +258,19 @@ describe('NotificationService Unit Tests', () => {
       findDevicesSpy.mockRestore();
     });
 
-    it('does not invoke PrismaNotificationRepository when NotificationService is constructed with 2-arg (mockDeviceRepo, mockMessaging) overload', async () => {
-      const createSpy = vi.spyOn(PrismaNotificationRepository.prototype, 'create');
-      vi.mocked(mockDeviceRepo.findActiveDevicesByDriverId).mockResolvedValue([]);
-
-      const twoArgService = new NotificationService(mockDeviceRepo, mockMessaging);
-      const sent = await twoArgService.sendToDriver({
-        driverId: 'non-db-driver-id',
+    it('persists company history and checks company devices with a substitute driver repository', async () => {
+      const sent = await service.sendToCompany({
+        companyId: 'company-1',
         title: 'Test Title',
         body: 'Test Body',
       });
 
-      expect(sent).toBe(false);
-      expect(createSpy).not.toHaveBeenCalled();
-      createSpy.mockRestore();
+      expect(sent).toBe(true);
+      expect(companyDevices.findActiveDevicesByCompanyId).toHaveBeenCalledWith('company-1');
+      const history = await service.getCompanyNotifications('company-1');
+      expect(history.notifications).toEqual([
+        expect.objectContaining({ title: 'Test Title', body: 'Test Body' }),
+      ]);
     });
 
     it('does not invoke PrismaNotificationRepository when AdminOrdersService uses an in-memory repository', async () => {
@@ -295,6 +319,73 @@ describe('NotificationService Unit Tests', () => {
 
       createSpy.mockRestore();
       findDevicesSpy.mockRestore();
+    });
+  });
+
+  describe('Admin Web Push (FCM)', () => {
+    it('registers and deactivates admin device tokens', async () => {
+      const adminDevices: IAdminDeviceRepository = {
+        upsertDevice: vi.fn().mockResolvedValue(undefined),
+        findActiveDevicesByUserId: vi.fn().mockResolvedValue([]),
+        deactivateDevice: vi.fn().mockResolvedValue(undefined),
+        deactivateByTokens: vi.fn().mockResolvedValue(undefined),
+      };
+      const adminService = new NotificationService(
+        mockDeviceRepo,
+        mockNotificationRepo,
+        mockMessaging,
+        companyDevices,
+        adminDevices,
+      );
+
+      await adminService.registerAdminDevice('admin-user-1', { fcmToken: 'web-token-123456', platform: 'WEB' });
+      expect(adminDevices.upsertDevice).toHaveBeenCalledWith('admin-user-1', 'web-token-123456', 'WEB');
+
+      await adminService.deactivateAdminDevice('admin-user-1', 'web-token-123456');
+      expect(adminDevices.deactivateDevice).toHaveBeenCalledWith('web-token-123456', 'admin-user-1');
+    });
+
+    it('persists admin notification, dispatches FCM web push, and deactivates stale tokens', async () => {
+      const adminDevices: IAdminDeviceRepository = {
+        upsertDevice: vi.fn().mockResolvedValue(undefined),
+        findActiveDevicesByUserId: vi.fn().mockResolvedValue([
+          { id: 'dev-1', userId: 'admin-user-1', fcmToken: 'valid-token', platform: 'WEB' },
+          { id: 'dev-2', userId: 'admin-user-1', fcmToken: 'stale-token', platform: 'WEB' },
+        ]),
+        deactivateDevice: vi.fn().mockResolvedValue(undefined),
+        deactivateByTokens: vi.fn().mockResolvedValue(undefined),
+      };
+      vi.mocked(mockMessaging.sendEachForMulticast).mockResolvedValue({
+        successCount: 1,
+        failureCount: 1,
+        responses: [
+          { success: true, messageId: 'msg-1' },
+          {
+            success: false,
+            error: { code: 'messaging/registration-token-not-registered', message: 'Not registered' } as any,
+          },
+        ],
+      });
+
+      const adminService = new NotificationService(
+        mockDeviceRepo,
+        mockNotificationRepo,
+        mockMessaging,
+        companyDevices,
+        adminDevices,
+      );
+
+      const ok = await adminService.sendToAdmin({
+        userId: 'admin-user-1',
+        title: 'New Order Received',
+        body: 'Order ORD-1001 requires review',
+        type: 'NEW_ORDER',
+        data: { orderId: 'ord-1' },
+      });
+
+      expect(ok).toBe(true);
+      expect(mockMessaging.sendEachForMulticast).toHaveBeenCalledTimes(1);
+      expect(adminDevices.deactivateByTokens).toHaveBeenCalledWith(['stale-token']);
     });
   });
 });

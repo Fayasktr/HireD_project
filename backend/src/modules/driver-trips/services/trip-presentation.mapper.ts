@@ -1,25 +1,34 @@
-import type { TripSupportContact } from '@shared/ports/trip-support-contact.port.js';
-import { tripClosureOtpField } from '@shared/utils/otp.util.js';
+import type { TripSupportContact } from '@shared/ports/trip-support-contact.port';
+import { tripClosureOtpField } from '@shared/utils/otp.util';
 import {
   buildRouteShortLabel,
   extractShortPlaceName,
-} from '../../../shared/location/short-place-name.util.js';
+} from '../../../shared/location/short-place-name.util';
 import {
   HistoryTripDetailsRecord,
   HistoryTripRecord,
   TripRecord,
-} from '../repositories/driver-trips.repository.js';
+} from '../repositories/driver-trips.repository';
 import {
   DriverTrip,
   TripClosureProgress,
   TripHistoryDetails,
   TripHistoryItem,
   TripStatus,
-} from '../types/driver-trips.types.js';
-import { computeReportingAt } from '@shared/utils/schedule-date.util.js';
-import { tripStatePolicy } from './trip-state.policy.js';
+} from '../types/driver-trips.types';
+import { computeReportingAt } from '@shared/utils/schedule-date.util';
+import { tripStatePolicy } from './trip-state.policy';
 
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
+const timeFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: DISPLAY_TIME_ZONE, hour: 'numeric', minute: '2-digit', hour12: true,
+});
+const shortDateFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: DISPLAY_TIME_ZONE, month: 'short', day: 'numeric',
+});
+const calendarDayFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: DISPLAY_TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric',
+});
 
 export class TripPresentationMapper {
   toDriverTrip(
@@ -33,6 +42,28 @@ export class TripPresentationMapper {
       record.scheduledEndAt ??
       (record.etaMinutes > 0 ? new Date(startAt.getTime() + record.etaMinutes * 60_000) : null);
     const isToday = this.sameDay(this.calendarDay(startAt), this.calendarDay(now));
+    const pickup = {
+      latitude: Number(record.pickupLatitude),
+      longitude: Number(record.pickupLongitude),
+    };
+    const destination = {
+      latitude: Number(record.destinationLatitude),
+      longitude: Number(record.destinationLongitude),
+    };
+    const pickupShortName = record.pickupShortName ?? extractShortPlaceName(record.pickupAddress);
+    const dropShortName = record.dropShortName ?? extractShortPlaceName(record.dropAddress);
+    const routeShortLabel =
+      record.routeShortLabel ??
+      buildRouteShortLabel(
+        record.pickupAddress,
+        record.dropAddress,
+        record.pickupShortName,
+        record.dropShortName,
+      );
+    const distanceKm = Number(record.distanceKm);
+    const primaryVehicle = record.vehicle ?? null;
+    const secondaryVehicle = record.category === 'VEHICLE_CHANGE' ? (record.secondaryVehicle ?? null) : null;
+
     return {
       id: record.id,
       code: record.code,
@@ -55,32 +86,63 @@ export class TripPresentationMapper {
       isToday,
       startLocked: record.status === 'ASSIGNED' && tripStatePolicy.isStartLocked(startAt, now, reportingAt),
       latestConcern: record.latestConcern,
-      pickup: {
-        latitude: Number(record.pickupLatitude),
-        longitude: Number(record.pickupLongitude),
-      },
-      destination: {
-        latitude: Number(record.destinationLatitude),
-        longitude: Number(record.destinationLongitude),
-      },
+      pickup,
+      destination,
       pickupAddress: record.pickupAddress,
       dropAddress: record.dropAddress,
-      pickupShortName: record.pickupShortName ?? extractShortPlaceName(record.pickupAddress),
-      dropShortName: record.dropShortName ?? extractShortPlaceName(record.dropAddress),
-      routeShortLabel:
-        record.routeShortLabel ??
-        buildRouteShortLabel(
-          record.pickupAddress,
-          record.dropAddress,
-          record.pickupShortName,
-          record.dropShortName,
-        ),
+      pickupShortName,
+      dropShortName,
+      routeShortLabel,
       company: record.company,
       vehicleNeeded: record.vehicleNeeded,
-      distanceKm: Number(record.distanceKm),
+      vehicle: primaryVehicle,
+      ...(record.category === 'VEHICLE_CHANGE' && {
+        secondaryVehicle,
+        vehicleChangeDetails: {
+          primaryVehicle,
+          secondaryVehicle,
+          legs: [
+            {
+              leg: 1,
+              role: 'PRIMARY',
+              vehicle: primaryVehicle,
+              pickup,
+              destination,
+              pickupAddress: record.pickupAddress,
+              dropAddress: record.dropAddress,
+              pickupShortName,
+              dropShortName,
+              routeShortLabel,
+              distanceKm,
+              etaMinutes: record.etaMinutes,
+            },
+            {
+              leg: 2,
+              role: 'SECONDARY',
+              vehicle: secondaryVehicle,
+              pickup: destination,
+              destination: pickup,
+              pickupAddress: record.dropAddress,
+              dropAddress: record.pickupAddress,
+              pickupShortName: dropShortName,
+              dropShortName: pickupShortName,
+              routeShortLabel: buildRouteShortLabel(
+                record.dropAddress,
+                record.pickupAddress,
+                dropShortName,
+                pickupShortName,
+              ),
+              distanceKm,
+              etaMinutes: record.etaMinutes,
+            },
+          ],
+        },
+      }),
+      distanceKm,
       etaMinutes: record.etaMinutes,
       contactName: record.contactName,
       contactPhone: record.contactPhone,
+      contactEmail: record.contactEmail ?? '',
       contactCompanyLabel: record.contactCompanyLabel,
       notes: record.notes,
       startedAt: record.startedAt?.toISOString() ?? null,
@@ -94,6 +156,7 @@ export class TripPresentationMapper {
       payoutHoldStatus: record.payoutHoldStatus,
       walletCreditAmount: record.walletCreditAmount === null ? null : Number(record.walletCreditAmount),
       hasCloseSelfie: Boolean(record.closeSelfiePath),
+      expenses: record.expenses ?? [],
       closureProgress: record.status === 'ONGOING' ? this.toClosureProgress(record, now) : null,
       pickupRegionId: record.pickupRegionId ?? null,
       supportContact,
@@ -225,31 +288,17 @@ export class TripPresentationMapper {
     const today = this.calendarDay(now);
     const tomorrow = new Date(Date.UTC(today.year, today.month - 1, today.day + 1));
     const tomorrowDay = { year: tomorrow.getUTCFullYear(), month: tomorrow.getUTCMonth() + 1, day: tomorrow.getUTCDate() };
-    const time = new Intl.DateTimeFormat('en-US', {
-      timeZone: DISPLAY_TIME_ZONE,
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    }).format(scheduledAt);
+    const time = timeFormatter.format(scheduledAt);
 
     if (this.sameDay(scheduledDay, today)) return `Today · ${time}`;
     if (this.sameDay(scheduledDay, tomorrowDay)) return `Tomorrow · ${time}`;
 
-    const date = new Intl.DateTimeFormat('en-US', {
-      timeZone: DISPLAY_TIME_ZONE,
-      month: 'short',
-      day: 'numeric',
-    }).format(scheduledAt);
+    const date = shortDateFormatter.format(scheduledAt);
     return `${date} · ${time}`;
   }
 
   calendarDay(value: Date): { year: number; month: number; day: number } {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: DISPLAY_TIME_ZONE,
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-    }).formatToParts(value);
+    const parts = calendarDayFormatter.formatToParts(value);
     const numberPart = (type: 'year' | 'month' | 'day'): number =>
       Number(parts.find((part) => part.type === type)?.value);
     return { year: numberPart('year'), month: numberPart('month'), day: numberPart('day') };

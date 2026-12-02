@@ -1,9 +1,9 @@
-import { scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware.js';
+import { scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware';
 import { RequestHandler, Router } from 'express';
-import { IAdminDriversController } from '../types/admin-drivers.types.js';
-import { AdminDriversContractController } from '../controllers/admin-drivers.contract.controller.js';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { updateDriverContractSchema } from '../validations/admin-drivers.contract.validation.js';
+import { IAdminDriversController } from '../types/admin-drivers.types';
+import { AdminDriversContractController } from '../controllers/admin-drivers.contract.controller';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { updateDriverContractSchema } from '../validations/admin-drivers.contract.validation';
 import {
   createAdminDriverSchema,
   driverIdParamSchema,
@@ -18,14 +18,14 @@ import {
   onboardingDirectoryQuerySchema,
   settleDriverPayoutsSchema,
   batchReviewOnboardingDocumentsSchema,
-} from '../validations/admin-drivers.validation.js';
+} from '../validations/admin-drivers.validation';
 import {
   authenticateAdmin,
   honeypotTrap,
   validateBody,
   validateParams,
   validateQuery,
-} from '../middlewares/admin-drivers.middleware.js';
+} from '../middlewares/admin-drivers.middleware';
 
 export function createAdminDriversRouter(
   controller: IAdminDriversController,

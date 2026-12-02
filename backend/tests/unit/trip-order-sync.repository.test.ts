@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { applyPreStartTripEdit } from '@modules/admin-orders/repositories/admin-orders-trip-edit.repository.js';
+import { applyPreStartTripEdit } from '@modules/admin-orders/repositories/admin-orders-trip-edit.repository';
+import { ConflictError } from '@shared/errors/app.error';
 
 function setup(linked: boolean) {
   const row = {
@@ -9,7 +10,12 @@ function setup(linked: boolean) {
     order: linked ? { id: 'order', companyId: 'company' } : null,
   };
   const tx = {
-    trip: { findUnique: vi.fn().mockResolvedValue({ company: 'Company', contact: null, b2cDetail: null }), update: vi.fn().mockResolvedValue(row) },
+    $queryRaw: vi.fn(),
+    trip: {
+      findUniqueOrThrow: vi.fn().mockResolvedValue({ ...row, route: { etaMinutes: 60 } }),
+      findMany: vi.fn().mockResolvedValue([]),
+      update: vi.fn().mockResolvedValue(row),
+    },
     order: { update: vi.fn().mockResolvedValue({}) },
   };
   const prisma = { $transaction: vi.fn((fn) => fn(tx)) };
@@ -57,5 +63,63 @@ describe('trip edit order synchronization', () => {
     tx.order.update.mockRejectedValue(new Error('Order update failed'));
     await expect(applyPreStartTripEdit(prisma, 'trip', { notes: 'Updated' }, []))
       .rejects.toThrow('Order update failed');
+  });
+});
+
+describe('driver schedule edits', () => {
+  const afternoonTrip = {
+    code: 'TRP-AFTERNOON',
+    status: 'ASSIGNED',
+    scheduledAt: new Date('2026-12-01T15:00:00Z'),
+    scheduledEndAt: new Date('2026-12-01T16:00:00Z'),
+    route: { etaMinutes: 5 },
+  };
+
+  it.each(['15:00', '15:30'])('rejects a same-driver move to %s without writes', async (time) => {
+    const { prisma, tx } = setup(true);
+    tx.trip.findMany.mockResolvedValue([afternoonTrip]);
+    await expect(applyPreStartTripEdit(prisma, 'trip', {
+      scheduledAt: new Date(`2026-12-01T${time}:00Z`),
+    }, [])).rejects.toMatchObject({
+      statusCode: 409,
+      message: expect.stringContaining('overlaps with trip TRP-AFTERNOON'),
+    });
+    expect(tx.trip.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ driverId: 'driver', id: { not: 'trip' } }),
+    }));
+    expect(tx.$queryRaw.mock.invocationCallOrder[1]).toBeLessThan(tx.trip.findMany.mock.invocationCallOrder[0]);
+    expect(tx.trip.update).not.toHaveBeenCalled();
+    expect(tx.order.update).not.toHaveBeenCalled();
+  });
+
+  it('allows adjacent trips and preserves the rescheduled trip duration', async () => {
+    const { prisma, tx } = setup(true);
+    const current = await tx.trip.findUniqueOrThrow();
+    tx.trip.findUniqueOrThrow.mockResolvedValue({
+      ...current,
+      scheduledStartAt: current.scheduledAt,
+      scheduledEndAt: new Date('2026-12-01T11:00:00Z'),
+    });
+    tx.trip.findMany.mockResolvedValue([{ ...afternoonTrip, scheduledEndAt: null, route: { etaMinutes: 60 } }]);
+    const scheduledAt = new Date('2026-12-01T16:00:00Z');
+    const scheduledEndAt = new Date('2026-12-01T17:00:00Z');
+    await applyPreStartTripEdit(prisma, 'trip', { scheduledAt }, []);
+    expect(tx.trip.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ scheduledAt, scheduledStartAt: scheduledAt, scheduledEndAt }),
+    }));
+    expect(tx.order.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: { route: { upsert: {
+        create: { scheduledAt, scheduledStartAt: scheduledAt, scheduledEndAt },
+        update: { scheduledAt, scheduledStartAt: scheduledAt, scheduledEndAt },
+      } } },
+    }));
+  });
+
+  it('rejects assigning a replacement driver with an ongoing trip', async () => {
+    const { prisma, tx } = setup(false);
+    tx.trip.findMany.mockResolvedValue([{ ...afternoonTrip, status: 'ONGOING' }]);
+    await expect(applyPreStartTripEdit(prisma, 'trip', { driverId: 'replacement' }, []))
+      .rejects.toBeInstanceOf(ConflictError);
+    expect(tx.trip.update).not.toHaveBeenCalled();
   });
 });

@@ -1,28 +1,28 @@
-import { INotificationService } from '@modules/notifications/index.js';
+import { INotificationPublisher } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port';
 import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
-} from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
+} from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
 import {
   BackdatedReviewItemDto,
   BackdatedTripRecord,
   CreateBackdatedTripDto,
   IAdminOrdersRepository,
   PendingBackdatedReviewsResponseDto,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 
 // back-dated trip creation and maker-checker review workflow
 export class TripBackdatedService {
   constructor(
     private readonly repo: IAdminOrdersRepository,
-    private readonly notificationService: INotificationService,
+    private readonly notificationService: INotificationPublisher,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
 
@@ -30,10 +30,6 @@ export class TripBackdatedService {
     dto: CreateBackdatedTripDto,
     creatorAdminId: string,
   ): Promise<BackdatedReviewItemDto> {
-    if (!this.repo.createBackdatedTrip) {
-      throw new Error('Backdated trip creation repository method is not configured');
-    }
-
     const scheduledAt = dto.scheduledAt instanceof Date ? dto.scheduledAt : new Date(dto.scheduledAt);
     if (scheduledAt.getTime() >= Date.now()) {
       throw new BadRequestError('Offline trip scheduledAt must be in the past');
@@ -67,27 +63,25 @@ export class TripBackdatedService {
     });
 
     // notify other admins for maker-checker review
-    if (this.repo.findReviewerAdminUserIds) {
-      try {
-        const reviewerIds = await this.repo.findReviewerAdminUserIds(creatorAdminId);
-        await Promise.allSettled(
-          reviewerIds.map((userId) =>
-            this.notificationService.sendToAdmin({
-              userId,
-              title: 'Offline Trip Pending Review',
-              body: `Offline trip ${created.code} (${created.odometerDistanceKm} km) requires second-admin approval.`,
-              type: 'OFFLINE_TRIP_REVIEW_REQUIRED',
-              data: {
-                tripId: created.id,
-                tripCode: created.code,
-                creatorAdminId,
-              },
-            }),
-          ),
-        );
-      } catch (err) {
-        logger.warn({ err, tripId: created.id }, 'Failed to send offline trip review alerts');
-      }
+    try {
+      const reviewerIds = await this.repo.findReviewerAdminUserIds(creatorAdminId);
+      await Promise.allSettled(
+        reviewerIds.map((userId) =>
+          this.notificationService.sendToAdmin({
+            userId,
+            title: 'Offline Trip Pending Review',
+            body: `Offline trip ${created.code} (${created.odometerDistanceKm} km) requires second-admin approval.`,
+            type: 'OFFLINE_TRIP_REVIEW_REQUIRED',
+            data: {
+              tripId: created.id,
+              tripCode: created.code,
+              creatorAdminId,
+            },
+          }),
+        ),
+      );
+    } catch (err) {
+      logger.warn({ err, tripId: created.id }, 'Failed to send offline trip review alerts');
     }
 
     return created;
@@ -98,9 +92,6 @@ export class TripBackdatedService {
     limit = 20,
     regionIds?: string[],
   ): Promise<PendingBackdatedReviewsResponseDto> {
-    if (!this.repo.findPendingBackdatedReviews) {
-      throw new Error('Pending backdated reviews repository method is not configured');
-    }
     const { items, total } = await this.repo.findPendingBackdatedReviews(page, limit, regionIds);
     return {
       items,
@@ -117,7 +108,7 @@ export class TripBackdatedService {
     tripId: string,
     approverAdminId: string,
   ): Promise<BackdatedTripRecord> {
-    const trip = (await this.repo.findDirectTripById?.(tripId)) ?? (await this.repo.findTripById(tripId));
+    const trip = (await this.repo.findDirectTripById(tripId)) ?? (await this.repo.findTripById(tripId));
     if (!trip) {
       throw new NotFoundError('Trip', tripId);
     }
@@ -157,10 +148,7 @@ export class TripBackdatedService {
     reviewerAdminId: string,
     reason: string,
   ): Promise<BackdatedTripRecord> {
-    if (!this.repo.rejectBackdatedTrip) {
-      throw new Error('Reject backdated trip repository method is not configured');
-    }
-    const trip = (await this.repo.findDirectTripById?.(tripId)) ?? (await this.repo.findTripById(tripId));
+    const trip = (await this.repo.findDirectTripById(tripId)) ?? (await this.repo.findTripById(tripId));
     if (!trip) {
       throw new NotFoundError('Trip', tripId);
     }

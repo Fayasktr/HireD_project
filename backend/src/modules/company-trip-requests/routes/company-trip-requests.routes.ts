@@ -1,13 +1,13 @@
 import { Router } from 'express';
-import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
+import { asyncHandler } from '../../../shared/utils/async.handler.util';
 import {
   createCompanyAuthMiddleware,
   validateBody,
   validateParams,
   validateQuery,
-} from '../../company-auth/middlewares/company-auth.middleware.js';
-import { requireCompanyTenant } from '../middlewares/company-tenant.middleware.js';
-import { CompanyTripRequestsController } from '../controllers/company-trip-requests.controller.js';
+} from '../../company-auth/middlewares/company-auth.middleware';
+import { requireCompanyTenant } from '../middlewares/company-tenant.middleware';
+import { CompanyTripRequestsController } from '../controllers/company-trip-requests.controller';
 import {
   createCompanyTripRequestSchema,
   listCompanyTripRequestsSchema,
@@ -15,7 +15,7 @@ import {
   saveCompanyTripRequestDraftSchema,
   cancelCompanyOrderSchema,
   tripRequestIdParamSchema,
-} from '../validations/company-trip-requests.validation.js';
+} from '../validations/company-trip-requests.validation';
 
 // create company trip request router
 export function createCompanyTripRequestsRouter(

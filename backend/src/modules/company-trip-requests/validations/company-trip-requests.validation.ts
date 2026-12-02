@@ -1,8 +1,17 @@
 import { z } from 'zod';
-import { inlineCompanyVehicleSchema } from '@modules/company-vehicles/index.js';
-import { phoneSchema } from '@shared/validation/phone.js';
-import { normalizeIndianRegistrationNumber } from '@shared/validation/vehicle-registration.util.js';
-import { OrderStatus } from '../types/company-trip-requests.types.js';
+import {
+  inlineCompanyVehicleSchema,
+  VEHICLE_CATEGORIES,
+  VEHICLE_FUEL_TYPES,
+  VEHICLE_TRANSMISSIONS,
+} from '@modules/company-vehicles/index';
+import { phoneSchema } from '@shared/validation/phone';
+import { normalizeIndianRegistrationNumber } from '@shared/validation/vehicle-registration.util';
+import { OrderStatus } from '../types/company-trip-requests.types';
+import {
+  B2B_TRIP_CATEGORIES,
+  CHECKLIST_STEP_TYPES,
+} from '../constants/company-trip-requests.constants';
 
 export const draftInlineVehicleSchema = z
   .object({
@@ -14,15 +23,15 @@ export const draftInlineVehicleSchema = z
       .transform(normalizeIndianRegistrationNumber)
       .optional()
       .nullable(),
-    vehicleType: z.enum(['car', 'pickup', 'van', 'traveller']).optional().nullable(),
-    transmission: z.enum(['automatic', 'manual']).optional().nullable(),
-    fuelType: z.enum(['diesel', 'petrol', 'electric', 'cng']).optional().nullable(),
+    vehicleType: z.enum(VEHICLE_CATEGORIES).optional().nullable(),
+    transmission: z.enum(VEHICLE_TRANSMISSIONS).optional().nullable(),
+    fuelType: z.enum(VEHICLE_FUEL_TYPES).optional().nullable(),
   })
   .strict();
 
-export const b2bTripCategorySchema = z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS']);
+export const b2bTripCategorySchema = z.enum(B2B_TRIP_CATEGORIES);
 
-export const checklistStepTypeSchema = z.enum(['checkbox', 'photo', 'number', 'text']);
+export const checklistStepTypeSchema = z.enum(CHECKLIST_STEP_TYPES);
 
 export const customChecklistItemSchema = z
   .object({

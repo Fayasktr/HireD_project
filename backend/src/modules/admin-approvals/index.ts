@@ -1,16 +1,16 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
-import { notificationService } from '@modules/notifications/index.js';
-import { ApprovalsController } from './controllers/approvals.controller.js';
-import { PrismaApprovalsRepository } from './repositories/approvals.repository.js';
-import { createApprovalsRouter } from './routes/approvals.routes.js';
-import { ApprovalsService, type ApprovalsServiceOptions } from './services/approvals.service.js';
+import { notificationService } from '@modules/notifications/index';
+import { ApprovalsController } from './controllers/approvals.controller';
+import { PrismaApprovalsRepository } from './repositories/approvals.repository';
+import { createApprovalsRouter } from './routes/approvals.routes';
+import { ApprovalsService, type ApprovalsServiceOptions } from './services/approvals.service';
 
-export * from './types/approvals.types.js';
-export * from './validations/approvals.validation.js';
-export { ApprovalsController } from './controllers/approvals.controller.js';
-export { ApprovalsService } from './services/approvals.service.js';
-export { PrismaApprovalsRepository } from './repositories/approvals.repository.js';
+export * from './types/approvals.types';
+export * from './validations/approvals.validation';
+export { ApprovalsController } from './controllers/approvals.controller';
+export { ApprovalsService } from './services/approvals.service';
+export { PrismaApprovalsRepository } from './repositories/approvals.repository';
 
 export function createApprovalsModule(prisma: PrismaClient, verifyStatement?: ApprovalsServiceOptions['verifyStatement']): {
   repository: PrismaApprovalsRepository;

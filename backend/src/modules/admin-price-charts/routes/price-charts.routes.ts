@@ -1,17 +1,17 @@
-import { scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware.js';
+import { scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware';
 import { z } from 'zod';
-import { requireCompanyFinance } from '@shared/middleware/company-finance-access.middleware.js';
+import { requireCompanyFinance } from '@shared/middleware/company-finance-access.middleware';
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
-import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware';
 import {
   validateBody,
   validateParams,
   validateQuery,
-} from '@shared/middleware/validate-request.middleware.js';
-import { createCompanyAuthMiddleware } from '../../company-auth/middlewares/company-auth.middleware.js';
-import { requireCompanyTenant } from '../../company-trip-requests/middlewares/company-tenant.middleware.js';
-import { PriceChartsController } from '../controllers/price-charts.controller.js';
+} from '@shared/middleware/validate-request.middleware';
+import { createCompanyAuthMiddleware } from '../../company-auth/middlewares/company-auth.middleware';
+import { requireCompanyTenant } from '../../company-trip-requests/middlewares/company-tenant.middleware';
+import { PriceChartsController } from '../controllers/price-charts.controller';
 import {
   companyIdParamSchema,
   estimateClientFareQuerySchema,
@@ -21,7 +21,7 @@ import {
   updateCreditLimitSchema,
   upsertClientPriceChartSchema,
   upsertDriverPayoutChartSchema,
-} from '../validations/price-charts.validation.js';
+} from '../validations/price-charts.validation';
 
 export function createStaffPriceChartsRouter(
   controller: PriceChartsController,
@@ -32,7 +32,7 @@ export function createStaffPriceChartsRouter(
   const writeAuth =
     auth ??
     authenticateStaff({
-      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTS', 'HR'] as const,
+      allowedRoles: STAFF_ROLE_GROUPS.PRICE_CHART_WRITE,
     });
 
   // Client Price Charts
@@ -83,12 +83,12 @@ export function createStaffTripCommercialsRouter(
   const outsourcedAuth =
     auth ??
     authenticateStaff({
-      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE'] as const,
+      allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE,
     });
   const staffEvidenceAuth =
     auth ??
     authenticateStaff({
-      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE'] as const,
+      allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE,
     });
 
   router.patch(

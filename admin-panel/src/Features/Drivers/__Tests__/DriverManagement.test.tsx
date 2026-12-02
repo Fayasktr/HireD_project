@@ -9,7 +9,7 @@ import { routes } from '@/App/Router'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { INITIAL_REGIONS, resetTestDatabase } from '@/Test/Handlers'
 import { resetDriverTestStore } from '@/Features/Drivers/Api/DriverApi'
-import { DRIVER_ENDPOINTS } from '../Api/DriverEndpoints'
+import { DRIVER_ENDPOINTS } from '../Api/Endpoints'
 import { REFERENCE_ONBOARDING_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
 import { DriverProfile } from '../Components/DriverProfile'
 

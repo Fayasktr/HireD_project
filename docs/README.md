@@ -27,7 +27,7 @@ docs/
 ├── architecture/    # System architecture, C4 container models, and component diagrams
 ├── business-rules/  # Operational business rules, state machines, and failure handling
 ├── ci-cd/           # GitHub Actions deployment pipelines and AWS EC2 runbooks
-├── database/        # PostgreSQL schema, 37 Prisma models, ER diagrams, and locking analysis
+├── database/        # PostgreSQL schema, 63 Prisma models, ER diagrams, and locking analysis
 ├── poc/             # Feasibility studies and technology benchmark specifications
 ├── standards/       # Git workflow, PR rules, naming conventions, and code standards
 ├── testing/         # Master testing strategy, Vitest runbook, and security test suites
@@ -44,7 +44,7 @@ docs/
 | **[`architecture/`](./architecture/)** | `system-architecture.md`, `system-diagrams.md` | Modular monolith architecture, component boundaries, and sequence diagrams. |
 | **[`business-rules/`](./business-rules/)** | `business-rules-and-use-cases.md` | State machines for Orders, Trips, KYC, and dual-admin invoice verification. |
 | **[`ci-cd/`](./ci-cd/)** | `README.md`, `cicd-pipeline.md` | Automated deployment to EC2, 5 pipeline verification gates, operational runbooks, and disaster recovery. |
-| **[`database/`](./database/)** | `database-design-and-schema.md`, `schema.md` | 37 Prisma models, SQL schema, foreign key relations, and indexing. |
+| **[`database/`](./database/)** | `database-design-and-schema.md`, `schema.md` | 63 Prisma models, SQL schema, foreign key relations, and indexing. |
 | **[`standards/`](./standards/)** | `git-hygiene-and-standards.md`, `naming-conventions.md` | Conventional commits, pull request review process, and code conventions. |
 | **[`testing/`](./testing/)** | `testing-strategy.md` | Test automation strategy covering all 118 Vitest suites and 2,390 tests. |
 | **[`user-guides/`](./user-guides/)** | `user-guidance-and-handover-manual.md` | Step-by-step action guides for Dispatcher Anita, Fleet Manager Vikram, and Driver Rajesh. |

@@ -12,15 +12,15 @@ import {
   IAdminDriversRepository,
   ReviewDriverBankDto,
   SettleDriverPayoutsDto,
-} from '../types/admin-drivers.types.js';
-import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { INotificationService } from '@modules/notifications/index.js';
-import { notifyDriverPayoutSettlement } from './driver-payout-notification.service.js';
+} from '../types/admin-drivers.types';
+import { BadRequestError, NotFoundError } from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
+import { INotificationPublisher } from '@modules/notifications/index';
+import { notifyDriverPayoutSettlement } from './driver-payout-notification.service';
 
 export interface PayoutBankServiceHost {
   readonly repository: IAdminDriversRepository;
-  readonly notificationService: INotificationService;
+  readonly notificationService: INotificationPublisher;
   safeGetDownloadUrl(objectKey: string | null): Promise<string | null>;
 }
 

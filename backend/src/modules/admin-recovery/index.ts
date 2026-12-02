@@ -10,26 +10,26 @@
 
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import type { INotificationService } from '@modules/notifications/index.js';
-import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma';
+import type { INotificationPublisher } from '@modules/notifications/index';
+import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port';
 import {
   IAdminRecoveryRepository,
   IAdminRecoveryService,
   IAdminRecoveryController,
-} from './types/admin-recovery.types.js';
-import { PrismaAdminRecoveryRepository } from './repositories/admin-recovery.repository.js';
-import { AdminRecoveryService } from './services/admin-recovery.service.js';
-import { AdminRecoveryController } from './controllers/admin-recovery.controller.js';
-import { createAdminRecoveryRouter } from './routes/admin-recovery.routes.js';
+} from './types/admin-recovery.types';
+import { PrismaAdminRecoveryRepository } from './repositories/admin-recovery.repository';
+import { AdminRecoveryService } from './services/admin-recovery.service';
+import { AdminRecoveryController } from './controllers/admin-recovery.controller';
+import { createAdminRecoveryRouter } from './routes/admin-recovery.routes';
 
-export * from './types/admin-recovery.types.js';
-export * from './validations/admin-recovery.validation.js';
-export * from './repositories/admin-recovery.repository.js';
-export * from './services/admin-recovery.service.js';
-export * from './controllers/admin-recovery.controller.js';
-export * from './middlewares/admin-recovery.middleware.js';
-export * from './routes/admin-recovery.routes.js';
+export * from './types/admin-recovery.types';
+export * from './validations/admin-recovery.validation';
+export * from './repositories/admin-recovery.repository';
+export * from './services/admin-recovery.service';
+export * from './controllers/admin-recovery.controller';
+export * from './middlewares/admin-recovery.middleware';
+export * from './routes/admin-recovery.routes';
 
 /**
  * Composite container for the Admin Recovery Module
@@ -48,7 +48,7 @@ export function createAdminRecoveryModule(
   dbClientOrRepository: PrismaClient | IAdminRecoveryRepository = defaultPrisma,
   authMiddleware?: RequestHandler,
   activityLogger?: ITripActivityLogger,
-  notificationService?: INotificationService,
+  notificationService?: INotificationPublisher,
 ): AdminRecoveryModule {
   const repository =
     typeof (dbClientOrRepository as IAdminRecoveryRepository).interruptTrip === 'function'

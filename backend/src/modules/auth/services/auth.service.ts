@@ -7,16 +7,16 @@
  */
 
 import { randomBytes, createHash } from 'node:crypto';
-import { IAuthRepository } from '../repositories/auth.repository.js';
-import { IPasswordHasher } from '../../../shared/security/password-hasher.js';
-import { Argon2PasswordHasher } from './argon2-password-hasher.js';
-import { IAccessTokenIssuer, JwtAccessTokenIssuer } from './access-token-issuer.js';
-import { ILoginLockoutStore, InMemoryLoginLockoutStore } from './login-lockout-store.js';
-import { env } from '../../../config/env.config.js';
-import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
-import { logger } from '../../../shared/utils/logger.util.js';
-import { BadRequestError, ConflictError, PasswordReusedError } from '@shared/errors/app.error.js';
-import type { AdminChangePasswordInput } from '@modules/auth/validations/auth.validation.js';
+import { IAuthRepository } from '../repositories/auth.repository';
+import { IPasswordHasher } from '../../../shared/security/password-hasher';
+import { Argon2PasswordHasher } from './argon2-password-hasher';
+import { IAccessTokenIssuer, JwtAccessTokenIssuer } from './access-token-issuer';
+import { ILoginLockoutStore, InMemoryLoginLockoutStore } from './login-lockout-store';
+import { env } from '../../../config/env.config';
+import { IEmailService, emailUtil } from '../../../shared/utils/email.util';
+import { logger } from '../../../shared/utils/logger.util';
+import { BadRequestError, ConflictError, PasswordReusedError } from '@shared/errors/app.error';
+import type { AdminChangePasswordInput } from '@modules/auth/validations/auth.validation';
 import {
   UserEntity,
   UserRole,
@@ -32,7 +32,7 @@ import {
   AccountSuspendedError,
   DomainError,
   UnauthorizedError,
-} from '../types/auth.types.js';
+} from '../types/auth.types';
 
 export interface IAuthService {
   loginAdmin(input: AdminLoginInput, ip?: string, userAgent?: string): Promise<AdminAuthResult>;
@@ -275,21 +275,16 @@ export class AuthService implements IAuthService {
     const newTokenHash = this.hashToken(newRawRefreshToken);
     const expiresAt = new Date(Date.now() + this.refreshExpiryDays * 24 * 60 * 60 * 1000);
 
-    if (this.authRepository.rotateRefreshToken) {
-      const rotated = await this.authRepository.rotateRefreshToken(
-        tokenHash,
-        user.id,
-        newTokenHash,
-        expiresAt,
-        ip ?? null,
-        userAgent ?? null
-      );
-      if (!rotated) {
-        throw new InvalidCredentialsError('Invalid or expired refresh token.');
-      }
-    } else {
-      await this.authRepository.revokeRefreshToken(tokenHash);
-      await this.authRepository.createRefreshToken(user.id, newTokenHash, expiresAt, ip ?? null, userAgent ?? null);
+    const rotated = await this.authRepository.rotateRefreshToken(
+      tokenHash,
+      user.id,
+      newTokenHash,
+      expiresAt,
+      ip ?? null,
+      userAgent ?? null
+    );
+    if (!rotated) {
+      throw new InvalidCredentialsError('Invalid or expired refresh token.');
     }
 
     return {

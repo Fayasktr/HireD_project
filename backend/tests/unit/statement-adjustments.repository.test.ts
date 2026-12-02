@@ -1,11 +1,11 @@
 import { Prisma } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
-import { applyStatementAdjustment } from '@modules/admin-statements/repositories/statement-adjustments.repository.js';
-import { applyCreditAdjustment } from '@shared/credit/revolving-credit.helper.js';
-import { postLedgerEntry } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
+import { applyStatementAdjustment } from '@modules/admin-statements/repositories/statement-adjustments.repository';
+import { applyCreditAdjustment } from '@shared/credit/revolving-credit.helper';
+import { postLedgerEntry } from '@modules/financial-ledger/repositories/ledger-posting.repository';
 
-vi.mock('@shared/credit/revolving-credit.helper.js', () => ({ applyCreditAdjustment: vi.fn() }));
-vi.mock('@modules/financial-ledger/repositories/ledger-posting.repository.js', () => ({ postLedgerEntry: vi.fn() }));
+vi.mock('@shared/credit/revolving-credit.helper', () => ({ applyCreditAdjustment: vi.fn() }));
+vi.mock('@modules/financial-ledger/repositories/ledger-posting.repository', () => ({ postLedgerEntry: vi.fn() }));
 
 function setup() {
   vi.clearAllMocks();

@@ -1,6 +1,6 @@
-import { Prisma } from '@prisma/client';
-import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '@shared/errors/app.error.js';
-import { computeReportingAt } from '@shared/utils/schedule-date.util.js';
+import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '@shared/errors/app.error';
+import { computeReportingAt } from '@shared/utils/schedule-date.util';
+import { Prisma, TripOutcome, TripStatus } from '@prisma/client';
 import {
   CompanyTripRequestEntity,
   CreateOrderRepoInput,
@@ -12,7 +12,7 @@ import {
   OrderTelemetryInfo,
   OrderTrackingDetails,
   OrderTrackingStep,
-} from '../types/company-trip-requests.types.js';
+} from '../types/company-trip-requests.types';
 
 export function num(value: unknown): number | null {
   if (value === null || value === undefined) return null;
@@ -291,12 +291,12 @@ export function mapOrderToTracking(record: OrderWithTrackingRelations): OrderTra
   const driver = trip?.driver;
 
   const isDispatched = !!trip;
-  const isInTransit = !!trip && (trip.status === 'ONGOING' || !!execution?.startedAt || trip.status === 'CLOSED');
-  const isDelivered = trip?.status === 'CLOSED' || closure?.outcome === 'COMPLETED' || record.status === 'COMPLETED';
+  const isInTransit = !!trip && (trip.status === TripStatus.ONGOING || !!execution?.startedAt || trip.status === TripStatus.CLOSED);
+  const isDelivered = trip?.status === TripStatus.CLOSED || closure?.outcome === TripOutcome.COMPLETED || record.status === OrderStatus.COMPLETED;
 
   let currentStep = 'ORDER_PLACED';
-  if (record.status === 'CANCELLED') currentStep = 'CANCELLED';
-  else if (record.status === 'REJECTED') currentStep = 'REJECTED';
+  if (record.status === OrderStatus.CANCELLED) currentStep = OrderStatus.CANCELLED;
+  else if (record.status === OrderStatus.REJECTED) currentStep = OrderStatus.REJECTED;
   else if (isDelivered) currentStep = 'DELIVERED';
   else if (isInTransit) currentStep = 'IN_TRANSIT';
   else if (isDispatched) currentStep = 'DRIVER_DISPATCHED';

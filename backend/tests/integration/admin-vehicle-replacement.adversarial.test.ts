@@ -16,15 +16,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { createAdminTelemetryModule } from '../../src/modules/admin-telemetry/index.js';
-import { InMemoryAdminTelemetryRepository } from '../helpers/in-memory-admin-telemetry.repository.js';
-import { InMemoryAdminVehicleReplacementRepository } from '../helpers/in-memory-admin-vehicle-replacement.repository.js';
-import { env } from '../../src/config/env.config.js';
+import { createApp } from '../../src/app';
+import { createAdminTelemetryModule } from '../../src/modules/admin-telemetry/index';
+import { InMemoryAdminTelemetryRepository } from '../helpers/in-memory-admin-telemetry.repository';
+import { InMemoryAdminVehicleReplacementRepository } from '../helpers/in-memory-admin-vehicle-replacement.repository';
+import { env } from '../../src/config/env.config';
 import {
   TripForReplacementRecord,
   VehicleForReplacementRecord,
-} from '../../src/modules/admin-telemetry/types/admin-vehicle-replacement.types.js';
+} from '../../src/modules/admin-telemetry/types/admin-vehicle-replacement.types';
 
 describe('Adversarial QA & Security Penetration Suite: Mid-Transit Vehicle Replacement (ADM-021 / US-051)', () => {
   let telemetryRepo: InMemoryAdminTelemetryRepository;

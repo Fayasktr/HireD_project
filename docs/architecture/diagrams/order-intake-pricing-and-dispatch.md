@@ -7,8 +7,8 @@
 | **Document Version** | 2.5.0 (Production-Grade Release Baseline) |
 | **System Classification** | Commercial Order Ingestion, Financial Rate Freezing & Driver Dispatch Engine |
 | **Target Audience** | Operations Dispatchers, Fleet Managers, Backend Engineers, QA Engineers |
-| **Primary Code Models** | [`Order`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L297), [`OrderFare`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L353), [`Trip`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L185), [`TripCommercial`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L261), [`Driver`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L81) |
-| **Primary Modules** | [`company-orders`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-orders), [`admin-orders`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders), [`admin-dispatch`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-dispatch) |
+| **Primary Code Models** | [`Order`](../../../backend/prisma/schema.prisma#L297), [`OrderFare`](../../../backend/prisma/schema.prisma#L353), [`Trip`](../../../backend/prisma/schema.prisma#L185), [`TripCommercial`](../../../backend/prisma/schema.prisma#L261), [`Driver`](../../../backend/prisma/schema.prisma#L81) |
+| **Primary Modules** | [`company-orders`](../../../backend/src/modules/company-orders), [`admin-orders`](../../../backend/src/modules/admin-orders), [`admin-dispatch`](../../../backend/src/modules/admin-dispatch) |
 | **Status** | Approved & Implemented in Production |
 | **Last Updated** | October 2026 |
 
@@ -43,7 +43,7 @@ sequenceDiagram
     participant OrderCtrl as Orders Controller
     participant OrderSvc as Orders & Dispatch Service
     participant PricingEngine as Pricing & Split Engine
-    participant DB as PostgreSQL 15 (orders & trips)
+    participant DB as PostgreSQL 18 (orders & trips)
     actor Driver as Commercial Driver (Mobile App)
 
     alt Channel A: Self-Service B2B Portal Booking
@@ -92,7 +92,7 @@ sequenceDiagram
 
 ## 3. State Machine Diagram: Order & Trip Lifecycle Synchronization
 
-The lifecycle of an [`Order`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L297) and its spawned [`Trip`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L185) move in synchronized harmony:
+The lifecycle of an [`Order`](../../../backend/prisma/schema.prisma#L297) and its spawned [`Trip`](../../../backend/prisma/schema.prisma#L185) move in synchronized harmony:
 
 ```mermaid
 stateDiagram-v2

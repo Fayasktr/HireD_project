@@ -1,11 +1,11 @@
-import { env } from '@config/env.config.js';
-import { Coordinates } from '@shared/utils/distance.util.js';
-import { GoogleRoutesProvider } from './google-routes.provider.js';
+import { env } from '@config/env.config';
+import { Coordinates } from '@shared/utils/distance.util';
+import { GoogleRoutesProvider } from './google-routes.provider';
 import {
   HaversineRouteDistanceProvider,
   IRouteDistanceProvider,
   RouteOption,
-} from './route-distance.provider.js';
+} from './route-distance.provider';
 
 const DEFAULT_TTL_MS = 15 * 60 * 1000;
 const DEFAULT_MAX_ENTRIES = 500;

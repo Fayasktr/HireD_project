@@ -602,3 +602,21 @@ Content-Type: `application/json`
 
 ---
 
+
+
+---
+
+## Phase 2 Dashboard, Analytics & Order Actions
+
+### Staff Dashboard (`/api/v1/staff/dashboard/*` & `/api/v1/admin/dashboard/*` alias)
+- `GET /api/v1/staff/dashboard/overview` — Operational KPIs overview (`ALL` staff roles)
+- `GET /api/v1/staff/dashboard/alerts` — Active triage, KYC, and discrepancy alerts (`ALL` staff roles)
+- `GET /api/v1/staff/dashboard/trips` — Scoped trip list for dashboard (`SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD`, `ACCOUNTS`)
+- `GET /api/v1/staff/dashboard/driver-availability` — Regional driver availability summary (`DRIVER_DIRECTORY_READ`)
+- `GET /api/v1/staff/dashboard/analytics` — Order analytics (also `/order-analytics`, `/order-trends`)
+
+### Order Triage & Credit Additions
+- `GET /api/v1/staff/orders/order-analytics` / `GET /api/v1/staff/orders/order-trends` — Order volume and trend analytics (aliases of `/analytics`)
+- `GET /api/v1/staff/orders/candidate-drivers` — Lists eligible drivers for dispatch by region, vehicle capability, and availability
+- `GET /api/v1/staff/orders/{id}/estimate` — Computes estimated client fare & driver payout for an order
+- `POST /api/v1/staff/orders/{id}/credit-decision` — Approves or rejects a `HELD_FOR_CREDIT_APPROVAL` order (`SUPER_ADMIN`, `ADMIN`)

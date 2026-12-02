@@ -10,24 +10,24 @@
 
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma';
 import {
   IAdminExpensesRepository,
   IAdminExpensesService,
   IAdminExpensesController,
-} from './types/admin-expenses.types.js';
-import { PrismaAdminExpensesRepository } from './repositories/admin-expenses.repository.js';
-import { AdminExpensesService } from './services/admin-expenses.service.js';
-import { AdminExpensesController } from './controllers/admin-expenses.controller.js';
-import { createAdminExpensesRouter } from './routes/admin-expenses.routes.js';
+} from './types/admin-expenses.types';
+import { PrismaAdminExpensesRepository } from './repositories/admin-expenses.repository';
+import { AdminExpensesService } from './services/admin-expenses.service';
+import { AdminExpensesController } from './controllers/admin-expenses.controller';
+import { createAdminExpensesRouter } from './routes/admin-expenses.routes';
 
-export * from './types/admin-expenses.types.js';
-export * from './validations/admin-expenses.validation.js';
-export * from './repositories/admin-expenses.repository.js';
-export * from './services/admin-expenses.service.js';
-export * from './controllers/admin-expenses.controller.js';
-export * from './middlewares/admin-expenses.middleware.js';
-export * from './routes/admin-expenses.routes.js';
+export * from './types/admin-expenses.types';
+export * from './validations/admin-expenses.validation';
+export * from './repositories/admin-expenses.repository';
+export * from './services/admin-expenses.service';
+export * from './controllers/admin-expenses.controller';
+export * from './middlewares/admin-expenses.middleware';
+export * from './routes/admin-expenses.routes';
 
 /**
  * Composite container for the Admin Expenses Module

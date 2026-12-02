@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Request, Response } from 'express';
-import { BadRequestError, ConflictError, NotFoundError } from '../src/shared/errors/app.error.js';
-import { DriverTripsController } from '../src/modules/driver-trips/controllers/driver-trips.controller.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../src/shared/errors/app.error';
+import { DriverTripsController } from '../src/modules/driver-trips/controllers/driver-trips.controller';
 import {
   IDriverTripsRepository,
   PrismaDriverTripsRepository,
   TripRecord,
-} from '../src/modules/driver-trips/repositories/driver-trips.repository.js';
-import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/services/driver-trips.service.js';
-import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseStartTripRequest, parseTripHistoryQuery, parseVerifyCloseSelfieRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
-import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation.js';
-import { PrivateObjectStorage } from '../src/shared/storage/private-object-storage.js';
-import { createDriverTripHistoryRouter, createDriverTripsRouter } from '../src/modules/driver-trips/routes/driver-trips.routes.js';
+} from '../src/modules/driver-trips/repositories/driver-trips.repository';
+import { ACTIVE_TRIP_INCLUDE } from '../src/modules/driver-trips/repositories/driver-trips.mapper';
+import { DriverTripsService, IDriverTripsService } from '../src/modules/driver-trips/services/driver-trips.service';
+import { parseAddTripExpenseRequest, parseCloseSelfieUploadRequest, parseCloseTripRequest, parseConcernId, parseStartTripRequest, parseTripHistoryQuery, parseVerifyCloseSelfieRequest } from '../src/modules/driver-trips/validations/driver-trips.validation';
+import { parseStartSelfieUploadRequest } from '../src/modules/driver-trips/validations/driver-trips.validation';
+import { PrivateObjectStorage } from '../src/shared/storage/private-object-storage';
+import { createDriverTripHistoryRouter, createDriverTripsRouter } from '../src/modules/driver-trips/routes/driver-trips.routes';
 
 const VALID_UUID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
@@ -43,10 +44,13 @@ const assignedTrip: TripRecord = {
   routeShortLabel: 'Marine Drive → Infopark',
   company: 'Sharma Travels',
   vehicleNeeded: 'Sedan (AC)',
+  vehicle: null,
+  secondaryVehicle: null,
   distanceKm: '14.00',
   etaMinutes: 35,
   contactName: 'Nikhil Menon',
   contactPhone: '+919847012345',
+  contactEmail: '',
   contactCompanyLabel: 'On-site contact · Sharma Travels',
   notes: 'Pickup from main lobby.',
   concernPending: false,
@@ -65,27 +69,9 @@ const assignedTrip: TripRecord = {
   startedAt: null,
   completedAt: null,
   walletCreditAmount: null,
+  expenses: [],
   closureWorkflow: {
     staged: false, expenseCount: 0, zeroExpensesConfirmed: false, evidence: null, emailAvailable: false, email: null,
-  },
-};
-
-const ACTIVE_TRIP_INCLUDE = {
-  route: true,
-  contact: true,
-  execution: true,
-  closure: true,
-  commercial: true,
-  _count: { select: { expenses: true } },
-  b2cDetail: { select: { customerEmail: true } },
-  otpEmail: { select: { status: true, expiresAt: true } },
-  order: {
-    select: { workType: true, pickupRegionId: true, contact: { select: { contactEmail: true } } },
-  },
-
-  concerns: {
-    orderBy: { createdAt: 'desc' },
-    take: 1,
   },
 };
 
@@ -165,6 +151,8 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     findHistoryByDriverId: vi.fn().mockResolvedValue([]),
     findHistoryDetailsById: vi.fn().mockResolvedValue(null),
     findAccountsAdminUserIds: vi.fn().mockResolvedValue([]),
+    findCompanyIdByOrderId: vi.fn().mockResolvedValue(null),
+    saveDiscrepancyExplanation: vi.fn().mockResolvedValue(true),
     ...overrides,
   };
 }
@@ -348,10 +336,12 @@ describe('Get my trips', () => {
         routeShortLabel: 'Marine Drive → Infopark',
         company: 'Sharma Travels',
         vehicleNeeded: 'Sedan (AC)',
+        vehicle: null,
         distanceKm: 14,
         etaMinutes: 35,
         contactName: 'Nikhil Menon',
         contactPhone: '+919847012345',
+        contactEmail: '',
         contactCompanyLabel: 'On-site contact · Sharma Travels',
         notes: 'Pickup from main lobby.',
         startedAt: null,
@@ -365,6 +355,7 @@ describe('Get my trips', () => {
         payoutHoldStatus: 'NONE',
         walletCreditAmount: null,
         hasCloseSelfie: false,
+        expenses: [],
         closureProgress: null,
         pickupRegionId: null,
         supportContact: null,
@@ -389,6 +380,131 @@ describe('Get my trips', () => {
     const { trips } = await service.getMyTrips(assignedTrip.driverId);
 
     expect(trips[0]?.startLocation).toEqual(expected);
+  });
+
+  it('returns primary vehicle details, contactEmail, and saved expense rows', async () => {
+    const row = toPrismaTrip({ ...assignedTrip, status: 'ONGOING' });
+    const findMany = vi.fn().mockResolvedValue([{
+      ...row,
+      order: {
+        workType: null,
+        pickupRegionId: null,
+        contact: { contactEmail: 'ops@sharmatravels.example' },
+        vehicleRequirement: {
+          automatic: true,
+          isElectric: false,
+          draftVehicleData: null,
+          vehicle: {
+            id: 'veh-1',
+            makeAndModel: 'Toyota Innova Hycross',
+            registrationNumber: 'KL07CD1234',
+            transmission: 'AUTOMATIC',
+            fuelType: 'HYBRID',
+            vehicleType: 'SUV',
+          },
+          secondaryVehicle: null,
+        },
+      },
+      _count: { expenses: 1 },
+      expenses: [{
+        id: 'exp-1',
+        type: 'TOLL',
+        amount: '150.00',
+        description: 'NH bypass toll',
+        receiptPath: 'trip-expenses/exp-1.jpg',
+        status: 'SUBMITTED',
+        createdAt: new Date('2026-10-12T06:00:00.000Z'),
+      }],
+    }]);
+    const repository = new PrismaDriverTripsRepository({ trip: { findMany } } as any);
+    const service = new DriverTripsService(repository, makeStorage());
+
+    const { trips } = await service.getMyTrips(assignedTrip.driverId);
+
+    expect(trips[0]?.contactEmail).toBe('ops@sharmatravels.example');
+    expect(trips[0]?.vehicle).toEqual({
+      id: 'veh-1',
+      makeAndModel: 'Toyota Innova Hycross',
+      registrationNumber: 'KL07CD1234',
+      transmission: 'AUTOMATIC',
+      fuelType: 'HYBRID',
+      vehicleType: 'SUV',
+      automatic: true,
+      isElectric: false,
+    });
+    expect(trips[0]?.expenses).toEqual([{
+      id: 'exp-1',
+      type: 'TOLL',
+      amount: 150,
+      description: 'NH bypass toll',
+      receiptPath: 'trip-expenses/exp-1.jpg',
+      status: 'SUBMITTED',
+      createdAt: '2026-10-12T06:00:00.000Z',
+    }]);
+  });
+
+  it('returns both vehicles and two route legs for VEHICLE_CHANGE trips', async () => {
+    const row = toPrismaTrip({ ...assignedTrip, category: 'VEHICLE_CHANGE' });
+    const findMany = vi.fn().mockResolvedValue([{
+      ...row,
+      order: {
+        workType: null,
+        pickupRegionId: null,
+        contact: { contactEmail: '' },
+        vehicleRequirement: {
+          automatic: false,
+          isElectric: false,
+          draftVehicleData: null,
+          vehicle: {
+            id: 'veh-primary',
+            makeAndModel: 'Maruti Dzire',
+            registrationNumber: 'KL07AA1111',
+            transmission: 'MANUAL',
+            fuelType: 'PETROL',
+            vehicleType: 'SEDAN',
+          },
+          secondaryVehicle: {
+            id: 'veh-secondary',
+            makeAndModel: 'Hyundai Creta',
+            registrationNumber: 'KL07BB2222',
+            transmission: 'AUTOMATIC',
+            fuelType: 'DIESEL',
+            vehicleType: 'SUV',
+          },
+        },
+      },
+    }]);
+    const repository = new PrismaDriverTripsRepository({ trip: { findMany } } as any);
+    const service = new DriverTripsService(repository, makeStorage());
+
+    const { trips } = await service.getMyTrips(assignedTrip.driverId);
+    const trip = trips[0];
+
+    expect(trip?.vehicle?.registrationNumber).toBe('KL07AA1111');
+    expect(trip?.secondaryVehicle?.registrationNumber).toBe('KL07BB2222');
+    expect(trip?.vehicleChangeDetails?.legs).toHaveLength(2);
+    expect(trip?.vehicleChangeDetails?.legs[0]).toMatchObject({
+      leg: 1,
+      role: 'PRIMARY',
+      pickupAddress: 'Marine Drive, Ernakulam',
+      dropAddress: 'Infopark, Kakkanad',
+      pickup: { latitude: 9.9772, longitude: 76.2756 },
+      destination: { latitude: 10.0067, longitude: 76.3626 },
+      distanceKm: 14,
+      etaMinutes: 35,
+    });
+    expect(trip?.vehicleChangeDetails?.legs[0].vehicle?.id).toBe('veh-primary');
+    expect(trip?.vehicleChangeDetails?.legs[1]).toMatchObject({
+      leg: 2,
+      role: 'SECONDARY',
+      pickupAddress: 'Infopark, Kakkanad',
+      dropAddress: 'Marine Drive, Ernakulam',
+      pickup: { latitude: 10.0067, longitude: 76.3626 },
+      destination: { latitude: 9.9772, longitude: 76.2756 },
+      distanceKm: 14,
+      etaMinutes: 35,
+    });
+    expect(trip?.vehicleChangeDetails?.legs[1].vehicle?.id).toBe('veh-secondary');
   });
 
   it('returns an empty list when the driver has no active trips', async () => {

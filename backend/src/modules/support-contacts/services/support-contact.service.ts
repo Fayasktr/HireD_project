@@ -1,17 +1,17 @@
 import type {
   ITripSupportContactResolver,
   TripSupportContact,
-} from '@shared/ports/trip-support-contact.port.js';
+} from '@shared/ports/trip-support-contact.port';
 import type {
   DriverSupportContactsResult,
   RegionalSupportGroup,
   RegionAdminContact,
   SupportContact,
   SupportRegionSummary,
-} from '../types/support-contact.types.js';
-import type { SupportContactRepository } from '../repositories/json-support-contact.repository.js';
-import type { RegionSupportContactRepository } from '../repositories/prisma-region-support-contact.repository.js';
-import type { SupportContactInput } from '../validations/support-contact.validation.js';
+} from '../types/support-contact.types';
+import type { SupportContactRepository } from '../repositories/json-support-contact.repository';
+import type { RegionSupportContactRepository } from '../repositories/prisma-region-support-contact.repository';
+import type { SupportContactInput } from '../validations/support-contact.validation';
 
 const TRIP_SUPPORT_ROLE_PRIORITY: Record<string, number> = {
   ADMIN: 0,

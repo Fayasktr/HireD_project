@@ -18,21 +18,21 @@ import {
   CreateCompanyLoginLogRepoInput,
   CreateCompanyPasskeyRepoInput,
   CompanyTokenService,
-} from '../../src/modules/company-auth/index.js';
+} from '../../src/modules/company-auth/index';
 import {
   AccountSuspendedError,
   BadRequestError,
   InvalidCredentialsError,
   NotFoundError,
   UnauthorizedError,
-} from '../../src/shared/errors/app.error.js';
+} from '../../src/shared/errors/app.error';
 import {
   IEmailService,
   SendCompanyPasswordResetEmailInput,
   SendCompanyWelcomeEmailInput,
   SendEmailOptions,
   SendEmailResult,
-} from '../../src/shared/utils/email.util.js';
+} from '../../src/shared/utils/email.util';
 
 class MockEmailService implements IEmailService {
   public sentResetEmails: SendCompanyPasswordResetEmailInput[] = [];

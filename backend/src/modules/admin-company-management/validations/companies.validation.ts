@@ -6,9 +6,10 @@
  * ==============================================================================
  */
 
+import { CompanyCreditLedgerType } from '@prisma/client';
 import { z } from 'zod';
-import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
-import { phoneSchema } from '@shared/validation/phone.js';
+import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper';
+import { phoneSchema } from '@shared/validation/phone';
 
 export const createCompanyPriceChartBandSchema = z
   .object({
@@ -229,18 +230,6 @@ export type CreditAdjustmentSchemaInput = z.infer<typeof creditAdjustmentSchema>
 export const creditHistoryQuerySchema = z.object({
   page: z.coerce.number().int().min(1, 'Page must be at least 1').default(1),
   limit: z.coerce.number().int().min(1, 'Limit must be at least 1').max(100, 'Limit cannot exceed 100').default(20),
-  type: z
-    .enum([
-      'INITIAL_LIMIT',
-      'LIMIT_UPDATED',
-      'ORDER_RESERVED',
-      'RESERVATION_RELEASED',
-      'TRIP_BILLED',
-      'PAYMENT_RECEIVED',
-      'PARTIAL_PAYMENT',
-      'CREDIT_NOTE',
-      'REFUND',
-    ])
-    .optional(),
+  type: z.nativeEnum(CompanyCreditLedgerType).optional(),
 });
 export type CreditHistoryQuerySchemaInput = z.infer<typeof creditHistoryQuerySchema>;

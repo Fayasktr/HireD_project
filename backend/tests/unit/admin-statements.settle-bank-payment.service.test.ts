@@ -7,19 +7,19 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AdminStatementsService } from '../../src/modules/admin-statements/services/admin-statements.service.js';
-import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository.js';
+import { AdminStatementsService } from '../../src/modules/admin-statements/services/admin-statements.service';
+import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository';
 import {
   ConflictError,
   NotFoundError,
-} from '../../src/shared/errors/app.error.js';
+} from '../../src/shared/errors/app.error';
 import {
   EligibleTripEntity,
   CompanyBillingInfoEntity,
   StatementDetailWithRelations,
   SettleBankPaymentDto,
-} from '../../src/modules/admin-statements/types/admin-statements.types.js';
-import { IEmailService } from '../../src/shared/utils/email.util.js';
+} from '../../src/modules/admin-statements/types/admin-statements.types';
+import { IEmailService } from '../../src/shared/utils/email.util';
 
 describe('AdminStatementsService.settleBankPayment Unit Tests (ADM-033 / US-073)', () => {
   let repository: InMemoryAdminStatementsRepository;

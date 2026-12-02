@@ -23,13 +23,13 @@ import {
   ListExpensesResult,
   ReviewExpenseDto,
   TripExpenseStatus,
-} from '../types/admin-expenses.types.js';
+} from '../types/admin-expenses.types';
 import {
   NotFoundError,
   ConflictError,
   BadRequestError,
   UnauthorizedError,
-} from '../../../shared/errors/app.error.js';
+} from '../../../shared/errors/app.error';
 
 export class AdminExpensesService implements IAdminExpensesService {
   constructor(private readonly repository: IAdminExpensesRepository) {}

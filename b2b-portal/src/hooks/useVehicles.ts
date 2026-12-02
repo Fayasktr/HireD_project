@@ -13,6 +13,7 @@ import {
 import type { CompanyVehicle } from '../components/dashboard/fleetTypes';
 import { useDashboardCountsActions } from './useDashboardCounts';
 import { QUERY_KEYS } from '../config/queryKeys';
+import { VEHICLE_STATUS } from '../constants/vehicleConstants';
 
 /**
  * Hook to retrieve the list of vehicles belonging to the authenticated company.
@@ -88,7 +89,7 @@ export function useVehicleMutations() {
                   ...(payload.fuelType !== undefined && { fuelType: payload.fuelType }),
                   ...(payload.vehicleType !== undefined && { vehicleType: payload.vehicleType }),
                   ...(payload.isAvailable !== undefined && {
-                    status: payload.isAvailable ? 'available' : 'on_trip',
+                    status: payload.isAvailable ? VEHICLE_STATUS.AVAILABLE : VEHICLE_STATUS.ON_TRIP,
                   }),
                 }
               : v

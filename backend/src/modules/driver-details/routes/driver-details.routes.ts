@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { createDriverAccessTokenMiddleware, createDriverSessionMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware.js';
-import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
-import { DriverDetailsController } from '../controllers/driver-details.controller.js';
-import { reportDriverS3UploadFailure } from '../../../shared/storage/driver-s3-upload-failure.controller.js';
+import { createDriverAccessTokenMiddleware, createDriverSessionMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware';
+import { asyncHandler } from '../../../shared/utils/async.handler.util';
+import { DriverDetailsController } from '../controllers/driver-details.controller';
+import { reportDriverS3UploadFailure } from '../../../shared/storage/driver-s3-upload-failure.controller';
 
 export function createDriverDetailsRouter(controller: DriverDetailsController): Router {
   const router = Router();

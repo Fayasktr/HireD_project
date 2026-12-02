@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
-import type { PrivateObjectStorage } from '../../../shared/storage/private-object-storage.js';
-import { IDriverTripsRepository, TripRecord } from '../repositories/driver-trips.repository.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error';
+import type { PrivateObjectStorage } from '../../../shared/storage/private-object-storage';
+import { IDriverTripsRepository, TripRecord } from '../repositories/driver-trips.repository';
 import {
   AddTripExpenseDto,
   ExpenseReceiptUploadResult,
   RequestExpenseReceiptUploadDto,
-} from '../types/driver-trips.types.js';
-import { TripStatePolicy, tripStatePolicy } from './trip-state.policy.js';
+} from '../types/driver-trips.types';
+import { TripStatePolicy, tripStatePolicy } from './trip-state.policy';
 
 const ALLOWED_RECEIPT_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_RECEIPT_SIZE_BYTES = 10 * 1024 * 1024;

@@ -7,10 +7,10 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
-import { OrderAttemptTreeDbRecord } from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError } from '../../src/shared/errors/app.error.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
+import { OrderAttemptTreeDbRecord } from '../../src/modules/admin-orders/types/admin-orders.types';
+import { NotFoundError } from '../../src/shared/errors/app.error';
 
 describe('AdminOrdersService.getOrderAttemptTree Unit Tests (ADM-022 / US-052)', () => {
   let repository: InMemoryAdminOrdersRepository;

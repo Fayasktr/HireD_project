@@ -4,13 +4,13 @@
 | :--- | :--- |
 | **Document Title** | HireD Master Codebase, Directory Hierarchy & Folder Structure Specification |
 | **Deliverable ID** | Master Deliverable 05-C (Architecture Series) |
-| **Document Version** | 1.0.0 (Production-Grade Release Baseline) |
-| **System Classification** | Enterprise B2B Commercial Driver Dispatch & Fleet Mobility Platform |
+| **Document Version** | 2.0.0 (Current Production Release Baseline) |
+| **System Classification** | Enterprise B2B & B2C Commercial Driver Dispatch & Fleet Mobility Platform |
 | **Target Audience** | Principal Architects, Senior Backend Engineers, Full-Stack Engineers, DevOps/SREs, QA Engineers |
-| **Monorepo Directory** | [`CodeCrew/backend/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend) |
+| **Monorepo Directory** | [`backend/`](../../backend) |
 | **Naming Convention** | Full Dot Notation (`<domain>.<surface>.<role>.ts`) & Kebab-Case Folders |
 | **Status** | Approved & Authoritative Directory Baseline |
-| **Last Updated** | October 2026 |
+| **Last Updated** | December 2026 |
 
 ---
 
@@ -54,7 +54,7 @@
 
 > **Real-World Analogy:**  
 > Imagine a modern multi-tenant commercial office skyscraper. Instead of building 21 separate tiny shacks across the city connected by congested roads (microservices), the developer constructs a single, high-strength tower. Inside the tower, every department has its own private, secure suite with a solid door, its own staff, and strict entry protocols (modular monolith). The suites share the building's central electrical grid, plumbing, and elevators (shared infrastructure kernel), but no employee can reach through the wall into another department's filing cabinet.  
-> In HireD, the backend is architected as a **Modular Monolith**. It executes inside a single Node.js runtime process, sharing database connection pools and memory, while strictly enforcing physical directory boundaries and layer separations between its **21 business domains**.
+> In HireD, the backend is architected as a **Modular Monolith**. It executes inside a single Node.js runtime process, sharing database connection pools and memory, while strictly enforcing physical directory boundaries and layer separations between its **35 business domains** and **7 background jobs**.
 
 ### 1.2 The 3-Tiered Architectural Organization
 
@@ -70,7 +70,7 @@ The codebase is organized into three distinct operational tiers:
                                          ▼
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
 │                         TIER 2: DOMAIN BUSINESS CORE (MODULES)                                   │
-│  - 21 Business Modules: auth, admin-orders, driver-trips, admin-statements, driver-wallet...    │
+│  - 35 Business Modules: auth, admin-orders, driver-trips, admin-statements, driver-wallet...    │
 │  - Domain Services: Pure business invariants, state machines, financial calculations (85/15)     │
 │  - Repositories: Encapsulated Prisma / SQL data access; zero SQL leaks to upper layers           │
 │  - Public Module Facades: index.ts exposing factory functions for Clean Dependency Injection     │
@@ -193,7 +193,7 @@ const CreateOrderSchema = z.object({ pickup: z.string() }).strict();
 
 # 3. Master File-by-File Directory Tree
 
-The complete, definitive directory hierarchy of [`CodeCrew/backend/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend) is organized as follows:
+The complete, definitive directory hierarchy of [`backend/`](../../backend) is organized as follows:
 
 ```text
 CodeCrew/backend/
@@ -209,7 +209,7 @@ CodeCrew/backend/
 ├── README.md                                         # Backend engineering onboarding manual
 │
 ├── prisma/                                           # Relational Database Schema & Migrations
-│   ├── schema.prisma                                 # Single source of truth: 37 models, enums & relations
+│   ├── schema.prisma                                 # Single source of truth: 63 models, enums & relations
 │   └── migrations/                                   # Sequential, version-controlled SQL migrations
 │       ├── 20261015000000_init/migration.sql
 │       ├── 20261018000000_add_kyc_status/migration.sql
@@ -498,31 +498,45 @@ CodeCrew/backend/
 
 ---
 
-# 4. Module Responsibility Matrix for All 21 Production Domains
+# 4. Module Responsibility Matrix for All 35 Production Domains
 
-| # | Domain Module Name | Subsystem | Target Surface | Architectural Scope & Core Invariants | Key Prisma Models |
-| :---: | :--- | :--- | :--- | :--- | :--- |
-| **01** | `auth` | Subsystem A: Identity | Admin Web | Staff & Super Admin JWT auth, refresh token rotation, password recovery, session invalidation. | `User`, `AuthSession` |
-| **02** | `super-admin-management` | Subsystem A: Identity | Admin Web | Staff account creation, role assignments (`DISPATCHER`, `FINANCE`), anti-lockout invariant (last Super Admin cannot be demoted). | `User`, `AuditLog` |
-| **03** | `company-auth` | Subsystem A: Identity | B2B Portal | Corporate partner authentication, tenant scoping, secure password hashing with Argon2id. | `CompanyUser`, `Company` |
-| **04** | `driver-auth` | Subsystem A: Identity | Driver Mobile | Mobile driver telephone number + PIN authentication, session refresh token issuance. | `Driver`, `DriverSession` |
-| **05** | `admin-company-management`| Subsystem B: Fleet | Admin Web | B2B corporate client onboarding, credit limits, contractual rate split configuration (default 85/15). | `Company`, `ContractRate` |
-| **06** | `company-vehicles` | Subsystem B: Fleet | B2B Portal | Corporate client vehicle asset registration (Tata Ace, Eicher, BharatBenz), fitness certificates, RC. | `Vehicle`, `Company` |
-| **07** | `company-dashboard` | Subsystem B: Fleet | B2B Portal | Corporate client overview, active freight runs, month-to-date transit spend, delivery metrics. | `Company`, `Order`, `Trip` |
-| **08** | `driver-onboarding` | Subsystem C: Driver | Driver Mobile | Mobile 4-document KYC intake (Driving License, Aadhaar, PAN, Police Clearance) via S3 presigned URLs. | `DriverDocument`, `Driver` |
-| **09** | `admin-drivers` | Subsystem C: Driver | Admin Web | Centralized driver vetting desk, document split-view, 1-Click activation (`status = 'ACTIVE'`). | `Driver`, `DriverDocument` |
-| **10** | `driver-details` | Subsystem C: Driver | Driver Mobile | Personal driver profile, assigned vehicle class permissions, blood group, emergency contacts. | `DriverProfile`, `Driver` |
-| **11** | `driver-availability` | Subsystem C: Driver | Driver Mobile | Driver shift calendar, daily scheduled availability windows, leave declarations. | `DriverShift`, `Driver` |
-| **12** | `driver-online-status` | Subsystem C: Driver | Driver Mobile | Real-time duty toggle (`is_online = true/false`), periodic GPS heartbeat pings for roster visibility. | `DriverStatus`, `LocationPing` |
-| **13** | `company-trip-requests` | Subsystem D: Dispatch | B2B Portal | Corporate self-service booking desk, Google Maps distance calculation, transit duration estimation. | `Order`, `Vehicle` |
-| **14** | `admin-orders` | Subsystem D: Dispatch | Admin Web | Dual-channel triage (Portal + `source = 'MANUAL_PHONE'`), pricing confirmation, 85/15 split freeze, 1-click dispatch. | `Order`, `Trip`, `Driver` |
-| **15** | `driver-trips` | Subsystem D: Dispatch | Driver Mobile | 4-step journey execution: selfie proof, slide-to-start, expense logging, destination 6-digit drop OTP verification. | `Trip`, `TripPayrollRecord` |
-| **16** | `admin-telemetry` | Subsystem D: Dispatch | Admin Web | Live fleet map, real-time GPS vehicle tracking, breadcrumb waypoint polylines, transit delay detection. | `TripLocation`, `Vehicle` |
-| **17** | `admin-recovery` | Subsystem E: Recovery | Admin Web | On-road vehicle breakdown triage, incident recovery trees, audited emergency driver replacement. | `TripIncident`, `Trip` |
-| **18** | `admin-expenses` | Subsystem F: Finance | Admin Web | In-transit driver expense auditing (Fastag tolls, fuel, parking receipts) before final trip settlement. | `TripExpense`, `Trip` |
-| **19** | `driver-wallet` | Subsystem F: Finance | Driver Mobile | Real-time driver wallet balance, immutable credit transactions, instant payout withdrawal history. | `Wallet`, `WalletTransaction` |
-| **20** | `admin-statements` | Subsystem F: Finance | Admin Web | Two-Person Corporate Invoicing (Rule INV-4: `creator_admin_id != verifier_admin_id`), GST invoice generation. | `Statement`, `StatementItem` |
-| **21** | `admin-reports` | Subsystem F: Finance | Admin Web | Operations analytics, gross platform volume (GPV), fleet utilization rates, driver earnings summaries. | `Order`, `Trip`, `Statement` |
+| # | Domain Module Name | Subsystem | Target Surface | Architectural Scope & Core Invariants |
+| :---: | :--- | :--- | :--- | :--- |
+| **01** | `auth` | Subsystem A: Identity | Admin Web | Staff & Super Admin JWT auth, refresh token rotation, password recovery. |
+| **02** | `admin-profile` | Subsystem A: Identity | Admin Web | Staff self-profile & account preferences. |
+| **03** | `super-admin-management` | Subsystem A: Identity | Admin Web | Staff account creation, role assignments, anti-lockout invariant. |
+| **04** | `regions` | Subsystem A: Identity | Public & Admin | Operating regions & geofence configuration. |
+| **05** | `company-auth` | Subsystem A: Identity | B2B Portal | Corporate partner authentication, tenant scoping, WebAuthn passkeys, Argon2id. |
+| **06** | `driver-auth` | Subsystem A: Identity | Driver Mobile | Mobile driver phone + OTP authentication, session refresh token issuance. |
+| **07** | `admin-company-management`| Subsystem B: Fleet | Admin Web | B2B corporate client onboarding, credit limits, suspension & lifecycle. |
+| **08** | `company-vehicles` | Subsystem B: Fleet | B2B Portal | Corporate client vehicle asset registration, RC & fitness tracking. |
+| **09** | `company-dashboard` | Subsystem B: Fleet | B2B Portal | Corporate client overview, active freight runs, analytics & badge counts. |
+| **10** | `company-statements` | Subsystem B: Fleet | B2B Portal | Corporate monthly statements & invoice downloads. |
+| **11** | `driver-onboarding` | Subsystem C: Driver | Driver Mobile | Mobile multi-step KYC intake (DL, Aadhaar, PAN, PCC) via S3 presigned URLs. |
+| **12** | `admin-drivers` | Subsystem C: Driver | Admin Web | Centralized driver vetting desk, document split-view, KYC activation. |
+| **13** | `driver-details` | Subsystem C: Driver | Driver Mobile | Personal driver profile, bank verification, emergency contacts. |
+| **14** | `driver-availability` | Subsystem C: Driver | Driver Mobile | Driver shift calendar & daily availability windows. |
+| **15** | `driver-online-status` | Subsystem C: Driver | Driver Mobile | Real-time duty toggle (`is_online`), periodic GPS heartbeat pings. |
+| **16** | `leave-requests` | Subsystem C: Driver | Driver & Admin | Driver leave requests, SLA escalation & staff approval. |
+| **17** | `company-trip-requests` | Subsystem D: Dispatch | B2B Portal | Corporate self-service booking desk, route/fare estimation & trip categories. |
+| **18** | `admin-orders` | Subsystem D: Dispatch | Admin Web | Dual-channel triage (Portal + `MANUAL_PHONE`), pricing confirmation & dispatch. |
+| **19** | `admin-dashboard` | Subsystem D: Dispatch | Admin Web | Operations command dashboard KPIs & today's trips triage. |
+| **20** | `driver-trips` | Subsystem D: Dispatch | Driver Mobile | Journey execution: selfie proof, slide-to-start, expenses, closure OTP. |
+| **21** | `b2c-trips` | Subsystem D: Dispatch | Admin & Public | B2C trip creation, scheduling & public live tracking links. |
+| **22** | `trip-logs` | Subsystem D: Dispatch | Admin Web | Immutable trip activity & audit event logs. |
+| **23** | `trip-odometer` | Subsystem D: Dispatch | Driver & Admin | Start/end odometer photo capture, GPS verification & discrepancy checks. |
+| **24** | `admin-telemetry` | Subsystem D: Dispatch | Admin Web | Live fleet map, real-time GPS vehicle tracking & transit delay detection. |
+| **25** | `admin-recovery` | Subsystem D: Dispatch | Admin Web | On-road breakdown triage, incident recovery & driver reassignment. |
+| **26** | `work-type-templates` | Subsystem D: Dispatch | B2B & Admin | Configurable work type checklist templates for `OTHER_WORKS` trips. |
+| **27** | `support-contacts` | Subsystem D: Dispatch | Public & Driver | Regional & trip-scoped support desk contact resolution. |
+| **28** | `notifications` | Subsystem E: Notify | All Surfaces | Cross-surface FCM push & in-app notification hub. |
+| **29** | `financial-ledger` | Subsystem F: Finance | All Surfaces | Cross-surface transaction ledger & audit trail. |
+| **30** | `admin-price-charts` | Subsystem F: Finance | Admin & B2B | Regional & client-specific rate cards & fare calculation. |
+| **31** | `admin-approvals` | Subsystem F: Finance | Admin Web | Dual-control approval queue & SLA escalation workflows. |
+| **32** | `admin-expenses` | Subsystem F: Finance | Admin Web | In-transit driver expense auditing (tolls, fuel, parking receipts). |
+| **33** | `driver-wallet` | Subsystem F: Finance | Driver Mobile | Real-time driver wallet balance, credit transactions & payout history. |
+| **34** | `admin-statements` | Subsystem F: Finance | Admin Web | Two-Person Corporate Invoicing (Rule INV-4), GST invoice generation. |
+| **35** | `admin-reports` | Subsystem F: Finance | Admin Web | Operations analytics, GPV, fleet utilization & driver earnings summaries. |
 
 ---
 
@@ -531,7 +545,7 @@ CodeCrew/backend/
 This guide walks a developer through authoring a feature bottom-to-top, strictly adhering to HireD's Clean Architecture standards.
 
 ### 5.1 Phase 1: Database Migration & Schema Invariants
-1. Update [`CodeCrew/backend/prisma/schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma) with explicit field attributes, foreign keys, and indexes:
+1. Update [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) with explicit field attributes, foreign keys, and indexes:
    ```prisma
    model TripIncident {
      id          String   @id @default(uuid())
@@ -704,16 +718,16 @@ Verify feature completeness before submitting:
 
 | Subsystem Component | Direct Link to Repository Implementation |
 | :--- | :--- |
-| **Prisma Schema Definition** | [`CodeCrew/backend/prisma/schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma) |
-| **Fail-Fast Environment Boot** | [`CodeCrew/backend/src/config/env.config.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/env.config.ts) |
-| **Express App & Route Ingress** | [`CodeCrew/backend/src/app.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/app.ts) |
-| **HTTP Server & Signal Handling** | [`CodeCrew/backend/src/server.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/server.ts) |
-| **Shared Error Hierarchy** | [`CodeCrew/backend/src/shared/errors/app.error.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/errors/app.error.ts) |
-| **JWT Authentication Guard** | [`CodeCrew/backend/src/shared/middleware/authenticate.middleware.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/middleware/authenticate.middleware.ts) |
-| **RBAC Role Authorization Guard**| [`CodeCrew/backend/src/shared/middleware/require-role.middleware.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/middleware/require-role.middleware.ts) |
-| **Honeypot Anti-Bot Defense** | [`CodeCrew/backend/src/shared/middleware/honeypot.middleware.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/middleware/honeypot.middleware.ts) |
-| **Generic Zod Boundary Validator**| [`CodeCrew/backend/src/shared/middleware/validate-request.middleware.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/middleware/validate-request.middleware.ts) |
-| **Structured Pino Logger** | [`CodeCrew/backend/src/shared/logging/pino.logger.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/logging/pino.logger.ts) |
+| **Prisma Schema Definition** | [`CodeCrew/backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) |
+| **Fail-Fast Environment Boot** | [`CodeCrew/backend/src/config/env.config.ts`](../../backend/src/config/env.config.ts) |
+| **Express App & Route Ingress** | [`CodeCrew/backend/src/app.ts`](../../backend/src/app.ts) |
+| **HTTP Server & Signal Handling** | [`CodeCrew/backend/src/server.ts`](../../backend/src/server.ts) |
+| **Shared Error Hierarchy** | [`CodeCrew/backend/src/shared/errors/app.error.ts`](../../backend/src/shared/errors/app.error.ts) |
+| **JWT Authentication Guard** | [`CodeCrew/backend/src/shared/middleware/authenticate.middleware.ts`](../../backend/src/shared/middleware/authenticate.middleware.ts) |
+| **RBAC Role Authorization Guard**| [`CodeCrew/backend/src/shared/middleware/require-role.middleware.ts`](../../backend/src/shared/middleware/require-role.middleware.ts) |
+| **Honeypot Anti-Bot Defense** | [`CodeCrew/backend/src/shared/middleware/honeypot.middleware.ts`](../../backend/src/shared/middleware/honeypot.middleware.ts) |
+| **Generic Zod Boundary Validator**| [`CodeCrew/backend/src/shared/middleware/validate-request.middleware.ts`](../../backend/src/shared/middleware/validate-request.middleware.ts) |
+| **Structured Pino Logger** | [`CodeCrew/backend/src/shared/logging/pino.logger.ts`](../../backend/src/shared/logging/pino.logger.ts) |
 
 ---
 

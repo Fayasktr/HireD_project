@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AvailabilityResponseStatus, LeaveRequestStatus, type PrismaClient } from '@prisma/client';
-import { BadRequestError, ForbiddenError } from '../../src/shared/errors/app.error.js';
-import { PrismaLeaveRequestRepository } from '@modules/leave-requests/repositories/leave-request.repository.js';
-import { LeaveRequestService } from '../../src/modules/leave-requests/services/leave-request.service.js';
+import { BadRequestError, ForbiddenError } from '../../src/shared/errors/app.error';
+import { PrismaLeaveRequestRepository } from '@modules/leave-requests/repositories/leave-request.repository';
+import { LeaveRequestService } from '../../src/modules/leave-requests/services/leave-request.service';
 import {
   FirstWeekAvailabilityEntryDto,
   ILeaveRequestRepository,
   LeaveRequestRecord,
   PromptCandidate,
-} from '../../src/modules/leave-requests/types/leave-request.types.js';
-import { INotificationService } from '../../src/modules/notifications/index.js';
+} from '../../src/modules/leave-requests/types/leave-request.types';
+import { INotificationService } from '../../src/modules/notifications/index';
 
 interface TestDriver {
   id: string;
@@ -45,9 +45,10 @@ class InMemoryLeaveRequestRepository implements ILeaveRequestRepository {
     return this.rows.get(id) ?? null;
   }
 
-  async findDriverCalendarRows(driverId: string, fromDate: string) {
+  async findDriverCalendarRows(driverId: string, fromDate: string, checkInDate: string) {
     return [...this.rows.values()]
       .filter((r) => r.driverId === driverId && r.forDate >= fromDate)
+      .filter((r) => r.forDate === checkInDate || r.responseStatus === AvailabilityResponseStatus.NO)
       .sort((a, b) => a.forDate.localeCompare(b.forDate));
   }
 

@@ -1,3 +1,4 @@
+import { ORDER_STATUS } from '@/constants/orderStatuses';
 import type { TransportationRequestItem } from './myRequestsTypes';
 
 /**
@@ -15,11 +16,11 @@ import type { TransportationRequestItem } from './myRequestsTypes';
 export function normalizeTripStatus(status?: string, rawApiStatus?: string): string {
   const normRaw = (rawApiStatus || '').toUpperCase();
   if (normRaw) {
-    if (normRaw === 'PENDING' || normRaw === 'PENDING_REVIEW') return 'RECEIVED';
+    if (normRaw === 'PENDING' || normRaw === 'PENDING_REVIEW') return ORDER_STATUS.RECEIVED;
     return normRaw;
   }
   const normStatus = (status || '').toUpperCase();
-  if (normStatus === 'PENDING' || normStatus === 'PENDING_REVIEW') return 'RECEIVED';
+  if (normStatus === 'PENDING' || normStatus === 'PENDING_REVIEW') return ORDER_STATUS.RECEIVED;
   return normStatus;
 }
 
@@ -28,7 +29,7 @@ export function normalizeTripStatus(status?: string, rawApiStatus?: string): str
  */
 export function isReceivedStatus(status?: string, rawApiStatus?: string): boolean {
   const norm = normalizeTripStatus(status, rawApiStatus);
-  return norm === 'RECEIVED' || norm === 'HELD_FOR_CREDIT_APPROVAL';
+  return norm === ORDER_STATUS.RECEIVED || norm === ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL;
 }
 
 /**
@@ -37,11 +38,11 @@ export function isReceivedStatus(status?: string, rawApiStatus?: string): boolea
 export function isAcceptedStatus(status?: string, rawApiStatus?: string): boolean {
   const norm = normalizeTripStatus(status, rawApiStatus);
   return (
-    norm === 'ACCEPTED' ||
+    norm === ORDER_STATUS.ACCEPTED ||
     norm === 'IN_PROGRESS' ||
-    norm === 'DRIVER_ASSIGNED' ||
-    norm === 'ONGOING' ||
-    norm === 'COMPLETED'
+    norm === ORDER_STATUS.DRIVER_ASSIGNED ||
+    norm === ORDER_STATUS.ONGOING ||
+    norm === ORDER_STATUS.COMPLETED
   );
 }
 

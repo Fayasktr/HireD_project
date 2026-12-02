@@ -1,5 +1,5 @@
-import { ACTIVE_TRIP_STATUSES, delayedTripCondition } from '@shared/utils/dashboard-trip-delay.util.js';
-import { regionalApprovalWhere } from '@shared/utils/approval-region-scope.util.js';
+import { ACTIVE_TRIP_STATUSES, delayedTripCondition } from '@shared/utils/dashboard-trip-delay.util';
+import { regionalApprovalWhere } from '@shared/utils/approval-region-scope.util';
 import {
   ApprovalStatus,
   AvailabilityResponseStatus,
@@ -25,7 +25,7 @@ import type {
   IAdminDashboardRepository,
   OperationsSummaryDto,
   RawDashboardTripRecord,
-} from '../types/admin-dashboard.types.js';
+} from '../types/admin-dashboard.types';
 
 const COMPLETED_TRIP_STATUSES: TripStatus[] = [
   TripStatus.CLOSED,

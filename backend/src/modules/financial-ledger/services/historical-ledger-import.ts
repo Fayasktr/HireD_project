@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { postDriverPayout, postTripEarning } from '../repositories/ledger-posting.repository.js';
-import { postStatementCharge, postStatementPayment, statementInvoiceTotal } from '../repositories/statement-posting.js';
+import { postDriverPayout, postTripEarning } from '../repositories/ledger-posting.repository';
+import { postStatementCharge, postStatementPayment, statementInvoiceTotal } from '../repositories/statement-posting';
 
 /** Explicit operator action only; never run automatically on application startup. */
 export async function importHistoricalLedger(db: PrismaClient, apply = false) {

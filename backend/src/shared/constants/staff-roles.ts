@@ -32,8 +32,10 @@ export const STAFF_ROLE_GROUPS = {
   DRIVER_DIRECTORY_READ: ['SUPER_ADMIN', 'ADMIN', 'HR', 'OPERATIONS_EXECUTIVE', 'LEAD_HEAD'] as const,
   DRIVER_MANAGEMENT: ['SUPER_ADMIN', 'ADMIN', 'HR'] as const,
   DRIVER_ADMIN_APPROVAL: ['SUPER_ADMIN', 'ADMIN'] as const,
+  OUTSOURCED_PAYOUT_REVIEW: ['SUPER_ADMIN', 'ADMIN', 'LEAD_HEAD'] as const,
   COMPANY_WRITE: ['SUPER_ADMIN', 'ADMIN'] as const,
   COMPANY_SPLITS: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTS'] as const,
+  PRICE_CHART_WRITE: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTS', 'HR'] as const,
   REPORTS_FINANCIAL: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTS', 'LEAD_HEAD'] as const,
   REPORTS_OPERATIONAL: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'ACCOUNTS', 'LEAD_HEAD'] as const,
   REPORTS_DRIVER_ACTIVITY: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'HR', 'ACCOUNTS', 'LEAD_HEAD'] as const,
@@ -54,4 +56,8 @@ export function hasPriceVisibility(user: { role?: string; canViewPrices?: boolea
     return Boolean(user.canViewPrices);
   }
   return false;
+}
+
+export function hasTripOtpVisibility(role: string | undefined | null): boolean {
+  return role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'OPERATIONS_EXECUTIVE';
 }

@@ -1,9 +1,9 @@
-import { BadRequestError } from '@shared/errors/app.error.js';
+import { BadRequestError } from '@shared/errors/app.error';
 import {
   DEFAULT_ROUTE_TOLERANCE_PERCENT,
   evaluateRouteDistanceTolerance,
-} from '@shared/routing/route-tolerance.util.js';
-import { TripPayoutHoldStatus } from '../types/driver-trips.types.js';
+} from '@shared/routing/route-tolerance.util';
+import { TripPayoutHoldStatus } from '../types/driver-trips.types';
 
 const DISCREPANCY_THRESHOLD_PERCENT = DEFAULT_ROUTE_TOLERANCE_PERCENT;
 

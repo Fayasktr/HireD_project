@@ -1,13 +1,13 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '@shared/database/prisma.js';
+import { prisma as defaultPrisma } from '@shared/database/prisma';
 import {
   createLeaveRequestsModule,
   ILeaveRequestService,
-} from '@modules/leave-requests/index.js';
-import { DriverAvailabilityController } from './controllers/driver-availability.controller.js';
-import { PrismaDriverAvailabilityRepository } from './repositories/driver-availability.repository.js';
-import { createDriverAvailabilityRouter } from './routes/driver-availability.routes.js';
-import { DriverAvailabilityService } from './services/driver-availability.service.js';
+} from '@modules/leave-requests/index';
+import { DriverAvailabilityController } from './controllers/driver-availability.controller';
+import { PrismaDriverAvailabilityRepository } from './repositories/driver-availability.repository';
+import { createDriverAvailabilityRouter } from './routes/driver-availability.routes';
+import { DriverAvailabilityService } from './services/driver-availability.service';
 
 export function createDriverAvailabilityModule(
   db: PrismaClient = defaultPrisma,

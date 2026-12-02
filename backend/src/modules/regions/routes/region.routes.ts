@@ -1,15 +1,15 @@
 import { RequestHandler, Router } from 'express';
-import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
-import { validateBody, validateParams, validateQuery } from '../../../shared/middleware/validate-request.middleware.js';
-import { RegionController } from '../controllers/region.controller.js';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles';
+import { validateBody, validateParams, validateQuery } from '../../../shared/middleware/validate-request.middleware';
+import { RegionController } from '../controllers/region.controller';
 import {
   createRegionSchema,
   listPublicRegionsQuerySchema,
   listRegionsQuerySchema,
   regionIdParamSchema,
   updateRegionSchema,
-} from '../validations/region.validation.js';
+} from '../validations/region.validation';
 
 export function createPublicRegionsRouter(controller: RegionController): Router {
   const router = Router();

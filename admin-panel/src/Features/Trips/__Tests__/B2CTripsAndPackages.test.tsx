@@ -7,6 +7,7 @@ import { B2CPackagesModal } from '../Components/B2CPackagesModal'
 import { CreateB2CTripModal } from '../Components/CreateB2CTripModal'
 import { TripDetailDrawer } from '../Components/TripDetailDrawer'
 import { B2CInvoiceModal } from '../Components/B2CInvoiceModal'
+import { b2cApi } from '../Api/B2CApi'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { resetTestDatabase } from '@/Test/Handlers'
 import type { Trip, B2CInvoiceResponse } from '../Types'
@@ -22,6 +23,7 @@ function createTestQueryClient() {
 
 describe('Workstream 5: B2C Trips, Packages, OTP Link & Invoicing Suite', () => {
   beforeEach(() => {
+    vi.restoreAllMocks()
     resetTestDatabase()
     useAuthStore.getState().clearSession()
     useAuthStore.getState().setSession({
@@ -177,6 +179,135 @@ describe('Workstream 5: B2C Trips, Packages, OTP Link & Invoicing Suite', () => 
         expect(handleClose).toHaveBeenCalledTimes(1)
       })
     })
+
+    it('opens date-time picker on click, shows +91 dial code, and sends map-picked coordinates', async () => {
+      const user = userEvent.setup()
+      const queryClient = createTestQueryClient()
+      const createSpy = vi.spyOn(b2cApi, 'createB2CTrip')
+      const handleSuccess = vi.fn()
+
+      render(
+        <QueryClientProvider client={queryClient}>
+          <CreateB2CTripModal isOpen={true} onClose={() => {}} onSuccess={handleSuccess} />
+        </QueryClientProvider>
+      )
+
+      // 1. Country code trigger displays full "+91" inside compact auto-sized container
+      const countryCodeSpan = screen.getAllByText('🇮🇳 +91').find((el) => el.tagName === 'SPAN')
+      expect(countryCodeSpan).toBeDefined()
+      expect(countryCodeSpan?.closest('.w-auto.shrink-0')).not.toBeNull()
+      expect(countryCodeSpan?.closest('.w-28')).toBeNull()
+      expect(countryCodeSpan?.closest('.w-20')).toBeNull()
+
+      // 2. Clicking Scheduled Date & Time triggers native showPicker()
+      const timeInput = screen.getByLabelText(/Scheduled Date & Time \*/i) as HTMLInputElement
+      const showPickerMock = vi.fn()
+      timeInput.showPicker = showPickerMock
+      await user.click(timeInput)
+      expect(showPickerMock).toHaveBeenCalledTimes(1)
+
+      // 3. Pick Pickup & Drop addresses from LocationPickerModal
+      await user.click(screen.getByLabelText(/Pickup Address \*/i))
+      expect(await screen.findByRole('heading', { name: /Select Pickup Location/i })).toBeInTheDocument()
+      await user.type(
+        screen.getByPlaceholderText(/Search street, landmark, area, or city/i),
+        'Lulu'
+      )
+      await user.click(await screen.findByText('Lulu International Shopping Mall'))
+      await user.click(screen.getByRole('button', { name: /Confirm Location/i }))
+
+      await waitFor(() => {
+        expect(screen.queryByRole('heading', { name: /Select Pickup Location/i })).not.toBeInTheDocument()
+      })
+
+      await user.click(screen.getByLabelText(/Destination Drop Address \*/i))
+      expect(await screen.findByRole('heading', { name: /Select Destination/i })).toBeInTheDocument()
+      await user.type(
+        screen.getByPlaceholderText(/Search street, landmark, area, or city/i),
+        'Airport'
+      )
+      await user.click(await screen.findByText('Cochin International Airport (COK)'))
+      await user.click(screen.getByRole('button', { name: /Confirm Location/i }))
+
+      await waitFor(() => {
+        expect(screen.queryByRole('heading', { name: /Select Destination/i })).not.toBeInTheDocument()
+      })
+
+      await user.type(screen.getByLabelText(/Customer Full Name \*/i), 'Meera Nambiar')
+      await user.type(screen.getByLabelText(/Customer Phone Number/i), '9847112233')
+
+      const driverSelect = screen.getByRole('combobox', { name: /Assigned Driver \*/i })
+      await waitFor(() => {
+        expect(within(driverSelect).getByText(/Sunil Kulkarni/i)).toBeInTheDocument()
+      })
+      await user.selectOptions(driverSelect, 'drv-101')
+      await user.type(timeInput, '2026-12-03T10:30')
+
+      await user.click(screen.getByRole('button', { name: /Book B2C Trip/i }))
+
+      await waitFor(() => {
+        expect(handleSuccess).toHaveBeenCalledTimes(1)
+      })
+      expect(createSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pickupAddress: 'Lulu International Shopping Mall, Edappally, Kochi, Kerala 682024',
+          pickupLatitude: 10.0278,
+          pickupLongitude: 76.3081,
+          dropAddress: 'Cochin International Airport Cargo Terminal, Nedumbassery, Ernakulam, Kerala 683111',
+          dropLatitude: 10.1518,
+          dropLongitude: 76.4019,
+        })
+      )
+    }, 15000)
+
+    it('validates B2C customer phone according to the selected country code', async () => {
+      const user = userEvent.setup()
+      const queryClient = createTestQueryClient()
+      const createSpy = vi.spyOn(b2cApi, 'createB2CTrip')
+      const handleSuccess = vi.fn()
+
+      render(
+        <QueryClientProvider client={queryClient}>
+          <CreateB2CTripModal isOpen={true} onClose={() => {}} onSuccess={handleSuccess} />
+        </QueryClientProvider>
+      )
+
+      // Select UAE (+971) via the PhoneInput container's country dropdown trigger
+      const phoneGroup = screen.getByTestId('phone-input-group')
+      await user.click(within(phoneGroup).getByTestId('dropdown-trigger'))
+      await user.click(within(phoneGroup).getByRole('option', { name: /United Arab Emirates/i }))
+
+      await user.type(screen.getByLabelText(/Customer Full Name \*/i), 'Faisal Al Mansoor')
+      const phoneInput = screen.getByLabelText(/Customer Phone Number/i)
+      await user.type(phoneInput, '12345')
+      await user.type(screen.getByLabelText(/Pickup Address \*/i), 'Marina Mall, Dubai')
+      await user.type(screen.getByLabelText(/Destination Drop Address \*/i), 'Dubai Airport T3')
+
+      const driverSelect = screen.getByRole('combobox', { name: /Assigned Driver \*/i })
+      await waitFor(() => {
+        expect(within(driverSelect).getByText(/Sunil Kulkarni/i)).toBeInTheDocument()
+      })
+      await user.selectOptions(driverSelect, 'drv-101')
+      await user.type(screen.getByLabelText(/Scheduled Date & Time \*/i), '2026-12-03T14:00')
+
+      await user.click(screen.getByRole('button', { name: /Book B2C Trip/i }))
+      expect(await screen.findByText(/Enter a valid 8-9 digit UAE \(\+971\) phone number\./i)).toBeInTheDocument()
+      expect(createSpy).not.toHaveBeenCalled()
+
+      // Fix to valid 9-digit UAE mobile number
+      await user.clear(phoneInput)
+      await user.type(phoneInput, '501234567')
+      await user.click(screen.getByRole('button', { name: /Book B2C Trip/i }))
+
+      await waitFor(() => {
+        expect(handleSuccess).toHaveBeenCalledTimes(1)
+      })
+      expect(createSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          customerPhone: '+971501234567',
+        })
+      )
+    }, 15000)
   })
 
   describe('3. B2C Trip Drawer, OTP Link & Invoicing (FR-807, FR-833, FR-1201)', () => {

@@ -1,3 +1,7 @@
+import { API_ENDPOINTS } from '../../constants/apiEndpoints';
+import { API_ERROR_CODES } from '../../constants/errorCodes';
+import { HTTP_STATUS } from '../../constants/httpStatus';
+import { PORTAL_MESSAGES } from '../../constants/messages';
 import { tokenStorage } from '../tokenStorage';
 import { refreshAccessTokenApi } from '../authService';
 import {
@@ -30,8 +34,8 @@ async function parseErrorResponse(response: Response): Promise<AppApiError> {
   }
 
   let message =
-    response.status === 401
-      ? 'Session expired. Please log in again.'
+    response.status === HTTP_STATUS.UNAUTHORIZED
+      ? PORTAL_MESSAGES.AUTH.SESSION_EXPIRED
       : `HTTP ${response.status}: Request failed`;
   let code = 'API_ERROR';
   let details: ApiValidationErrorDetail[] | null = null;
@@ -78,12 +82,12 @@ async function parseErrorResponse(response: Response): Promise<AppApiError> {
 function isAuthEndpoint(url: string): boolean {
   if (!url) return false;
   return (
-    url.includes('/api/v1/company/auth/login') ||
-    url.includes('/api/v1/company/auth/refresh') ||
-    url.includes('/api/v1/company/auth/setup-password') ||
-    url.includes('/api/v1/company/auth/forgot-password') ||
-    url.includes('/api/v1/company/auth/verify-reset-token') ||
-    url.includes('/api/v1/company/auth/reset-password')
+    url.includes(API_ENDPOINTS.AUTH.LOGIN) ||
+    url.includes(API_ENDPOINTS.AUTH.REFRESH) ||
+    url.includes(API_ENDPOINTS.AUTH.SETUP_PASSWORD) ||
+    url.includes(API_ENDPOINTS.AUTH.FORGOT_PASSWORD) ||
+    url.includes(API_ENDPOINTS.AUTH.VERIFY_RESET_TOKEN) ||
+    url.includes(API_ENDPOINTS.AUTH.RESET_PASSWORD)
   );
 }
 
@@ -116,7 +120,7 @@ export class ApiClient {
 
     // If an auth restoration is actively running, hold non-auth requests until it settles
     const authStatus = useAuthStore.getState().status;
-    const isMe = url.includes('/api/v1/company/auth/me');
+    const isMe = url.includes(API_ENDPOINTS.AUTH.ME);
     if (authStatus === 'checking' && !isExplicitlyLoggedOut() && !isAuthEndpoint(url) && !isMe) {
       const activeRestore = getActiveRestorePromise();
       if (activeRestore) {
@@ -163,7 +167,7 @@ export class ApiClient {
     }
 
     // If 401 occurs on an authenticated endpoint, attempt automatic token rotation and retry once
-    if (response.status === 401 && requiresAuth && !isAuthEndpoint(url)) {
+    if (response.status === HTTP_STATUS.UNAUTHORIZED && requiresAuth && !isAuthEndpoint(url)) {
       const sentToken = requestHeaders.Authorization?.replace(/^Bearer\s+/i, '');
       const currentToken = useAuthStore.getState().accessToken || tokenStorage.getAccessToken();
 
@@ -192,7 +196,10 @@ export class ApiClient {
 
     if (!response.ok) {
       const apiError = await parseErrorResponse(response);
-      if (apiError.code === 'ACCOUNT_SUSPENDED' || (apiError.statusCode === 403 && apiError.code === 'ACCOUNT_SUSPENDED')) {
+      if (
+        apiError.code === API_ERROR_CODES.ACCOUNT_SUSPENDED ||
+        (apiError.statusCode === HTTP_STATUS.FORBIDDEN && apiError.code === API_ERROR_CODES.ACCOUNT_SUSPENDED)
+      ) {
         triggerAccountSuspension(apiError.reason || apiError.message);
       }
       throw apiError;

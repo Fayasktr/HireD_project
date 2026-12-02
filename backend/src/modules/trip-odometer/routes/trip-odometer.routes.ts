@@ -1,10 +1,10 @@
-import { requireLeadHeadReviewGrant, scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware.js';
+import { requireLeadHeadReviewGrant, scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware';
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
-import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
-import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
-import { createDriverAccessTokenMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware.js';
-import { TripOdometerController } from '../controllers/trip-odometer.controller.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware';
+import { asyncHandler } from '../../../shared/utils/async.handler.util';
+import { createDriverAccessTokenMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware';
+import { TripOdometerController } from '../controllers/trip-odometer.controller';
 
 export function createDriverOdometerRouter(controller: TripOdometerController): Router {
   const router = Router();

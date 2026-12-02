@@ -1,4 +1,4 @@
-import { StatementDetailWithRelations } from '../types/admin-statements.types.js';
+import { StatementDetailWithRelations } from '../types/admin-statements.types';
 
 // build PDF 1.4 binary invoice buffer
 export function buildPdfInvoice(statement: StatementDetailWithRelations): Buffer {

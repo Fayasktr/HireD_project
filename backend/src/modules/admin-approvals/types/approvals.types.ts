@@ -103,8 +103,8 @@ export interface ApprovalListResponse {
 }
 
 export interface IApprovalsRepository {
-  statementHasRegionAccess?(statementId: string, regionIds: string[], requireAll?: boolean): Promise<boolean>;
-  targetHasRegionAccess?(targetType: string, targetId: string, regionIds: string[]): Promise<boolean>;
+  statementHasRegionAccess(statementId: string, regionIds: string[], requireAll?: boolean): Promise<boolean>;
+  targetHasRegionAccess(targetType: string, targetId: string, regionIds: string[]): Promise<boolean>;
   findById(id: string): Promise<ApprovalRequestRecord | null>;
   findAndCount(query: ListApprovalsQuery): Promise<{ items: ApprovalRequestRecord[]; total: number }>;
   create(input: {
@@ -122,9 +122,9 @@ export interface IApprovalsRepository {
     reviewer?: ApprovalReviewer,
     expectedStage?: OutsourcedReviewStage | null
   ): Promise<ApprovalRequestRecord>;
-  findPendingUnescalated?(): Promise<ApprovalRequestRecord[]>;
-  markEscalatedAtomic?(id: string, escalatedAt: Date, stage?: OutsourcedReviewStage): Promise<boolean>;
-  findEscalationRecipients?(
+  findPendingUnescalated(): Promise<ApprovalRequestRecord[]>;
+  markEscalatedAtomic(id: string, escalatedAt: Date, stage?: OutsourcedReviewStage): Promise<boolean>;
+  findEscalationRecipients(
     regionId: string | null, excludeAdminId?: string, signOff?: { confirmedById?: string | null },
   ): Promise<string[]>;
 }
@@ -141,5 +141,5 @@ export interface IApprovalsService {
     statementRegionIds?: string[],
     reviewerRegionIds?: string[]
   ): Promise<ApprovalResponse>;
-  runEscalationSweep?(now?: Date): Promise<ApprovalEscalationSweepResult>;
+  runEscalationSweep(now?: Date): Promise<ApprovalEscalationSweepResult>;
 }

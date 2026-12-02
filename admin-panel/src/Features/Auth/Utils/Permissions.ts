@@ -4,14 +4,9 @@
  * Strictly adheres to Single Responsibility (SRP) and Open/Closed (OCP).
  */
 
-export type AdminRole =
-  | 'SUPER_ADMIN'
-  | 'ADMIN'
-  | 'OPERATIONS_EXECUTIVE'
-  | 'OPS_EXECUTIVE'
-  | 'HR'
-  | 'ACCOUNTS'
-  | 'LEAD_HEAD'
+import type { StaffRoleConstant } from '@/Lib/Constants'
+
+export type AdminRole = StaffRoleConstant
 
 export type Permission =
   // Orders & Trips (Operations)

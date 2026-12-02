@@ -1,20 +1,12 @@
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { authenticateAdmin } from '@shared/middleware/authenticate-admin.middleware.js';
-import { validateQuery } from '@shared/middleware/validate-request.middleware.js';
-import type { AdminDashboardController } from '../controllers/admin-dashboard.controller.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { authenticateAdmin } from '@shared/middleware/authenticate-admin.middleware';
+import { validateQuery } from '@shared/middleware/validate-request.middleware';
+import type { AdminDashboardController } from '../controllers/admin-dashboard.controller';
 import {
   dashboardBaseQuerySchema,
   dashboardTripsQuerySchema,
-} from '../validations/admin-dashboard.validation.js';
-
-const DASHBOARD_TRIPS_ROLES = [
-  'SUPER_ADMIN',
-  'ADMIN',
-  'OPERATIONS_EXECUTIVE',
-  'LEAD_HEAD',
-  'ACCOUNTS',
-] as const;
+} from '../validations/admin-dashboard.validation';
 
 export function createAdminDashboardModuleRouter(
   controller: AdminDashboardController,
@@ -22,7 +14,7 @@ export function createAdminDashboardModuleRouter(
 ): Router {
   const router = Router();
   const allStaffAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.ALL });
-  const tripsAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: DASHBOARD_TRIPS_ROLES });
+  const tripsAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.REPORTS_OPERATIONAL });
   const availabilityAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_DIRECTORY_READ });
 

@@ -29,6 +29,7 @@ import { TripOrderLink } from '@/Features/Trips/Components/TripOrderLink'
 import { canEditPreStartRole, canEditTripAmountRole } from '../Utils/TripEditPermissions'
 import { OutsourcedShareCard } from '../Components/OutsourcedShareCard'
 import { TripB2CDetailsCard } from '../Components/TripB2CDetailsCard'
+import { TripClosureOtpCard } from '../Components/TripClosureOtpCard'
 import { TripOdometerVerificationCard } from '../Components/TripOdometerVerificationCard'
 import { TripEvidenceGalleryCard } from '../Components/TripEvidenceGalleryCard'
 import { TripExpensesCard } from '../Components/TripExpensesCard'
@@ -322,8 +323,9 @@ export const TripDetailPage: React.FC = () => {
             <TripClosureAndRatingCard trip={trip} />
           </div>
 
-          {/* Right Column: Driver & Phase 2 Commercials */}
+          {/* Right Column: Closure OTP, Driver & Phase 2 Commercials */}
           <div className="space-y-6">
+            <TripClosureOtpCard trip={trip} />
             <div className="bg-surface border border-border rounded-2xl p-5 space-y-3">
               <h2 className="text-sm font-bold text-text uppercase tracking-wider">
                 Assigned Driver

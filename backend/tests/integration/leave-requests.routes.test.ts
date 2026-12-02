@@ -2,14 +2,14 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { env } from '../../src/config/env.config.js';
-import { errorHandlerMiddleware } from '../../src/shared/middleware/error.handler.middleware.js';
-import { DriverAvailabilityController } from '../../src/modules/driver-availability/controllers/driver-availability.controller.js';
-import { createDriverAvailabilityRouter } from '../../src/modules/driver-availability/routes/driver-availability.routes.js';
-import { DriverAvailabilityService } from '../../src/modules/driver-availability/services/driver-availability.service.js';
-import { LeaveRequestController } from '../../src/modules/leave-requests/controllers/leave-request.controller.js';
-import { createStaffLeaveRequestsRouter } from '../../src/modules/leave-requests/routes/leave-request.routes.js';
-import { ILeaveRequestService } from '../../src/modules/leave-requests/types/leave-request.types.js';
+import { env } from '../../src/config/env.config';
+import { errorHandlerMiddleware } from '../../src/shared/middleware/error.handler.middleware';
+import { DriverAvailabilityController } from '../../src/modules/driver-availability/controllers/driver-availability.controller';
+import { createDriverAvailabilityRouter } from '../../src/modules/driver-availability/routes/driver-availability.routes';
+import { DriverAvailabilityService } from '../../src/modules/driver-availability/services/driver-availability.service';
+import { LeaveRequestController } from '../../src/modules/leave-requests/controllers/leave-request.controller';
+import { createStaffLeaveRequestsRouter } from '../../src/modules/leave-requests/routes/leave-request.routes';
+import { ILeaveRequestService } from '../../src/modules/leave-requests/types/leave-request.types';
 
 function signStaffToken(payload: { userId: string; role: string; regionIds?: string[] }) {
   return jwt.sign(payload, env.JWT_ACCESS_SECRET, { expiresIn: '15m' });

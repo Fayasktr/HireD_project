@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
-import { BadRequestError } from '@shared/errors/app.error.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import type { INotificationService } from '@modules/notifications/index.js';
+import { BadRequestError } from '@shared/errors/app.error';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
+import type { INotificationService } from '@modules/notifications/index';
 import {
   IDriverTripsRepository,
   PrismaDriverTripsRepository,
   TripRecord,
-} from '@modules/driver-trips/repositories/driver-trips.repository.js';
-import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service.js';
-import { TripCategoryPolicyService } from '@modules/driver-trips/services/trip-category-policy.service.js';
-import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service.js';
-import { TripPayoutSnapshotService } from '@modules/driver-trips/services/trip-payout-snapshot.service.js';
-import { parseStartTripRequest } from '@modules/driver-trips/validations/driver-trips.validation.js';
+} from '@modules/driver-trips/repositories/driver-trips.repository';
+import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service';
+import { TripCategoryPolicyService } from '@modules/driver-trips/services/trip-category-policy.service';
+import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service';
+import { TripPayoutSnapshotService } from '@modules/driver-trips/services/trip-payout-snapshot.service';
+import { parseStartTripRequest } from '@modules/driver-trips/validations/driver-trips.validation';
 
 const DRIVER_ID = '3a15a7da-3dc1-4772-b218-150e6376fc88';
 const TRIP_ID = '1d52b7b5-4595-47b2-a31d-4b53f2503e89';
@@ -104,6 +104,8 @@ function makeRepo(overrides: Partial<IDriverTripsRepository> = {}): IDriverTrips
     findHistoryByDriverId: vi.fn().mockResolvedValue([]),
     findHistoryDetailsById: vi.fn().mockResolvedValue(null),
     findAccountsAdminUserIds: vi.fn().mockResolvedValue([]),
+    findCompanyIdByOrderId: vi.fn().mockResolvedValue(null),
+    saveDiscrepancyExplanation: vi.fn().mockResolvedValue(true),
     ...overrides,
   };
 }

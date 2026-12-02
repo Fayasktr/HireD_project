@@ -1,11 +1,7 @@
-import type { CompanyPublicDto, CompanyRegionDto, PasskeyDto } from './company-auth.types.js';
+import type { CompanyPublicDto, CompanyRegionDto, PasskeyDto } from './company-auth.types';
+import { CompanyLoginMethod } from '@prisma/client';
 
-export enum CompanyLoginMethod {
-  PASSWORD = 'PASSWORD',
-  PASSKEY = 'PASSKEY',
-  TEMPORARY_SETUP = 'TEMPORARY_SETUP',
-  PASSWORD_RESET = 'PASSWORD_RESET',
-}
+export { CompanyLoginMethod };
 
 export interface CompanyEntityProps {
   id: string;

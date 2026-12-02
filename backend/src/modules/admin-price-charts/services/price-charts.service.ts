@@ -1,18 +1,20 @@
-import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
+import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper';
 import {
   HaversineRouteDistanceProvider,
   IRouteDistanceProvider,
   resolvePrimaryRouteMetrics,
-} from '@shared/routing/route-distance.provider.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { env } from '@config/env.config.js';
-import { resolveRegionScope, type RegionScopedActor } from '@shared/utils/region-scope.util.js';
+} from '@shared/routing/route-distance.provider';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { env } from '@config/env.config';
+import { resolveRegionScope, type RegionScopedActor } from '@shared/utils/region-scope.util';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
-import { IApprovalsService } from '../../admin-approvals/types/approvals.types.js';
-import { PrismaPriceChartsRepository } from '../repositories/price-charts.repository.js';
+} from '@shared/ports/trip-activity-logger.port';
+import { IApprovalsService } from '../../admin-approvals/types/approvals.types';
+import { PrismaPriceChartsRepository } from '../repositories/price-charts.repository';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { PRICE_CHARTS_ERRORS } from '../constants/price-charts.constants';
 import {
   ClientFareEstimateResponse,
   ClientRateCardResponse,
@@ -23,11 +25,11 @@ import {
   StaffEvidenceDto,
   UpsertClientPriceChartDto,
   UpsertDriverPayoutChartDto,
-} from '../types/price-charts.types.js';
+} from '../types/price-charts.types';
 import {
   calculateClientFareFromChart,
   formatClientPriceChart,
-} from './client-fare-estimator.js';
+} from './client-fare-estimator';
 
 export const OUTSOURCED_PAYOUT_HOLD_THRESHOLD = env.OUTSOURCED_PAYOUT_APPROVAL_LIMIT;
 export const DEFAULT_SALARIED_PAYOUT_PERCENT = 25.0;
@@ -46,7 +48,7 @@ export class PriceChartsService {
   async getClientPriceChart(companyId?: string): Promise<ClientRateCardResponse> {
     const chart = await this.repository.findClientPriceChart(companyId);
     if (!chart) {
-      throw new NotFoundError('No active price chart found');
+      throw new NotFoundError(PRICE_CHARTS_ERRORS.NO_ACTIVE_CHART);
     }
     return formatClientPriceChart(chart);
   }
@@ -58,7 +60,7 @@ export class PriceChartsService {
   ): Promise<ClientFareEstimateResponse> {
     const chart = await this.repository.findClientPriceChart(companyId);
     if (!chart || chart.bands.length === 0) {
-      throw new NotFoundError('No active price chart found');
+      throw new NotFoundError(PRICE_CHARTS_ERRORS.NO_ACTIVE_CHART);
     }
 
     const query: EstimateClientFareQuery =
@@ -83,7 +85,7 @@ export class PriceChartsService {
     } else if (query.distanceKm !== undefined) {
       distanceKm = query.distanceKm;
     } else {
-      throw new BadRequestError('Either distanceKm or all route coordinates are required');
+      throw new BadRequestError(PRICE_CHARTS_ERRORS.DISTANCE_OR_COORDS_REQUIRED);
     }
 
     const creditStatus = await this.getCompanyCreditStatus(companyId);
@@ -96,7 +98,7 @@ export class PriceChartsService {
     dto: UpsertClientPriceChartDto,
     user: { sub: string; role: string }
   ) {
-    const isAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
+    const isAdmin = (STAFF_ROLE_GROUPS.ADMIN_LEVEL as readonly string[]).includes(user.role);
 
     if (!isAdmin && this.approvalsService) {
       const approval = await this.approvalsService.createApprovalRequest(user.sub, {
@@ -140,7 +142,7 @@ export class PriceChartsService {
   }
 
   async upsertDriverPayoutChart(dto: UpsertDriverPayoutChartDto, user: { sub: string; role: string }) {
-    const isAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
+    const isAdmin = (STAFF_ROLE_GROUPS.ADMIN_LEVEL as readonly string[]).includes(user.role);
 
     if (!isAdmin && this.approvalsService) {
       const approval = await this.approvalsService.createApprovalRequest(user.sub, {
@@ -208,7 +210,7 @@ export class PriceChartsService {
     // Commission or Salaried
     const chart = await this.repository.findActiveDriverPayoutChart();
     if (!chart || chart.bands.length === 0) {
-      throw new BadRequestError('Cannot compute payout: No active driver payout chart configured');
+      throw new BadRequestError(PRICE_CHARTS_ERRORS.NO_ACTIVE_DRIVER_CHART);
     }
 
     // Match band: minDistanceKm <= distanceKm < maxDistanceKm
@@ -219,7 +221,7 @@ export class PriceChartsService {
     });
 
     if (!band) {
-      throw new BadRequestError(`Distance ${distanceKm} km does not match any configured driver payout band`);
+      throw new BadRequestError(PRICE_CHARTS_ERRORS.NO_MATCHING_DRIVER_BAND(distanceKm));
     }
 
     const baseRate = Number(isAfterEightPm ? band.afterEightRate : band.standardRate);
@@ -271,10 +273,10 @@ export class PriceChartsService {
     user: { sub: string; role: string }
   ) {
     if (!Number.isFinite(creditLimit) || creditLimit < 0 || creditLimit > MAX_CREDIT_AMOUNT) {
-      throw new BadRequestError('Credit limit must be between ₹0 and ₹1,00,00,00,000');
+      throw new BadRequestError(PRICE_CHARTS_ERRORS.CREDIT_LIMIT_RANGE);
     }
 
-    const isAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
+    const isAdmin = (STAFF_ROLE_GROUPS.ADMIN_LEVEL as readonly string[]).includes(user.role);
 
     if (!isAdmin && this.approvalsService) {
       const approval = await this.approvalsService.createApprovalRequest(user.sub, {
@@ -309,13 +311,13 @@ export class PriceChartsService {
     const tripId = trip.id;
     const { regionIds } = resolveRegionScope(user);
     if (!trip.pickupRegionId || (regionIds && !regionIds.includes(trip.pickupRegionId))) {
-      throw new ForbiddenError('You do not have access to this trip’s pickup region.');
+      throw new ForbiddenError(PRICE_CHARTS_ERRORS.TRIP_REGION_FORBIDDEN);
     }
     if (trip.driver.driverType !== DriverType.OUTSOURCED) {
-      throw new BadRequestError('Outsourced share can only be set for trips assigned to OUTSOURCED drivers');
+      throw new BadRequestError(PRICE_CHARTS_ERRORS.OUTSOURCED_DRIVER_ONLY);
     }
-    if (!['ADMIN', 'SUPER_ADMIN', 'OPERATIONS_EXECUTIVE'].includes(user.role)) {
-      throw new ForbiddenError('You do not have permission to set outsourced shares.');
+    if (!(STAFF_ROLE_GROUPS.OPERATIONS_WRITE as readonly string[]).includes(user.role)) {
+      throw new ForbiddenError(PRICE_CHARTS_ERRORS.OUTSOURCED_SHARE_FORBIDDEN);
     }
 
     const limit = OUTSOURCED_PAYOUT_HOLD_THRESHOLD;

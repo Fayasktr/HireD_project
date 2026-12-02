@@ -2,7 +2,7 @@ import type { DriverVerificationStage } from '@prisma/client';
 import type {
   AdminDriverDocumentEntity,
   AdminDriverEntity,
-} from './admin-drivers.entities.types.js';
+} from './admin-drivers.entities.types';
 import type {
   AdminDriverBankFieldRejectionReasons,
   AdminDriverBankRejectedField,
@@ -13,7 +13,7 @@ import type {
   DriverDocumentStatus,
   DriverDocumentType,
   DriverStatus,
-} from './admin-drivers.kyc-bank.types.js';
+} from './admin-drivers.kyc-bank.types';
 
 export type DriverDirectorySortBy =
   | 'createdAt'
@@ -131,7 +131,7 @@ export interface DriverOnboardingSummaryDto {
 }
 
 export interface ReviewBankDocumentDto {
-  status: DriverDocumentStatus.APPROVED | DriverDocumentStatus.REJECTED;
+  status: typeof DriverDocumentStatus.APPROVED | typeof DriverDocumentStatus.REJECTED;
   rejectionReason?: string | null;
 }
 
@@ -150,7 +150,7 @@ export interface DriverOnboardingBankAccountDto {
 export interface DriverOnboardingBankDocumentDto
   extends Omit<DriverDocumentItemDto, 'documentType' | 'side'> {
   documentType: 'PASSBOOK';
-  side: DriverDocumentSide.SINGLE;
+  side: typeof DriverDocumentSide.SINGLE;
 }
 
 export interface DriverOnboardingInspectionRecord {
@@ -193,7 +193,7 @@ export interface DriverOnboardingDocumentsResponseDto {
 export interface BatchReviewOnboardingSlotDto {
   documentType: DriverDocumentType;
   side: DriverDocumentSide;
-  status: DriverDocumentStatus.APPROVED | DriverDocumentStatus.REJECTED;
+  status: typeof DriverDocumentStatus.APPROVED | typeof DriverDocumentStatus.REJECTED;
   rejectionReason?: string | null;
 }
 

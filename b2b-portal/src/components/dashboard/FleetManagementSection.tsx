@@ -44,6 +44,8 @@ import {
 import { useDebounce } from '../../hooks/useDebounce';
 import { useDashboardCounts } from '../../hooks/useDashboardCounts';
 import { QUERY_KEYS } from '../../config/queryKeys';
+import { HTTP_STATUS } from '../../constants/httpStatus';
+import { VEHICLE_STATUS } from '../../constants/vehicleConstants';
 
 export interface FleetManagementSectionProps {
   /** Full list of company vehicles for top KPI statistics */
@@ -143,9 +145,9 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
       params.search = trimmedSearch;
     }
 
-    if (filters.status === 'available') {
+    if (filters.status === VEHICLE_STATUS.AVAILABLE) {
       params.isAvailable = 'true';
-    } else if (filters.status === 'on_trip') {
+    } else if (filters.status === VEHICLE_STATUS.ON_TRIP) {
       params.isAvailable = 'false';
     }
 
@@ -221,8 +223,8 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
   const fullFleetList = initialVehicles.length > 0 ? initialVehicles : displayedVehicles;
   const stats = useMemo(() => {
     const total = totalMatching;
-    const available = fullFleetList.filter((v) => v.status === 'available').length;
-    const onTrip = fullFleetList.filter((v) => v.status === 'on_trip').length;
+    const available = fullFleetList.filter((v) => v.status === VEHICLE_STATUS.AVAILABLE).length;
+    const onTrip = fullFleetList.filter((v) => v.status === VEHICLE_STATUS.ON_TRIP).length;
 
     return { total, available, onTrip };
   }, [totalMatching, fullFleetList]);
@@ -276,13 +278,13 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
       setVehicleToDelete(null);
     } catch (err: unknown) {
       if (err instanceof VehicleApiError) {
-        if (err.statusCode === 404) {
+        if (err.statusCode === HTTP_STATUS.NOT_FOUND) {
           toast.error(
-            'Vehicle Not Found (404)',
+            `Vehicle Not Found (${HTTP_STATUS.NOT_FOUND})`,
             err.message || 'The vehicle does not exist, belongs to another company, or was already deleted.'
           );
-        } else if (err.statusCode === 401) {
-          toast.error('Unauthorized (401)', err.message);
+        } else if (err.statusCode === HTTP_STATUS.UNAUTHORIZED) {
+          toast.error(`Unauthorized (${HTTP_STATUS.UNAUTHORIZED})`, err.message);
         } else {
           toast.error('Deletion Failed', err.message);
         }
@@ -299,14 +301,14 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
 
   const getStatusBadge = (status: VehicleStatus) => {
     switch (status) {
-      case 'available':
+      case VEHICLE_STATUS.AVAILABLE:
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             Available
           </span>
         );
-      case 'on_trip':
+      case VEHICLE_STATUS.ON_TRIP:
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
             <Clock size={12} className="text-blue-500" />
@@ -522,7 +524,7 @@ export const FleetManagementSection: React.FC<FleetManagementSectionProps> = ({
             <span className="text-[11px] font-semibold text-slate-500">Active:</span>
             {filters.status !== 'all' && (
               <span className="fleet-active-chip">
-                <span>Status: {filters.status === 'available' ? 'Available' : 'On Trip'}</span>
+                <span>Status: {filters.status === VEHICLE_STATUS.AVAILABLE ? 'Available' : 'On Trip'}</span>
                 <button
                   type="button"
                   onClick={() => {

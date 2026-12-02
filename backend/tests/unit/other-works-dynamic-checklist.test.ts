@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TripCategoryPolicyService } from '../../src/modules/driver-trips/services/trip-category-policy.service.js';
-import { createCompanyTripRequestSchema } from '../../src/modules/company-trip-requests/validations/company-trip-requests.validation.js';
-import type { StartTripDto } from '../../src/modules/driver-trips/types/driver-trips.types.js';
+import { TripCategoryPolicyService } from '../../src/modules/driver-trips/services/trip-category-policy.service';
+import { createCompanyTripRequestSchema } from '../../src/modules/company-trip-requests/validations/company-trip-requests.validation';
+import type { StartTripDto } from '../../src/modules/driver-trips/types/driver-trips.types';
 
 describe('OTHER_WORKS typed dynamic checklist', () => {
   const policy = new TripCategoryPolicyService();

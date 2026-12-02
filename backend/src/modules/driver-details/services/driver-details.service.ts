@@ -1,32 +1,32 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
+import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error';
 import {
   DriverBankFieldRejectionReasons,
   DriverBankRejectedField,
   DriverBankVerificationStatus,
-} from '@shared/driver-bank/index.js';
+} from '@shared/driver-bank/index';
 import {
   CompletePassbookUploadDto,
   DriverDocumentSide,
   DriverDocumentType,
   REQUIRED_DOCUMENTS,
   UploadUrlResult,
-} from '@shared/driver-documents/index.js';
-import type { DriverDocumentStorage } from '@shared/storage/private-object-storage.js';
+} from '@shared/driver-documents/index';
+import type { DriverDocumentStorage } from '@shared/storage/private-object-storage';
 import {
   DriverAddressResponseDto,
   UpsertDriverAddressDto,
   normalizeDriverAddressInput,
-} from '../../../shared/driver-address/index.js';
+} from '../../../shared/driver-address/index';
 import {
   DriverOperationalDetails,
   PatchDriverOperationalDetailsDto,
   UpdateDriverLocationDto,
   UpdateDriverOperationalDetailsDto,
   UpdateDriverVehicleDto,
-} from '@modules/driver-onboarding/types/driver-onboarding.types.js';
-import type { IRegionRepository } from '../../regions/types/region.types.js';
-import { IDriverDetailsRepository } from '../repositories/driver-details.repository.js';
+} from '@modules/driver-onboarding/types/driver-onboarding.types';
+import type { IRegionRepository } from '../../regions/types/region.types';
+import { IDriverDetailsRepository } from '../repositories/driver-details.repository';
 import {
   CompleteDocumentUploadDto,
   CompleteDocumentUploadResult,
@@ -42,7 +42,7 @@ import {
   RequestProfilePictureUploadDto,
   UpdateDriverBankDetailsDto,
   UpdateDriverBankDetailsPersistence,
-} from '../types/driver-details.types.js';
+} from '../types/driver-details.types';
 import {
   assertValidDocumentContentType,
   assertValidDocumentSize,
@@ -54,8 +54,8 @@ import {
   verifyDocumentUploadMetadata,
   verifyPassbookUploadMetadata,
   verifyProfileImageUploadMetadata,
-} from './driver-details.helper.js';
-import { DriverProfileImageStorage } from './s3-profile-image-storage.service.js';
+} from './driver-details.helper';
+import { DriverProfileImageStorage } from './s3-profile-image-storage.service';
 
 export interface IDriverDetailsService {
   getAddress(driverId: string): Promise<DriverAddressResponseDto>;

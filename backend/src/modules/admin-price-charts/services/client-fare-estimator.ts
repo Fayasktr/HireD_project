@@ -1,16 +1,17 @@
 import { Prisma } from '@prisma/client';
-import { BadRequestError } from '@shared/errors/app.error.js';
+import { BadRequestError } from '@shared/errors/app.error';
+import { PRICE_CHARTS_ERRORS } from '../constants/price-charts.constants';
 import {
   calculateClientFare,
   ClientPricingModeValue,
-} from '@shared/pricing/client-fare-calculator.js';
+} from '@shared/pricing/client-fare-calculator';
 import {
   ClientFareEstimateResponse,
   ClientRateCardBandResponse,
   ClientRateCardResponse,
   ClientRateCardSource,
   CreditStatusResponse,
-} from '../types/price-charts.types.js';
+} from '../types/price-charts.types';
 
 interface RawClientBand {
   id: string;
@@ -67,7 +68,7 @@ export function calculateClientFareFromChart(
 ): ClientFareEstimateResponse {
   const calc = calculateClientFare(chart.bands, distanceKm, chart.pricingMode ?? 'EXCESS_KM');
   if (!calc) {
-    throw new BadRequestError(`Distance ${distanceKm} km does not match any configured rate card band`);
+    throw new BadRequestError(PRICE_CHARTS_ERRORS.NO_MATCHING_CLIENT_BAND(distanceKm));
   }
 
   const roundedEstimatedTotal = new Prisma.Decimal(calc.estimatedTotal)

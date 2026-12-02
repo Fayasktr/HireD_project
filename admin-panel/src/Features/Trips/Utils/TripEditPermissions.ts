@@ -1,3 +1,5 @@
+import { STAFF_ROLES } from '@/Lib/Constants'
+
 interface AdminRoleLike {
   isSuperAdmin?: boolean
   role?: string | null
@@ -7,10 +9,10 @@ export function canEditPreStartRole(admin: AdminRoleLike | null | undefined): bo
   if (!admin) return false
   return (
     Boolean(admin.isSuperAdmin) ||
-    admin.role === 'SUPER_ADMIN' ||
-    admin.role === 'ADMIN' ||
-    admin.role === 'OPERATIONS_EXECUTIVE' ||
-    admin.role === 'OPS_EXECUTIVE'
+    admin.role === STAFF_ROLES.SUPER_ADMIN ||
+    admin.role === STAFF_ROLES.ADMIN ||
+    admin.role === STAFF_ROLES.OPERATIONS_EXECUTIVE ||
+    admin.role === STAFF_ROLES.OPS_EXECUTIVE
   )
 }
 
@@ -18,8 +20,8 @@ export function canEditTripAmountRole(admin: AdminRoleLike | null | undefined): 
   if (!admin) return false
   return (
     Boolean(admin.isSuperAdmin) ||
-    admin.role === 'SUPER_ADMIN' ||
-    admin.role === 'ADMIN' ||
-    admin.role === 'ACCOUNTS'
+    admin.role === STAFF_ROLES.SUPER_ADMIN ||
+    admin.role === STAFF_ROLES.ADMIN ||
+    admin.role === STAFF_ROLES.ACCOUNTS
   )
 }

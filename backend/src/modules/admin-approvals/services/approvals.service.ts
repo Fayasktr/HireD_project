@@ -1,13 +1,15 @@
-import type { IAdminStatementsService } from '@modules/admin-statements/types/admin-statements.types.js';
-import { canReviewApproval } from '../approval-review.policy.js';
-import { env } from '@config/env.config.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
+import type { IAdminStatementsService } from '@modules/admin-statements/types/admin-statements.types';
+import { canReviewApproval } from '../approval-review.policy';
+import { env } from '@config/env.config';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
 import {
   calculateOperatingDueAt,
   calculateOperatingElapsedMs,
   OperatingHoursConfig,
-} from '@shared/utils/operating-hours.util.js';
+} from '@shared/utils/operating-hours.util';
+import { ADMIN_APPROVALS_ERRORS } from '../constants/admin-approvals.constants';
 import {
   ApprovalEscalationSweepResult,
   ApprovalListResponse,
@@ -21,7 +23,7 @@ import {
   IApprovalsRepository,
   IApprovalsService,
   ListApprovalsQuery,
-} from '../types/approvals.types.js';
+} from '../types/approvals.types';
 
 export interface ApprovalsServiceOptions {
   notifier?: IApprovalEscalationNotifier;
@@ -117,17 +119,17 @@ export class ApprovalsService implements IApprovalsService {
   async getApprovalById(id: string, statementRegionIds?: string[], reviewer?: ApprovalReviewer): Promise<ApprovalResponse> {
     const record = await this.repository.findById(id);
     if (!record) {
-      throw new NotFoundError('Approval request not found');
+      throw new NotFoundError(ADMIN_APPROVALS_ERRORS.NOT_FOUND);
     }
     if (record.targetType === 'STATEMENT' && statementRegionIds &&
-        (!statementRegionIds.length || !(await this.repository.statementHasRegionAccess?.(record.targetId, statementRegionIds, reviewer?.role === 'LEAD_HEAD')))) {
-      throw new ForbiddenError('You do not have access to this statement approval.');
+        (!statementRegionIds.length || !(await this.repository.statementHasRegionAccess(record.targetId, statementRegionIds, reviewer?.role === 'LEAD_HEAD')))) {
+      throw new ForbiddenError(ADMIN_APPROVALS_ERRORS.STATEMENT_ACCESS_FORBIDDEN);
     }
     await this.assertRegionalTarget(record, reviewer?.regionIds);
     if (reviewer && record.requestType === 'OUTSOURCED_PAYOUT' &&
-        !['SUPER_ADMIN', 'ADMIN', 'LEAD_HEAD'].includes(reviewer.role ?? '') &&
+        !(STAFF_ROLE_GROUPS.OUTSOURCED_PAYOUT_REVIEW as readonly string[]).includes(reviewer.role ?? '') &&
         record.requestedById !== reviewer.id) {
-      throw new ForbiddenError('You do not have access to this payout proposal.');
+      throw new ForbiddenError(ADMIN_APPROVALS_ERRORS.PAYOUT_PROPOSAL_FORBIDDEN);
     }
     return this.present(record, reviewer);
   }
@@ -135,8 +137,8 @@ export class ApprovalsService implements IApprovalsService {
   private async assertRegionalTarget(record: Pick<ApprovalRequestRecord, 'targetType' | 'targetId'>, regionIds?: string[]) {
     if (!regionIds) return;
     if (regionIds.length && (record.targetId === 'GLOBAL' || record.targetType === 'B2C_PACKAGE')) return;
-    if (!regionIds.length || !(await this.repository.targetHasRegionAccess?.(record.targetType, record.targetId, regionIds))) {
-      throw new ForbiddenError('You do not have access to this approval’s region.');
+    if (!regionIds.length || !(await this.repository.targetHasRegionAccess(record.targetType, record.targetId, regionIds))) {
+      throw new ForbiddenError(ADMIN_APPROVALS_ERRORS.REGION_ACCESS_FORBIDDEN);
     }
   }
 
@@ -150,29 +152,27 @@ export class ApprovalsService implements IApprovalsService {
   ): Promise<ApprovalResponse> {
     const record = await this.repository.findById(id);
     if (!record) {
-      throw new NotFoundError('Approval request not found');
+      throw new NotFoundError(ADMIN_APPROVALS_ERRORS.NOT_FOUND);
     }
 
     if (record.status !== ApprovalStatus.PENDING) {
-      throw new BadRequestError(`Approval request is already resolved with status ${record.status}`);
+      throw new BadRequestError(ADMIN_APPROVALS_ERRORS.ALREADY_RESOLVED(record.status));
     }
 
     // Invariant: Anti-Self-Approval
     if (record.requestedById === reviewerAdminId) {
-      throw new ForbiddenError(
-        'Self-approval is strictly prohibited. An independent administrator must review this request.'
-      );
+      throw new ForbiddenError(ADMIN_APPROVALS_ERRORS.SELF_APPROVAL_FORBIDDEN);
     }
 
     const reviewer = { id: reviewerAdminId, role: reviewerRole, regionIds: reviewerRegionIds };
     await this.assertRegionalTarget(record, reviewerRegionIds);
     if (reviewerRole && !canReviewApproval(record, reviewer)) {
-      throw new ForbiddenError('You do not have permission to decide this approval stage.');
+      throw new ForbiddenError(ADMIN_APPROVALS_ERRORS.DECIDE_STAGE_FORBIDDEN);
     }
 
     if (record.targetType === 'STATEMENT') {
       if (!this.options.verifyStatement) {
-        throw new BadRequestError('Statement verification is unavailable.');
+        throw new BadRequestError(ADMIN_APPROVALS_ERRORS.STATEMENT_VERIFICATION_UNAVAILABLE);
       }
       await this.options.verifyStatement(
         record.targetId,
@@ -199,10 +199,6 @@ export class ApprovalsService implements IApprovalsService {
   }
 
   async runEscalationSweep(now: Date = this.clock()): Promise<ApprovalEscalationSweepResult> {
-    if (!this.repository.findPendingUnescalated || !this.repository.markEscalatedAtomic) {
-      return { checkedCount: 0, escalatedCount: 0 };
-    }
-
     const pending = await this.repository.findPendingUnescalated();
     let escalatedCount = 0;
 
@@ -221,7 +217,7 @@ export class ApprovalsService implements IApprovalsService {
   }
 
   private async notifyEscalation(record: ApprovalRequestRecord): Promise<void> {
-    if (!this.notifier || !this.repository.findEscalationRecipients) return;
+    if (!this.notifier) return;
 
     try {
       const recipients = await this.repository.findEscalationRecipients(

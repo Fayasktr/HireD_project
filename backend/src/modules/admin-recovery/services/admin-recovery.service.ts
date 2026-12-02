@@ -10,7 +10,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { type INotificationService, noopNotificationService } from '@modules/notifications/index.js';
+import { type INotificationPublisher, noopNotificationService } from '@modules/notifications/index';
 import {
   AdminTripRecoveryEntity,
   IAdminRecoveryRepository,
@@ -28,18 +28,18 @@ import {
   TripDispositionCode,
   RecoverTripDto,
   RecoveredTripResponseDto,
-} from '../types/admin-recovery.types.js';
-import { NotFoundError, BadRequestError, ConflictError, ForbiddenError } from '@shared/errors/app.error.js';
+} from '../types/admin-recovery.types';
+import { NotFoundError, BadRequestError, ConflictError, ForbiddenError } from '@shared/errors/app.error';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port';
 
 export class AdminRecoveryService implements IAdminRecoveryService {
   constructor(
     private readonly repo: IAdminRecoveryRepository,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
-    private readonly notifications: INotificationService = noopNotificationService,
+    private readonly notifications: INotificationPublisher = noopNotificationService,
   ) {}
 
   private async notifyTripUpdate(trip: AdminTripRecoveryEntity, title: string): Promise<void> {
@@ -352,7 +352,6 @@ export class AdminRecoveryService implements IAdminRecoveryService {
   }
 
   async cancelOrderAfterAttempt(tripId: string, reason: string, adminId: string, regionIds?: string[]) {
-    if (!this.repo.cancelOrderAfterAttempt) throw new BadRequestError('Order cancellation is unavailable.');
     const { orderId, orderCode, companyId } = await this.repo.cancelOrderAfterAttempt(tripId, reason, adminId, regionIds);
     if (companyId) {
       await Promise.allSettled([this.notifications.sendToCompany({

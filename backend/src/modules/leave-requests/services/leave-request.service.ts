@@ -1,6 +1,6 @@
 import { AvailabilityResponseStatus, LeaveRequestStatus } from '@prisma/client';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
 import {
   calculateOperatingDueAt,
   calculateOperatingElapsedMs,
@@ -8,9 +8,9 @@ import {
   isAtOrPastLocalTime,
   OperatingHoursConfig,
   toLocalIsoDate,
-} from '@shared/utils/operating-hours.util.js';
-import { INotificationService } from '@modules/notifications/index.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+} from '@shared/utils/operating-hours.util';
+import { INotificationPublisher } from '@modules/notifications/index';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import {
   DriverCalendarData,
   EscalationSweepResult,
@@ -26,7 +26,7 @@ import {
   StaffActorContext,
   SubmitLeaveRequestDto,
   TomorrowCalendarStatus,
-} from '../types/leave-request.types.js';
+} from '../types/leave-request.types';
 
 export interface LeaveRequestServiceConfig {
   operatingHours: OperatingHoursConfig;
@@ -53,7 +53,7 @@ export class LeaveRequestService implements ILeaveRequestService {
 
   constructor(
     private readonly repository: ILeaveRequestRepository,
-    private readonly notificationService: INotificationService,
+    private readonly notificationService: INotificationPublisher,
     config: Partial<LeaveRequestServiceConfig> = {},
   ) {
     this.operatingHours = config.operatingHours ?? DEFAULT_CONFIG.operatingHours;
@@ -69,11 +69,11 @@ export class LeaveRequestService implements ILeaveRequestService {
     const todayIso = toLocalIsoDate(now, this.operatingHours.timeZone);
     const checkInDate = this.getCheckInDate(now);
 
-    const rows = await this.repository.findDriverCalendarRows(driverId, todayIso);
+    const rows = await this.repository.findDriverCalendarRows(driverId, todayIso, checkInDate);
     const unavailableDates: string[] = [];
     const pendingLeaveDates: string[] = [];
     const rejectedLeaveDates: string[] = [];
-    let checkInRow: LeaveRequestRecord | null = null;
+    let checkInRow: (typeof rows)[number] | null = null;
 
     for (const row of rows) {
       if (row.responseStatus === AvailabilityResponseStatus.NO) {
@@ -350,7 +350,7 @@ export class LeaveRequestService implements ILeaveRequestService {
     }
   }
 
-  private toTomorrowStatus(row: LeaveRequestRecord): TomorrowCalendarStatus {
+  private toTomorrowStatus(row: Pick<LeaveRequestRecord, 'responseStatus' | 'requestStatus'>): TomorrowCalendarStatus {
     if (row.responseStatus === AvailabilityResponseStatus.YES) return 'YES';
     if (row.responseStatus === AvailabilityResponseStatus.NO) {
       if (row.requestStatus === LeaveRequestStatus.APPROVED) return 'UNAVAILABLE';

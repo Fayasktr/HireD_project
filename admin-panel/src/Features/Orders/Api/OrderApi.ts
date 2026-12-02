@@ -1,9 +1,14 @@
+import { HTTP_STATUS } from '@/Lib/Constants'
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { ORDER_ENDPOINTS } from '@/Features/Orders/Api/Endpoints'
 import type {
   Order,
   OrderVehicle,
+  OrderCategoryDetails,
+  OrderCustomChecklistItem,
+  OrderDraftVehicleData,
+  OrderTripDetail,
   DriverSuggestion,
   OrderListParams,
   OrderListResponse,
@@ -28,12 +33,27 @@ import type {
   OrderAnalyticsQueryParams,
 } from '@/Features/Orders/Types'
 
+interface RawVehicleDto {
+  id?: string
+  vehicleType?: string | null
+  fuelType?: string | null
+  transmission?: string | null
+  vehicleNumber?: string | null
+  makeAndModel?: string | null
+}
+
 interface RawOrderDto {
   id?: string | number
   code?: string
   orderCode?: string
   companyId?: string
-  company?: { id?: string; companyName?: string; contactPerson?: string; contactPhone?: string }
+  company?: {
+    id?: string
+    companyName?: string
+    contactPerson?: string
+    contactPhone?: string
+    contactEmail?: string
+  }
   companyName?: string
   status?: Order['status']
   source?: Order['source']
@@ -41,21 +61,25 @@ interface RawOrderDto {
   entityType?: 'B2B' | 'B2C'
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C' | string | null
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null
+  otpRequired?: boolean
+  yardRuleRequired?: boolean
+  workType?: string | null
+  customChecklistConfig?: OrderCustomChecklistItem[] | null
   pickupAddress?: string
+  pickupShortName?: string | null
   pickupLatitude?: number
   pickupLongitude?: number
   dropAddress?: string
+  dropShortName?: string | null
   dropLatitude?: number
   dropLongitude?: number
   vehicleNeeded?: string
   vehicleNumber?: string | null
   makeAndModel?: string | null
-  vehicle?: {
-    vehicleType?: string | null
-    fuelType?: string | null
-    vehicleNumber?: string | null
-    makeAndModel?: string | null
-  } | null
+  vehicle?: RawVehicleDto | null
+  secondaryVehicleId?: string | null
+  secondaryVehicle?: RawVehicleDto | null
+  draftVehicleData?: OrderDraftVehicleData | null
   gearType?: 'AUTOMATIC' | 'MANUAL' | string | null
   fuelType?: 'ELECTRIC' | 'FUEL' | string | null
   automatic?: boolean
@@ -67,27 +91,32 @@ interface RawOrderDto {
   scheduledDate?: string
   scheduledTime?: string
   scheduledAt?: string
+  scheduledStartAt?: string | null
+  scheduledEndAt?: string | null
+  reportingAt?: string | null
   fare?: number | null
   amount?: number | null
   estimatedAmount?: number | null
   deliveryOtp?: string | null
+  yardReceiverOtp?: string | null
+  b2cLinkOtp?: string | null
   rejectionReason?: string | null
+  rejectionNotedAt?: string | null
+  isCreditHeld?: boolean
+  creditHeldReason?: string | null
   fareAdjustmentReason?: string | null
   fareAdjustmentNote?: string | null
   contactName?: string | null
   contactPhone?: string | null
+  contactEmail?: string | null
+  additionalPhones?: string[]
   notes?: string | null
+  categoryDetails?: OrderCategoryDetails | null
   tripId?: string | null
   driverId?: string | null
   driverName?: string | null
   driverPhone?: string | null
-  trip?: {
-    id?: string
-    driverId?: string
-    driverName?: string
-    driverPhone?: string
-    status?: string
-  }
+  trip?: Partial<OrderTripDetail> | null
   createdAt?: string
   updatedAt?: string
 }
@@ -150,20 +179,61 @@ function toIstDateAndTime(isoString?: string): { date: string; time: string } | 
   }
 }
 
+function toOrderVehicle(raw?: RawVehicleDto | null): OrderVehicle | null {
+  if (!raw) return null
+  return {
+    ...(raw.id ? { id: raw.id } : {}),
+    vehicleType: raw.vehicleType || null,
+    fuelType: raw.fuelType || null,
+    transmission: raw.transmission || null,
+    vehicleNumber: raw.vehicleNumber || null,
+    makeAndModel: raw.makeAndModel || null,
+  }
+}
+
+function mapRawTrip(raw?: Partial<OrderTripDetail> | null): OrderTripDetail | null {
+  if (!raw?.id) return null
+  return {
+    id: String(raw.id),
+    code: String(raw.code || ''),
+    status: String(raw.status || ''),
+    driverId: String(raw.driverId || ''),
+    driverName: String(raw.driverName || ''),
+    driverPhone: String(raw.driverPhone || ''),
+    vehicleNumber: raw.vehicleNumber ?? null,
+    secondaryVehicleNumber: raw.secondaryVehicleNumber ?? null,
+    vehicleNeeded: raw.vehicleNeeded ?? null,
+    scheduledAt: raw.scheduledAt ?? null,
+    startedAt: raw.startedAt ?? null,
+    completedAt: raw.completedAt ?? null,
+    notes: raw.notes ?? null,
+    dropOtp: raw.dropOtp ?? null,
+    yardReceiverOtp: raw.yardReceiverOtp ?? null,
+    b2cLinkOtp: raw.b2cLinkOtp ?? null,
+    vehiclePhotos: raw.vehiclePhotos ?? null,
+    secondaryVehiclePhotos: raw.secondaryVehiclePhotos ?? null,
+    handoverChecklist: raw.handoverChecklist ?? null,
+    customChecklistItems: raw.customChecklistItems ?? null,
+    startOdometerReading: raw.startOdometerReading ?? null,
+    endOdometerReading: raw.endOdometerReading ?? null,
+    odometerDistanceKm: raw.odometerDistanceKm ?? null,
+    gpsDistanceKm: raw.gpsDistanceKm ?? null,
+    discrepancyPercent: raw.discrepancyPercent ?? null,
+    outcome: raw.outcome ?? null,
+    b2cDetail: raw.b2cDetail ?? null,
+  }
+}
+
 function mapRawOrder(raw: RawOrderDto): Order {
   const istSchedule = toIstDateAndTime(raw.scheduledAt)
-  const vehicleObj: OrderVehicle | null = raw.vehicle
-    ? {
-        vehicleType: raw.vehicle.vehicleType || null,
-        fuelType: raw.vehicle.fuelType || null,
-        vehicleNumber: raw.vehicle.vehicleNumber || null,
-        makeAndModel: raw.vehicle.makeAndModel || null,
-      }
-    : null
+  const vehicleObj = toOrderVehicle(raw.vehicle)
+  const secondaryVehicleObj = toOrderVehicle(raw.secondaryVehicle)
+  const tripObj = mapRawTrip(raw.trip)
 
   const vehicleNumber = vehicleObj?.vehicleNumber || raw.vehicleNumber || null
   const makeAndModel = vehicleObj?.makeAndModel || raw.makeAndModel || null
   const fuelType = (vehicleObj?.fuelType || raw.fuelType) as Order['fuelType']
+  const gearType = (raw.gearType || vehicleObj?.transmission) as Order['gearType']
   const isElectric = Boolean(
     raw.isElectric !== undefined && raw.isElectric !== null
       ? raw.isElectric
@@ -180,20 +250,29 @@ function mapRawOrder(raw: RawOrderDto): Order {
     entityType: raw.entityType,
     category: raw.category ?? null,
     b2cType: raw.b2cType ?? null,
+    otpRequired: raw.otpRequired,
+    yardRuleRequired: raw.yardRuleRequired,
+    workType: raw.workType ?? null,
+    customChecklistConfig: raw.customChecklistConfig ?? null,
     pickupRegionId: raw.pickupRegionId ?? null,
     pickupAddress: raw.pickupAddress || '',
+    pickupShortName: raw.pickupShortName ?? null,
     pickupLatitude: Number(raw.pickupLatitude || 0),
     pickupLongitude: Number(raw.pickupLongitude || 0),
     dropAddress: raw.dropAddress || '',
+    dropShortName: raw.dropShortName ?? null,
     dropLatitude: Number(raw.dropLatitude || 0),
     dropLongitude: Number(raw.dropLongitude || 0),
     vehicle: vehicleObj,
-    vehicleNeeded: raw.vehicleNeeded || '—',
+    secondaryVehicleId: raw.secondaryVehicleId ?? secondaryVehicleObj?.id ?? null,
+    secondaryVehicle: secondaryVehicleObj,
+    draftVehicleData: raw.draftVehicleData ?? null,
+    vehicleNeeded: raw.vehicleNeeded || vehicleObj?.vehicleType || '—',
     vehicleNumber,
     makeAndModel,
-    gearType: raw.gearType as Order['gearType'],
+    gearType,
     fuelType,
-    automatic: Boolean(raw.automatic ?? (raw.gearType === 'AUTOMATIC')),
+    automatic: Boolean(raw.automatic ?? (gearType === 'AUTOMATIC')),
     isElectric,
     goodsType: raw.goodsType || '',
     cargoWeightKg: raw.cargoWeightKg != null ? Number(raw.cargoWeightKg) : 0,
@@ -202,17 +281,29 @@ function mapRawOrder(raw: RawOrderDto): Order {
     scheduledDate: istSchedule?.date || raw.scheduledDate || '',
     scheduledTime: istSchedule?.time || raw.scheduledTime || '',
     scheduledAt: raw.scheduledAt,
+    scheduledStartAt: raw.scheduledStartAt ?? null,
+    scheduledEndAt: raw.scheduledEndAt ?? null,
+    reportingAt: raw.reportingAt ?? null,
     fare: raw.amount ?? raw.fare ?? null,
     amount: raw.amount ?? raw.fare ?? null,
     estimatedAmount: raw.estimatedAmount ?? null,
     deliveryOtp: raw.deliveryOtp || null,
+    yardReceiverOtp: raw.yardReceiverOtp ?? raw.trip?.yardReceiverOtp ?? null,
+    b2cLinkOtp: raw.b2cLinkOtp ?? raw.trip?.b2cLinkOtp ?? null,
     rejectionReason: raw.rejectionReason || null,
+    rejectionNotedAt: raw.rejectionNotedAt ?? null,
+    isCreditHeld: raw.isCreditHeld,
+    creditHeldReason: raw.creditHeldReason ?? null,
     fareAdjustmentReason: raw.fareAdjustmentNote || raw.fareAdjustmentReason || null,
     fareAdjustmentNote: raw.fareAdjustmentNote || null,
     contactName: raw.contactName || raw.company?.contactPerson || null,
     contactPhone: raw.contactPhone || raw.company?.contactPhone || null,
+    contactEmail: raw.contactEmail ?? raw.company?.contactEmail ?? null,
+    additionalPhones: raw.additionalPhones ?? [],
     notes: raw.notes || null,
+    categoryDetails: raw.categoryDetails ?? null,
     tripId: raw.trip?.id || raw.tripId || null,
+    trip: tripObj,
     driverId: raw.trip?.driverId || raw.driverId || null,
     driverName: raw.trip?.driverName || raw.driverName || null,
     driverPhone: raw.trip?.driverPhone || raw.driverPhone || null,
@@ -381,7 +472,7 @@ export const orderApi = {
         const errorObj = err as { response?: { status?: number; data?: { message?: string } } }
         // Fail-closed defensive retry with strictly sanitized fields if real backend rejected extra keys
         if (
-          errorObj?.response?.status === 400 &&
+          errorObj?.response?.status === HTTP_STATUS.BAD_REQUEST &&
           typeof errorObj?.response?.data?.message === 'string' &&
           errorObj.response.data.message.includes('Unrecognized key')
         ) {

@@ -7,6 +7,7 @@ import { Input } from '@/Components/Ui/Input'
 import { Textarea } from '@/Components/Ui/Textarea'
 import { Select } from '@/Components/Ui/Select'
 import { PhoneInput } from '@/Components/Ui/PhoneInput'
+import { getCountryPhoneRule, validatePhoneForCountry } from '@/Components/Ui/PhoneInput.constants'
 import { Alert } from '@/Components/Ui/Alert'
 import { useCreateBackdatedTrip } from '../Hooks/UseTripQueries'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
@@ -109,9 +110,15 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
     if (!clientName.trim() || clientName.trim().length < 2) {
       errors.clientName = 'Client name is required (min 2 characters).'
     }
-    const cleanPhone = contactPersonPhone.replace(/\D/g, '').slice(0, 10)
-    if (!cleanPhone || cleanPhone.length !== 10) {
-      errors.contactPhone = 'Valid 10-digit contact phone number is required.'
+    const maxDigits = getCountryPhoneRule(countryCode)?.maxDigits ?? 15
+    const cleanPhone = contactPersonPhone.replace(/\D/g, '').slice(0, maxDigits)
+    const phoneValidationError = !cleanPhone
+      ? countryCode === '+91'
+        ? 'Valid 10-digit contact phone number is required.'
+        : 'Contact phone number is required.'
+      : validatePhoneForCountry(cleanPhone, countryCode, { required: true })
+    if (phoneValidationError) {
+      errors.contactPhone = phoneValidationError
     }
     if (!pickupAddress.trim() || pickupAddress.trim().length < 5) {
       errors.pickupAddress = 'Pickup address must be at least 5 characters.'
@@ -279,13 +286,15 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
               label="Contact Phone Number"
               required
               countryCode={countryCode}
-              countryCodeWidth="w-20"
-              onCountryCodeChange={setCountryCode}
-              maxLength={10}
-              placeholder="10-digit number"
+              onCountryCodeChange={(nextCode) => {
+                setCountryCode(nextCode)
+                clearError('contactPhone')
+              }}
+              placeholder={countryCode === '+91' ? '10-digit number' : undefined}
               value={contactPersonPhone}
               onChange={(e) => {
-                const cleaned = e.target.value.replace(/\D/g, '').slice(0, 10)
+                const maxDigits = getCountryPhoneRule(countryCode)?.maxDigits ?? 15
+                const cleaned = e.target.value.replace(/\D/g, '').slice(0, maxDigits)
                 setContactPersonPhone(cleaned)
                 clearError('contactPhone')
               }}

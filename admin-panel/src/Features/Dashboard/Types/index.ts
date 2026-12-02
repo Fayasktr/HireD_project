@@ -1,5 +1,26 @@
-export type DashboardAlertSeverity = 'critical' | 'warning' | 'info'
-export type DashboardAlertCategory = 'operations' | 'hr' | 'finance' | 'governance'
+import type {
+  B2cTripType,
+  DistanceVerificationStatus,
+  EvidenceReviewStatus,
+  PayoutHoldStatus,
+  TripCategory,
+  TripEntityType,
+} from '@/Lib/Constants'
+import type {
+  DashboardAlertCategory,
+  DashboardAlertSeverity,
+} from '../Constants/DashboardConstants'
+
+export type {
+  DashboardAlertSeverity,
+  DashboardAlertCategory,
+  DistanceVerificationStatus,
+  EvidenceReviewStatus,
+  TripEntityType,
+  TripCategory,
+  B2cTripType,
+  PayoutHoldStatus,
+}
 
 export interface DashboardRegionScope {
   mode: 'ALL' | 'SCOPED' | 'EMPTY'
@@ -72,25 +93,12 @@ export interface DashboardAlertsResponse {
   items: DashboardAlertItem[]
 }
 
-export type DistanceVerificationStatus =
-  | 'CLEAN'
-  | 'DISCREPANCY_HELD'
-  | 'GPS_UNAVAILABLE'
-  | 'AWAITING_READING'
-  | 'RESOLVED'
-
-export type EvidenceReviewStatus =
-  | 'COMPLETE'
-  | 'HELD_FOR_REVIEW'
-  | 'MISSING_EVIDENCE'
-  | 'MANUAL_EVIDENCE'
-
 export interface DashboardTripItem {
   id: string
   code: string
-  entityType: 'B2B' | 'B2C'
-  category: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C'
-  b2cType: 'ONE_WAY' | 'ROUND_TRIP' | null
+  entityType: TripEntityType
+  category: TripCategory
+  b2cType: B2cTripType | null
   companyName: string
   driverName: string
   driverCode: string
@@ -107,7 +115,7 @@ export interface DashboardTripItem {
   distanceVerificationStatus: DistanceVerificationStatus
   discrepancyPercent: number | null
   evidenceReviewStatus: EvidenceReviewStatus
-  payoutHoldStatus: 'NONE' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'
+  payoutHoldStatus: PayoutHoldStatus
   tripAmount?: number | null
 }
 
@@ -135,7 +143,7 @@ export interface DashboardDriverAvailabilityResponse {
 export interface DashboardTripsFilters {
   date: string
   regionId?: string
-  entityType?: 'B2B' | 'B2C' | ''
+  entityType?: TripEntityType | ''
   category?: string
   b2cType?: NonNullable<DashboardTripItem['b2cType']> | ''
   status?: string

@@ -1,13 +1,13 @@
 import { Router, RequestHandler } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
 import {
   authenticateAdmin,
   honeypotTrap,
   validateBody,
   validateParams,
   validateQuery,
-} from '../middlewares/admin-statements.middleware.js';
-import { IAdminStatementsController } from '../types/admin-statements.types.js';
+} from '../middlewares/admin-statements.middleware';
+import { IAdminStatementsController } from '../types/admin-statements.types';
 import {
   exportSingleStatementQuerySchema,
   exportStatementsQuerySchema,
@@ -20,7 +20,7 @@ import {
   signOffStatementSchema,
   statementIdParamSchema,
   verifyStatementSchema,
-} from '../validations/admin-statements.validation.js';
+} from '../validations/admin-statements.validation';
 
 export function createAdminStatementsRouter(
   controller: IAdminStatementsController,

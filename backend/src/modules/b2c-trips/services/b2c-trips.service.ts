@@ -1,13 +1,14 @@
 import crypto from 'crypto';
 import { B2CPackage } from '@prisma/client';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { generateSixDigitOtp } from '@shared/utils/otp.util.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { generateSixDigitOtp } from '@shared/utils/otp.util';
+import { estimateTransit } from '@shared/utils/distance.util';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
-import { IApprovalsService } from '@modules/admin-approvals/types/approvals.types.js';
-import { IB2CTripsRepository } from '../repositories/b2c-trips.repository.js';
+} from '@shared/ports/trip-activity-logger.port';
+import { IApprovalsService } from '@modules/admin-approvals/types/approvals.types';
+import { IB2CTripsRepository } from '../repositories/b2c-trips.repository';
 import {
   B2CInvoiceResponse,
   B2COtpLinkResponse,
@@ -19,7 +20,7 @@ import {
   PublicTrackingResponse,
   SubmitCustomerFeedbackDto,
   UpdateB2CPackageDto,
-} from '../types/b2c-trips.types.js';
+} from '../types/b2c-trips.types';
 
 export const B2C_GST_TAX_RATE = 0.18;
 export const DEFAULT_B2C_BASE_PRICE = 500;
@@ -144,6 +145,22 @@ export class B2CTripsService implements IB2CTripsService {
 
     const tripType = dto.tripType ?? 'ONE_WAY';
     const effectiveDropAddress = tripType === 'ROUND_TRIP' ? dto.pickupAddress : (dto.dropAddress ?? dto.pickupAddress);
+    const pickupLatitude = dto.pickupLatitude ?? 9.9816;
+    const pickupLongitude = dto.pickupLongitude ?? 76.2999;
+    const destinationLatitude = tripType === 'ROUND_TRIP' ? pickupLatitude : (dto.dropLatitude ?? 10.0159);
+    const destinationLongitude = tripType === 'ROUND_TRIP' ? pickupLongitude : (dto.dropLongitude ?? 76.3419);
+
+    const hasExplicitCoords =
+      dto.pickupLatitude !== undefined &&
+      dto.pickupLongitude !== undefined &&
+      (tripType === 'ROUND_TRIP' || (dto.dropLatitude !== undefined && dto.dropLongitude !== undefined));
+    const transitEstimate = hasExplicitCoords
+      ? estimateTransit(
+          { latitude: pickupLatitude, longitude: pickupLongitude },
+          { latitude: destinationLatitude, longitude: destinationLongitude },
+        )
+      : null;
+
     const tripCode = `B2C-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 999)}`;
     const dropOtp = generateSixDigitOtp();
     const trackingToken = crypto.randomBytes(16).toString('hex');
@@ -161,7 +178,13 @@ export class B2CTripsService implements IB2CTripsService {
       customerEmail: dto.customerEmail,
       extraContactPhone: dto.extraContactPhone,
       pickupAddress: dto.pickupAddress,
+      pickupLatitude,
+      pickupLongitude,
       dropAddress: effectiveDropAddress,
+      destinationLatitude,
+      destinationLongitude,
+      distanceKm: dto.distanceKm ?? transitEstimate?.distanceKm ?? 10.0,
+      etaMinutes: dto.etaMinutes ?? transitEstimate?.etaMinutes ?? 30,
       dropOtp,
       packageId: dto.packageId,
       trackingToken,

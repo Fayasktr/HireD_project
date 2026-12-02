@@ -11,6 +11,7 @@ import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { Alert } from '@/Components/Ui/Alert'
+import { API_ERROR_CODES, HTTP_STATUS, STAFF_ROLES } from '@/Lib/Constants'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import {
   useClientPriceChart,
@@ -39,7 +40,7 @@ export const ClientPriceChartModal: React.FC<ClientPriceChartModalProps> = ({
 }) => {
   const isGlobal = !company
   const { role, isSuperAdmin } = usePermission()
-  const isDirectAdmin = isSuperAdmin || role === 'ADMIN'
+  const isDirectAdmin = isSuperAdmin || role === STAFF_ROLES.ADMIN
 
   const {
     data: chartData,
@@ -53,9 +54,9 @@ export const ClientPriceChartModal: React.FC<ClientPriceChartModalProps> = ({
     ? (error as { status?: number; code?: string; statusCode?: number })
     : null
   const is404 =
-    errorRecord?.status === 404 ||
-    errorRecord?.code === 'NOT_FOUND' ||
-    errorRecord?.statusCode === 404
+    errorRecord?.status === HTTP_STATUS.NOT_FOUND ||
+    errorRecord?.code === API_ERROR_CODES.NOT_FOUND ||
+    errorRecord?.statusCode === HTTP_STATUS.NOT_FOUND
 
   const upsertGlobalMutation = useUpsertGlobalClientPriceChart()
   const upsertCompanyMutation = useUpsertCompanyClientPriceChart(company?.id || '')

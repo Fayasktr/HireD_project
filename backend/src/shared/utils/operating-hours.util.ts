@@ -8,6 +8,7 @@ export interface OperatingHoursConfig {
 
 const MS_PER_MINUTE = 60 * 1000;
 const MS_PER_DAY = 24 * 60 * MS_PER_MINUTE;
+const localFormatters = new Map<string, Intl.DateTimeFormat>();
 
 function parseHhMm(value: string): { hours: number; minutes: number } {
   const [h, m] = value.split(':').map(Number);
@@ -15,16 +16,21 @@ function parseHhMm(value: string): { hours: number; minutes: number } {
 }
 
 function getLocalParts(date: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).formatToParts(date);
+  let formatter = localFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    if (localFormatters.size < 16) localFormatters.set(timeZone, formatter);
+  }
+  const parts = formatter.formatToParts(date);
 
   const get = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((p) => p.type === type)?.value ?? '0');

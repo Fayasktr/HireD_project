@@ -1,7 +1,7 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, ShieldCheck, UserPlus, Wallet } from 'lucide-react'
-import { APPROVALS, COMPANIES, DRIVER_ONBOARDING, INVOICES, ORDERS, PAYROLL, REPORTS, TRIP_LOGS, TRIPS } from '@/Lib/Constants'
+import { APPROVALS, COMPANIES, DRIVER_ONBOARDING, INVOICES, ORDERS, PAYROLL, REPORTS, STAFF_ROLES, TRIP_LOGS, TRIPS } from '@/Lib/Constants'
 import type { DashboardOverviewResponse } from '../Types'
 
 interface RoleFocusPanelsProps {
@@ -11,9 +11,9 @@ interface RoleFocusPanelsProps {
 export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) => {
   if (!overview) return null
   const { role, summary } = overview
-  const isRegionalAdmin = role === 'ADMIN'
+  const isRegionalAdmin = role === STAFF_ROLES.ADMIN
 
-  if (role === 'HR' && summary.hr) {
+  if (role === STAFF_ROLES.HR && summary.hr) {
     return (
       <section className="bg-surface border border-border rounded-xl p-4 sm:p-5 space-y-3 shadow-(--shadow-card)">
         <div className="flex items-center justify-between">
@@ -60,7 +60,7 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
             <h3 className="text-sm font-bold text-text">
               {isRegionalAdmin
                 ? 'Regional Reviews'
-                : role === 'ACCOUNTS'
+                : role === STAFF_ROLES.ACCOUNTS
                   ? 'Billing & Credit'
                   : 'Pending Reviews'}
             </h3>
@@ -87,7 +87,7 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
             </Link>
           )}
 
-          {summary.governance && role !== 'ACCOUNTS' && (
+          {summary.governance && role !== STAFF_ROLES.ACCOUNTS && (
             <Link
               to={TRIPS}
               className="rounded-lg bg-[#FAF9FC] hover:bg-page border border-border/60 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
@@ -97,7 +97,7 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
             </Link>
           )}
 
-          {role === 'ACCOUNTS' && (
+          {role === STAFF_ROLES.ACCOUNTS && (
             <Link
               to={TRIP_LOGS}
               className="rounded-lg bg-[#FAF9FC] hover:bg-page border border-border/60 px-3 py-2.5 transition-colors flex flex-col justify-between gap-2"
@@ -151,7 +151,7 @@ export const RoleFocusPanels: React.FC<RoleFocusPanelsProps> = ({ overview }) =>
           )}
         </div>
 
-        {role === 'ACCOUNTS' && (
+        {role === STAFF_ROLES.ACCOUNTS && (
           <div className="pt-2 border-t border-border/60 flex flex-wrap items-center gap-4 text-xs">
             <Link to={INVOICES} className="font-semibold text-primary hover:underline inline-flex items-center gap-1">
               <span>Invoices &amp; Statements</span>

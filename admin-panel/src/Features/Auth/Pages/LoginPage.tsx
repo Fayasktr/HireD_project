@@ -14,7 +14,7 @@ import {
 import { Button, Input, Alert } from '@/Components/Ui'
 import { useLogin } from '@/Features/Auth/Hooks/UseLogin'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
-import { FORGOT_PASSWORD } from '@/Lib/Constants'
+import { FORGOT_PASSWORD, HTTP_STATUS } from '@/Lib/Constants'
 import type { ApiError } from '@/Lib/Http/Errors'
 
 export function LoginPage() {
@@ -48,11 +48,11 @@ export function LoginPage() {
   function getErrorMessage(error: ApiError | null): string | null {
     if (!error) return null
 
-    if (error.status === 400) {
+    if (error.status === HTTP_STATUS.BAD_REQUEST) {
       return error.message
     }
 
-    if (error.status >= 500) {
+    if (error.status >= HTTP_STATUS.INTERNAL_SERVER_ERROR) {
       return 'Something went wrong'
     }
 

@@ -1,5 +1,5 @@
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import { logger } from '@shared/utils/logger.util.js';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
+import { logger } from '@shared/utils/logger.util';
 import type {
   DecimalLike,
   LiveTripClosureDto,
@@ -11,7 +11,7 @@ import type {
   TripChecklistEvidenceItemDto,
   TripProofPhotoDto,
   TripVehicleAnglesProofDto,
-} from '../types/admin-telemetry.types.js';
+} from '../types/admin-telemetry.types';
 
 function toNum(val: DecimalLike | null | undefined): number | null {
   if (val === null || val === undefined) return null;

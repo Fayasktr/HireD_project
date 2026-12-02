@@ -3,11 +3,11 @@ import {
   LeaveRequestRecord,
   MarkAvailableDto,
   SubmitLeaveRequestDto,
-} from '@modules/leave-requests/index.js';
+} from '@modules/leave-requests/index';
 import {
   DriverAvailabilityResponse,
   IDriverTripDatesRepository,
-} from '../types/driver-availability.types.js';
+} from '../types/driver-availability.types';
 
 export interface IDriverAvailabilityService {
   get(driverId: string): Promise<DriverAvailabilityResponse>;

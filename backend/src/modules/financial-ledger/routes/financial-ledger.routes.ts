@@ -1,13 +1,13 @@
 import { Router } from 'express';
-import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
-import { createCompanyAuthMiddleware } from '../../company-auth/middlewares/company-auth.middleware.js';
-import { requireCompanyTenant } from '../../company-trip-requests/middlewares/company-tenant.middleware.js';
-import { createDriverAccessTokenMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware.js';
-import { validateQuery } from '../../../shared/middleware/validate-request.middleware.js';
-import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
-import { FinancialLedgerController } from '../controllers/financial-ledger.controller.js';
-import { adminLedgerQuerySchema, tenantLedgerQuerySchema } from '../validations/financial-ledger.validation.js';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles';
+import { createCompanyAuthMiddleware } from '../../company-auth/middlewares/company-auth.middleware';
+import { requireCompanyTenant } from '../../company-trip-requests/middlewares/company-tenant.middleware';
+import { createDriverAccessTokenMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware';
+import { validateQuery } from '../../../shared/middleware/validate-request.middleware';
+import { asyncHandler } from '../../../shared/utils/async.handler.util';
+import { FinancialLedgerController } from '../controllers/financial-ledger.controller';
+import { adminLedgerQuerySchema, tenantLedgerQuerySchema } from '../validations/financial-ledger.validation';
 
 export function createFinancialLedgerRouters(controller: FinancialLedgerController) {
   const adminRouter = Router();

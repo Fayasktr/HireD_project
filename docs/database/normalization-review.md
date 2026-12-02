@@ -5,10 +5,10 @@
 | **Document Title** | HireD Database Normalization Architecture Review & Implementation Verification |
 | **Deliverable ID** | Master Database Review (Post-Migration 3NF Milestone Report) |
 | **Document Version** | 2.5.0 (Production-Grade Release Baseline) |
-| **Database Engine** | PostgreSQL 15+ via Prisma ORM 5.22.0 |
+| **Database Engine** | PostgreSQL 18 via Prisma ORM 5.22.0 |
 | **Normal Forms Verified** | First Normal Form (1NF), Second Normal Form (2NF), Third Normal Form (3NF), Boyce-Codd (BCNF) |
 | **Migration Baseline** | Completed Migrations through `20261028100000_user_email_verified_at` |
-| **Source of Truth** | [`CodeCrew/backend/prisma/schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma) |
+| **Source of Truth** | [`CodeCrew/backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) |
 | **Verification Gate** | 118 of 118 Vitest Suites Passed (2,390 Tests), 0 TypeScript Compilation Errors |
 | **Last Updated** | October 2026 |
 
@@ -162,8 +162,8 @@ The normalized schema was verified through end-to-end regression testing and typ
 
 ## 6. Architecture Traceability & Related Documentation
 
-* 📑 **Master 37-Model Design & Data Dictionary:** [`database-design-and-schema.md`](./database-design-and-schema.md)
-* 📐 **Master 37-Model ER Diagram:** [`er-diagram.md`](./er-diagram.md)
+* 📑 **Master 63-Model Design & Data Dictionary:** [`database-design-and-schema.md`](./database-design-and-schema.md)
+* 📐 **Master 63-Model ER Diagram:** [`er-diagram.md`](./er-diagram.md)
 * ⚡ **Concurrency Controls & MVCC Locking Manual:** [`edge-cases-and-concurrency.md`](./edge-cases-and-concurrency.md)
 * 🛠️ **Production PostgreSQL DDL & Enum Catalog:** [`schema.md`](./schema.md)
-* 📜 **Prisma Source of Truth Schema:** [`CodeCrew/backend/prisma/schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma)
+* 📜 **Prisma Source of Truth Schema:** [`CodeCrew/backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma)

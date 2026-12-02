@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { authApi } from '@/Features/Auth/Api/AuthApi'
+import { notificationApi } from '@/Features/Notifications/Api/NotificationApi'
+import { ADMIN_FCM_TOKEN_STORAGE_KEY } from '@/Features/Notifications/Hooks/useFcmNotifications'
 import { useAuthStore, setExplicitLogout } from '@/Features/Auth/Store/AuthStore'
 import { cancelSessionExpiration } from '@/Features/Auth/Services/SessionExpirationManager'
 import { queryClient as globalQueryClient } from '@/App/QueryClient'
@@ -15,6 +17,15 @@ export function useLogout() {
   return useMutation({
     mutationFn: async () => {
       cancelSessionExpiration()
+      try {
+        const fcmToken = localStorage.getItem(ADMIN_FCM_TOKEN_STORAGE_KEY)
+        if (fcmToken) {
+          await notificationApi.deactivateDeviceToken(fcmToken)
+          localStorage.removeItem(ADMIN_FCM_TOKEN_STORAGE_KEY)
+        }
+      } catch {
+        // Non-blocking: continue logout even if device token deactivation fails
+      }
       let serverRevoked = false
       try {
         await authApi.logout()

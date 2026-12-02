@@ -10,9 +10,9 @@
 | **Classification** | Canonical Architectural & Technology Feasibility Specification |
 | **Owner (Role)** | Principal Systems Architect & Senior Technical Writer |
 | **Review Cycle** | Quarterly / Post-Sprint Baseline Audit |
-| **Last Updated** | 28 October 2026 |
-| **Source Implementations** | [`backend/src/shared/logging/logger.streams.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/logging/logger.streams.ts), [`backend/src/shared/logging/logger.handlers.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/logging/logger.handlers.ts) |
-| **Cross-References** | [`poc-overview-and-strategy.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-technology-differentiators.md) |
+| **Last Updated** | 02 December 2026 |
+| **Source Implementations** | [`backend/src/shared/logging/logger.streams.ts`](../../backend/src/shared/logging/logger.streams.ts), [`backend/src/shared/logging/logger.handlers.ts`](../../backend/src/shared/logging/logger.handlers.ts) |
+| **Cross-References** | [`poc-overview-and-strategy.md`](./poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](./poc-technology-differentiators.md) |
 
 ---
 
@@ -53,7 +53,7 @@ In high-throughput logistics platforms handling continuous driver location pings
 4. **PII and Secret Redaction:** Cryptographic tokens, raw passwords, authentication cookies, and payment details are stripped before writing to disk.
 
 #### Production PoC Code: Four-File Rotating Pino Logging Subsystem
-The following implementation matches [`logger.streams.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/logging/logger.streams.ts) and [`logger.handlers.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/logging/logger.handlers.ts):
+The following implementation matches [`logger.streams.ts`](../../backend/src/shared/logging/logger.streams.ts) and [`logger.handlers.ts`](../../backend/src/shared/logging/logger.handlers.ts):
 
 ```typescript
 import fs from 'node:fs';

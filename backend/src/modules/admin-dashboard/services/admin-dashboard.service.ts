@@ -1,8 +1,13 @@
 import { TripPayoutHoldStatus } from '@prisma/client';
-import { isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util.js';
-import { ForbiddenError } from '@shared/errors/app.error.js';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util';
+import { ForbiddenError } from '@shared/errors/app.error';
+import { hasPriceVisibility } from '@shared/constants/staff-roles';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import {
+  ADMIN_DASHBOARD_ALERT_TYPES,
+  ADMIN_DASHBOARD_ERRORS,
+} from '../constants/admin-dashboard.constants';
 import type {
   DashboardActor,
   DashboardAlertItemDto,
@@ -18,7 +23,7 @@ import type {
   EvidenceReviewStatus,
   IAdminDashboardRepository,
   RawDashboardTripRecord,
-} from '../types/admin-dashboard.types.js';
+} from '../types/admin-dashboard.types';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
@@ -40,13 +45,13 @@ export function buildIstDateWindow(dateInput?: string, now: Date = new Date()): 
 
 function resolveRoleSections(role: string) {
   return {
-    operations: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'LEAD_HEAD'].includes(role),
-    hr: ['SUPER_ADMIN', 'ADMIN', 'HR', 'LEAD_HEAD'].includes(role),
-    finance: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTS', 'LEAD_HEAD'].includes(role),
-    governance: ['SUPER_ADMIN', 'ADMIN', 'LEAD_HEAD', 'ACCOUNTS'].includes(role),
-    canReviewBackdated: ['SUPER_ADMIN', 'ADMIN'].includes(role),
-    canViewDriverAvailability: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'HR', 'LEAD_HEAD'].includes(role),
-    canViewTrips: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'LEAD_HEAD', 'ACCOUNTS'].includes(role),
+    operations: (STAFF_ROLE_GROUPS.OPERATIONS as readonly string[]).includes(role),
+    hr: (STAFF_ROLE_GROUPS.HR_ONBOARDING as readonly string[]).includes(role),
+    finance: (STAFF_ROLE_GROUPS.FINANCE as readonly string[]).includes(role),
+    governance: (STAFF_ROLE_GROUPS.FINANCE as readonly string[]).includes(role),
+    canReviewBackdated: (STAFF_ROLE_GROUPS.ADMIN_LEVEL as readonly string[]).includes(role),
+    canViewDriverAvailability: (STAFF_ROLE_GROUPS.DRIVER_DIRECTORY_READ as readonly string[]).includes(role),
+    canViewTrips: (STAFF_ROLE_GROUPS.TRIP_LOGS_READ as readonly string[]).includes(role),
   };
 }
 
@@ -208,7 +213,7 @@ export class AdminDashboardService {
     if (sections.operations && counts.delayedTrips > 0) {
       items.push({
         id: 'delayed-trips',
-        type: 'DELAYED_TRIPS',
+        type: ADMIN_DASHBOARD_ALERT_TYPES.DELAYED_TRIPS,
         severity: 'critical',
         category: 'operations',
         title: 'Delayed Trips',
@@ -221,7 +226,7 @@ export class AdminDashboardService {
     if ((sections.operations || sections.finance) && counts.odometerDiscrepancies > 0) {
       items.push({
         id: 'odometer-discrepancies',
-        type: 'ODOMETER_DISCREPANCIES',
+        type: ADMIN_DASHBOARD_ALERT_TYPES.ODOMETER_DISCREPANCIES,
         severity: 'critical',
         category: 'operations',
         title: 'Odometer / GPS Discrepancies',
@@ -234,7 +239,7 @@ export class AdminDashboardService {
     if ((sections.operations || sections.finance) && counts.awaitingDistanceVerification > 0) {
       items.push({
         id: 'awaiting-distance-verification',
-        type: 'AWAITING_DISTANCE_VERIFICATION',
+        type: ADMIN_DASHBOARD_ALERT_TYPES.AWAITING_DISTANCE_VERIFICATION,
         severity: 'warning',
         category: 'finance',
         title: 'Payouts Held for Verification',
@@ -247,7 +252,7 @@ export class AdminDashboardService {
     if (sections.operations && counts.missingGpsOrEvidence > 0) {
       items.push({
         id: 'missing-gps-evidence',
-        type: 'MISSING_GPS_OR_EVIDENCE',
+        type: ADMIN_DASHBOARD_ALERT_TYPES.MISSING_GPS_OR_EVIDENCE,
         severity: 'warning',
         category: 'operations',
         title: 'Missing GPS / Evidence Flags',
@@ -261,7 +266,7 @@ export class AdminDashboardService {
       const overdueCount = counts.overdueApprovalEscalations ?? 0;
       items.push({
         id: 'overdue-approval-escalations',
-        type: 'OVERDUE_APPROVAL_ESCALATIONS',
+        type: ADMIN_DASHBOARD_ALERT_TYPES.OVERDUE_APPROVAL_ESCALATIONS,
         severity: 'critical',
         category: 'governance',
         title: 'Overdue Approval SLA Escalations',
@@ -277,7 +282,7 @@ export class AdminDashboardService {
       if (!sections.governance || !alert.count) continue;
       items.push({
         id: `overdue-${alert.route.slice(1).split('?')[0]}`,
-        type: 'OVERDUE_DRIVER_REVIEW',
+        type: ADMIN_DASHBOARD_ALERT_TYPES.OVERDUE_DRIVER_REVIEW,
         severity: 'critical',
         category: 'governance',
         title: `Overdue ${alert.label}`,
@@ -290,7 +295,7 @@ export class AdminDashboardService {
     if ((sections.hr || actor.role !== 'ACCOUNTS') && sections.governance && counts.overdueEscalations > 0) {
       items.push({
         id: 'overdue-escalations',
-        type: 'OVERDUE_ESCALATIONS',
+        type: ADMIN_DASHBOARD_ALERT_TYPES.OVERDUE_ESCALATIONS,
         severity: 'critical',
         category: 'governance',
         title: 'Overdue Driver SLA Escalations',
@@ -303,7 +308,7 @@ export class AdminDashboardService {
     if ((sections.hr || actor.role !== 'ACCOUNTS') && sections.governance && counts.pendingLeaveRequests > 0) {
       items.push({
         id: 'pending-leave-requests',
-        type: 'PENDING_LEAVE_REQUESTS',
+        type: ADMIN_DASHBOARD_ALERT_TYPES.PENDING_LEAVE_REQUESTS,
         severity: 'warning',
         category: 'hr',
         title: 'Pending Leave / Unavailability Requests',
@@ -316,7 +321,7 @@ export class AdminDashboardService {
     if (sections.hr && counts.pendingDriverOnboarding > 0) {
       items.push({
         id: 'pending-driver-onboarding',
-        type: 'PENDING_DRIVER_ONBOARDING',
+        type: ADMIN_DASHBOARD_ALERT_TYPES.PENDING_DRIVER_ONBOARDING,
         severity: 'info',
         category: 'hr',
         title: 'Driver Leads Awaiting Verification',
@@ -329,7 +334,7 @@ export class AdminDashboardService {
     if (sections.governance && counts.pendingApprovals > 0) {
       items.push({
         id: 'pending-approvals',
-        type: 'PENDING_APPROVALS',
+        type: ADMIN_DASHBOARD_ALERT_TYPES.PENDING_APPROVALS,
         severity: 'warning',
         category: 'governance',
         title: 'Pending Maker-Checker Approvals',
@@ -342,7 +347,7 @@ export class AdminDashboardService {
     if (sections.canReviewBackdated && counts.pendingBackdatedReviews > 0) {
       items.push({
         id: 'pending-backdated-reviews',
-        type: 'PENDING_BACKDATED_REVIEWS',
+        type: ADMIN_DASHBOARD_ALERT_TYPES.PENDING_BACKDATED_REVIEWS,
         severity: 'warning',
         category: 'governance',
         title: 'Backdated Trips Pending Review',
@@ -355,7 +360,7 @@ export class AdminDashboardService {
     if (sections.finance && counts.heldCreditOrders > 0) {
       items.push({
         id: 'held-credit-orders',
-        type: 'HELD_CREDIT_ORDERS',
+        type: ADMIN_DASHBOARD_ALERT_TYPES.HELD_CREDIT_ORDERS,
         severity: 'critical',
         category: 'finance',
         title: 'Orders Held for Credit Approval',
@@ -369,7 +374,7 @@ export class AdminDashboardService {
     if (sections.finance && totalCreditAlerts > 0) {
       items.push({
         id: 'credit-limit-warnings',
-        type: 'CREDIT_LIMIT_WARNINGS',
+        type: ADMIN_DASHBOARD_ALERT_TYPES.CREDIT_LIMIT_WARNINGS,
         severity: counts.creditExceededCompanies > 0 ? 'critical' : 'warning',
         category: 'finance',
         title: 'B2B Credit Limit Warnings',
@@ -401,7 +406,7 @@ export class AdminDashboardService {
   ): Promise<DashboardTripsResponseDto> {
     const sections = resolveRoleSections(actor.role);
     if (!sections.canViewTrips) {
-      throw new ForbiddenError('You do not have permission to view dashboard trips.');
+      throw new ForbiddenError(ADMIN_DASHBOARD_ERRORS.TRIPS_FORBIDDEN);
     }
 
     const scope = resolveRegionScope(actor, query.regionId);
@@ -480,7 +485,7 @@ export class AdminDashboardService {
   ): Promise<DashboardDriverAvailabilityResponseDto> {
     const sections = resolveRoleSections(actor.role);
     if (!sections.canViewDriverAvailability) {
-      throw new ForbiddenError('You do not have permission to view driver availability.');
+      throw new ForbiddenError(ADMIN_DASHBOARD_ERRORS.DRIVER_AVAILABILITY_FORBIDDEN);
     }
 
     const scope = resolveRegionScope(actor, query.regionId);

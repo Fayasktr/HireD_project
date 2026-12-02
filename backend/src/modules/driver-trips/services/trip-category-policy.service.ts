@@ -1,5 +1,5 @@
-import { BadRequestError } from '@shared/errors/app.error.js';
-import { tripClosureOtpField } from '@shared/utils/otp.util.js';
+import { BadRequestError } from '@shared/errors/app.error';
+import { tripClosureOtpField } from '@shared/utils/otp.util';
 import {
   ClosureEvidenceDto,
   StagedCloseTripDto,
@@ -10,7 +10,7 @@ import {
   TripEntityType,
   UpdateTripChecklistItemDto,
   VehicleAnglePhotosDto,
-} from '../types/driver-trips.types.js';
+} from '../types/driver-trips.types';
 
 export interface CategoryPolicyTripContext {
   entityType: TripEntityType;

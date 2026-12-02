@@ -1,14 +1,20 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { prisma as defaultPrisma } from '@shared/database/prisma.js';
-import { normalizeIndianRegistrationNumber } from '@shared/validation/vehicle-registration.util.js';
+import { prisma as defaultPrisma } from '@shared/database/prisma';
+import { normalizeIndianRegistrationNumber } from '@shared/validation/vehicle-registration.util';
 import {
   CompanyVehicleRecord,
   CreateCompanyVehicleDto,
+  fromPrismaVehicleCategory,
+  fromPrismaVehicleFuelType,
+  fromPrismaVehicleTransmission,
   InlineCompanyVehicleDto,
   ListCompanyVehiclesQuery,
+  toPrismaVehicleCategory,
+  toPrismaVehicleFuelType,
+  toPrismaVehicleTransmission,
   UpdateCompanyVehicleDto,
-} from '../types/company-vehicles.types.js';
+} from '../types/company-vehicles.types';
 
 export type CompanyVehicleDeletionResult = 'deleted' | 'not_found' | 'active_trip';
 
@@ -31,7 +37,7 @@ export interface ICompanyVehicleLookupRepository {
     vehicleId: string,
     tx?: Prisma.TransactionClient
   ): Promise<CompanyVehicleRecord | null>;
-  findOrCreateByRegistration?(
+  findOrCreateByRegistration(
     companyId: string,
     vehicle: InlineCompanyVehicleDto,
     tx?: Prisma.TransactionClient
@@ -44,9 +50,9 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
   private toRecord(vehicle: any): CompanyVehicleRecord {
     return {
       ...vehicle,
-      transmission: vehicle.transmission.toLowerCase() as CompanyVehicleRecord['transmission'],
-      fuelType: vehicle.fuelType.toLowerCase() as CompanyVehicleRecord['fuelType'],
-      vehicleType: vehicle.vehicleType.toLowerCase() as CompanyVehicleRecord['vehicleType'],
+      transmission: fromPrismaVehicleTransmission(vehicle.transmission),
+      fuelType: fromPrismaVehicleFuelType(vehicle.fuelType),
+      vehicleType: fromPrismaVehicleCategory(vehicle.vehicleType),
     };
   }
 
@@ -66,9 +72,9 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
         ${companyId}::uuid,
         ${vehicle.makeAndModel},
         ${vehicle.registrationNumber},
-        ${vehicle.transmission.toUpperCase()}::"VehicleTransmission",
-        ${vehicle.fuelType.toUpperCase()}::"VehicleFuelType",
-        ${vehicle.vehicleType.toUpperCase()}::"VehicleCategory",
+        ${toPrismaVehicleTransmission(vehicle.transmission)}::"VehicleTransmission",
+        ${toPrismaVehicleFuelType(vehicle.fuelType)}::"VehicleFuelType",
+        ${toPrismaVehicleCategory(vehicle.vehicleType)}::"VehicleCategory",
         ${vehicle.isAvailable},
         CURRENT_TIMESTAMP
       )
@@ -82,9 +88,9 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
     const limit = query.limit ?? 20;
     const filters: Prisma.Sql[] = [Prisma.sql`"company_id" = ${companyId}::uuid`, Prisma.sql`"deleted_at" IS NULL`];
     if (query.isAvailable !== undefined) filters.push(Prisma.sql`"is_available" = ${query.isAvailable}`);
-    if (query.vehicleType) filters.push(Prisma.sql`"vehicle_type" = ${query.vehicleType.toUpperCase()}::"VehicleCategory"`);
-    if (query.transmission) filters.push(Prisma.sql`"transmission" = ${query.transmission.toUpperCase()}::"VehicleTransmission"`);
-    if (query.fuelType) filters.push(Prisma.sql`"fuel_type" = ${query.fuelType.toUpperCase()}::"VehicleFuelType"`);
+    if (query.vehicleType) filters.push(Prisma.sql`"vehicle_type" = ${toPrismaVehicleCategory(query.vehicleType)}::"VehicleCategory"`);
+    if (query.transmission) filters.push(Prisma.sql`"transmission" = ${toPrismaVehicleTransmission(query.transmission)}::"VehicleTransmission"`);
+    if (query.fuelType) filters.push(Prisma.sql`"fuel_type" = ${toPrismaVehicleFuelType(query.fuelType)}::"VehicleFuelType"`);
     if (query.search) {
       const term = `%${query.search}%`;
       filters.push(Prisma.sql`("make_and_model" ILIKE ${term} OR "registration_number" ILIKE ${term})`);
@@ -169,9 +175,9 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
         ${companyId}::uuid,
         ${vehicle.makeAndModel.trim()},
         ${normalizedPlate},
-        ${vehicle.transmission.toUpperCase()}::"VehicleTransmission",
-        ${vehicle.fuelType.toUpperCase()}::"VehicleFuelType",
-        ${vehicle.vehicleType.toUpperCase()}::"VehicleCategory",
+        ${toPrismaVehicleTransmission(vehicle.transmission)}::"VehicleTransmission",
+        ${toPrismaVehicleFuelType(vehicle.fuelType)}::"VehicleFuelType",
+        ${toPrismaVehicleCategory(vehicle.vehicleType)}::"VehicleCategory",
         true,
         CURRENT_TIMESTAMP
       )

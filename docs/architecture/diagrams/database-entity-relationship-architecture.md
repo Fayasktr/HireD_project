@@ -7,7 +7,7 @@
 | **Document Version** | 2.5.0 (Production-Grade Release Baseline) |
 | **System Classification** | Normalized Third Normal Form (3NF) Relational Data Model |
 | **Target Audience** | Database Administrators, Principal Architects, Backend Engineers, Data Platform Engineers |
-| **Target Engine** | PostgreSQL 15+ via Prisma ORM 5.22.0 ([`schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma)) |
+| **Target Engine** | PostgreSQL 18 via Prisma ORM 5.22.0 ([`schema.prisma`](../../../backend/prisma/schema.prisma)) |
 | **Model Scope** | All 37 Relational Models across 7 Subsystem Clusters |
 | **Status** | Approved & Implemented in Production |
 | **Last Updated** | October 2026 |

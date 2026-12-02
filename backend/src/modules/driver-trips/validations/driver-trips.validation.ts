@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BadRequestError } from '@shared/errors/app.error.js';
+import { BadRequestError } from '@shared/errors/app.error';
 import {
   AddTripExpenseDto,
   ClosureEvidenceDto,
@@ -13,7 +13,7 @@ import {
   SubmitDiscrepancyExplanationDto,
   TripHistoryQuery,
   VerifyCloseSelfieDto,
-} from '../types/driver-trips.types.js';
+} from '../types/driver-trips.types';
 
 const coordinatesSchema = z.object({
   latitude: z.number().finite().min(-90).max(90),

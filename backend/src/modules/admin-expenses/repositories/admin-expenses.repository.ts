@@ -15,7 +15,7 @@ import {
   IAdminExpensesRepository,
   ListExpensesQueryDto,
   UpdateExpenseReviewInput,
-} from '../types/admin-expenses.types.js';
+} from '../types/admin-expenses.types';
 
 const expenseDetailInclude = {
   trip: {
@@ -208,12 +208,15 @@ export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
     totalRejected: number;
   }> {
     const scope = regionIds ? { trip: { pickupRegionId: { in: regionIds } } } : {};
-    const [totalSubmitted, totalApproved, totalRejected] = await Promise.all([
-      this.prisma.tripExpense.count({ where: { ...scope, status: 'SUBMITTED' } }),
-      this.prisma.tripExpense.count({ where: { ...scope, status: 'APPROVED' } }),
-      this.prisma.tripExpense.count({ where: { ...scope, status: 'REJECTED' } }),
-    ]);
-
-    return { totalSubmitted, totalApproved, totalRejected };
+    const counts = await this.prisma.tripExpense.groupBy({
+      by: ['status'],
+      where: { ...scope, status: { in: ['SUBMITTED', 'APPROVED', 'REJECTED'] } },
+      _count: { _all: true },
+    });
+    return {
+      totalSubmitted: counts.find(({ status }) => status === 'SUBMITTED')?._count._all ?? 0,
+      totalApproved: counts.find(({ status }) => status === 'APPROVED')?._count._all ?? 0,
+      totalRejected: counts.find(({ status }) => status === 'REJECTED')?._count._all ?? 0,
+    };
   }
 }

@@ -1,15 +1,17 @@
-import { Prisma, PrismaClient, type OutsourcedReviewStage } from '@prisma/client';
+import { ClientPricingMode, Prisma, PrismaClient, type OutsourcedReviewStage } from '@prisma/client';
 import {
   buildCompanyCreditSummary,
   MAX_CREDIT_AMOUNT,
   notifyCreditLimitReachedOrExceeded,
   recordCompanyCreditLedger,
-} from '@shared/credit/revolving-credit.helper.js';
-import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository.js';
-import { canReviewApproval } from '../approval-review.policy.js';
-import { regionalApprovalWhere } from '@shared/utils/approval-region-scope.util.js';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { enrichApprovalRecords } from './approvals-enrichment.helper.js';
+} from '@shared/credit/revolving-credit.helper';
+import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository';
+import { canReviewApproval } from '../approval-review.policy';
+import { regionalApprovalWhere } from '@shared/utils/approval-region-scope.util';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { enrichApprovalRecords } from './approvals-enrichment.helper';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { ADMIN_APPROVALS_ERRORS } from '../constants/admin-approvals.constants';
 import {
   ApprovalRequestRecord,
   ApprovalReviewer,
@@ -17,7 +19,7 @@ import {
   ApprovalStatus,
   IApprovalsRepository,
   ListApprovalsQuery,
-} from '../types/approvals.types.js';
+} from '../types/approvals.types';
 
 interface ClientBandPayload {
   minDistanceKm: number;
@@ -122,7 +124,7 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
     const filters = Array.isArray(where.AND) ? where.AND : [];
     const regionIds = query.reviewer?.regionIds;
     if (regionIds) filters.push(await regionalApprovalWhere(this.prisma, regionIds));
-    if (query.reviewer && !['SUPER_ADMIN', 'ADMIN', 'LEAD_HEAD'].includes(query.reviewer.role ?? '')) {
+    if (query.reviewer && !(STAFF_ROLE_GROUPS.OUTSOURCED_PAYOUT_REVIEW as readonly string[]).includes(query.reviewer.role ?? '')) {
       filters.push({ OR: [
         { requestType: { not: 'OUTSOURCED_PAYOUT' } },
         { requestedById: query.reviewer.id },
@@ -219,9 +221,9 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       }
       const companyId = record.targetId === 'GLOBAL' ? null : record.targetId;
       const effectiveFrom = payload.effectiveFrom ? new Date(String(payload.effectiveFrom)) : now;
-      const pricingMode = (['EXCESS_KM', 'PROGRESSIVE', 'TOTAL_KM'] as const).find(
+      const pricingMode = Object.values(ClientPricingMode).find(
         (mode) => mode === payload.pricingMode
-      ) ?? 'EXCESS_KM';
+      ) ?? ClientPricingMode.EXCESS_KM;
 
       // deactivate previous active chart version
       await tx.clientPriceChart.updateMany({
@@ -406,21 +408,21 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
     return this.prisma.$transaction(async (tx) => {
       const record = await tx.approvalRequest.findUnique({ where: { id } });
       if (!record) {
-        throw new NotFoundError('Approval request not found');
+        throw new NotFoundError(ADMIN_APPROVALS_ERRORS.NOT_FOUND);
       }
       if (record.targetType === 'STATEMENT') {
-        throw new BadRequestError('Statement approvals must use the statement verification workflow.');
+        throw new BadRequestError(ADMIN_APPROVALS_ERRORS.STATEMENT_USE_WORKFLOW);
       }
       if (record.status !== ApprovalStatus.PENDING) {
-        throw new ConflictError(`Approval request is already resolved with status ${record.status}`);
+        throw new ConflictError(ADMIN_APPROVALS_ERRORS.ALREADY_RESOLVED(record.status));
       }
 
       const outsourced = record.requestType === 'OUTSOURCED_PAYOUT';
-      if (outsourced && record.targetType !== 'TRIP') throw new BadRequestError('Invalid outsourced approval target.');
+      if (outsourced && record.targetType !== 'TRIP') throw new BadRequestError(ADMIN_APPROVALS_ERRORS.INVALID_OUTSOURCED_TARGET);
       if (outsourced) await lockOutsourcedTrip(tx, record.targetId);
       if (record.requestedById === reviewedById || record.confirmedById === reviewedById ||
           (outsourced && (!reviewer?.role || !record.outsourcedReviewStage || (reviewer.role === 'LEAD_HEAD' && !reviewer.regionIds)))) {
-        throw new ForbiddenError('You do not have permission to decide this approval stage.');
+        throw new ForbiddenError(ADMIN_APPROVALS_ERRORS.DECIDE_STAGE_FORBIDDEN);
       }
       const global = record.targetId === 'GLOBAL' || record.targetType === 'B2C_PACKAGE';
       let scope = reviewer?.regionIds;
@@ -439,10 +441,10 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
         { ...record, companyRegionIds: companyRegions.map(({ regionId }) => regionId) },
         { ...reviewer, regionIds: scope },
       )) {
-        throw new ForbiddenError('You do not have permission to decide this approval stage.');
+        throw new ForbiddenError(ADMIN_APPROVALS_ERRORS.DECIDE_STAGE_FORBIDDEN);
       }
       if (scope && !global && !(await this.targetHasRegionAccess(record.targetType, record.targetId, scope, tx))) {
-        throw new ForbiddenError('You do not have access to this approval’s region.');
+        throw new ForbiddenError(ADMIN_APPROVALS_ERRORS.REGION_ACCESS_FORBIDDEN);
       }
 
       const amount = (record.payloadJson as { outsourcedAmount?: number | string } | null)?.outsourcedAmount;
@@ -454,7 +456,7 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
           where: { id, status: 'PENDING', ...stageGuard },
           data: { outsourcedReviewStage: 'LEAD_HEAD_SIGN_OFF', confirmedById: reviewedById, confirmedAt: now, slaEscalatedAt: null },
         });
-        if (confirmed.count !== 1) throw new ConflictError('This approval stage has already changed.');
+        if (confirmed.count !== 1) throw new ConflictError(ADMIN_APPROVALS_ERRORS.STAGE_ALREADY_CHANGED);
         await tx.tripPayoutSnapshot.updateMany({
           where: { tripId: record.targetId },
           data: { holdReason: 'Awaiting Lead/Head sign-off' },
@@ -472,7 +474,7 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
         },
       });
       if (claimed.count !== 1) {
-        throw new ConflictError('Approval request was already decided concurrently');
+        throw new ConflictError(ADMIN_APPROVALS_ERRORS.ALREADY_DECIDED_CONCURRENTLY);
       }
 
       if (status === ApprovalStatus.APPROVED) {

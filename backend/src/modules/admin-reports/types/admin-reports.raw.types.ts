@@ -18,7 +18,7 @@ import type {
   RevenueSummaryReportDto,
   TripsSummaryDashboardDto,
   TripsSummaryQueryDto,
-} from './admin-reports.types.js';
+} from './admin-reports.types';
 
 export interface RawTripReportEntity {
   id: string;
@@ -138,6 +138,31 @@ export interface RawDriverReportEntity {
   }[];
 }
 
+export interface OrderSummaryRow {
+  source: OrderSource;
+  status: OrderStatus;
+  tripStatus: TripStatus | null;
+  outcome: TripOutcome | null;
+  count: number;
+}
+
+export type DriverWorkReportRow = Pick<RawDriverReportEntity,
+  'id' | 'driverCode' | 'fullName' | 'status' | 'vehicleType' | 'vehicleNumber'
+> & {
+  trips: Pick<RawTripReportEntity,
+    'status' | 'outcome' | 'scheduledAt' | 'startedAt' | 'completedAt' | 'etaMinutes' | 'distanceKm'
+  >[];
+};
+
+export interface DriverReportFilters {
+  regionIds?: string[];
+  driverId?: string;
+  vehicleType?: string;
+  status?: DriverStatus;
+  startDate?: Date;
+  endDate?: Date;
+}
+
 export interface RawCompanyReportEntity {
   id: string;
   companyName: string;
@@ -145,10 +170,19 @@ export interface RawCompanyReportEntity {
   contactEmail: string;
   contactPhone: string;
   isActive: boolean;
-  orders: RawOrderReportEntity[];
+  orders: Array<{
+    status: OrderStatus;
+    trip: Pick<NonNullable<RawOrderReportEntity['trip']>, 'status' | 'outcome' | 'tripAmount'> | null;
+  }>;
 }
 
 export interface IAdminReportsRepository {
+  findTripsForSummary(filters: {
+    regionIds?: string[];
+    startDate: Date;
+    endDate: Date;
+  }): Promise<Pick<RawTripReportEntity, 'status' | 'outcome' | 'scheduledAt' | 'startedAt' | 'completedAt'>[]>;
+
   findTripsForReports(filters: {
     regionIds?: string[];
     startDate?: Date;
@@ -158,23 +192,16 @@ export interface IAdminReportsRepository {
     statuses?: TripStatus[];
   }): Promise<RawTripReportEntity[]>;
 
-  findOrdersForReports(filters: {
+  countOrdersForSummary(filters: {
     regionIds?: string[];
     startDate?: Date;
     endDate?: Date;
     companyId?: string;
     source?: OrderSource;
-    statuses?: OrderStatus[];
-  }): Promise<RawOrderReportEntity[]>;
+  }): Promise<OrderSummaryRow[]>;
 
-  findDriversForReports(filters: {
-    regionIds?: string[];
-    driverId?: string;
-    vehicleType?: string;
-    status?: DriverStatus;
-    startDate?: Date;
-    endDate?: Date;
-  }): Promise<RawDriverReportEntity[]>;
+  findDriversForWorkActivity(filters: DriverReportFilters): Promise<DriverWorkReportRow[]>;
+  findDriversForReports(filters: DriverReportFilters): Promise<RawDriverReportEntity[]>;
 
   findCompaniesForReports(filters: {
     regionIds?: string[];
@@ -183,7 +210,7 @@ export interface IAdminReportsRepository {
     endDate?: Date;
   }): Promise<RawCompanyReportEntity[]>;
 
-  countActiveDrivers(regionIds?: string[]): Promise<number>;
+  countFleet(regionIds?: string[]): Promise<{ activeDrivers: number; totalDrivers: number }>;
 }
 
 export interface IBillingIssuesReportService {

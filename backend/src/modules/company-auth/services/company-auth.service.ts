@@ -12,12 +12,12 @@ import {
   InvalidCredentialsError,
   NotFoundError,
   UnauthorizedError,
-} from '../../../shared/errors/app.error.js';
-import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
+} from '../../../shared/errors/app.error';
+import { IEmailService, emailUtil } from '../../../shared/utils/email.util';
 import {
   argon2PasswordHasher,
   IPasswordHasher,
-} from '../../../shared/security/password-hasher.js';
+} from '../../../shared/security/password-hasher';
 import {
   CompanyAuthResult,
   CompanyLoginInput,
@@ -34,9 +34,9 @@ import {
   ResetPasswordInput,
   UpdateCompanyProfileInput,
   VerifyResetTokenResult,
-} from '../types/company-auth.types.js';
-import { companyTokenService } from './company-token.service.js';
-import { CompanyPasswordResetService } from './company-password-reset.service.js';
+} from '../types/company-auth.types';
+import { companyTokenService } from './company-token.service';
+import { CompanyPasswordResetService } from './company-password-reset.service';
 
 export class CompanyAuthService implements ICompanyAuthService {
   private readonly passwordResetService: ICompanyPasswordResetService;

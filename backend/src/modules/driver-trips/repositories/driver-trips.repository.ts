@@ -1,24 +1,24 @@
 import { isDeepStrictEqual } from 'node:util';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { hasUnapprovedOutsourcedShare } from '@shared/payout/outsourced-share.repository.js';
-import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
-import { convertReservedToUsedCredit, estimateClientCharge } from '@shared/credit/revolving-credit.helper.js';
-import { BadRequestError, ConflictError } from '@shared/errors/app.error.js';
+import { hasUnapprovedOutsourcedShare } from '@shared/payout/outsourced-share.repository';
+import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository';
+import { convertReservedToUsedCredit, estimateClientCharge } from '@shared/credit/revolving-credit.helper';
+import { BadRequestError, ConflictError } from '@shared/errors/app.error';
 import {
   B2cTripType, ClosureEvidenceDto, Coordinates, CustomChecklistConfigItem, CustomChecklistItemDto,
   DriverConcern, DriverPayoutRateConfig, DriverType,
   HandoverChecklistDto, TripCategory,
-  TripClosureEmailDelivery, TripEntityType, TripHistoryQuery, TripPayoutHoldStatus, VehicleAnglePhotosDto,
-} from '../types/driver-trips.types.js';
-import { applyChartPayout } from '../services/trip-chart-payout.service.js';
-import { enqueueTripOtpEmail } from './trip-otp-email.repository.js';
-import { TripPayoutSnapshotService, tripPayoutSnapshotService } from '../services/trip-payout-snapshot.service.js';
+  TripClosureEmailDelivery, TripEntityType, TripExpenseItem, TripHistoryQuery, TripPayoutHoldStatus, TripVehicleDetails, VehicleAnglePhotosDto,
+} from '../types/driver-trips.types';
+import { applyChartPayout } from '../services/trip-chart-payout.service';
+import { enqueueTripOtpEmail } from './trip-otp-email.repository';
+import { TripPayoutSnapshotService, tripPayoutSnapshotService } from '../services/trip-payout-snapshot.service';
 import {
   ACTIVE_TRIP_INCLUDE, buildCloseExecutionUpdateData, buildCloseExecutionWhere,
   buildHistoryWhere, buildStartExecutionData, closureEvidenceJson,
   HISTORY_DETAILS_INCLUDE, HISTORY_TRIP_INCLUDE, toDriverConcern,
   toHistoryTripDetailsRecord, toHistoryTripRecord, toTripRecord,
-} from './driver-trips.mapper.js';
+} from './driver-trips.mapper';
 
 type DecimalLike = number | string | { toString(): string };
 
@@ -52,10 +52,13 @@ export interface TripRecord {
   routeShortLabel: string | null;
   company: string;
   vehicleNeeded: string;
+  vehicle?: TripVehicleDetails | null;
+  secondaryVehicle?: TripVehicleDetails | null;
   distanceKm: DecimalLike;
   etaMinutes: number;
   contactName: string;
   contactPhone: string;
+  contactEmail?: string;
   contactCompanyLabel: string;
   notes: string | null;
   concernPending: boolean;
@@ -74,6 +77,7 @@ export interface TripRecord {
   startLocation: Coordinates | null;
   completedAt: Date | null;
   walletCreditAmount: DecimalLike | null;
+  expenses?: TripExpenseItem[];
   closureWorkflow?: {
     staged: boolean;
     expenseCount: number;
@@ -101,7 +105,7 @@ export interface IDriverTripsRepository {
   findHistoryByDriverId(driverId: string, query: TripHistoryQuery): Promise<HistoryTripRecord[]>;
   findHistoryDetailsById(tripId: string, driverId: string): Promise<HistoryTripDetailsRecord | null>;
   findAccountsAdminUserIds(): Promise<string[]>;
-  findCompanyIdByOrderId?(orderId: string): Promise<string | null>;
+  findCompanyIdByOrderId(orderId: string): Promise<string | null>;
 }
 
 export interface CreateTripExpenseInput {

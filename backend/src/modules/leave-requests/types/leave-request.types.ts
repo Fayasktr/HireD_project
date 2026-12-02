@@ -129,7 +129,9 @@ export interface ILeaveRequestRepository {
   } | null>;
   findByDriverAndDate(driverId: string, forDate: string): Promise<LeaveRequestRecord | null>;
   findById(id: string): Promise<LeaveRequestRecord | null>;
-  findDriverCalendarRows(driverId: string, fromDate: string): Promise<LeaveRequestRecord[]>;
+  findDriverCalendarRows(driverId: string, fromDate: string, checkInDate: string): Promise<
+    Pick<LeaveRequestRecord, 'forDate' | 'responseStatus' | 'requestStatus' | 'promptSentAt'>[]
+  >;
   upsertDriverAvailable(driverId: string, forDate: string): Promise<LeaveRequestRecord>;
   upsertDriverLeaveRequest(
     driverId: string,

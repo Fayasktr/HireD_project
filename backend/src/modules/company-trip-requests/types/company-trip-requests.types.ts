@@ -1,4 +1,4 @@
-import type { B2BOtpChannel } from '@shared/utils/otp.util.js';
+import type { B2BOtpChannel } from '@shared/utils/otp.util';
 
 export type B2BTripCategory = 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
 
@@ -42,28 +42,13 @@ export interface TripExpenseSummary {
   createdAt: string;
 }
 
+import { OrderSource, OrderStatus } from '@prisma/client';
+
+export { OrderSource, OrderStatus };
+
 // trip type enum
 export enum TripType {
   POINT_TO_POINT = 'POINT_TO_POINT',
-}
-
-// order status enum
-export enum OrderStatus {
-  DRAFT = 'DRAFT',
-  RECEIVED = 'RECEIVED',
-  ACCEPTED = 'ACCEPTED',
-  DRIVER_ASSIGNED = 'DRIVER_ASSIGNED',
-  ONGOING = 'ONGOING',
-  REJECTED = 'REJECTED',
-  CANCELLED = 'CANCELLED',
-  COMPLETED = 'COMPLETED',
-  HELD_FOR_CREDIT_APPROVAL = 'HELD_FOR_CREDIT_APPROVAL',
-}
-
-// order source enum
-export enum OrderSource {
-  B2B_PORTAL = 'B2B_PORTAL',
-  PHONE_WHATSAPP = 'PHONE_WHATSAPP',
 }
 
 /** Status totals used by the company trip-request list pagination. */
@@ -78,7 +63,7 @@ export type CompanyTripRequestStatusCounts = {
   [OrderStatus.HELD_FOR_CREDIT_APPROVAL]: number;
 };
 
-import { computeReportingAt } from '../../../shared/utils/schedule-date.util.js';
+import { computeReportingAt } from '../../../shared/utils/schedule-date.util';
 
 // trip request entity properties
 export interface CompanyTripRequestProps {
@@ -512,7 +497,7 @@ export interface CompanyCreditGuardPort {
     estimatedCharge: number,
     availableCredit: number
   ): Promise<void>;
-  estimateChargesForDistances?(
+  estimateChargesForDistances(
     companyId: string,
     distances: Array<number | null | undefined>
   ): Promise<Array<number | null>>;

@@ -12,14 +12,14 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { createAdminDriversModule } from '../../src/modules/admin-drivers/index.js';
-import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
+import { createApp } from '../../src/app';
+import { createAdminDriversModule } from '../../src/modules/admin-drivers/index';
+import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository';
 import {
   AdminDriverEntity,
   DriverStatus,
-} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
-import { env } from '../../src/config/env.config.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types';
+import { env } from '../../src/config/env.config';
 
 describe('Admin Driver Payout Settlement Desk Integration Tests (POST /api/v1/staff/drivers/payouts/settle)', () => {
   let repository: InMemoryAdminDriversRepository;

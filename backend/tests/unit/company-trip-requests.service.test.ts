@@ -1,17 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
-import { normalizeIndianRegistrationNumber } from '../../src/shared/validation/vehicle-registration.util.js';
-import { CompanyTripRequestsService } from '../../src/modules/company-trip-requests/services/company-trip-requests.service.js';
-import { OrderCodeService } from '../../src/modules/company-trip-requests/services/order-code.service.js';
-import { TripRequestScheduleService } from '../../src/modules/company-trip-requests/services/trip-request-schedule.service.js';
-import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository.js';
+import { createCompanyTripRequestsModule } from '@modules/company-trip-requests/index';
+import { HaversineRouteDistanceProvider, type IRouteDistanceProvider } from '@shared/routing/route-distance.provider';
+import { normalizeIndianRegistrationNumber } from '../../src/shared/validation/vehicle-registration.util';
+import { CompanyTripRequestsService } from '../../src/modules/company-trip-requests/services/company-trip-requests.service';
+import { OrderCodeService } from '../../src/modules/company-trip-requests/services/order-code.service';
+import { TripRequestScheduleService } from '../../src/modules/company-trip-requests/services/trip-request-schedule.service';
+import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository';
 import {
   CompanyCreditGuardPort,
   CompanyTripRequestEntity,
   OrderStatus,
   OrderSource,
-} from '../../src/modules/company-trip-requests/types/company-trip-requests.types.js';
+} from '../../src/modules/company-trip-requests/types/company-trip-requests.types';
 import {
   NotFoundError,
   BadRequestError,
@@ -20,9 +21,9 @@ import {
   VehicleUnavailableTodayError,
   ERROR_MESSAGES,
   getUserFriendlyErrorMessage,
-} from '../../src/shared/errors/app.error.js';
-import { formatLocalDate } from '../../src/shared/utils/schedule-date.util.js';
-import { estimateTransit } from '../../src/shared/utils/distance.util.js';
+} from '../../src/shared/errors/app.error';
+import { formatLocalDate } from '../../src/shared/utils/schedule-date.util';
+import { estimateTransit } from '../../src/shared/utils/distance.util';
 
 describe('CompanyTripRequestsService Unit Tests', () => {
   let repository: InMemoryCompanyTripRequestsRepository;
@@ -36,6 +37,9 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     const date = formatLocalDate(d);
     return { date, time: '14:30' };
   };
+
+  const noPriceEstimates: CompanyCreditGuardPort['estimateChargesForDistances'] =
+    async (_companyId, distances) => distances.map(() => null);
 
   const mockVehicles = new Map<string, any>();
   const vehicleLookupRepository = {
@@ -241,6 +245,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     const vehicleService = new CompanyTripRequestsService(
       repository,
       {
+        findOrCreateByRegistration: vehicleLookupRepository.findOrCreateByRegistration,
         findAvailableById: async () => ({
           id: vehicleId,
           vehicleType: 'car',
@@ -823,6 +828,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
   describe('Phase 2 Credit Hold Parity & Category-Aware 6-Digit OTPs (PR #1)', () => {
     it('holds over-credit drafts in HELD_FOR_CREDIT_APPROVAL during submitDraft and notifies admins', async () => {
       const creditGuard: CompanyCreditGuardPort = {
+        estimateChargesForDistances: noPriceEstimates,
         checkOrderCreditHold: vi.fn().mockResolvedValue({
           exceedsCredit: true,
           estimatedCharge: 1200,
@@ -830,13 +836,16 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         }),
         notifyCreditHold: vi.fn().mockRejectedValue(new Error('Push transient failure')),
       };
-      const guardedService = new CompanyTripRequestsService(
+      const findActiveByName = vi.fn().mockResolvedValue({
+        checklistItems: [{ id: 'check-signature', label: 'Capture signature', required: true }],
+        otpRequired: false,
+        yardRuleRequired: false,
+      });
+      const { service: guardedService } = createCompanyTripRequestsModule(
         repository,
         vehicleLookupRepository,
-        new TripRequestScheduleService(repository),
-        new OrderCodeService(repository),
-        undefined,
-        creditGuard
+        new HaversineRouteDistanceProvider(),
+        { creditGuard, workTypeTemplates: { findActiveByName } },
       );
 
       const schedule = getFutureSchedule();
@@ -871,6 +880,25 @@ describe('CompanyTripRequestsService Unit Tests', () => {
 
       const list = await guardedService.listTripRequests(companyId, { page: 1, limit: 10 });
       expect(list.statusCounts.HELD_FOR_CREDIT_APPROVAL).toBe(1);
+
+      const templatedOrder = await guardedService.createTripRequest(companyId, {
+        category: 'OTHER_WORKS',
+        workType: 'Signature run',
+        pickupAddress: 'Yard A',
+        pickupLatitude: 9.9312,
+        pickupLongitude: 76.2673,
+        dropAddress: 'Port B',
+        dropLatitude: 10.1518,
+        dropLongitude: 76.393,
+        date: schedule.date,
+        time: schedule.time,
+        vehicleType: 'car',
+        automatic: true,
+        isElectric: false,
+      });
+      expect(findActiveByName).toHaveBeenCalledWith('Signature run');
+      expect(templatedOrder.otpRequired).toBe(false);
+      expect(templatedOrder.status).toBe(OrderStatus.HELD_FOR_CREDIT_APPROVAL);
     });
 
     it('re-evaluates credit hold during updateTripRequest when route coordinates change', async () => {
@@ -878,6 +906,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         .mockResolvedValueOnce({ exceedsCredit: true, estimatedCharge: 1800, availableCredit: 800 })
         .mockResolvedValueOnce({ exceedsCredit: false, estimatedCharge: 400, availableCredit: 800 });
       const creditGuard: CompanyCreditGuardPort = {
+        estimateChargesForDistances: noPriceEstimates,
         checkOrderCreditHold,
         notifyCreditHold: vi.fn().mockResolvedValue(undefined),
       };
@@ -915,6 +944,27 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       expect(released.status).toBe(OrderStatus.RECEIVED);
       expect(released.isCreditHeld).toBe(false);
       expect(released.creditHeldReason).toBeNull();
+    });
+
+    it.each([
+      ['DELIVERY', 'dropOtp', 'yardReceiverOtp'],
+      ['RETURN', 'yardReceiverOtp', 'dropOtp'],
+    ] as const)('persists a new %s OTP to the correct trip field before returning it', async (category, field, otherField) => {
+      const order = await repository.create({
+        code: 'ORD-TRIP-OTP',
+        companyId,
+        status: OrderStatus.DRIVER_ASSIGNED,
+        source: OrderSource.B2B_PORTAL,
+      });
+      repository.trips.set(order.id, { id: 'trip-1', category, dropOtp: null, yardReceiverOtp: null });
+      const result = await service.getOrderDeliveryOtp(companyId, order.id);
+
+      expect(result.deliveryOtp).toMatch(/^\d{6}$/);
+      expect(repository.trips.get(order.id)).toMatchObject({
+        [field]: result.deliveryOtp,
+        [otherField]: null,
+      });
+      expect((await service.getOrderDeliveryOtp(companyId, order.id)).deliveryOtp).toBe(result.deliveryOtp);
     });
 
     it('resolves category-aware 6-digit OTPs (RETURN yardReceiverOtp, OTHER_WORKS otpRequired=false, pre-dispatch persistence, and credit-hold guard)', async () => {
@@ -1144,6 +1194,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       };
 
       const authoritativeGuard: CompanyCreditGuardPort = {
+        estimateChargesForDistances: noPriceEstimates,
         checkOrderCreditHold: vi.fn().mockResolvedValue({
           exceedsCredit: false,
           estimatedCharge: 720,
@@ -1168,6 +1219,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       expect(created.tripAmount).toBeNull();
 
       const fallbackGuard: CompanyCreditGuardPort = {
+        estimateChargesForDistances: noPriceEstimates,
         checkOrderCreditHold: vi.fn().mockResolvedValue({
           exceedsCredit: false,
           estimatedCharge: 0,
@@ -1216,6 +1268,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       expect(updated.estimatedAmount).toBe(500);
 
       const guard: CompanyCreditGuardPort = {
+        estimateChargesForDistances: noPriceEstimates,
         checkOrderCreditHold: vi.fn().mockResolvedValue({
           exceedsCredit: false,
           estimatedCharge: 680,
@@ -1332,6 +1385,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       });
 
       const fallbackGuard: CompanyCreditGuardPort = {
+        estimateChargesForDistances: noPriceEstimates,
         checkOrderCreditHold: vi.fn().mockResolvedValue({
           exceedsCredit: false,
           estimatedCharge: 0,
@@ -1354,6 +1408,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       expect(updatedFallback.estimatedAmount).toBe(615);
 
       const authoritativeGuard: CompanyCreditGuardPort = {
+        estimateChargesForDistances: noPriceEstimates,
         checkOrderCreditHold: vi.fn().mockResolvedValue({
           exceedsCredit: false,
           estimatedCharge: 790,
@@ -1391,6 +1446,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         availableCredit: 500,
       });
       const creditGuard: CompanyCreditGuardPort = {
+        estimateChargesForDistances: noPriceEstimates,
         checkOrderCreditHold,
         notifyCreditHold: vi.fn().mockResolvedValue(undefined),
       };
@@ -1447,6 +1503,7 @@ describe('CompanyTripRequestsService Unit Tests', () => {
         availableCredit: 2000,
       });
       const creditGuard: CompanyCreditGuardPort = {
+        estimateChargesForDistances: noPriceEstimates,
         checkOrderCreditHold,
         notifyCreditHold: vi.fn().mockResolvedValue(undefined),
       };
@@ -1511,7 +1568,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
     it('auto-assigns the single company region when pickupRegionId is omitted', async () => {
       const regionId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
       const scopedRepo = new InMemoryCompanyTripRequestsRepository();
-      (scopedRepo as any).findCompanyActiveRegionIds = vi.fn().mockResolvedValue([regionId]);
+      scopedRepo.activeRegions.add(regionId);
+      scopedRepo.companyRegions.set(companyId, [regionId]);
       const scopedService = new CompanyTripRequestsService(
         scopedRepo,
         vehicleLookupRepository,
@@ -1542,9 +1600,8 @@ describe('CompanyTripRequestsService Unit Tests', () => {
       const regionTvm = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
       const unassignedRegion = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
       const scopedRepo = new InMemoryCompanyTripRequestsRepository();
-      (scopedRepo as any).findCompanyActiveRegionIds = vi
-        .fn()
-        .mockResolvedValue([regionKochi, regionTvm]);
+      scopedRepo.activeRegions.add(regionKochi).add(regionTvm);
+      scopedRepo.companyRegions.set(companyId, [regionKochi, regionTvm]);
       const scopedService = new CompanyTripRequestsService(
         scopedRepo,
         vehicleLookupRepository,

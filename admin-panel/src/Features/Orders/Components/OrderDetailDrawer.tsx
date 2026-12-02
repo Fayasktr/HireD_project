@@ -24,7 +24,13 @@ import { formatPhoneNumber } from '@/Components/Ui'
 import { useOrderDetail } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
-import { formatVehicleLabel, formatDuration, formatOrderCategory, formatHumanReadableTimestamps } from '../Utils/OrderFormatters'
+import {
+  formatDuration,
+  formatOrderCategory,
+  formatHumanReadableTimestamps,
+  formatIstTimestamp,
+} from '../Utils/OrderFormatters'
+import { OrderCategorySections, VehicleSpecGrid } from './OrderCategorySections'
 
 interface OrderDetailDrawerProps {
   order: Order | null
@@ -175,8 +181,8 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                 <div className="text-xs">
                   <h4 className="font-bold text-amber-900">Order Held for Credit Approval</h4>
                   <p className="text-amber-800 mt-1 leading-relaxed">
-                    This booking exceeds the corporate partner&apos;s available revolving credit balance.
-                    An Administrator can approve this order with credit override, or decline the booking.
+                    {activeOrder.creditHeldReason ||
+                      "This booking exceeds the corporate partner's available revolving credit balance. An Administrator can approve this order with credit override, or decline the booking."}
                   </p>
                 </div>
               </div>
@@ -198,8 +204,23 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                     <MapPin className="w-3.5 h-3.5" />
                   </div>
                   <div>
-                    <span className="text-[10px] font-semibold text-text-muted uppercase">PICKUP</span>
-                    <p className="text-sm font-medium text-text mt-0.5 leading-snug">{activeOrder.pickupAddress}</p>
+                    <span className="text-[10px] font-semibold text-text-muted uppercase">
+                      {activeOrder.category === 'RETURN'
+                        ? 'COLLECTION POINT'
+                        : activeOrder.category === 'VEHICLE_CHANGE'
+                          ? 'PRIMARY PICKUP'
+                          : activeOrder.category === 'OTHER_WORKS'
+                            ? 'VEHICLE COLLECTION'
+                            : 'PICKUP'}
+                    </span>
+                    <p className="text-sm font-medium text-text mt-0.5 leading-snug">
+                      {activeOrder.pickupAddress}
+                    </p>
+                    {activeOrder.pickupShortName && (
+                      <span className="text-[11px] text-text-muted block mt-0.5">
+                        Hub: {activeOrder.pickupShortName}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -210,8 +231,23 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                     <MapPin className="w-3.5 h-3.5" />
                   </div>
                   <div>
-                    <span className="text-[10px] font-semibold text-text-muted uppercase">DELIVERY DESTINATION</span>
-                    <p className="text-sm font-medium text-text mt-0.5 leading-snug">{activeOrder.dropAddress}</p>
+                    <span className="text-[10px] font-semibold text-text-muted uppercase">
+                      {activeOrder.category === 'RETURN'
+                        ? 'YARD DESTINATION'
+                        : activeOrder.category === 'VEHICLE_CHANGE'
+                          ? 'EXCHANGE / DROP DESTINATION'
+                          : activeOrder.category === 'OTHER_WORKS'
+                            ? 'WORKSHOP / DESTINATION'
+                            : 'DELIVERY DESTINATION'}
+                    </span>
+                    <p className="text-sm font-medium text-text mt-0.5 leading-snug">
+                      {activeOrder.dropAddress}
+                    </p>
+                    {activeOrder.dropShortName && (
+                      <span className="text-[11px] text-text-muted block mt-0.5">
+                        Hub: {activeOrder.dropShortName}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -225,11 +261,24 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
               </h4>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <span className="text-[11px] text-text-muted">Company</span>
-                  <p className="text-sm font-semibold text-text mt-0.5">{activeOrder.companyName}</p>
+                  <span className="text-[11px] text-text-muted">
+                    {activeOrder.entityType === 'B2C' || activeOrder.category === 'B2C' ? 'Customer Account' : 'Company'}
+                  </span>
+                  <p className="text-sm font-semibold text-text mt-0.5">
+                    {activeOrder.companyName || activeOrder.contactName || 'Direct Retail Booking'}
+                  </p>
+                  {activeOrder.contactEmail && (
+                    <p className="text-xs text-text-muted mt-0.5 break-all">{activeOrder.contactEmail}</p>
+                  )}
                 </div>
                 <div>
-                  <span className="text-[11px] text-text-muted">Contact Person</span>
+                  <span className="text-[11px] text-text-muted">
+                    {activeOrder.category === 'RETURN'
+                      ? 'Yard Receiver'
+                      : activeOrder.entityType === 'B2C' || activeOrder.category === 'B2C'
+                        ? 'Retail Customer'
+                        : 'Contact Person'}
+                  </span>
                   <p className="text-sm font-semibold text-text mt-0.5">
                     {activeOrder.contactName || '—'}
                   </p>
@@ -239,67 +288,69 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                       {formatPhoneNumber(activeOrder.contactPhone)}
                     </p>
                   )}
+                  {(activeOrder.additionalPhones || []).map((extraPhone) => (
+                    <p key={extraPhone} className="text-xs text-text-muted flex items-center gap-1 mt-0.5">
+                      <Phone className="w-3 h-3 text-gray-400" />
+                      {formatPhoneNumber(extraPhone)}
+                    </p>
+                  ))}
                 </div>
               </div>
             </div>
 
             {/* Vehicle Details */}
-            <div className="bg-surface rounded-xl p-4 border border-border shadow-2xs">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-3 flex items-center gap-2">
+            <div className="bg-surface rounded-xl p-4 border border-border shadow-2xs space-y-3">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-2">
                 <Truck className="w-4 h-4 text-gray-500" />
                 Vehicle Details
               </h4>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="p-2.5 rounded-lg bg-page/60 border border-border">
-                  <span className="text-[10px] font-medium text-text-muted uppercase">Vehicle</span>
-                  <p className="text-xs font-bold text-text mt-1">
-                    {formatVehicleLabel(activeOrder.vehicle?.vehicleType || activeOrder.vehicleNeeded)}
-                  </p>
-                </div>
-                {(activeOrder.vehicle?.makeAndModel || activeOrder.makeAndModel) && (
-                  <div className="p-2.5 rounded-lg bg-page/60 border border-border">
-                    <span className="text-[10px] font-medium text-text-muted uppercase">Make & Model</span>
-                    <p className="text-xs font-bold text-text mt-1">
-                      {activeOrder.vehicle?.makeAndModel || activeOrder.makeAndModel}
-                    </p>
+              <VehicleSpecGrid
+                vehicle={activeOrder.vehicle}
+                fallbackType={activeOrder.vehicleNeeded}
+                fallbackNumber={activeOrder.vehicleNumber}
+                fallbackMakeModel={activeOrder.makeAndModel}
+                fallbackGear={activeOrder.gearType}
+                fallbackAuto={activeOrder.automatic}
+                fallbackFuel={activeOrder.fuelType}
+                fallbackElectric={activeOrder.isElectric}
+                labelPrefix={activeOrder.category === 'VEHICLE_CHANGE' ? 'Primary Vehicle' : undefined}
+              />
+              {activeOrder.category === 'VEHICLE_CHANGE' &&
+                (activeOrder.secondaryVehicle || activeOrder.draftVehicleData) && (
+                  <div className="pt-3 border-t border-dashed border-border">
+                    <VehicleSpecGrid
+                      vehicle={activeOrder.secondaryVehicle}
+                      fallbackType={activeOrder.draftVehicleData?.vehicleType || '—'}
+                      fallbackNumber={activeOrder.draftVehicleData?.registrationNumber || 'Pending Verification'}
+                      fallbackMakeModel={activeOrder.draftVehicleData?.makeAndModel}
+                      fallbackGear={activeOrder.draftVehicleData?.transmission}
+                      fallbackFuel={activeOrder.draftVehicleData?.fuelType}
+                      labelPrefix="Return / Swap Vehicle"
+                    />
                   </div>
                 )}
-                <div className="p-2.5 rounded-lg bg-page/60 border border-border">
-                  <span className="text-[10px] font-medium text-text-muted uppercase">Gear</span>
-                  <p className="text-xs font-bold text-text mt-1">
-                    {activeOrder.gearType === 'AUTOMATIC' || activeOrder.automatic ? 'Automatic' : 'Manual'}
-                  </p>
-                </div>
-                <div className="p-2.5 rounded-lg bg-page/60 border border-border">
-                  <span className="text-[10px] font-medium text-text-muted uppercase">Fuel</span>
-                  <p className="text-xs font-bold text-text mt-1">
-                    {activeOrder.fuelType === 'ELECTRIC' || activeOrder.isElectric
-                      ? 'Electric (EV)'
-                      : activeOrder.fuelType || 'Standard Fuel'}
-                  </p>
-                </div>
-                <div className={`p-2.5 rounded-lg bg-page/60 border border-border ${
-                  (activeOrder.vehicle?.makeAndModel || activeOrder.makeAndModel) ? 'col-span-2' : ''
-                }`}>
-                  <span className="text-[10px] font-medium text-text-muted uppercase">Vehicle Number</span>
-                  <p className="text-xs font-bold font-mono text-text mt-1">
-                    {activeOrder.vehicle?.vehicleNumber || activeOrder.vehicleNumber || '—'}
-                  </p>
-                </div>
-              </div>
             </div>
 
+            <OrderCategorySections order={activeOrder} />
+
             {/* Schedule & Timing */}
-            <div className="bg-surface rounded-xl p-4 border border-border shadow-2xs flex items-center justify-between">
+            <div className="bg-surface rounded-xl p-4 border border-border shadow-2xs space-y-2.5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
                   <Calendar className="w-5 h-5" />
                 </div>
                 <div>
                   <span className="text-xs text-text-muted font-medium">Scheduled Pickup</span>
                   <p className="text-sm font-bold text-text mt-0.5">
-                    {activeOrder.scheduledDate} at {formatTime12h(activeOrder.scheduledTime)}
+                    {activeOrder.scheduledDate
+                      ? `${activeOrder.scheduledDate}${activeOrder.scheduledTime ? ` at ${formatTime12h(activeOrder.scheduledTime)}` : ''}`
+                      : 'Flexible / Unscheduled'}
                   </p>
+                  {activeOrder.reportingAt && (
+                    <p className="text-xs text-indigo-700 font-medium mt-0.5">
+                      Driver Reporting: {formatIstTimestamp(activeOrder.reportingAt)}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -329,24 +380,44 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                         />
                       </p>
                     </div>
-                    {activeOrder.deliveryOtp && (
+                    {activeOrder.otpRequired === false ? (
                       <div className="text-right">
-                        <span className="text-[11px] font-semibold text-text-muted uppercase">Delivery OTP</span>
-                        <div className="flex items-center gap-1.5 mt-0.5 justify-end">
-                          <span className="text-base font-mono font-bold tracking-widest text-primary bg-info-bg px-2.5 py-0.5 rounded-lg border border-info-border">
-                            {activeOrder.deliveryOtp}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => copyToClipboard(activeOrder.deliveryOtp!)}
-                            className="p-1.5 rounded-lg text-primary hover:bg-info-bg transition-colors cursor-pointer"
-                            title="Copy OTP"
-                          >
-                            {copiedOtp ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-                          </button>
-                        </div>
+                        <span className="text-[11px] font-semibold text-text-muted uppercase">Closure Verification</span>
+                        <p className="text-xs font-semibold text-slate-600 mt-0.5">OTP Not Required</p>
                       </div>
-                    )}
+                    ) : (() => {
+                      const resolvedOtp =
+                        activeOrder.category === 'RETURN'
+                          ? activeOrder.yardReceiverOtp || activeOrder.deliveryOtp
+                          : activeOrder.entityType === 'B2C' || activeOrder.category === 'B2C'
+                            ? activeOrder.b2cLinkOtp || activeOrder.deliveryOtp
+                            : activeOrder.deliveryOtp
+                      const otpLabel =
+                        activeOrder.category === 'RETURN'
+                          ? 'Yard Receiver OTP'
+                          : activeOrder.entityType === 'B2C' || activeOrder.category === 'B2C'
+                            ? 'Customer Link OTP'
+                            : 'Delivery OTP'
+                      if (!resolvedOtp) return null
+                      return (
+                        <div className="text-right">
+                          <span className="text-[11px] font-semibold text-text-muted uppercase">{otpLabel}</span>
+                          <div className="flex items-center gap-1.5 mt-0.5 justify-end">
+                            <span className="text-base font-mono font-bold tracking-widest text-primary bg-info-bg px-2.5 py-0.5 rounded-lg border border-info-border">
+                              {resolvedOtp}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(resolvedOtp)}
+                              className="p-1.5 rounded-lg text-primary hover:bg-info-bg transition-colors cursor-pointer"
+                              title="Copy OTP"
+                            >
+                              {copiedOtp ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    })()}
                   </div>
 
                   {activeOrder.fareAdjustmentReason && (

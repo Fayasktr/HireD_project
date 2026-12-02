@@ -1,11 +1,11 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { DuplicateError } from '../../../shared/errors/app.error.js';
+import { DuplicateError } from '../../../shared/errors/app.error';
 import {
   IRegionRepository,
   ListRegionsQuery,
   RegionRecord,
   UpdateRegionDto,
-} from '../types/region.types.js';
+} from '../types/region.types';
 
 export class PrismaRegionRepository implements IRegionRepository {
   constructor(private readonly prisma: PrismaClient) {}

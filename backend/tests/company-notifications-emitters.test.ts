@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { AdminOrdersService } from '@modules/admin-orders/services/admin-orders.service.js';
-import { OrderStatus, type IAdminOrdersRepository } from '@modules/admin-orders/types/admin-orders.types.js';
-import { AdminStatementsService } from '@modules/admin-statements/services/admin-statements.service.js';
-import type { IAdminStatementsRepository } from '@modules/admin-statements/types/admin-statements.types.js';
-import type { INotificationService } from '@modules/notifications/types/notification.types.js';
-import type { IEmailService } from '@shared/utils/email.util.js';
-import { notifyCreditHoldAdmins } from '@shared/credit/revolving-credit.helper.js';
+import { AdminOrdersService } from '@modules/admin-orders/services/admin-orders.service';
+import { OrderStatus, type IAdminOrdersRepository } from '@modules/admin-orders/types/admin-orders.types';
+import { AdminStatementsService } from '@modules/admin-statements/services/admin-statements.service';
+import type { IAdminStatementsRepository } from '@modules/admin-statements/types/admin-statements.types';
+import type { INotificationService } from '@modules/notifications/types/notification.types';
+import type { IEmailService } from '@shared/utils/email.util';
+import { notifyCreditHoldAdmins } from '@shared/credit/revolving-credit.helper';
 
 function createMockNotifier(): INotificationService & { sendToCompany: ReturnType<typeof vi.fn> } {
   return {
@@ -66,6 +66,9 @@ describe('Backend Company Notification Emitters', () => {
     const mockRepo = {
       findOrderById: vi.fn().mockResolvedValue(baseOrder),
       findOrderDetailsById: vi.fn().mockResolvedValue(baseOrder),
+      estimateOrderClientCharge: vi.fn().mockResolvedValue(0),
+      checkCompanyCredit: vi.fn().mockResolvedValue({ exceedsCredit: false, estimatedCharge: 1200, availableCredit: 0 }),
+      reserveCompanyCredit: vi.fn().mockResolvedValue(undefined),
       acceptOrder: vi.fn().mockResolvedValue({
         toAcceptedJSON: () => ({
           id: 'ord-1',

@@ -19,6 +19,7 @@ import {
   TRIP_CATEGORY_META,
   type B2BTripCategory,
 } from '../../constants/tripCategories';
+import { ORDER_STATUS } from '../../constants/orderStatuses';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 import { formatDateDMY } from '../../utils/dateUtils';
@@ -217,14 +218,14 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
             <div className="grid grid-cols-2 gap-1.5">
               {[
                 { value: 'ALL', label: 'All Statuses', fullWidth: true },
-                { value: 'RECEIVED', label: 'Pending Review' },
-                { value: 'HELD_FOR_CREDIT_APPROVAL', label: 'Credit Hold' },
-                { value: 'ACCEPTED', label: 'Accepted' },
-                { value: 'DRIVER_ASSIGNED', label: 'Driver Assigned' },
-                { value: 'ONGOING', label: 'Ongoing' },
-                { value: 'COMPLETED', label: 'Completed' },
-                { value: 'REJECTED', label: 'Rejected' },
-                { value: 'CANCELLED', label: 'Cancelled' },
+                { value: ORDER_STATUS.RECEIVED, label: 'Pending Review' },
+                { value: ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL, label: 'Credit Hold' },
+                { value: ORDER_STATUS.ACCEPTED, label: 'Accepted' },
+                { value: ORDER_STATUS.DRIVER_ASSIGNED, label: 'Driver Assigned' },
+                { value: ORDER_STATUS.ONGOING, label: 'Ongoing' },
+                { value: ORDER_STATUS.COMPLETED, label: 'Completed' },
+                { value: ORDER_STATUS.REJECTED, label: 'Rejected' },
+                { value: ORDER_STATUS.CANCELLED, label: 'Cancelled' },
               ].map((opt) => {
                 const isSelected = draftStatus === opt.value;
                 return (

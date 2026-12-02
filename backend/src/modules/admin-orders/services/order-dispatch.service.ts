@@ -1,15 +1,15 @@
-import { env } from '@config/env.config.js';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { NotFoundError, BadRequestError, ForbiddenError, ConflictError } from '@shared/errors/app.error.js';
-import { estimateTransit } from '@shared/utils/distance.util.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { generateSixDigitOtp, normalizeSixDigitOtp } from '@shared/utils/otp.util.js';
-import { toLocalIsoDate } from '@shared/utils/operating-hours.util.js';
-import { INotificationService } from '@modules/notifications/index.js';
+import { env } from '@config/env.config';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { NotFoundError, BadRequestError, ForbiddenError, ConflictError } from '@shared/errors/app.error';
+import { estimateTransit } from '@shared/utils/distance.util';
+import { logger } from '@shared/utils/logger.util';
+import { generateSixDigitOtp, normalizeSixDigitOtp } from '@shared/utils/otp.util';
+import { toLocalIsoDate, toUtcDateOnly } from '@shared/utils/operating-hours.util';
+import { INotificationPublisher } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port';
 import {
   AcceptOrderRepoInput,
   AvailabilityWarningDto,
@@ -27,7 +27,7 @@ import {
   OrderStatus,
   ReassignTripDto,
   ReassignedTripResponseDto,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 
 const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
 
@@ -97,7 +97,7 @@ function assessTripSchedule(
 export class OrderDispatchService {
   constructor(
     private readonly repo: IAdminOrdersRepository,
-    private readonly notificationService: INotificationService,
+    private readonly notificationService: INotificationPublisher,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
 
@@ -105,15 +105,12 @@ export class OrderDispatchService {
   public async listCandidateDrivers(
     query: ListCandidateDriversQueryDto,
   ): Promise<CandidateDriverItemDto[]> {
-    if (!this.repo.listCandidateDrivers) {
-      return [];
-    }
-
     const scheduledAt = query.scheduledAt ?? new Date();
     const scheduledDateStr = toLocalIsoDate(scheduledAt, env.AVAILABILITY_TIMEZONE);
     const utcDateStr = scheduledAt.toISOString().slice(0, 10);
 
     const drivers = await this.repo.listCandidateDrivers({
+      forDate: toUtcDateOnly(scheduledDateStr),
       regionId: query.regionId,
       regionIds: query.regionIds,
     });
@@ -203,7 +200,8 @@ export class OrderDispatchService {
     const label = options.isReplacement ? 'Replacement driver' : 'Driver';
     const selectLabel = options.isReplacement ? 'Selected replacement driver' : 'Selected driver';
 
-    const driver = await this.repo.findDriverForDispatch(driverId);
+    const scheduledDateStr = toLocalIsoDate(scheduledAt, env.AVAILABILITY_TIMEZONE);
+    const driver = await this.repo.findDriverForDispatch(driverId, toUtcDateOnly(scheduledDateStr));
     if (!driver || driver.status !== 'ACTIVE') {
       throw new BadRequestError(`${selectLabel} is not active or not found`);
     }
@@ -212,7 +210,6 @@ export class OrderDispatchService {
       throw new BadRequestError('The driver is not assigned to the trip pickup region.');
     }
 
-    const scheduledDateStr = toLocalIsoDate(scheduledAt, env.AVAILABILITY_TIMEZONE);
     const utcDateStr = scheduledAt.toISOString().slice(0, 10);
     let availabilityWarning: AvailabilityWarningDto | undefined;
 
@@ -583,7 +580,7 @@ export class OrderDispatchService {
     tripId: string,
     approverAdminId: string
   ): Promise<{ id: string; code: string; isBackdated: boolean; backdatedApprovedById: string | null }> {
-    const trip = (await this.repo.findDirectTripById?.(tripId)) ?? (await this.repo.findTripById(tripId));
+    const trip = (await this.repo.findDirectTripById(tripId)) ?? (await this.repo.findTripById(tripId));
     if (!trip) {
       throw new NotFoundError('Trip not found');
     }

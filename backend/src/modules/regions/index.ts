@@ -1,13 +1,13 @@
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import { RegionController } from './controllers/region.controller.js';
-import { PrismaRegionRepository } from './repositories/region.repository.js';
-import { createPublicRegionsRouter, createRegionsRouter } from './routes/region.routes.js';
-import { RegionService } from './services/region.service.js';
-import { IPublicRegionService, IRegionRepository, IRegionService } from './types/region.types.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma';
+import { RegionController } from './controllers/region.controller';
+import { PrismaRegionRepository } from './repositories/region.repository';
+import { createPublicRegionsRouter, createRegionsRouter } from './routes/region.routes';
+import { RegionService } from './services/region.service';
+import { IPublicRegionService, IRegionRepository, IRegionService } from './types/region.types';
 
-export * from './types/region.types.js';
+export * from './types/region.types';
 
 export interface RegionsModule {
   repository: IRegionRepository;

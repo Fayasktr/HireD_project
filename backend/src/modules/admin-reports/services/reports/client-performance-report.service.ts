@@ -10,8 +10,8 @@ import {
   ClientPerformanceReportDto,
   ClientPerformanceItemDto,
   ClientPerformanceSummaryDto,
-} from '../../types/admin-reports.types.js';
-import { round2, paginate, parseDateRange, calculatePercentage, resolveEffectiveRegions } from '../../../../shared/reporting/index.js';
+} from '../../types/admin-reports.types';
+import { round2, paginate, parseDateRange, calculatePercentage, resolveEffectiveRegions } from '../../../../shared/reporting/index';
 
 export class ClientPerformanceReportService implements IClientPerformanceReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}

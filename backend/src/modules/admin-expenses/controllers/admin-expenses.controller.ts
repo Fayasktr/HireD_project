@@ -1,4 +1,4 @@
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
 /**
  * ==============================================================================
  * Admin Expenses HTTP Controller (ADM-023 / US-055)
@@ -15,9 +15,9 @@ import {
   IAdminExpensesService,
   ListExpensesQueryDto,
   ReviewExpenseDto,
-} from '../types/admin-expenses.types.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { UnauthorizedError } from '../../../shared/errors/app.error.js';
+} from '../types/admin-expenses.types';
+import { sendSuccess } from '../../../shared/utils/response.util';
+import { UnauthorizedError } from '../../../shared/errors/app.error';
 
 export class AdminExpensesController implements IAdminExpensesController {
   constructor(private readonly service: IAdminExpensesService) {}

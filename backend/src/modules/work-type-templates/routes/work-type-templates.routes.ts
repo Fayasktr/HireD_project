@@ -1,16 +1,16 @@
 import { Router, type RequestHandler } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { authenticateStaff } from '@shared/middleware/authenticate-admin.middleware.js';
-import { validateBody, validateParams } from '@shared/middleware/validate-request.middleware.js';
-import { asyncHandler } from '@shared/utils/async.handler.util.js';
-import { createCompanyAuthMiddleware } from '../../company-auth/middlewares/company-auth.middleware.js';
-import type { WorkTypeTemplatesController } from '../controllers/work-type-templates.controller.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { authenticateStaff } from '@shared/middleware/authenticate-admin.middleware';
+import { validateBody, validateParams } from '@shared/middleware/validate-request.middleware';
+import { asyncHandler } from '@shared/utils/async.handler.util';
+import { createCompanyAuthMiddleware } from '../../company-auth/middlewares/company-auth.middleware';
+import type { WorkTypeTemplatesController } from '../controllers/work-type-templates.controller';
 import {
   createWorkTypeTemplateSchema,
   updateWorkTypeTemplateSchema,
   updateWorkTypeTemplateStatusSchema,
   workTypeTemplateIdParamSchema,
-} from '../validations/work-type-templates.validation.js';
+} from '../validations/work-type-templates.validation';
 
 export function createStaffWorkTypeTemplatesRouter(
   controller: WorkTypeTemplatesController,

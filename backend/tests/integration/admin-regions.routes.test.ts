@@ -2,16 +2,16 @@ import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createApp } from '../../src/app.js';
-import { env } from '../../src/config/env.config.js';
-import { createRegionsModule } from '../../src/modules/regions/index.js';
+import { createApp } from '../../src/app';
+import { env } from '../../src/config/env.config';
+import { createRegionsModule } from '../../src/modules/regions/index';
 import {
   IRegionRepository,
   ListRegionsQuery,
   RegionRecord,
   UpdateRegionDto,
-} from '../../src/modules/regions/types/region.types.js';
-import { NotFoundError } from '../../src/shared/errors/app.error.js';
+} from '../../src/modules/regions/types/region.types';
+import { NotFoundError } from '../../src/shared/errors/app.error';
 
 class InMemoryRegionRepository implements IRegionRepository {
   private readonly store = new Map<string, RegionRecord>();

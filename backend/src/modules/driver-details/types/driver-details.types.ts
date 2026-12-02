@@ -3,17 +3,17 @@ import {
   DriverDocumentStatus,
   DriverDocumentType,
   DriverDocumentSide,
-} from '../../../shared/driver-documents/index.js';
+} from '../../../shared/driver-documents/index';
 import {
   DriverBankFieldRejectionReasons,
   DriverBankRejectedField,
   DriverBankVerificationStatus,
-} from '../../../shared/driver-bank/index.js';
+} from '../../../shared/driver-bank/index';
 import {
   DriverFuelCapability,
   DriverGearCapability,
   DriverVehicleCapability,
-} from '../../driver-onboarding/types/driver-onboarding.types.js';
+} from '../../driver-onboarding/types/driver-onboarding.types';
 
 export interface DriverDetailsRecord {
   id: string;

@@ -1,4 +1,5 @@
 import React from 'react';
+import { ACTIVE_TRIP_STAGE, ORDER_STATUS } from '@/constants/orderStatuses';
 
 export interface StatusBadgeProps {
   status: string;
@@ -14,19 +15,19 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className = ''
 
   const getStyleClass = () => {
     switch (norm) {
-      case 'RECEIVED':
+      case ORDER_STATUS.RECEIVED:
         return 'v-sched-badge-received';
-      case 'ACCEPTED':
+      case ORDER_STATUS.ACCEPTED:
       case 'ASSIGNED':
       case 'CONFIRMED':
         return 'v-sched-badge-accepted';
       case 'ON_TRIP':
-      case 'IN_TRANSIT':
+      case ACTIVE_TRIP_STAGE.IN_TRANSIT:
         return 'v-sched-badge-ontrip';
-      case 'REJECTED':
-      case 'CANCELLED':
+      case ORDER_STATUS.REJECTED:
+      case ORDER_STATUS.CANCELLED:
         return 'v-sched-badge-rejected';
-      case 'COMPLETED':
+      case ORDER_STATUS.COMPLETED:
         return 'v-sched-badge-completed';
       default:
         return 'v-sched-badge-received';
@@ -35,19 +36,19 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className = ''
 
   const getDotClass = () => {
     switch (norm) {
-      case 'RECEIVED':
+      case ORDER_STATUS.RECEIVED:
         return 'bg-blue-500';
-      case 'ACCEPTED':
+      case ORDER_STATUS.ACCEPTED:
       case 'ASSIGNED':
       case 'CONFIRMED':
         return 'bg-emerald-500';
       case 'ON_TRIP':
-      case 'IN_TRANSIT':
+      case ACTIVE_TRIP_STAGE.IN_TRANSIT:
         return 'bg-purple-500';
-      case 'REJECTED':
-      case 'CANCELLED':
+      case ORDER_STATUS.REJECTED:
+      case ORDER_STATUS.CANCELLED:
         return 'bg-rose-500';
-      case 'COMPLETED':
+      case ORDER_STATUS.COMPLETED:
         return 'bg-slate-400';
       default:
         return 'bg-blue-500';

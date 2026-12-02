@@ -7,20 +7,20 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AdminStatementsService } from '../../src/modules/admin-statements/services/admin-statements.service.js';
-import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository.js';
+import { AdminStatementsService } from '../../src/modules/admin-statements/services/admin-statements.service';
+import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository';
 import {
   DuplicateError,
   BadRequestError,
   ForbiddenError,
   ConflictError,
   NotFoundError,
-} from '../../src/shared/errors/app.error.js';
+} from '../../src/shared/errors/app.error';
 import {
   EligibleTripEntity,
   CompanyBillingInfoEntity,
-} from '../../src/modules/admin-statements/types/admin-statements.types.js';
-import { IEmailService } from '../../src/shared/utils/email.util.js';
+} from '../../src/modules/admin-statements/types/admin-statements.types';
+import { IEmailService } from '../../src/shared/utils/email.util';
 
 describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () => {
   let repository: InMemoryAdminStatementsRepository;
@@ -307,7 +307,7 @@ describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () =
     // Simulate Brevo throwing timeout/network error
     vi.mocked(mockEmailService.sendEmail).mockRejectedValueOnce(new Error('Brevo REST API Connection Timeout'));
 
-    const result = await service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' }) as import('../../src/modules/admin-statements/types/admin-statements.types.js').PublishStatementResultDto;
+    const result = await service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' }) as import('../../src/modules/admin-statements/types/admin-statements.types').PublishStatementResultDto;
 
     // State MUST be PUBLISHED despite email failure
     expect(result.status).toBe('PUBLISHED');
@@ -325,7 +325,7 @@ describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () =
     });
     await service.signOffStatement(draft.id, creatorAdminId, {});
 
-    const result = await service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' }) as import('../../src/modules/admin-statements/types/admin-statements.types.js').PublishStatementResultDto;
+    const result = await service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' }) as import('../../src/modules/admin-statements/types/admin-statements.types').PublishStatementResultDto;
 
     expect(result.status).toBe('PUBLISHED');
     expect(result.emailDispatched).toBe(true);

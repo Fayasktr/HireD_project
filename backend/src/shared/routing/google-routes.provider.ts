@@ -1,10 +1,10 @@
-import { Coordinates } from '@shared/utils/distance.util.js';
-import { logger } from '@shared/utils/logger.util.js';
+import { Coordinates } from '@shared/utils/distance.util';
+import { logger } from '@shared/utils/logger.util';
 import {
   HaversineRouteDistanceProvider,
   IRouteDistanceProvider,
   RouteOption,
-} from './route-distance.provider.js';
+} from './route-distance.provider';
 
 const GOOGLE_ROUTES_ENDPOINT = 'https://routes.googleapis.com/directions/v2:computeRoutes';
 const GOOGLE_ROUTES_FIELD_MASK = 'routes.distanceMeters,routes.duration,routes.description';

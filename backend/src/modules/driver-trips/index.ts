@@ -1,28 +1,28 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
-import { env, isBrevoEmailConfigured } from '@config/env.config.js';
-import { prisma as defaultPrisma } from '@shared/database/prisma.js';
-import { getSharedRouteDistanceProvider } from '@shared/routing/cached-route-distance.provider.js';
-import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import { asyncHandler } from '@shared/utils/async.handler.util.js';
-import { createDriverAccessTokenMiddleware } from '@modules/driver-auth/middlewares/driver-auth.middleware.js';
-import { INotificationService, notificationService as defaultNotificationService } from '@modules/notifications/index.js';
-import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port.js';
-import type { ITripSupportContactResolver } from '@shared/ports/trip-support-contact.port.js';
-import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage.js';
-import { DriverTripsController } from './controllers/driver-trips.controller.js';
-import { PrismaDriverTripsRepository } from './repositories/driver-trips.repository.js';
-import { createDriverTripHistoryRouter, createDriverTripsRouter } from './routes/driver-trips.routes.js';
-import { DriverTripsService } from './services/driver-trips.service.js';
-import { TripOtpEmailRepository } from './repositories/trip-otp-email.repository.js';
-import { createTripOtpLinkRouter } from './routes/trip-otp-link.routes.js';
+import { env, isBrevoEmailConfigured } from '@config/env.config';
+import { prisma as defaultPrisma } from '@shared/database/prisma';
+import { getSharedRouteDistanceProvider } from '@shared/routing/cached-route-distance.provider';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
+import { asyncHandler } from '@shared/utils/async.handler.util';
+import { createDriverAccessTokenMiddleware } from '@modules/driver-auth/middlewares/driver-auth.middleware';
+import { INotificationPublisher, notificationService as defaultNotificationService } from '@modules/notifications/index';
+import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port';
+import type { ITripSupportContactResolver } from '@shared/ports/trip-support-contact.port';
+import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage';
+import { DriverTripsController } from './controllers/driver-trips.controller';
+import { PrismaDriverTripsRepository } from './repositories/driver-trips.repository';
+import { createDriverTripHistoryRouter, createDriverTripsRouter } from './routes/driver-trips.routes';
+import { DriverTripsService } from './services/driver-trips.service';
+import { TripOtpEmailRepository } from './repositories/trip-otp-email.repository';
+import { createTripOtpLinkRouter } from './routes/trip-otp-link.routes';
 
 export { TripOtpEmailRepository };
 
 export type DriverTripsModuleDeps = {
   storage?: PrivateObjectStorage;
-  notificationService?: INotificationService;
+  notificationService?: INotificationPublisher;
   routeDistanceProvider?: IRouteDistanceProvider;
   activityLogger?: ITripActivityLogger;
   tripSupportContactResolver?: ITripSupportContactResolver;

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
+import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
+import { IDriverTripsRepository } from '../repositories/driver-trips.repository';
 import {
   CloseSelfieUploadResult,
   RequestCloseSelfieUploadDto,
@@ -10,8 +10,8 @@ import {
   StartSelfieUploadResult,
   TripEvidenceUploadResult,
   VerifyCloseSelfieDto,
-} from '../types/driver-trips.types.js';
-import { TripStatePolicy, tripStatePolicy } from './trip-state.policy.js';
+} from '../types/driver-trips.types';
+import { TripStatePolicy, tripStatePolicy } from './trip-state.policy';
 
 const ALLOWED_SELFIE_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_SELFIE_SIZE_BYTES = 10 * 1024 * 1024;

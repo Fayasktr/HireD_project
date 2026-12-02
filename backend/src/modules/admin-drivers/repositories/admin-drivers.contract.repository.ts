@@ -2,7 +2,7 @@ import { DriverType, PrismaClient } from '@prisma/client';
 import {
   DriverContractRecord,
   UpdateDriverContractPersistenceInput,
-} from '../types/admin-drivers.contract.types.js';
+} from '../types/admin-drivers.contract.types';
 
 function formatDecimal(value: unknown): string | null {
   if (value === null || value === undefined) return null;

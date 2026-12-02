@@ -18,10 +18,10 @@ import type {
   UpdateContactPayload,
 } from '@/Features/Profile/Types'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
-import { APPROVALS_ENDPOINTS } from '@/Features/Approvals/Api/ApprovalsEndpoints'
+import { APPROVALS_ENDPOINTS } from '@/Features/Approvals/Api/Endpoints'
 import { PAYROLL_ENDPOINTS } from '@/Features/Payroll/Api/Endpoints'
-import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
-import { NOTIFICATION_ENDPOINTS } from '@/Features/Notifications/Api/NotificationEndpoints'
+import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/Endpoints'
+import { NOTIFICATION_ENDPOINTS } from '@/Features/Notifications/Api/Endpoints'
 import type { NotificationItem } from '@/Features/Notifications/Types'
 import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
 import { REFERENCE_ORDERS, REFERENCE_DRIVERS as ORDER_REFERENCE_DRIVERS } from '@/Test/Fixtures/ReferenceOrders'
@@ -5389,11 +5389,11 @@ export const handlers = [
       contactPersonName: body.customerName,
       contactPersonPhone: body.customerPhone,
       pickupAddress: body.pickupAddress,
-      pickupLatitude: 9.9816,
-      pickupLongitude: 76.2755,
+      pickupLatitude: body.pickupLatitude ?? 9.9816,
+      pickupLongitude: body.pickupLongitude ?? 76.2755,
       dropAddress: body.dropAddress || body.pickupAddress,
-      dropLatitude: 10.0104,
-      dropLongitude: 76.3639,
+      dropLatitude: body.dropLatitude ?? (body.tripType === 'ROUND_TRIP' ? (body.pickupLatitude ?? 9.9816) : 10.0104),
+      dropLongitude: body.dropLongitude ?? (body.tripType === 'ROUND_TRIP' ? (body.pickupLongitude ?? 76.2755) : 76.3639),
       scheduledDatetime: body.scheduledAt || new Date().toISOString(),
       vehicleType: 'Car',
       tripAmount: pkg ? pkg.fixedPrice : 500,

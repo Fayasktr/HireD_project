@@ -1,13 +1,13 @@
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import { Request, Response } from 'express';
-import { ITripOdometerService } from '../services/trip-odometer.service.js';
+import { ITripOdometerService } from '../services/trip-odometer.service';
 import {
   discrepancyQuerySchema,
   endOdometerSchema,
   odometerExplanationSchema,
   resolveOdometerDiscrepancySchema,
   startOdometerSchema,
-} from '../validations/trip-odometer.validation.js';
+} from '../validations/trip-odometer.validation';
 
 export class TripOdometerController {
   constructor(private readonly service: ITripOdometerService) {}

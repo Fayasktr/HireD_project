@@ -1,3 +1,4 @@
+import { HTTP_STATUS } from '@/Lib/Constants'
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { PROFILE_ENDPOINTS } from './Endpoints'
@@ -107,7 +108,7 @@ export const profileApi = {
         return zoneData
       }
     } catch (err: unknown) {
-      if ((err as { status?: number }).status && (err as { status?: number }).status !== 404) {
+      if ((err as { status?: number }).status && (err as { status?: number }).status !== HTTP_STATUS.NOT_FOUND) {
         throw toApiError(err)
       }
     }
@@ -138,7 +139,7 @@ export const profileApi = {
         return profileData
       }
     } catch (err: unknown) {
-      if ((err as { status?: number }).status && (err as { status?: number }).status !== 404) {
+      if ((err as { status?: number }).status && (err as { status?: number }).status !== HTTP_STATUS.NOT_FOUND) {
         throw toApiError(err)
       }
     }
@@ -173,7 +174,7 @@ export const profileApi = {
         return profileData
       }
     } catch (err: unknown) {
-      if ((err as { status?: number }).status && (err as { status?: number }).status !== 404) {
+      if ((err as { status?: number }).status && (err as { status?: number }).status !== HTTP_STATUS.NOT_FOUND) {
         throw toApiError(err)
       }
     }

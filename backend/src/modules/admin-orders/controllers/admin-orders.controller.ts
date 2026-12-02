@@ -1,9 +1,11 @@
-import { BadRequestError, ForbiddenError } from '@shared/errors/app.error.js';
+import { BadRequestError, ForbiddenError } from '@shared/errors/app.error';
 import { Request, Response, NextFunction } from 'express';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
-import { sendSuccess } from '@shared/utils/response.util.js';
-import { IAdminOrdersController, IAdminOrdersService, OrderActorContext } from '../types/admin-orders.types.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
+import { sendSuccess } from '@shared/utils/response.util';
+import { IAdminOrdersController, IAdminOrdersService, OrderActorContext } from '../types/admin-orders.types';
+import { HTTP_STATUS } from '@shared/constants/http-status';
+import { ADMIN_ORDERS_ERRORS, ADMIN_ORDERS_MESSAGES } from '../constants/admin-orders.constants';
 
 export class AdminOrdersController implements IAdminOrdersController {
   constructor(private readonly service: IAdminOrdersService) {}
@@ -37,7 +39,7 @@ export class AdminOrdersController implements IAdminOrdersController {
         ...req.query,
         ...(regionIds && { regionIds }),
       });
-      res.status(200).json({ status: 'success', data: result });
+      res.status(HTTP_STATUS.OK).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
     }
@@ -46,7 +48,7 @@ export class AdminOrdersController implements IAdminOrdersController {
   public async createOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const order = await this.service.createOrder(req.body, this.getActor(req, res));
-      res.status(201).json({ status: 'success', data: order });
+      res.status(HTTP_STATUS.CREATED).json({ status: 'success', data: order });
     } catch (error) {
       next(error);
     }
@@ -60,7 +62,7 @@ export class AdminOrdersController implements IAdminOrdersController {
       if (rawQuery.regionId || Array.isArray(actor?.regionIds) || actor?.role === 'OPERATIONS_EXECUTIVE') {
         const scope = resolveRegionScope(actor, rawQuery.regionId);
         if (scope.empty) {
-          res.status(200).json({
+          res.status(HTTP_STATUS.OK).json({
             status: 'success',
             data: {
               items: [],
@@ -79,7 +81,7 @@ export class AdminOrdersController implements IAdminOrdersController {
           ...order, amount: null, estimatedAmount: null, fareAdjustmentNote: null,
         }));
       }
-      res.status(200).json({ status: 'success', data: result });
+      res.status(HTTP_STATUS.OK).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
     }
@@ -94,7 +96,7 @@ export class AdminOrdersController implements IAdminOrdersController {
           ...result.order, amount: null, estimatedAmount: null, cancellationFee: null, fareAdjustmentNote: null,
         };
       }
-      res.status(200).json({ status: 'success', data: result });
+      res.status(HTTP_STATUS.OK).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
     }
@@ -104,7 +106,7 @@ export class AdminOrdersController implements IAdminOrdersController {
     try {
       const driverId = typeof req.query.driverId === 'string' ? req.query.driverId : undefined;
       const result = await this.service.getOrderEstimate(req.params.id, this.getActor(req, res), driverId);
-      res.status(200).json({ status: 'success', data: result });
+      res.status(HTTP_STATUS.OK).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
     }
@@ -118,7 +120,7 @@ export class AdminOrdersController implements IAdminOrdersController {
       if (rawQuery.regionId || Array.isArray(actor?.regionIds) || actor?.role === 'OPERATIONS_EXECUTIVE') {
         const scope = resolveRegionScope(actor, rawQuery.regionId);
         if (scope.empty) {
-          res.status(200).json({ status: 'success', data: { drivers: [] } });
+          res.status(HTTP_STATUS.OK).json({ status: 'success', data: { drivers: [] } });
           return;
         }
         regionIds = scope.regionIds;
@@ -132,7 +134,7 @@ export class AdminOrdersController implements IAdminOrdersController {
         regionId: rawQuery.regionId,
         ...(regionIds ? { regionIds } : {}),
       });
-      res.status(200).json({ status: 'success', data: { drivers } });
+      res.status(HTTP_STATUS.OK).json({ status: 'success', data: { drivers } });
     } catch (error) {
       next(error);
     }
@@ -145,7 +147,7 @@ export class AdminOrdersController implements IAdminOrdersController {
       const data = actor?.role === 'OPERATIONS_EXECUTIVE' && !hasPriceVisibility(actor)
         ? { ...result, amount: null, fareAdjustmentNote: null }
         : result;
-      res.status(200).json({ status: 'success', data });
+      res.status(HTTP_STATUS.OK).json({ status: 'success', data });
     } catch (error) {
       next(error);
     }
@@ -154,7 +156,7 @@ export class AdminOrdersController implements IAdminOrdersController {
   public async rejectOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await this.service.rejectOrder(req.params.id, req.body);
-      res.status(200).json({ status: 'success', data: result });
+      res.status(HTTP_STATUS.OK).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
     }
@@ -163,7 +165,7 @@ export class AdminOrdersController implements IAdminOrdersController {
   public async adjustFare(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await this.service.adjustFare(req.params.id, req.body);
-      res.status(200).json({ status: 'success', data: result });
+      res.status(HTTP_STATUS.OK).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
     }
@@ -178,7 +180,7 @@ export class AdminOrdersController implements IAdminOrdersController {
         actorAdminId === 'ADMIN-SYSTEM' ? undefined : actorAdminId,
         this.getActor(req, res),
       );
-      res.status(201).json({ status: 'success', data: result });
+      res.status(HTTP_STATUS.CREATED).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
     }
@@ -192,7 +194,7 @@ export class AdminOrdersController implements IAdminOrdersController {
         req.body,
         actorAdminId === 'ADMIN-SYSTEM' ? undefined : actorAdminId,
       );
-      res.status(200).json({ status: 'success', data: result });
+      res.status(HTTP_STATUS.OK).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
     }
@@ -210,7 +212,7 @@ export class AdminOrdersController implements IAdminOrdersController {
         creatorAdminId,
       });
 
-      res.status(201).json({
+      res.status(HTTP_STATUS.CREATED).json({
         status: 'success',
         data: {
           trip: result,
@@ -232,9 +234,9 @@ export class AdminOrdersController implements IAdminOrdersController {
         (res.locals as any)?.user?.sub;
       const result = await this.service.approveBackdatedTrip(id, approverStaffId);
 
-      res.status(200).json({
+      res.status(HTTP_STATUS.OK).json({
         status: 'success',
-        message: 'Offline trip verified and approved successfully',
+        message: ADMIN_ORDERS_MESSAGES.BACKDATED_APPROVED,
         data: result,
       });
     } catch (error) {
@@ -251,7 +253,7 @@ export class AdminOrdersController implements IAdminOrdersController {
         (res.locals as any)?.user?.id ||
         (res.locals as any)?.user?.sub;
       const result = await this.service.rejectBackdatedTrip(req.params.id, reviewerStaffId, req.body.reason);
-      sendSuccess(res, result, 'Offline trip rejected successfully', 200, 'success');
+      sendSuccess(res, result, ADMIN_ORDERS_MESSAGES.BACKDATED_REJECTED, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }
@@ -273,8 +275,8 @@ export class AdminOrdersController implements IAdminOrdersController {
       sendSuccess(
         res,
         result,
-        'Trip updated successfully before start',
-        200,
+        ADMIN_ORDERS_MESSAGES.PRE_START_UPDATED,
+        HTTP_STATUS.OK,
         'success',
       );
     } catch (error) {
@@ -296,7 +298,7 @@ export class AdminOrdersController implements IAdminOrdersController {
           }
         : this.getActor(req, res);
       const result = await this.service.editTripAmount(req.params.id, req.body, editorAdminId, actor);
-      sendSuccess(res, result, 'Trip amount updated successfully', 200, 'success');
+      sendSuccess(res, result, ADMIN_ORDERS_MESSAGES.TRIP_AMOUNT_UPDATED, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }
@@ -308,12 +310,12 @@ export class AdminOrdersController implements IAdminOrdersController {
         (req as any).admin?.id || this.getAdminId(req, res);
       const actor = this.getActor(req, res);
       if (actor?.role === 'OPERATIONS_EXECUTIVE') {
-        if (!req.body.pickupRegionId) throw new BadRequestError('Select a pickup region for this trip.');
-        if (req.body.tripAmount > 0) throw new ForbiddenError('Operations cannot set the trip amount.');
+        if (!req.body.pickupRegionId) throw new BadRequestError(ADMIN_ORDERS_ERRORS.PICKUP_REGION_REQUIRED);
+        if (req.body.tripAmount > 0) throw new ForbiddenError(ADMIN_ORDERS_ERRORS.OPERATIONS_CANNOT_SET_TRIP_AMOUNT);
         resolveRegionScope(actor, req.body.pickupRegionId);
       }
       const result = await this.service.createBackdatedTrip(req.body, creatorAdminId);
-      sendSuccess(res, result, 'Offline trip created and queued for second-admin review', 201, 'success');
+      sendSuccess(res, result, ADMIN_ORDERS_MESSAGES.BACKDATED_CREATED, HTTP_STATUS.CREATED, 'success');
     } catch (error) {
       next(error);
     }
@@ -324,7 +326,7 @@ export class AdminOrdersController implements IAdminOrdersController {
       const page = Number(req.query.page ?? 1);
       const limit = Number(req.query.limit ?? 20);
       const result = await this.service.listPendingBackdatedReviews(page, limit, res.locals.user?.role === 'LEAD_HEAD' ? resolveRegionScope(res.locals.user).regionIds : undefined);
-      sendSuccess(res, result, 'Pending offline trip reviews retrieved successfully', 200, 'success');
+      sendSuccess(res, result, ADMIN_ORDERS_MESSAGES.PENDING_BACKDATED_RETRIEVED, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }
@@ -332,7 +334,7 @@ export class AdminOrdersController implements IAdminOrdersController {
   public async getOrderAttemptTree(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await this.service.getOrderAttemptTree(req.params.id);
-      sendSuccess(res, result, 'Order execution attempt tree retrieved successfully.', 200, 'success');
+      sendSuccess(res, result, ADMIN_ORDERS_MESSAGES.ATTEMPT_TREE_RETRIEVED, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }
@@ -345,7 +347,7 @@ export class AdminOrdersController implements IAdminOrdersController {
       const result = scoped
         ? await this.service.getOrderRecoveryTree(req.params.id, resolveRegionScope(actor).regionIds)
         : await this.service.getOrderRecoveryTree(req.params.id);
-      sendSuccess(res, result, 'Order recovery lifecycle tree retrieved successfully.', 200, 'success');
+      sendSuccess(res, result, ADMIN_ORDERS_MESSAGES.RECOVERY_TREE_RETRIEVED, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }
@@ -354,7 +356,7 @@ export class AdminOrdersController implements IAdminOrdersController {
   public async regenerateOrderOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await this.service.regenerateOrderOtp(req.params.id, req.body, this.getAdminId(req, res));
-      sendSuccess(res, result, 'Delivery OTP regenerated and synchronized successfully.', 200, 'success');
+      sendSuccess(res, result, ADMIN_ORDERS_MESSAGES.OTP_REGENERATED, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }
@@ -363,7 +365,7 @@ export class AdminOrdersController implements IAdminOrdersController {
   public async overrideOtpLockout(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await this.service.overrideOtpLockout(req.params.id, req.body, this.getAdminId(req, res));
-      sendSuccess(res, result, 'OTP lockout overridden successfully after consignee phone verification.', 200, 'success');
+      sendSuccess(res, result, ADMIN_ORDERS_MESSAGES.OTP_LOCKOUT_OVERRIDDEN, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }
@@ -372,7 +374,7 @@ export class AdminOrdersController implements IAdminOrdersController {
   public async freezeOrderPayroll(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await this.service.freezeOrderPayroll(req.params.id, req.body, this.getAdminId(req, res));
-      sendSuccess(res, result, 'Order payroll amount and revenue snapshot frozen successfully.', 200, 'success');
+      sendSuccess(res, result, ADMIN_ORDERS_MESSAGES.PAYROLL_FROZEN, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }
@@ -381,7 +383,7 @@ export class AdminOrdersController implements IAdminOrdersController {
   public async allocateSplitPayout(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await this.service.allocateSplitPayout(req.params.id, req.body, this.getAdminId(req, res));
-      sendSuccess(res, result, 'Multi-driver split payout pool allocated successfully.', 200, 'success');
+      sendSuccess(res, result, ADMIN_ORDERS_MESSAGES.SPLIT_PAYOUT_ALLOCATED, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }
@@ -390,7 +392,7 @@ export class AdminOrdersController implements IAdminOrdersController {
   public async decideCreditHold(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await this.service.decideCreditHold(req.params.id, req.body, this.getAdminId(req, res));
-      sendSuccess(res, result, 'Order credit hold decision recorded successfully.', 200, 'success');
+      sendSuccess(res, result, ADMIN_ORDERS_MESSAGES.CREDIT_HOLD_DECIDED, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }

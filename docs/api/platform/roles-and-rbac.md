@@ -64,6 +64,7 @@ All `/api/v1/staff/*` endpoints return `401 Unauthorized` when unauthenticated a
 | `POST /api/v1/staff/auth/login`, `/refresh`, `/logout` | Public (login/refresh checks active staff role) |
 | `GET /api/v1/staff/auth/me` | All 6 staff roles |
 | `POST /api/v1/auth/staff/forgot-password` | Public (zero-enumeration; active staff only) |
+| `POST /api/v1/staff/auth/change-password` | All 6 staff roles |
 | `/api/v1/staff/members/*` | `SUPER_ADMIN` |
 | `GET /api/v1/staff/regions`, `GET /api/v1/staff/regions/:id` | All 6 staff roles |
 | `POST`, `PUT`, `PATCH /api/v1/staff/regions/*` | `SUPER_ADMIN` |
@@ -71,49 +72,34 @@ All `/api/v1/staff/*` endpoints return `401 Unauthorized` when unauthenticated a
 | `POST /api/v1/staff/profile/zones`, `PATCH /zones/:zoneId/status`, `PATCH /contact` | `SUPER_ADMIN` |
 | `PUT /api/v1/staff/support-contact` | `SUPER_ADMIN`, `ADMIN` |
 | `/api/v1/staff/notifications/*` | All 6 staff roles |
-| `GET /api/v1/staff/companies`, `/:id`, `/:id/details` | All 6 staff roles |
+| `GET /api/v1/staff/work-type-templates` | All 6 staff roles |
+| `POST`, `PUT`, `PATCH /api/v1/staff/work-type-templates/*` | `SUPER_ADMIN`, `ADMIN`, `LEAD_HEAD` |
+| `GET /api/v1/staff/companies`, `/:id`, `/:id/details`, `/:id/credit*` | All 6 staff roles (finance-gated on credit) |
 | `POST /api/v1/staff/companies`, `PATCH /:id`, `PATCH /:id/status` | `SUPER_ADMIN`, `ADMIN` |
-| `PATCH /api/v1/staff/companies/:id/splits` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS` |
+| `PATCH /api/v1/staff/companies/:id/splits`, `POST /:id/credit/adjustments` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS` |
 | Staff order reads and analytics | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` |
 | Staff order operations (create, accept, reject, dispatch, OTP) | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE` |
-| `PATCH /api/v1/staff/orders/:id/fare`, `POST /:id/payroll-freeze`, `POST /:id/split-payout` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS` |
-| `/api/v1/staff/dashboard/*` | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` |
-| Staff live telemetry and concern reads | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` |
-| Staff trip operations (create, pre-start edit, reassign, vehicle replacement, recovery) | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE` |
+| `POST /api/v1/staff/orders/:id/otp/override-lockout`, `POST /:id/credit-decision` | `SUPER_ADMIN`, `ADMIN` |
+| `PATCH /api/v1/staff/orders/:id/fare`, `POST /:id/payroll-freeze`, `POST /:id/split-payout`, `PATCH /api/v1/staff/trips/:id/amount` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS` |
+| `/api/v1/staff/dashboard/*` (and `/api/v1/admin/dashboard/*` alias) | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` (`ACCOUNTS` on `/trips`) |
+| Staff live telemetry, trip logs (`/trip-logs*`, `/trips/:id/logs`), odometer reads, concern reads | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` |
+| Staff trip operations (create, pre-start edit, reassign, vehicle replacement, recovery, odometer resolve, staff-evidence, outsourced-share) | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE` |
+| Offline/backdated trip approvals (`GET /pending-reviews`, `POST /:id/offline-approval`, `/:id/backdated-approval`, `/:id/offline-rejection`) | `SUPER_ADMIN`, `ADMIN`, `LEAD_HEAD` (with grant) |
 | Driver onboarding reads | `SUPER_ADMIN`, `ADMIN`, `HR`, `LEAD_HEAD` |
 | Driver onboarding submission and review | `SUPER_ADMIN`, `ADMIN`, `HR` |
-| `GET /api/v1/staff/drivers`, `/:id`, `/:id/availability` | `SUPER_ADMIN`, `ADMIN`, `HR`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` |
-| `POST /api/v1/staff/drivers`, KYC/bank review, status, suspend | `SUPER_ADMIN`, `ADMIN`, `HR` |
-| Driver activation and reactivation | `SUPER_ADMIN`, `ADMIN` |
-| Monthly driver payout reads, expense reads and statement reads | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS`, `LEAD_HEAD` |
-| Payout settlement, expense decisions, statement mutations and transaction ledger | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS` |
-| Regional approval decisions | Eligible independent reviewer for the request type and current stage. See [approval SLA and stages](../../business-rules/approvals-sla.md). |
+| `GET /api/v1/staff/drivers`, `/:id`, `/:id/availability`, `/api/v1/staff/leave-requests` | `SUPER_ADMIN`, `ADMIN`, `HR`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` |
+| `POST /api/v1/staff/drivers`, KYC/bank review, status, suspend, `PUT /api/v1/staff/leave-requests/first-week` | `SUPER_ADMIN`, `ADMIN`, `HR` |
+| Driver activation, reactivation, and leave-request review (`PATCH /leave-requests/:id/review`) | `SUPER_ADMIN`, `ADMIN` |
+| Monthly driver payout reads, expense reads, statement reads, and B2C reads | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS`, `LEAD_HEAD` |
+| Payout settlement, expense decisions, statement mutations, price charts, and transaction ledger | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS` |
+| `GET /api/v1/staff/approvals*`, `POST /api/v1/staff/approvals` | All 6 staff roles |
+| `POST /api/v1/staff/approvals/:id/decide` | `SUPER_ADMIN`, `ADMIN`, `LEAD_HEAD`, `ACCOUNTS` (anti-self-approval) |
 | `GET /api/v1/staff/reports/billing-issues`, `/billing-discrepancies`, `/driver-payouts` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS`, `LEAD_HEAD` |
 | `GET /api/v1/staff/reports/driver-delays`, `/client-performance`, `/trips-summary`, `/orders-summary` (+ aliases) | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `ACCOUNTS`, `LEAD_HEAD` |
 | `GET /api/v1/staff/reports/driver-work-activity` (+ aliases) | All 6 staff roles |
 
 ---
 
-## Route Migration Summary (`/api/v1/admin/*` → `/api/v1/staff/*`)
+## Route Migration Summary
 
-All legacy `/api/v1/admin/*` routes have been replaced and now return `404 Not Found`:
-
-| Legacy Route | New Route |
-| :--- | :--- |
-| `/api/v1/admin/auth/*` | `/api/v1/staff/auth/*` |
-| `/api/v1/auth/admin/forgot-password` | `/api/v1/auth/staff/forgot-password` |
-| `/api/v1/admin/admins/*` | `/api/v1/staff/members/*` |
-| `/api/v1/admin/regions/*` | `/api/v1/staff/regions/*` |
-| `/api/v1/admin/profile/*` | `/api/v1/staff/profile/*` |
-| `/api/v1/admin/support-contact` | `/api/v1/staff/support-contact` |
-| `/api/v1/admin/companies/*` | `/api/v1/staff/companies/*` |
-| `/api/v1/admin/orders/*` | `/api/v1/staff/orders/*` |
-| `/api/v1/admin/dashboard/*` | `/api/v1/staff/dashboard/*` |
-| `/api/v1/admin/drivers/*` | `/api/v1/staff/drivers/*` |
-| `/api/v1/admin/driver-onboarding/*` | `/api/v1/staff/driver-onboarding/*` |
-| `/api/v1/admin/trips/*` | `/api/v1/staff/trips/*` |
-| `/api/v1/admin/expenses/*` | `/api/v1/staff/expenses/*` |
-| `/api/v1/admin/statements/*` | `/api/v1/staff/statements/*` |
-| `/api/v1/admin/reports/*` | `/api/v1/staff/reports/*` |
-| `/api/v1/admin/transactions/*` | `/api/v1/staff/transactions/*` |
-| `/api/v1/admin/notifications/*` | `/api/v1/staff/notifications/*` |
+All legacy `/api/v1/admin/*` routes were migrated to `/api/v1/staff/*`. Only a small set of Phase 2 transition aliases remain mounted in `app.ts` (`/api/v1/admin/dashboard/*`, `/api/v1/admin/approvals/*`, `/api/v1/admin/price-charts/*`, `/api/v1/admin/odometer/*`, `/api/v1/admin/b2c/*`); all new integrations must use `/api/v1/staff/*`.

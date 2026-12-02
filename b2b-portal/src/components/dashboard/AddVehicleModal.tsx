@@ -34,6 +34,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '../ui';
 import { QUERY_KEYS } from '../../config/queryKeys';
 import { DASHBOARD_COUNTS_QUERY_KEY } from '../../hooks/useDashboardCounts';
+import { HTTP_STATUS } from '../../constants/httpStatus';
+import { PORTAL_MESSAGES } from '../../constants/messages';
+import {
+  INLINE_VEHICLE_CATEGORIES,
+  INLINE_VEHICLE_FUEL_TYPES,
+  VEHICLE_CATEGORIES,
+  VEHICLE_TRANSMISSIONS,
+} from '../../constants/vehicleConstants';
 
 export interface AddVehicleModalProps {
   isOpen: boolean;
@@ -99,12 +107,7 @@ const CATEGORY_CONFIG: Record<VehicleCategory, CategoryConfigItem> = {
   },
 };
 
-const DISPLAY_CATEGORIES: VehicleCategory[] = [
-  'car',
-  'pickup',
-  'van',
-  'traveller',
-];
+const DISPLAY_CATEGORIES: VehicleCategory[] = [...INLINE_VEHICLE_CATEGORIES];
 
 interface VehicleFormContentProps {
   editingVehicle?: CompanyVehicle | null;
@@ -209,21 +212,21 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
     // 3. Transmission (mandatory)
     if (!transmission) {
       errs.transmission = 'Transmission is mandatory. Please select Automatic or Manual';
-    } else if (transmission !== 'automatic' && transmission !== 'manual') {
+    } else if (!(VEHICLE_TRANSMISSIONS as readonly string[]).includes(transmission)) {
       errs.transmission = 'Invalid transmission selected';
     }
 
     // 4. Powertrain & Fuel Type (mandatory)
     if (!fuelType) {
       errs.fuelType = 'Powertrain & Fuel Type is mandatory. Please select an option';
-    } else if (!['diesel', 'petrol', 'electric', 'cng'].includes(fuelType)) {
+    } else if (!(INLINE_VEHICLE_FUEL_TYPES as readonly string[]).includes(fuelType)) {
       errs.fuelType = 'Invalid fuel type selected';
     }
 
     // 5. Vehicle Category / Body Type (mandatory)
     if (!vehicleType) {
       errs.vehicleType = 'Vehicle category is mandatory. Please select a category';
-    } else if (!['car', 'pickup', 'van', 'traveller', 'sedan', 'suv', 'luxury', 'hatchback', 'commercial'].includes(vehicleType)) {
+    } else if (!(VEHICLE_CATEGORIES as readonly string[]).includes(vehicleType)) {
       errs.vehicleType = 'Choose a vehicle type: car, pickup, van, or traveller.';
     }
 
@@ -290,7 +293,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
         onSave(updatedVehicle);
 
         toast.success(
-          response.message || 'Vehicle updated successfully.',
+          response.message || PORTAL_MESSAGES.FLEET.UPDATE_SUCCESS,
           `${updatedVehicle.makeAndModel} (${updatedVehicle.registrationNumber}) has been updated.`
         );
         onClose();
@@ -302,14 +305,14 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
 
           const details = err.details?.map((d) => (d.field ? `${d.field}: ${d.message}` : d.message));
 
-          if (err.statusCode === 409) {
-            toast.error('Registration Conflict (409)', err.message, { details });
-          } else if (err.statusCode === 404) {
-            toast.error('Vehicle Not Found (404)', err.message);
-          } else if (err.statusCode === 400) {
-            toast.error('Validation Error (400)', err.message, { details });
-          } else if (err.statusCode === 401) {
-            toast.error('Unauthorized (401)', err.message);
+          if (err.statusCode === HTTP_STATUS.CONFLICT) {
+            toast.error(`Registration Conflict (${HTTP_STATUS.CONFLICT})`, err.message, { details });
+          } else if (err.statusCode === HTTP_STATUS.NOT_FOUND) {
+            toast.error(`Vehicle Not Found (${HTTP_STATUS.NOT_FOUND})`, err.message);
+          } else if (err.statusCode === HTTP_STATUS.BAD_REQUEST) {
+            toast.error(`Validation Error (${HTTP_STATUS.BAD_REQUEST})`, err.message, { details });
+          } else if (err.statusCode === HTTP_STATUS.UNAUTHORIZED) {
+            toast.error(`Unauthorized (${HTTP_STATUS.UNAUTHORIZED})`, err.message);
           } else {
             toast.error('Failed to Update Vehicle', err.message, { details });
           }
@@ -374,24 +377,24 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
 
         const details = err.details?.map((d) => (d.field ? `${d.field}: ${d.message}` : d.message));
 
-        if (err.statusCode === 409) {
+        if (err.statusCode === HTTP_STATUS.CONFLICT) {
           // Registration number already exists across the platform
           toast.error(
-            'Registration Conflict (409)',
+            `Registration Conflict (${HTTP_STATUS.CONFLICT})`,
             err.message,
             { details }
           );
-        } else if (err.statusCode === 400) {
+        } else if (err.statusCode === HTTP_STATUS.BAD_REQUEST) {
           // Payload validation failed
           toast.error(
-            'Validation Error (400)',
+            `Validation Error (${HTTP_STATUS.BAD_REQUEST})`,
             err.message,
             { details }
           );
-        } else if (err.statusCode === 401) {
+        } else if (err.statusCode === HTTP_STATUS.UNAUTHORIZED) {
           // Token absent, invalid, or expired
           toast.error(
-            'Unauthorized (401)',
+            `Unauthorized (${HTTP_STATUS.UNAUTHORIZED})`,
             err.message
           );
         } else {
@@ -513,7 +516,7 @@ const VehicleFormContent: React.FC<VehicleFormContentProps> = ({
               <span className="fleet-label-req">*</span>
             </label>
             <div className={`fleet-segmented-control ${errors.transmission ? 'has-error' : ''}`}>
-              {(['automatic', 'manual'] as VehicleTransmission[]).map((trans) => {
+              {[...VEHICLE_TRANSMISSIONS].reverse().map((trans) => {
                 const isSelected = transmission === trans;
                 return (
                   <button

@@ -4,7 +4,7 @@ import {
   getTomorrowIsoDate,
   isAtOrPastLocalTime,
   toLocalIsoDate,
-} from '../../src/shared/utils/operating-hours.util.js';
+} from '../../src/shared/utils/operating-hours.util';
 
 const IST_CONFIG = {
   startTime: '09:00',
@@ -18,6 +18,8 @@ describe('operating-hours.util', () => {
   it('converts UTC timestamps to IST local calendar dates', () => {
     // 2026-11-23 19:00 UTC is 2026-11-24 00:30 IST
     const dt = new Date('2026-11-23T19:00:00.000Z');
+    expect(toLocalIsoDate(dt, 'Asia/Kolkata')).toBe('2026-11-24');
+    expect(toLocalIsoDate(dt, 'UTC')).toBe('2026-11-23');
     expect(toLocalIsoDate(dt, 'Asia/Kolkata')).toBe('2026-11-24');
     expect(getTomorrowIsoDate(dt, 'Asia/Kolkata')).toBe('2026-11-25');
   });

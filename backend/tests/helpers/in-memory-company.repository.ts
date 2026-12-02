@@ -11,7 +11,7 @@ import {
   CompanyCreditAdjustmentDto,
   CompanyCreditLedgerEntryDto,
   FindCreditHistoryOptions,
-} from '../../src/modules/admin-company-management/types/companies.types.js';
+} from '../../src/modules/admin-company-management/types/companies.types';
 import {
   ICompanyAuthRepository,
   CompanyEntity as AuthCompanyEntity,
@@ -20,14 +20,14 @@ import {
   CreateCompanyPasskeyRepoInput,
   CreateCompanyLoginLogRepoInput,
   UpdateCompanyProfileInput,
-} from '../../src/modules/company-auth/types/company-auth.types.js';
-import { buildCompanyCreditSummary, CompanyCreditSummary } from '../../src/shared/credit/revolving-credit.helper.js';
+} from '../../src/modules/company-auth/types/company-auth.types';
+import { buildCompanyCreditSummary, CompanyCreditSummary } from '../../src/shared/credit/revolving-credit.helper';
 import {
   NotFoundError,
   BadRequestError,
   ConflictError,
   EmailAlreadyExistsError,
-} from '../../src/shared/errors/app.error.js';
+} from '../../src/shared/errors/app.error';
 
 export interface InMemoryCompanyRecord {
   id: string;
@@ -151,6 +151,26 @@ export class InMemoryCompaniesRepository implements ICompaniesRepository {
 
   public async findAll(): Promise<AdminCompanyEntity[]> {
     return Array.from(this.store.values()).map((r) => this.toDomain(r));
+  }
+
+  public async countStatusSummary(regionIds?: string[]) {
+    const companies = (await this.findAll()).filter((company) =>
+      !regionIds || company.regionIds.some((id) => regionIds.includes(id))
+    );
+    const suspendedCompanies = companies.filter((company) => company.isSuspended).length;
+    const activeCompanies = companies.filter((company) => company.isActive && !company.isSuspended).length;
+    const invitedCompanies = companies.filter((company) =>
+      !company.isActive && !company.isSuspended && company.mustChangePassword
+    ).length;
+    const pendingCompanies = companies.length - activeCompanies - suspendedCompanies;
+    return {
+      totalCompanies: companies.length,
+      activeCompanies,
+      invitedCompanies,
+      inactiveCompanies: pendingCompanies - invitedCompanies,
+      suspendedCompanies,
+      pendingCompanies,
+    };
   }
 
   public async findAndCountAll(

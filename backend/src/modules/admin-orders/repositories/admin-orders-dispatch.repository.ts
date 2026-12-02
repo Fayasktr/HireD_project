@@ -1,11 +1,12 @@
 import crypto from 'node:crypto';
 import { Prisma, PrismaClient, TripPayoutStatus, TripStatus } from '@prisma/client';
-import { calculateChartPayout } from '@shared/payout/driver-chart-payout.calculator.js';
-import { ConflictError, NotFoundError } from '@shared/errors/app.error.js';
-import { lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository.js';
-import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util.js';
-import { releaseReservedCredit, reserveCompanyCredit } from '@shared/credit/revolving-credit.helper.js';
-import { buildRouteShortLabel, extractShortPlaceName } from '@shared/location/short-place-name.util.js';
+import { calculateChartPayout } from '@shared/payout/driver-chart-payout.calculator';
+import { ConflictError, NotFoundError } from '@shared/errors/app.error';
+import { lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository';
+import { assertDriverTripSchedule } from '@shared/repositories/driver-trip-schedule.repository';
+import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util';
+import { releaseReservedCredit, reserveCompanyCredit } from '@shared/credit/revolving-credit.helper';
+import { buildRouteShortLabel, extractShortPlaceName } from '@shared/location/short-place-name.util';
 import {
   AdminTripEntity,
   CreateDirectTripDto,
@@ -16,23 +17,31 @@ import {
   OrderStatus,
   ReassignedTripDriverDto,
   ReassignTripRepoInput,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 import {
   orderDomainInclude,
   toOrderDomain,
   toPrismaOrderStatus,
   toTripDomain,
-} from './admin-orders-analytics.repository.js';
+} from './admin-orders-analytics.repository';
 import {
   driverUserSelect,
   flattenDriverIdentity,
   flattenOrderChildren,
   orderChildrenInclude,
-} from './order-nested.helpers.js';
+} from './order-nested.helpers';
+
+const dispatchLeaveSelect = {
+  id: true,
+  forDate: true,
+  responseStatus: true,
+  requestStatus: true,
+} satisfies Prisma.LeaveRequestSelect;
 
 export async function findDriverForDispatch(
   prisma: PrismaClient,
   driverId: string,
+  forDate?: Date,
 ): Promise<DispatchCandidateDriverDto | null> {
   const driver = await prisma.driver.findUnique({
     where: { id: driverId },
@@ -40,14 +49,7 @@ export async function findDriverForDispatch(
       ...driverUserSelect,
       regionId: true,
       assignedRegions: { select: { regionId: true } },
-      leaveRequests: {
-        select: {
-          id: true,
-          forDate: true,
-          responseStatus: true,
-          requestStatus: true,
-        },
-      },
+      leaveRequests: forDate ? { where: { forDate }, select: dispatchLeaveSelect } : false,
       trips: {
         where: { status: { in: ACTIVE_TRIP_STATUSES } },
         select: {
@@ -70,23 +72,23 @@ export async function findDriverForDispatch(
     vehicleNumber: null,
     status: flat.status ?? '',
     regionIds: [...(driver.regionId ? [driver.regionId] : []), ...(driver.assignedRegions ?? []).map(({ regionId }) => regionId)],
-    leaveRequests: driver.leaveRequests,
+    leaveRequests: driver.leaveRequests ?? [],
     activeTrips: driver.trips,
   };
 }
 
 export async function listCandidateDrivers(
   prisma: PrismaClient,
-  filter?: { regionId?: string; regionIds?: string[] },
+  filter: { forDate: Date; regionId?: string; regionIds?: string[] },
 ): Promise<DispatchCandidateDriverDto[]> {
-  const regionFilter = filter?.regionId
+  const regionFilter = filter.regionId
     ? {
         OR: [
           { regionId: filter.regionId },
           { assignedRegions: { some: { regionId: filter.regionId } } },
         ],
       }
-    : filter?.regionIds
+    : filter.regionIds
       ? {
           OR: [
             { regionId: { in: filter.regionIds } },
@@ -104,12 +106,8 @@ export async function listCandidateDrivers(
       ...driverUserSelect,
       driverType: true,
       leaveRequests: {
-        select: {
-          id: true,
-          forDate: true,
-          responseStatus: true,
-          requestStatus: true,
-        },
+        where: { forDate: filter.forDate },
+        select: dispatchLeaveSelect,
       },
       trips: {
         where: { status: { in: ACTIVE_TRIP_STATUSES } },
@@ -209,6 +207,15 @@ export async function atomicDispatchOrder(
       }
     }
 
+    const plannedStart = flat.scheduledStartAt ?? flat.scheduledAt;
+    const scheduledEndAt = plannedStart && flat.scheduledEndAt && flat.scheduledEndAt > plannedStart
+      ? new Date(input.scheduledAt.getTime() + flat.scheduledEndAt.getTime() - plannedStart.getTime())
+      : null;
+    await assertDriverTripSchedule(tx, input.driverId, {
+      start: input.scheduledAt,
+      end: scheduledEndAt,
+      etaMinutes: flat.etaMinutes,
+    });
     const createdTrip = await tx.trip.create({
       data: {
         code: tripCode,
@@ -221,6 +228,7 @@ export async function atomicDispatchOrder(
         otpRequired: order.otpRequired,
         customChecklistConfig: order.customChecklistConfig ?? Prisma.DbNull,
         scheduledAt: input.scheduledAt,
+        scheduledEndAt,
         pickupRegionId: order.pickupRegionId ?? null,
         company: companyLabel,
         notes: order.notes,
@@ -384,7 +392,7 @@ export async function createDirectTrip(
   const entityType = dto.entityType ?? 'B2B';
   const category = dto.category ?? 'DELIVERY';
 
-  const createdTrip = await prisma.trip.create({
+  const tripInput: Prisma.TripCreateArgs = {
     data: {
       code: tripCode,
       driverId: dto.driverId,
@@ -444,6 +452,10 @@ export async function createDirectTrip(
         },
       },
     },
+  };
+  const createdTrip = await prisma.$transaction(async (tx) => {
+    await assertDriverTripSchedule(tx, dto.driverId, { start: scheduledAt, etaMinutes });
+    return tx.trip.create(tripInput);
   });
 
   return {
@@ -542,6 +554,10 @@ export async function reassignTripDriver(
         notes: true,
         status: true,
         driverId: true,
+        scheduledAt: true,
+        scheduledStartAt: true,
+        scheduledEndAt: true,
+        route: { select: { etaMinutes: true } },
         payoutSnapshot: { select: { driverType: true } },
         commercial: { select: { payoutStatus: true, payoutCreditedAt: true, payoutBatchId: true } },
       },
@@ -549,6 +565,11 @@ export async function reassignTripDriver(
     if (existing.status !== 'ASSIGNED' || existing.driverId === input.newDriverId) {
       throw new ConflictError('This trip is no longer eligible for that driver assignment.');
     }
+    await assertDriverTripSchedule(tx, input.newDriverId, {
+      start: existing.scheduledStartAt ?? existing.scheduledAt,
+      end: existing.scheduledEndAt,
+      etaMinutes: existing.route?.etaMinutes,
+    }, targetTripId);
 
     if (existing.payoutSnapshot?.driverType === 'OUTSOURCED') {
       const { commercial } = existing;

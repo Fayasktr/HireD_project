@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '@prisma/client';
-import { PrismaAdminTelemetryRepository } from '@modules/admin-telemetry/repositories/admin-telemetry.repository.js';
-import { isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util.js';
+import { PrismaAdminTelemetryRepository } from '@modules/admin-telemetry/repositories/admin-telemetry.repository';
+import { isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util';
 
 describe('Trips Management delay filter', () => {
   it('only counts active trips whose scheduled time has passed', () => {
@@ -17,13 +17,15 @@ describe('Trips Management delay filter', () => {
   it('combines the dashboard delay rule with region and search before counting or paging', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const count = vi.fn().mockResolvedValue(0);
+    const queryRaw = vi.fn().mockResolvedValue([{ totalOngoing: 3n, totalAssigned: 2n, totalDelayed: 1n }]);
     const prisma = {
       trip: { findMany, count },
+      $queryRaw: queryRaw,
       driverPayoutChart: { findFirst: vi.fn().mockResolvedValue(null) },
     } as unknown as PrismaClient;
     const repository = new PrismaAdminTelemetryRepository(prisma);
 
-    await repository.findLiveTrips({
+    const result = await repository.findLiveTrips({
       status: 'ALL_ACTIVE',
       delayed: true,
       regionId: 'region-1',
@@ -43,5 +45,9 @@ describe('Trips Management delay filter', () => {
 
     expect(count).toHaveBeenCalledWith({ where });
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where, skip: 25, take: 25 }));
+    expect(count).toHaveBeenCalledTimes(1);
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(result.summary).toEqual({ totalOngoing: 3, totalAssigned: 2, totalDelayed: 1 });
   });
 });

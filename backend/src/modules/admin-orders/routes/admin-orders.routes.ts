@@ -1,7 +1,7 @@
-import { scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware.js';
+import { scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware';
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { IAdminOrdersController } from '../types/admin-orders.types.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { IAdminOrdersController } from '../types/admin-orders.types';
 import {
   acceptAdminOrderSchema,
   adjustAdminOrderFareSchema,
@@ -18,14 +18,14 @@ import {
   regenerateOrderOtpSchema,
   rejectAdminOrderSchema,
   splitPayoutSchema,
-} from '../validations/admin-orders.validation.js';
+} from '../validations/admin-orders.validation';
 import {
   authenticateAdmin,
   honeypotTrap,
   validateBody,
   validateParams,
   validateQuery,
-} from '../middlewares/admin-orders.middleware.js';
+} from '../middlewares/admin-orders.middleware';
 
 export function createAdminOrdersRouter(
   controller: IAdminOrdersController,

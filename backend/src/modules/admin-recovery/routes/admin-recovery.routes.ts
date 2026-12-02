@@ -9,13 +9,13 @@
  */
 
 import { Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
-import { IAdminRecoveryController } from '../types/admin-recovery.types.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles';
+import { IAdminRecoveryController } from '../types/admin-recovery.types';
 import {
   authenticateAdmin,
   validateParams,
   validateBody,
-} from '../middlewares/admin-recovery.middleware.js';
+} from '../middlewares/admin-recovery.middleware';
 import {
   tripIdParamSchema,
   interruptTripSchema,
@@ -23,7 +23,7 @@ import {
   cancelTripSchema,
   recoverTripSchema,
   cancelOrderAfterAttemptSchema,
-} from '../validations/admin-recovery.validation.js';
+} from '../validations/admin-recovery.validation';
 
 export function createAdminRecoveryRouter(
   controller: IAdminRecoveryController,

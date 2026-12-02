@@ -8,11 +8,11 @@ import {
   ONBOARDING_DOCUMENT_SLOTS,
   ONBOARDING_QUEUE_STATUSES,
   PASSBOOK_DOCUMENT_SLOT,
-} from './admin-drivers.kyc-bank.types.js';
+} from './admin-drivers.kyc-bank.types';
 import type {
   KYCSlotDefinition,
   OnboardingDirectoryStatusFilter,
-} from './admin-drivers.kyc-bank.types.js';
+} from './admin-drivers.kyc-bank.types';
 
 export {
   DriverDocumentSide,

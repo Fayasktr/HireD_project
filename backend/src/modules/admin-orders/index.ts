@@ -10,29 +10,29 @@
 
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '@shared/database/prisma.js';
-import { INotificationService } from '@modules/notifications/index.js';
-import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port.js';
+import { prisma as defaultPrisma } from '@shared/database/prisma';
+import { INotificationPublisher, notificationService as defaultNotificationService } from '@modules/notifications/index';
+import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port';
 import {
   IAdminOrdersRepository,
   IAdminOrdersService,
   IAdminOrdersController,
-} from './types/admin-orders.types.js';
-import { PrismaAdminOrdersRepository } from './repositories/admin-orders.repository.js';
-import { AdminOrdersService } from './services/admin-orders.service.js';
-import { AdminOrdersController } from './controllers/admin-orders.controller.js';
-import { createAdminOrdersRouter, createAdminDashboardRouter } from './routes/admin-orders.routes.js';
-import { createAdminTripsRouter } from './routes/admin-trips.routes.js';
-import { IEmailService } from '@shared/utils/email.util.js';
+} from './types/admin-orders.types';
+import { PrismaAdminOrdersRepository } from './repositories/admin-orders.repository';
+import { AdminOrdersService } from './services/admin-orders.service';
+import { AdminOrdersController } from './controllers/admin-orders.controller';
+import { createAdminOrdersRouter, createAdminDashboardRouter } from './routes/admin-orders.routes';
+import { createAdminTripsRouter } from './routes/admin-trips.routes';
+import { IEmailService } from '@shared/utils/email.util';
 
-export * from './types/admin-orders.types.js';
-export * from './validations/admin-orders.validation.js';
-export * from './repositories/admin-orders.repository.js';
-export * from './services/admin-orders.service.js';
-export * from './controllers/admin-orders.controller.js';
-export * from './middlewares/admin-orders.middleware.js';
-export * from './routes/admin-orders.routes.js';
-export * from './routes/admin-trips.routes.js';
+export * from './types/admin-orders.types';
+export * from './validations/admin-orders.validation';
+export * from './repositories/admin-orders.repository';
+export * from './services/admin-orders.service';
+export * from './controllers/admin-orders.controller';
+export * from './middlewares/admin-orders.middleware';
+export * from './routes/admin-orders.routes';
+export * from './routes/admin-trips.routes';
 
 /**
  * Composite container for the Admin Orders Module
@@ -53,15 +53,15 @@ export function createAdminOrdersModule(
   dbClientOrRepository: PrismaClient | IAdminOrdersRepository = defaultPrisma,
   emailService?: IEmailService,
   authMiddleware?: RequestHandler,
-  notificationService?: INotificationService,
+  notificationService?: INotificationPublisher,
   activityLogger?: ITripActivityLogger
 ): AdminOrdersModule {
-  const repository =
-    typeof (dbClientOrRepository as IAdminOrdersRepository).createOrder === 'function'
-      ? (dbClientOrRepository as IAdminOrdersRepository)
-      : new PrismaAdminOrdersRepository(dbClientOrRepository as PrismaClient);
-
-  const service = new AdminOrdersService(repository, emailService, notificationService, activityLogger);
+  const customRepository = 'createOrder' in dbClientOrRepository;
+  const repository = customRepository
+    ? dbClientOrRepository
+    : new PrismaAdminOrdersRepository(dbClientOrRepository);
+  const notifier = notificationService ?? (customRepository ? undefined : defaultNotificationService);
+  const service = new AdminOrdersService(repository, emailService, notifier, activityLogger);
   const controller = new AdminOrdersController(service);
   const router = createAdminOrdersRouter(controller, authMiddleware);
   const tripsRouter = createAdminTripsRouter(controller, authMiddleware);

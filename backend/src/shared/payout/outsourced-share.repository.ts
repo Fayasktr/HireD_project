@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
+import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository';
 
 export async function lockOutsourcedTrip(tx: Prisma.TransactionClient, tripId: string): Promise<void> {
   await tx.$queryRaw`SELECT "id" FROM "trips" WHERE "id" = ${tripId}::uuid FOR UPDATE`;
@@ -18,6 +18,7 @@ export async function creditEligibleOutsourcedShare(
   tx: Prisma.TransactionClient,
   tripId: string,
   now: Date,
+  postEarning: typeof postTripEarning = postTripEarning,
 ): Promise<void> {
   const trip = await tx.trip.findUnique({
     where: { id: tripId },
@@ -41,7 +42,10 @@ export async function creditEligibleOutsourcedShare(
   const amount = trip.payoutSnapshot?.outsourcedAmount;
   if (!amount?.greaterThan(0)) return;
 
-  await postTripEarning(tx, trip, amount, now);
+  if (!postEarning) {
+    throw new Error('Trip earning poster is not registered');
+  }
+  await postEarning(tx, trip, amount, now);
   await tx.tripCommercial.update({
     where: { tripId },
     data: { walletCreditAmount: amount, payoutStatus: 'CREDITED', payoutHoldStatus: 'APPROVED', payoutCreditedAt: now },

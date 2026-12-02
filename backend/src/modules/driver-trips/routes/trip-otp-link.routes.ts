@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { asyncHandler } from '@shared/utils/async.handler.util.js';
-import type { TripOtpEmailRepository } from '../repositories/trip-otp-email.repository.js';
-import { verifyTripOtpLink } from '../services/trip-otp-link.service.js';
+import { asyncHandler } from '@shared/utils/async.handler.util';
+import type { TripOtpEmailRepository } from '../repositories/trip-otp-email.repository';
+import { verifyTripOtpLink } from '../services/trip-otp-link.service';
 
 const bodySchema = z.object({ token: z.string().max(80) }).strict();
 const unavailable = 'This trip link is unavailable or has expired.';

@@ -6,7 +6,7 @@
  * ==============================================================================
  */
 
-import type { CompanyCreditSummary, CreditAdjustmentType } from '@shared/credit/revolving-credit.helper.js';
+import type { CompanyCreditSummary, CreditAdjustmentType } from '@shared/credit/revolving-credit.helper';
 
 export interface CompanyRegionSummary {
   id: string;
@@ -384,16 +384,9 @@ export interface CompanyCreditHistoryQueryDto {
   type?: CompanyCreditLedgerTypeValue;
 }
 
-export type CompanyCreditLedgerTypeValue =
-  | 'INITIAL_LIMIT'
-  | 'LIMIT_UPDATED'
-  | 'ORDER_RESERVED'
-  | 'RESERVATION_RELEASED'
-  | 'TRIP_BILLED'
-  | 'PAYMENT_RECEIVED'
-  | 'PARTIAL_PAYMENT'
-  | 'CREDIT_NOTE'
-  | 'REFUND';
+import type { CompanyCreditLedgerType } from '@prisma/client';
+
+export type CompanyCreditLedgerTypeValue = CompanyCreditLedgerType;
 
 export interface CompanyCreditLedgerEntryDto {
   id: string;
@@ -425,7 +418,7 @@ export interface ICompaniesRepository {
   findByName(companyName: string): Promise<CompanyEntity | null>;
   findAll(filter?: Record<string, unknown>): Promise<CompanyEntity[]>;
   findAndCountAll(options: FindCompaniesQueryOptions): Promise<{ items: CompanyEntity[]; total: number }>;
-  countStatusSummary?(regionIds?: string[]): Promise<CompanyStatusSummary>;
+  countStatusSummary(regionIds?: string[]): Promise<CompanyStatusSummary>;
   findDetailsById(id: string): Promise<CompanyDirectoryItemDto | null>;
   create(data: CreateCompanyRepoInput): Promise<CompanyEntity>;
   update(id: string, data: Partial<CompanyProps> | Partial<CompanyEntity> | UpdateCompanyDetailsDto): Promise<CompanyEntity>;

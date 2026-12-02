@@ -22,10 +22,10 @@ import {
   CompanyCreditAdjustmentDto,
   CompanyCreditLedgerEntryDto,
   FindCreditHistoryOptions,
-} from '../../src/modules/admin-company-management/index.js';
-import { buildCompanyCreditSummary, CompanyCreditSummary } from '../../src/shared/credit/revolving-credit.helper.js';
-import { IEmailService, SendCompanyWelcomeEmailInput, SendEmailResult } from '../../src/shared/utils/email.util.js';
-import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+} from '../../src/modules/admin-company-management/index';
+import { buildCompanyCreditSummary, CompanyCreditSummary } from '../../src/shared/credit/revolving-credit.helper';
+import { IEmailService, SendCompanyWelcomeEmailInput, SendEmailResult } from '../../src/shared/utils/email.util';
+import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared/errors/app.error';
 
 class InMemoryCompaniesRepository implements ICompaniesRepository {
   public companies = new Map<string, CompanyEntity>();
@@ -131,6 +131,26 @@ class InMemoryCompaniesRepository implements ICompaniesRepository {
 
   public async findAll(): Promise<CompanyEntity[]> {
     return Array.from(this.companies.values());
+  }
+
+  public async countStatusSummary(regionIds?: string[]) {
+    const companies = (await this.findAll()).filter((company) =>
+      !regionIds || company.regionIds.some((id) => regionIds.includes(id))
+    );
+    const suspendedCompanies = companies.filter((company) => company.isSuspended).length;
+    const activeCompanies = companies.filter((company) => company.isActive && !company.isSuspended).length;
+    const invitedCompanies = companies.filter((company) =>
+      !company.isActive && !company.isSuspended && company.mustChangePassword
+    ).length;
+    const pendingCompanies = companies.length - activeCompanies - suspendedCompanies;
+    return {
+      totalCompanies: companies.length,
+      activeCompanies,
+      invitedCompanies,
+      inactiveCompanies: pendingCompanies - invitedCompanies,
+      suspendedCompanies,
+      pendingCompanies,
+    };
   }
 
   public async findAndCountAll(

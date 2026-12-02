@@ -1,4 +1,4 @@
-import { CompanyTripRequestEntity, OrderStatus } from '../types/company-trip-requests.types.js';
+import { CompanyTripRequestEntity, OrderStatus } from '../types/company-trip-requests.types';
 
 // shape list item view
 export function presentTripRequestListItem(item: CompanyTripRequestEntity) {

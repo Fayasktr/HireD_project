@@ -3,23 +3,23 @@ import {
   CompletePassbookUploadDto,
   DriverDocumentSide,
   DriverDocumentType,
-} from '../../../shared/driver-documents/index.js';
+} from '../../../shared/driver-documents/index';
 import {
   normalizeFieldRejectionReasons,
   normalizeRejectedFields,
-} from '../../../shared/driver-bank/index.js';
+} from '../../../shared/driver-bank/index';
 import {
   DRIVER_ADDRESS_SELECT,
   DriverAddressResponseDto,
   NormalizedDriverAddressInput,
   mapDriverAddressRecord,
   toDriverAddressPersistence,
-} from '../../../shared/driver-address/index.js';
+} from '../../../shared/driver-address/index';
 import {
   DriverDetailsDocument,
   DriverDetailsRecord,
   UpdateDriverBankDetailsPersistence,
-} from '../types/driver-details.types.js';
+} from '../types/driver-details.types';
 
 export interface IDriverDetailsRepository {
   findById(driverId: string): Promise<DriverDetailsRecord | null>;

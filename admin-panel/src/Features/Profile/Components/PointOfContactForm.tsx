@@ -369,7 +369,6 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 required
                 placeholder="e.g. 98470 12345"
                 countryCode={primaryCountry}
-                countryCodeWidth="w-28"
                 onCountryCodeChange={setPrimaryCountry}
                 value={primaryPhone}
                 onChange={(e) => {
@@ -388,7 +387,6 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 label="Secondary Phone"
                 placeholder="e.g. 484 298 7654"
                 countryCode={secondaryCountry}
-                countryCodeWidth="w-28"
                 onCountryCodeChange={setSecondaryCountry}
                 value={secondaryPhone}
                 onChange={(e) => {
@@ -408,7 +406,6 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 required
                 placeholder="e.g. 98470 12345"
                 countryCode={whatsappCountry}
-                countryCodeWidth="w-28"
                 onCountryCodeChange={setWhatsappCountry}
                 value={whatsappNumber}
                 onChange={(e) => {
@@ -427,7 +424,6 @@ const PointOfContactFormContent: React.FC<PointOfContactFormContentProps> = ({ c
                 label="Emergency Hotline"
                 placeholder="e.g. 98470 99999"
                 countryCode={emergencyCountry}
-                countryCodeWidth="w-28"
                 onCountryCodeChange={setEmergencyCountry}
                 value={emergencyHotline}
                 onChange={(e) => {

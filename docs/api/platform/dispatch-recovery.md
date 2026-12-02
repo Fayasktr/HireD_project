@@ -404,3 +404,29 @@ Content-Type: `application/json`
 
 ---
 
+
+
+---
+
+## Direct, Offline & Backdated Trips, Trip Logs & Odometer Audit (Phase 2)
+
+### Direct, Offline & Backdated Trips (`/api/v1/staff/trips/*`)
+- `POST /api/v1/staff/trips` — Create a direct trip (`SUPER_ADMIN`, `ADMIN`)
+- `GET /api/v1/staff/trips/pending-reviews` — List pending offline/backdated trip reviews (`SUPER_ADMIN`, `ADMIN`, `LEAD_HEAD` with `BACKDATED_TRIP` grant)
+- `POST /api/v1/staff/trips/offline` — Create an offline/backdated trip (`OPERATIONS_WRITE`; `OPERATIONS_EXECUTIVE` requires `OPS_BACKDATED_TRIP_CREATOR_IDS` grant)
+- `PATCH /api/v1/staff/trips/{id}` — Edit pre-start trip details (`OPERATIONS_WRITE`)
+- `PATCH /api/v1/staff/trips/{id}/amount` — Adjust trip commercial amount (`FINANCE_WRITE`)
+- `POST /api/v1/staff/trips/{id}/reassign` — Reassign trip to another driver (`OPERATIONS_WRITE`)
+- `POST /api/v1/staff/trips/{id}/offline-approval` — Approve offline/backdated trip (`SUPER_ADMIN`, `ADMIN`, `LEAD_HEAD` with grant)
+- `POST /api/v1/staff/trips/{id}/backdated-approval` — Alias of `/{id}/offline-approval`
+- `POST /api/v1/staff/trips/{id}/offline-rejection` — Reject offline/backdated trip (`SUPER_ADMIN`, `ADMIN`, `LEAD_HEAD` with grant)
+
+### Trip Activity Logs (`/api/v1/staff/trip-logs*`)
+- `GET /api/v1/staff/trip-logs` — Paginated audit log across all trips (`TRIP_LOGS_READ`; filters: `search`, `tripId`, `eventType`, `category`, `actorType`, `driverId`, `fromDate`, `toDate`, `regionId`)
+- `GET /api/v1/staff/trip-logs/export` — Export filtered trip logs as CSV (`TRIP_LOGS_READ`)
+- `GET /api/v1/staff/trips/{id}/logs` — Chronological activity timeline for a single trip (`TRIP_LOGS_READ`)
+
+### Odometer Discrepancy Desk (`/api/v1/staff/odometer/*` & `/api/v1/admin/odometer/*` alias)
+- `GET /api/v1/staff/odometer/discrepancies` — List trips with flagged odometer vs GPS discrepancies (`TRIP_LOGS_READ`)
+- `GET /api/v1/staff/odometer/{tripId}` — Inspect odometer readings, photos, and driver explanation (`TRIP_LOGS_READ`)
+- `POST /api/v1/staff/odometer/{tripId}/resolve` — Resolve an odometer discrepancy (`OPERATIONS` + `DISCREPANCY` grant)

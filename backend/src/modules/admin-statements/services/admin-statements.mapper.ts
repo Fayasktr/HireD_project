@@ -11,10 +11,10 @@ import {
   StatementLineItemDto,
   StatementLineItemEntity,
   StatementSummaryDto,
-} from '../types/admin-statements.types.js';
-import { StatementBillingCalculator } from './statement-billing-calculator.js';
-import { submittedExpenseTotal } from './statement-expenses.js';
-import { IStatementExportPresenter } from './statement-export-presenter.js';
+} from '../types/admin-statements.types';
+import { StatementBillingCalculator } from './statement-billing-calculator';
+import { submittedExpenseTotal } from './statement-expenses';
+import { IStatementExportPresenter } from './statement-export-presenter';
 
 // calculate UTC start and end bounds for YYYY-MM billing month
 export function getUtcMonthBounds(month: string): { startDate: Date; endDate: Date } {

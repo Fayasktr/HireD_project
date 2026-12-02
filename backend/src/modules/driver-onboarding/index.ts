@@ -1,16 +1,16 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import type { DriverDocumentStorage } from '../../shared/storage/private-object-storage.js';
-import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage.js';
-import { DriverOnboardingController } from './controllers/driver-onboarding.controller.js';
-import { PrismaDriverOnboardingRepository } from './repositories/driver-onboarding.repository.js';
-import { createDriverOnboardingRouter } from './routes/driver-onboarding.routes.js';
-import { DriverOnboardingService } from './services/driver-onboarding.service.js';
-import { PrismaDriverAuthRepository } from '../driver-auth/repositories/driver-auth.repository.js';
-import { DriverSessionService } from '../driver-auth/services/driver-session.service.js';
-import type { DriverDetailsController } from '../driver-details/controllers/driver-details.controller.js';
-import { createDriverDetailsModule } from '../driver-details/index.js';
-import { PrismaRegionRepository } from '../regions/repositories/region.repository.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma';
+import type { DriverDocumentStorage } from '../../shared/storage/private-object-storage';
+import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage';
+import { DriverOnboardingController } from './controllers/driver-onboarding.controller';
+import { PrismaDriverOnboardingRepository } from './repositories/driver-onboarding.repository';
+import { createDriverOnboardingRouter } from './routes/driver-onboarding.routes';
+import { DriverOnboardingService } from './services/driver-onboarding.service';
+import { PrismaDriverAuthRepository } from '../driver-auth/repositories/driver-auth.repository';
+import { DriverSessionService } from '../driver-auth/services/driver-session.service';
+import type { DriverDetailsController } from '../driver-details/controllers/driver-details.controller';
+import { createDriverDetailsModule } from '../driver-details/index';
+import { PrismaRegionRepository } from '../regions/repositories/region.repository';
 
 export type DriverOnboardingModuleDeps = {
   storage?: DriverDocumentStorage;

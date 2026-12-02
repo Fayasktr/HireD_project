@@ -3,7 +3,7 @@ import {
   DriverOnlineStatusRecord,
   DriverOnlineStatusResponse,
   IDriverOnlineStatusRepository,
-} from '../types/driver-online-status.types.js';
+} from '../types/driver-online-status.types';
 
 export class PrismaDriverOnlineStatusRepository implements IDriverOnlineStatusRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -15,12 +15,14 @@ export class PrismaDriverOnlineStatusRepository implements IDriverOnlineStatusRe
     });
   }
 
-  async hasOngoingTrip(driverId: string): Promise<boolean> {
-    const trip = await this.prisma.trip.findFirst({
-      where: { driverId, status: 'ONGOING' },
-      select: { id: true },
-    });
-    return trip !== null;
+  async findOfflineGuard(driverId: string): Promise<{ hasOngoingTrip: boolean } | null> {
+    const [driver] = await this.prisma.$queryRaw<Array<{ hasOngoingTrip: boolean }>>`
+      SELECT EXISTS (
+        SELECT 1 FROM trips WHERE driver_id = drivers.id AND status = 'ONGOING'
+      ) AS "hasOngoingTrip"
+      FROM drivers WHERE id = ${driverId}::uuid
+    `;
+    return driver ?? null;
   }
 
   async updateOnlineStatus(driverId: string, isOnline: boolean): Promise<DriverOnlineStatusResponse> {

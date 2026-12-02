@@ -9,13 +9,13 @@ import {
   SuspendDriverPersistenceResult,
   UpdateDriverStatusPersistenceInput,
   UpdateDriverStatusPersistenceResult,
-} from '../types/admin-drivers.types.js';
-import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
+} from '../types/admin-drivers.types';
+import { BadRequestError, NotFoundError } from '@shared/errors/app.error';
 import {
   driverUserInclude,
   mapToDriverEntity,
   mapUpcomingTripRecord,
-} from './admin-drivers.repository.mapper.js';
+} from './admin-drivers.repository.mapper';
 
 // driver status transitions, suspension, and trip audit repository helpers
 export class AdminDriversStatusRepository {

@@ -2,7 +2,7 @@ import type {
   AdminDriverDocumentResponseDto,
   AdminDriverEntity,
   AdminDriverResponseDto,
-} from './admin-drivers.entities.types.js';
+} from './admin-drivers.entities.types';
 
 export enum DriverStatus {
   PENDING_ONBOARDING = 'PENDING_ONBOARDING',
@@ -102,7 +102,7 @@ export interface AdminDriverKYCOverviewDto {
 }
 
 export interface ReviewDriverDocumentDto {
-  status: DriverDocumentStatus.APPROVED | DriverDocumentStatus.REJECTED;
+  status: typeof DriverDocumentStatus.APPROVED | typeof DriverDocumentStatus.REJECTED;
   side?: DriverDocumentSide;
   rejectionReason?: string | null;
 }

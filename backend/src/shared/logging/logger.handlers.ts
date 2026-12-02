@@ -6,13 +6,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Logger } from 'pino';
-import { exceptionsLogPath, rejectionsStream, flushStreamsSync } from './logger.streams.js';
+import { exceptionsLogPath, rejectionsStream, flushStreamsSync } from './logger.streams';
 import type {
   SystemMetrics,
   UncaughtExceptionLogEntry,
   UnhandledRejectionLogEntry,
   SerializedErrorPayload,
-} from './logger.types.js';
+} from './logger.types';
 
 let isCrashing = false;
 let registered = false;

@@ -1,10 +1,10 @@
 import type { PrismaClient } from '@prisma/client';
 import type { RequestHandler, Router } from 'express';
-import { prismaService } from '@shared/database/prisma.js';
-import { AdminDashboardRepository } from './repositories/admin-dashboard.repository.js';
-import { AdminDashboardService } from './services/admin-dashboard.service.js';
-import { AdminDashboardController } from './controllers/admin-dashboard.controller.js';
-import { createAdminDashboardModuleRouter } from './routes/admin-dashboard.routes.js';
+import { prismaService } from '@shared/database/prisma';
+import { AdminDashboardRepository } from './repositories/admin-dashboard.repository';
+import { AdminDashboardService } from './services/admin-dashboard.service';
+import { AdminDashboardController } from './controllers/admin-dashboard.controller';
+import { createAdminDashboardModuleRouter } from './routes/admin-dashboard.routes';
 
 export interface AdminDashboardModule {
   router: Router;
@@ -24,6 +24,6 @@ export function createAdminDashboardModule(
   return { router, service, controller };
 }
 
-export * from './types/admin-dashboard.types.js';
-export { AdminDashboardService, buildIstDateWindow } from './services/admin-dashboard.service.js';
-export { AdminDashboardRepository } from './repositories/admin-dashboard.repository.js';
+export * from './types/admin-dashboard.types';
+export { AdminDashboardService, buildIstDateWindow } from './services/admin-dashboard.service';
+export { AdminDashboardRepository } from './repositories/admin-dashboard.repository';

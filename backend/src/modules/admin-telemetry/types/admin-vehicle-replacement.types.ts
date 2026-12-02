@@ -7,7 +7,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { DecimalLike } from './admin-telemetry.types.js';
+import { DecimalLike } from './admin-telemetry.types';
 
 /**
  * Route parameters for PATCH /api/v1/admin/trips/:id/replace-vehicle
@@ -149,7 +149,7 @@ export interface ReplaceVehicleTxResult {
  * Repository interface contract (Dependency Inversion Principle)
  */
 export interface IAdminVehicleReplacementRepository {
-  listReplacementVehicles?(companyId: string, currentVehicleId: string | null): Promise<Array<Pick<VehicleForReplacementRecord, 'id' | 'registrationNumber' | 'makeAndModel'>>>;
+  listReplacementVehicles(companyId: string, currentVehicleId: string | null): Promise<Array<Pick<VehicleForReplacementRecord, 'id' | 'registrationNumber' | 'makeAndModel'>>>;
   findTripForReplacement(tripId: string): Promise<TripForReplacementRecord | null>;
   findVehicleById(vehicleId: string): Promise<VehicleForReplacementRecord | null>;
   isVehicleEngagedInActiveTrip(vehicleId: string, excludeTripId?: string): Promise<boolean>;

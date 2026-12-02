@@ -3,11 +3,11 @@
  * Extracted from admin-statements repository (SRP / DIP).
  */
 
-import { calculateClientFare } from '@shared/pricing/client-fare-calculator.js';
+import { calculateClientFare } from '@shared/pricing/client-fare-calculator';
 import {
   CompanyBillingInfoEntity,
   EligibleTripEntity,
-} from '../types/admin-statements.types.js';
+} from '../types/admin-statements.types';
 
 export interface ResolvedTripBilling {
   tripAmount: string;

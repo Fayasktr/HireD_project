@@ -1,33 +1,14 @@
-export type TripActivityActorType = 'ADMIN' | 'DRIVER' | 'COMPANY' | 'SYSTEM'
+import type {
+  TripActivityActorType,
+  TripActivityCategory,
+  TripActivityEventType,
+} from '../Constants/TripLogsConstants'
 
-export type TripActivityEventType =
-  | 'TRIP_CREATED'
-  | 'DRIVER_ASSIGNED'
-  | 'DRIVER_REASSIGNED'
-  | 'TRIP_EDITED'
-  | 'TRIP_STARTED'
-  | 'TRIP_CLOSED'
-  | 'TRIP_CANCELLED'
-  | 'ADMIN_CLOSED'
-  | 'CONCERN_RAISED'
-  | 'CONCERN_APPROVED'
-  | 'CONCERN_REJECTED'
-  | 'VEHICLE_REPLACED'
-  | 'ODOMETER_EXPLANATION_SUBMITTED'
-  | 'ODOMETER_DISCREPANCY_RESOLVED'
-  | 'BACKDATED_APPROVED'
-  | 'BACKDATED_REJECTED'
-  | 'OUTSOURCED_SHARE_UPDATED'
-  | 'PAYOUT_UPDATED'
-
-export type TripActivityCategory =
-  | 'DISPATCH'
-  | 'ASSIGNMENT'
-  | 'EXECUTION'
-  | 'EDIT'
-  | 'ISSUE'
-  | 'FINANCIAL'
-  | 'APPROVAL'
+export type {
+  TripActivityActorType,
+  TripActivityCategory,
+  TripActivityEventType,
+}
 
 export interface TripActivityActor {
   type: TripActivityActorType

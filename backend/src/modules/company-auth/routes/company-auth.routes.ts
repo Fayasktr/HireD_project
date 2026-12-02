@@ -7,7 +7,7 @@
  */
 
 import { Router } from 'express';
-import { createRateLimiter } from '../../../shared/middleware/rate-limit.middleware.js';
+import { createRateLimiter } from '../../../shared/middleware/rate-limit.middleware';
 import {
   companyLoginSchema,
   changePasswordSchema,
@@ -20,16 +20,16 @@ import {
   resetPasswordSchema,
   updateCompanyProfileSchema,
   verifyResetTokenSchema,
-} from '../validations/company-auth.validation.js';
+} from '../validations/company-auth.validation';
 import {
   createCompanyAuthMiddleware,
   createSetupTokenMiddleware,
   honeypotTrap,
   validateBody,
   validateParams,
-} from '../middlewares/company-auth.middleware.js';
-import { ICompanyAuthController } from '../types/company-auth.types.js';
-import type { ICompanyTokenService } from '../types/company-auth.types.js';
+} from '../middlewares/company-auth.middleware';
+import { ICompanyAuthController } from '../types/company-auth.types';
+import type { ICompanyTokenService } from '../types/company-auth.types';
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 

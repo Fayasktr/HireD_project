@@ -8,7 +8,7 @@ import {
   WalletSalaryAccrualRecord,
   WalletTripMetaRecord,
   WalletTripSnapshotMeta,
-} from '../types/driver-wallet.types.js';
+} from '../types/driver-wallet.types';
 
 export interface IDriverWalletRepository {
   findDriverProfile(driverId: string): Promise<WalletDriverProfile | null>;

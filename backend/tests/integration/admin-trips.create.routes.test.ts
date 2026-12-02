@@ -10,9 +10,9 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { createApp } from '../../src/app';
+import { createAdminOrdersModule } from '../../src/modules/admin-orders/index';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 
 describe('Admin Direct Trips Route Integration Tests (POST /api/v1/staff/trips)', () => {
   let repo: InMemoryAdminOrdersRepository;

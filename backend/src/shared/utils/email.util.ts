@@ -7,8 +7,8 @@
  * ==============================================================================
  */
 
-import { env } from '../../config/env.config.js';
-import { logger } from './logger.util.js';
+import { env } from '../../config/env.config';
+import { logger } from './logger.util';
 
 export interface SendEmailOptions {
   toEmail: string;

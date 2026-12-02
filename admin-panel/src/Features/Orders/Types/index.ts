@@ -1,27 +1,15 @@
-export type OrderStatus =
-  | 'DRAFT'
-  | 'RECEIVED'
-  | 'ACCEPTED'
-  | 'ASSIGNED'
-  | 'REJECTED'
-  | 'CANCELLED'
-  | 'COMPLETED'
-  | 'HELD_FOR_CREDIT_APPROVAL'
+import type {
+  CandidateDriverAvailabilityStatus,
+  OrderSource,
+  OrderStatus,
+} from '../Constants/OrdersConstants'
+import { ORDER_VEHICLE_CATEGORY } from '../Constants/OrdersConstants'
 
-export type OrderSource = 'PHONE_WHATSAPP' | 'B2B_PORTAL'
+export type { CandidateDriverAvailabilityStatus, OrderSource, OrderStatus }
 
 export type VehicleCategory =
-  | 'SUV_MUV'
-  | 'LUXURY_PREMIUM'
-  | 'HATCHBACK_COMPACT'
-  | 'SEDAN'
+  | (typeof ORDER_VEHICLE_CATEGORY)[keyof typeof ORDER_VEHICLE_CATEGORY]
   | (string & {})
-
-export type CandidateDriverAvailabilityStatus =
-  | 'AVAILABLE'
-  | 'PENDING_LEAVE'
-  | 'UNMARKED'
-  | 'BUSY'
 
 export interface CandidateDriverConflictTrip {
   id: string
@@ -51,10 +39,147 @@ export interface DriverSuggestion {
 }
 
 export interface OrderVehicle {
+  id?: string
   vehicleType?: string | null
   fuelType?: string | null
+  transmission?: string | null
   vehicleNumber?: string | null
   makeAndModel?: string | null
+}
+
+export interface OrderCustomChecklistItem {
+  id?: string
+  label: string
+  type?: string
+  required: boolean
+}
+
+export interface OrderDraftVehicleData {
+  vehicleType?: string | null
+  fuelType?: string | null
+  transmission?: string | null
+  registrationNumber?: string | null
+  makeAndModel?: string | null
+  hasKey?: boolean
+  notes?: string | null
+}
+
+export interface OrderB2CTripDetail {
+  customerName: string
+  customerPhone: string
+  customerEmail: string | null
+  extraContactPhone: string | null
+  trackingToken: string | null
+  packageId: string | null
+  packageName: string | null
+  customerRating: number | null
+  customerFeedback: string | null
+}
+
+export interface OrderTripDetail {
+  id: string
+  code: string
+  status: string
+  driverId: string
+  driverName: string
+  driverPhone: string
+  vehicleNumber?: string | null
+  secondaryVehicleNumber?: string | null
+  vehicleNeeded?: string | null
+  scheduledAt?: string | null
+  startedAt?: string | null
+  completedAt?: string | null
+  notes?: string | null
+  dropOtp?: string | null
+  yardReceiverOtp?: string | null
+  b2cLinkOtp?: string | null
+  vehiclePhotos?: unknown
+  secondaryVehiclePhotos?: unknown
+  handoverChecklist?: {
+    keyHandoverConfirmed?: boolean
+    items?: Array<{ id?: string; label?: string; checked?: boolean }>
+  } | null
+  customChecklistItems?: unknown
+  startOdometerReading?: number | null
+  endOdometerReading?: number | null
+  odometerDistanceKm?: number | null
+  gpsDistanceKm?: number | null
+  discrepancyPercent?: number | null
+  outcome?: string | null
+  b2cDetail?: OrderB2CTripDetail | null
+}
+
+export interface OrderCategoryDetails {
+  category: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C' | string
+  entityType: 'B2B' | 'B2C'
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null
+  otpRequired: boolean
+  yardRuleRequired: boolean
+  deliveryDetails?: {
+    yardRuleRequired: boolean
+    reportingAt: string | null
+    receiverName: string
+    receiverPhone: string
+    receiverEmail: string | null
+    additionalPhones: string[]
+    deliveryOtp: string | null
+  }
+  returnDetails?: {
+    collectionPointAddress: string
+    collectionPointShortName: string | null
+    yardAddress: string
+    yardShortName: string | null
+    yardRuleRequired: boolean
+    reportingAt: string | null
+    yardReceiverName: string
+    yardReceiverPhone: string
+    yardReceiverEmail: string | null
+    additionalPhones: string[]
+    yardReceiverOtp: string | null
+  }
+  vehicleChangeDetails?: {
+    primaryVehicle: OrderVehicle | null
+    secondaryVehicle: OrderVehicle | null
+    yardRuleRequired: boolean
+    reportingAt: string | null
+    receiverName: string
+    receiverPhone: string
+    receiverEmail: string | null
+    additionalPhones: string[]
+    handoverChecklist?: {
+      keyHandoverConfirmed?: boolean
+      items?: Array<{ id?: string; label?: string; checked?: boolean }>
+    } | null
+    keyHandoverConfirmed?: boolean
+    primaryVehiclePhotos?: unknown
+    secondaryVehiclePhotos?: unknown
+  }
+  otherWorksDetails?: {
+    workType: string | null
+    otpRequired: boolean
+    yardRuleRequired: boolean
+    reportingAt: string | null
+    customChecklistConfig: OrderCustomChecklistItem[] | null
+    customChecklistItems?: unknown
+    receiverName: string
+    receiverPhone: string
+    receiverEmail: string | null
+    additionalPhones: string[]
+  }
+  b2cDetails?: {
+    b2cType: 'ONE_WAY' | 'ROUND_TRIP'
+    customerName: string
+    customerPhone: string
+    customerEmail: string | null
+    extraContactPhone: string | null
+    additionalPhones: string[]
+    b2cLinkOtp: string | null
+    trackingToken?: string | null
+    packageId?: string | null
+    packageName?: string | null
+    customerRating?: number | null
+    customerFeedback?: string | null
+  }
 }
 
 export interface Order {
@@ -68,13 +193,22 @@ export interface Order {
   entityType?: 'B2B' | 'B2C'
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C' | string | null
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null
+  otpRequired?: boolean
+  yardRuleRequired?: boolean
+  workType?: string | null
+  customChecklistConfig?: OrderCustomChecklistItem[] | null
   pickupAddress: string
+  pickupShortName?: string | null
   pickupLatitude: number
   pickupLongitude: number
   dropAddress: string
+  dropShortName?: string | null
   dropLatitude: number
   dropLongitude: number
   vehicle?: OrderVehicle | null
+  secondaryVehicleId?: string | null
+  secondaryVehicle?: OrderVehicle | null
+  draftVehicleData?: OrderDraftVehicleData | null
   vehicleNeeded: string
   vehicleNumber?: string | null
   makeAndModel?: string | null
@@ -91,17 +225,29 @@ export interface Order {
   scheduledDate: string
   scheduledTime: string
   scheduledAt?: string
+  scheduledStartAt?: string | null
+  scheduledEndAt?: string | null
+  reportingAt?: string | null
   fare?: number | null
   amount?: number | null
   estimatedAmount?: number | null
   deliveryOtp?: string | null
+  yardReceiverOtp?: string | null
+  b2cLinkOtp?: string | null
   rejectionReason?: string | null
+  rejectionNotedAt?: string | null
+  isCreditHeld?: boolean
+  creditHeldReason?: string | null
   fareAdjustmentReason?: string | null
   fareAdjustmentNote?: string | null
   contactName?: string | null
   contactPhone?: string | null
+  contactEmail?: string | null
+  additionalPhones?: string[]
   notes?: string | null
+  categoryDetails?: OrderCategoryDetails | null
   tripId?: string | null
+  trip?: OrderTripDetail | null
   driverId?: string | null
   driverName?: string | null
   driverPhone?: string | null

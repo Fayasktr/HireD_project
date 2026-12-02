@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Prisma } from '@prisma/client';
 import {
   ICompanyTripRequestsRepository,
   CompanyTripRequestEntity,
@@ -14,14 +15,45 @@ import {
   OrderTelemetryInfo,
   CancelOrderRepoInput,
   OrderCancellationResult,
-} from '../../src/modules/company-trip-requests/index.js';
-import { formatLocalDate } from '../../src/shared/utils/schedule-date.util.js';
+} from '../../src/modules/company-trip-requests/index';
+import { formatLocalDate } from '../../src/shared/utils/schedule-date.util';
 
 // in-memory repository for tests
 export class InMemoryCompanyTripRequestsRepository implements ICompanyTripRequestsRepository {
   public store = new Map<string, CompanyTripRequestProps>();
   public trips = new Map<string, any>();
   public orderMeta = new Map<string, { category: string; otpRequired: boolean; deliveryOtp: string | null; yardReceiverOtp: string | null }>();
+
+  private transactionTail: Promise<void> = Promise.resolve();
+
+  public runInTransaction<T>(fn: (tx?: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    const result = this.transactionTail.then(async () => {
+      const store = structuredClone(this.store);
+      const trips = structuredClone(this.trips);
+      const orderMeta = structuredClone(this.orderMeta);
+      try {
+        return await fn();
+      } catch (error) {
+        this.store = store;
+        this.trips = trips;
+        this.orderMeta = orderMeta;
+        throw error;
+      }
+    });
+    this.transactionTail = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  readonly activeRegions = new Set<string>();
+  readonly companyRegions = new Map<string, string[]>();
+
+  public async findCompanyActiveRegionIds(companyId: string): Promise<string[]> {
+    return (this.companyRegions.get(companyId) ?? []).filter((id) => this.activeRegions.has(id));
+  }
+
+  public async isRegionActive(regionId: string): Promise<boolean> {
+    return this.activeRegions.has(regionId);
+  }
 
   // map props to domain entity
   private toDomain(props: CompanyTripRequestProps): CompanyTripRequestEntity {
@@ -438,10 +470,6 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
   }
 
   // update drop OTP on trip in memory
-  public async updateTripDropOtp(tripId: string, dropOtp: string): Promise<void> {
-    await this.updateTripOtp(tripId, 'dropOtp', dropOtp);
-  }
-
   public async updateTripOtp(
     tripId: string,
     field: 'dropOtp' | 'yardReceiverOtp',

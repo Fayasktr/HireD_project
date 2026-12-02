@@ -14,7 +14,7 @@ import {
   listCompaniesQuerySchema,
   creditAdjustmentSchema,
   creditHistoryQuerySchema,
-} from '../../src/modules/admin-company-management/index.js';
+} from '../../src/modules/admin-company-management/index';
 
 describe('createCompanySchema Validation Tests', () => {
   const validData = {

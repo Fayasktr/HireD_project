@@ -7,8 +7,8 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { sendError } from '../utils/response.util.js';
-import { logger } from '../utils/logger.util.js';
+import { sendError } from '../utils/response.util';
+import { logger } from '../utils/logger.util';
 
 export async function honeypotTrap(req: Request, res: Response, next: NextFunction): Promise<void> {
   const honeypotFields = ['_hp_company_url', '_hp_website', '_hp_fax_number', 'website_url_hp'];

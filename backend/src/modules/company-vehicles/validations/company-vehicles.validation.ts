@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { permanentIndianRegistrationSchema } from '@shared/validation/vehicle-registration.util.js';
-import { VEHICLE_CATEGORIES, VEHICLE_FUEL_TYPES, VEHICLE_TRANSMISSIONS } from '../types/company-vehicles.types.js';
+import { permanentIndianRegistrationSchema } from '@shared/validation/vehicle-registration.util';
+import { VEHICLE_CATEGORIES, VEHICLE_FUEL_TYPES, VEHICLE_TRANSMISSIONS } from '../types/company-vehicles.types';
 
 const vehicleCategorySchema = z.enum(VEHICLE_CATEGORIES, {
   errorMap: () => ({ message: 'Choose a vehicle type: car, pickup, van, or traveller.' }),

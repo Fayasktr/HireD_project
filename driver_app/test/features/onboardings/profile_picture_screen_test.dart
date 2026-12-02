@@ -206,7 +206,8 @@ void main() {
     await _pump(tester, controller: controller);
     await _chooseGallery(tester);
     await tester.tap(find.byType(AppButton).last);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(AddressDetailsScreen), findsOneWidget);
     expect(find.byType(ProfilePictureScreen), findsNothing);

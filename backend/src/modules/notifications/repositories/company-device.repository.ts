@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../../shared/database/prisma.js';
+import { prisma as defaultPrisma } from '../../../shared/database/prisma';
 
 export interface ActiveCompanyDeviceRecord {
   id: string;

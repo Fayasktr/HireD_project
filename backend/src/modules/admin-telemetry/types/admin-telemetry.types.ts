@@ -268,6 +268,24 @@ export interface LiveTripDto {
   startSelfieVerified: boolean;
   closeSelfieVerified: boolean;
   dropOtp: string | null;
+  yardReceiverOtp?: string | null;
+  b2cLinkOtp?: string | null;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: unknown;
+  b2cDetail?: {
+    customerName: string;
+    customerPhone: string;
+    customerEmail: string | null;
+    extraContactPhone: string | null;
+    trackingToken: string;
+    customerRating: number | null;
+    customerFeedback: string | null;
+    isOnTime: boolean | null;
+    invoicedAt: string | null;
+  } | null;
   notes: string | null;
   pickupRegionId?: string | null;
   isEditable?: boolean;
@@ -547,25 +565,13 @@ export interface LiveTripRecord {
 }
 
 /**
- * Minimal timing fields used by the service to evaluate delay heuristics.
- */
-export interface LiveTripDelayInput {
-  status: string;
-  startedAt: Date | null;
-  scheduledAt: Date;
-  etaMinutes: number;
-}
-
-/**
  * Repository interface contract (Dependency Inversion Principle)
  */
 export interface IAdminTelemetryRepository {
   findLiveTrips(query: LiveTripsQueryDto): Promise<{
     records: LiveTripRecord[];
     total: number;
-    summary: Omit<LiveTripsSummaryDto, 'totalDelayed'>;
-    /** All ONGOING/ASSIGNED trips (unpaginated) for accurate delayed counts. */
-    delayInputs: LiveTripDelayInput[];
+    summary: LiveTripsSummaryDto;
   }>;
   findLiveTripById(tripId: string): Promise<LiveTripRecord | null>;
 }

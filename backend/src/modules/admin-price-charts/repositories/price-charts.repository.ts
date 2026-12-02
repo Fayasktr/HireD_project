@@ -1,16 +1,17 @@
 import { Prisma, PrismaClient, type OutsourcedReviewStage } from '@prisma/client';
-import { BadRequestError, ConflictError, ForbiddenError } from '@shared/errors/app.error.js';
-import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository.js';
+import { BadRequestError, ConflictError, ForbiddenError } from '@shared/errors/app.error';
+import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository';
+import { PRICE_CHARTS_ERRORS } from '../constants/price-charts.constants';
 import {
   buildCompanyCreditSummary,
   notifyCreditLimitReachedOrExceeded,
   recordCompanyCreditLedger,
-} from '@shared/credit/revolving-credit.helper.js';
+} from '@shared/credit/revolving-credit.helper';
 import {
   PayoutCalculationResult,
   UpsertClientPriceChartDto,
   UpsertDriverPayoutChartDto,
-} from '../types/price-charts.types.js';
+} from '../types/price-charts.types';
 
 export class PrismaPriceChartsRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -265,24 +266,24 @@ export class PrismaPriceChartsRepository {
         },
       });
       if (!trip.pickupRegionId || (params.regionIds && !params.regionIds.includes(trip.pickupRegionId))) {
-        throw new ForbiddenError('You do not have access to this trip’s pickup region.');
+        throw new ForbiddenError(PRICE_CHARTS_ERRORS.TRIP_REGION_FORBIDDEN);
       }
       if (trip.driver.driverType !== 'OUTSOURCED' ||
           ['CANCELLED', 'REASSIGNED', 'MISSED', 'FAILED', 'INTERRUPTED'].includes(trip.status) ||
           trip.commercial?.payoutCreditedAt || trip.commercial?.payoutBatchId || trip.commercial?.payoutStatus === 'CREDITED') {
-        throw new ConflictError('This trip is no longer eligible for an outsourced share change.');
+        throw new ConflictError(PRICE_CHARTS_ERRORS.OUTSOURCED_SHARE_INELIGIBLE);
       }
       const previous = await tx.approvalRequest.findFirst({
         where: { requestType: 'OUTSOURCED_PAYOUT', targetType: 'TRIP', targetId: params.tripId },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       });
       if (previous?.status === 'PENDING') {
-        throw new ConflictError('This trip already has a pending outsourced share proposal.');
+        throw new ConflictError(PRICE_CHARTS_ERRORS.OUTSOURCED_SHARE_PENDING);
       }
 
       const currentAmount = trip.payoutSnapshot?.outsourcedAmount;
       if (currentAmount && !currentAmount.equals(amountDec) && !params.notes?.trim()) {
-        throw new BadRequestError('Provide a reason for changing the outsourced share.');
+        throw new BadRequestError(PRICE_CHARTS_ERRORS.OUTSOURCED_SHARE_REASON_REQUIRED);
       }
 
       const proposal = params.reviewStage || previous ? await tx.approvalRequest.create({

@@ -1,27 +1,27 @@
-import { env } from '@config/env.config.js';
-import { ForbiddenError } from '@shared/errors/app.error.js';
-import { requireLeadHeadReviewGrant, scopeLeadHeadTarget, scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware.js';
+import { env } from '@config/env.config';
+import { ForbiddenError } from '@shared/errors/app.error';
+import { requireLeadHeadReviewGrant, scopeLeadHeadTarget, scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware';
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { IAdminOrdersController } from '../types/admin-orders.types.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { IAdminOrdersController } from '../types/admin-orders.types';
 import {
   createDirectTripSchema,
   reassignTripSchema,
   tripIdParamSchema,
-} from '../validations/admin-orders.validation.js';
+} from '../validations/admin-orders.validation';
 import {
   createBackdatedTripSchema,
   editPreStartTripSchema,
   editTripAmountSchema,
   pendingReviewsQuerySchema,
   rejectBackdatedTripSchema,
-} from '../validations/admin-trips-day3.validation.js';
+} from '../validations/admin-trips-day3.validation';
 import {
   authenticateAdmin,
   validateBody,
   validateParams,
   validateQuery,
-} from '../middlewares/admin-orders.middleware.js';
+} from '../middlewares/admin-orders.middleware';
 
 export function createAdminTripsRouter(
   controller: IAdminOrdersController,
@@ -31,7 +31,7 @@ export function createAdminTripsRouter(
   const opsAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE });
   const adminAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.ADMIN_LEVEL });
   const financeAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE_WRITE });
-  const reviewAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'LEAD_HEAD'] });
+  const reviewAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OUTSOURCED_PAYOUT_REVIEW });
   const reviewGrant = requireLeadHeadReviewGrant('BACKDATED_TRIP');
   const scopeTrip = scopeLeadHeadTarget('trip');
 

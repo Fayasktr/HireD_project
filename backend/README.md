@@ -3,6 +3,12 @@
 ## Overview
 This backend service powers the **HireD** enterprise logistics and fleet management platform. It is engineered with a **Modular Monolith** pattern strictly adhering to **Clean Architecture**, **MVCS (Model-View/Route-Controller-Service)**, and the **Repository Pattern** with **SOLID Principles**, using **Express.js**, **TypeScript**, **PostgreSQL**, and **Prisma ORM**.
 
+## TypeScript imports and runtime
+
+Use extensionless imports for internal TypeScript modules and keep the existing `@config`, `@shared`, and `@modules` aliases. Development and seed scripts use `tsx`, and Vitest resolves the same aliases in tests. Use Node.js 24 for development and verification to match CI.
+
+`npm run build` generates Prisma Client and compiles to `dist/`. The build emits explicit relative paths for internal ESM imports, so `npm start` runs `node dist/server.js` with production dependencies.
+
 ---
 
 ## Architectural Principles & Layered Boundaries

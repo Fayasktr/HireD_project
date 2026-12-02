@@ -13,11 +13,11 @@ import {
   AdminRole as PrismaAdminRole,
   UserStatus as PrismaUserStatus,
 } from '@prisma/client';
-import { IBaseRepository, BasePrismaRepository } from '../../../shared/database/base.repository.js';
-import { UserEntity, RefreshTokenEntity, UserRole, UserStatus, CreateUserDto } from '../types/auth.types.js';
+import { IBaseRepository, BasePrismaRepository } from '../../../shared/database/base.repository';
+import { UserEntity, RefreshTokenEntity, UserRole, UserStatus, CreateUserDto } from '../types/auth.types';
 
 /** @deprecated Prefer ILoginLockoutStore; re-exported for test/compat imports */
-export type { LockoutStatus } from '../services/login-lockout-store.js';
+export type { LockoutStatus } from '../services/login-lockout-store';
 
 type UserWithRoleProfiles = PrismaUser & {
   admin: {
@@ -63,7 +63,7 @@ export interface IAuthRepository extends IBaseRepository<UserEntity, string> {
     userAgent?: string | null
   ): Promise<RefreshTokenEntity>;
   findRefreshToken(tokenHash: string): Promise<RefreshTokenEntity | null>;
-  rotateRefreshToken?(
+  rotateRefreshToken(
     oldTokenHash: string,
     userId: string,
     newTokenHash: string,

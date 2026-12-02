@@ -17,14 +17,14 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
-import { createApp } from '../../src/app.js';
-import { createAdminStatementsModule } from '../../src/modules/admin-statements/index.js';
-import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository.js';
+import { createApp } from '../../src/app';
+import { createAdminStatementsModule } from '../../src/modules/admin-statements/index';
+import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository';
 import {
   StatementDetailWithRelations,
   CompanyBillingInfoEntity,
-} from '../../src/modules/admin-statements/types/admin-statements.types.js';
-import { env } from '../../src/config/env.config.js';
+} from '../../src/modules/admin-statements/types/admin-statements.types';
+import { env } from '../../src/config/env.config';
 
 describe('Admin Invoices & Statements Export Suite Integration Tests', () => {
   let repository: InMemoryAdminStatementsRepository;

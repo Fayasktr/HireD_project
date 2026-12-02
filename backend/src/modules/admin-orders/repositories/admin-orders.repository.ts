@@ -4,8 +4,8 @@ import {
   estimateClientCharge,
   notifyCreditHoldAdmins,
   reserveCompanyCredit,
-} from '@shared/credit/revolving-credit.helper.js';
-import { prismaService } from '../../../shared/database/prisma.js';
+} from '@shared/credit/revolving-credit.helper';
+import { prismaService } from '../../../shared/database/prisma';
 import {
   AcceptOrderRepoInput,
   AdjustFareRepoInput,
@@ -51,20 +51,20 @@ import {
   TriageOrderEntity,
   TripAmountRecord,
   TripEditAuditEntry,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 import {
   approveBackdatedTripAtomic,
   createBackdatedTripRecord,
   findPendingBackdatedReviews,
   findReviewerAdminUserIds,
   rejectBackdatedTripAtomic,
-} from './admin-orders-backdated.repository.js';
+} from './admin-orders-backdated.repository';
 import {
   applyPreStartTripEdit,
   applyTripAmountEdit,
   findPreStartTripById,
   findTripForAmountEdit,
-} from './admin-orders-trip-edit.repository.js';
+} from './admin-orders-trip-edit.repository';
 import {
   acceptOrder,
   adjustFare,
@@ -76,7 +76,7 @@ import {
   getOrderAnalyticsBuckets,
   getOrderAnalyticsCounts,
   rejectOrder,
-} from './admin-orders-analytics.repository.js';
+} from './admin-orders-analytics.repository';
 import {
   atomicDispatchOrder,
   createDirectTrip,
@@ -84,7 +84,7 @@ import {
   findTripById,
   listCandidateDrivers,
   reassignTripDriver,
-} from './admin-orders-dispatch.repository.js';
+} from './admin-orders-dispatch.repository';
 import {
   allocateSplitPayout,
   findOrderForPayrollFreeze,
@@ -92,17 +92,17 @@ import {
   freezeOrderPayroll,
   overrideOtpLockout,
   regenerateOrderOtp,
-} from './admin-orders-otp-payroll.repository.js';
+} from './admin-orders-otp-payroll.repository';
 import {
   findOrderAttemptTree,
   findOrderRecoveryTree,
-} from './admin-orders-trees.repository.js';
+} from './admin-orders-trees.repository';
 import {
   countTriageOrders,
   findMatchingDriversForOrder,
   findOrderDetailsById,
   findTriageOrders,
-} from './admin-orders-triage.repository.js';
+} from './admin-orders-triage.repository';
 
 export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
   constructor(private readonly prisma: PrismaClient = prismaService.client) {}
@@ -170,11 +170,12 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
     return findMatchingDriversForOrder(this.prisma, params);
   }
 
-  public findDriverForDispatch(driverId: string): Promise<DispatchCandidateDriverDto | null> {
-    return findDriverForDispatch(this.prisma, driverId);
+  public findDriverForDispatch(driverId: string, forDate?: Date): Promise<DispatchCandidateDriverDto | null> {
+    return findDriverForDispatch(this.prisma, driverId, forDate);
   }
 
-  public listCandidateDrivers(filter?: {
+  public listCandidateDrivers(filter: {
+    forDate: Date;
     regionId?: string;
     regionIds?: string[];
   }): Promise<DispatchCandidateDriverDto[]> {

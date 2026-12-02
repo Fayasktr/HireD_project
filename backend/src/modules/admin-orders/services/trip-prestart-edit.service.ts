@@ -1,20 +1,21 @@
 import { Prisma } from '@prisma/client';
-import { INotificationService } from '@modules/notifications/index.js';
+import { INotificationPublisher } from '@modules/notifications/index';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
-import { ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+} from '@shared/ports/trip-activity-logger.port';
+import { ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
+import { ADMIN_ORDERS_ERRORS } from '../constants/admin-orders.constants';
 import {
   EditPreStartTripDto,
   IAdminOrdersRepository,
   OrderActorContext,
   PreStartTripRecord,
   TripEditAuditEntry,
-} from '../types/admin-orders.types.js';
-import { OrderDispatchService } from './order-dispatch.service.js';
+} from '../types/admin-orders.types';
+import { OrderDispatchService } from './order-dispatch.service';
 
 export const PRESTART_EDIT_LOCKED_MESSAGE = 'Only trips that have not started can be edited';
 
@@ -28,7 +29,7 @@ export class TripPreStartEditService {
   constructor(
     private readonly repo: IAdminOrdersRepository,
     private readonly dispatch: OrderDispatchService,
-    private readonly notificationService: INotificationService,
+    private readonly notificationService: INotificationPublisher,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
   ) {}
 
@@ -38,10 +39,6 @@ export class TripPreStartEditService {
     editorAdminId: string,
     actor?: OrderActorContext,
   ): Promise<PreStartTripRecord> {
-    if (!this.repo.findPreStartTripById || !this.repo.applyPreStartTripEdit) {
-      throw new Error('Pre-start trip edit repository methods are not configured');
-    }
-
     const existing = await this.repo.findPreStartTripById(tripId);
     if (!existing) {
       throw new NotFoundError('Trip', tripId);
@@ -50,10 +47,10 @@ export class TripPreStartEditService {
     if (actor?.regionIds) {
       const scope = resolveRegionScope(actor);
       if (scope.empty) {
-        throw new ForbiddenError('You do not have access to this trip region.');
+        throw new ForbiddenError(ADMIN_ORDERS_ERRORS.TRIP_REGION_FORBIDDEN);
       }
       if (scope.regionIds && (!existing.pickupRegionId || !scope.regionIds.includes(existing.pickupRegionId))) {
-        throw new ForbiddenError('You do not have access to this trip region.');
+        throw new ForbiddenError(ADMIN_ORDERS_ERRORS.TRIP_REGION_FORBIDDEN);
       }
       if (dto.pickupRegionId) {
         resolveRegionScope(actor, dto.pickupRegionId);
@@ -297,23 +294,21 @@ export class TripPreStartEditService {
       );
     }
 
-    if (this.repo.findReviewerAdminUserIds && typeof this.notificationService.sendToAdmin === 'function') {
-      try {
-        const adminIds = await this.repo.findReviewerAdminUserIds(editorAdminId);
-        for (const userId of adminIds) {
-          tasks.push(
-            this.notificationService.sendToAdmin({
-              userId,
-              title: 'Trip Edited Before Start',
-              body: `Trip ${after.code} was updated (${summary}).`,
-              type: notificationType,
-              data: { tripId: after.id, tripCode: after.code, changedFields: summary },
-            }),
-          );
-        }
-      } catch (err) {
-        logger.warn({ err, tripId: after.id }, 'Failed to resolve admin recipients for trip edit alert');
+    try {
+      const adminIds = await this.repo.findReviewerAdminUserIds(editorAdminId);
+      for (const userId of adminIds) {
+        tasks.push(
+          this.notificationService.sendToAdmin({
+            userId,
+            title: 'Trip Edited Before Start',
+            body: `Trip ${after.code} was updated (${summary}).`,
+            type: notificationType,
+            data: { tripId: after.id, tripCode: after.code, changedFields: summary },
+          }),
+        );
       }
+    } catch (err) {
+      logger.warn({ err, tripId: after.id }, 'Failed to resolve admin recipients for trip edit alert');
     }
 
     const results = await Promise.allSettled(tasks);

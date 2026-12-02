@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
-import { PrismaApprovalsRepository } from '@modules/admin-approvals/repositories/approvals.repository.js';
-import { ApprovalsService } from '@modules/admin-approvals/services/approvals.service.js';
-import { ApprovalRequestType, ApprovalStatus } from '@modules/admin-approvals/types/approvals.types.js';
-import { PrismaPriceChartsRepository } from '@modules/admin-price-charts/repositories/price-charts.repository.js';
-import { ForbiddenError } from '@shared/errors/app.error.js';
+import { PrismaApprovalsRepository } from '@modules/admin-approvals/repositories/approvals.repository';
+import { ApprovalsService } from '@modules/admin-approvals/services/approvals.service';
+import { ApprovalRequestType, ApprovalStatus } from '@modules/admin-approvals/types/approvals.types';
+import { PrismaPriceChartsRepository } from '@modules/admin-price-charts/repositories/price-charts.repository';
+import { ForbiddenError } from '@shared/errors/app.error';
 
 function createMockPrismaTx(record: any, overrides: Record<string, any> = {}) {
   const tx: any = {

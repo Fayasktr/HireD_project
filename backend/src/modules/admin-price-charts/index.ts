@@ -1,23 +1,23 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
-import { getSharedRouteDistanceProvider } from '@shared/routing/cached-route-distance.provider.js';
-import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
-import { IApprovalsService } from '../admin-approvals/types/approvals.types.js';
-import { PriceChartsController } from './controllers/price-charts.controller.js';
-import { PrismaPriceChartsRepository } from './repositories/price-charts.repository.js';
+import { getSharedRouteDistanceProvider } from '@shared/routing/cached-route-distance.provider';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider';
+import { IApprovalsService } from '../admin-approvals/types/approvals.types';
+import { PriceChartsController } from './controllers/price-charts.controller';
+import { PrismaPriceChartsRepository } from './repositories/price-charts.repository';
 import {
   createCompanyPriceChartsRouter,
   createStaffPriceChartsRouter,
   createStaffTripCommercialsRouter,
-} from './routes/price-charts.routes.js';
-import { PriceChartsService } from './services/price-charts.service.js';
-import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port.js';
+} from './routes/price-charts.routes';
+import { PriceChartsService } from './services/price-charts.service';
+import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port';
 
-export * from './types/price-charts.types.js';
-export * from './validations/price-charts.validation.js';
-export { PriceChartsController } from './controllers/price-charts.controller.js';
-export { PriceChartsService } from './services/price-charts.service.js';
-export { PrismaPriceChartsRepository } from './repositories/price-charts.repository.js';
+export * from './types/price-charts.types';
+export * from './validations/price-charts.validation';
+export { PriceChartsController } from './controllers/price-charts.controller';
+export { PriceChartsService } from './services/price-charts.service';
+export { PrismaPriceChartsRepository } from './repositories/price-charts.repository';
 
 export function createPriceChartsModule(
   prisma: PrismaClient,

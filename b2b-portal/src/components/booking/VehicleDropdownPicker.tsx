@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Car, ChevronDown, Check, AlertCircle } from 'lucide-react';
 import type { CompanyVehicle } from '../dashboard/fleetTypes';
+import { VEHICLE_STATUS } from '@/constants/vehicleConstants';
 
 /**
  * Interface Segregation Principle (ISP):
@@ -180,7 +181,7 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
             -- Select the vehicle --
           </option>
           {vehicles.map((v) => {
-            const isAvail = Boolean(v.isAvailable ?? (v.status === 'available'));
+            const isAvail = Boolean(v.isAvailable ?? (v.status === VEHICLE_STATUS.AVAILABLE));
             return (
               <option key={v.id} value={v.id}>
                 {v.makeAndModel} ({v.registrationNumber}) • {v.vehicleType.toUpperCase()} • {isAvail ? 'Available' : 'Currently on a trip'}
@@ -207,7 +208,7 @@ export const VehicleDropdownPicker: React.FC<VehicleDropdownPickerProps> = ({
               </div>
             ) : (
               vehicles.map((v) => {
-                const isAvail = Boolean(v.isAvailable ?? (v.status === 'available'));
+                const isAvail = Boolean(v.isAvailable ?? (v.status === VEHICLE_STATUS.AVAILABLE));
                 const isSelected = v.id === selectedVehicleId;
 
                 return (

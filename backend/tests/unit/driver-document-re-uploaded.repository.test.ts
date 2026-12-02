@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PrismaDriverOnboardingRepository } from '../../src/modules/driver-onboarding/repositories/driver-onboarding.repository.js';
+import { PrismaDriverOnboardingRepository } from '../../src/modules/driver-onboarding/repositories/driver-onboarding.repository';
 
 describe('completeDocumentUpload RE_UPLOADED status', () => {
   let upsert: ReturnType<typeof vi.fn>;

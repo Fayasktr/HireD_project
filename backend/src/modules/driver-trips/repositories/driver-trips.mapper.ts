@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { tripOtpRecipient } from './trip-otp-email.repository.js';
+import { tripOtpRecipient } from './trip-otp-email.repository';
 import {
   B2cTripType,
   ClosureEvidenceDto,
@@ -8,16 +8,18 @@ import {
   DriverConcern,
   TripCategory,
   TripEntityType,
+  TripExpenseItem,
   TripHistoryQuery,
   TripPayoutHoldStatus,
-} from '../types/driver-trips.types.js';
+  TripVehicleDetails,
+} from '../types/driver-trips.types';
 import type {
   CloseOngoingTripInput,
   HistoryTripDetailsRecord,
   HistoryTripRecord,
   StartAssignedTripInput,
   TripRecord,
-} from './driver-trips.repository.js';
+} from './driver-trips.repository';
 
 export const ACTIVE_TRIP_INCLUDE = {
   route: true,
@@ -26,10 +28,53 @@ export const ACTIVE_TRIP_INCLUDE = {
   closure: true,
   commercial: true,
   _count: { select: { expenses: true } },
+  expenses: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      type: true,
+      amount: true,
+      description: true,
+      receiptPath: true,
+      status: true,
+      createdAt: true,
+    },
+  },
   b2cDetail: { select: { customerEmail: true } },
   otpEmail: { select: { status: true, expiresAt: true } },
   order: {
-    select: { workType: true, pickupRegionId: true, contact: { select: { contactEmail: true } } },
+    select: {
+      workType: true,
+      pickupRegionId: true,
+      contact: { select: { contactEmail: true } },
+      vehicleRequirement: {
+        select: {
+          automatic: true,
+          isElectric: true,
+          draftVehicleData: true,
+          vehicle: {
+            select: {
+              id: true,
+              makeAndModel: true,
+              registrationNumber: true,
+              transmission: true,
+              fuelType: true,
+              vehicleType: true,
+            },
+          },
+          secondaryVehicle: {
+            select: {
+              id: true,
+              makeAndModel: true,
+              registrationNumber: true,
+              transmission: true,
+              fuelType: true,
+              vehicleType: true,
+            },
+          },
+        },
+      },
+    },
   },
 
   concerns: {
@@ -157,12 +202,70 @@ export function toDriverConcern(record: any): DriverConcern {
   };
 }
 
+function mapTripVehicle(
+  vehicle: {
+    id?: string | null;
+    makeAndModel?: string | null;
+    registrationNumber?: string | null;
+    transmission?: string | null;
+    fuelType?: string | null;
+    vehicleType?: string | null;
+  } | null | undefined,
+  requirement?: {
+    automatic?: boolean;
+    isElectric?: boolean;
+    draftVehicleData?: unknown;
+  } | null,
+  allowDraftFallback = false,
+): TripVehicleDetails | null {
+  if (vehicle) {
+    return {
+      id: vehicle.id ?? null,
+      makeAndModel: vehicle.makeAndModel ?? null,
+      registrationNumber: vehicle.registrationNumber ?? null,
+      transmission: vehicle.transmission ?? null,
+      fuelType: vehicle.fuelType ?? null,
+      vehicleType: vehicle.vehicleType ?? null,
+      ...(requirement?.automatic !== undefined ? { automatic: requirement.automatic } : {}),
+      ...(requirement?.isElectric !== undefined ? { isElectric: requirement.isElectric } : {}),
+    };
+  }
+  if (allowDraftFallback && requirement?.draftVehicleData && typeof requirement.draftVehicleData === 'object') {
+    const draft = requirement.draftVehicleData as Record<string, unknown>;
+    return {
+      id: null,
+      makeAndModel: typeof draft.makeAndModel === 'string' ? draft.makeAndModel : null,
+      registrationNumber: typeof draft.registrationNumber === 'string' ? draft.registrationNumber : null,
+      transmission: typeof draft.transmission === 'string' ? draft.transmission : null,
+      fuelType: typeof draft.fuelType === 'string' ? draft.fuelType : null,
+      vehicleType: typeof draft.vehicleType === 'string' ? draft.vehicleType : null,
+      ...(requirement.automatic !== undefined ? { automatic: requirement.automatic } : {}),
+      ...(requirement.isElectric !== undefined ? { isElectric: requirement.isElectric } : {}),
+    };
+  }
+  return null;
+}
+
 export function toTripRecord(trip: any, otpEmailEnabled: boolean): TripRecord {
   const route = trip.route ?? {};
   const contact = trip.contact ?? {};
   const execution = trip.execution ?? {};
   const commercial = trip.commercial ?? {};
+  const vehicleReq = trip.order?.vehicleRequirement ?? null;
   const latestConcern = trip.concerns?.[0] ? toDriverConcern(trip.concerns[0]) : null;
+  const rawContactEmail =
+    trip.entityType === 'B2C' ? trip.b2cDetail?.customerEmail : trip.order?.contact?.contactEmail;
+  const expenses: TripExpenseItem[] = Array.isArray(trip.expenses)
+    ? trip.expenses.map((e: any) => ({
+        id: e.id,
+        type: e.type,
+        amount: Number(e.amount),
+        description: e.description ?? null,
+        receiptPath: e.receiptPath ?? null,
+        status: e.status ?? 'SUBMITTED',
+        createdAt: e.createdAt instanceof Date ? e.createdAt.toISOString() : String(e.createdAt),
+      }))
+    : [];
 
   return {
     id: trip.id,
@@ -195,10 +298,16 @@ export function toTripRecord(trip: any, otpEmailEnabled: boolean): TripRecord {
     routeShortLabel: route.routeShortLabel ?? null,
     company: trip.company,
     vehicleNeeded: route.vehicleNeeded ?? '',
+    vehicle: mapTripVehicle(vehicleReq?.vehicle, vehicleReq, true),
+    secondaryVehicle:
+      trip.category === 'VEHICLE_CHANGE'
+        ? mapTripVehicle(vehicleReq?.secondaryVehicle, vehicleReq, false)
+        : null,
     distanceKm: route.distanceKm ?? 0,
     etaMinutes: route.etaMinutes ?? 0,
     contactName: contact.contactName ?? '',
     contactPhone: contact.contactPhone ?? '',
+    contactEmail: typeof rawContactEmail === 'string' ? rawContactEmail.trim() : '',
     contactCompanyLabel: contact.contactCompanyLabel ?? '',
     // shortcut: audit entries can hide later instructions, separate audit storage to remove this limit
     notes: trip.notes?.split(/(?:^|\n)\[\d{4}-\d{2}-\d{2}T[^\]\n]+\] (?:Reassigned from driver |Vehicle replaced from |Delivery OTP regenerated by admin |OTP lockout emergency override by admin )/)[0].trim() || null,
@@ -210,7 +319,7 @@ export function toTripRecord(trip: any, otpEmailEnabled: boolean): TripRecord {
     closeSelfiePath: execution.closeSelfiePath ?? null,
     closureWorkflow: {
       staged: trip.stagedClosure ?? false,
-      expenseCount: trip._count?.expenses ?? 0,
+      expenseCount: trip._count?.expenses ?? expenses.length,
       zeroExpensesConfirmed: Boolean(trip.zeroExpensesConfirmedAt),
       evidence: trip.closureEvidence ?? null,
       emailAvailable: otpEmailEnabled && Boolean(tripOtpRecipient(trip)),
@@ -228,6 +337,7 @@ export function toTripRecord(trip: any, otpEmailEnabled: boolean): TripRecord {
     startedAt: execution.startedAt ?? null,
     completedAt: execution.completedAt ?? null,
     walletCreditAmount: commercial.walletCreditAmount ?? null,
+    expenses,
   };
 }
 

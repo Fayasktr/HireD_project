@@ -5,6 +5,7 @@ import { Input } from '@/Components/Ui/Input'
 import { Textarea } from '@/Components/Ui/Textarea'
 import { Select } from '@/Components/Ui/Select'
 import { PhoneInput } from '@/Components/Ui/PhoneInput'
+import { getCountryPhoneRule, validatePhoneForCountry } from '@/Components/Ui/PhoneInput.constants'
 import { Alert } from '@/Components/Ui/Alert'
 import { useUpdateOrder } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -107,8 +108,11 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
       errors.fare = 'Fare must be a positive number'
     }
 
-    if (contactPhone.trim() && !/^[6-9]\d{9}$/.test(contactPhone.trim())) {
-      errors.contactPhone = 'Please provide a valid 10-digit Indian mobile number.'
+    if (contactPhone.trim()) {
+      const phoneError = validatePhoneForCountry(contactPhone, countryCode, { required: false })
+      if (phoneError) {
+        errors.contactPhone = phoneError
+      }
     }
 
     if (Object.keys(errors).length > 0) {
@@ -422,15 +426,17 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
             id="editContactPhone"
             label="Contact Phone"
             countryCode={countryCode}
-            onCountryCodeChange={setCountryCode}
-            maxLength={10}
+            onCountryCodeChange={(nextCode) => {
+              setCountryCode(nextCode)
+              clearFieldError('contactPhone')
+            }}
             value={contactPhone}
             onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, '').slice(0, 10)
+              const maxDigits = getCountryPhoneRule(countryCode)?.maxDigits ?? 15
+              const digits = e.target.value.replace(/\D/g, '').slice(0, maxDigits)
               setContactPhone(digits)
               clearFieldError('contactPhone')
             }}
-            placeholder="e.g. 9876543210"
             error={fieldErrors.contactPhone}
           />
         </div>

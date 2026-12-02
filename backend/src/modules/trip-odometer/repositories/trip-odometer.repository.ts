@@ -1,10 +1,10 @@
-import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository.js';
+import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository';
 import { Prisma, PrismaClient, TripOdometerVerification, TripPayoutStatus } from '@prisma/client';
-import { estimateClientCharge } from '@shared/credit/revolving-credit.helper.js';
-import { calculateChartPayout } from '@shared/payout/driver-chart-payout.calculator.js';
-import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
-import { ConflictError } from '@shared/errors/app.error.js';
-import { DiscrepancyQueryDto } from '../types/trip-odometer.types.js';
+import { estimateClientCharge } from '@shared/credit/revolving-credit.helper';
+import { calculateChartPayout } from '@shared/payout/driver-chart-payout.calculator';
+import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository';
+import { ConflictError } from '@shared/errors/app.error';
+import { DiscrepancyQueryDto } from '../types/trip-odometer.types';
 
 export interface ITripOdometerRepository {
   findVerificationByTripId(tripId: string): Promise<TripOdometerVerification | null>;
@@ -16,7 +16,7 @@ export interface ITripOdometerRepository {
     pickupRegionId?: string | null;
     gpsSignalPoor?: boolean;
   } | null>;
-  findRelevantAdminAndAccountsUserIds?(regionId: string | null): Promise<string[]>;
+  findRelevantAdminAndAccountsUserIds(regionId: string | null): Promise<string[]>;
   upsertStartOdometer(
     tripId: string,
     readingKm: number,

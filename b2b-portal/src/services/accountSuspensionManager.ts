@@ -1,3 +1,5 @@
+import { API_ERROR_CODES } from '../constants/errorCodes';
+import { HTTP_STATUS } from '../constants/httpStatus';
 import { useAuthStore, invalidateAuthEpoch } from '../store/useAuthStore';
 import { tokenStorage, isExplicitlyLoggedOut } from './tokenStorage';
 import {
@@ -76,7 +78,10 @@ export function isAccountSuspendedError(errorData: unknown, statusCode?: number)
     (data.code as string) ||
     (data.error && typeof data.error === 'object' && (data.error as Record<string, unknown>).code);
 
-  return code === 'ACCOUNT_SUSPENDED' || (status === 403 && code === 'ACCOUNT_SUSPENDED');
+  return (
+    code === API_ERROR_CODES.ACCOUNT_SUSPENDED ||
+    (status === HTTP_STATUS.FORBIDDEN && code === API_ERROR_CODES.ACCOUNT_SUSPENDED)
+  );
 }
 
 export function isAccountSuspensionActive(): boolean {

@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import type { B2BTripCategory } from '@/constants/tripCategories';
+import { ORDER_STATUS } from '@/constants/orderStatuses';
 
 export interface BookingSuccessModalProps {
   isOpen: boolean;
@@ -34,7 +35,7 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
   isOpen,
   onClose,
   bookingRef,
-  status = 'RECEIVED',
+  status = ORDER_STATUS.RECEIVED,
   secondaryVehicleName,
   workType,
   vehicleName,
@@ -70,9 +71,9 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
     : 'Date set';
 
   const statusLabel =
-    status === 'HELD_FOR_CREDIT_APPROVAL'
+    status === ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL
       ? 'Credit Hold: Pending Admin Approval'
-      : status === 'RECEIVED'
+      : status === ORDER_STATUS.RECEIVED
         ? 'Received: Pending Review'
         : `${status}: Pending Review`;
 

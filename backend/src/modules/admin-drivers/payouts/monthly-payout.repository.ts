@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { ConflictError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
-import { postDriverPayout, postTripEarning } from '../../financial-ledger/repositories/ledger-posting.repository.js';
-import { monthRange } from './monthly-payout.validation.js';
+import { ConflictError, NotFoundError, BadRequestError } from '../../../shared/errors/app.error';
+import { postDriverPayout, postTripEarning } from '../../financial-ledger/repositories/ledger-posting.repository';
+import { monthRange } from './monthly-payout.validation';
 export class MonthlyPayoutRepository {
     constructor(private readonly db: PrismaClient) { }
     private async read(tx: Prisma.TransactionClient, driverId: string, month: string, regionIds?: string[]) {

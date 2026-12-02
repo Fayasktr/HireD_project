@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
-import { PrismaAdminDriversRepository } from '../../src/modules/admin-drivers/repositories/admin-drivers.repository.js';
-import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
-import { AdminDriverEntity, DriverStatus, DriverDocumentSide, DriverDocumentStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service';
+import { PrismaAdminDriversRepository } from '../../src/modules/admin-drivers/repositories/admin-drivers.repository';
+import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository';
+import { AdminDriverEntity, DriverStatus, DriverDocumentSide, DriverDocumentStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types';
 
 const driverId = randomUUID();
 const bankAccount = {

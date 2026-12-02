@@ -11,13 +11,13 @@ import {
   IAdminVehicleReplacementService,
   ReplaceVehicleRequestDto,
   ReplacedVehicleResponseDto,
-} from '../types/admin-vehicle-replacement.types.js';
-import { DecimalLike } from '../types/admin-telemetry.types.js';
-import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
+} from '../types/admin-vehicle-replacement.types';
+import { DecimalLike } from '../types/admin-telemetry.types';
+import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
+} from '@shared/ports/trip-activity-logger.port';
 
 export class AdminVehicleReplacementService implements IAdminVehicleReplacementService {
   constructor(
@@ -60,7 +60,7 @@ export class AdminVehicleReplacementService implements IAdminVehicleReplacementS
   async listReplacementVehicles(tripId: string) {
     const trip = await this.repository.findTripForReplacement(tripId);
     if (!trip) throw new NotFoundError('Trip not found');
-    if (trip.status !== 'ONGOING' || !trip.order?.companyId || !this.repository.listReplacementVehicles) return [];
+    if (trip.status !== 'ONGOING' || !trip.order?.companyId) return [];
     return this.repository.listReplacementVehicles(trip.order.companyId, trip.order.vehicleId);
   }
 

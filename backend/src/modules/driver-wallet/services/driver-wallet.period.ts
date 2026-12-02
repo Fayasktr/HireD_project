@@ -1,12 +1,14 @@
 const IST_TIMEZONE = 'Asia/Kolkata';
+const monthKeyFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: IST_TIMEZONE, year: 'numeric', month: '2-digit',
+});
+const monthLabelFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: IST_TIMEZONE, month: 'long',
+});
 
 // get IST YYYY-MM for a timestamp
 export function istMonthOf(date: Date): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: IST_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-  }).formatToParts(date);
+  const parts = monthKeyFormatter.formatToParts(date);
   const year = parts.find((p) => p.type === 'year')?.value;
   const month = parts.find((p) => p.type === 'month')?.value;
   return `${year}-${month}`;
@@ -50,9 +52,6 @@ export function istMonthsStartingInRange(range: { from: Date; to: Date }): strin
 // format salary row title like "November salary"
 export function formatSalaryTitle(month: string): string {
   const { from } = istMonthRange(month);
-  const label = new Intl.DateTimeFormat('en-US', {
-    timeZone: IST_TIMEZONE,
-    month: 'long',
-  }).format(from);
+  const label = monthLabelFormatter.format(from);
   return `${label} salary`;
 }

@@ -1,24 +1,21 @@
-import { escalateDriverReviews } from './driver-review-escalation.js';
-import { PrismaClient } from '@prisma/client';
-import { logger } from '@shared/utils/logger.util.js';
-import { createApprovalsModule, IApprovalsService } from '@modules/admin-approvals/index.js';
+import { logger } from '@shared/utils/logger.util';
+import type { ApprovalEscalationSweepResult } from '@modules/admin-approvals/index';
 
 const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 
 export function startApprovalEscalationJob(
-  db: PrismaClient,
-  service?: IApprovalsService,
+  runApprovalSweep: () => Promise<ApprovalEscalationSweepResult>,
+  runDriverReviewSweep: () => Promise<void>,
 ): () => void {
-  const approvalsService = service ?? createApprovalsModule(db).service;
   let running = false;
 
   const run = async () => {
-    if (running || !approvalsService.runEscalationSweep) return;
+    if (running) return;
     running = true;
     try {
       const [approvals, driverReviews] = await Promise.allSettled([
-        approvalsService.runEscalationSweep(),
-        service ? Promise.resolve() : escalateDriverReviews(db),
+        runApprovalSweep(),
+        runDriverReviewSweep(),
       ]);
       if (approvals.status === 'rejected') throw approvals.reason;
       if (approvals.value.escalatedCount > 0) {

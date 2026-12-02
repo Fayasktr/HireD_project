@@ -1,13 +1,13 @@
 import { Request, Response } from 'express';
-import { UnauthorizedError } from '@shared/errors/app.error.js';
-import { sendSuccess } from '@shared/utils/response.util.js';
+import { UnauthorizedError } from '@shared/errors/app.error';
+import { sendSuccess } from '@shared/utils/response.util';
 import {
   ILeaveRequestService,
   ListLeaveRequestsQueryDto,
   ReviewLeaveRequestDto,
   SetFirstWeekAvailabilityDto,
   StaffActorContext,
-} from '../types/leave-request.types.js';
+} from '../types/leave-request.types';
 
 function getStaffActor(res: Response): StaffActorContext {
   const user = res.locals.user as { userId?: string; id?: string; sub?: string; role?: string; regionIds?: string[] } | undefined;

@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { API_ERROR_CODES, HTTP_STATUS } from '@/Lib/Constants'
 
 export type ApiErrorCode =
   | 'INVALID_CREDENTIALS'
@@ -230,24 +231,24 @@ export function toApiError(error: unknown): ApiError {
     let retryAfterSeconds: number | undefined
 
     if (bodyCode) {
-      if (bodyCode === 'ACCOUNT_TEMPORARILY_LOCKED') {
-        code = 'RATE_LIMITED'
-      } else if (bodyCode === 'ACCOUNT_SUSPENDED') {
-        code = 'ACCOUNT_INACTIVE'
+      if (bodyCode === API_ERROR_CODES.ACCOUNT_TEMPORARILY_LOCKED) {
+        code = API_ERROR_CODES.RATE_LIMITED
+      } else if (bodyCode === API_ERROR_CODES.ACCOUNT_SUSPENDED) {
+        code = API_ERROR_CODES.ACCOUNT_INACTIVE
       } else {
         code = bodyCode
       }
-    } else if (status === 429) {
-      code = 'RATE_LIMITED'
-    } else if (status === 403) {
-      code = 'UNKNOWN'
-    } else if (status === 401) {
-      code = 'UNAUTHORIZED'
-    } else if (status === 404) {
-      code = 'NOT_FOUND'
+    } else if (status === HTTP_STATUS.TOO_MANY_REQUESTS) {
+      code = API_ERROR_CODES.RATE_LIMITED
+    } else if (status === HTTP_STATUS.FORBIDDEN) {
+      code = API_ERROR_CODES.UNKNOWN
+    } else if (status === HTTP_STATUS.UNAUTHORIZED) {
+      code = API_ERROR_CODES.UNAUTHORIZED
+    } else if (status === HTTP_STATUS.NOT_FOUND) {
+      code = API_ERROR_CODES.NOT_FOUND
     }
 
-    if (status === 429) {
+    if (status === HTTP_STATUS.TOO_MANY_REQUESTS) {
       const rawHeader =
         headers && typeof headers === 'object'
           ? 'get' in headers && typeof headers.get === 'function'
@@ -281,9 +282,9 @@ export function toApiError(error: unknown): ApiError {
     }
 
     let message: string
-    if (status >= 500) {
+    if (status >= HTTP_STATUS.INTERNAL_SERVER_ERROR) {
       message = 'Something went wrong'
-    } else if (status === 400) {
+    } else if (status === HTTP_STATUS.BAD_REQUEST) {
       message = humanizeErrorMessage(rawMessage) || defaultMessages[code] || 'Something went wrong'
     } else {
       message = humanizeErrorMessage(rawMessage) || defaultMessages[code] || 'Something went wrong'

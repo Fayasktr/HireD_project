@@ -7,17 +7,17 @@
  */
 
 import { Router } from 'express';
-import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware.js';
-import { createRateLimiter } from '../../../shared/middleware/rate-limit.middleware.js';
-import { IAuthController } from '../controllers/auth.controller.js';
-import { honeypotTrap, validateBody } from '../middlewares/auth.middleware.js';
+import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware';
+import { createRateLimiter } from '../../../shared/middleware/rate-limit.middleware';
+import { IAuthController } from '../controllers/auth.controller';
+import { honeypotTrap, validateBody } from '../middlewares/auth.middleware';
 import {
   adminChangePasswordSchema,
   adminForgotPasswordSchema,
   adminSetPasswordSchema,
   loginSchema,
   registerSchema,
-} from '@modules/auth/validations/auth.validation.js';
+} from '@modules/auth/validations/auth.validation';
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 

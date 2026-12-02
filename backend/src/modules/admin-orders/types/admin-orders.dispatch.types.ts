@@ -2,7 +2,7 @@ import {
   AcceptOrderRepoInput,
   AdminOrderEntity,
   OrderStatus,
-} from './admin-orders.analytics.types.js';
+} from './admin-orders.analytics.types';
 
 export interface AvailabilityWarningDto {
   code: 'DRIVER_LEAVE_PENDING' | 'DRIVER_AVAILABILITY_OVERRIDDEN';

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminOrdersService } from '@modules/admin-orders/services/admin-orders.service.js';
-import { AdminOrderEntity, OrderSource, OrderStatus } from '@modules/admin-orders/types/admin-orders.types.js';
-import { BadRequestError, ForbiddenError } from '@shared/errors/app.error.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { AdminOrdersService } from '@modules/admin-orders/services/admin-orders.service';
+import { AdminOrderEntity, OrderSource, OrderStatus } from '@modules/admin-orders/types/admin-orders.types';
+import { BadRequestError, ForbiddenError } from '@shared/errors/app.error';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 
 describe('OrderFareEstimateService & RBAC Accept Flow', () => {
   let repo: InMemoryAdminOrdersRepository;

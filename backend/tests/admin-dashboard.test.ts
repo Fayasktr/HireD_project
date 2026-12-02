@@ -2,16 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { TripCategory, TripEntityType, TripPayoutHoldStatus, TripStatus } from '@prisma/client';
-import { createApp } from '../src/app.js';
-import { env } from '../src/config/env.config.js';
+import { createApp } from '../src/app';
+import { env } from '../src/config/env.config';
 import {
   AdminDashboardService,
   buildIstDateWindow,
   type IAdminDashboardRepository,
   type RawDashboardTripRecord,
-} from '../src/modules/admin-dashboard/index.js';
-import { AdminDashboardController } from '../src/modules/admin-dashboard/controllers/admin-dashboard.controller.js';
-import { createAdminDashboardModuleRouter } from '../src/modules/admin-dashboard/routes/admin-dashboard.routes.js';
+} from '../src/modules/admin-dashboard/index';
+import { AdminDashboardController } from '../src/modules/admin-dashboard/controllers/admin-dashboard.controller';
+import { createAdminDashboardModuleRouter } from '../src/modules/admin-dashboard/routes/admin-dashboard.routes';
 
 const REGION_NCR = '11111111-1111-4111-8111-111111111111';
 const REGION_MUM = '22222222-2222-4222-8222-222222222222';

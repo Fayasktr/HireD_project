@@ -3,22 +3,22 @@
  */
 
 import crypto from 'node:crypto';
-import { env } from '../../../config/env.config.js';
+import { env } from '../../../config/env.config';
 import {
   BadRequestError,
   PasswordReusedError,
-} from '../../../shared/errors/app.error.js';
+} from '../../../shared/errors/app.error';
 import {
   IEmailService,
   emailUtil,
   SendCompanyPasswordResetEmailInput,
   SendEmailResult,
-} from '../../../shared/utils/email.util.js';
-import { logger } from '../../../shared/utils/logger.util.js';
+} from '../../../shared/utils/email.util';
+import { logger } from '../../../shared/utils/logger.util';
 import {
   argon2PasswordHasher,
   IPasswordHasher,
-} from '../../../shared/security/password-hasher.js';
+} from '../../../shared/security/password-hasher';
 import {
   CompanyEntity,
   ForgotPasswordInput,
@@ -27,7 +27,7 @@ import {
   ICompanyPasswordResetService,
   ResetPasswordInput,
   VerifyResetTokenResult,
-} from '../types/company-auth.types.js';
+} from '../types/company-auth.types';
 
 type CompanyPasswordResetPorts = ICompanyAccountRepository & ICompanyPasswordResetRepository;
 

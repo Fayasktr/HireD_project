@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { QUERY_KEYS } from '../config/queryKeys';
+import { HTTP_STATUS } from '../constants/httpStatus';
 import {
   getDashboardOverviewApi,
   type DashboardOverviewData,
@@ -267,7 +268,7 @@ function formatDateShort(isoOrDateStr?: string | null): string {
         // we safely return the empty baseline so that the dashboard renders genuine empty states
         // rather than falling back to fake/dummy corporate records.
         const status = (err as { statusCode?: number })?.statusCode;
-        if (status === 404 || status === 0) {
+        if (status === HTTP_STATUS.NOT_FOUND || status === 0) {
           return EMPTY_DASHBOARD_OVERVIEW;
         }
         throw err;

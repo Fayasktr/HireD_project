@@ -15,19 +15,19 @@ import {
   REQUIRED_KYC_SLOTS,
   ReviewDriverDocumentDto,
   ReviewDriverDocumentResult,
-} from '../types/admin-drivers.types.js';
+} from '../types/admin-drivers.types';
 import {
   BadRequestError,
   ConflictError,
   DuplicateError,
   NotFoundError,
-} from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { INotificationService } from '@modules/notifications/index.js';
+} from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
+import { INotificationPublisher } from '@modules/notifications/index';
 
 export interface RegistrationKycHost {
   readonly repository: IAdminDriversRepository;
-  readonly notificationService: INotificationService;
+  readonly notificationService: INotificationPublisher;
   generateTemporaryPassword(): string;
   generateDriverCode(): Promise<string>;
 }

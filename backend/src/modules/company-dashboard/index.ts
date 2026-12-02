@@ -1,21 +1,21 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import { CompanyDashboardController } from './controllers/company-dashboard.controller.js';
-import { ICompanyDashboardRepository, PrismaCompanyDashboardRepository } from './repositories/company-dashboard.repository.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma';
+import { CompanyDashboardController } from './controllers/company-dashboard.controller';
+import { ICompanyDashboardRepository, PrismaCompanyDashboardRepository } from './repositories/company-dashboard.repository';
 import {
   createCompanyDashboardAnalyticsRouter,
   createCompanyDashboardOverviewRouter,
   createCompanyDashboardRouter,
-} from './routes/company-dashboard.routes.js';
-import { CompanyDashboardService, ICompanyDashboardService } from './services/company-dashboard.service.js';
+} from './routes/company-dashboard.routes';
+import { CompanyDashboardService, ICompanyDashboardService } from './services/company-dashboard.service';
 
-export * from './types/company-dashboard.types.js';
-export * from './repositories/company-dashboard.repository.js';
-export * from './services/company-dashboard.service.js';
-export * from './controllers/company-dashboard.controller.js';
-export * from './routes/company-dashboard.routes.js';
+export * from './types/company-dashboard.types';
+export * from './repositories/company-dashboard.repository';
+export * from './services/company-dashboard.service';
+export * from './controllers/company-dashboard.controller';
+export * from './routes/company-dashboard.routes';
 
-export type { ICompanyDashboardService } from './services/company-dashboard.service.js';
+export type { ICompanyDashboardService } from './services/company-dashboard.service';
 
 export interface CompanyDashboardModule {
   repository: ICompanyDashboardRepository;

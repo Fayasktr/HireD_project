@@ -4,14 +4,14 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
-} from '../../../shared/errors/app.error.js';
-import { ITripOdometerRepository } from '../repositories/trip-odometer.repository.js';
+} from '../../../shared/errors/app.error';
+import { ITripOdometerRepository } from '../repositories/trip-odometer.repository';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import { logger } from '@shared/utils/logger.util.js';
+} from '@shared/ports/trip-activity-logger.port';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
+import { logger } from '@shared/utils/logger.util';
 import {
   DiscrepancyQueryDto,
   EndOdometerDto,
@@ -19,7 +19,7 @@ import {
   OdometerVerificationResponse,
   ResolveOdometerDiscrepancyDto,
   StartOdometerDto,
-} from '../types/trip-odometer.types.js';
+} from '../types/trip-odometer.types';
 
 export const ODOMETER_DISCREPANCY_THRESHOLD_PERCENT = 10.0;
 
@@ -323,7 +323,7 @@ export class TripOdometerService implements ITripOdometerService {
     originalDistanceKm: number | null,
     finalDistanceKm: number | null,
   ): Promise<void> {
-    if (!this.notificationService || !this.repository.findRelevantAdminAndAccountsUserIds) return;
+    if (!this.notificationService) return;
     try {
       const trip = await this.repository.findTripById(tripId);
       const recipientIds = await this.repository.findRelevantAdminAndAccountsUserIds(

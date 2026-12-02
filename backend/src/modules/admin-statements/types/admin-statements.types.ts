@@ -1,4 +1,4 @@
-import type { AdjustStatementDto } from '../validations/admin-statements.validation.js';
+import type { AdjustStatementDto } from '../validations/admin-statements.validation';
 /**
  * ==============================================================================
  * Admin Statements Module Types & Contracts (EPIC-16: ADM-035 to ADM-039)
@@ -7,13 +7,16 @@ import type { AdjustStatementDto } from '../validations/admin-statements.validat
  * ==============================================================================
  */
 
+import { StatementStatus } from '@prisma/client';
 import { Request, Response, NextFunction } from 'express';
 
 // ------------------------------------------------------------------------------
 // Enums & Literals
 // ------------------------------------------------------------------------------
 
-export type StatementStatus = 'DRAFT' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'PUBLISHED' | 'PAID';
+export { StatementStatus };
+
+export const EXPORT_FORMATS = ['pdf', 'csv', 'excel', 'xlsx'] as const;
 
 export type VerificationAction = 'APPROVE' | 'REJECT';
 
@@ -356,7 +359,7 @@ export interface IAdminStatementsRepository {
   ): Promise<EligibleTripEntity[]>;
   createDraftWithLineItems(input: CreateStatementDraftInput): Promise<StatementDetailWithRelations>;
   updateStatus(id: string, input: UpdateStatementStatusInput): Promise<StatementDetailWithRelations>;
-  adjustStatement?(id: string, actorId: string, input: AdjustStatementDto): Promise<StatementDetailWithRelations>;
+  adjustStatement(id: string, actorId: string, input: AdjustStatementDto): Promise<StatementDetailWithRelations>;
   settleBankPayment(id: string, input: SettleBankPaymentInput): Promise<StatementDetailWithRelations>;
   list(query: ListStatementsQueryDto): Promise<{
     statements: StatementDetailWithRelations[];

@@ -7,12 +7,13 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
+import { ADMIN_TELEMETRY_MESSAGES } from '../constants/admin-telemetry.constants';
 import {
   IAdminVehicleReplacementController,
   IAdminVehicleReplacementService,
   ReplaceVehicleRequestDto,
-} from '../types/admin-vehicle-replacement.types.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
+} from '../types/admin-vehicle-replacement.types';
+import { sendSuccess } from '../../../shared/utils/response.util';
 
 export class AdminVehicleReplacementController implements IAdminVehicleReplacementController {
   constructor(private readonly service: IAdminVehicleReplacementService) {}
@@ -20,7 +21,7 @@ export class AdminVehicleReplacementController implements IAdminVehicleReplaceme
   async listReplacementVehicles(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const vehicles = await this.service.listReplacementVehicles(req.params.id);
-      sendSuccess(res, vehicles, 'Replacement vehicles retrieved.');
+      sendSuccess(res, vehicles, ADMIN_TELEMETRY_MESSAGES.REPLACEMENT_VEHICLES_RETRIEVED);
     } catch (error) {
       next(error);
     }

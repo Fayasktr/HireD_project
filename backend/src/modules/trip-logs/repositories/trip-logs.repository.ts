@@ -1,12 +1,12 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import type { RecordTripActivityInput } from '@shared/ports/trip-activity-logger.port.js';
+import type { RecordTripActivityInput } from '@shared/ports/trip-activity-logger.port';
 import type {
   ITripLogsRepository,
   TripActivityLogRow,
   TripLegacyAuditSource,
   TripLogsQueryDto,
-} from '../types/trip-logs.types.js';
-import type { TripActivityEventType } from '@shared/ports/trip-activity-logger.port.js';
+} from '../types/trip-logs.types';
+import type { TripActivityEventType } from '@shared/ports/trip-activity-logger.port';
 
 const logInclude = {
   trip: {

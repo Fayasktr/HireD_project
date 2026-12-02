@@ -1,12 +1,12 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
-import { createBackdatedTripRecord } from '@modules/admin-orders/repositories/admin-orders-backdated.repository.js';
-import { atomicDispatchOrder, createDirectTrip } from '@modules/admin-orders/repositories/admin-orders-dispatch.repository.js';
-import { createDirectTripSchema } from '@modules/admin-orders/validations/admin-orders-operations.validation.js';
-import { createBackdatedTripSchema } from '@modules/admin-orders/validations/admin-trips-day3.validation.js';
-import type { RegionAdminContactRow, RegionSupportContactRepository } from '@modules/support-contacts/repositories/prisma-region-support-contact.repository.js';
-import { SupportContactService } from '@modules/support-contacts/services/support-contact.service.js';
-import type { RegionAdminContact } from '@modules/support-contacts/types/support-contact.types.js';
+import { createBackdatedTripRecord } from '@modules/admin-orders/repositories/admin-orders-backdated.repository';
+import { atomicDispatchOrder, createDirectTrip } from '@modules/admin-orders/repositories/admin-orders-dispatch.repository';
+import { createDirectTripSchema } from '@modules/admin-orders/validations/admin-orders-operations.validation';
+import { createBackdatedTripSchema } from '@modules/admin-orders/validations/admin-trips-day3.validation';
+import type { RegionAdminContactRow, RegionSupportContactRepository } from '@modules/support-contacts/repositories/prisma-region-support-contact.repository';
+import { SupportContactService } from '@modules/support-contacts/services/support-contact.service';
+import type { RegionAdminContact } from '@modules/support-contacts/types/support-contact.types';
 
 const kochiRegion = { id: '11111111-1111-4111-8111-111111111111', name: 'Kochi', code: 'KOCHI' };
 const thrissurRegion = { id: '22222222-2222-4222-8222-222222222222', name: 'Thrissur', code: 'TCR' };
@@ -164,6 +164,7 @@ describe('Trip pickupRegionId persistence on dispatch and direct/backdated creat
       scheduledAt: new Date('2026-11-29T08:00:00.000Z'),
     });
     const tx = {
+      $queryRaw: vi.fn(),
       order: {
         findUniqueOrThrow: vi.fn().mockResolvedValue({
           id: 'order-1',
@@ -221,6 +222,7 @@ describe('Trip pickupRegionId persistence on dispatch and direct/backdated creat
       },
       trip: {
         findUnique: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
         create: tripCreate,
       },
       driver: {
@@ -260,17 +262,17 @@ describe('Trip pickupRegionId persistence on dispatch and direct/backdated creat
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-    const directPrisma = {
+    const directTx = {
+      $queryRaw: vi.fn(),
       trip: {
         findUnique: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
         create: tripCreate,
       },
-      driver: {
-        findUnique: vi.fn().mockResolvedValue(null),
-      },
-      driverPayoutChart: {
-        findFirst: vi.fn().mockResolvedValue(null),
-      },
+    };
+    const directPrisma = {
+      trip: directTx.trip,
+      $transaction: vi.fn((cb: (client: typeof directTx) => Promise<unknown>) => cb(directTx)),
     } as unknown as PrismaClient;
 
     await createDirectTrip(

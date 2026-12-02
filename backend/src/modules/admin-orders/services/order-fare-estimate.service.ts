@@ -1,8 +1,8 @@
 import { Prisma } from '@prisma/client';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
-import { NotFoundError } from '@shared/errors/app.error.js';
-import { calculateChartPayout, isAfterEightPm } from '@shared/payout/driver-chart-payout.calculator.js';
-import { calculateClientFare } from '@shared/pricing/client-fare-calculator.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles';
+import { NotFoundError } from '@shared/errors/app.error';
+import { calculateChartPayout, isAfterEightPm } from '@shared/payout/driver-chart-payout.calculator';
+import { calculateClientFare } from '@shared/pricing/client-fare-calculator';
 import {
   IAdminOrdersRepository,
   OrderActorContext,
@@ -10,7 +10,7 @@ import {
   OrderDriverPayoutEstimateDto,
   OrderEstimateContextRecord,
   OrderEstimateResponseDto,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 
 export class OrderFareEstimateService {
   constructor(private readonly repo: IAdminOrdersRepository) {}
@@ -56,30 +56,11 @@ export class OrderFareEstimateService {
     orderId: string,
     driverId?: string,
   ): Promise<OrderEstimateContextRecord> {
-    if (this.repo.getOrderFareEstimateContext) {
-      const ctx = await this.repo.getOrderFareEstimateContext(orderId, driverId);
-      if (!ctx) {
-        throw new NotFoundError('Order not found');
-      }
-      return ctx;
-    }
-
-    const order = await this.repo.findOrderById(orderId);
-    if (!order) {
+    const context = await this.repo.getOrderFareEstimateContext(orderId, driverId);
+    if (!context) {
       throw new NotFoundError('Order not found');
     }
-
-    return {
-      orderId: order.id,
-      companyId: order.companyId || null,
-      distanceKm: order.distanceKm,
-      scheduledAt: order.scheduledAt,
-      storedAmount: order.amount,
-      storedEstimatedAmount: order.estimatedAmount,
-      clientChart: null,
-      driver: null,
-      driverChart: null,
-    };
+    return context;
   }
 
   private computeClientEstimate(

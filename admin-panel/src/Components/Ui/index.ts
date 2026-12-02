@@ -24,6 +24,9 @@ export {
 } from './PhoneInput'
 export {
   formatPhoneNumber,
+  getCountryPhoneRule,
+  validatePhoneForCountry,
+  extractLocalPhoneDigits,
   type CountryOption,
   SUPPORTED_COUNTRIES,
   COUNTRY_SELECT_OPTIONS,

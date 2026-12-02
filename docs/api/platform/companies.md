@@ -296,3 +296,17 @@ Content-Type: `application/json`
 
 ---
 
+
+
+---
+
+## Revolving Credit & Adjustments (Phase 2)
+
+### `GET /api/v1/staff/companies/{id}/credit`
+Returns the company's credit limit, utilized amount, remaining credit, and credit hold status (`ALL` staff roles with `requireCompanyFinance('finance')`).
+
+### `GET /api/v1/staff/companies/{id}/credit/history`
+Lists paginated credit adjustment and exposure history for the company.
+
+### `POST /api/v1/staff/companies/{id}/credit/adjustments`
+Records a manual credit adjustment (`SUPER_ADMIN`, `ADMIN`, `ACCOUNTS`).

@@ -12,6 +12,7 @@ import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { Alert } from '@/Components/Ui/Alert'
+import { STAFF_ROLES } from '@/Lib/Constants'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import {
   useCompanyCreditStatus,
@@ -39,7 +40,7 @@ export const CreditLimitModal: React.FC<CreditLimitModalProps> = ({
 }) => {
   const companyId = company?.id || null
   const { role, isSuperAdmin } = usePermission()
-  const isDirectAdmin = isSuperAdmin || role === 'ADMIN'
+  const isDirectAdmin = isSuperAdmin || role === STAFF_ROLES.ADMIN
 
   const {
     data: creditStatus,

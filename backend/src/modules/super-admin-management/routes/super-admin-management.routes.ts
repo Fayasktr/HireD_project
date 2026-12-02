@@ -1,8 +1,8 @@
 import { RequestHandler, Router } from 'express';
-import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware.js';
-import { validateBody, validateParams, validateQuery } from '../../../shared/middleware/validate-request.middleware.js';
-import { SuperAdminManagementController } from '../controllers/super-admin-management.controller.js';
-import { adminIdParamSchema, createAdminSchema, listAdminsQuerySchema, updateAdminSchema, updateAdminStatusSchema } from '../validations/super-admin-management.validation.js';
+import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware';
+import { validateBody, validateParams, validateQuery } from '../../../shared/middleware/validate-request.middleware';
+import { SuperAdminManagementController } from '../controllers/super-admin-management.controller';
+import { adminIdParamSchema, createAdminSchema, listAdminsQuerySchema, updateAdminSchema, updateAdminStatusSchema } from '../validations/super-admin-management.validation';
 
 export function createSuperAdminManagementRouter(controller: SuperAdminManagementController, auth: RequestHandler = authenticateAdmin({ allowedRoles: ['SUPER_ADMIN'] })) {
   const router = Router();

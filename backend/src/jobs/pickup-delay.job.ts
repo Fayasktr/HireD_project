@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { logger } from '@shared/utils/logger.util.js';
+import { logger } from '@shared/utils/logger.util';
 
 const SWEEP_INTERVAL_MS = 60_000;
 

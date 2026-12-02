@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Prisma, TransactionCategory, TransactionPartyType, TransactionType } from '@prisma/client';
-import { ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
-import { ledgerAmount } from '../services/ledger-money.js';
+import { ConflictError, NotFoundError } from '../../../shared/errors/app.error';
+import { ledgerAmount } from '../services/ledger-money';
 
 export interface LedgerPosting {
   partyType: TransactionPartyType;

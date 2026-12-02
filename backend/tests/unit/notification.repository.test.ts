@@ -1,7 +1,26 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PrismaNotificationRepository } from '../../src/modules/notifications/repositories/notification.repository.js';
+import { PrismaNotificationRepository } from '../../src/modules/notifications/repositories/notification.repository';
 
 describe('PrismaNotificationRepository company scoping', () => {
+  it('shares exactly the unread-only count and keeps a separate count for type-filtered inboxes', async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const count = vi.fn().mockResolvedValue(3);
+    const repo = new PrismaNotificationRepository({ notification: { findMany, count } } as any);
+
+    await expect(repo.findByCompanyId('comp-1', { isMarkAsRead: false })).resolves.toMatchObject({
+      totalCount: 3, unreadCount: 3,
+    });
+    expect(count).toHaveBeenCalledTimes(1);
+    expect(count).toHaveBeenCalledWith({
+      where: { companyId: 'comp-1', userId: null, isMarkAsRead: false },
+    });
+
+    count.mockClear().mockResolvedValueOnce(1).mockResolvedValueOnce(7);
+    await expect(repo.findByCompanyId('comp-1', { isMarkAsRead: false, type: 'INFO' })).resolves.toMatchObject({
+      totalCount: 1, unreadCount: 7,
+    });
+    expect(count).toHaveBeenCalledTimes(2);
+  });
   it('filters findByCompanyId and unreadCount to userId: null so staff notifications are excluded', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const count = vi.fn().mockResolvedValue(0);

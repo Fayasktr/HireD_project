@@ -11,17 +11,17 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
-import { env } from '@config/env.config.js';
-import { createApp } from '../../src/app.js';
-import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { env } from '@config/env.config';
+import { createApp } from '../../src/app';
+import { createAdminOrdersModule } from '../../src/modules/admin-orders/index';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 import {
   AdminOrderEntity,
   OrderSource,
   OrderStatus,
   TriageOrderEntity,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { IEmailService } from '../../src/shared/utils/email.util.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
+import { IEmailService } from '../../src/shared/utils/email.util';
 
 describe('Admin Orders API Routes Integration Tests (ADM-012 / US-032)', () => {
   let repo: InMemoryAdminOrdersRepository;
@@ -731,7 +731,11 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
       contactPhone: '+919876543210',
       contactEmail: 'jane@acmefleet.com',
     });
-    expect(order.vehicleNeeded).toBeUndefined();
+    expect(order.vehicleNeeded).toBe('Tata Ace (1.5T)');
+    expect(order.automatic).toBe(false);
+    expect(order.isElectric).toBe(false);
+    expect(order.contactName).toBe('Mohan Lal');
+    expect(order.contactPhone).toBe('+919447111222');
     expect(suggestedDrivers).toHaveLength(1);
     expect(suggestedDrivers[0].driverCode).toBe('DRV-101');
     expect(suggestedDrivers[0].fullName).toBe('Biju Varghese');
@@ -876,6 +880,222 @@ describe('Order Detail Inspection & Driver Match Suggestions API Integration Tes
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('NOT_FOUND');
     expect(res.body.error.message).toContain('Order not found');
+  });
+
+  it('GET /api/v1/staff/orders/:id and /triage - return dual-vehicle VEHICLE_CHANGE data, OTHER_WORKS, RETURN, B2C, and dual-matched drivers', async () => {
+    const vcId = 'f1111111-1111-1111-1111-111111111111';
+    const retId = 'f2222222-2222-2222-2222-222222222222';
+    const owId = 'f3333333-3333-3333-3333-333333333333';
+    const b2cId = 'f4444444-4444-4444-4444-444444444444';
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: vcId,
+        code: 'ORD-20261025-VC99',
+        status: OrderStatus.ACCEPTED,
+        source: OrderSource.B2B_PORTAL,
+        companyId,
+        entityType: 'B2B',
+        category: 'VEHICLE_CHANGE',
+        pickupAddress: 'Edappally Showroom',
+        pickupShortName: 'Edappally',
+        pickupLatitude: 10.02,
+        pickupLongitude: 76.31,
+        dropAddress: 'Vyttila Hub',
+        dropShortName: 'Vyttila',
+        dropLatitude: 9.96,
+        dropLongitude: 76.31,
+        scheduledAt: orderScheduledAt,
+        reportingAt: new Date('2026-10-25T09:45:00.000Z'),
+        vehicleId: 'v-1',
+        vehicle: {
+          id: 'v-1',
+          vehicleType: 'SUV_MUV',
+          fuelType: 'DIESEL',
+          transmission: 'AUTOMATIC',
+          vehicleNumber: 'KL-07-VC-1001',
+          makeAndModel: 'Toyota Fortuner',
+        },
+        secondaryVehicleId: 'v-2',
+        secondaryVehicle: {
+          id: 'v-2',
+          vehicleType: 'SEDAN',
+          fuelType: 'ELECTRIC',
+          transmission: 'AUTOMATIC',
+          vehicleNumber: 'KL-07-VC-2002',
+          makeAndModel: 'Hyundai Ioniq 5',
+        },
+        vehicleNeeded: 'SUV_MUV',
+        automatic: true,
+        isElectric: false,
+        contactName: 'Service Head',
+        contactPhone: '+919447999001',
+        contactEmail: 'service@acmefleet.com',
+        additionalPhones: ['+919447999002'],
+        notes: null,
+        distanceKm: 12,
+        etaMinutes: 25,
+        amount: 1600,
+        fareConfirmedAt: new Date(),
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: '4321',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: retId,
+        code: 'ORD-20261025-RET1',
+        status: OrderStatus.HELD_FOR_CREDIT_APPROVAL,
+        source: OrderSource.B2B_PORTAL,
+        companyId,
+        entityType: 'B2B',
+        category: 'RETURN',
+        yardRuleRequired: true,
+        isCreditHeld: true,
+        creditHeldReason: 'Over monthly revolving limit',
+        pickupAddress: 'MG Road Customer',
+        pickupLatitude: 9.97,
+        pickupLongitude: 76.28,
+        dropAddress: 'Kalamassery Yard',
+        dropLatitude: 10.05,
+        dropLongitude: 76.33,
+        scheduledAt: orderScheduledAt,
+        reportingAt: new Date('2026-10-25T09:45:00.000Z'),
+        vehicleNeeded: 'SEDAN',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Yard Supervisor',
+        contactPhone: '+919447888001',
+        yardReceiverOtp: '7654',
+        notes: null,
+        distanceKm: 15,
+        etaMinutes: 30,
+        amount: 1100,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: '7654',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: owId,
+        code: 'ORD-20261025-OW01',
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.B2B_PORTAL,
+        companyId,
+        entityType: 'B2B',
+        category: 'OTHER_WORKS',
+        workType: 'Periodic Service',
+        otpRequired: false,
+        yardRuleRequired: false,
+        customChecklistConfig: [{ id: 'c1', label: 'Job card signed', type: 'BOOLEAN', required: true }],
+        pickupAddress: 'Company Garage',
+        pickupLatitude: 9.98,
+        pickupLongitude: 76.29,
+        dropAddress: 'Authorized Service Center',
+        dropLatitude: 10.01,
+        dropLongitude: 76.32,
+        scheduledAt: orderScheduledAt,
+        vehicleNeeded: 'HATCHBACK_COMPACT',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Fleet Coordinator',
+        contactPhone: '+919447777001',
+        notes: null,
+        distanceKm: 8,
+        etaMinutes: 20,
+        amount: null,
+        fareConfirmedAt: null,
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedOrder(
+      new AdminOrderEntity({
+        id: b2cId,
+        code: 'ORD-20261025-B2C1',
+        status: OrderStatus.RECEIVED,
+        source: OrderSource.ADMIN_DIRECT,
+        companyId: '00000000-0000-0000-0000-000000000000',
+        entityType: 'B2C',
+        category: 'B2C',
+        b2cType: 'ROUND_TRIP',
+        pickupAddress: 'Aluva Metro',
+        pickupLatitude: 10.10,
+        pickupLongitude: 76.35,
+        dropAddress: 'Cochin Airport',
+        dropLatitude: 10.15,
+        dropLongitude: 76.40,
+        scheduledAt: orderScheduledAt,
+        vehicleNeeded: 'SEDAN',
+        automatic: false,
+        isElectric: false,
+        contactName: 'Anjali Menon',
+        contactPhone: '+919847123456',
+        b2cLinkOtp: '3344',
+        notes: null,
+        distanceKm: 11,
+        etaMinutes: 22,
+        amount: 950,
+        fareConfirmedAt: new Date(),
+        fareConfirmedBy: null,
+        fareAdjustmentNote: null,
+        deliveryOtp: '3344',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+
+    repo.seedDriver({
+      id: 'd-single',
+      driverCode: 'DRV-SINGLE',
+      fullName: 'Single SUV Driver',
+      phone: '+919800055501',
+      status: 'ACTIVE',
+      vehicleType: 'SUV_MUV',
+      vehicleTypes: ['SUV_MUV'],
+    });
+    repo.seedDriver({
+      id: 'd-dual',
+      driverCode: 'DRV-DUAL',
+      fullName: 'Dual Qualified Driver',
+      phone: '+919800055502',
+      status: 'ACTIVE',
+      vehicleType: 'SUV_MUV',
+      vehicleTypes: ['SUV_MUV', 'SEDAN'],
+    });
+
+    const vcDetailRes = await request(app).get(`/api/v1/staff/orders/${vcId}`).expect(200);
+    expect(vcDetailRes.body.data.order.category).toBe('VEHICLE_CHANGE');
+    expect(vcDetailRes.body.data.order.secondaryVehicle?.vehicleNumber).toBe('KL-07-VC-2002');
+    expect(vcDetailRes.body.data.suggestedDrivers.map((d: any) => d.driverCode)).toEqual(['DRV-DUAL']);
+
+    const triageRes = await request(app).get('/api/v1/staff/orders/triage?limit=20').expect(200);
+    const byId = new Map<string, any>(
+      triageRes.body.data.items.map((item: any) => [item.id, item])
+    );
+
+    expect(byId.get(vcId).secondaryVehicle?.makeAndModel).toBe('Hyundai Ioniq 5');
+    expect(byId.get(retId).yardReceiverOtp).toBe('7654');
+    expect(byId.get(retId).isCreditHeld).toBe(true);
+    expect(byId.get(owId).workType).toBe('Periodic Service');
+    expect(byId.get(owId).otpRequired).toBe(false);
+    expect(byId.get(owId).customChecklistConfig).toHaveLength(1);
+    expect(byId.get(b2cId).entityType).toBe('B2C');
+    expect(byId.get(b2cId).b2cType).toBe('ROUND_TRIP');
+    expect(byId.get(b2cId).b2cLinkOtp).toBe('3344');
   });
 });
 

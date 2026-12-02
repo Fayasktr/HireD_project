@@ -2,7 +2,7 @@ import type {
   DriverDocumentSide,
   DriverDocumentStatus,
   DriverDocumentType,
-} from '../../../shared/driver-documents/index.js';
+} from '../../../shared/driver-documents/index';
 
 export {
   DRIVER_DOCUMENT_TYPES,
@@ -18,7 +18,7 @@ export {
   type DriverDocumentRecord,
   type CompletePassbookUploadDto,
   type UploadUrlResult,
-} from '../../../shared/driver-documents/index.js';
+} from '../../../shared/driver-documents/index';
 
 export interface DriverOnboardingRecord {
   id: string;

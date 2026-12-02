@@ -29,8 +29,9 @@
 - **Time Standard:** Store timestamps in UTC (`TIMESTAMPTZ` / ISO 8601); format presentation in IST (`UTC+05:30`) where required.
 
 ### Verification Commands (run inside `backend/`)
-- Type-check / Lint: `npm run lint` (`tsc --noEmit`)
-- Build: `npm run build` (`prisma generate` + `tsc -p tsconfig.build.json`)
+- Type-check: `npm run typecheck`
+- Lint and type-check: `npm run lint`
+- Build: `npm run build` (Prisma Client generation and Node-ready TypeScript ESM emit)
 - Tests: `npm test` (`vitest run --pool=forks`)
 - Prisma migrations & client: `npm run prisma:migrate`, `npm run prisma:migrate:deploy`, `npm run prisma:generate`
 
@@ -45,6 +46,7 @@ HTTP Request → Middleware → Routes → Controller → Service → Repository
 Reverse imports (e.g., Repository importing Service, or Service accepting Express `req`/`res`) are forbidden.
 
 ### Import Conventions (`@` Path Aliases)
+- Omit extensions when importing internal TypeScript modules. Keep the extensions on real JavaScript and JSON imports when Node requires them.
 - Always use `@` path aliases instead of deep relative paths (`../../...` or `../../../...`):
   - `@config/*` → `src/config/*`
   - `@shared/*` → `src/shared/*`
@@ -69,9 +71,9 @@ Create only the subdirectories/files a module actually needs.
 
 ### Shared Kernel (`backend/src/shared/`)
 - Reuse shared utilities instead of duplicating code across modules:
-  - Responses: `sendSuccess` / `sendError` in `@shared/utils/response.util.js`
-  - Async handler: `@shared/utils/async.handler.util.js`
-  - Logging: `@shared/utils/logger.util.js`
+  - Responses: `sendSuccess` / `sendError` in `@shared/utils/response.util`
+  - Async handler: `@shared/utils/async.handler.util`
+  - Logging: `@shared/utils/logger.util`
   - Errors: `@shared/errors/` (`AppError` subclasses)
   - Auth & validation middleware: `@shared/middleware/`
 - **Module encapsulation:** Never deep-import another module's internal files. Communicate through exported service/port interfaces or shared contracts.

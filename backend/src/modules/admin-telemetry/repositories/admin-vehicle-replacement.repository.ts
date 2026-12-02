@@ -6,8 +6,8 @@
  * ==============================================================================
  */
 
-import { ConflictError } from '@shared/errors/app.error.js';
-import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util.js';
+import { ConflictError } from '@shared/errors/app.error';
+import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util';
 import { Prisma, PrismaClient } from '@prisma/client';
 import {
   IAdminVehicleReplacementRepository,
@@ -15,7 +15,7 @@ import {
   VehicleForReplacementRecord,
   ReplaceVehicleTxInput,
   ReplaceVehicleTxResult,
-} from '../types/admin-vehicle-replacement.types.js';
+} from '../types/admin-vehicle-replacement.types';
 
 export class PrismaAdminVehicleReplacementRepository implements IAdminVehicleReplacementRepository {
   constructor(private readonly prisma: PrismaClient) {}

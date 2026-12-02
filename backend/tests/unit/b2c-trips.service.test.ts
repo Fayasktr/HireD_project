@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { IB2CTripsRepository } from '@modules/b2c-trips/repositories/b2c-trips.repository.js';
-import { B2CTripsService } from '@modules/b2c-trips/services/b2c-trips.service.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { IB2CTripsRepository } from '@modules/b2c-trips/repositories/b2c-trips.repository';
+import { createB2CTripSchema } from '@modules/b2c-trips/validations/b2c-trips.validation';
+import { B2CTripsService } from '@modules/b2c-trips/services/b2c-trips.service';
 
 describe('B2CTripsService Unit Tests', () => {
   let repository: IB2CTripsRepository;
@@ -123,6 +124,61 @@ describe('B2CTripsService Unit Tests', () => {
       expect(result.driver.fullName).toBe('Rajesh Kumar');
       expect(result.trackingUrl).toContain('https://track.hired.com/t/');
       expect(result.dropOtp).toHaveLength(6);
+    });
+
+    it('forwards explicit map coordinates and computes transit estimate on createB2CTrip', async () => {
+      (repository.createB2CTripWithDetails as any).mockResolvedValue({
+        trip: {
+          id: 'trip-2',
+          code: 'B2C-654321-101',
+          scheduledAt: new Date('2026-11-25T10:00:00Z'),
+          status: 'ASSIGNED',
+          createdAt: new Date(),
+        },
+        b2cDetail: {
+          customerName: 'Aarav Patel',
+          customerPhone: '+919876543210',
+          trackingToken: 'mock-token-coords',
+        },
+        package: null,
+        driver: {
+          id: 'driver-1',
+          driverCode: 'DRV-101',
+          user: { fullName: 'Rajesh Kumar', phone: '+919999988888' },
+        },
+        route: { pickupAddress: 'Edappally Toll, Kochi', dropAddress: 'Cochin International Airport' },
+        execution: { dropOtp: '123456' },
+      });
+
+      const parsed = createB2CTripSchema.parse({
+        tripType: 'ONE_WAY',
+        customerName: 'Aarav Patel',
+        customerPhone: '+919876543210',
+        pickupAddress: 'Edappally Toll, Kochi',
+        pickupLatitude: 10.0261,
+        pickupLongitude: 76.3125,
+        dropAddress: 'Cochin International Airport',
+        dropLatitude: 10.152,
+        dropLongitude: 76.4019,
+        driverId: '11111111-1111-4111-8111-111111111111',
+        scheduledAt: '2026-11-25T10:00:00Z',
+      });
+
+      await service.createB2CTrip(parsed);
+
+      expect(repository.createB2CTripWithDetails).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pickupLatitude: 10.0261,
+          pickupLongitude: 76.3125,
+          destinationLatitude: 10.152,
+          destinationLongitude: 76.4019,
+          distanceKm: expect.any(Number),
+          etaMinutes: expect.any(Number),
+        }),
+      );
+      const callArg = (repository.createB2CTripWithDetails as any).mock.calls[0][0];
+      expect(callArg.distanceKm).toBeGreaterThan(15);
+      expect(callArg.etaMinutes).toBeGreaterThan(30);
     });
   });
 

@@ -3,38 +3,32 @@
  * Conforms to Liskov Substitution Principle (LSP) across fleet and booking modules.
  */
 
-export type VehicleCategory =
-  | 'car'
-  | 'pickup'
-  | 'van'
-  | 'traveller'
-  | 'sedan'
-  | 'suv'
-  | 'luxury'
-  | 'hatchback'
-  | 'commercial';
+import {
+  INLINE_VEHICLE_CATEGORIES,
+  INLINE_VEHICLE_FUEL_TYPES,
+  VEHICLE_CATEGORIES,
+  VEHICLE_FUEL_TYPES,
+  VEHICLE_STATUS,
+  VEHICLE_TRANSMISSIONS,
+} from '../constants/vehicleConstants';
 
-export type VehicleTransmission = 'manual' | 'automatic';
+export type VehicleCategory = (typeof VEHICLE_CATEGORIES)[number];
+
+export type VehicleTransmission = (typeof VEHICLE_TRANSMISSIONS)[number];
 export type TransmissionType = VehicleTransmission;
 
-export type VehicleFuelType =
-  | 'diesel'
-  | 'petrol'
-  | 'electric'
-  | 'cng'
-  | 'hybrid'
-  | 'non-electric';
+export type VehicleFuelType = (typeof VEHICLE_FUEL_TYPES)[number];
 export type FuelType = VehicleFuelType;
 
 export interface InlineVehicleInput {
   makeAndModel: string;
   registrationNumber: string;
-  vehicleType: 'car' | 'pickup' | 'van' | 'traveller';
-  transmission: 'manual' | 'automatic';
-  fuelType: 'diesel' | 'petrol' | 'electric' | 'cng';
+  vehicleType: (typeof INLINE_VEHICLE_CATEGORIES)[number];
+  transmission: VehicleTransmission;
+  fuelType: (typeof INLINE_VEHICLE_FUEL_TYPES)[number];
 }
 
-export type VehicleStatus = 'available' | 'on_trip';
+export type VehicleStatus = (typeof VEHICLE_STATUS)[keyof typeof VEHICLE_STATUS];
 
 export interface CompanyVehicle {
   id: string;

@@ -1,6 +1,6 @@
-import { ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
-import { ICompanyVehiclesRepository } from '../repositories/company-vehicles.repository.js';
-import { CompanyVehicleRecord, CreateCompanyVehicleDto, ListCompanyVehiclesQuery, UpdateCompanyVehicleDto } from '../types/company-vehicles.types.js';
+import { ConflictError, NotFoundError } from '../../../shared/errors/app.error';
+import { ICompanyVehiclesRepository } from '../repositories/company-vehicles.repository';
+import { CompanyVehicleRecord, CreateCompanyVehicleDto, ListCompanyVehiclesQuery, UpdateCompanyVehicleDto } from '../types/company-vehicles.types';
 
 export interface ICompanyVehiclesService {
   create(companyId: string, vehicle: CreateCompanyVehicleDto): Promise<CompanyVehicleRecord>;

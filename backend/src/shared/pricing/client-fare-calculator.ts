@@ -1,6 +1,8 @@
 import { Prisma } from '@prisma/client';
 
-export type ClientPricingModeValue = 'EXCESS_KM' | 'PROGRESSIVE' | 'TOTAL_KM';
+import { ClientPricingMode } from '@prisma/client';
+
+export type ClientPricingModeValue = ClientPricingMode;
 
 type NumericLike = Prisma.Decimal | number | string;
 

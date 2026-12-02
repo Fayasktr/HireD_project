@@ -1,5 +1,6 @@
+import { TripCategory } from '@prisma/client';
 import { z } from 'zod';
-import { phoneSchema } from '@shared/validation/phone.js';
+import { phoneSchema } from '@shared/validation/phone';
 
 export const editPreStartTripSchema = z
   .object({
@@ -97,7 +98,7 @@ export const createBackdatedTripSchema = z
     evidencePhotos: z.array(z.string().trim().min(1).max(512)).max(10).optional().default([]),
     tripAmount: z.number().min(0).max(1000000).optional().default(0),
     driverSplitPercent: z.number().min(0).max(100).optional().default(70),
-    category: z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS']).optional().default('DELIVERY'),
+    category: z.enum([TripCategory.DELIVERY, TripCategory.RETURN, TripCategory.VEHICLE_CHANGE, TripCategory.OTHER_WORKS]).optional().default(TripCategory.DELIVERY),
   })
   .strict()
   .superRefine((data, ctx) => {

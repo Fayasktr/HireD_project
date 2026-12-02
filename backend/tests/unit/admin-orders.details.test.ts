@@ -10,14 +10,14 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 import {
   AdminOrderEntity,
   OrderStatus,
   OrderSource,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError } from '../../src/shared/errors/app.error.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
+import { NotFoundError } from '../../src/shared/errors/app.error';
 
 describe('AdminOrdersService - Order Details & Suggestions Unit Tests (ADM-014 / US-034)', () => {
   let repo: InMemoryAdminOrdersRepository;
@@ -448,6 +448,85 @@ describe('AdminOrdersService - Order Details & Suggestions Unit Tests (ADM-014 /
 
       expect(result.suggestedDrivers[3].fullName).toBe('Driver Alice');
       expect(result.suggestedDrivers[3].activeTripsCount).toBe(2);
+    });
+
+    it('requires compatible primary and secondary vehicle types for VEHICLE_CHANGE orders', async () => {
+      const vcScheduledAt = new Date('2026-10-25T10:00:00.000Z');
+      repo.seedOrder(
+        new AdminOrderEntity({
+          id: 'vc-order-1',
+          code: 'ORD-20261025-VC01',
+          status: OrderStatus.ACCEPTED,
+          source: OrderSource.B2B_PORTAL,
+          companyId,
+          entityType: 'B2B',
+          category: 'VEHICLE_CHANGE',
+          pickupAddress: 'Edappally Showroom',
+          pickupLatitude: 10.02,
+          pickupLongitude: 76.31,
+          dropAddress: 'Kakkanad Service Hub',
+          dropLatitude: 10.01,
+          dropLongitude: 76.34,
+          scheduledAt: vcScheduledAt,
+          vehicleId: 'veh-p1',
+          vehicle: {
+            id: 'veh-p1',
+            vehicleType: 'SUV_MUV',
+            fuelType: 'DIESEL',
+            transmission: 'AUTOMATIC',
+            vehicleNumber: 'KL-07-AA-1111',
+            makeAndModel: 'Toyota Fortuner',
+          },
+          secondaryVehicleId: 'veh-s1',
+          secondaryVehicle: {
+            id: 'veh-s1',
+            vehicleType: 'SEDAN',
+            fuelType: 'PETROL',
+            transmission: 'MANUAL',
+            vehicleNumber: 'KL-07-BB-2222',
+            makeAndModel: 'Honda City',
+          },
+          vehicleNeeded: 'SUV_MUV',
+          automatic: true,
+          isElectric: false,
+          contactName: 'Service Advisor',
+          contactPhone: '+919847000111',
+          notes: null,
+          distanceKm: 12,
+          etaMinutes: 25,
+          amount: 1400,
+          fareConfirmedAt: new Date(),
+          fareConfirmedBy: null,
+          fareAdjustmentNote: null,
+          deliveryOtp: '4321',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+      );
+
+      repo.seedDriver({
+        id: 'drv-only-primary',
+        driverCode: 'DRV-P1',
+        fullName: 'Only SUV Driver',
+        phone: '+919800010001',
+        status: 'ACTIVE',
+        vehicleType: 'SUV_MUV',
+        vehicleTypes: ['SUV_MUV'],
+      });
+
+      repo.seedDriver({
+        id: 'drv-both',
+        driverCode: 'DRV-BOTH',
+        fullName: 'Dual Qualified Driver',
+        phone: '+919800010002',
+        status: 'ACTIVE',
+        vehicleType: 'SUV_MUV',
+        vehicleTypes: ['SUV_MUV', 'SEDAN'],
+      });
+
+      const result = await service.getOrderDetailsWithSuggestions('vc-order-1');
+      expect(result.order.secondaryVehicle?.vehicleNumber).toBe('KL-07-BB-2222');
+      expect(result.suggestedDrivers.map((d) => d.driverCode)).toEqual(['DRV-BOTH']);
     });
   });
 });

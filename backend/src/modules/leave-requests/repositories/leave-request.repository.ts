@@ -6,14 +6,14 @@ import {
   Prisma,
   PrismaClient,
 } from '@prisma/client';
-import { BadRequestError } from '@shared/errors/app.error.js';
-import { toUtcDateOnly } from '@shared/utils/operating-hours.util.js';
+import { BadRequestError } from '@shared/errors/app.error';
+import { toUtcDateOnly } from '@shared/utils/operating-hours.util';
 import {
   FirstWeekAvailabilityEntryDto,
   ILeaveRequestRepository,
   LeaveRequestRecord,
   PromptCandidate,
-} from '../types/leave-request.types.js';
+} from '../types/leave-request.types';
 
 const leaveRequestInclude = {
   driver: {
@@ -103,16 +103,24 @@ export class PrismaLeaveRequestRepository implements ILeaveRequestRepository {
     return row ? mapRecord(row) : null;
   }
 
-  async findDriverCalendarRows(driverId: string, fromDate: string): Promise<LeaveRequestRecord[]> {
+  async findDriverCalendarRows(driverId: string, fromDate: string, checkInDate: string) {
     const rows = await this.prisma.leaveRequest.findMany({
       where: {
         driverId,
         forDate: { gte: toUtcDateOnly(fromDate) },
+        OR: [
+          { forDate: toUtcDateOnly(checkInDate) },
+          { responseStatus: AvailabilityResponseStatus.NO },
+        ],
       },
       orderBy: { forDate: 'asc' },
-      include: leaveRequestInclude,
+      select: { forDate: true, responseStatus: true, requestStatus: true, promptSentAt: true },
     });
-    return rows.map(mapRecord);
+    return rows.map((row) => ({
+      ...row,
+      forDate: toIsoDate(row.forDate),
+      promptSentAt: row.promptSentAt?.toISOString() ?? null,
+    }));
   }
 
   async upsertDriverAvailable(driverId: string, forDate: string): Promise<LeaveRequestRecord> {
@@ -309,30 +317,28 @@ export class PrismaLeaveRequestRepository implements ILeaveRequestRepository {
     forDate: string,
   ): Promise<{ seededCount: number; candidates: PromptCandidate[] }> {
     const dateVal = toUtcDateOnly(forDate);
-    const activeDrivers = await this.prisma.driver.findMany({
-      where: { status: DriverStatus.ACTIVE },
+    const driversMissingPrompt = await this.prisma.driver.findMany({
+      where: {
+        status: DriverStatus.ACTIVE,
+        leaveRequests: { none: { forDate: dateVal } },
+      },
       select: { id: true },
     });
 
-    if (activeDrivers.length === 0) {
-      return { seededCount: 0, candidates: [] };
-    }
-
-    const activeIds = activeDrivers.map((d) => d.id);
-    const created = await this.prisma.leaveRequest.createMany({
-      data: activeIds.map((driverId) => ({
+    const seededCount = driversMissingPrompt.length === 0 ? 0 : (await this.prisma.leaveRequest.createMany({
+      data: driversMissingPrompt.map(({ id: driverId }) => ({
         driverId,
         forDate: dateVal,
         responseStatus: AvailabilityResponseStatus.NOT_MARKED,
         requestStatus: LeaveRequestStatus.PENDING,
       })),
       skipDuplicates: true,
-    });
+    })).count;
 
     // fetch unprompted rows, skipping admin-marked off days (NO + APPROVED)
     const rows = await this.prisma.leaveRequest.findMany({
       where: {
-        driverId: { in: activeIds },
+        driver: { status: DriverStatus.ACTIVE },
         forDate: dateVal,
         promptSentAt: null,
         NOT: {
@@ -351,7 +357,7 @@ export class PrismaLeaveRequestRepository implements ILeaveRequestRepository {
     });
 
     return {
-      seededCount: created.count,
+      seededCount,
       candidates: rows.map((r) => ({
         id: r.id,
         driverId: r.driverId,

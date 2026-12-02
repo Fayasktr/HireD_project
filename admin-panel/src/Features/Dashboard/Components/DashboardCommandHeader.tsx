@@ -1,6 +1,7 @@
 import React from 'react'
 import { Calendar, MapPin, RefreshCw } from 'lucide-react'
 import { normalizeRole } from '@/Features/Auth/Utils/Permissions'
+import { STAFF_ROLES } from '@/Lib/Constants'
 import type { AuthAdmin } from '@/Features/Auth/Types'
 import type { Region } from '@/Features/Regions/Types'
 
@@ -38,13 +39,13 @@ export const DashboardCommandHeader: React.FC<DashboardCommandHeaderProps> = ({
   onRefresh,
   isRefreshing,
 }) => {
-  const roleKey = admin?.isSuperAdmin ? 'SUPER_ADMIN' : normalizeRole(admin?.role)
+  const roleKey = admin?.isSuperAdmin ? STAFF_ROLES.SUPER_ADMIN : normalizeRole(admin?.role)
   const headerTitle =
-    roleKey === 'ACCOUNTS'
+    roleKey === STAFF_ROLES.ACCOUNTS
       ? 'Finance & Billing'
-      : roleKey === 'HR'
+      : roleKey === STAFF_ROLES.HR
         ? 'HR & Recruitment'
-        : roleKey === 'ADMIN'
+        : roleKey === STAFF_ROLES.ADMIN
           ? 'Regional Overview'
           : 'Operations Overview'
   const singleRegionLabel = regions.length === 1 ? regions[0].name : admin?.regions?.[0] || 'Assigned Region'

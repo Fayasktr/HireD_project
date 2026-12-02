@@ -1,11 +1,11 @@
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
-import { ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles';
+import { ForbiddenError, NotFoundError } from '@shared/errors/app.error';
 import type {
   ITripActivityLogger,
   RecordTripActivityInput,
-} from '@shared/ports/trip-activity-logger.port.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+} from '@shared/ports/trip-activity-logger.port';
+import { logger } from '@shared/utils/logger.util';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import type {
   ITripLogsRepository,
   ITripLogsService,
@@ -14,13 +14,13 @@ import type {
   TripLogsListResultDto,
   TripLogsQueryDto,
   TripTimelineResultDto,
-} from '../types/trip-logs.types.js';
+} from '../types/trip-logs.types';
 import {
   applyPriceMasking,
   getEventTypesForCategory,
   mapRowToDto,
   synthesizeLegacyTripLogs,
-} from './trip-logs.mapper.js';
+} from './trip-logs.mapper';
 
 function formatIstTimestamp(isoString: string): string {
   return new Date(isoString).toLocaleString('en-IN', {

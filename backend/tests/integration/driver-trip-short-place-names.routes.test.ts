@@ -1,13 +1,13 @@
 import express from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { driverTokenService } from '@modules/driver-auth/services/driver-token.service.js';
-import { DriverTripsController } from '@modules/driver-trips/controllers/driver-trips.controller.js';
-import type { IDriverTripsRepository, TripRecord } from '@modules/driver-trips/repositories/driver-trips.repository.js';
-import { createDriverTripsRouter } from '@modules/driver-trips/routes/driver-trips.routes.js';
-import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service.js';
-import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
+import { driverTokenService } from '@modules/driver-auth/services/driver-token.service';
+import { DriverTripsController } from '@modules/driver-trips/controllers/driver-trips.controller';
+import type { IDriverTripsRepository, TripRecord } from '@modules/driver-trips/repositories/driver-trips.repository';
+import { createDriverTripsRouter } from '@modules/driver-trips/routes/driver-trips.routes';
+import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service';
+import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
 
 describe('Driver trip short place names API', () => {
   const driverId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -85,6 +85,7 @@ describe('Driver trip short place names API', () => {
     ];
 
     const tripsRepo: IDriverTripsRepository = {
+      findCompanyIdByOrderId: vi.fn().mockResolvedValue(null),
       findActiveByDriverId: vi.fn().mockImplementation(async (id: string) =>
         trips.filter((t) => t.driverId === id),
       ),
@@ -108,9 +109,7 @@ describe('Driver trip short place names API', () => {
     };
 
     const storageStub = {} as PrivateObjectStorage;
-    const service = new DriverTripsService(tripsRepo, storageStub, undefined, {
-      getForTrip: vi.fn().mockResolvedValue(null),
-    });
+    const service = new DriverTripsService(tripsRepo, storageStub);
     const controller = new DriverTripsController(service);
 
     app = express();

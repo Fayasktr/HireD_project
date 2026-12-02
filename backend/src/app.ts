@@ -1,5 +1,5 @@
-import { createFinancialLedgerModule } from './modules/financial-ledger/index.js';
-import { createCompanyStatementsRouter } from './modules/company-statements/index.js';
+import { createFinancialLedgerModule } from './modules/financial-ledger/index';
+import { createCompanyStatementsRouter } from './modules/company-statements/index';
 // ==============================================================================
 // Express Application Scaffolding
 // Configures middlewares, health check, auth routes, and error handlers
@@ -8,43 +8,45 @@ import { createCompanyStatementsRouter } from './modules/company-statements/inde
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import { env } from './config/env.config.js';
-import { prismaService } from './shared/database/prisma.js';
-import { createAdminProfileRouter } from './modules/admin-profile/index.js';
-import { requestLoggerMiddleware } from './shared/middleware/request.logger.middleware.js';
-import { errorHandlerMiddleware } from './shared/middleware/error.handler.middleware.js';
-import { createAuthModule, AuthModule } from './modules/auth/index.js';
-import { createDriverAuthModule } from './modules/driver-auth/index.js';
-import { createDriverOnboardingModule } from './modules/driver-onboarding/index.js';
-import { createAdminCompanyManagementModule, AdminCompanyManagementModule } from './modules/admin-company-management/index.js';
-import { createCompanyAuthModule, CompanyAuthModule } from './modules/company-auth/index.js';
-import { createDriverAvailabilityModule } from './modules/driver-availability/index.js';
-import { createLeaveRequestsModule, LeaveRequestsModule } from './modules/leave-requests/index.js';
-import { createDriverOnlineStatusModule } from './modules/driver-online-status/index.js';
-import { createDriverTripsModule } from './modules/driver-trips/index.js';
-import { createDriverWalletModule } from './modules/driver-wallet/index.js';
-import { createDriverDetailsModule } from './modules/driver-details/index.js';
-import { createSupportContactsModule } from './modules/support-contacts/index.js';
-import { createWorkTypeTemplatesModule } from './modules/work-type-templates/index.js';
-import { createCompanyTripRequestsModule, CompanyTripRequestsModule } from './modules/company-trip-requests/index.js';
-import { createCompanyVehiclesModule, CompanyVehiclesModule } from './modules/company-vehicles/index.js';
-import { createCompanyDashboardModule, CompanyDashboardModule } from './modules/company-dashboard/index.js';
-import { createAdminTelemetryModule, AdminTelemetryModule } from './modules/admin-telemetry/index.js';
-import { createAdminStatementsModule, AdminStatementsModule } from './modules/admin-statements/index.js';
-import { createAdminReportsModule, AdminReportsModule } from './modules/admin-reports/index.js';
-import { createAdminOrdersModule, AdminOrdersModule } from './modules/admin-orders/index.js';
-import { createAdminDriversModule, AdminDriversModule } from './modules/admin-drivers/index.js';
-import { createAdminExpensesModule, AdminExpensesModule } from './modules/admin-expenses/index.js';
-import { createAdminRecoveryModule, AdminRecoveryModule } from './modules/admin-recovery/index.js';
-import { createSuperAdminManagementModule, SuperAdminManagementModule } from './modules/super-admin-management/index.js';
-import { createRegionsModule, RegionsModule } from './modules/regions/index.js';
-import { createNotificationModule, NotificationModule } from './modules/notifications/index.js';
-import { createApprovalsModule } from './modules/admin-approvals/index.js';
-import { createPriceChartsModule } from './modules/admin-price-charts/index.js';
-import { createTripOdometerModule } from './modules/trip-odometer/index.js';
-import { createB2CTripsModule } from './modules/b2c-trips/index.js';
-import { createTripLogsModule } from './modules/trip-logs/index.js';
-import { createAdminDashboardModule, AdminDashboardModule } from './modules/admin-dashboard/index.js';
+import { env } from './config/env.config';
+import { prismaService } from './shared/database/prisma';
+import { createAdminProfileRouter } from './modules/admin-profile/index';
+import { requestLoggerMiddleware } from './shared/middleware/request.logger.middleware';
+import { errorHandlerMiddleware } from './shared/middleware/error.handler.middleware';
+import { sendError } from './shared/utils/response.util';
+import { createAuthModule, AuthModule } from './modules/auth/index';
+import { createDriverAuthModule } from './modules/driver-auth/index';
+import { createDriverOnboardingModule } from './modules/driver-onboarding/index';
+import { createAdminCompanyManagementModule, AdminCompanyManagementModule } from './modules/admin-company-management/index';
+import { createCompanyAuthModule, CompanyAuthModule } from './modules/company-auth/index';
+import { createDriverAvailabilityModule } from './modules/driver-availability/index';
+import { createLeaveRequestsModule, LeaveRequestsModule } from './modules/leave-requests/index';
+import { createDriverOnlineStatusModule } from './modules/driver-online-status/index';
+import { createDriverTripsModule } from './modules/driver-trips/index';
+import { createDriverWalletModule } from './modules/driver-wallet/index';
+import { createDriverDetailsModule } from './modules/driver-details/index';
+import { createSupportContactsModule } from './modules/support-contacts/index';
+import { createWorkTypeTemplatesModule } from './modules/work-type-templates/index';
+import { createCompanyTripRequestsModule, CompanyTripRequestsModule } from './modules/company-trip-requests/index';
+import { createCompanyVehiclesModule, CompanyVehiclesModule } from './modules/company-vehicles/index';
+import { createCompanyDashboardModule, CompanyDashboardModule } from './modules/company-dashboard/index';
+import { createAdminTelemetryModule, AdminTelemetryModule } from './modules/admin-telemetry/index';
+import { createAdminStatementsModule, AdminStatementsModule } from './modules/admin-statements/index';
+import { createAdminReportsModule, AdminReportsModule } from './modules/admin-reports/index';
+import { createAdminOrdersModule, AdminOrdersModule } from './modules/admin-orders/index';
+import { createAdminDriversModule, AdminDriversModule } from './modules/admin-drivers/index';
+import { createAdminExpensesModule, AdminExpensesModule } from './modules/admin-expenses/index';
+import { createAdminRecoveryModule, AdminRecoveryModule } from './modules/admin-recovery/index';
+import { createSuperAdminManagementModule, SuperAdminManagementModule } from './modules/super-admin-management/index';
+import { createRegionsModule, RegionsModule } from './modules/regions/index';
+import { createNotificationModule, NotificationModule } from './modules/notifications/index';
+import { createApprovalsModule } from './modules/admin-approvals/index';
+import { createPriceChartsModule } from './modules/admin-price-charts/index';
+import { createTripOdometerModule } from './modules/trip-odometer/index';
+import { createB2CTripsModule } from './modules/b2c-trips/index';
+import { createTripLogsModule } from './modules/trip-logs/index';
+import { createAdminDashboardModule, AdminDashboardModule } from './modules/admin-dashboard/index';
+import { ERROR_CODES } from '@shared/constants/error-codes';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -289,12 +291,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
 
   // Fallback 404 Handler for Unmounted Routes
   app.use((req: Request, res: Response) => {
-    return res.status(404).json({
-      success: false,
-      error: 'NotFound',
-      message: `Cannot ${req.method} ${req.path}. Route not found.`,
-      timestamp: new Date().toISOString(),
-    });
+    return sendError(res, ERROR_CODES.NOT_FOUND, `Cannot ${req.method} ${req.path}. Route not found.`, 404);
   });
 
   // Centralized Error Handling Middleware

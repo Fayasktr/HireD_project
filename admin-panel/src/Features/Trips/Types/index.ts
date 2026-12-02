@@ -1,26 +1,7 @@
+import type { TripStatus, VehicleRequirementType } from '../Constants/TripsConstants'
 import type { B2CTripType, B2CTripDetail } from './B2CTypes'
 
-export type TripStatus =
-  | 'ALL'
-  | 'UNASSIGNED'
-  | 'ASSIGNED'
-  | 'STARTED'
-  | 'COMPLETED'
-  | 'CANCELLED'
-  | 'CLOSED'
-  | 'FAILED'
-  | 'INTERRUPTED'
-
-export type VehicleRequirementType =
-  | 'Car'
-  | 'Pickup'
-  | 'Van'
-  | 'Traveller'
-  | 'Executive Sedan'
-  | 'SUV/MUV'
-  | 'Luxury/Premium'
-  | 'Hatchback/Compact'
-  | 'Commercial Van/Shuttle'
+export type { TripStatus, VehicleRequirementType }
 
 export interface TripLocationPoint {
   address: string
@@ -59,6 +40,8 @@ export interface Trip {
   companyShareAmount?: number
   status: 'UNASSIGNED' | 'ASSIGNED' | 'STARTED' | 'COMPLETED' | 'CANCELLED' | 'CLOSED' | 'FAILED' | 'INTERRUPTED'
   otpCode: string
+  yardReceiverOtp?: string | null
+  b2cLinkOtp?: string | null
   driverId?: string | null
   driverName?: string | null
   driverPhone?: string | null
@@ -120,6 +103,7 @@ export interface Trip {
       yardAddress?: string
       yardReceiverName?: string | null
       yardReceiverPhone?: string | null
+      yardReceiverOtp?: string | null
     }
     vehicleChangeDetails?: {
       handoverChecklist?: { keyHandoverConfirmed?: boolean; notes?: string | null } | null
@@ -129,6 +113,15 @@ export interface Trip {
       customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null
       customChecklistItems?: TripChecklistEvidenceItem[] | null
       otpRequired?: boolean
+    }
+    b2cDetails?: {
+      b2cType?: B2CTripType
+      customerName?: string | null
+      customerPhone?: string | null
+      customerEmail?: string | null
+      extraContactPhone?: string | null
+      trackingToken?: string | null
+      b2cLinkOtp?: string | null
     }
   } | null
   createdAt: string

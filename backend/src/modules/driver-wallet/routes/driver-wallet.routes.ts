@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { createDriverAccessTokenMiddleware } from '@modules/driver-auth/middlewares/driver-auth.middleware.js';
-import { asyncHandler } from '@shared/utils/async.handler.util.js';
-import { DriverWalletController } from '../controllers/driver-wallet.controller.js';
+import { createDriverAccessTokenMiddleware } from '@modules/driver-auth/middlewares/driver-auth.middleware';
+import { asyncHandler } from '@shared/utils/async.handler.util';
+import { DriverWalletController } from '../controllers/driver-wallet.controller';
 
 export function createDriverWalletRouter(controller: DriverWalletController): Router {
   const router = Router();

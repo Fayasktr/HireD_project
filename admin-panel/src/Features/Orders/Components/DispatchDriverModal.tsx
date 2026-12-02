@@ -18,6 +18,7 @@ import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
 import { Truck, CheckCircle2, RotateCcw } from 'lucide-react'
 import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
+import { formatOrderVehicleSummary } from '@/Features/Orders/Utils/OrderFormatters'
 
 interface DispatchDriverModalProps {
   order: Order | null
@@ -152,13 +153,29 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
 
       <div className="p-3 bg-gray-50 rounded-xl border border-border text-xs grid grid-cols-2 gap-2">
         <div>
-          <span className="text-text-muted">Vehicle Needed:</span>
-          <p className="font-semibold text-text mt-0.5">{order.vehicleNeeded.replace(/_/g, ' ')}</p>
+          <span className="text-text-muted">
+            {order.category === 'VEHICLE_CHANGE' ? 'Primary Vehicle:' : 'Vehicle Needed:'}
+          </span>
+          <p className="font-semibold text-text mt-0.5">
+            {formatOrderVehicleSummary(order.vehicle, order.vehicleNeeded)}
+          </p>
         </div>
         <div>
           <span className="text-text-muted">Vehicle Number:</span>
-          <p className="font-semibold text-text mt-0.5 font-mono">{order.vehicleNumber || '—'}</p>
+          <p className="font-semibold text-text mt-0.5 font-mono">
+            {order.vehicle?.vehicleNumber || order.vehicleNumber || '—'}
+          </p>
         </div>
+        {order.category === 'VEHICLE_CHANGE' && (order.secondaryVehicle || order.draftVehicleData) && (
+          <div className="col-span-2 pt-2 mt-1 border-t border-border flex items-center justify-between gap-2">
+            <span className="text-text-muted">Swap / Return Vehicle:</span>
+            <span className="font-semibold text-text font-mono">
+              {order.secondaryVehicle
+                ? formatOrderVehicleSummary(order.secondaryVehicle)
+                : order.draftVehicleData?.registrationNumber || 'Pending Verification'}
+            </span>
+          </div>
+        )}
       </div>
 
       <div>

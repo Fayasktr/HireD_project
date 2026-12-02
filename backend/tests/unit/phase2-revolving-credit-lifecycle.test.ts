@@ -10,10 +10,10 @@ import {
   releaseReservedCredit,
   reserveCompanyCredit,
   restoreUsedCreditOnPayment,
-} from '@shared/credit/revolving-credit.helper.js';
-import { OrderIntakeTriageService } from '@modules/admin-orders/services/order-intake-triage.service.js';
-import { AdminOrderEntity, OrderSource, OrderStatus } from '@modules/admin-orders/types/admin-orders.types.js';
-import { BadRequestError } from '@shared/errors/app.error.js';
+} from '@shared/credit/revolving-credit.helper';
+import { OrderIntakeTriageService } from '@modules/admin-orders/services/order-intake-triage.service';
+import { AdminOrderEntity, OrderSource, OrderStatus } from '@modules/admin-orders/types/admin-orders.types';
+import { BadRequestError } from '@shared/errors/app.error';
 
 describe('Phase 2 Workstream 2: Revolving Credit Limit Lifecycle', () => {
   it('computes client charge from matching ClientPriceChart band', async () => {

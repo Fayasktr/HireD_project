@@ -1,45 +1,20 @@
-export type DriverStatus =
-  | 'PENDING_ONBOARDING'
-  | 'PENDING_REVIEW'
-  | 'ACTIVE'
-  | 'SUSPENDED'
+import type {
+  DriverDocumentSide,
+  DriverDocumentStatus,
+  DriverDocumentType,
+  DriverStatus,
+  DriverType,
+  DriverVerificationStage,
+} from '../Constants/DriversConstants'
 
-export type DriverType =
-  | 'SALARIED'
-  | 'COMMISSION_FULL_TIME'
-  | 'COMMISSION_PART_TIME'
-  | 'OUTSOURCED'
-
-export type DriverVerificationStage =
-  | 'SUBMITTED'
-  | 'UNDER_REVIEW'
-  | 'VERIFIED'
-  | 'REJECTED'
-  | 'APPROVED'
-  | 'ACTIVE'
-
-export type DriverDocumentType =
-  | 'PCC'
-  | 'PAN'
-  | 'AADHAAR'
-  | 'DRIVING_LICENCE'
-  | 'PASSBOOK'
-
-export type DriverDocumentSide =
-  | 'SINGLE'
-  | 'FRONT'
-  | 'BACK'
-
-export type DriverDocumentStatus =
-  | 'PENDING_UPLOAD'
-  | 'UPLOADED'
-  | 'PENDING_REVIEW'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'MISSING'
-  | 'NOT_UPLOADED'
-  | 'RE_UPLOADED'
-  | 'UNDER_REVIEW'
+export type {
+  DriverDocumentSide,
+  DriverDocumentStatus,
+  DriverDocumentType,
+  DriverStatus,
+  DriverType,
+  DriverVerificationStage,
+}
 
 export interface DriverDocumentItem {
   id: string

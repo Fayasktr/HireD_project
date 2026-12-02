@@ -26,7 +26,7 @@ import {
   RejectAdminOrderDto,
   RejectedOrderResponseDto,
   RejectOrderRepoInput,
-} from './admin-orders.analytics.types.js';
+} from './admin-orders.analytics.types';
 import {
   AdminOrderDetailEntity,
   CountTriageOrdersParams,
@@ -36,7 +36,7 @@ import {
   SuggestedDriverDto,
   TriageOrderEntity,
   TriageOrdersResponseDto,
-} from './admin-orders.triage.types.js';
+} from './admin-orders.triage.types';
 import {
   AdminTripEntity,
   BackdatedReviewItemDto,
@@ -62,13 +62,13 @@ import {
   ReassignTripRepoInput,
   TripAmountRecord,
   TripEditAuditEntry,
-} from './admin-orders.dispatch.types.js';
+} from './admin-orders.dispatch.types';
 import {
   OrderAttemptTreeDbRecord,
   OrderAttemptTreeResponseDto,
   OrderRecoveryTreeDbRecord,
   OrderRecoveryTreeResponseDto,
-} from './admin-orders.trees.types.js';
+} from './admin-orders.trees.types';
 import {
   FreezeOrderPayrollDto,
   FreezeOrderPayrollRepoInput,
@@ -87,13 +87,13 @@ import {
   SplitPayoutDto,
   SplitPayoutRepoInput,
   SplitPayoutResponseDto,
-} from './admin-orders.payroll.types.js';
+} from './admin-orders.payroll.types';
 
-export * from './admin-orders.analytics.types.js';
-export * from './admin-orders.triage.types.js';
-export * from './admin-orders.dispatch.types.js';
-export * from './admin-orders.trees.types.js';
-export * from './admin-orders.payroll.types.js';
+export * from './admin-orders.analytics.types';
+export * from './admin-orders.triage.types';
+export * from './admin-orders.dispatch.types';
+export * from './admin-orders.trees.types';
+export * from './admin-orders.payroll.types';
 
 export interface IAdminOrdersRepository {
   getOrderAnalyticsBuckets(range: OrderAnalyticsRange): Promise<OrderAnalyticsBucketRecord[]>;
@@ -115,8 +115,8 @@ export interface IAdminOrdersRepository {
     pickupLatitude?: number | null;
     pickupLongitude?: number | null;
   }): Promise<SuggestedDriverDto[]>;
-  findDriverForDispatch(driverId: string): Promise<DispatchCandidateDriverDto | null>;
-  listCandidateDrivers?(filter?: { regionId?: string; regionIds?: string[] }): Promise<DispatchCandidateDriverDto[]>;
+  findDriverForDispatch(driverId: string, forDate?: Date): Promise<DispatchCandidateDriverDto | null>;
+  listCandidateDrivers(filter: { forDate: Date; regionId?: string; regionIds?: string[] }): Promise<DispatchCandidateDriverDto[]>;
   atomicDispatchOrder(orderId: string, input: CreateTripFromOrderRepoInput): Promise<DispatchedOrderResult>;
   findTripById(tripId: string): Promise<AdminTripEntity | null>;
   reassignTripDriver(
@@ -138,21 +138,21 @@ export interface IAdminOrdersRepository {
     distanceKm: number,
     etaMinutes: number,
   ): Promise<DirectTripResponseDto>;
-  findDirectTripById?(id: string): Promise<BackdatedTripRecord | null>;
+  findDirectTripById(id: string): Promise<BackdatedTripRecord | null>;
   approveBackdatedTrip(id: string, approverStaffId: string): Promise<BackdatedTripRecord>;
-  rejectBackdatedTrip?(id: string, reviewerStaffId: string, reason: string): Promise<BackdatedTripRecord>;
-  createBackdatedTrip?(dto: CreateBackdatedTripDto, creatorAdminId: string): Promise<BackdatedReviewItemDto>;
-  findPendingBackdatedReviews?(page: number, limit: number, regionIds?: string[]): Promise<{ items: BackdatedReviewItemDto[]; total: number }>;
-  findReviewerAdminUserIds?(excludeAdminId: string): Promise<string[]>;
-  findPreStartTripById?(tripId: string): Promise<PreStartTripRecord | null>;
-  applyPreStartTripEdit?(
+  rejectBackdatedTrip(id: string, reviewerStaffId: string, reason: string): Promise<BackdatedTripRecord>;
+  createBackdatedTrip(dto: CreateBackdatedTripDto, creatorAdminId: string): Promise<BackdatedReviewItemDto>;
+  findPendingBackdatedReviews(page: number, limit: number, regionIds?: string[]): Promise<{ items: BackdatedReviewItemDto[]; total: number }>;
+  findReviewerAdminUserIds(excludeAdminId: string): Promise<string[]>;
+  findPreStartTripById(tripId: string): Promise<PreStartTripRecord | null>;
+  applyPreStartTripEdit(
     tripId: string,
     dto: EditPreStartTripDto,
     auditLog: TripEditAuditEntry[],
     onBeforeCommit?: (tx: Prisma.TransactionClient, updated: PreStartTripRecord) => Promise<void>,
   ): Promise<PreStartTripRecord>;
-  findTripForAmountEdit?(tripId: string): Promise<TripAmountRecord | null>;
-  applyTripAmountEdit?(params: {
+  findTripForAmountEdit(tripId: string): Promise<TripAmountRecord | null>;
+  applyTripAmountEdit(params: {
     tripId: string;
     code: string;
     status: string;
@@ -165,16 +165,16 @@ export interface IAdminOrdersRepository {
     auditLog: TripEditAuditEntry[];
     onBeforeCommit?: (tx: Prisma.TransactionClient) => Promise<void>;
   }): Promise<EditTripAmountResultDto>;
-  checkCompanyCredit?(companyId: string, distanceKm: number | null, explicitAmount?: number | null): Promise<{
+  checkCompanyCredit(companyId: string, distanceKm: number | null, explicitAmount?: number | null): Promise<{
     exceedsCredit: boolean;
     estimatedCharge: number;
     availableCredit: number;
   }>;
-  estimateOrderClientCharge?(companyId: string | null, distanceKm: number | null): Promise<number>;
-  getOrderFareEstimateContext?(orderId: string, driverId?: string): Promise<OrderEstimateContextRecord | null>;
-  reserveCompanyCredit?(companyId: string, amount: number): Promise<void>;
-  notifyCreditHold?(companyId: string, orderCode: string, estimatedCharge: number, availableCredit: number): Promise<void>;
-  decideCreditHoldOrder?(orderId: string, input: {
+  estimateOrderClientCharge(companyId: string | null, distanceKm: number | null): Promise<number>;
+  getOrderFareEstimateContext(orderId: string, driverId?: string): Promise<OrderEstimateContextRecord | null>;
+  reserveCompanyCredit(companyId: string, amount: number): Promise<void>;
+  notifyCreditHold(companyId: string, orderCode: string, estimatedCharge: number, availableCredit: number): Promise<void>;
+  decideCreditHoldOrder(orderId: string, input: {
     status: OrderStatus;
     isCreditHeld: boolean;
     creditHeldReason: string | null;

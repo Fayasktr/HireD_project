@@ -62,6 +62,7 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
   const [opsOverrideConfirm, setOpsOverrideConfirm] = useState(false)
   const [activeMapPicker, setActiveMapPicker] = useState<'pickup' | 'destination' | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   const editMutation = useEditPreStartTrip()
   const { data: driversData } = useDrivers({ status: 'ACTIVE' }, { enabled: isOpen })
@@ -86,32 +87,59 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
   // pre-start and active trips are editable by authorized staff
   const isEditable = trip.isEditable ?? trip.status === 'ASSIGNED'
 
+  const scrollToField = (elementId: string) => {
+    const el = document.getElementById(elementId)
+    if (!el) return
+    el.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+    el.focus?.({ preventScroll: true })
+  }
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev
+      const next = { ...prev }
+      delete next[field]
+      return next
+    })
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
+    setFieldErrors({})
 
     if (!isEditable) {
       setErrorMessage('Only trips that have not started can be edited.')
       return
     }
-    if (requiresOverride && !opsOverrideConfirm) {
-      setErrorMessage('Please confirm the dispatch override for this driver.')
-      return
+
+    const nextErrors: Record<string, string> = {}
+    let firstInvalidId: string | null = null
+
+    const markError = (field: string, elementId: string, msg: string) => {
+      nextErrors[field] = msg
+      if (!firstInvalidId) firstInvalidId = elementId
     }
+
     if (!pickupAddress.trim() || pickupAddress.trim().length < 5) {
-      setErrorMessage('Pickup address must be at least 5 characters.')
-      return
+      markError('pickupAddress', 'edit-pickup-address', 'Pickup address must be at least 5 characters.')
     }
     if (!dropAddress.trim() || dropAddress.trim().length < 5) {
-      setErrorMessage('Drop address must be at least 5 characters.')
-      return
+      markError('dropAddress', 'edit-drop-address', 'Drop address must be at least 5 characters.')
     }
     if (contactName.trim() && contactName.trim().length < 2) {
-      setErrorMessage('Contact name must be at least 2 characters.')
-      return
+      markError('contactName', 'edit-contact-name', 'Contact name must be at least 2 characters.')
     }
     if (reason.trim().length < 5) {
-      setErrorMessage('Mandatory edit reason is required (minimum 5 characters).')
+      markError('reason', 'edit-trip-reason', 'Mandatory edit reason is required (minimum 5 characters).')
+    }
+    if (requiresOverride && !opsOverrideConfirm) {
+      markError('opsOverrideConfirm', 'ops-override-confirm', 'Please confirm the dispatch override for this driver.')
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors)
+      if (firstInvalidId) scrollToField(firstInvalidId)
       return
     }
 
@@ -179,7 +207,7 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="edit-scheduled-at" className="text-xs font-semibold text-text block mb-1">
-                Scheduled Pickup Time (IST) <span className="text-rose-500">*</span>
+                Trip Start Time (IST) <span className="text-rose-500">*</span>
               </label>
               <Input
                 id="edit-scheduled-at"
@@ -189,6 +217,17 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
                 onChange={(e) => setScheduledAt(e.target.value)}
                 disabled={!isEditable}
               />
+              {scheduledAt && !Number.isNaN(new Date(scheduledAt).getTime()) && (
+                <p className="text-[11px] text-primary font-medium mt-1">
+                  Driver can report from{' '}
+                  {new Date(new Date(scheduledAt).getTime() - 60 * 60 * 1000).toLocaleTimeString('en-IN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true,
+                  })}{' '}
+                  (up to 1 hr before trip start)
+                </p>
+              )}
             </div>
 
             <div>
@@ -230,7 +269,11 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
                 required
                 placeholder="Enter complete pickup location"
                 value={pickupAddress}
-                onChange={(e) => setPickupAddress(e.target.value)}
+                onChange={(e) => {
+                  setPickupAddress(e.target.value)
+                  clearFieldError('pickupAddress')
+                }}
+                error={fieldErrors.pickupAddress}
                 disabled={!isEditable}
               />
             </div>
@@ -256,7 +299,11 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
                 required
                 placeholder="Enter destination location"
                 value={dropAddress}
-                onChange={(e) => setDropAddress(e.target.value)}
+                onChange={(e) => {
+                  setDropAddress(e.target.value)
+                  clearFieldError('dropAddress')
+                }}
+                error={fieldErrors.dropAddress}
                 disabled={!isEditable}
               />
             </div>
@@ -314,7 +361,11 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
                 type="text"
                 placeholder="SPOC or customer name"
                 value={contactName}
-                onChange={(e) => setContactName(e.target.value)}
+                onChange={(e) => {
+                  setContactName(e.target.value)
+                  clearFieldError('contactName')
+                }}
+                error={fieldErrors.contactName}
                 disabled={!isEditable}
               />
             </div>
@@ -377,7 +428,11 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
               required
               placeholder="Explain why this trip is being modified (min 5 characters)..."
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value)
+                clearFieldError('reason')
+              }}
+              error={fieldErrors.reason}
               disabled={!isEditable}
             />
           </div>
@@ -443,18 +498,30 @@ export const EditPreStartTripModal: React.FC<EditPreStartTripModalProps> = ({
           </div>
 
           {/* Operations Override Confirm */}
-          <div className="flex items-start gap-2 pt-1">
-            <input
-              id="ops-override-confirm"
-              type="checkbox"
-              checked={opsOverrideConfirm}
-              onChange={(e) => setOpsOverrideConfirm(e.target.checked)}
-              className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary h-4 w-4"
-              disabled={!isEditable}
-            />
-            <label htmlFor="ops-override-confirm" className="text-xs text-text cursor-pointer select-none">
-              Confirm override for unmarked availability or a late or unknown pickup arrival
-            </label>
+          <div className="space-y-1 pt-1">
+            <div className="flex items-start gap-2">
+              <input
+                id="ops-override-confirm"
+                type="checkbox"
+                checked={opsOverrideConfirm}
+                onChange={(e) => {
+                  setOpsOverrideConfirm(e.target.checked)
+                  clearFieldError('opsOverrideConfirm')
+                }}
+                className={`mt-0.5 rounded text-primary focus:ring-primary h-4 w-4 ${
+                  fieldErrors.opsOverrideConfirm ? 'border-rose-500 ring-1 ring-rose-500' : 'border-gray-300'
+                }`}
+                disabled={!isEditable}
+              />
+              <label htmlFor="ops-override-confirm" className="text-xs text-text cursor-pointer select-none">
+                Confirm override for unmarked availability or a late or unknown pickup arrival
+              </label>
+            </div>
+            {fieldErrors.opsOverrideConfirm && (
+              <p className="text-xs font-medium text-danger" role="alert">
+                {fieldErrors.opsOverrideConfirm}
+              </p>
+            )}
           </div>
 
           {/* Action Buttons */}

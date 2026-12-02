@@ -205,6 +205,20 @@ class FakeDriverProfileRepository implements DriverProfileRepository {
     return updateBankResult;
   }
 
+  Either<Failure, Unit> uploadPassbookResult = const Right(unit);
+  int uploadPassbookCalls = 0;
+  PickedDocumentImage? lastUploadedPassbook;
+
+  @override
+  Future<Either<Failure, Unit>> uploadPassbook(
+    PickedDocumentImage image,
+  ) async {
+    uploadPassbookCalls++;
+    lastUploadedPassbook = image;
+    await _wait();
+    return uploadPassbookResult;
+  }
+
   @override
   Future<Either<Failure, List<DriverDocument>>> getDocuments() async {
     documentsCalls++;
@@ -526,6 +540,35 @@ class FakeDriverProfileRemoteDataSource
             'passbookImageUrl': 'https://signed.example/passbook.jpg',
           },
         });
+  }
+
+  int requestBankPassbookUploadUrlCalls = 0;
+  int completeBankPassbookUploadCalls = 0;
+
+  @override
+  Future<UploadUrlResultModel> requestBankPassbookUploadUrl({
+    required String accessToken,
+    required String contentType,
+  }) async {
+    requestBankPassbookUploadUrlCalls++;
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
+    return const UploadUrlResultModel(
+      uploadUrl: 'https://s3.example/passbook-put',
+      objectKey: 'drivers/id-1/passbook/test.jpg',
+    );
+  }
+
+  @override
+  Future<void> completeBankPassbookUpload({
+    required String accessToken,
+    required String objectKey,
+    required String originalFileName,
+    required String contentType,
+  }) async {
+    completeBankPassbookUploadCalls++;
+    lastAccessToken = accessToken;
+    _throwIfNeeded();
   }
 
   @override

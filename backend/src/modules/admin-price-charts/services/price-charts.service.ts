@@ -123,7 +123,7 @@ export class PriceChartsService {
   async getDriverPayoutChart() {
     const chart = await this.repository.findActiveDriverPayoutChart();
     if (!chart) {
-      throw new NotFoundError('No active driver payout chart found');
+      return null;
     }
     return {
       id: chart.id,

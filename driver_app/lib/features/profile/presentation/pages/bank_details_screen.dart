@@ -115,6 +115,11 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
   }
 
   void _onSavePassbook() {
+    // Add mode uploads the passbook together with the account save.
+    if (widget.controller.isAdding) {
+      _onSaveAccount();
+      return;
+    }
     final failure = widget.controller.savePassbookUnavailable();
     if (failure != null) {
       AppSnackBar.info(context, failure.message);
@@ -122,6 +127,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
   }
 
   bool _handleBack() {
+    if (widget.controller.isAdding) return true;
     if (widget.controller.isEditing) {
       widget.controller.exitEditMode();
       _accountNumberController.clear();
@@ -278,13 +284,6 @@ class _LoadedBankDetailsEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final details = controller.details;
-    if (details == null) {
-      return ProfileErrorView(
-        title: ProfileStrings.errorTitle,
-        body: ProfileStrings.errorBody,
-        onRetry: controller.retry,
-      );
-    }
 
     return Column(
       children: [
@@ -297,8 +296,17 @@ class _LoadedBankDetailsEditor extends StatelessWidget {
               AppDimensions.screenPaddingBottom,
             ),
             children: [
+              if (details == null) ...[
+                Text(
+                  ProfileStrings.bankNotFoundBody,
+                  style: AppTextStyles.bodyMedium(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppDimensions.space16),
+              ],
               BankPayoutFormSection(
-                currentAccountMasked: details.accountNumberMasked,
+                currentAccountMasked: details?.accountNumberMasked,
                 holderNameController: holderNameController,
                 accountNumberController: accountNumberController,
                 confirmAccountNumberController: confirmAccountNumberController,
@@ -307,7 +315,7 @@ class _LoadedBankDetailsEditor extends StatelessWidget {
               ),
               const SizedBox(height: AppDimensions.space20),
               BankPassbookSection(
-                remoteImageUrl: details.passbookImageUrl,
+                remoteImageUrl: details?.passbookImageUrl,
                 pendingImage: controller.pendingPassbook,
                 isPicking: controller.isPickingPassbook,
                 onChangePhoto: onChangePassbook,

@@ -84,9 +84,12 @@ describe('Staff NotificationDropdown Integration Suite', () => {
     expect(within(dropdown).getByText('Notifications')).toBeInTheDocument()
     expect(within(dropdown).getByText('2 unread')).toBeInTheDocument()
 
-    // Verify notification titles from seed
+    // Verify unread notification titles from seed (Unread tab is active by default)
     expect(await within(dropdown).findByText('New Driver Leave Request')).toBeInTheDocument()
     expect(within(dropdown).getByText('B2C Trip Completed — Ready for Accounts')).toBeInTheDocument()
+
+    // Switch to All tab to see read notifications as well
+    await user.click(within(dropdown).getByRole('button', { name: /All \(3\)/i }))
     expect(within(dropdown).getByText('Driver Document Re-uploaded')).toBeInTheDocument()
   })
 
@@ -269,6 +272,9 @@ describe('Staff NotificationDropdown Integration Suite', () => {
     await user.click(bellBtn)
 
     const dropdown = await screen.findByTestId('notification-dropdown-menu')
+    expect(within(dropdown).getByText('No unread notifications')).toBeInTheDocument()
+
+    await user.click(within(dropdown).getByRole('button', { name: /All \(0\)/i }))
     expect(within(dropdown).getByText('No notifications')).toBeInTheDocument()
     expect(within(dropdown).getByText(/You're all caught up with platform updates!/i)).toBeInTheDocument()
   })

@@ -93,7 +93,7 @@ void main() {
       'should show salary and trip breakdown when the driver is salaried',
       (tester) async {
         repository.earningsResult = Right(salariedSummary);
-        repository.monthTransactionsResult = Right([
+        repository.rangeTransactionsResult = Right([
           salaryAccrual,
           salariedTripCredit,
         ]);
@@ -124,7 +124,7 @@ void main() {
       'should show payout debit and held trip badge in the ledger',
       (tester) async {
         repository.earningsResult = Right(salariedSummary);
-        repository.monthTransactionsResult = Right([
+        repository.rangeTransactionsResult = Right([
           payoutDebit,
           heldTripCredit,
           salariedTripCredit,
@@ -151,7 +151,7 @@ void main() {
       'should show outsourced notice and agreed-share trip detail',
       (tester) async {
         repository.earningsResult = Right(outsourcedSummary);
-        repository.monthTransactionsResult = Right([outsourcedTripCredit]);
+        repository.rangeTransactionsResult = Right([outsourcedTripCredit]);
 
         await pump(tester);
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
@@ -172,7 +172,7 @@ void main() {
       'should show salaried empty-body copy when there are no ledger rows',
       (tester) async {
         repository.earningsResult = Right(salariedSummary);
-        repository.monthTransactionsResult = const Right([]);
+        repository.rangeTransactionsResult = const Right([]);
 
         await pump(tester);
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
@@ -231,7 +231,7 @@ void main() {
     testWidgets(
       'should show the empty message and the lifetime total when there are no credits',
       (tester) async {
-        repository.monthTransactionsResult = const Right([]);
+        repository.rangeTransactionsResult = const Right([]);
 
         await pump(tester);
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
@@ -292,7 +292,7 @@ void main() {
       await tester.pump();
 
       expect(repository.earningsCalls, 2);
-      expect(repository.monthTransactionCalls, 1);
+      expect(repository.rangeCalls, 1);
       expect(find.text('Trip #HD-1024'), findsOneWidget);
     });
 
@@ -314,7 +314,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       expect(repository.earningsCalls, greaterThanOrEqualTo(2));
-      expect(repository.monthTransactionCalls, greaterThanOrEqualTo(2));
+      expect(repository.rangeCalls, greaterThanOrEqualTo(2));
       expect(find.text('₹4,105'), findsOneWidget);
     });
 

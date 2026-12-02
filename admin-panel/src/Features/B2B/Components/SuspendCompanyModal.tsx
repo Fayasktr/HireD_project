@@ -94,10 +94,10 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
           <div className="p-4 bg-danger-bg border border-danger-border rounded-xl space-y-1">
             <div className="flex items-center gap-2 text-xs font-semibold text-danger-text">
               <ShieldAlert className="w-4 h-4 text-danger shrink-0" />
-              <span>Operational Suspension Impact</span>
+              <span>What happens when suspended</span>
             </div>
             <p className="text-xs text-danger-text/90 leading-relaxed">
-              Existing in-flight trips will continue unaffected to OTP fulfillment. New orders will be blocked.
+              New bookings will be blocked. Ongoing trips will still finish normally.
             </p>
           </div>
         ) : (

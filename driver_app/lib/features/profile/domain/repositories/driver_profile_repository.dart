@@ -50,6 +50,9 @@ abstract class DriverProfileRepository {
     BankAccountUpdate update,
   );
 
+  /// Uploads a passbook photo via `/driver/me/bank/passbook/*` + S3.
+  Future<Either<Failure, Unit>> uploadPassbook(PickedDocumentImage image);
+
   /// Documents menu — `GET /driver/me/documents` (always six checklist slots).
   Future<Either<Failure, List<DriverDocument>>> getDocuments();
 

@@ -15,7 +15,8 @@ import { ILoginLockoutStore, InMemoryLoginLockoutStore } from './login-lockout-s
 import { env } from '../../../config/env.config.js';
 import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
 import { logger } from '../../../shared/utils/logger.util.js';
-import { BadRequestError } from '../../../shared/errors/app.error.js';
+import { BadRequestError, ConflictError, PasswordReusedError } from '@shared/errors/app.error.js';
+import type { AdminChangePasswordInput } from '@modules/auth/validations/auth.validation.js';
 import {
   UserEntity,
   UserRole,
@@ -29,6 +30,8 @@ import {
   InvalidCredentialsError,
   AccountLockedError,
   AccountSuspendedError,
+  DomainError,
+  UnauthorizedError,
 } from '../types/auth.types.js';
 
 export interface IAuthService {
@@ -40,6 +43,7 @@ export interface IAuthService {
   getProfile(userId: string): Promise<UserEntity>;
   forgotPassword(input: { email: string }): Promise<void>;
   setPassword(input: { token: string; newPassword: string }): Promise<void>;
+  changePassword(userId: string, input: AdminChangePasswordInput): Promise<void>;
 }
 
 export class AuthService implements IAuthService {
@@ -360,6 +364,22 @@ export class AuthService implements IAuthService {
     const reset = await this.authRepository.resetAdminPassword(this.hashToken(input.token), passwordHash);
     if (!reset) {
       throw new BadRequestError('This password reset link is invalid or has expired. Please request a new link.');
+    }
+  }
+
+  public async changePassword(userId: string, input: AdminChangePasswordInput): Promise<void> {
+    const user = await this.authRepository.findById(userId);
+    if (!user?.isStaffRole()) throw new UnauthorizedError();
+    if (!user.isActive()) throw new AccountSuspendedError();
+
+    if (!(await this.passwordHasher.verify(user.passwordHash, input.currentPassword))) {
+      throw new DomainError('Current password is incorrect.', 'INVALID_CURRENT_PASSWORD');
+    }
+    if (input.currentPassword === input.newPassword) throw new PasswordReusedError();
+
+    const newHash = await this.passwordHasher.hash(input.newPassword);
+    if (!(await this.authRepository.changeAdminPassword(user.id, user.passwordHash, newHash))) {
+      throw new ConflictError('Password could not be changed. Please try again.');
     }
   }
 }

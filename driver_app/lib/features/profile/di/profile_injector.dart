@@ -17,6 +17,7 @@ import 'package:driver_app/features/profile/domain/usecases/update_driver_addres
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_profile.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_details.dart';
+import 'package:driver_app/features/profile/domain/usecases/upload_driver_passbook.dart';
 import 'package:driver_app/features/profile/domain/usecases/change_driver_password.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_contact.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_profile_picture.dart';
@@ -54,6 +55,7 @@ class ProfileInjector {
     return _repository ??= DriverProfileRepositoryImpl(
       remote: createRemoteDataSource(),
       tokens: _tokens,
+      onboardingRemote: OnboardingInjector.createRemoteDataSource(),
     );
   }
 
@@ -108,27 +110,37 @@ class ProfileInjector {
   static PersonalInfoController createPersonalInfoController() =>
       PersonalInfoController(createGetDriverPersonalInfo());
 
-  static AddressDetailsController createAddressDetailsController() =>
+  static AddressDetailsController createAddressDetailsController({
+    bool? canEdit,
+  }) =>
       AddressDetailsController(
         getAddress: createGetDriverAddress(),
         updateAddress: createUpdateDriverAddress(),
+        canEdit: canEdit ?? true,
       );
 
-  static VehicleProfileController createVehicleProfileController() =>
+  static VehicleProfileController createVehicleProfileController({
+    bool? canEdit,
+  }) =>
       VehicleProfileController(
         getVehicleProfile: createGetDriverVehicleProfile(),
         getVehicleCapabilities: createGetDriverVehicleCapabilities(),
         updateVehicleCapabilities: createUpdateDriverVehicleCapabilities(),
         updateLocation: createUpdateDriverLocation(),
+        canEdit: canEdit ?? true,
         officeZonesDataSource:
             OnboardingInjector.createOfficeZonesDataSource(),
       );
+
+  static UploadDriverPassbook createUploadDriverPassbook() =>
+      UploadDriverPassbook(createRepository());
 
   static BankDetailsController createBankDetailsController() =>
       BankDetailsController(
         createGetDriverBankDetails(),
         createUpdateDriverBankDetails(),
         createPickDocumentImageUseCase(),
+        uploadPassbook: createUploadDriverPassbook(),
       );
 
   static ProfileDocumentsController createProfileDocumentsController() =>

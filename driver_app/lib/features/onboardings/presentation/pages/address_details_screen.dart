@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
+import 'package:driver_app/features/onboardings/domain/usecases/get_residential_address_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_residential_address_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_steps.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
@@ -22,6 +23,7 @@ class AddressDetailsScreen extends StatefulWidget {
     this.currentStep = OnboardingSteps.address,
     this.totalSteps = OnboardingSteps.total,
     this.saveAddress,
+    this.getAddress,
     this.onContinue,
   });
 
@@ -30,6 +32,9 @@ class AddressDetailsScreen extends StatefulWidget {
 
   /// Injectable for widget tests; production uses [OnboardingInjector].
   final SaveResidentialAddressUseCase? saveAddress;
+
+  /// Prefills fields from `GET .../profile/address` when available.
+  final GetResidentialAddressUseCase? getAddress;
 
   /// When set (widget tests), called instead of navigating to vehicle details.
   final VoidCallback? onContinue;
@@ -40,10 +45,12 @@ class AddressDetailsScreen extends StatefulWidget {
 
 class _AddressDetailsScreenState extends State<AddressDetailsScreen> {
   late final SaveResidentialAddressUseCase _saveAddress;
+  late final GetResidentialAddressUseCase _getAddress;
   final _permanent = AddressFieldControllers();
   final _current = AddressFieldControllers();
   bool _sameAsPermanent = false;
   bool _isSaving = false;
+  bool _isLoading = true;
 
   bool get _canContinue {
     if (_isSaving) return false;
@@ -57,6 +64,39 @@ class _AddressDetailsScreenState extends State<AddressDetailsScreen> {
     super.initState();
     _saveAddress = widget.saveAddress ??
         OnboardingInjector.createSaveResidentialAddressUseCase();
+    _getAddress = widget.getAddress ??
+        OnboardingInjector.createGetResidentialAddressUseCase();
+    _prefillSavedAddress();
+  }
+
+  Future<void> _prefillSavedAddress() async {
+    // Widget-only tests that skip network also skip prefill.
+    if (widget.onContinue != null && widget.saveAddress == null) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+
+    final result = await _getAddress();
+    if (!mounted) return;
+    result.fold(
+      (_) {
+        // 404 / errors → empty form; driver can enter address fresh.
+      },
+      (address) {
+        void apply(AddressFieldControllers c, ResidentialAddressFields f) {
+          c.houseName.text = f.houseName;
+          c.addressLine.text = f.addressLine;
+          c.district.text = f.district;
+          c.state.text = f.state;
+          c.pinCode.text = f.pinCode;
+        }
+
+        apply(_permanent, address.permanent);
+        apply(_current, address.current);
+        _sameAsPermanent = address.sameAsPermanent;
+      },
+    );
+    setState(() => _isLoading = false);
   }
 
   @override
@@ -167,13 +207,15 @@ class _AddressDetailsScreenState extends State<AddressDetailsScreen> {
             totalSteps: widget.totalSteps,
           ),
           Expanded(
-            child: AddressDetailsBody(
-              permanent: _permanent,
-              current: _current,
-              sameAsPermanent: _sameAsPermanent,
-              onSameAsPermanentChanged: _onSameAsPermanentChanged,
-              onChanged: _onFieldsChanged,
-            ),
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : AddressDetailsBody(
+                    permanent: _permanent,
+                    current: _current,
+                    sameAsPermanent: _sameAsPermanent,
+                    onSameAsPermanentChanged: _onSameAsPermanentChanged,
+                    onChanged: _onFieldsChanged,
+                  ),
           ),
           ListenableBuilder(
             listenable: Listenable.merge([
@@ -182,7 +224,7 @@ class _AddressDetailsScreenState extends State<AddressDetailsScreen> {
             ]),
             builder: (context, _) => PrimaryBottomBar(
               label: OnboardingStrings.continueLabel,
-              enabled: _canContinue,
+              enabled: !_isLoading && _canContinue,
               isLoading: _isSaving,
               onPressed: _onContinue,
             ),

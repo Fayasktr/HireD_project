@@ -57,6 +57,11 @@ export interface CustomChecklistItemDto {
   photoPath?: string | null;
 }
 
+export type UpdateTripChecklistItemDto = Omit<CustomChecklistItemDto, 'id' | 'label' | 'type'> & {
+  id?: string;
+  label?: string;
+};
+
 export interface DriverPayoutRateConfig {
   perTripAllowance?: number | null;
   commissionPercent?: number | null;
@@ -89,9 +94,13 @@ export interface DriverTrip {
   b2cType: B2cTripType | null;
   otpRequired: boolean;
   customChecklistConfig: CustomChecklistConfigItem[] | null;
+  customChecklistItems?: CustomChecklistItemDto[];
   /** OTHER_WORKS label from the source order; null for other categories. */
   workType: string | null;
   scheduledAt: string;
+  scheduledStartAt?: string | null;
+  scheduledEndAt?: string | null;
+  reportingAt?: string | null;
   scheduledLabel: string;
   isToday: boolean;
   startLocked: boolean;
@@ -112,6 +121,7 @@ export interface DriverTrip {
   contactCompanyLabel: string;
   notes: string | null;
   startedAt: string | null;
+  startLocation: Coordinates | null;
   completedAt: string | null;
   startOdometerReading: number | null;
   endOdometerReading: number | null;

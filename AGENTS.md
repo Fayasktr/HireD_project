@@ -63,3 +63,26 @@ When goals conflict, prioritize in this order:
 4. SOLID principles & maintainability
 5. Simplicity & minimal complexity
 6. Performance & efficiency
+
+
+## 6. Codex-Specific Engineering Instructions
+
+When working with OpenAI Codex, read and follow
+[`.codex/AGENTS.md`](./.codex/AGENTS.md) before inspecting
+or modifying application code.
+
+This supplementary rulebook defines:
+
+- Graphify-first repository exploration.
+- Ponytail-based anti-overengineering practices.
+- Evidence-driven performance optimization.
+- Backend and frontend performance standards.
+- Context and token-efficient execution.
+- Regression testing and benchmarking.
+
+Use the installed `backend-performance` skill for
+comprehensive performance audits and optimizations.
+
+The supplementary rulebook must not override the PRD,
+security requirements, business rules, existing architecture
+or mandatory sub-project instructions.

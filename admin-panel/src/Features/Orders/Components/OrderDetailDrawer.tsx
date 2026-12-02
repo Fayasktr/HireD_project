@@ -24,7 +24,7 @@ import { formatPhoneNumber } from '@/Components/Ui'
 import { useOrderDetail } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
-import { getVehicleCardLabel } from '../Utils/OrderFormatters'
+import { formatVehicleLabel, formatDuration, formatOrderCategory, formatHumanReadableTimestamps } from '../Utils/OrderFormatters'
 
 interface OrderDetailDrawerProps {
   order: Order | null
@@ -103,10 +103,15 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
       {/* Header */}
           <div className="p-4 sm:p-6 border-b border-border bg-page/50 flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xl font-bold text-text tracking-tight">
                   {activeOrder.orderCode}
                 </span>
+                {activeOrder.category && (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-info-bg text-primary border border-info-border">
+                    {formatOrderCategory(activeOrder.category)}
+                  </span>
+                )}
                 {isReceived && (
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                     New
@@ -181,7 +186,10 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
             <div className="bg-page/40 rounded-xl p-4 border border-border">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-3 flex items-center justify-between">
                 <span>Route Details</span>
-                <span className="text-indigo-600 font-bold">{activeOrder.distanceKm} km • ~{activeOrder.etaMinutes} mins</span>
+                <span className="text-indigo-600 font-bold">
+                  {activeOrder.distanceKm} km
+                  {formatDuration(activeOrder.etaMinutes) ? ` • ${formatDuration(activeOrder.etaMinutes)}` : ''}
+                </span>
               </h4>
 
               <div className="space-y-3">
@@ -244,7 +252,9 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="p-2.5 rounded-lg bg-page/60 border border-border">
                   <span className="text-[10px] font-medium text-text-muted uppercase">Vehicle</span>
-                  <p className="text-xs font-bold text-text mt-1">{getVehicleCardLabel(activeOrder)}</p>
+                  <p className="text-xs font-bold text-text mt-1">
+                    {formatVehicleLabel(activeOrder.vehicle?.vehicleType || activeOrder.vehicleNeeded)}
+                  </p>
                 </div>
                 {(activeOrder.vehicle?.makeAndModel || activeOrder.makeAndModel) && (
                   <div className="p-2.5 rounded-lg bg-page/60 border border-border">
@@ -268,21 +278,13 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                       : activeOrder.fuelType || 'Standard Fuel'}
                   </p>
                 </div>
-                <div className="p-2.5 rounded-lg bg-page/60 border border-border">
+                <div className={`p-2.5 rounded-lg bg-page/60 border border-border ${
+                  (activeOrder.vehicle?.makeAndModel || activeOrder.makeAndModel) ? 'col-span-2' : ''
+                }`}>
                   <span className="text-[10px] font-medium text-text-muted uppercase">Vehicle Number</span>
                   <p className="text-xs font-bold font-mono text-text mt-1">
                     {activeOrder.vehicle?.vehicleNumber || activeOrder.vehicleNumber || '—'}
                   </p>
-                </div>
-                <div className="p-2.5 rounded-lg bg-page/60 border border-border">
-                  <span className="text-[10px] font-medium text-text-muted uppercase">Package Weight</span>
-                  <p className="text-xs font-bold text-text mt-1">{activeOrder.cargoWeightKg.toLocaleString()} kg</p>
-                </div>
-                <div className={`p-2.5 rounded-lg bg-page/60 border border-border ${
-                  (activeOrder.vehicle?.makeAndModel || activeOrder.makeAndModel) ? 'col-span-2' : ''
-                }`}>
-                  <span className="text-[10px] font-medium text-text-muted uppercase">Item Category</span>
-                  <p className="text-xs font-bold text-text mt-1">{activeOrder.goodsType.replace(/_/g, ' ')}</p>
                 </div>
               </div>
             </div>
@@ -313,10 +315,10 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
 
               {activeOrder.fare ? (
                 <div className="space-y-3">
-                  <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-center justify-between">
+                  <div className="p-3 bg-page/60 border border-border rounded-xl flex items-center justify-between gap-3">
                     <div>
-                      <span className="text-[11px] font-semibold text-emerald-800 uppercase">Confirmed Price</span>
-                      <p className="text-lg font-bold text-emerald-950 mt-0.5">
+                      <span className="text-[11px] font-semibold text-text-muted uppercase">Confirmed Price</span>
+                      <p className="text-lg font-bold text-text mt-0.5 tabular-nums">
                         <MaskedAmount
                           amount={
                             activeOrder.fare != null && !isNaN(Number(activeOrder.fare))
@@ -329,15 +331,15 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                     </div>
                     {activeOrder.deliveryOtp && (
                       <div className="text-right">
-                        <span className="text-[11px] font-semibold text-emerald-800 uppercase">Delivery OTP</span>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="text-base font-mono font-bold tracking-widest text-emerald-900 bg-white px-2 py-0.5 rounded border border-emerald-300">
+                        <span className="text-[11px] font-semibold text-text-muted uppercase">Delivery OTP</span>
+                        <div className="flex items-center gap-1.5 mt-0.5 justify-end">
+                          <span className="text-base font-mono font-bold tracking-widest text-primary bg-info-bg px-2.5 py-0.5 rounded-lg border border-info-border">
                             {activeOrder.deliveryOtp}
                           </span>
                           <button
                             type="button"
                             onClick={() => copyToClipboard(activeOrder.deliveryOtp!)}
-                            className="p-1 rounded text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-primary hover:bg-info-bg transition-colors cursor-pointer"
                             title="Copy OTP"
                           >
                             {copiedOtp ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
@@ -348,22 +350,22 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                   </div>
 
                   {activeOrder.fareAdjustmentReason && (
-                    <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                    <div className="p-2.5 rounded-lg bg-warning-bg border border-warning-border text-xs text-warning-text">
                       <span className="font-semibold">Fare Adjustment Note: </span>
-                      {activeOrder.fareAdjustmentReason}
+                      {formatHumanReadableTimestamps(activeOrder.fareAdjustmentReason)}
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="p-3.5 bg-amber-50/80 border border-amber-200 rounded-xl flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs text-amber-800">
+                <div className="p-3.5 bg-warning-bg border border-warning-border rounded-xl flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs text-warning-text">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                     <span>Rate has not been confirmed yet.</span>
                   </div>
                   {canDecide && (isReceived || isCreditHeld) && (
                     <Button
                       size="sm"
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                      className="cursor-pointer"
                       onClick={() => onAcceptOrder(activeOrder)}
                     >
                       {isCreditHeld ? 'Approve (Credit Override)' : 'Approve Request'}
@@ -375,20 +377,20 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
 
             {/* Assigned Driver Section */}
             {isAssigned ? (
-              <div className="bg-emerald-50/50 rounded-xl p-4 border border-emerald-200">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-emerald-900 mb-2 flex items-center gap-2">
-                  <Truck className="w-4 h-4 text-emerald-700" />
+              <div className="bg-surface rounded-xl p-4 border border-border shadow-2xs">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-2 flex items-center gap-2">
+                  <Truck className="w-4 h-4 text-primary" />
                   Assigned Driver
                 </h4>
-                <div className="flex items-center justify-between mt-2">
-                  <div>
-                    <p className="text-sm font-bold text-text">{activeOrder.driverName || '—'}</p>
+                <div className="flex items-center justify-between gap-3 mt-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-text truncate">{activeOrder.driverName || '—'}</p>
                     <p className="text-xs text-text-muted mt-0.5">{activeOrder.driverPhone || '—'}</p>
                   </div>
                   {can('orders:manage') && (
                     <Button
                       size="sm"
-                      className="bg-primary hover:bg-primary-hover active:bg-primary-hover/90 text-white font-medium shadow-xs cursor-pointer"
+                      className="cursor-pointer shrink-0"
                       onClick={() => onReassignDriver(activeOrder)}
                     >
                       <RotateCcw className="w-3.5 h-3.5 mr-1" />
@@ -400,8 +402,8 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
             ) : can('orders:manage') && suggestedDrivers.length > 0 && isAccepted ? (
               <div className="bg-surface rounded-xl p-4 border border-border shadow-2xs">
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-3 flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-indigo-700 font-semibold">
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                  <span className="flex items-center gap-1.5 text-primary font-semibold">
+                    <Sparkles className="w-3.5 h-3.5 text-primary" />
                     Available Drivers Nearby
                   </span>
                   <span className="text-[11px] text-text-muted">Proximity match</span>
@@ -411,7 +413,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                   {suggestedDrivers.slice(0, 3).map((driver) => (
                     <div
                       key={driver.id}
-                      className="p-3 rounded-lg border border-border hover:border-indigo-300 bg-page/30 flex items-center justify-between transition-colors"
+                      className="p-3 rounded-lg border border-border hover:border-info-border bg-page/40 flex items-center justify-between transition-colors"
                     >
                       <div>
                         <div className="flex items-center gap-2">
@@ -428,7 +430,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                       </div>
                       <Button
                         size="sm"
-                        className="bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
+                        className="cursor-pointer"
                         onClick={() => onDispatchOrder(activeOrder, driver)}
                       >
                         Assign
@@ -441,12 +443,12 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
 
             {/* Rejection Justification */}
             {isRejected && activeOrder.rejectionReason && (
-              <div className="bg-rose-50 rounded-xl p-4 border border-rose-200">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-rose-800 mb-1 flex items-center gap-1.5">
-                  <XCircle className="w-4 h-4 text-rose-600" />
+              <div className="bg-danger-bg rounded-xl p-4 border border-danger-border">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-danger-text mb-1 flex items-center gap-1.5">
+                  <XCircle className="w-4 h-4 text-danger" />
                   Decline Reason
                 </h4>
-                <p className="text-sm text-rose-950 mt-1 leading-relaxed">{activeOrder.rejectionReason}</p>
+                <p className="text-sm text-danger-text mt-1 leading-relaxed">{activeOrder.rejectionReason}</p>
               </div>
             )}
 
@@ -467,13 +469,13 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
               <>
                 <Button
                   variant="secondary"
-                  className="text-rose-700 border-rose-200 hover:bg-rose-50 cursor-pointer"
+                  className="text-danger-text border-danger-border hover:bg-danger-bg cursor-pointer"
                   onClick={() => onRejectOrder(activeOrder)}
                 >
                   Decline Order
                 </Button>
                 <Button
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                  className="cursor-pointer"
                   onClick={() => onAcceptOrder(activeOrder)}
                 >
                   {isCreditHeld ? 'Approve (Credit Override)' : 'Approve Request'}
@@ -483,20 +485,10 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
 
             {isAccepted && can('orders:manage') && (
               <Button
-                className="bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
+                className="cursor-pointer"
                 onClick={() => onDispatchOrder(activeOrder)}
               >
                 Assign Driver
-              </Button>
-            )}
-
-            {isAssigned && can('orders:manage') && (
-              <Button
-                variant="secondary"
-                className="cursor-pointer"
-                onClick={() => onReassignDriver(activeOrder)}
-              >
-                Reassign Driver
               </Button>
             )}
 

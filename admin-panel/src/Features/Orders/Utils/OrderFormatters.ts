@@ -43,3 +43,45 @@ export function getVehicleCardLabel(order: Order): string {
   }
   return formatVehicleLabel(order.vehicleNeeded)
 }
+
+export function formatDuration(minutes?: number): string {
+  if (!minutes || minutes <= 0) return ''
+  if (minutes < 60) return `~${minutes} mins`
+  const hours = Math.floor(minutes / 60)
+  const remainingMins = minutes % 60
+  return remainingMins > 0 ? `~${hours}h ${remainingMins}m` : `~${hours}h`
+}
+
+export function formatOrderCategory(category?: string | null): string {
+  if (!category) return ''
+  const map: Record<string, string> = {
+    DELIVERY: 'Delivery',
+    RETURN: 'Return',
+    VEHICLE_CHANGE: 'Vehicle Change',
+    OTHER_WORKS: 'Other Works',
+    B2C: 'B2C',
+  }
+  if (map[category]) return map[category]
+  return category
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+export function formatHumanReadableTimestamps(text: string): string {
+  return text.replace(
+    /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g,
+    (match) => {
+      const parsed = new Date(match)
+      if (Number.isNaN(parsed.getTime())) return match
+      return new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      }).format(parsed)
+    }
+  )
+}

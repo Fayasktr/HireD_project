@@ -16,11 +16,12 @@ export const APPROVAL_QUERY_KEYS = {
   detail: (id: string) => ['approvals', 'detail', id] as const,
 }
 
-export function usePendingApprovalsCount() {
+export function usePendingApprovalsCount(options?: { enabled?: boolean }) {
   const query = useQuery({
     queryKey: APPROVAL_QUERY_KEYS.count(),
     queryFn: () => approvalsApi.listApprovals({ status: 'PENDING', limit: 1 }),
     refetchInterval: 30000,
+    enabled: options?.enabled ?? true,
   })
 
   return {

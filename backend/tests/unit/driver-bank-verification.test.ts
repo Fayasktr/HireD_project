@@ -100,6 +100,27 @@ function makeProfileImageStorage(): DriverProfileImageStorage {
 }
 
 describe('Driver bank verification (driver-details)', () => {
+  it('accepts a first passbook and bank details after onboarding without a bank account', async () => {
+    const repository = makeRepository({
+      bankAccountHolderName: null,
+      bankAccountNumber: null,
+      bankIfscCode: null,
+      bankVerificationStatus: null,
+    });
+    const storage = makeStorage();
+    const service = new DriverDetailsService(repository, storage, makeProfileImageStorage());
+    const { objectKey } = await service.requestPassbookUploadUrl('driver-1', 'image/jpeg');
+    const passbook = { objectKey, originalFileName: 'passbook.jpg', contentType: 'image/jpeg' } as const;
+    const account = { accountHolderName: 'Driver Name', accountNumber: '123456789012', ifscCode: 'TEST0123456' };
+
+    await service.completePassbookUpload('driver-1', passbook);
+    expect(storage.getObjectMetadata).toHaveBeenCalledWith(objectKey);
+    expect(repository.completePassbookUpload).toHaveBeenCalledWith('driver-1', passbook, 2048, undefined);
+
+    await service.updateBankDetails('driver-1', account);
+    expect(repository.updateBankDetails).toHaveBeenCalledWith('driver-1', account);
+  });
+
   it('GET bank includes verificationStatus and empty rejection metadata when pending', async () => {
     const result = await new DriverDetailsService(
       makeRepository(),

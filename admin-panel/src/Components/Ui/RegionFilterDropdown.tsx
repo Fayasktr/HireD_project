@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { MapPin, ChevronDown, Check } from 'lucide-react'
-import { useRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 
 export interface RegionFilterDropdownProps {
@@ -9,6 +9,7 @@ export interface RegionFilterDropdownProps {
   label?: string
   ariaLabel?: string
   forceVisible?: boolean
+  regions?: Array<{ id: string; name: string; code?: string }>
 }
 
 export function RegionFilterDropdown({
@@ -17,6 +18,7 @@ export function RegionFilterDropdown({
   label = 'Filter by Region',
   ariaLabel = 'Filter staff by region',
   forceVisible = false,
+  regions,
 }: RegionFilterDropdownProps) {
   const admin = useAuthStore((s) => s.admin)
   const isSuperAdmin = Boolean(
@@ -28,8 +30,10 @@ export function RegionFilterDropdown({
   const [isOpen, setIsOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
-  const { data: regionsData, isLoading, isError, isFetching, refetch } = useRegionsQuery({ isActive: true, limit: 100 })
-  const availableRegions = regionsData?.items || []
+  const { data: regionsData, isLoading, isError, isFetching, refetch } = useSafeRegionsQuery(
+    regions ? undefined : { isActive: true, limit: 100 }
+  )
+  const availableRegions = regions ?? regionsData?.items ?? []
 
   // Close dropdown on click outside
   useEffect(() => {

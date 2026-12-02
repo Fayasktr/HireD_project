@@ -6,7 +6,6 @@ import type {
   CreateCompanyPayload,
   UpdateCompanyPayload,
   UpdateCompanyStatusPayload,
-  ScheduleCommissionPayload,
   UpsertClientPriceChartPayload,
   CreditAdjustmentPayload,
   CreditHistoryParams,
@@ -79,17 +78,6 @@ export function useToggleCompanyStatus(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: UpdateCompanyStatusPayload) => companyApi.updateStatus(id, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.detail(id) })
-      queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.lists() })
-    },
-  })
-}
-
-export function useScheduleCommissionUpdate(id: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (payload: ScheduleCommissionPayload) => companyApi.scheduleCommissionUpdate(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.detail(id) })
       queryClient.invalidateQueries({ queryKey: COMPANY_QUERY_KEYS.lists() })

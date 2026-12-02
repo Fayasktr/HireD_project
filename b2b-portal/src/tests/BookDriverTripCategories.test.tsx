@@ -256,10 +256,10 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
       screen.getByLabelText(/DELIVERY DESTINATION|PARTNER RETURN YARD|SWAP DESTINATION|WORK \/ SERVICE DESTINATION/i)
     );
     fireEvent.click(screen.getByRole('button', { name: /Confirm destination location/i }));
-    fireEvent.change(screen.getByLabelText(/REPORTING DATE/i), {
+    fireEvent.change(screen.getByLabelText(/START DATE/i), {
       target: { value: getFutureDateStr() },
     });
-    fireEvent.change(screen.getByLabelText(/REPORTING TIME/i), {
+    fireEvent.change(screen.getByLabelText(/START TIME/i), {
       target: { value: '14:30' },
     });
 
@@ -511,10 +511,10 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     fireEvent.click(screen.getByRole('button', { name: /Confirm pickup location/i }));
     fireEvent.click(screen.getByLabelText(/DELIVERY DESTINATION/i));
     fireEvent.click(screen.getByRole('button', { name: /Confirm destination location/i }));
-    fireEvent.change(screen.getByLabelText(/REPORTING DATE/i), {
+    fireEvent.change(screen.getByLabelText(/START DATE/i), {
       target: { value: getFutureDateStr() },
     });
-    fireEvent.change(screen.getByLabelText(/REPORTING TIME/i), {
+    fireEvent.change(screen.getByLabelText(/START TIME/i), {
       target: { value: '14:30' },
     });
     const primarySelect = document.getElementById('vehicle-selection-input') as HTMLSelectElement;
@@ -558,10 +558,10 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     fireEvent.click(screen.getByRole('button', { name: /Confirm pickup location/i }));
     fireEvent.click(screen.getByLabelText(/DELIVERY DESTINATION/i));
     fireEvent.click(screen.getByRole('button', { name: /Confirm destination location/i }));
-    fireEvent.change(screen.getByLabelText(/REPORTING DATE/i), {
+    fireEvent.change(screen.getByLabelText(/START DATE/i), {
       target: { value: getFutureDateStr() },
     });
-    fireEvent.change(screen.getByLabelText(/REPORTING TIME/i), {
+    fireEvent.change(screen.getByLabelText(/START TIME/i), {
       target: { value: '14:30' },
     });
     const primarySelect = document.getElementById('vehicle-selection-input') as HTMLSelectElement;
@@ -623,10 +623,10 @@ describe('BookDriverPage — Section 4.8 Trip Categories', () => {
     fireEvent.change(screen.getByLabelText(/DELIVERY DESTINATION/i), {
       target: { value: 'Typed Drop Without Coords' },
     });
-    fireEvent.change(screen.getByLabelText(/REPORTING DATE/i), {
+    fireEvent.change(screen.getByLabelText(/START DATE/i), {
       target: { value: getFutureDateStr() },
     });
-    fireEvent.change(screen.getByLabelText(/REPORTING TIME/i), {
+    fireEvent.change(screen.getByLabelText(/START TIME/i), {
       target: { value: '14:30' },
     });
     const primarySelect = document.getElementById('vehicle-selection-input') as HTMLSelectElement;

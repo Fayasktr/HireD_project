@@ -65,6 +65,9 @@ export interface Order {
   companyName: string
   status: OrderStatus
   source: OrderSource
+  entityType?: 'B2B' | 'B2C'
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C' | string | null
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null
   pickupAddress: string
   pickupLatitude: number
   pickupLongitude: number

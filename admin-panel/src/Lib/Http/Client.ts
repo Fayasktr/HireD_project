@@ -196,7 +196,6 @@ function isAuthEndpoint(url: string): boolean {
     url.includes(AUTH_ENDPOINTS.REFRESH) ||
     url.includes(AUTH_ENDPOINTS.LOGOUT) ||
     url.includes(AUTH_ENDPOINTS.SET_PASSWORD) ||
-    url.includes(AUTH_ENDPOINTS.CHANGE_PASSWORD) ||
     url.includes('/admin/auth/login') ||
     url.includes('/admin/auth/refresh') ||
     url.includes('/admin/auth/logout') ||

@@ -41,7 +41,7 @@ export interface TriageOrderItemDto {
   company: TriageCompanySummaryDto | null;
   vehicle: TriageVehicleSummaryDto | null;
   entityType?: 'B2B' | 'B2C';
-  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
   otpRequired?: boolean;
   customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;

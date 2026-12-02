@@ -249,10 +249,10 @@ describe('BookDriverPage — Inline Vehicle Booking & Saved/New Modes', () => {
     fireEvent.click(screen.getByRole('button', { name: /Confirm pickup location/i }));
     fireEvent.click(screen.getByLabelText(/DELIVERY DESTINATION|SWAP DESTINATION/i));
     fireEvent.click(screen.getByRole('button', { name: /Confirm destination location/i }));
-    fireEvent.change(screen.getByLabelText(/REPORTING DATE/i), {
+    fireEvent.change(screen.getByLabelText(/START DATE/i), {
       target: { value: getFutureDateStr() },
     });
-    fireEvent.change(screen.getByLabelText(/REPORTING TIME/i), {
+    fireEvent.change(screen.getByLabelText(/START TIME/i), {
       target: { value: '15:00' },
     });
     fireEvent.change(screen.getByLabelText(/CONTACT PERSON NAME/i), {

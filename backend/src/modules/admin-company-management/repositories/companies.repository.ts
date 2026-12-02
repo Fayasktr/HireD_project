@@ -625,26 +625,6 @@ export class PrismaCompaniesRepository
     }
   }
 
-  public async updateSplits(
-    id: string,
-    driverSplitPercent: number,
-    companySplitPercent: number
-  ): Promise<CompanyEntity> {
-    try {
-      const record = await this.prisma.company.update({
-        where: { id },
-        data: {
-          driverSplitPercent,
-          companySplitPercent,
-        },
-        include: companyWithUserInclude,
-      });
-      return this.toDomain(record);
-    } catch (error) {
-      this.handleError(error, id);
-    }
-  }
-
   public async delete(id: string): Promise<boolean> {
     try {
       // Cascades: Company.userId → User; deleting company leaves orphaned user

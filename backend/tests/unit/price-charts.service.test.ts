@@ -29,7 +29,7 @@ class MockPriceChartsRepository {
   public clientChartOverride: any | undefined = undefined;
   public disableClientChart = false;
 
-  async findActiveDriverPayoutChart() {
+  async findActiveDriverPayoutChart(): Promise<typeof this.defaultChart | null> {
     return this.defaultChart;
   }
 
@@ -93,6 +93,12 @@ describe('PriceChartsService Unit Tests', () => {
     repo = new MockPriceChartsRepository();
     approvals = new MockApprovalsService();
     service = new PriceChartsService(repo as any, approvals as any);
+  });
+
+  it('returns null for chart setup when no driver payout chart is active', async () => {
+    vi.spyOn(repo, 'findActiveDriverPayoutChart').mockImplementation(async () => null);
+
+    await expect(service.getDriverPayoutChart()).resolves.toBeNull();
   });
 
   it('calculates standard daytime payout for COMMISSION driver', async () => {

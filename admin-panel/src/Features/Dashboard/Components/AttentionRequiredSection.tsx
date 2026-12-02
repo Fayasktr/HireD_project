@@ -63,10 +63,14 @@ export const AttentionRequiredSection: React.FC<AttentionRequiredSectionProps> =
   const visibleItems = showAll ? allItems : allItems.slice(0, 3)
   const hasMore = allItems.length > 3
 
+  const isAllClear = !isLoading && !isError && allItems.length === 0
+
   return (
     <section
       aria-labelledby="attention-required-heading"
-      className="bg-[#FAF9FC] border border-border/90 rounded-xl px-4 py-3 space-y-2.5"
+      className={`bg-[#FAF9FC] border border-border/90 rounded-xl px-3.5 sm:px-4 ${
+        isAllClear ? 'py-2.5 flex items-center justify-between gap-2' : 'py-3 space-y-2.5'
+      }`}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -111,9 +115,9 @@ export const AttentionRequiredSection: React.FC<AttentionRequiredSectionProps> =
           </button>
         </div>
       ) : allItems.length === 0 ? (
-        <div className="flex items-center gap-2 text-xs text-emerald-700 py-0.5">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span className="font-medium">All clear — nothing needs your attention right now.</span>
+        <div className="flex items-center gap-1.5 text-xs text-emerald-700 shrink-0">
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+          <span className="font-medium">All clear</span>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">

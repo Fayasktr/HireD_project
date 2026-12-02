@@ -185,10 +185,14 @@ export function useCreateBackdatedTrip() {
   })
 }
 
-export function usePendingBackdatedReviews(params?: { page?: number; limit?: number }) {
+export function usePendingBackdatedReviews(
+  params?: { page?: number; limit?: number },
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: TRIP_QUERY_KEYS.pendingReviews(params),
     queryFn: () => tripsApi.getPendingBackdatedReviews(params),
+    ...options,
   })
 }
 

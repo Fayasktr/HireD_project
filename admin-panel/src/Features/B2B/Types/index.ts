@@ -48,7 +48,7 @@ export interface Company {
   createdAt: string
   updatedAt?: string
   spoc: SpocContact
-  activeCommissionConfig: CommissionConfig
+  activeCommissionConfig?: CommissionConfig
   commissionHistory?: CommissionConfig[]
   totalOrdersCount?: number
   activeTripsCount?: number

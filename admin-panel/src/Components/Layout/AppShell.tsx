@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, Suspense } from 'react'
+import { useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { PageLoader } from '@/Components/Layout/PageLoader'
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom'
 import {
@@ -14,6 +14,7 @@ import {
   FileText,
   BarChart3,
   ClipboardCheck,
+  Package,
   UserCog,
   X,
   User,
@@ -27,6 +28,7 @@ import { Modal, Button } from '@/Components/Ui'
 import { TopNavbar } from '@/Components/Layout/TopNavbar'
 import { ChangePasswordModal } from '@/Features/Auth/Components/ChangePasswordModal'
 import { usePendingApprovalsCount } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
+import { B2CPackagesModal } from '@/Features/Trips/Components/B2CPackagesModal'
 import {
   DASHBOARD,
   ORDERS,
@@ -49,6 +51,7 @@ interface NavItem {
   label: string
   icon: LucideIcon
   path?: string
+  onClick?: () => void
   showPendingBadge?: boolean
   permission?: Permission
   disabled?: boolean
@@ -72,7 +75,7 @@ const baseNavSections: NavSection[] = [
   {
     title: 'DRIVERS & APPROVALS',
     items: [
-      { label: 'Driver Directory', icon: Users, path: DRIVERS, permission: 'drivers:view' },
+      { label: 'Drivers', icon: Users, path: DRIVERS, permission: 'drivers:view' },
       { label: 'Driver Onboarding', icon: UserPlus, path: DRIVER_ONBOARDING, permission: 'drivers:onboard' },
       { label: 'Approvals', icon: ClipboardCheck, path: APPROVALS, showPendingBadge: true, permission: 'approvals:view' },
       { label: 'Trip Logs', icon: History, path: TRIP_LOGS, permission: 'trip_logs:view' },
@@ -96,7 +99,9 @@ export function AppShell() {
   const logoutMutation = useLogout()
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
   const [isSignOutModalOpen, setIsSignOutModalOpen] = useState(false)
+  const [isB2CPackagesOpen, setIsB2CPackagesOpen] = useState(false)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
+  const mainRef = useRef<HTMLElement>(null)
   const { count: pendingApprovalsCount } = usePendingApprovalsCount()
 
   // Automatically close mobile drawer when navigating to a new route
@@ -139,11 +144,12 @@ export function AppShell() {
       }))
       .filter((section) => section.items.length > 0)
 
-    const adminItems = []
+    const adminItems: NavItem[] = []
     if (isSuperAdmin || can('users:manage')) {
       adminItems.push({ label: 'User Management', icon: UserCog, path: USER_MANAGEMENT, permission: 'users:manage' as const })
     }
     if (isSuperAdmin) {
+      adminItems.push({ label: 'B2C Packages', icon: Package, onClick: () => setIsB2CPackagesOpen(true) })
       adminItems.push({ label: 'Profile', icon: User, path: PROFILE })
     }
     if (adminItems.length > 0) {
@@ -199,7 +205,7 @@ export function AppShell() {
               const Icon = item.icon
               const isActive = isNavActive(item.path)
 
-              if (item.disabled || !item.path) {
+              if (item.disabled || (!item.path && !item.onClick)) {
                 return (
                   <div
                     key={item.label}
@@ -212,18 +218,14 @@ export function AppShell() {
                 )
               }
 
-              return (
-                <Link
-                  key={item.label}
-                  to={item.path}
-                  onClick={onItemClick}
-                  className={cn(
-                    'sidebar-nav-item relative flex items-center justify-between w-full min-h-[36px] px-3 py-1.5 rounded-lg text-[13px] leading-5 transition-colors group select-none',
-                    isActive
-                      ? 'active bg-[#F3E8FA]/80 text-[#6F2794] font-semibold'
-                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 font-medium'
-                  )}
-                >
+              const className = cn(
+                'sidebar-nav-item relative flex items-center justify-between w-full min-h-[36px] px-3 py-1.5 rounded-lg text-[13px] leading-5 transition-colors group select-none',
+                isActive
+                  ? 'active bg-[#F3E8FA]/80 text-[#6F2794] font-semibold'
+                  : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 font-medium'
+              )
+              const content = (
+                <>
                   {isActive && (
                     <span
                       className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-primary"
@@ -246,7 +248,31 @@ export function AppShell() {
                       {pendingApprovalsCount > 99 ? '99+' : pendingApprovalsCount}
                     </span>
                   )}
-                </Link>
+                </>
+              )
+
+              if (item.path) {
+                return (
+                  <Link key={item.label} to={item.path} onClick={onItemClick} className={className}>
+                    {content}
+                  </Link>
+                )
+              }
+
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  aria-haspopup="dialog"
+                  className={cn(className, 'cursor-pointer')}
+                  onClick={() => {
+                    onItemClick?.()
+                    if (isMobile) mainRef.current?.focus()
+                    item.onClick?.()
+                  }}
+                >
+                  {content}
+                </button>
               )
             })}
           </div>
@@ -317,7 +343,7 @@ export function AppShell() {
               : undefined
           }
         />
-        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-3.5 sm:p-5 md:p-6 focus:outline-none">
+        <main ref={mainRef} id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-3.5 sm:p-5 md:p-6 focus:outline-none">
           <Suspense fallback={<PageLoader />}>
             <Outlet />
           </Suspense>
@@ -325,6 +351,10 @@ export function AppShell() {
       </div>
 
       {/* Modals */}
+      {isSuperAdmin && isB2CPackagesOpen && (
+        <B2CPackagesModal isOpen={isB2CPackagesOpen} onClose={() => setIsB2CPackagesOpen(false)} />
+      )}
+
       <ChangePasswordModal
         isOpen={isChangePasswordOpen}
         onClose={() => setIsChangePasswordOpen(false)}

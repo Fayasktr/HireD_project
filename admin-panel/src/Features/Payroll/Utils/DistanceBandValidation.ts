@@ -13,7 +13,7 @@ export interface BandValidationResult {
  * 2. Contiguous, non-overlapping half-open intervals [min, max).
  * 3. Initial band starts at 0 km.
  * 4. Only the terminal band may be open-ended (null maxDistanceKm).
- * 5. Rates and distances are non-negative, and max > min when specified.
+ * 5. Rates are positive, distances are non-negative, and max > min when specified.
  */
 export function validateDistanceBands(bands: DistanceBand[]): BandValidationResult {
   if (!bands || bands.length === 0) {
@@ -99,20 +99,20 @@ export function validateDistanceBands(bands: DistanceBand[]): BandValidationResu
     }
 
     // Check standard rate
-    if (typeof band.standardRate !== 'number' || isNaN(band.standardRate) || band.standardRate < 0) {
+    if (!Number.isFinite(band.standardRate) || band.standardRate <= 0) {
       return {
         isValid: false,
-        error: `Band ${i + 1}: Standard rate must be a non-negative amount.`,
+        error: `Band ${i + 1}: Enter a standard rate greater than zero.`,
         fieldIndex: i,
         fieldKey: 'standardRate',
       }
     }
 
     // Check after-eight rate
-    if (typeof band.afterEightRate !== 'number' || isNaN(band.afterEightRate) || band.afterEightRate < 0) {
+    if (!Number.isFinite(band.afterEightRate) || band.afterEightRate <= 0) {
       return {
         isValid: false,
-        error: `Band ${i + 1}: After-8-PM rate must be a non-negative amount.`,
+        error: `Band ${i + 1}: Enter an after-8-PM rate greater than zero.`,
         fieldIndex: i,
         fieldKey: 'afterEightRate',
       }

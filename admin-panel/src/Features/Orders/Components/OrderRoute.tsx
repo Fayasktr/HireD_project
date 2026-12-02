@@ -1,18 +1,11 @@
 import React from 'react'
+import { formatDuration } from '../Utils/OrderFormatters'
 
 interface OrderRouteProps {
   pickupAddress: string
   dropAddress: string
   distanceKm?: number
   etaMinutes?: number
-}
-
-function formatDuration(minutes?: number): string {
-  if (!minutes || minutes <= 0) return ''
-  if (minutes < 60) return `~${minutes} mins`
-  const hours = Math.floor(minutes / 60)
-  const remainingMins = minutes % 60
-  return remainingMins > 0 ? `~${hours}h ${remainingMins}m` : `~${hours}h`
 }
 
 function formatAddress(addr?: string): string {

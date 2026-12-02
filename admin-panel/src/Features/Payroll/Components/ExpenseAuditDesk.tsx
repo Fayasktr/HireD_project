@@ -90,11 +90,12 @@ export function ExpenseAuditDesk({
             <button
               key={t}
               type="button"
+              aria-pressed={typeFilter === t}
               onClick={() => setTypeFilter(t)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
+              className={`px-2.5 py-1 text-xs rounded-md transition-all ${
                 typeFilter === t
-                  ? 'bg-foreground text-background font-semibold'
-                  : 'text-foreground-muted hover:text-foreground'
+                  ? 'bg-primary text-white font-semibold'
+                  : 'text-foreground-muted hover:text-foreground font-medium'
               }`}
             >
               {t}

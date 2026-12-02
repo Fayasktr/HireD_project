@@ -2,7 +2,7 @@ import { env } from '@config/env.config.js';
 import { Request, Response, NextFunction } from 'express';
 import { sendError, sendSuccess } from '@shared/utils/response.util.js';
 import { IAuthService } from '../services/auth.service.js';
-import { AccountSuspendedError, DomainError } from '../types/auth.types.js';
+import { AccountSuspendedError, DomainError, UnauthorizedError } from '../types/auth.types.js';
 
 export interface IAuthController {
   loginAdmin(req: Request, res: Response, next?: NextFunction): Promise<void>;
@@ -13,6 +13,7 @@ export interface IAuthController {
   getProfile(req: Request, res: Response, next?: NextFunction): Promise<void>;
   forgotPassword(req: Request, res: Response, next?: NextFunction): Promise<void>;
   setPassword(req: Request, res: Response, next?: NextFunction): Promise<void>;
+  changePassword(req: Request, res: Response, next: NextFunction): Promise<void>;
 }
 
 export class AuthController implements IAuthController {
@@ -261,6 +262,22 @@ export class AuthController implements IAuthController {
     } catch (error) {
       if (next) next(error);
       else sendError(res, 'BAD_REQUEST', (error as Error).message, 400);
+    }
+  }
+
+  public async changePassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId: unknown = res.locals.user?.sub;
+      if (typeof userId !== 'string' || !userId) throw new UnauthorizedError();
+
+      await this.authService.changePassword(userId, req.body);
+      sendSuccess(res, null, 'Password changed successfully.');
+    } catch (error) {
+      if (error instanceof DomainError) {
+        sendError(res, error.code, error.message, error.statusCode);
+        return;
+      }
+      next(error);
     }
   }
 }

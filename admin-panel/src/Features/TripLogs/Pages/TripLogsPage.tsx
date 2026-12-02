@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import { useQueryParamsUpdater } from '@/Hooks/UseQueryParamsUpdater'
 import { Download, Search, ChevronLeft, ChevronRight, History } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
@@ -46,14 +47,61 @@ const EVENT_TYPE_OPTIONS: { value: '' | TripActivityEventType; label: string }[]
 ]
 
 export const TripLogsPage: React.FC = () => {
-  const [search, setSearch] = useState('')
+  const [searchParams, updateParams] = useQueryParamsUpdater()
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const debouncedSearch = useDebounce(search.trim(), 300)
-  const [category, setCategory] = useState<CategoryTab>('ALL')
-  const [eventType, setEventType] = useState<'' | TripActivityEventType>('')
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
-  const [page, setPage] = useState(1)
+  const category = (searchParams.get('category') as CategoryTab) || 'ALL'
+  const eventType = (searchParams.get('event') as '' | TripActivityEventType) || ''
+  const fromDate = searchParams.get('from') || ''
+  const toDate = searchParams.get('to') || ''
+  const page = Math.max(1, Number(searchParams.get('page')) || 1)
   const [isExporting, setIsExporting] = useState(false)
+
+  useEffect(() => {
+    const currentQ = searchParams.get('q') ?? ''
+    if (debouncedSearch === currentQ) return
+    updateParams((next) => {
+      if (debouncedSearch) next.set('q', debouncedSearch)
+      else next.delete('q')
+      next.delete('page')
+    })
+  }, [debouncedSearch, searchParams, updateParams])
+
+  const setCategory = (val: CategoryTab) => {
+    updateParams((next) => {
+      if (val === 'ALL') next.delete('category')
+      else next.set('category', val)
+      next.delete('page')
+    })
+  }
+  const setEventType = (val: '' | TripActivityEventType) => {
+    updateParams((next) => {
+      if (!val) next.delete('event')
+      else next.set('event', val)
+      next.delete('page')
+    })
+  }
+  const setFromDate = (val: string) => {
+    updateParams((next) => {
+      if (val) next.set('from', val)
+      else next.delete('from')
+      next.delete('page')
+    })
+  }
+  const setToDate = (val: string) => {
+    updateParams((next) => {
+      if (val) next.set('to', val)
+      else next.delete('to')
+      next.delete('page')
+    })
+  }
+  const setPage = (nextPage: number | ((p: number) => number)) => {
+    const resolved = typeof nextPage === 'function' ? nextPage(page) : nextPage
+    updateParams((next) => {
+      if (resolved <= 1) next.delete('page')
+      else next.set('page', String(resolved))
+    })
+  }
 
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null)
   const [assigningTrip, setAssigningTrip] = useState<Trip | null>(null)
@@ -164,8 +212,8 @@ export const TripLogsPage: React.FC = () => {
           })}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <div className="relative md:col-span-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-3">
+          <div className="relative md:col-span-2 xl:col-span-5 min-w-0">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
             <Input
               type="text"
@@ -186,7 +234,7 @@ export const TripLogsPage: React.FC = () => {
               setEventType(e.target.value as '' | TripActivityEventType)
               setPage(1)
             }}
-            className="h-10 px-3 rounded-xl border border-border bg-page text-xs text-text focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full min-w-0 xl:col-span-3 h-10 px-3 rounded-xl border border-border bg-page text-xs text-text focus:outline-none focus:ring-1 focus:ring-primary"
           >
             {EVENT_TYPE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -195,7 +243,7 @@ export const TripLogsPage: React.FC = () => {
             ))}
           </select>
 
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0 xl:col-span-4">
             <input
               type="date"
               aria-label="From date"
@@ -204,7 +252,7 @@ export const TripLogsPage: React.FC = () => {
                 setFromDate(e.target.value)
                 setPage(1)
               }}
-              className="w-full h-10 px-2.5 rounded-xl border border-border bg-page text-xs text-text"
+              className="w-full min-w-0 h-10 px-2.5 rounded-xl border border-border bg-page text-xs text-text"
             />
             <input
               type="date"
@@ -214,7 +262,7 @@ export const TripLogsPage: React.FC = () => {
                 setToDate(e.target.value)
                 setPage(1)
               }}
-              className="w-full h-10 px-2.5 rounded-xl border border-border bg-page text-xs text-text"
+              className="w-full min-w-0 h-10 px-2.5 rounded-xl border border-border bg-page text-xs text-text"
             />
           </div>
         </div>

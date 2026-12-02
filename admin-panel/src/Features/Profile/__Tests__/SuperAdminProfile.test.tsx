@@ -61,6 +61,34 @@ describe('Super Admin Profile & Configuration Suite', () => {
     expect(router.state.location.pathname).toBe('/dashboard')
     expect(screen.queryByText('Profile')).not.toBeInTheDocument()
     expect(screen.queryByText('CONFIGURATION')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'B2C Packages' })).not.toBeInTheDocument()
+  })
+
+  it('opens the B2C package manager from the Super Admin configuration menu', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'super_admin_token',
+      expiresIn: 900,
+      admin: {
+        id: 'adm_super',
+        email: 'superadmin@hired.com',
+        name: 'Root Super Admin',
+        isSuperAdmin: true,
+      },
+    })
+
+    const { router } = renderApp('/dashboard')
+    const user = userEvent.setup()
+    const shortcut = await screen.findByRole('button', { name: 'B2C Packages' })
+    await user.click(shortcut)
+
+    const dialog = screen.getByRole('dialog', { name: /B2C Retail Pricing Packages/i })
+    expect(within(dialog).getByRole('button', { name: 'Add Package' })).toBeInTheDocument()
+    expect(await within(dialog).findByText('Airport Transfer Package')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close dialog' }))
+    expect(dialog).not.toBeInTheDocument()
+    expect(shortcut).toHaveFocus()
+    expect(router.state.location.pathname).toBe('/dashboard')
   })
 
   it('2. super admin sees Profile tab in sidebar below Admin Management and can access /profile', async () => {

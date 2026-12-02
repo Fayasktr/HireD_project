@@ -65,8 +65,8 @@ describe('Live Fleet Telemetry & Tracking Desk (Epic 09)', () => {
     // Only delay metrics are shown.
     expect(screen.queryByText(/^Active Trips$/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/^On Time$/i)).not.toBeInTheDocument()
-    expect(screen.getByText(/^Minor Delays$/i)).toBeInTheDocument()
-    expect(screen.getByText(/^Major Delays$/i)).toBeInTheDocument()
+    expect(screen.getByText(/^Delayed$/i)).toBeInTheDocument()
+    expect(screen.getByText(/^Critical Delay$/i)).toBeInTheDocument()
     expect(screen.queryByText(/^Emergencies$/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Driver Concerns/i })).not.toBeInTheDocument()
 

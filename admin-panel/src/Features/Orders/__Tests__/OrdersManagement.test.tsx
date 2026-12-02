@@ -79,9 +79,9 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     const filterBtn = await screen.findByRole('button', { name: /filters/i })
     await user.click(filterBtn)
 
-    // Select "Confirmed (Accepted)" status
+    // Select "Confirmed" status
     const confirmedStatusBtn = await screen.findByRole('button', {
-      name: /confirmed \(accepted\)/i,
+      name: /^confirmed/i,
     })
     await user.click(confirmedStatusBtn)
 

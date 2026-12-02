@@ -19,6 +19,7 @@ import {
   useMarkAllNotificationsRead,
 } from '../Hooks/useNotifications'
 import { formatRelativeTime } from '../Utils/formatRelativeTime'
+import { QueryErrorState } from '@/Components/Ui/QueryErrorState'
 import {
   deduplicateNotifications,
   getMatchingNotificationIds,
@@ -28,12 +29,12 @@ import type { NotificationItem } from '../Types'
 export const NotificationDropdown: React.FC = () => {
   const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState<'ALL' | 'UNREAD'>('ALL')
+  const [activeTab, setActiveTab] = useState<'ALL' | 'UNREAD'>('UNREAD')
   const dropdownRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   // Fetch staff notifications for logged-in admin (no all: true to prevent cross-admin duplicate leakage)
-  const { data, isLoading } = useNotifications({ limit: 50 })
+  const { data, isLoading, isError, refetch } = useNotifications({ limit: 50 })
   const markReadMutation = useMarkNotificationRead()
   const markAllReadMutation = useMarkAllNotificationsRead()
 
@@ -192,18 +193,6 @@ export const NotificationDropdown: React.FC = () => {
           <div className="flex shrink-0 items-center gap-1.5 border-b border-border/60 px-4 py-2">
             <button
               type="button"
-              onClick={() => setActiveTab('ALL')}
-              aria-pressed={activeTab === 'ALL'}
-              className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                activeTab === 'ALL'
-                  ? 'bg-primary text-white'
-                  : 'text-foreground-muted hover:text-foreground hover:bg-surface-muted'
-              }`}
-            >
-              All ({allNotifications.length})
-            </button>
-            <button
-              type="button"
               onClick={() => setActiveTab('UNREAD')}
               aria-pressed={activeTab === 'UNREAD'}
               className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
@@ -214,11 +203,30 @@ export const NotificationDropdown: React.FC = () => {
             >
               Unread ({unreadCount})
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('ALL')}
+              aria-pressed={activeTab === 'ALL'}
+              className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                activeTab === 'ALL'
+                  ? 'bg-primary text-white'
+                  : 'text-foreground-muted hover:text-foreground hover:bg-surface-muted'
+              }`}
+            >
+              All ({allNotifications.length})
+            </button>
           </div>
 
           {/* Notifications List */}
           <div className="min-h-0 divide-y divide-border overflow-y-auto overscroll-contain [scrollbar-width:thin]">
-            {isLoading ? (
+            {isError ? (
+              <QueryErrorState
+                compact
+                title="Failed to load notifications"
+                message="Could not fetch recent alerts."
+                onRetry={() => void refetch()}
+              />
+            ) : isLoading ? (
               <div className="py-8 text-center text-xs text-foreground-muted flex flex-col items-center justify-center gap-2">
                 <Loader2 className="w-5 h-5 text-primary animate-spin" />
                 <span>Loading notifications...</span>

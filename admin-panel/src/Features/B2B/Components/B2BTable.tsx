@@ -18,6 +18,7 @@ interface B2BTableProps {
   companies: Company[]
   isLoading: boolean
   canManageCompanies?: boolean
+  canViewPriceChart?: boolean
   onSelectCompany: (company: Company) => void
   onEditCompany: (company: Company) => void
   onConfigurePriceChart?: (company: Company) => void
@@ -40,6 +41,7 @@ export const B2BTable: React.FC<B2BTableProps> = ({
   companies,
   isLoading,
   canManageCompanies = true,
+  canViewPriceChart = true,
   onSelectCompany,
   onEditCompany,
   onConfigurePriceChart,
@@ -182,91 +184,97 @@ export const B2BTable: React.FC<B2BTableProps> = ({
                   View
                 </button>
 
-                <button
-                  type="button"
-                  aria-label={`Actions for ${company.name}`}
-                  aria-haspopup="menu"
-                  aria-expanded={openMenuCompanyId === company.id}
-                  onClick={() =>
-                    setOpenMenuCompanyId((prev) => (prev === company.id ? null : company.id))
-                  }
-                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-                    openMenuCompanyId === company.id
-                      ? 'border-primary/40 bg-info-bg text-primary'
-                      : 'border-border bg-white text-text-muted hover:text-text hover:bg-page'
-                  }`}
-                >
-                  <MoreHorizontal className="w-4 h-4" />
-                </button>
-
-                {openMenuCompanyId === company.id && (
-                  <div
-                    role="menu"
-                    aria-label={`${company.name} actions`}
-                    className="absolute right-0 bottom-full mb-1.5 w-48 rounded-xl border border-border bg-surface shadow-lg py-1.5 z-30 text-xs"
-                  >
-                    {canManageCompanies && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        aria-label="Edit Profile"
-                        onClick={() => {
-                          setOpenMenuCompanyId(null)
-                          onEditCompany(company)
-                        }}
-                        className="w-full px-3 py-2 text-left font-medium text-text hover:bg-page flex items-center gap-2.5 transition-colors cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5 text-text-muted shrink-0" />
-                        <span>Edit Company</span>
-                      </button>
-                    )}
-
+                {(canManageCompanies || canViewPriceChart) && (
+                  <>
                     <button
                       type="button"
-                      role="menuitem"
-                      aria-label={`Rate Chart - ${company.name}`}
-                      onClick={() => {
-                        setOpenMenuCompanyId(null)
-                        onConfigurePriceChart?.(company)
-                      }}
-                      className="w-full px-3 py-2 text-left font-medium text-text hover:bg-page flex items-center gap-2.5 transition-colors cursor-pointer"
+                      aria-label={`Actions for ${company.name}`}
+                      aria-haspopup="menu"
+                      aria-expanded={openMenuCompanyId === company.id}
+                      onClick={() =>
+                        setOpenMenuCompanyId((prev) => (prev === company.id ? null : company.id))
+                      }
+                      className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                        openMenuCompanyId === company.id
+                          ? 'border-primary/40 bg-info-bg text-primary'
+                          : 'border-border bg-white text-text-muted hover:text-text hover:bg-page'
+                      }`}
                     >
-                      <IndianRupee className="w-3.5 h-3.5 text-primary shrink-0" />
-                      <span>Rate Chart</span>
+                      <MoreHorizontal className="w-4 h-4" />
                     </button>
 
-                    {canManageCompanies && (
-                      <>
-                        <div className="my-1 border-t border-border/70" />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          aria-label={isSuspended ? 'Reactivate Account' : 'Suspend Account'}
-                          onClick={() => {
-                            setOpenMenuCompanyId(null)
-                            onToggleStatus(company, isSuspended ? 'ACTIVE' : 'SUSPENDED')
-                          }}
-                          className={`w-full px-3 py-2 text-left font-medium flex items-center gap-2.5 transition-colors cursor-pointer ${
-                            isSuspended
-                              ? 'text-success-text hover:bg-success-bg/70'
-                              : 'text-danger-text hover:bg-danger-bg/70'
-                          }`}
-                        >
-                          {isSuspended ? (
-                            <>
-                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                              <span>Reactivate Account</span>
-                            </>
-                          ) : (
-                            <>
-                              <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                              <span>Suspend Account</span>
-                            </>
-                          )}
-                        </button>
-                      </>
+                    {openMenuCompanyId === company.id && (
+                      <div
+                        role="menu"
+                        aria-label={`${company.name} actions`}
+                        className="absolute right-0 bottom-full mb-1.5 w-48 rounded-xl border border-border bg-surface shadow-lg py-1.5 z-30 text-xs"
+                      >
+                        {canManageCompanies && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            aria-label="Edit Profile"
+                            onClick={() => {
+                              setOpenMenuCompanyId(null)
+                              onEditCompany(company)
+                            }}
+                            className="w-full px-3 py-2 text-left font-medium text-text hover:bg-page flex items-center gap-2.5 transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-text-muted shrink-0" />
+                            <span>Edit Company</span>
+                          </button>
+                        )}
+
+                        {canViewPriceChart && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            aria-label={`Rate Chart - ${company.name}`}
+                            onClick={() => {
+                              setOpenMenuCompanyId(null)
+                              onConfigurePriceChart?.(company)
+                            }}
+                            className="w-full px-3 py-2 text-left font-medium text-text hover:bg-page flex items-center gap-2.5 transition-colors cursor-pointer"
+                          >
+                            <IndianRupee className="w-3.5 h-3.5 text-primary shrink-0" />
+                            <span>Rate Chart</span>
+                          </button>
+                        )}
+
+                        {canManageCompanies && (
+                          <>
+                            <div className="my-1 border-t border-border/70" />
+                            <button
+                              type="button"
+                              role="menuitem"
+                              aria-label={isSuspended ? 'Reactivate Account' : 'Suspend Account'}
+                              onClick={() => {
+                                setOpenMenuCompanyId(null)
+                                onToggleStatus(company, isSuspended ? 'ACTIVE' : 'SUSPENDED')
+                              }}
+                              className={`w-full px-3 py-2 text-left font-medium flex items-center gap-2.5 transition-colors cursor-pointer ${
+                                isSuspended
+                                  ? 'text-success-text hover:bg-success-bg/70'
+                                  : 'text-danger-text hover:bg-danger-bg/70'
+                              }`}
+                            >
+                              {isSuspended ? (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Reactivate Account</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Suspend Account</span>
+                                </>
+                              )}
+                            </button>
+                          </>
+                        )}
+                      </div>
                     )}
-                  </div>
+                  </>
                 )}
               </div>
             </div>

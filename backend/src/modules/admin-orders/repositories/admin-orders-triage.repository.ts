@@ -63,6 +63,9 @@ export function toTriageDomain(record: TriageRecord): TriageOrderEntity {
     status: fromPrismaOrderStatus(record.status),
     source: record.source as OrderSource,
     companyId: record.companyId || '',
+    entityType: record.entityType,
+    category: record.category,
+    b2cType: record.b2cType,
     pickupRegionId: record.pickupRegionId,
     company: record.company
       ? {
@@ -286,6 +289,9 @@ export async function findOrderDetailsById(
     status: fromPrismaOrderStatus(record.status),
     source: record.source as OrderSource,
     companyId: record.companyId || '',
+    entityType: record.entityType,
+    category: record.category,
+    b2cType: record.b2cType,
     pickupRegionId: record.pickupRegionId,
     pickupAddress: flat.pickupAddress || '',
     pickupLatitude: flat.pickupLatitude ?? 0,

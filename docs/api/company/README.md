@@ -8,10 +8,12 @@ This directory houses the comprehensive API specifications for the **HireD B2B C
 | :--- | :--- | :--- | :--- |
 | [**Authentication & Passkeys API**](./auth.md) | `B2B Company - Authentication` | 14 | Manages corporate client authentication, WebAuthn biometric passkey registration... |
 | [**Freight Orders & On-Demand Drivers API**](./freight-orders.md) | `B2B Company - Freight Orders` | 15 | Empowers corporate fleet dispatchers to book commercial drivers, track multi-sto... |
-| [**B2B Trip Categories API (Section 4.8)**](./b2b-trip-categories.md) | `B2B Company - Trip Categories` | 7 | Documents Delivery, Return, Vehicle Change, Other Works payloads, checklist rules, and `HELD_FOR_CREDIT_APPROVAL` handling. |
+| [**B2B Trip Categories & Templates API (Section 4.8)**](./b2b-trip-categories.md) | `B2B Company - Trip Categories` | 8 | Documents Delivery, Return, Vehicle Change, Other Works payloads, `/work-type-templates`, checklist rules, and `HELD_FOR_CREDIT_APPROVAL` handling. |
 | [**Fleet Inventory & Vehicle Management API**](./fleet-vehicles.md) | `B2B Company - Fleet Vehicles` | 4 | Coordinates corporate vehicle registration, capacity attributes (payload weight,... |
+| [**Price Chart, Fare Estimate & Credit API**](./price-charts.md) | `B2B Company - Price Charts` | 6 | Active rate card, live fare estimation, and revolving credit status (`/api/v1/company/price-chart/*` & `/rate-card/*`). |
 | [**Executive Dashboard & Analytics API**](./dashboard-analytics.md) | `B2B Company - Dashboard & Analytics` | 3 | Provides operational spend summaries, active fleet utilization rates, delivery S... |
-| [**Commercial Invoices & Statements API**](./statements.md) | `B2B Company - Statements` | 2 | Enables enterprise clients to review dual-verified monthly freight statements, i... |
+| [**Commercial Invoices, Statements & Ledger API**](./statements.md) | `B2B Company - Statements` | 3 | Enables enterprise clients to review dual-verified monthly freight statements and itemized `/api/v1/company/transactions` ledger entries. |
+| [**Corporate Notifications & FCM API**](./notifications.md) | `B2B Company - Notifications` | 7 | Corporate notification inbox, read-state management, and FCM device token registration (`/api/v1/company/notifications/*`). |
 
 ## Global Architectural Invariants
 

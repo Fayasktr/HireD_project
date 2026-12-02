@@ -9,13 +9,13 @@
 | **Target Audience** | All Software Engineers, Systems Architects, QA Engineers, DevOps Engineers, Technical Leads |
 | **Classification** | Canonical Engineering Governance Specification |
 | **Local Ports** | Backend `:3000`, Admin Web `:5173`, B2B Web `:5174`, PostgreSQL `:5433` (Docker mapped to 5432) |
-| **Verification Gate** | 118 test files, 2,390 automated tests (100% pass), 0 TypeScript compilation errors (`tsc --noEmit`) |
-| **Database Truth** | 37 normalized Prisma models (polymorphic users, role profiles, trip execution tables) |
+| **Verification Gate** | 437 test files across monorepo (backend: 208, admin-panel: 56, b2b-portal: 20, driver_app: 153), 0 TypeScript compilation errors (`tsc --noEmit`) |
+| **Database Truth** | 63 Prisma models & 48 enums (polymorphic users, role profiles, trip execution, work-type templates, statements) |
 | **Owner (Role)** | Principal Architect & Engineering Governance Director |
 | **Review Cycle** | Quarterly / Post-Sprint Baseline Audit |
-| **Last Updated** | 28 October 2026 |
-| **Source Implementations** | [`package.json`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/package.json), [`schema.prisma`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma), [`env.config.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/env.config.ts), [`app.error.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/errors/app.error.ts), [`password-hasher.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/security/password-hasher.ts), [`honeypot.middleware.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/middleware/honeypot.middleware.ts), [`company-tenant.middleware.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/middlewares/company-tenant.middleware.ts) |
-| **Cross-References** | [`validation-report.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/standards/validation-report.md), [`architecture.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/architecture/architecture.md), [`edge-cases-and-concurrency.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/database/edge-cases-and-concurrency.md) |
+| **Last Updated** | 02 December 2026 |
+| **Source Implementations** | [`package.json`](../../backend/package.json), [`schema.prisma`](../../backend/prisma/schema.prisma), [`env.config.ts`](../../backend/src/config/env.config.ts), [`app.error.ts`](../../backend/src/shared/errors/app.error.ts), [`password-hasher.ts`](../../backend/src/shared/security/password-hasher.ts), [`honeypot.middleware.ts`](../../backend/src/shared/middleware/honeypot.middleware.ts), [`company-tenant.middleware.ts`](../../backend/src/modules/company-trip-requests/middlewares/company-tenant.middleware.ts) |
+| **Cross-References** | [`validation-report.md`](./validation-report.md), [`architecture.md`](../architecture/architecture.md), [`edge-cases-and-concurrency.md`](../database/edge-cases-and-concurrency.md) |
 
 ---
 
@@ -24,7 +24,7 @@
 ### 1.1 The Purpose of This Specification
 Software engineering in a mission-critical B2B logistics and fleet dispatch platform demands uncompromising discipline. A single unvalidated input can compromise corporate tenant isolation; a single floating-point calculation error can corrupt financial ledgers and driver wallet balances; and an untracked, sloppy git merge can introduce silent regressions that cripple on-demand fleet operations at 3:00 AM.
 
-This document establishes the **Universal Operating Standard** for the HireD engineering ecosystem. It governs how code is authored, organized, versioned, reviewed, and deployed across all repositories, including the canonical [`CodeCrew/`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew) modular monolith backend, React administrative portals, and Flutter mobile applications.
+This document establishes the **Universal Operating Standard** for the HireD engineering ecosystem. It governs how code is authored, organized, versioned, reviewed, and deployed across all repositories, including the canonical [`CodeCrew/`](../../) modular monolith backend, React administrative portals, and Flutter mobile applications.
 
 > [!IMPORTANT]
 > Adherence to this specification is non-negotiable. Automated Continuous Integration (CI) quality gates and pre-commit hooks enforce these rules algorithmically. Code that violates these guidelines will be rejected automatically before human review.
@@ -112,7 +112,7 @@ gitGraph
 
 | Branch Name | Environmental Target | Write Protection | Required Approvals | Mandatory Automated Gates |
 | :--- | :--- | :--- | :---: | :--- |
-| **`main`** | Production (`prod.hired.in`) | **Strictly Locked**<br/>Direct push forbidden.<br/>Tag/Release only. | **2 Senior Approvals**<br/>(Principal Architect + QA Lead) | • 0 TypeScript Compilation Errors<br/>• 100% Vitest Pass Rate (118 test files (2,390 automated tests))<br/>• Snyk / OWASP Dependency Audit clean<br/>• Production DB Migration dry-run |
+| **`main`** | Production (`prod.hired.in`) | **Strictly Locked**<br/>Direct push forbidden.<br/>Tag/Release only. | **2 Senior Approvals**<br/>(Principal Architect + QA Lead) | • 0 TypeScript Compilation Errors<br/>• 100% Vitest Pass Rate (437 monorepo test files: 208 backend, 56 admin-panel, 20 b2b-portal, 153 driver_app)<br/>• Snyk / OWASP Dependency Audit clean<br/>• Production DB Migration dry-run |
 | **`develop`** | Integration / Staging (`staging.hired.in`) | **Protected**<br/>Direct push forbidden.<br/>PR merge only. | **1 Peer Approval**<br/>(Senior Module Owner) | • `tsc --noEmit` exit code 0<br/>• `npm test` exit code 0<br/>• Linting & Formatting clean<br/>• Conventional commit validation |
 
 > [!WARNING]
@@ -157,7 +157,7 @@ Before any Pull Request can be flagged as "Ready for Review," the author must ve
 ### PR Quality Gate Checklist
 - [ ] 1. Type Safety: `npm run lint` (`tsc --noEmit`) passes with 0 errors and 0 warnings.
 - [ ] 2. Test Passage: `npm test` (`vitest run --pool=forks`) passes with 100% success rate.
-- [ ] 3. Regressions: Zero existing test suites broken across all 21 backend modules.
+- [ ] 3. Regressions: Zero existing test suites broken across all 35 backend modules.
 - [ ] 4. Clean Diff: No `console.log`, no commented-out code, and zero placeholder stubs.
 - [ ] 5. Dot Notation: All new files adhere strictly to `domain.surface.role.ts`.
 - [ ] 6. Atomic Commits: Commit history is clean, readable, and follows Conventional Commits.
@@ -239,7 +239,7 @@ Refs: #104, US-034
 | `revert` | Reverts a previous commit hash | None |
 
 #### Standardized Scope Catalog
-Scopes must match the target domain module in [`CodeCrew/backend/src/modules/`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules) or platform layer:
+Scopes must match the target domain module in [`CodeCrew/backend/src/modules/`](../../backend/src/modules) or platform layer:
 - `auth` | `admin-orders` | `admin-statements` | `admin-drivers` | `admin-telemetry`
 - `company-auth` | `company-trip-requests` | `company-vehicles` | `company-dashboard`
 - `driver-auth` | `driver-onboarding` | `driver-trips` | `driver-wallet` | `driver-online-status`
@@ -354,7 +354,7 @@ flowchart TD
 
     subgraph Layer_3["3. Persistence Layer (Data Access)"]
         SV -->|"Repository Port Call"| RP["Repositories<br/>(Tenant Scoping, SQL Queries, Transactions)"]
-        RP --> DB[("Prisma ORM & PostgreSQL 15+")]
+        RP --> DB[("Prisma ORM & PostgreSQL 18")]
     end
 
     classDef allowed fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px;
@@ -380,7 +380,7 @@ flowchart TD
 
 ### 4.3 Standardized JSON Response Envelopes
 
-All HTTP responses emitted by the HireD API must conform to the unified standard envelope format via [`response.util.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/utils/response.util.ts):
+All HTTP responses emitted by the HireD API must conform to the unified standard envelope format via [`response.util.ts`](../../backend/src/shared/utils/response.util.ts):
 
 #### Success Response Envelope (HTTP 200 / 201)
 ```json
@@ -441,7 +441,7 @@ export const createTripRequestSchema = z.object({
 ### 5.2 Fail-Fast Startup Assertions
 Applications must never boot with ambiguous, missing, or insecure environment configurations. Missing secrets or invalid credentials must cause the Node.js runtime to terminate immediately with an actionable error.
 
-As implemented in [`CodeCrew/backend/src/config/env.config.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/env.config.ts#L42-L58):
+As implemented in [`CodeCrew/backend/src/config/env.config.ts`](../../backend/src/config/env.config.ts#L42-L58):
 ```typescript
 // env.config.ts: Fail-fast boot assertions
 const envSchema = z.object({
@@ -469,7 +469,7 @@ const envSchema = z.object({
 ---
 
 ### 5.3 Zero Empty Catch Blocks & Custom AppError Hierarchy
-Swallowing exceptions using empty `catch (e) {}` blocks is strictly forbidden. All errors must be logged with structured metadata and propagated or mapped to our typed domain exception hierarchy in [`CodeCrew/backend/src/shared/errors/app.error.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/errors/app.error.ts#L7-L20).
+Swallowing exceptions using empty `catch (e) {}` blocks is strictly forbidden. All errors must be logged with structured metadata and propagated or mapped to our typed domain exception hierarchy in [`CodeCrew/backend/src/shared/errors/app.error.ts`](../../backend/src/shared/errors/app.error.ts#L7-L20).
 
 ```mermaid
 classDiagram
@@ -581,7 +581,7 @@ When a trip completes, its total billable amount is split between the driver and
 
 $$\text{Driver Split \%} + \text{Company Split \%} = 100.00\%$$
 
-As implemented in [`statement-billing-calculator.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/services/statement-billing-calculator.ts#L18-L31):
+As implemented in [`statement-billing-calculator.ts`](../../backend/src/modules/admin-statements/services/statement-billing-calculator.ts#L18-L31):
 - Split percentage resolution order: **Trip Override $\rightarrow$ Company Default $\rightarrow$ Standard 80/20 Fallback**.
 - Both split portions must sum up to the total trip amount exactly:
   $$\text{driverPayout} + \text{platformCommission} = \text{totalTripFare}$$
@@ -635,7 +635,7 @@ await prisma.$transaction(async (tx) => {
 ### 7.1 Zero-Trust Multi-Tenancy (`companyId` Scoping)
 HireD operates a multi-tenant corporate environment. Under no circumstances may an authenticated company user view, modify, or infer the existence of another company's records (Insecure Direct Object Reference / BOLA).
 
-As implemented in [`company-tenant.middleware.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/middlewares/company-tenant.middleware.ts#L28-L60):
+As implemented in [`company-tenant.middleware.ts`](../../backend/src/modules/company-trip-requests/middlewares/company-tenant.middleware.ts#L28-L60):
 1. The `requireCompanyTenant` middleware extracts the cryptographically verified `companyId` from the JWT session.
 2. The controller injects `verifiedCompanyId` directly into the repository query.
 3. Every repository `WHERE` clause must filter by both entity `id` AND `companyId`:
@@ -668,7 +668,7 @@ export function hashToken(rawToken: string): string {
 ### 7.3 Memory-Hard Password Hashing (Argon2id)
 All user passwords must be hashed using **Argon2id**, the winner of the Password Hashing Competition (PHC), providing maximal resistance against GPU and ASIC brute-force attacks.
 
-As implemented in [`password-hasher.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/security/password-hasher.ts#L12-L20):
+As implemented in [`password-hasher.ts`](../../backend/src/shared/security/password-hasher.ts#L12-L20):
 ```typescript
 import argon2 from 'argon2';
 
@@ -688,7 +688,7 @@ export class Argon2PasswordHasher implements IPasswordHasher {
 ### 7.4 Bot Defense & Honeypot Traps
 All public-facing intake forms and authentication routes incorporate invisible honeypot fields (`_hp_company_url`, `_hp_website`, `_hp_fax_number`).
 
-As implemented in [`honeypot.middleware.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/middleware/honeypot.middleware.ts#L13-L37):
+As implemented in [`honeypot.middleware.ts`](../../backend/src/shared/middleware/honeypot.middleware.ts#L13-L37):
 - Legitimate users do not see or fill in CSS-hidden fields.
 - Automated web scrapers and credential-stuffing bots populate all form inputs indiscriminately.
 - When a honeypot field contains data, the middleware triggers an **artificial 2,500ms tarpit delay** (exhausting the bot's thread pool), logs a security warning, and terminates the request with a generic `401 Unauthorized` response.
@@ -856,17 +856,17 @@ The following table indexes all canonical files, schemas, and configurations ref
 
 | File Name & Symbol | Canonical Workspace Path | Architectural Description |
 | :--- | :--- | :--- |
-| [`package.json`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/package.json) | `CodeCrew/backend/package.json` | Project scripts (`build`, `lint`, `test`), dependencies, and Vitest configuration |
-| [`schema.prisma`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma) | `CodeCrew/backend/prisma/schema.prisma` | Master PostgreSQL relational schema, 37 normalized models, decimal column definitions |
-| [`env.config.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/env.config.ts) | `CodeCrew/backend/src/config/env.config.ts` | Fail-fast boot assertions and Zod schema validation for environment secrets |
-| [`app.error.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/errors/app.error.ts) | `CodeCrew/backend/src/shared/errors/app.error.ts` | Standardized application exception hierarchy, status codes, and user message mapper |
-| [`password-hasher.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/security/password-hasher.ts) | `CodeCrew/backend/src/shared/security/password-hasher.ts` | Memory-hard Argon2id password hashing adapter conforming to DIP |
-| [`honeypot.middleware.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/middleware/honeypot.middleware.ts) | `CodeCrew/backend/src/shared/middleware/honeypot.middleware.ts` | Bot tarpit middleware with artificial 2,500ms delay and security live tracking |
-| [`company-tenant.middleware.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/middlewares/company-tenant.middleware.ts) | `CodeCrew/backend/src/modules/company-trip-requests/middlewares/company-tenant.middleware.ts` | Zero-trust B2B corporate tenant isolation guard enforcing RFC 4122 UUID validation |
-| [`validate-request.middleware.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/middleware/validate-request.middleware.ts) | `CodeCrew/backend/src/shared/middleware/validate-request.middleware.ts` | Shared request validator with prototype pollution protection |
-| [`admin-statements.controller.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) | `CodeCrew/backend/src/modules/admin-statements/controllers/admin-statements.controller.ts` | Reference implementation of thin HTTP transport controller |
-| [`statement-billing-calculator.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/services/statement-billing-calculator.ts) | `CodeCrew/backend/src/modules/admin-statements/services/statement-billing-calculator.ts` | Single-responsibility billing split calculation and exact penny preservation |
-| [`driver-wallet.service.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/services/driver-wallet.service.ts) | `CodeCrew/backend/src/modules/driver-wallet/services/driver-wallet.service.ts` | Dynamic wallet earnings aggregator and immutable credit ledger service |
-| [`validation-report.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/standards/validation-report.md) | `docs/standards/validation-report.md` | Master Phase 1 baseline validation report and gap analysis |
-| [`architecture.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/architecture/architecture.md) | `docs/architecture/architecture.md` | Master architecture blueprint, modular monolith design, and engineering guidelines |
-| [`edge-cases-and-concurrency.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/database/edge-cases-and-concurrency.md) | `docs/database/edge-cases-and-concurrency.md` | Financial safety, double-credit prevention, and transaction isolation manual |
+| [`package.json`](../../backend/package.json) | `CodeCrew/backend/package.json` | Project scripts (`build`, `lint`, `test`), dependencies, and Vitest configuration |
+| [`schema.prisma`](../../backend/prisma/schema.prisma) | `CodeCrew/backend/prisma/schema.prisma` | Master PostgreSQL relational schema, 63 models, 48 enums, decimal column definitions |
+| [`env.config.ts`](../../backend/src/config/env.config.ts) | `CodeCrew/backend/src/config/env.config.ts` | Fail-fast boot assertions and Zod schema validation for environment secrets |
+| [`app.error.ts`](../../backend/src/shared/errors/app.error.ts) | `CodeCrew/backend/src/shared/errors/app.error.ts` | Standardized application exception hierarchy, status codes, and user message mapper |
+| [`password-hasher.ts`](../../backend/src/shared/security/password-hasher.ts) | `CodeCrew/backend/src/shared/security/password-hasher.ts` | Memory-hard Argon2id password hashing adapter conforming to DIP |
+| [`honeypot.middleware.ts`](../../backend/src/shared/middleware/honeypot.middleware.ts) | `CodeCrew/backend/src/shared/middleware/honeypot.middleware.ts` | Bot tarpit middleware with artificial 2,500ms delay and security live tracking |
+| [`company-tenant.middleware.ts`](../../backend/src/modules/company-trip-requests/middlewares/company-tenant.middleware.ts) | `CodeCrew/backend/src/modules/company-trip-requests/middlewares/company-tenant.middleware.ts` | Zero-trust B2B corporate tenant isolation guard enforcing RFC 4122 UUID validation |
+| [`validate-request.middleware.ts`](../../backend/src/shared/middleware/validate-request.middleware.ts) | `CodeCrew/backend/src/shared/middleware/validate-request.middleware.ts` | Shared request validator with prototype pollution protection |
+| [`admin-statements.controller.ts`](../../backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) | `CodeCrew/backend/src/modules/admin-statements/controllers/admin-statements.controller.ts` | Reference implementation of thin HTTP transport controller |
+| [`statement-billing-calculator.ts`](../../backend/src/modules/admin-statements/services/statement-billing-calculator.ts) | `CodeCrew/backend/src/modules/admin-statements/services/statement-billing-calculator.ts` | Single-responsibility billing split calculation and exact penny preservation |
+| [`driver-wallet.service.ts`](../../backend/src/modules/driver-wallet/services/driver-wallet.service.ts) | `CodeCrew/backend/src/modules/driver-wallet/services/driver-wallet.service.ts` | Dynamic wallet earnings aggregator and immutable credit ledger service |
+| [`validation-report.md`](./validation-report.md) | `docs/standards/validation-report.md` | Master baseline validation report and gap analysis |
+| [`architecture.md`](../architecture/architecture.md) | `docs/architecture/architecture.md` | Master architecture blueprint, modular monolith design, and engineering guidelines |
+| [`edge-cases-and-concurrency.md`](../database/edge-cases-and-concurrency.md) | `docs/database/edge-cases-and-concurrency.md` | Financial safety, double-credit prevention, and transaction isolation manual |

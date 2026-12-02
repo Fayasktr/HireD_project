@@ -630,3 +630,25 @@ Content-Type: `application/json`
 
 ---
 
+
+
+---
+
+## Phase 2 Trip Execution, Concerns & Odometer Endpoints
+
+### Driver Concerns
+- `GET /api/v1/driver/concerns/{concernId}` — Retrieve details and status of a raised driver concern (`DriverBearerAuth`)
+
+### Pre-Start Checklist, Closure Evidence & Zero-Expense Declaration
+- `POST /api/v1/driver/trips/{tripId}/evidence/upload-url` — Request pre-signed S3 upload URL for trip evidence
+- `PATCH /api/v1/driver/trips/{tripId}/checklist` — Update dynamic work-type checklist items
+- `PUT /api/v1/driver/trips/{tripId}/closure-evidence` — Submit closure evidence before OTP verification
+- `POST /api/v1/driver/trips/{tripId}/closure-otp` — Verify 6-digit closure OTP
+- `POST /api/v1/driver/trips/{tripId}/discrepancy-explanation` — Submit discrepancy explanation
+- `PUT /api/v1/driver/trips/{tripId}/expenses/zero` — Explicitly declare zero in-transit expenses for the trip
+
+### Trip Odometer Verification (`/api/v1/driver/trips/{tripId}/*`)
+- `GET /api/v1/driver/trips/{tripId}` — Fetch trip odometer verification state
+- `POST /api/v1/driver/trips/{tripId}/odometer/start` (also handled on `POST /{tripId}/start` when `readingKm` is present)
+- `POST /api/v1/driver/trips/{tripId}/odometer/end` (also handled on `POST /{tripId}/end` when `readingKm` is present)
+- `POST /api/v1/driver/trips/{tripId}/odometer/explanation` (also `POST /{tripId}/explanation`)

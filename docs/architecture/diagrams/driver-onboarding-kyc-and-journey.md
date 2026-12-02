@@ -7,8 +7,8 @@
 | **Document Version** | 2.5.0 (Production-Grade Release Baseline) |
 | **System Classification** | Commercial Driver Lifecycle, S3 Presigned KYC Ingestion & Field Execution Stepper |
 | **Target Audience** | Mobile Engineers (Flutter), Operations Dispatchers, Backend Engineers, Compliance Leads |
-| **Primary Code Models** | [`Driver`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L81), [`DriverDocument`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L165), [`DriverBankAccount`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L114), [`TripExecution`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L235), [`TripExpense`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L379) |
-| **Primary Modules** | [`driver-auth`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-auth), [`driver-onboarding`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding), [`admin-drivers`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-drivers), [`driver-trips`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips) |
+| **Primary Code Models** | [`Driver`](../../../backend/prisma/schema.prisma#L81), [`DriverDocument`](../../../backend/prisma/schema.prisma#L165), [`DriverBankAccount`](../../../backend/prisma/schema.prisma#L114), [`TripExecution`](../../../backend/prisma/schema.prisma#L235), [`TripExpense`](../../../backend/prisma/schema.prisma#L379) |
+| **Primary Modules** | [`driver-auth`](../../../backend/src/modules/driver-auth), [`driver-onboarding`](../../../backend/src/modules/driver-onboarding), [`admin-drivers`](../../../backend/src/modules/admin-drivers), [`driver-trips`](../../../backend/src/modules/driver-trips) |
 | **Status** | Approved & Implemented in Production |
 | **Last Updated** | October 2026 |
 
@@ -42,7 +42,7 @@ sequenceDiagram
     participant Ingress as Ingress Router & Auth Guard
     participant OnboardingSvc as Driver Onboarding Service
     participant S3 as AWS S3 Private Storage Bucket
-    participant DB as PostgreSQL 15 (drivers & driver_documents)
+    participant DB as PostgreSQL 18 (drivers & driver_documents)
     actor Admin as Operations Dispatcher (Anita)
     participant AdminDesk as Admin Command Center (React)
 

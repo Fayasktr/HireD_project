@@ -5,13 +5,13 @@
 | **Document Title** | HireD Complete 38-Model Entity-Relationship (ER) Diagram Specification |
 | **Deliverable ID** | Database Architecture Reference (ERD & Referential Matrix) |
 | **Document Version** | 2.5.0 (Production-Grade Release Baseline) |
-| **Database Engine** | PostgreSQL 15+ (Relational SQL Engine with JSONB and Row-Level Locking) |
-| **ORM / Migration Framework** | Prisma ORM 5.22.0 ([`schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma)) |
+| **Database Engine** | PostgreSQL 18 (Relational SQL Engine with JSONB and Row-Level Locking) |
+| **ORM / Migration Framework** | Prisma ORM 5.22.0 ([`schema.prisma`](../../backend/prisma/schema.prisma)) |
 | **Model Scope** | All 38 Relational Models across 7 Domain Clusters |
 | **Enum Scope** | All 27 PostgreSQL Native Enums |
 | **Temporal Standard** | ISO 8601 UTC Storage (`TIMESTAMPTZ`) | Local IST Presentation (UTC+05:30) |
 | **Monetary Standard** | Fixed-Point `DECIMAL(12, 2)` (Arbitrary-Precision Exact Currency) |
-| **Source of Truth** | [`CodeCrew/backend/prisma/schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma) |
+| **Source of Truth** | [`CodeCrew/backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) |
 | **Last Updated** | October 2026 |
 
 ---
@@ -735,9 +735,9 @@ The following table documents every foreign key relationship in the database, de
 
 ## 6. Architectural Traceability & Documentation Links
 
-* 📑 **Master 37-Model Design & Data Dictionary:** [`database-design-and-schema.md`](./database-design-and-schema.md)
+* 📑 **Master 63-Model Design & Data Dictionary:** [`database-design-and-schema.md`](./database-design-and-schema.md)
 * 📐 **Architecture C4 & Subsystem Diagram Suite:** [`../architecture/diagrams/database-entity-relationship-architecture.md`](../architecture/diagrams/database-entity-relationship-architecture.md)
 * 🗄️ **Database Normalization Review & Verification:** [`normalization-review.md`](./normalization-review.md)
 * ⚡ **Concurrency Controls & MVCC Locking Manual:** [`edge-cases-and-concurrency.md`](./edge-cases-and-concurrency.md)
 * 🛠️ **Production PostgreSQL DDL & Enum Catalog:** [`schema.md`](./schema.md)
-* 📜 **Prisma Source of Truth Schema:** [`CodeCrew/backend/prisma/schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma)
+* 📜 **Prisma Source of Truth Schema:** [`CodeCrew/backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma)

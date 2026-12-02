@@ -7,8 +7,8 @@
 | **Document Version** | 2.5.0 (Production-Grade Release Baseline) |
 | **System Classification** | Segregation of Duties (SoD), Dual-Admin Verification & Billing Statement State Machine |
 | **Target Audience** | Financial Controllers, Lead Systems Architects, Backend Engineers, Compliance & Audit Officers |
-| **Primary Code Models** | [`Statement`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L527), [`StatementLineItem`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L562), [`Admin`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L22), [`Company`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L418) |
-| **Primary Module** | [`admin-statements`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements) |
+| **Primary Code Models** | [`Statement`](../../../backend/prisma/schema.prisma#L527), [`StatementLineItem`](../../../backend/prisma/schema.prisma#L562), [`Admin`](../../../backend/prisma/schema.prisma#L22), [`Company`](../../../backend/prisma/schema.prisma#L418) |
+| **Primary Module** | [`admin-statements`](../../../backend/src/modules/admin-statements) |
 | **Core Invariant** | **Rule INV-4:** Anti-Self-Approval (`creator_admin_id <> verifier_admin_id`) |
 | **Status** | Approved & Implemented in Production |
 | **Last Updated** | October 2026 |
@@ -44,7 +44,7 @@ sequenceDiagram
     participant AdminPortal as Operations Admin Portal (React)
     participant StatementCtrl as Admin Statements Controller
     participant StatementSvc as Statements & Billing Service
-    participant DB as PostgreSQL 15 (statements & line items)
+    participant DB as PostgreSQL 18 (statements & line items)
     actor Partner as Corporate Client (Apex Retail)
 
     Note over Admin1,AdminPortal: Step 1: Draft Statement Compilation
@@ -99,7 +99,7 @@ sequenceDiagram
 
 ## 3. Statement State Machine Lifecycle
 
-The [`StatementStatus`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L30) lifecycle enforces sequential administrative sign-offs:
+The [`StatementStatus`](../../../backend/prisma/schema.prisma#L30) lifecycle enforces sequential administrative sign-offs:
 
 ```mermaid
 stateDiagram-v2
@@ -149,7 +149,7 @@ ADD CONSTRAINT chk_two_person_verification CHECK (
 
 ### Why this Constraint is Inviolable:
 1. Even if an attacker executes a rogue SQL query or bypasses Express middleware, PostgreSQL immediately aborts the transaction with error code `23514 (check_violation)` if `creator_admin_id === verifier_admin_id` when moving to `VERIFIED`, `PUBLISHED`, or `PAID`.
-2. Both `creator_admin_id` and `verifier_admin_id` are foreign keys linking to [`admins.user_id`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L23) with `onDelete: Restrict`, ensuring non-repudiation.
+2. Both `creator_admin_id` and `verifier_admin_id` are foreign keys linking to [`admins.user_id`](../../../backend/prisma/schema.prisma#L23) with `onDelete: Restrict`, ensuring non-repudiation.
 
 ---
 

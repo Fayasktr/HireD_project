@@ -135,3 +135,12 @@ In `b2b-portal/src/services/tripRequestService.ts`, `USE_NATIVE_CATEGORY_FIELDS`
 | `401` | `UNAUTHORIZED` / session expired | Handled by token refresh / session expiration flow. |
 | `403` | `ACCOUNT_SUSPENDED` | Triggers corporate account suspension modal/logout flow. |
 | `409` | `VEHICLE_UNAVAILABLE` | Highlights primary vehicle field conflict inline. |
+
+
+---
+
+## 6. Work Type Templates (`GET /api/v1/company/work-type-templates`)
+
+Returns active `OTHER_WORKS` templates configured by platform staff (with `name`, `description`, `checklistItems`, `otpRequired`, `yardRuleRequired`) so the B2B booking wizard can prefill checklists and rules.
+
+- **Auth:** `CompanyBearerAuth`

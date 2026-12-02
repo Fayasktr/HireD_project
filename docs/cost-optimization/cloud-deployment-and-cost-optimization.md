@@ -10,9 +10,9 @@
 | **Purpose** | Comprehensive architectural blueprint for hosting HireD at $0.00/month (₹0/month) during PoC, multi-cloud platform trade-off evaluation, and linear cost-scaling to 50,000 trips/month with dual USD/INR unit economics |
 | **Author (Role)** | Principal Cloud Solutions Architect & Lead FinOps Infrastructure Engineer |
 | **Last Updated** | October 2026 |
-| **Canonical Codebase** | [`CodeCrew/`](file:///C:/Users/fayas/OneDrive/Desktop/CodeCrew/CodeCrew/) |
-| **Primary Code Locations** | [`backend/`](file:///C:/Users/fayas/OneDrive/Desktop/CodeCrew/CodeCrew/backend/), [`admin-panel/`](file:///C:/Users/fayas/OneDrive/Desktop/CodeCrew/CodeCrew/admin-panel/), [`b2b-portal/`](file:///C:/Users/fayas/OneDrive/Desktop/CodeCrew/CodeCrew/b2b-portal/), [`driver_app/`](file:///C:/Users/fayas/OneDrive/Desktop/CodeCrew/CodeCrew/driver_app/) |
-| **Related Specifications** | [`system-architecture.md`](file:///C:/Users/fayas/OneDrive/Desktop/CodeCrew/CodeCrew/docs/architecture/system-architecture.md), [`validation-report.md`](file:///C:/Users/fayas/OneDrive/Desktop/CodeCrew/CodeCrew/docs/standards/validation-report.md), [`aws-s3-presigned-urls.md`](file:///C:/Users/fayas/OneDrive/Desktop/CodeCrew/CodeCrew/docs/poc/aws-s3-presigned-urls.md), [`postgresql-relational-acid.md`](file:///C:/Users/fayas/OneDrive/Desktop/CodeCrew/CodeCrew/docs/poc/postgresql-relational-acid.md) |
+| **Canonical Codebase** | [`CodeCrew/`](../../) |
+| **Primary Code Locations** | [`backend/`](../../backend/), [`admin-panel/`](../../admin-panel/), [`b2b-portal/`](../../b2b-portal/), [`driver_app/`](../../driver_app/) |
+| **Related Specifications** | [`system-architecture.md`](../../docs/architecture/system-architecture.md), [`validation-report.md`](../../docs/standards/validation-report.md), [`aws-s3-presigned-urls.md`](../../docs/poc/aws-s3-presigned-urls.md), [`postgresql-relational-acid.md`](../../docs/poc/postgresql-relational-acid.md) |
 
 ---
 
@@ -63,9 +63,9 @@ flowchart LR
 ```
 
 ### Scenario 1: High-Resolution Driver KYC Onboarding (Peenya Industrial Estate)
-* **Operational Reality:** A vetted commercial lorry driver in Peenya registers on the platform via the Flutter mobile client ([`driver_app/`](file:///C:/Users/fayas/OneDrive/Desktop/CodeCrew/CodeCrew/driver_app/)), uploading high-resolution captures of their commercial Heavy Motor Vehicle (HMV) Driving License, Aadhaar card, and real-time verification selfie (5MB to 8MB uncompressed images). Corporate partner shippers separately register their commercial fleet vehicles ([`company_vehicles` table](file:///C:/Users/fayas/OneDrive/Desktop/CodeCrew/CodeCrew/backend/prisma/schema.prisma#L832-L850)).
+* **Operational Reality:** A vetted commercial lorry driver in Peenya registers on the platform via the Flutter mobile client ([`driver_app/`](../../driver_app/)), uploading high-resolution captures of their commercial Heavy Motor Vehicle (HMV) Driving License, Aadhaar card, and real-time verification selfie (5MB to 8MB uncompressed images). Corporate partner shippers separately register their commercial fleet vehicles ([`company_vehicles` table](../../backend/prisma/schema.prisma#L832-L850)).
 * **Architectural Vulnerability:** Routing multipart file streams through the Node.js API server buffers payloads in V8 heap memory. Concurrent onboarding bursts saturate the Node.js event loop, precipitating `Out-Of-Memory (OOM)` container termination.
-* **FinOps Solution (Direct S3-Compatible Presigned URLs via Cloudflare R2):** The API server authorizes the request and issues a time-bounded (15-minute) presigned `PUT` URL ([`@aws-sdk/s3-request-presigner`](file:///C:/Users/fayas/OneDrive/Desktop/CodeCrew/CodeCrew/backend/package.json#L42)). The mobile device transmits the binary payload **directly to Cloudflare R2 storage**. Backend server memory consumption remains **0 MB**, and Cloudflare R2 imposes **$0.00 data transfer egress fees**.
+* **FinOps Solution (Direct S3-Compatible Presigned URLs via Cloudflare R2):** The API server authorizes the request and issues a time-bounded (15-minute) presigned `PUT` URL ([`@aws-sdk/s3-request-presigner`](../../backend/package.json#L42)). The mobile device transmits the binary payload **directly to Cloudflare R2 storage**. Backend server memory consumption remains **0 MB**, and Cloudflare R2 imposes **$0.00 data transfer egress fees**.
 
 ### Scenario 2: High-Frequency GPS Telemetry Across Bangalore Corridors
 * **Operational Reality:** During morning transit windows, 100+ commercial vehicles navigate Outer Ring Road, Nelamangala Expressway, and Hosur Road. Each mobile client transmits geographic coordinate telemetry every 15 to 30 seconds to the telemetry ingestion endpoint.
@@ -131,25 +131,26 @@ flowchart TD
     subgraph EdgeLayer["Global Edge & CDN Layer (Cloudflare)"]
         CF_DNS["Cloudflare DNS & WAF<br/>(DDoS Protection, TLS 1.3 Termination)"]
         CP_ADMIN["Cloudflare Pages: Admin Panel<br/>(React 19 + Vite)<br/>Port :5173"]
-        CP_B2B["Cloudflare Pages: B2B Portal<br/>(React 18/19 + Vite)<br/>Port :5174"]
+        CP_B2B["Cloudflare Pages: B2B Portal<br/>(React 19 + Vite)<br/>Port :5174"]
     end
 
     subgraph ComputeLayer["Application Compute Layer"]
         subgraph HostInstance["Compute Host (Oracle Cloud Always Free / Hetzner Cloud)"]
             NGINX["Nginx Reverse Proxy<br/>(Rate Limiting & Security Headers)"]
-            API["HireD Modular Monolith Backend<br/>(Node.js 20 + Express 4.21 + TypeScript)<br/>Port :3000"]
+            API["HireD Modular Monolith Backend<br/>(Node.js 24 + Express 4.21 + TypeScript)<br/>Port :3000"]
         end
     end
 
     subgraph PersistenceLayer["Managed Data & Persistence Layer"]
-        NEON["Neon Serverless PostgreSQL 15<br/>(42 Relational Prisma Models + ACID)<br/>Integrated PgBouncer Connection Pooler"]
+        NEON["Neon Serverless PostgreSQL 18<br/>(63 Relational Prisma Models + ACID)<br/>Integrated PgBouncer Connection Pooler"]
         R2["Cloudflare R2 Object Storage<br/>(Driver KYC, Toll Receipts, Nightly Dumps)<br/>Zero Egress Bandwidth Fees"]
-        UPSTASH["Upstash Serverless Redis<br/>(Auth Refresh Token Blacklist & Rate Limits)"]
     end
 
-    subgraph ExternalServices["External Communications & Verification"]
+    subgraph ExternalServices["External Communications, Push & Maps"]
         BREVO["Brevo Transactional Email<br/>(Invoicing & Admin Audit Alerts)"]
         TWILIO["Twilio Verify v2 / Domestic DLT SMS<br/>(Driver Phone Onboarding)"]
+        FCM["Firebase Admin (FCM)<br/>(Driver & B2B Push Notifications)"]
+        GMAPS["Google Maps / Routes API<br/>(Route Distance & ETA Estimation)"]
     end
 
     A_USER -->|"HTTPS"| CF_DNS
@@ -166,9 +167,10 @@ flowchart TD
     API -->|"Connection Pool :5432"| NEON
     API -->|"Issue Presigned Upload URLs"| R2
     D_USER -.->|"Direct Binary Upload (PUT)"| R2
-    API -->|"Fast Token Validation"| UPSTASH
     API -->|"SMTP / REST API"| BREVO
     API -->|"OTP Dispatch"| TWILIO
+    API -->|"Push Alerts"| FCM
+    API -->|"Route Distance"| GMAPS
 ```
 
 ### Component Topology & Bill of Materials
@@ -177,11 +179,12 @@ flowchart TD
 | :--- | :--- | :--- | :---: |
 | **Web Edge & DNS** | Cloudflare Free DNS / WAF | Unlimited DNS queries, Global Anycast, DDoS mitigation | **$0.00 (₹0)** |
 | **Admin Panel Web** | Cloudflare Pages | React 19 + Vite, automatic branch previews | **$0.00 (₹0)** |
-| **B2B Corporate Web** | Cloudflare Pages | React 18/19 + Vite, FIDO2 WebAuthn ceremony | **$0.00 (₹0)** |
+| **B2B Corporate Web** | Cloudflare Pages | React 19 + Vite, FIDO2 WebAuthn ceremony | **$0.00 (₹0)** |
 | **API Compute** | Oracle Cloud Free VM / Hetzner | 4 OCPU ARM / 24 GB RAM (OCI) or €4.50/mo VPS | **$0.00 (₹0)** |
 | **Relational Database** | Neon PostgreSQL | 0.5 GB storage, built-in PgBouncer, ACID safety | **$0.00 (₹0)** |
 | **Object File Storage** | Cloudflare R2 | 10 GB storage, S3 API, $0.00 data download egress | **$0.00 (₹0)** |
-| **Distributed Cache** | Upstash Redis | 10,000 commands/day, REST API token verification | **$0.00 (₹0)** |
+| **Rate Limiting & Sessions**| PostgreSQL + In-Memory Limiter | Refresh tokens in PostgreSQL; `createRateLimiter` (optional Upstash Redis at scale) | **$0.00 (₹0)** |
+| **Push & Maps** | Firebase FCM + Google Routes | Free FCM push delivery; Routes API within free credit | **$0.00 (₹0)** |
 | **Transactional Email** | Brevo (Sendinblue) | 300 transactional emails/day (9,000 / month) | **$0.00 (₹0)** |
 | **Identity Verification**| Twilio Verify + WebAuthn | $15 credit, deterministic test bypass `123456` | **$0.00 (₹0)** |
 | **Observability & Probes**| BetterStack / Uptime Kuma | 50 health probes at 3-minute intervals | **$0.00 (₹0)** |
@@ -299,7 +302,7 @@ The production container utilizes a strict multi-stage Alpine Linux build. Build
 # ==============================================================================
 # Stage 1: TypeScript Build & Prisma Generation
 # ==============================================================================
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /usr/src/app
 
 # Install native compilation dependencies for Argon2id
@@ -321,7 +324,7 @@ RUN npm prune --production
 # ==============================================================================
 # Stage 2: Hardened, Unprivileged Production Runtime
 # ==============================================================================
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /usr/src/app
 
 # dumb-init handles PID 1 signal forwarding (SIGTERM / SIGINT)
@@ -381,9 +384,9 @@ name: HireD Enterprise CI/CD Pipeline
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 jobs:
   verify:
@@ -393,10 +396,10 @@ jobs:
       - name: Checkout Codebase
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: 'npm'
           cache-dependency-path: 'backend/package-lock.json'
 
@@ -478,7 +481,7 @@ To prevent surprise billing escalations, the platform enforces five mandatory Fi
 
 1. **Zero-Bandwidth Egress Invariant:** All binary object storage MUST remain on Cloudflare R2. Direct S3 buckets may only be utilized if paired with CloudFront origin access control (OAC) with free tier alerts.
 2. **Neon Auto-Suspend Optimization:** For staging and preview branches, compute auto-suspend is configured to 5 minutes of inactivity. For production, the database remains in active warm status with connection pooling enabled.
-3. **SMS Anomaly Detection:** A strict rate-limit of 3 OTP requests per phone number per hour is enforced via Upstash Redis (`IRateLimiter`). Breaches trigger automatic circuit breakers to protect against SMS toll-fraud attacks.
+3. **SMS Anomaly Detection:** Strict rate-limiting on OTP endpoints is enforced via `createRateLimiter` (in-process on single-node deployments, or backed by Upstash Redis when horizontally scaled) to protect against SMS toll-fraud attacks.
 4. **Automated Billing Threshold Alerts:** Webhooks configured in Cloudflare and database providers alert the engineering team at 50%, 80%, and 100% of defined budget quotas.
 5. **Cold-Start Keepalive Probe:** A lightweight external ping (`Uptime Kuma` or `BetterStack`) queries `GET /health` every 4 minutes, ensuring container memory remains hot in execution memory without incurring compute penalties.
 
@@ -489,10 +492,10 @@ To prevent surprise billing escalations, the platform enforces five mandatory Fi
 | Architectural Invariant | Requirement Specification | Compliance State |
 | :--- | :--- | :---: |
 | **PoC Monthly Cost** | Exactly **$0.00 / month (₹0 / month)** using production-grade free tiers | 🟢 `VERIFIED` |
-| **Relational Integrity** | PostgreSQL 15 + Prisma 5.22 with atomic ACID transactions | 🟢 `VERIFIED` |
+| **Relational Integrity** | PostgreSQL 18 + Prisma 5.22 with atomic ACID transactions | 🟢 `VERIFIED` |
 | **Binary Egress Fees** | Cloudflare R2 S3-compatible storage with **$0.00 (₹0) egress fees** | 🟢 `VERIFIED` |
 | **Global Edge Latency** | Cloudflare Pages with edge presence in Bangalore, Mumbai, Chennai | 🟢 `VERIFIED` |
-| **Container Hardening** | Multi-stage Node 20 Alpine Linux container under 170 MB | 🟢 `VERIFIED` |
+| **Container Hardening** | Multi-stage Node 24 Alpine Linux container under 170 MB | 🟢 `VERIFIED` |
 | **Code Verification** | **0 TypeScript errors, 2,390 automated Vitest tests passing (100%)** | 🟢 `VERIFIED` |
 | **Telecom Optimization** | FIDO2 WebAuthn Passkeys eliminate recurring SMS authentication costs | 🟢 `VERIFIED` |
 | **Disaster Recovery** | Automated nightly compressed snapshots to Cloudflare R2 ($\text{RTO} \le 15 \text{m}$) | 🟢 `VERIFIED` |

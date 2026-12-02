@@ -10,9 +10,9 @@
 | **Classification** | Canonical Engineering Standard |
 | **Owner (Role)** | Principal Systems Architect & Lead Software Engineer |
 | **Review Cycle** | Quarterly / Post-Sprint Baseline Audit |
-| **Last Updated** | 28 October 2026 |
-| **Canonical Codebase** | [`CodeCrew/`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew) |
-| **Key Implementations** | [`env.config.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/env.config.ts), [`app.error.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/errors/app.error.ts), [`schema.prisma`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma) |
+| **Last Updated** | 02 December 2026 |
+| **Canonical Codebase** | [`CodeCrew/`](../../) |
+| **Key Implementations** | [`env.config.ts`](../../backend/src/config/env.config.ts), [`app.error.ts`](../../backend/src/shared/errors/app.error.ts), [`schema.prisma`](../../backend/prisma/schema.prisma) |
 | **Enforced Standard** | Full Dot Notation (`domain.surface.role.ts`), SOLID & Clean Architecture, Strict Zod, Standard HTTP Envelopes |
 
 ---
@@ -20,7 +20,7 @@
 ## 1. Executive Summary & Plain-English Mental Model
 
 ### 1.1 The Purpose of This Specification
-In a mission-critical platform managing 37 normalized database tables, 21 backend feature modules, two React web applications, and a Flutter mobile application, inconsistent naming is not merely an aesthetic annoyance—it is a frequent cause of production outages. Ambiguous file names create circular dependencies; vague variable names obscure whether a monetary value represents gross fare or driver net payout; and unstructured API endpoints break client contract parsing.
+In a mission-critical platform managing 63 Prisma database models (48 enums), 35 backend feature modules, two React web applications, and a Flutter mobile application, inconsistent naming is not merely an aesthetic annoyance—it is a frequent cause of production outages. Ambiguous file names create circular dependencies; vague variable names obscure whether a monetary value represents gross fare or driver net payout; and unstructured API endpoints break client contract parsing.
 
 This document defines the **Universal Naming Conventions and Code Standards** for HireD. It establishes strict, non-negotiable rules for file names, code identifiers, database schemas, and RESTful HTTP contracts across all four application surfaces.
 
@@ -171,34 +171,40 @@ export const DESTINATION_OTP_LENGTH = 6;
 
 ### 3.2 Frontend Web Applications (React 18 & 19 / Vite)
 
-Applies to [`admin-panel/`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel) and [`b2b-portal/`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal):
+Applies to [`admin-panel/`](../../admin-panel) and [`b2b-portal/`](../../b2b-portal). Note the established directory casing split between the two portals:
 
 ```text
-admin-panel/src/
+admin-panel/src/                     # PascalCase top-level directories
+├── App/                             # Root router & layout shell
+├── Components/                      # Shared UI components (PascalCase.tsx)
+├── Config/                          # App configuration & API base URLs
+├── Features/                        # Domain feature modules (dispatch, drivers, orders, statements)
+├── Hooks/                           # Custom React hooks (useCamelCase.ts)
+├── Lib/                             # Shared client utilities & API helpers
+├── Services/                        # HTTP service clients
+├── Store/                           # Zustand state stores (use*Store.ts)
+└── Test/                            # Frontend Vitest suite (56 test files)
+
+b2b-portal/src/                      # camelCase top-level directories
 ├── components/                      # Reusable UI components (PascalCase.tsx)
-│   ├── OrderTriageCard.tsx
-│   ├── DriverKycViewer.tsx
-│   └── DestinationOtpModal.tsx
 ├── hooks/                           # Custom React hooks (useCamelCase.ts)
-│   ├── useTripTelemetry.ts
-│   └── useDualAdminAuth.ts
-├── stores/                          # Zustand state stores (use*Store.ts)
-│   ├── useDispatchStore.ts
-│   └── useAuthSessionStore.ts
-└── pages/                           # Screen route views (*Page.tsx)
-    ├── LiveDispatchPage.tsx
-    └── InvoiceAuditPage.tsx
+├── pages/                           # Screen route views (*Page.tsx)
+├── routes/                          # Route definitions
+├── services/                        # HTTP service clients
+├── store/                           # Zustand state stores (use*Store.ts)
+└── tests/                           # Frontend Vitest suite (20 test files)
 ```
 
 - **React Components:** Strict `PascalCase.tsx` matching the exported component function name (`OrderTriageCard.tsx` exports `function OrderTriageCard()`).
 - **Custom Hooks:** Strict `camelCase.ts` prefixed with `use` (`useLiveTelemetry.ts`).
 - **Zustand State Stores:** Strict `camelCase.ts` formatted as `use<Feature>Store.ts` (`useDispatchStore.ts`).
+- **Directory Casing:** Preserve `PascalCase` top-level folders in `admin-panel/src/` and `camelCase` top-level folders in `b2b-portal/src/` when adding new modules.
 
 ---
 
 ### 3.3 Mobile Application (Flutter 3.x / Dart)
 
-Applies to [`driver_app/`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app):
+Applies to [`driver_app/`](../../driver_app):
 
 - **Files & Libraries:** Strict `snake_case.dart` (e.g., `trip_stepper_screen.dart`, `destination_otp_dialog.dart`, `driver_wallet_card.dart`).
 - **Classes, Widgets & Enums:** Strict `UpperCamelCase` (e.g., `TripStepperScreen`, `DutyStatusBadge`, `TripStatus`).
@@ -209,7 +215,7 @@ Applies to [`driver_app/`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/dr
 
 ## 4. Relational Database Naming Standards (PostgreSQL & Prisma)
 
-The HireD relational schema contains **37 normalized models** defined in [`schema.prisma`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma). Database naming adheres to strict relational conventions:
+The HireD relational schema contains **63 models and 48 enums** defined in [`schema.prisma`](../../backend/prisma/schema.prisma). Database naming adheres to strict relational conventions:
 
 ```mermaid
 erDiagram
@@ -256,16 +262,17 @@ model TripClosure {
 All API endpoints are mounted under `/api/v1` and follow standard RESTful conventions:
 
 ### 5.1 Route Guidelines
-1. **Resource Nouns in Plural:** Routes use plural nouns representing resources (`/api/v1/admin/orders`, `/api/v1/driver/trips`).
-2. **HTTP Verb Mapping:**
+1. **Resource Nouns in Plural:** Routes use plural nouns representing resources (`/api/v1/staff/orders`, `/api/v1/driver/trips`, `/api/v1/company/trip-requests`), with `/api/v1/admin/*` retained as compatibility aliases for staff endpoints.
+2. **Staff Role Naming (`AdminRole`):** Phase 2 RBAC uses `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `HR`, `ACCOUNTS`, and `LEAD_HEAD`.
+3. **HTTP Verb Mapping:**
    - `GET`: Safe, idempotent read operations.
    - `POST`: Creation of subordinate resources or executing transactional state transitions.
    - `PATCH`: Partial entity updates (e.g., updating driver duty status or adjusting fare).
    - `DELETE`: Invalidation or soft-deletion of resources.
-3. **Explicit Operational Desks:** When executing domain state transitions that represent an administrative desk, the route includes the specific operational verb as a suffix:
-   - `PATCH /api/v1/admin/orders/:id/replace-vehicle` (Breakdown replacement desk)
-   - `POST /api/v1/admin/drivers/payouts/settle` (Driver payout settlement desk)
-   - `POST /api/v1/admin/orders/:id/override-otp` (Emergency consignee telephone override desk)
+4. **Explicit Operational Desks:** When executing domain state transitions that represent an administrative desk, the route includes the specific operational verb as a suffix:
+   - `PATCH /api/v1/staff/orders/:id/replace-vehicle` (Breakdown replacement desk)
+   - `POST /api/v1/staff/drivers/payouts/settle` (Driver payout settlement desk)
+   - `POST /api/v1/staff/orders/:id/override-otp` (Emergency consignee telephone override desk)
 
 ---
 
@@ -315,10 +322,10 @@ The automated CI/CD linter actively rejects commits containing these patterns:
 
 ## 7. Clickable File Links & Cross-References
 
-- **System Operating Constitution:** [`GEMINI.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/GEMINI.md)
-- **Monorepo Management Runbook:** [`monorepo-management.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/standards/monorepo-management.md)
-- **Git Hygiene & Standards:** [`git-hygiene-and-standards.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/standards/git-hygiene-and-standards.md)
-- **Prisma Relational Models:** [`schema.prisma`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma)
-- **Backend Error Hierarchy:** [`app.error.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/errors/app.error.ts)
-- **Environment Schema:** [`env.config.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/env.config.ts)
-- **Master Validation Report:** [`validation-report.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/standards/validation-report.md)
+- **Agent Operating Guide:** [`agent.md`](../../agent.md)
+- **Monorepo Management Runbook:** [`monorepo-management.md`](./monorepo-management.md)
+- **Git Hygiene & Standards:** [`git-hygiene-and-standards.md`](./git-hygiene-and-standards.md)
+- **Prisma Relational Models:** [`schema.prisma`](../../backend/prisma/schema.prisma)
+- **Backend Error Hierarchy:** [`app.error.ts`](../../backend/src/shared/errors/app.error.ts)
+- **Environment Schema:** [`env.config.ts`](../../backend/src/config/env.config.ts)
+- **Master Validation Report:** [`validation-report.md`](./validation-report.md)

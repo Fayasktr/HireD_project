@@ -10,11 +10,11 @@
 | **Classification** | Canonical Engineering Standard |
 | **Owner (Role)** | Principal Systems Architect & Lead DevOps Engineer |
 | **Review Cycle** | Quarterly / Load Test Benchmark Audit |
-| **Last Updated** | 28 October 2026 |
-| **Target Architecture** | Node.js 20+ (Modular Monolith) + Express 4.21 + PostgreSQL 15 (Docker Port `:5433`) + Prisma ORM |
+| **Last Updated** | 02 December 2026 |
+| **Target Architecture** | Node.js 20+ (Modular Monolith) + Express 4.21 + PostgreSQL 18 (Docker Port `:5433`) + Prisma ORM |
 | **Local Ports** | Backend `:3000`, Admin Web `:5173`, B2B Web `:5174`, PostgreSQL `:5433` |
 | **Capacity Target** | 1,000 to 10,000 Daily Active Users (DAU) across Admin, B2B Clients & Field Drivers |
-| **Verification Gate** | 118 test files, 2,390 automated tests (100% pass), 0 TypeScript compilation errors (`tsc --noEmit`) |
+| **Verification Gate** | 437 test files across monorepo (backend: 208, admin-panel: 56, b2b-portal: 20, driver_app: 153), 0 TypeScript compilation errors (`tsc --noEmit`) |
 
 ---
 
@@ -59,9 +59,9 @@ flowchart TD
 ### 2.1 User Segmentation & Activity Breakdown
 In HireD, a baseline of 1,000 DAU distributes across our four active surfaces:
 
-* **700 Active Field Drivers ([`driver_app/`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app)):** Mobile application on duty, accepting dispatches, logging trip expenses, uploading KYC dossiers, transmitting live GPS tracking telemetry, and verifying destination OTPs.
-* **250 B2B Partner Portal Users ([`b2b-portal/`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal)):** Booking chauffeur orders, tracking active shipments live on interactive maps, downloading verified invoices, and managing corporate vehicles.
-* **50 Admin Operations Staff ([`admin-panel/`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel)):** Monitoring live dispatch triage, reviewing driver documents, executing mid-transit vehicle replacements (`PATCH /replace-vehicle`), and signing off on dual-admin statements (`INV-4`).
+* **700 Active Field Drivers ([`driver_app/`](../../driver_app)):** Mobile application on duty, accepting dispatches, logging trip expenses, uploading KYC dossiers, transmitting live GPS tracking telemetry, and verifying destination OTPs.
+* **250 B2B Partner Portal Users ([`b2b-portal/`](../../b2b-portal)):** Booking chauffeur orders, tracking active shipments live on interactive maps, downloading verified invoices, and managing corporate vehicles.
+* **50 Admin Operations Staff ([`admin-panel/`](../../admin-panel)):** Monitoring live dispatch triage, reviewing driver documents, executing mid-transit vehicle replacements (`PATCH /api/v1/staff/orders/:id/replace-vehicle`), and signing off on dual-admin statements (`INV-4`).
 
 ---
 
@@ -146,7 +146,7 @@ $$	ext{Pool Size} = rac{100 - 20}{4} = 20 	ext{ connections per worker}$$
 
 In Prisma, configure the connection pool limit directly in the connection URL (`DATABASE_URL`):
 ```env
-DATABASE_URL="postgresql://postgres:postgres@localhost:5433/hired_db?schema=public&connection_limit=20&pool_timeout=10"
+DATABASE_URL="postgresql://hired:<POSTGRES_PASSWORD>@localhost:5433/hired?schema=public&connection_limit=20&pool_timeout=10"
 ```
 
 ---
@@ -272,10 +272,10 @@ export async function assignDriverWithPessimisticLock(
 
 ---
 
-### Strategy 7: Composite Indexing Across the 37 Prisma Models
-With 37 normalized relational models, queries that filter by multi-tenant foreign keys (`companyId`) and status enums (`executionStatus`) will degrade from 2ms to 500ms as table rows grow past 100,000 records unless covered by composite B-Tree indices.
+### Strategy 7: Composite Indexing Across the 63 Prisma Models
+With 63 relational models (48 enums), queries that filter by multi-tenant foreign keys (`companyId`) and status enums (`executionStatus`) will degrade from 2ms to 500ms as table rows grow past 100,000 records unless covered by composite B-Tree indices.
 
-**Production Solution:** Maintain composite indices on high-frequency query paths in [`schema.prisma`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma):
+**Production Solution:** Maintain composite indices on high-frequency query paths in [`schema.prisma`](../../backend/prisma/schema.prisma):
 
 ```prisma
 model Order {
@@ -346,9 +346,9 @@ All endpoints in HireD adhere to strict Service Level Agreements (SLAs) enforced
 
 ## 6. Clickable File Links & Cross-References
 
-- **System Operating Constitution:** [`GEMINI.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/GEMINI.md)
-- **Monorepo Management Runbook:** [`monorepo-management.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/standards/monorepo-management.md)
-- **Universal Naming Conventions:** [`naming-conventions.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/standards/naming-conventions.md)
-- **Git Hygiene & Standards:** [`git-hygiene-and-standards.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/standards/git-hygiene-and-standards.md)
-- **Authoritative Database Schema:** [`schema.prisma`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma)
-- **Master Validation Report:** [`validation-report.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/standards/validation-report.md)
+- **Agent Operating Guide:** [`agent.md`](../../agent.md)
+- **Monorepo Management Runbook:** [`monorepo-management.md`](./monorepo-management.md)
+- **Universal Naming Conventions:** [`naming-conventions.md`](./naming-conventions.md)
+- **Git Hygiene & Standards:** [`git-hygiene-and-standards.md`](./git-hygiene-and-standards.md)
+- **Authoritative Database Schema:** [`schema.prisma`](../../backend/prisma/schema.prisma)
+- **Master Validation Report:** [`validation-report.md`](./validation-report.md)

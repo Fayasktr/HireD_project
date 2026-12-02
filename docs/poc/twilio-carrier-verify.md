@@ -10,9 +10,9 @@
 | **Classification** | Canonical Architectural & Technology Feasibility Specification |
 | **Owner (Role)** | Principal Systems Architect & Senior Technical Writer |
 | **Review Cycle** | Quarterly / Post-Sprint Baseline Audit |
-| **Last Updated** | 28 October 2026 |
-| **Source Implementations** | [`backend/src/config/twilio.config.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/twilio.config.ts), [`backend/src/modules/driver-auth/services/phone-otp.verifier.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-auth/services/phone-otp.verifier.ts) |
-| **Cross-References** | [`poc-overview-and-strategy.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-technology-differentiators.md) |
+| **Last Updated** | 02 December 2026 |
+| **Source Implementations** | [`backend/src/config/twilio.config.ts`](../../backend/src/config/twilio.config.ts), [`backend/src/modules/driver-auth/services/phone-otp.verifier.ts`](../../backend/src/modules/driver-auth/services/phone-otp.verifier.ts) |
+| **Cross-References** | [`poc-overview-and-strategy.md`](./poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](./poc-technology-differentiators.md) |
 
 ---
 
@@ -66,7 +66,7 @@ This approach creates significant operational and security issues:
 4. **Environment-Aware Dependency Inversion:** Uses an `IPhoneOtpVerifier` interface to swap between live Twilio delivery and a local development mock, avoiding telecom costs during automated testing.
 
 #### Production PoC Code: Twilio Verify v2 Integration & Dev Fallback
-The following implementation matches [`twilio.config.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/twilio.config.ts) and [`phone-otp.verifier.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-auth/services/phone-otp.verifier.ts):
+The following implementation matches [`twilio.config.ts`](../../backend/src/config/twilio.config.ts) and [`phone-otp.verifier.ts`](../../backend/src/modules/driver-auth/services/phone-otp.verifier.ts):
 
 ```typescript
 import twilio from 'twilio';

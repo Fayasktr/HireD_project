@@ -2,6 +2,7 @@ import React from 'react'
 import { Building2, ChevronRight } from 'lucide-react'
 import type { Order } from '../Types'
 import { OrderStatusBadge } from './OrderStatusBadge'
+import { formatOrderCategory } from '../Utils/OrderFormatters'
 import { OrderRoute } from './OrderRoute'
 import { OrderVehicleDetails } from './OrderVehicleDetails'
 import { OrderScheduleDetails } from './OrderScheduleDetails'
@@ -82,6 +83,13 @@ export const OrderCard: React.FC<OrderCardProps> = ({
 
         {/* Status Badge */}
         <OrderStatusBadge status={order.status} />
+
+        {/* Order Category Badge */}
+        {order.category && (
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-info-bg text-primary border border-info-border">
+            {formatOrderCategory(order.category)}
+          </span>
+        )}
       </div>
 
       {/* ─────────────────────────────────────────────────────────────

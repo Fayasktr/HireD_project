@@ -305,8 +305,17 @@ export function toApiError(error: unknown): ApiError {
   })
 }
 
+function isJsRuntimeError(error: unknown): boolean {
+  return (
+    error instanceof ReferenceError ||
+    error instanceof TypeError ||
+    error instanceof SyntaxError ||
+    error instanceof RangeError
+  )
+}
+
 export function getApiErrorMessage(error: unknown, fallback = 'Something went wrong'): string {
-  if (!error) return fallback
+  if (!error || isJsRuntimeError(error)) return fallback
   const apiError = toApiError(error)
   return apiError.message || fallback
 }

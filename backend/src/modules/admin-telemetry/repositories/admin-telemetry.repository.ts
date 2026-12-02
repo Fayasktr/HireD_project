@@ -7,6 +7,7 @@
  */
 
 import { PrismaClient, Prisma } from '@prisma/client';
+import { calculateChartPayout, ChartBand } from '@shared/payout/driver-chart-payout.calculator.js';
 import { delayedTripCondition, isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util.js';
 import {
   IAdminTelemetryRepository,
@@ -72,6 +73,11 @@ const liveTripInclude = {
       code: true,
       status: true,
       companyId: true,
+      fare: {
+        select: {
+          amount: true,
+        },
+      },
       company: {
         select: {
           id: true,
@@ -240,11 +246,39 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     return { [sortBy ?? 'scheduledAt']: sortOrder };
   }
 
-  private mapToLiveTripRecord(row: LiveTripPrismaRow, now = new Date()): LiveTripRecord {
+  private mapToLiveTripRecord(
+    row: LiveTripPrismaRow,
+    now = new Date(),
+    activeChart?: { salaryPayoutPercent?: unknown; bands: ChartBand[] } | null
+  ): LiveTripRecord {
     const route = row.route;
     const execution = row.execution;
     const latestConcern = row.concerns?.[0] ?? null;
     const vehicle = row.order?.vehicleRequirement?.vehicle ?? null;
+    const orderFareAmount = (row.order as { fare?: { amount?: Prisma.Decimal | null } | null } | null)?.fare?.amount ?? null;
+    const effectiveTripAmount = row.commercial?.tripAmount ?? orderFareAmount;
+
+    let effectiveWalletCredit: Prisma.Decimal | number | null =
+      row.commercial?.walletCreditAmount ??
+      row.payoutSnapshot?.outsourcedAmount ??
+      row.payoutSnapshot?.calculatedAmount ??
+      null;
+
+    if (
+      effectiveWalletCredit == null &&
+      activeChart &&
+      (row.driver?.driverType === 'SALARIED' || row.driver?.driverType === 'COMMISSION') &&
+      route?.distanceKm != null
+    ) {
+      const calc = calculateChartPayout({
+        driverType: row.driver.driverType,
+        distanceKm: route.distanceKm,
+        startedAt: execution?.startedAt ?? row.scheduledAt,
+        bands: activeChart.bands,
+        salaryPayoutPercent: (activeChart.salaryPayoutPercent as Prisma.Decimal | number | string | null) ?? null,
+      });
+      effectiveWalletCredit = calc?.calculatedAmount ?? null;
+    }
 
     return {
       id: row.id,
@@ -311,17 +345,18 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       backdatedRejectedById: row.backdatedRejectedById ?? null,
       backdatedJustification: row.backdatedJustification ?? null,
       backdatedRejectionReason: row.backdatedRejectionReason ?? null,
-      commercial: row.commercial
-        ? {
-            tripAmount: row.commercial.tripAmount,
-            driverSplitPercent: row.commercial.driverSplitPercent,
-            companySplitPercent: row.commercial.companySplitPercent,
-            walletCreditAmount: row.commercial.walletCreditAmount,
-            payoutStatus: row.commercial.payoutStatus,
-            payoutHoldStatus: row.commercial.payoutHoldStatus,
-            appliedDriverType: row.commercial.appliedDriverType ?? null,
-          }
-        : null,
+      commercial:
+        row.commercial || effectiveTripAmount != null || effectiveWalletCredit != null
+          ? {
+              tripAmount: effectiveTripAmount,
+              driverSplitPercent: row.commercial?.driverSplitPercent ?? null,
+              companySplitPercent: row.commercial?.companySplitPercent ?? null,
+              walletCreditAmount: effectiveWalletCredit,
+              payoutStatus: row.commercial?.payoutStatus ?? null,
+              payoutHoldStatus: row.commercial?.payoutHoldStatus ?? 'NONE',
+              appliedDriverType: row.commercial?.appliedDriverType ?? row.driver?.driverType ?? null,
+            }
+          : null,
       b2cDetail: row.b2cDetail
         ? {
             customerName: row.b2cDetail.customerName,
@@ -468,7 +503,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     const orderBy = this.buildOrderBy(sortBy, sortOrder);
 
     // Execute queries in parallel — delayInputs are unpaginated so summary.totalDelayed is accurate
-    const [records, total, totalOngoing, totalAssigned, delayRows] =
+    const [records, total, totalOngoing, totalAssigned, delayRows, activeChart] =
       await Promise.all([
         this.prisma.trip.findMany({
           where,
@@ -489,6 +524,11 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
             route: { select: { etaMinutes: true } },
           },
         }),
+        this.prisma.driverPayoutChart.findFirst({
+          where: { isActive: true },
+          include: { bands: true },
+          orderBy: { effectiveFrom: 'desc' },
+        }),
       ]);
 
     const delayInputs: LiveTripDelayInput[] = delayRows.map((row) => ({
@@ -499,7 +539,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     }));
 
     return {
-      records: records.map((row) => this.mapToLiveTripRecord(row, now)),
+      records: records.map((row) => this.mapToLiveTripRecord(row, now, activeChart)),
       total,
       summary: {
         totalOngoing,
@@ -513,16 +553,23 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
    * Finds a single live trip by ID with full relations
    */
   public async findLiveTripById(tripId: string): Promise<LiveTripRecord | null> {
-    const record = await this.prisma.trip.findUnique({
-      where: { id: tripId },
-      include: liveTripInclude,
-    });
+    const [record, activeChart] = await Promise.all([
+      this.prisma.trip.findUnique({
+        where: { id: tripId },
+        include: liveTripInclude,
+      }),
+      this.prisma.driverPayoutChart.findFirst({
+        where: { isActive: true },
+        include: { bands: true },
+        orderBy: { effectiveFrom: 'desc' },
+      }),
+    ]);
 
     if (!record) {
       return null;
     }
 
-    const trip = this.mapToLiveTripRecord(record);
+    const trip = this.mapToLiveTripRecord(record, new Date(), activeChart);
     if (trip.driver.driverType !== 'OUTSOURCED') return trip;
     if (!record.payoutSnapshot?.outsourcedAmount?.greaterThan(0)) {
       return { ...trip, outsourcedShareStatus: 'MISSING' };

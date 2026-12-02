@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Prisma, PrismaClient, TripPayoutStatus, TripStatus } from '@prisma/client';
+import { calculateChartPayout } from '@shared/payout/driver-chart-payout.calculator.js';
 import { ConflictError, NotFoundError } from '@shared/errors/app.error.js';
 import { lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository.js';
 import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util.js';
@@ -176,6 +177,38 @@ export async function atomicDispatchOrder(
       buildRouteShortLabel(flat.pickupAddress, flat.dropAddress, pickupShortName, dropShortName) ??
       'Freight Haul';
 
+    const confirmedTripAmount =
+      input.acceptance?.amount ?? input.fareUpdate?.amount ?? flat.amount ?? null;
+    let driverWalletCredit: Prisma.Decimal | null = null;
+    let appliedDriverType: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED' | null = null;
+
+    if (confirmedTripAmount !== null) {
+      const [driverRecord, activeChart] = await Promise.all([
+        tx.driver.findUnique({ where: { id: input.driverId }, select: { driverType: true } }),
+        tx.driverPayoutChart.findFirst({
+          where: { isActive: true, effectiveFrom: { lte: input.scheduledAt } },
+          include: { bands: true },
+          orderBy: { effectiveFrom: 'desc' },
+        }),
+      ]);
+      appliedDriverType = driverRecord?.driverType ?? null;
+      if (
+        activeChart &&
+        (driverRecord?.driverType === 'SALARIED' || driverRecord?.driverType === 'COMMISSION')
+      ) {
+        const calc = calculateChartPayout({
+          driverType: driverRecord.driverType,
+          distanceKm: flat.distanceKm ?? 0,
+          startedAt: input.scheduledAt,
+          bands: activeChart.bands,
+          salaryPayoutPercent:
+            (activeChart as { salaryPayoutPercent?: Prisma.Decimal | number | null })
+              .salaryPayoutPercent ?? null,
+        });
+        driverWalletCredit = calc?.calculatedAmount ?? null;
+      }
+    }
+
     const createdTrip = await tx.trip.create({
       data: {
         code: tripCode,
@@ -221,6 +254,18 @@ export async function atomicDispatchOrder(
             b2cLinkOtp: order.entityType === 'B2C' ? (order.b2cLinkOtp ?? input.deliveryOtp) : null,
           },
         },
+        ...(confirmedTripAmount !== null
+          ? {
+              commercial: {
+                create: {
+                  tripAmount: confirmedTripAmount,
+                  walletCreditAmount: driverWalletCredit,
+                  appliedDriverType,
+                  payoutStatus: TripPayoutStatus.NONE,
+                },
+              },
+            }
+          : {}),
       },
     });
 

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
@@ -282,10 +282,21 @@ export const BookDriverPage: React.FC = () => {
   const hasRouteForEstimate = Boolean(
     pickupLocation.trim() && destinationLocation.trim() && pickupCoords && destinationCoords
   );
-  const { data: fareEstimate } = useTripFareEstimate(
+  const { data: fareEstimate, isFetching: isEstimatingRoute } = useTripFareEstimate(
     hasRouteForEstimate ? pickupCoords : undefined,
     hasRouteForEstimate ? destinationCoords : undefined
   );
+
+  const estimatedRoute = useMemo(() => {
+    if (!hasRouteForEstimate || !pickupCoords || !destinationCoords) return null;
+    const fallback = calculateDistanceAndEta(pickupCoords, destinationCoords);
+    return {
+      distanceKm:
+        typeof fareEstimate?.distanceKm === 'number' ? fareEstimate.distanceKm : fallback.distanceKm,
+      etaMinutes:
+        typeof fareEstimate?.etaMinutes === 'number' ? fareEstimate.etaMinutes : fallback.etaMinutes,
+    };
+  }, [hasRouteForEstimate, pickupCoords, destinationCoords, fareEstimate]);
 
   const selectedVehicle = vehicles.find((v) => v.id === effectiveVehicleId) || null;
   const displayPrimaryVehicle: CompanyVehicle | null =
@@ -429,6 +440,7 @@ export const BookDriverPage: React.FC = () => {
     setDestinationCoords(undefined);
     setPickupDate('');
     setPickupTime('');
+    setEndTime('');
     setContactName('');
     setContactPhone('');
     setTripNotes('');
@@ -1208,6 +1220,9 @@ export const BookDriverPage: React.FC = () => {
                       endTime: val && pickupTime && val <= pickupTime ? 'End time must be after start time.' : undefined,
                     }));
                   }}
+                  estimatedDistanceKm={estimatedRoute?.distanceKm}
+                  estimatedEtaMinutes={estimatedRoute?.etaMinutes}
+                  isEstimatingRoute={hasRouteForEstimate && isEstimatingRoute}
                   vehicles={vehicles}
                   selectedVehicleId={effectiveVehicleId}
                   onSelectVehicle={(vehId) => {

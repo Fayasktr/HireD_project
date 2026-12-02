@@ -566,13 +566,13 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
             </div>
             {scheduledTime && /^\d{2}:\d{2}/.test(scheduledTime) && (
               <p className="text-[11px] text-primary font-medium mt-1">
-                Driver reporting:{' '}
+                Driver can report from{' '}
                 {(() => {
                   const [hh, mm] = scheduledTime.split(':').map(Number)
                   const total = (hh * 60 + mm - 60 + 1440) % 1440
                   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
                 })()}{' '}
-                (1 hr before start)
+                (up to 1 hr before trip start)
               </p>
             )}
             {fieldErrors.scheduledTime && (

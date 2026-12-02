@@ -466,13 +466,13 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
               />
               {scheduledDatetime && !Number.isNaN(new Date(scheduledDatetime).getTime()) && (
                 <p className="text-[11px] text-primary font-medium mt-1">
-                  Driver reporting:{' '}
+                  Driver can report from{' '}
                   {new Date(new Date(scheduledDatetime).getTime() - 60 * 60 * 1000).toLocaleTimeString('en-IN', {
                     hour: '2-digit',
                     minute: '2-digit',
                     hour12: true,
                   })}{' '}
-                  (1 hr before start)
+                  (up to 1 hr before trip start)
                 </p>
               )}
             </div>

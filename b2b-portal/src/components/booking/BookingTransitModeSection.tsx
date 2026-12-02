@@ -420,11 +420,11 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
               <span className="text-xs font-semibold">
                 {(() => {
                   const match = /^(\d{2}):(\d{2})/.exec(pickupTime || '');
-                  if (!match) return '1 hr before start time';
+                  if (!match) return 'Driver can report up to 1 hr before trip start';
                   const totalMins = (Number(match[1]) * 60 + Number(match[2]) - 60 + 1440) % 1440;
                   const hh = String(Math.floor(totalMins / 60)).padStart(2, '0');
                   const mm = String(totalMins % 60).padStart(2, '0');
-                  return `${hh}:${mm} (1 hr before start)`;
+                  return `From ${hh}:${mm} (up to 1 hr before trip start)`;
                 })()}
               </span>
             </div>

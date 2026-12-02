@@ -109,6 +109,14 @@ class ApiConstants {
   /// `GET /driver/me/bank` — payout account + passbook for the profile screen.
   static const String driverBank = '$driverMe/bank';
 
+  /// `POST /driver/me/bank/passbook/upload-url`
+  static const String driverBankPassbookUploadUrl =
+      '$driverBank/passbook/upload-url';
+
+  /// `POST /driver/me/bank/passbook/complete`
+  static const String driverBankPassbookComplete =
+      '$driverBank/passbook/complete';
+
   /// Residential address for ACTIVE drivers (`GET` / `PUT`).
   static const String driverAddress = '$driverMe/address';
 

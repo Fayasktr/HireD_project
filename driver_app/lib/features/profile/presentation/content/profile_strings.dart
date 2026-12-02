@@ -237,6 +237,7 @@ class ProfileStrings {
       'For your security the full account number is never shown. '
       'Re-enter it to save changes.';
   static const String bankSaveAccountLabel = 'Save account details';
+  static const String bankAddCta = 'Add bank details';
   static const String bankSavePassbookLabel = 'Save passbook photo';
   static const String bankChangePassbookLabel = 'Change passbook photo';
   static const String bankPassbookUpdateSoon =

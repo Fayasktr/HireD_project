@@ -51,10 +51,6 @@ describe('Companies API Routes Integration Tests', () => {
       .patch(`/api/v1/staff/companies/${companyId}/status`)
       .send({})
       .expect(401);
-    await request(protectedApp)
-      .patch(`/api/v1/staff/companies/${companyId}/splits`)
-      .send({})
-      .expect(401);
   });
 
   it('POST /api/v1/staff/companies - registers new company, enforces isActive=false, returns standard envelope', async () => {
@@ -295,46 +291,6 @@ describe('Companies API Routes Integration Tests', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('PATCH /api/v1/staff/companies/:id/splits (US-016 / US-ADM-12) - updates splits summing to 100', async () => {
-    const createRes = await request(app)
-      .post('/api/v1/staff/companies')
-      .send({
-        ...validPayload,
-        companyName: 'Splits Partner Co',
-        contactEmail: `splits.${Date.now()}@test.com`,
-        contactPhone: '+919447000003',
-      })
-      .expect(201);
-
-    const companyId = createRes.body.data.company.id;
-
-    const patchRes = await request(app)
-      .patch(`/api/v1/staff/companies/${companyId}/splits`)
-      .send({
-        driverSplitPercent: 85,
-        companySplitPercent: 15,
-      })
-      .expect(200);
-
-    expect(patchRes.body.success).toBe(true);
-    expect(patchRes.body.data.company.driverSplitPercent).toBe(85);
-    expect(patchRes.body.data.company.companySplitPercent).toBe(15);
-  });
-
-  it('PATCH /api/v1/staff/companies/:id/splits - rejects splits not summing to 100 with 400 VALIDATION_ERROR', async () => {
-    const fakeId = '00000000-0000-0000-0000-000000000000';
-    const res = await request(app)
-      .patch(`/api/v1/staff/companies/${fakeId}/splits`)
-      .send({
-        driverSplitPercent: 50,
-        companySplitPercent: 40,
-      })
-      .expect(400);
-
-    expect(res.body.success).toBe(false);
-    expect(res.body.error.code).toBe('VALIDATION_ERROR');
-  });
-
   it('PATCH /api/v1/staff/companies/:id/status - rejects invalid non-boolean isActive type with 400 VALIDATION_ERROR', async () => {
     const fakeId = '00000000-0000-0000-0000-000000000000';
     const res = await request(app)
@@ -464,33 +420,6 @@ describe('Companies API Routes Integration Tests', () => {
 
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('NOT_FOUND');
-  });
-
-  it('PATCH /api/v1/staff/companies/:id/splits - returns 404 NOT_FOUND for non-existent UUID', async () => {
-    const fakeId = '00000000-0000-0000-0000-000000000000';
-    const res = await request(app)
-      .patch(`/api/v1/staff/companies/${fakeId}/splits`)
-      .send({
-        driverSplitPercent: 80,
-        companySplitPercent: 20,
-      })
-      .expect(404);
-
-    expect(res.body.success).toBe(false);
-    expect(res.body.error.code).toBe('NOT_FOUND');
-  });
-
-  it('PATCH /api/v1/staff/companies/:id/splits - returns 400 VALIDATION_ERROR for invalid UUID route param', async () => {
-    const res = await request(app)
-      .patch('/api/v1/staff/companies/invalid-uuid-id/splits')
-      .send({
-        driverSplitPercent: 80,
-        companySplitPercent: 20,
-      })
-      .expect(400);
-
-    expect(res.body.success).toBe(false);
-    expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
   it('GET /api/v1/staff/companies - returns 400 VALIDATION_ERROR for invalid query parameters (e.g. invalid isActive or page=0)', async () => {

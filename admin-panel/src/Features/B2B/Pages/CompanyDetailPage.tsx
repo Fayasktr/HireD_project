@@ -129,14 +129,6 @@ export function CompanyDetailPage() {
             email: details.contactEmail,
             phone: details.contactNumber || details.contactPhone,
           },
-          activeCommissionConfig: {
-            id: '',
-            companyId: details.id,
-            driverSharePct: details.driverSplitPercent,
-            hiredSharePct: details.companySplitPercent,
-            effectiveFrom: details.createdAt,
-            status: 'ACTIVE',
-          },
         }
       : null)
 

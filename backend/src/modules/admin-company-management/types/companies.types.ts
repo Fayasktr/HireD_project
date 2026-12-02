@@ -304,11 +304,6 @@ export interface UpdateCompanyDetailsDto {
   regionIds?: string[];
 }
 
-export interface UpdateCompanySplitsDto {
-  driverSplitPercent: number;
-  companySplitPercent: number;
-}
-
 export interface ListCompaniesQueryDto {
   page?: number;
   limit?: number;
@@ -436,7 +431,6 @@ export interface ICompaniesRepository {
   update(id: string, data: Partial<CompanyProps> | Partial<CompanyEntity> | UpdateCompanyDetailsDto): Promise<CompanyEntity>;
   findActiveRegionIds(regionIds: string[]): Promise<string[]>;
   updateStatus(id: string, isActive: boolean, isSuspended?: boolean): Promise<CompanyEntity>;
-  updateSplits(id: string, driverSplitPercent: number, companySplitPercent: number): Promise<CompanyEntity>;
   exists(id: string): Promise<boolean>;
   existsByEmail(email: string): Promise<boolean>;
   applyCreditAdjustment(
@@ -456,7 +450,6 @@ export interface ICompaniesService {
   generateCompanyPassword(companyName: string): string;
   updateCompanyStatus(id: string, dto: UpdateCompanyStatusDto): Promise<CompanyPublicDto>;
   updateCompanyDetails(id: string, dto: UpdateCompanyDetailsDto): Promise<CompanyPublicDto>;
-  updateCompanySplits(id: string, dto: UpdateCompanySplitsDto): Promise<CompanyPublicDto>;
   getCompanyDetails(id: string): Promise<CompanyDirectoryItemDto>;
   listCompanies(query: ListCompaniesQueryDto): Promise<PaginatedResult<CompanyPublicDto>>;
   getCompanyCreditStatus(id: string): Promise<CompanyCreditSummary>;

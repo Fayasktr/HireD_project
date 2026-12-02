@@ -9,7 +9,6 @@ import type {
   CreateCompanyPayload,
   UpdateCompanyPayload,
   UpdateCompanyStatusPayload,
-  ScheduleCommissionPayload,
   ClientPriceChart,
   UpsertClientPriceChartPayload,
   CompanyCreditStatus,
@@ -34,8 +33,6 @@ function normalizeCompany(raw: any): Company {
   const contactEmail = raw.contactEmail || raw.spoc?.email || ''
   const contactPhone = raw.contactPhone || raw.spoc?.phone || ''
   const address = raw.address || raw.billingAddress || ''
-  const driverSplit = Number(raw.driverSplitPercent ?? raw.driverSharePct ?? raw.activeCommissionConfig?.driverSharePct ?? 0)
-  const companySplit = Number(raw.companySplitPercent ?? raw.hiredSharePct ?? raw.activeCommissionConfig?.hiredSharePct ?? 0)
   const isSuspended = Boolean(raw.isSuspended ?? (raw.status === 'SUSPENDED'))
   const isActive =
     raw.isActive !== undefined ? Boolean(raw.isActive) : raw.status ? raw.status === 'ACTIVE' : !isSuspended
@@ -68,8 +65,8 @@ function normalizeCompany(raw: any): Company {
       }
     : undefined
 
-  // If already matches full frontend schema with spoc and activeCommissionConfig
-  if (raw.spoc && raw.activeCommissionConfig) {
+  // If already matches full frontend schema with spoc
+  if (raw.spoc) {
     return {
       ...raw,
       companyName,
@@ -77,8 +74,6 @@ function normalizeCompany(raw: any): Company {
       contactEmail,
       contactPhone,
       address,
-      driverSplitPercent: driverSplit,
-      companySplitPercent: companySplit,
       isActive,
       isSuspended,
       mustChangePassword: raw.mustChangePassword,
@@ -97,8 +92,6 @@ function normalizeCompany(raw: any): Company {
     contactEmail,
     contactPhone,
     address,
-    driverSplitPercent: driverSplit,
-    companySplitPercent: companySplit,
     isActive,
     isSuspended,
     mustChangePassword: raw.mustChangePassword,
@@ -116,16 +109,6 @@ function normalizeCompany(raw: any): Company {
       role: raw.spoc?.role || 'COMPANY_USER',
       isActive,
     },
-    activeCommissionConfig: raw.activeCommissionConfig || {
-      id: `cfg_${raw.id}`,
-      companyId: String(raw.id),
-      driverSharePct: driverSplit,
-      hiredSharePct: companySplit,
-      effectiveFrom: raw.createdAt ? new Date(raw.createdAt).toISOString() : new Date().toISOString(),
-      status: 'ACTIVE',
-      rationale: '',
-    },
-    commissionHistory: raw.commissionHistory || [],
     totalOrdersCount: raw.totalOrdersCount ?? 0,
     activeTripsCount: raw.activeTripsCount ?? 0,
     ...(regions ? { regions } : {}),
@@ -185,17 +168,6 @@ export const companyApi = {
             invitedCompanies: items.filter((c: Company) => c.status === 'PENDING').length,
             pendingCompanies: items.filter((c: Company) => c.status === 'PENDING').length,
             suspendedCompanies: items.filter((c: Company) => c.status === 'SUSPENDED').length,
-          avgDriverSplit:
-            items.length > 0
-              ? Math.round(
-                  (items.reduce(
-                    (acc: number, c: Company) => acc + (c.activeCommissionConfig?.driverSharePct ?? 0),
-                    0
-                  ) /
-                    items.length) *
-                    10
-                ) / 10
-              : 0,
         },
       }
     } catch (err) {
@@ -385,35 +357,6 @@ export const companyApi = {
               ...(payload.reason ? { reason: payload.reason } : {}),
             }
       const res = await httpClient.patch(COMPANY_ENDPOINTS.STATUS(id), backendPayload)
-      const rawData = res.data?.data?.company || res.data?.data || res.data
-      return normalizeCompany(rawData)
-    } catch (err) {
-      throw toApiError(err)
-    }
-  },
-
-  scheduleCommissionUpdate: async (
-    id: string,
-    payload: ScheduleCommissionPayload
-  ): Promise<Company> => {
-    try {
-      const backendPayload = {
-        driverSplitPercent: Number(payload.driverSharePct),
-        companySplitPercent: Number(payload.hiredSharePct),
-        driverSharePct: Number(payload.driverSharePct),
-        hiredSharePct: Number(payload.hiredSharePct),
-        effectiveFrom: payload.effectiveFrom,
-        rationale: payload.rationale,
-      }
-      let res
-      try {
-        res = await httpClient.patch(COMPANY_ENDPOINTS.SPLITS(id), backendPayload)
-      } catch {
-        res = await httpClient.patch(COMPANY_ENDPOINTS.SPLITS(id), {
-          driverSplitPercent: Number(payload.driverSharePct),
-          companySplitPercent: Number(payload.hiredSharePct),
-        })
-      }
       const rawData = res.data?.data?.company || res.data?.data || res.data
       return normalizeCompany(rawData)
     } catch (err) {

@@ -22,7 +22,6 @@ import {
   CompanyDirectoryItemDto,
   UpdateCompanyStatusDto,
   UpdateCompanyDetailsDto,
-  UpdateCompanySplitsDto,
   ListCompaniesQueryDto,
   PaginatedResult,
   CompanyCreditAdjustmentDto,
@@ -258,37 +257,6 @@ export class CompaniesService implements ICompaniesService {
         updatedFields: Object.keys(dto),
       },
       'Company details updated successfully'
-    );
-
-    return updated.toJSON();
-  }
-
-  /**
-   * Updates company commission split percentages (Point C: US-016 / US-ADM-12)
-   */
-  public async updateCompanySplits(id: string, dto: UpdateCompanySplitsDto): Promise<CompanyPublicDto> {
-    const company = await this.companiesRepository.findById(id);
-    if (!company) {
-      throw new NotFoundError('Company', id);
-    }
-
-    if (!CompanyEntity.validateSplitPercentages(dto.driverSplitPercent, dto.companySplitPercent)) {
-      throw new BadRequestError('The sum of driverSplitPercent and companySplitPercent must equal 100.00');
-    }
-
-    const updated = await this.companiesRepository.updateSplits(
-      id,
-      dto.driverSplitPercent,
-      dto.companySplitPercent
-    );
-
-    logger.info(
-      {
-        companyId: id,
-        driverSplitPercent: dto.driverSplitPercent,
-        companySplitPercent: dto.companySplitPercent,
-      },
-      'Company commission splits updated successfully'
     );
 
     return updated.toJSON();

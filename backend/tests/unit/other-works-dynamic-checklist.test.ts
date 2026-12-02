@@ -51,53 +51,47 @@ describe('OTHER_WORKS typed dynamic checklist', () => {
     expect(parsed.customChecklistConfig?.[3].type).toBe('text');
   });
 
-  it('validates required photo, number, text, and checkbox steps and collects photoPath for S3 check', () => {
-    const trip = {
-      entityType: 'B2B' as const,
-      category: 'OTHER_WORKS' as const,
-      otpRequired: false,
-      customChecklistConfig: [
-        { id: 's1', label: 'Confirm tank cap', type: 'checkbox' as const, required: true },
-        { id: 's2', label: 'Fuel bill photo', type: 'photo' as const, required: true },
-        { id: 's3', label: 'Liters filled', type: 'number' as const, required: true },
-        { id: 's4', label: 'Attendant name', type: 'text' as const, required: true },
-      ],
-    };
+  const trip = {
+    entityType: 'B2B' as const,
+    category: 'OTHER_WORKS' as const,
+    otpRequired: false,
+    customChecklistConfig: [
+      { id: 's1', label: 'Confirm tank cap', type: 'checkbox' as const, required: true },
+      { id: 's2', label: 'Fuel bill photo', type: 'photo' as const, required: true },
+      { id: 's3', label: 'Liters filled', type: 'number' as const, required: true },
+      { id: 's4', label: 'Attendant name', type: 'text' as const, required: true },
+    ],
+  };
 
-    const keys = policy.validateStartEvidence(
-      trip,
-      makeStartDto([
-        { id: 's1', label: 'Confirm tank cap', type: 'checkbox', completed: true },
-        { id: 's2', label: 'Fuel bill photo', type: 'photo', completed: true, photoPath: 'trips/t1/bill.jpg' },
-        { id: 's3', label: 'Liters filled', type: 'number', completed: true, value: 22.5 },
-        { id: 's4', label: 'Attendant name', type: 'text', completed: true, value: 'Raju' },
-      ]),
-    );
+  it('allows an empty checklist at start and still verifies any legacy start photos', () => {
+    expect(policy.validateStartEvidence(trip, makeStartDto(undefined))).toEqual(['trips/t1/odo.jpg']);
+    const keys = policy.validateStartEvidence(trip, makeStartDto([
+      { id: 's2', label: 'Fuel bill photo', completed: true, photoPath: 'trips/t1/bill.jpg' },
+    ]));
+    expect(keys).toEqual(['trips/t1/odo.jpg', 'trips/t1/bill.jpg']);
+  });
 
-    expect(keys).toContain('trips/t1/bill.jpg');
+  it('uses configured labels and types and validates completed answers', () => {
+    expect(policy.normalizeChecklistUpdate(trip, { id: 's3', label: 'Client label', completed: true, value: 0 }))
+      .toEqual({ id: 's3', label: 'Liters filled', type: 'number', completed: true, value: 0 });
+    expect(policy.normalizeChecklistUpdate(trip, { id: 's2', completed: false }))
+      .toEqual({ id: 's2', label: 'Fuel bill photo', type: 'photo', completed: false });
+    expect(() => policy.normalizeChecklistUpdate(trip, { id: 's2', completed: true })).toThrow(/photo answer/);
+    expect(() => policy.normalizeChecklistUpdate(trip, { id: 's3', completed: true, value: '11' })).toThrow(/Invalid answer/);
+    expect(() => policy.normalizeChecklistUpdate(trip, { id: 's4', completed: true, value: ' ' })).toThrow(/text answer/);
+    expect(() => policy.normalizeChecklistUpdate(trip, { id: 'unknown', completed: true })).toThrow(/not configured/);
+  });
 
-    expect(() =>
-      policy.validateStartEvidence(
-        trip,
-        makeStartDto([
-          { id: 's1', label: 'Confirm tank cap', type: 'checkbox', completed: true },
-          { id: 's2', label: 'Fuel bill photo', type: 'photo', completed: true, photoPath: '' },
-          { id: 's3', label: 'Liters filled', type: 'number', completed: true, value: 22.5 },
-          { id: 's4', label: 'Attendant name', type: 'text', completed: true, value: 'Raju' },
-        ]),
-      ),
-    ).toThrow(/requires a photo/i);
-
-    expect(() =>
-      policy.validateStartEvidence(
-        trip,
-        makeStartDto([
-          { id: 's1', label: 'Confirm tank cap', type: 'checkbox', completed: true },
-          { id: 's2', label: 'Fuel bill photo', type: 'photo', completed: true, photoPath: 'trips/t1/bill.jpg' },
-          { id: 's3', label: 'Liters filled', type: 'number', completed: true, value: 'abc' },
-          { id: 's4', label: 'Attendant name', type: 'text', completed: true, value: 'Raju' },
-        ]),
-      ),
-    ).toThrow(/requires a numeric value/i);
+  it('returns all missing or invalid required items at close, including an answer reopened by the driver', () => {
+    const answers = [
+      { id: 's1', label: 'Confirm tank cap', completed: true },
+      { id: 's2', label: 'Fuel bill photo', completed: true, photoPath: 'trips/t1/bill.jpg' },
+      { id: 's3', label: 'Liters filled', completed: true, value: 0 },
+      { id: 's4', label: 'Attendant name', completed: true, value: 'Raju' },
+    ];
+    expect(() => policy.validateRequiredChecklist(trip, answers)).not.toThrow();
+    expect(() => policy.validateRequiredChecklist(trip, [
+      answers[0], { ...answers[1], photoPath: '' }, { ...answers[2], value: '11' }, { ...answers[3], completed: false },
+    ])).toThrow(expect.objectContaining({ details: { missingChecklistItems: trip.customChecklistConfig.slice(1) } }));
   });
 });

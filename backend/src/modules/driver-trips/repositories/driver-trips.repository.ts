@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { hasUnapprovedOutsourcedShare } from '@shared/payout/outsourced-share.repository.js';
 import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
@@ -33,6 +34,7 @@ export interface TripRecord {
   b2cType: B2cTripType | null;
   otpRequired: boolean;
   customChecklistConfig: CustomChecklistConfigItem[] | null;
+  customChecklistItems?: CustomChecklistItemDto[];
   /** From linked order when category is OTHER_WORKS; otherwise null. */
   workType: string | null;
   scheduledAt: Date;
@@ -90,6 +92,7 @@ export interface IDriverTripsRepository {
   saveClosureEvidence(tripId: string, driverId: string, evidence: ClosureEvidenceDto): Promise<TripRecord | null>;
   requestClosureOtp(tripId: string, driverId: string, now: Date): Promise<TripRecord | null>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
+  saveChecklistItem(tripId: string, driverId: string, item: CustomChecklistItemDto): Promise<CustomChecklistItemDto[] | null>;
   closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null>;
   saveDiscrepancyExplanation(tripId: string, driverId: string, explanation: string): Promise<boolean>;
   createTripExpense(input: CreateTripExpenseInput): Promise<boolean>;
@@ -132,6 +135,7 @@ export interface CloseOngoingTripInput {
   otpChannel: 'RECEIVER_OTP' | 'YARD_RECEIVER_OTP' | 'B2C_LINK_OTP' | 'NONE';
   confirmZeroExpenses?: boolean;
   savedEvidence?: ClosureEvidenceDto;
+  checkedChecklistItems?: CustomChecklistItemDto[];
   selfiePath?: string | null;
   endOdometerReading: number;
   endOdometerPhotoPath: string;
@@ -331,28 +335,53 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
 
   async startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null> {
     return this.prisma.$transaction(async (tx) => {
-      const trip = await tx.trip.findFirst({
+      const claimed = await tx.trip.updateMany({
         where: {
           id: input.tripId,
           driverId: input.driverId,
           status: 'ASSIGNED',
           scheduledAt: { lte: input.maxScheduledAt ?? input.startedAt },
         },
-        select: { id: true, orderId: true },
+        data: { status: 'ONGOING' },
       });
-      if (!trip) return null;
+      if (claimed.count !== 1) return null;
 
       const executionData = buildStartExecutionData(input);
       const startedTrip = await tx.trip.update({
-        where: { id: trip.id },
-        data: { status: 'ONGOING', execution: { upsert: { create: executionData, update: executionData } } },
+        where: { id: input.tripId },
+        data: { execution: { upsert: { create: executionData, update: executionData } } },
         include: ACTIVE_TRIP_INCLUDE,
       });
 
-      if (trip.orderId) {
-        await tx.order.update({ where: { id: trip.orderId }, data: { status: 'ONGOING' } });
+      if (startedTrip.orderId) {
+        await tx.order.update({ where: { id: startedTrip.orderId }, data: { status: 'ONGOING' } });
       }
       return toTripRecord(startedTrip, this.sendOtpEmail);
+    });
+  }
+
+  async saveChecklistItem(
+    tripId: string,
+    driverId: string,
+    item: CustomChecklistItemDto,
+  ): Promise<CustomChecklistItemDto[] | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.trip.updateMany({
+        where: { id: tripId, driverId, status: 'ONGOING', entityType: 'B2B', category: 'OTHER_WORKS' },
+        data: { updatedAt: new Date() },
+      });
+      if (locked.count !== 1) return null;
+
+      const execution = await tx.tripExecution.findUnique({ where: { tripId }, select: { customChecklistItems: true } });
+      const current = (execution?.customChecklistItems ?? []) as unknown as CustomChecklistItemDto[];
+      const matches = (saved: CustomChecklistItemDto) => item.id ? saved.id === item.id : !saved.id && saved.label === item.label;
+      const index = current.findIndex(matches);
+      const items = current.filter((saved, position) => position === index || !matches(saved));
+      if (index < 0) items.push(item);
+      else items[index] = item;
+      const data = { customChecklistItems: items as unknown as Prisma.InputJsonValue };
+      await tx.tripExecution.upsert({ where: { tripId }, create: { tripId, ...data }, update: data });
+      return items;
     });
   }
 
@@ -397,6 +426,17 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         data: { status: 'CLOSED' },
       });
       if (claimed.count !== 1) return null;
+
+      if (input.checkedChecklistItems) {
+        // Re-read after locking the trip so a checklist edit cannot race the close.
+        const execution = await tx.tripExecution.findUnique({
+          where: { tripId: trip.id },
+          select: { customChecklistItems: true },
+        });
+        if (!isDeepStrictEqual(execution?.customChecklistItems ?? [], input.checkedChecklistItems)) {
+          throw new ConflictError('The checklist changed while closing the trip. Review it and try again.');
+        }
+      }
 
       if (trip.commercial?.payoutBatchId || (trip.commercial?.payoutStatus && trip.commercial.payoutStatus !== 'NONE')) {
         throw new ConflictError('Trip payout has already been processed');

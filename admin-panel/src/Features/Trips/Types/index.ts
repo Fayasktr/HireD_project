@@ -127,7 +127,7 @@ export interface Trip {
     }
     otherWorksDetails?: {
       customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null
-      customChecklistItems?: Array<{ id: string; label: string; completed: boolean }> | null
+      customChecklistItems?: TripChecklistEvidenceItem[] | null
       otpRequired?: boolean
     }
   } | null
@@ -138,6 +138,14 @@ export interface Trip {
 export interface TripProofPhoto {
   key: string
   viewUrl: string | null
+}
+
+interface TripChecklistEvidenceItem {
+  id: string
+  label: string
+  completed: boolean
+  value?: string | number | null
+  photo?: TripProofPhoto
 }
 
 export interface TripVehicleAnglesProof {
@@ -164,7 +172,7 @@ export interface TripEvidence {
   secondaryVehiclePhotos: TripVehicleAnglesProof | TripProofPhoto[] | null
   backdatedEvidencePhotos: TripProofPhoto[]
   handoverChecklist: { keyHandoverConfirmed?: boolean; notes?: string | null } | null
-  customChecklistItems: Array<{ id: string; label: string; completed: boolean }> | null
+  customChecklistItems: TripChecklistEvidenceItem[] | null
   startCoordinates: { latitude: number; longitude: number } | null
   endCoordinates: { latitude: number; longitude: number } | null
   startedAt: string | null

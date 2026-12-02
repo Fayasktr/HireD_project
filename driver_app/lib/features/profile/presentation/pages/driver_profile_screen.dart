@@ -31,7 +31,7 @@ import 'package:driver_app/features/profile/presentation/pages/about_hired_scree
 import 'package:driver_app/features/profile/presentation/widgets/logout_confirmation_dialog.dart';
 import 'package:driver_app/features/support/presentation/pages/help_and_support_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

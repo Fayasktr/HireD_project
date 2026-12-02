@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Draws a dashed rounded-rectangle outline around [child].
 class DashedBorder extends StatelessWidget {

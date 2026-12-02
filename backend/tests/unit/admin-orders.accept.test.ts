@@ -149,11 +149,11 @@ describe('AdminOrdersService - Accept Order Unit Tests (ADM-015 / US-035)', () =
     expect(result.amount).toBe(4500.5);
     expect(result.fareAdjustmentNote).toBe('Agreed over phone call with logistics manager');
 
-    // 4-digit numeric OTP verification
-    expect(result.deliveryOtp).toMatch(/^\d{4}$/);
+    // 6-digit numeric OTP verification
+    expect(result.deliveryOtp).toMatch(/^\d{6}$/);
     const otpNum = parseInt(result.deliveryOtp, 10);
-    expect(otpNum).toBeGreaterThanOrEqual(1000);
-    expect(otpNum).toBeLessThan(10000);
+    expect(otpNum).toBeGreaterThanOrEqual(100000);
+    expect(otpNum).toBeLessThan(1000000);
 
     // fareConfirmedAt timestamp verification
     expect(result.fareConfirmedAt).toBeDefined();
@@ -179,7 +179,7 @@ describe('AdminOrdersService - Accept Order Unit Tests (ADM-015 / US-035)', () =
     expect(result.status).toBe(OrderStatus.ACCEPTED);
     expect(result.amount).toBe(1500.0);
     expect(result.fareAdjustmentNote).toBeNull();
-    expect(result.deliveryOtp).toMatch(/^\d{4}$/);
+    expect(result.deliveryOtp).toMatch(/^\d{6}$/);
 
     const orderInRepo = await repo.findOrderById(receivedOrderId);
     expect(orderInRepo!.fareAdjustmentNote).toBeNull();

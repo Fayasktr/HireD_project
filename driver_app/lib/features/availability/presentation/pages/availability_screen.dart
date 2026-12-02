@@ -12,7 +12,7 @@ import 'package:driver_app/features/availability/presentation/widgets/availabili
 import 'package:driver_app/features/availability/presentation/widgets/availability_status_views.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_tomorrow_banner.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Availability tab. Read-only calendar + tomorrow check-in CTA.
 class AvailabilityScreen extends StatefulWidget {

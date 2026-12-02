@@ -418,9 +418,7 @@ export function validateTripCategoryConfig(
 
   if (config.category === 'OTHER_WORKS') {
     const trimmedWorkType = config.workType.trim();
-    if (!trimmedWorkType) {
-      errors.workType = 'Work type is required for Other Works trips.';
-    } else if (trimmedWorkType.length < TRIP_CATEGORY_LIMITS.MIN_WORK_TYPE_LENGTH) {
+    if (trimmedWorkType.length > 0 && trimmedWorkType.length < TRIP_CATEGORY_LIMITS.MIN_WORK_TYPE_LENGTH) {
       errors.workType = `Work type must be at least ${TRIP_CATEGORY_LIMITS.MIN_WORK_TYPE_LENGTH} characters.`;
     } else if (trimmedWorkType.length > TRIP_CATEGORY_LIMITS.MAX_WORK_TYPE_LENGTH) {
       errors.workType = `Work type cannot exceed ${TRIP_CATEGORY_LIMITS.MAX_WORK_TYPE_LENGTH} characters.`;
@@ -470,9 +468,9 @@ export function validateRequiredContactPhone(rawPhone: string): string | undefin
   return undefined;
 }
 
-export function validateOptionalContactEmail(rawEmail: string): string | undefined {
+export function validateRequiredContactEmail(rawEmail: string): string | undefined {
   const trimmed = (rawEmail || '').trim();
-  if (!trimmed) return undefined;
+  if (!trimmed) return 'Receiver contact email is required.';
   if (trimmed.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
     return 'Enter a valid email address.';
   }

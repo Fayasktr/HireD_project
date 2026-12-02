@@ -657,6 +657,9 @@ model Trip {
   category              TripCategory   @default(DELIVERY)
   b2cType               B2cTripType?   @map("b2c_type")
   otpRequired           Boolean        @default(true) @map("otp_required")
+  stagedClosure         Boolean        @default(false) @map("staged_closure")
+  zeroExpensesConfirmedAt DateTime?    @map("zero_expenses_confirmed_at") @db.Timestamptz(6)
+  closureEvidence       Json?          @map("closure_evidence")
   customChecklistConfig Json?          @map("custom_checklist_config")
   scheduledAt           DateTime       @map("scheduled_at") @db.Timestamptz(6)
   /// Display / guest label for registered or one-time requesters (not a company_id FK)
@@ -687,6 +690,7 @@ model Trip {
   route                 TripRoute?
   contact               TripContact?
   execution             TripExecution?
+  otpEmail                TripOtpEmail?
   closure               TripClosure?
   commercial            TripCommercial?
   odometerVerification  TripOdometerVerification?
@@ -705,6 +709,31 @@ model Trip {
   @@index([category])
   @@index([isBackdated])
   @@map("trips")
+}
+
+enum TripOtpEmailStatus {
+  PENDING
+  SENDING
+  ACCEPTED
+  FAILED
+  UNCERTAIN
+  EXPIRED
+}
+
+model TripOtpEmail {
+  id            String           @id @default(uuid()) @db.Uuid
+  tripId        String           @unique @map("trip_id") @db.Uuid
+  email         String?          @db.VarChar(255)
+  status        TripOtpEmailStatus @default(PENDING)
+  attempts      Int              @default(0)
+  expiresAt     DateTime         @map("expires_at") @db.Timestamptz(6)
+  nextAttemptAt DateTime         @map("next_attempt_at") @db.Timestamptz(6)
+  messageId     String?          @map("message_id")
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@map("trip_otp_email")
 }
 
 model TripRoute {

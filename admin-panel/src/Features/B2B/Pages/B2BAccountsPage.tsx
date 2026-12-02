@@ -4,6 +4,10 @@ import {
   Search,
   Plus,
   IndianRupee,
+  MapPin,
+  LayoutGrid,
+  ChevronDown,
+  X,
 } from 'lucide-react'
 import { COMPANIES } from '@/Lib/Constants'
 import { B2BMetricsCards } from '@/Features/B2B/Components/B2BMetricsCards'
@@ -27,7 +31,7 @@ export function B2BAccountsPage() {
   const [statusFilter, setStatusFilter] = useState<CompanyStatus | 'ALL'>('ALL')
   const [regionFilter, setRegionFilter] = useState<string>('')
   const [page, setPage] = useState(1)
-  const limit = 10
+  const limit = 12
 
   const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
   const activeRegions = regionsData?.items || []
@@ -67,6 +71,8 @@ export function B2BAccountsPage() {
   const metrics = data?.summary || {
     totalCompanies: total,
     activeCompanies: companiesList.filter((c) => c.status === 'ACTIVE').length,
+    inactiveCompanies: 0,
+    invitedCompanies: companiesList.filter((c) => c.status === 'PENDING').length,
     pendingCompanies: companiesList.filter((c) => c.status === 'PENDING').length,
     suspendedCompanies: companiesList.filter((c) => c.status === 'SUSPENDED').length,
   }
@@ -87,16 +93,16 @@ export function B2BAccountsPage() {
   }
 
   return (
-    <div className="space-y-6 font-sans">
-      {/* Action Header */}
-      <div className="flex items-center justify-end gap-3">
+    <div className="space-y-5 font-sans">
+      {/* Page Action Header */}
+      <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5">
         <button
           type="button"
           aria-label="Global Client Price Chart"
           onClick={() => setIsGlobalPriceChartModalOpen(true)}
-          className="bg-surface hover:bg-page border border-border text-text px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer"
+          className="h-8 sm:h-9 lg:h-10 bg-surface hover:bg-page border border-border text-text px-2.5 sm:px-3 lg:px-4 rounded-lg sm:rounded-xl font-semibold text-[11px] sm:text-xs flex items-center gap-1.5 lg:gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer whitespace-nowrap"
         >
-          <IndianRupee className="w-4 h-4 text-primary" />
+          <IndianRupee className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-primary shrink-0" />
           <span>Global Client Price Chart</span>
         </button>
 
@@ -105,118 +111,92 @@ export function B2BAccountsPage() {
             type="button"
             aria-label="Onboard Partner"
             onClick={() => setIsCreateModalOpen(true)}
-            className="bg-primary hover:bg-primary-hover active:bg-primary-dark active:scale-[0.98] text-white px-5 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-sm hover:shadow-md transition-all cursor-pointer"
+            className="h-8 sm:h-9 lg:h-10 bg-primary hover:bg-primary-hover active:bg-primary-dark active:scale-[0.98] text-white px-2.5 sm:px-3 lg:px-4 rounded-lg sm:rounded-xl font-semibold text-[11px] sm:text-xs flex items-center gap-1.5 lg:gap-2 shadow-xs hover:shadow-sm transition-all cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
             <span>Add Company</span>
           </button>
         )}
       </div>
 
-      {/* 4 Metric Cards */}
+      {/* 5 Metric Cards */}
       <B2BMetricsCards
         totalCompanies={metrics.totalCompanies}
         activeCompanies={metrics.activeCompanies}
-        pendingCompanies={metrics.pendingCompanies ?? 0}
+        inactiveCompanies={metrics.inactiveCompanies ?? 0}
+        pendingCompanies={metrics.invitedCompanies ?? metrics.pendingCompanies ?? 0}
         suspendedCompanies={metrics.suspendedCompanies}
         isLoading={isLoading}
       />
 
-      {/* Search & Filter Controls Card */}
-      <div className="bg-surface rounded-2xl border border-border p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs">
+      {/* Search & Filter Controls Bar */}
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
         {/* Search Input on the LEFT */}
-        <div className="relative w-full sm:w-80 shrink-0">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             aria-label="Search by company, contact or email"
             placeholder="Search by company, contact or email..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full bg-surface border border-border rounded-xl pl-10 pr-4 py-2 text-xs text-text placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors shadow-2xs"
+            className="w-full h-10 bg-surface border border-border rounded-xl pl-10 pr-9 text-xs text-text placeholder:text-text-muted/70 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors shadow-2xs"
           />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={() => setSearchInput('')}
+              aria-label="Clear search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
-        {/* Region & Status Filter Controls on the RIGHT */}
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end text-xs font-medium">
+        {/* Region, Status & Filter Drawer Controls on the RIGHT */}
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0 text-xs font-medium">
           {activeRegions.length > 0 && (
+            <div className="relative">
+              <MapPin className="w-3.5 h-3.5 text-primary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                aria-label="Filter by region"
+                value={regionFilter}
+                onChange={(e) => {
+                  setRegionFilter(e.target.value)
+                  setPage(1)
+                }}
+                className="appearance-none h-10 bg-surface border border-border rounded-xl pl-8 pr-8 text-xs font-semibold text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-2xs cursor-pointer"
+              >
+                <option value="">All Regions</option>
+                {activeRegions.map((region) => (
+                  <option key={region.id} value={region.id}>
+                    {region.name} ({region.code})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-text-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          )}
+
+          <div className="relative">
+            <LayoutGrid className="w-3.5 h-3.5 text-primary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <select
-              aria-label="Filter by region"
-              value={regionFilter}
+              aria-label="Filter by status"
+              value={statusFilter}
               onChange={(e) => {
-                setRegionFilter(e.target.value)
+                setStatusFilter(e.target.value as CompanyStatus | 'ALL')
                 setPage(1)
               }}
-              className="bg-surface border border-border rounded-xl px-3 py-1.5 text-xs text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+              className="appearance-none h-10 bg-surface border border-border rounded-xl pl-8 pr-8 text-xs font-semibold text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-2xs cursor-pointer"
             >
-              <option value="">All Regions</option>
-              {activeRegions.map((region) => (
-                <option key={region.id} value={region.id}>
-                  {region.name} ({region.code})
-                </option>
-              ))}
+              <option value="ALL">All Status ({metrics.totalCompanies})</option>
+              <option value="ACTIVE">Active ({metrics.activeCompanies})</option>
+              <option value="PENDING">Invited ({metrics.pendingCompanies ?? 0})</option>
+              <option value="SUSPENDED">Suspended ({metrics.suspendedCompanies})</option>
             </select>
-          )}
-          <button
-            type="button"
-            aria-label="All Partners"
-            onClick={() => {
-              setStatusFilter('ALL')
-              setPage(1)
-            }}
-            className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-              statusFilter === 'ALL'
-                ? 'bg-primary text-white font-semibold shadow-xs'
-                : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
-            }`}
-          >
-            All ({metrics.totalCompanies})
-          </button>
-          <button
-            type="button"
-            aria-label="ACTIVE"
-            onClick={() => {
-              setStatusFilter('ACTIVE')
-              setPage(1)
-            }}
-            className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-              statusFilter === 'ACTIVE'
-                ? 'bg-primary text-white font-semibold shadow-xs'
-                : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
-            }`}
-          >
-            Active ({metrics.activeCompanies})
-          </button>
-          <button
-            type="button"
-            aria-label="INVITED"
-            onClick={() => {
-              setStatusFilter('PENDING')
-              setPage(1)
-            }}
-            className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-              statusFilter === 'PENDING'
-                ? 'bg-primary text-white font-semibold shadow-xs'
-                : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
-            }`}
-          >
-            Invited ({metrics.pendingCompanies ?? 0})
-          </button>
-          <button
-            type="button"
-            aria-label="SUSPENDED"
-            onClick={() => {
-              setStatusFilter('SUSPENDED')
-              setPage(1)
-            }}
-            className={`px-3.5 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-              statusFilter === 'SUSPENDED'
-                ? 'bg-primary text-white font-semibold shadow-xs'
-                : 'bg-page/70 text-text-muted hover:text-text hover:bg-gray-100'
-            }`}
-          >
-            Suspended ({metrics.suspendedCompanies})
-          </button>
+            <ChevronDown className="w-3.5 h-3.5 text-text-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
         </div>
       </div>
 

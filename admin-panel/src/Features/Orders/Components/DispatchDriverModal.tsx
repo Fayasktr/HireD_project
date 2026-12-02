@@ -55,6 +55,7 @@ const DispatchDriverForm: React.FC<DispatchDriverFormProps> = ({
   const { data: drivers = [] } = useSuggestedDrivers(
     {
       scheduledAt: scheduledIso,
+      regionId: order.pickupRegionId ?? undefined,
       pickupLatitude: order.pickupLatitude,
       pickupLongitude: order.pickupLongitude,
     }

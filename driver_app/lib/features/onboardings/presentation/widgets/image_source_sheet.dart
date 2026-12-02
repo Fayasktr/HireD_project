@@ -3,7 +3,7 @@ import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/domain/entities/image_pick_source.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Bottom sheet asking whether to use the camera or the gallery.
 class ImageSourceSheet extends StatelessWidget {

@@ -54,10 +54,11 @@ import {
   createDefaultTripCategoryConfig,
   normalizeB2BTripCategory,
   parseTripCategoryFromApiData,
+  sanitizeChecklistItems,
   validateRequiredContactName,
   validateRequiredContactPhone,
   validateAdditionalPhones,
-  validateOptionalContactEmail,
+  validateRequiredContactEmail,
   normalizeInternationalPhone,
   validateTripCategoryConfig,
 } from '@/constants/tripCategories';
@@ -580,26 +581,33 @@ export const BookDriverPage: React.FC = () => {
     }
   };
 
-  const buildBaseCategoryAndContactFields = () => ({
-    category: categoryConfig.category,
-    ...(categoryConfig.category === 'OTHER_WORKS'
-      ? {
-          workType: categoryConfig.workType.trim(),
-          otpRequired: categoryConfig.otpRequired,
-          yardRuleRequired: categoryConfig.yardRuleRequired,
-        }
-      : {}),
-    ...(contactName.trim() ? { contactName: contactName.trim() } : {}),
-    ...(contactPhone.trim() ? { contactPhone: contactPhone.trim() } : {}),
-    ...(additionalPhones.some((p) => p.trim())
-      ? {
-          additionalPhones: additionalPhones
-            .map((p) => normalizeInternationalPhone(p))
-            .filter(Boolean),
-        }
-      : {}),
-    ...(contactEmail.trim() ? { contactEmail: contactEmail.trim() } : {}),
-  });
+  const buildBaseCategoryAndContactFields = () => {
+    const cleanChecklist =
+      categoryConfig.category === 'OTHER_WORKS'
+        ? sanitizeChecklistItems(categoryConfig.customChecklistItems)
+        : [];
+    return {
+      category: categoryConfig.category,
+      ...(categoryConfig.category === 'OTHER_WORKS'
+        ? {
+            ...(categoryConfig.workType.trim() ? { workType: categoryConfig.workType.trim() } : {}),
+            otpRequired: categoryConfig.otpRequired,
+            yardRuleRequired: categoryConfig.yardRuleRequired,
+            ...(cleanChecklist.length > 0 ? { customChecklistConfig: cleanChecklist } : {}),
+          }
+        : {}),
+      ...(contactName.trim() ? { contactName: contactName.trim() } : {}),
+      ...(contactPhone.trim() ? { contactPhone: contactPhone.trim() } : {}),
+      ...(additionalPhones.some((p) => p.trim())
+        ? {
+            additionalPhones: additionalPhones
+              .map((p) => normalizeInternationalPhone(p))
+              .filter(Boolean),
+          }
+        : {}),
+      contactEmail: contactEmail.trim(),
+    };
+  };
 
   /**
    * Save currently entered form state as a Draft Template.
@@ -829,7 +837,7 @@ export const BookDriverPage: React.FC = () => {
       newErrors.customChecklist = categoryErrors.customChecklist;
     }
 
-    // 8. Mandatory receiver contact name & phone
+    // 8. Mandatory receiver contact details
     const contactNameErr = validateRequiredContactName(contactName);
     if (contactNameErr) {
       newErrors.contactName = contactNameErr;
@@ -842,7 +850,7 @@ export const BookDriverPage: React.FC = () => {
     if (altPhonesErr) {
       newErrors.additionalPhones = altPhonesErr;
     }
-    const emailErr = validateOptionalContactEmail(contactEmail);
+    const emailErr = validateRequiredContactEmail(contactEmail);
     if (emailErr) {
       newErrors.contactEmail = emailErr;
     }
@@ -954,31 +962,16 @@ export const BookDriverPage: React.FC = () => {
       let status = 'RECEIVED';
 
       if (editRequestId) {
-        try {
-          const updateRes = await updateTripRequestApi(editRequestId, payload);
-          tripRequest = updateRes.data?.tripRequest;
-          status = tripRequest?.status || 'RECEIVED';
-        } catch (updateErr) {
-          console.warn('[BookDriverPage] updateTripRequestApi failed, falling back to createTripRequestApi:', updateErr);
-          const response = await createTripRequestApi(payload);
-          tripRequest = response.data?.tripRequest;
-          status = tripRequest?.status || 'RECEIVED';
-        }
+        const updateRes = await updateTripRequestApi(editRequestId, payload);
+        tripRequest = updateRes.data?.tripRequest;
+        status = tripRequest?.status || 'RECEIVED';
         if (tripRequest) {
           updateTripRequestInCache(queryClient, tripRequest);
         }
         setSearchParams({});
       } else if (activeDraftId) {
-        try {
-          tripRequest = await submitDraftTripRequestApi(activeDraftId, payload);
-          status = tripRequest?.status || 'RECEIVED';
-        } catch (submitErr) {
-          console.warn('[BookDriverPage] submitDraftTripRequestApi failed, falling back to createTripRequestApi:', submitErr);
-          const response = await createTripRequestApi(payload);
-          tripRequest = response.data?.tripRequest;
-          status = tripRequest?.status || 'RECEIVED';
-          deleteDraftTripRequestApi(activeDraftId).catch(() => { });
-        }
+        tripRequest = await submitDraftTripRequestApi(activeDraftId, payload);
+        status = tripRequest?.status || 'RECEIVED';
         await queryClient.invalidateQueries({ queryKey: ['draftTripRequests'] });
         await draftsQuery.refetch();
         setActiveDraftId(null);
@@ -1358,7 +1351,7 @@ export const BookDriverPage: React.FC = () => {
                     if (errors.contactEmail) {
                       setErrors((prev) => ({
                         ...prev,
-                        contactEmail: validateOptionalContactEmail(val),
+                        contactEmail: validateRequiredContactEmail(val),
                       }));
                     }
                   }}

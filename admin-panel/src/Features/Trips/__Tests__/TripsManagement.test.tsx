@@ -96,9 +96,11 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     // Clear search
     await user.clear(searchInput)
 
-    // Filter by Unassigned tab
-    const unassignedTab = screen.getByRole('button', { name: /^Unassigned$/i })
-    await user.click(unassignedTab)
+    // Filter by Unassigned status inside Filter drawer
+    await user.click(screen.getByRole('button', { name: /Filters/i }))
+    const unassignedOption = await screen.findByRole('button', { name: /^Unassigned$/i })
+    await user.click(unassignedOption)
+    await user.click(screen.getByRole('button', { name: /^Apply$/i }))
 
     await waitFor(() => {
       expect(screen.getByText('Priya Handlooms & Spices')).toBeInTheDocument()

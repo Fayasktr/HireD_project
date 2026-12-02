@@ -51,19 +51,7 @@ export const ActiveTripsPage: React.FC = () => {
       return [];
     }
 
-    const rawList = apiActiveTrips.map(mapApiToActiveTripItem);
-
-    // Filter out test/dummy item B2B-ORDER-ASSIGNED-001 if present
-    return rawList.filter((trip) => {
-      const normalizedCode = (trip.tripCode || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-      const normalizedId = (trip.id || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-      const isAssigned001 =
-        normalizedCode.includes('B2BORDERASSIGNED001') ||
-        normalizedId.includes('B2BORDERASSIGNED001') ||
-        normalizedCode.includes('ASSIGNED001') ||
-        normalizedId.includes('ASSIGNED001');
-      return !isAssigned001;
-    });
+    return apiActiveTrips.map(mapApiToActiveTripItem);
   }, [apiActiveTrips]);
 
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);

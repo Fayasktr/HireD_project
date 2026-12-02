@@ -1,404 +1,201 @@
-import React, { useState, useMemo } from 'react'
-import {
-  Search,
-  SlidersHorizontal,
-  X,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react'
-import { Input } from '@/Components/Ui/Input'
+import { Fragment, useState } from 'react'
+import { ChevronLeft, ChevronRight, FileCheck2, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Alert } from '@/Components/Ui/Alert'
 import { Button } from '@/Components/Ui/Button'
-import { QueryErrorState } from '@/Components/Ui/QueryErrorState'
+import { Input } from '@/Components/Ui/Input'
 import { RegionFilterDropdown } from '@/Components/Ui/RegionFilterDropdown'
-import { useDebounce } from '@/Hooks/UseDebounce'
-import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
-import { DriverOnboardingTable } from '../Components/DriverOnboardingTable'
-import { DriverOnboardingDrawer } from '../Components/DriverOnboardingDrawer'
-import { DriverOnboardingMetricsCards } from '../Components/DriverOnboardingMetricsCards'
+import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { DriverOnboardingDrawer } from '@/Features/Drivers/Components/DriverOnboardingDrawer'
 import {
   DriverOnboardingFilterDrawer,
   type DriverOnboardingFilterValues,
-} from '../Components/DriverOnboardingFilterDrawer'
-import {
-  STATUS_FILTER_OPTIONS,
-} from '../Constants/FilterOptions'
-import { useOnboardingApplications } from '../Hooks/UseDriverQueries'
-import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
-import { getDriverVerificationStage, type Driver } from '../Types'
-import { getDriverRegionNames } from '../Utils/DriverRegionUtils'
+} from '@/Features/Drivers/Components/DriverOnboardingFilterDrawer'
+import { DriverOnboardingMetricsCards } from '@/Features/Drivers/Components/DriverOnboardingMetricsCards'
+import { DriverOnboardingCards } from '@/Features/Drivers/Components/DriverOnboardingCards'
+import { STATUS_FILTER_OPTIONS } from '@/Features/Drivers/Constants/FilterOptions'
+import { useOnboardingApplications } from '@/Features/Drivers/Hooks/UseDriverQueries'
+import type { Driver } from '@/Features/Drivers/Types'
+import { useDebounce } from '@/Hooks/UseDebounce'
 
-export const DriverOnboardingPage: React.FC = () => {
-  const [page, setPage] = useState<number>(1)
+const DEFAULT_FILTERS: DriverOnboardingFilterValues = { status: 'ALL', limit: 12 }
 
-  const admin = useAuthStore((s) => s.admin)
-  const isSuperAdmin = Boolean(
-    admin?.isSuperAdmin ||
-    admin?.role === 'SUPER_ADMIN' ||
-    admin?.role === 'super_admin'
-  )
-
-  const [search, setSearch] = useState<string>('')
-  const debouncedSearch = useDebounce(search, 300)
-
-  // Page-level region filtering (Super Admin only)
+export function DriverOnboardingPage() {
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const querySearch = useDebounce(search.trim(), 300)
   const [selectedRegionIds, setSelectedRegionIds] = useState<string[]>([])
-  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
-  const availableRegions = useMemo(() => regionsData?.items || [], [regionsData?.items])
-
-  const [filterValues, setFilterValues] = useState<DriverOnboardingFilterValues>({
-    status: 'ALL',
-    limit: 10,
-  })
-  const limit = filterValues.limit || 10
-  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false)
-
+  const [filters, setFilters] = useState(DEFAULT_FILTERS)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null)
-  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false)
+  const admin = useAuthStore((state) => state.admin)
+  const isSuperAdmin = Boolean(admin?.isSuperAdmin || admin?.role?.toUpperCase() === 'SUPER_ADMIN')
+  const regionIds = isSuperAdmin ? selectedRegionIds : []
+  const { limit, status } = filters
 
-  // Reset page to 1 whenever debounced search or filters change
-  const [prevQuery, setPrevQuery] = useState(() => `${debouncedSearch}:${JSON.stringify(filterValues)}:${selectedRegionIds.join(',')}`)
-  const currentQuery = `${debouncedSearch}:${JSON.stringify(filterValues)}:${selectedRegionIds.join(',')}`
-  if (prevQuery !== currentQuery) {
-    setPrevQuery(currentQuery)
-    setPage(1)
-  }
-
-  const { data, isLoading, isError, refetch } = useOnboardingApplications({
+  const { data, isLoading, isError, isFetching, refetch } = useOnboardingApplications({
     page,
     limit,
-    search: debouncedSearch.trim() || undefined,
-    status: filterValues.status !== 'ALL' ? filterValues.status : undefined,
+    search: querySearch || undefined,
+    status: status !== 'ALL' ? status : undefined,
+    regions: regionIds.length ? regionIds.join(',') : undefined,
   })
 
-  // Selected region names map (Super Admin only)
-  const selectedRegionNames = useMemo(() => {
-    if (!isSuperAdmin || selectedRegionIds.length === 0) return []
-    return availableRegions
-      .filter((r) => selectedRegionIds.includes(r.id))
-      .map((r) => r.name.toLowerCase())
-  }, [selectedRegionIds, availableRegions, isSuperAdmin])
+  const drivers = data?.items ?? []
+  const total = data?.pagination.total ?? 0
+  const totalPages = Math.max(1, data?.pagination.totalPages ?? 1)
+  if (data && page > totalPages) setPage(totalPages)
 
-  // Client-side filtering across search, status, zone & page-level region selection
-  const applications = useMemo(() => {
-    const rawApplications = data?.items || []
-    return rawApplications.filter((driver) => {
-      // 1. Search filter: driver code, name, phone number, or email
-      if (debouncedSearch.trim()) {
-        const query = debouncedSearch.trim().toLowerCase()
-        const matchesCode = driver.driverCode?.toLowerCase().includes(query)
-        const matchesName = driver.fullName?.toLowerCase().includes(query)
-        const matchesPhone = driver.phone?.toLowerCase().includes(query)
-        const matchesEmail = driver.email?.toLowerCase().includes(query)
-        const matchesVehicle = driver.vehicleNumber?.toLowerCase().includes(query)
-        if (!matchesCode && !matchesName && !matchesPhone && !matchesEmail && !matchesVehicle) {
-          return false
-        }
-      }
-
-      // 2. Page-level Region Filter (Super Admin only)
-      if (isSuperAdmin && selectedRegionNames.length > 0) {
-        const dZone = (driver.zone || '').toLowerCase()
-        const dDistrict = (driver.district || '').toLowerCase()
-        const dLocality = (driver.locality || '').toLowerCase()
-        const dRegions = getDriverRegionNames(driver, availableRegions).map((r) => r.toLowerCase())
-        const matchesRegion = selectedRegionNames.some(
-          (reg) =>
-            dZone.includes(reg) ||
-            dDistrict.includes(reg) ||
-            dLocality.includes(reg) ||
-            dRegions.some((dr) => dr.includes(reg) || reg.includes(dr)) ||
-            (driver.regionId && selectedRegionIds.includes(driver.regionId)) ||
-            (driver.assignedRegions && driver.assignedRegions.some((ar) => selectedRegionIds.includes(ar)))
-        )
-        if (!matchesRegion) return false
-      }
-
-      // 3. Status filter
-      if (filterValues.status && filterValues.status !== 'ALL') {
-        if (filterValues.status === 'CORRECTIONS') {
-          const hasRejected = driver.documents?.some((doc) => doc.status === 'REJECTED')
-          if (driver.status !== 'PENDING_ONBOARDING' && !hasRejected) {
-            return false
-          }
-        } else if (filterValues.status === 'RE_UPLOADED') {
-          const hasReuploaded = driver.documents?.some((doc) => doc.status === 'RE_UPLOADED')
-          if (!hasReuploaded) return false
-        } else if (filterValues.status === 'APPROVED') {
-          const isApproved =
-            getDriverVerificationStage(driver) === 'APPROVED' ||
-            driver.verificationStage === 'APPROVED'
-          if (!isApproved) return false
-        } else if (driver.status !== filterValues.status) {
-          return false
-        }
-      }
-
-      return true
-    })
-  }, [data?.items, debouncedSearch, filterValues, selectedRegionNames, selectedRegionIds, availableRegions, isSuperAdmin])
-
-  // Pagination calculation for table view
-  const total = data?.pagination?.total ?? applications.length
-  const totalPages = Math.max(1, data?.pagination?.totalPages ?? Math.ceil(total / limit))
-  const startRecord = total > 0 ? (page - 1) * limit + 1 : 0
-  const endRecord = Math.min(page * limit, total)
-
-  if (page > totalPages) {
-    setPage(totalPages)
+  const updateSearch = (value: string) => {
+    setSearch(value)
+    setPage(1)
+  }
+  const updateRegions = (ids: string[]) => {
+    setSelectedRegionIds(ids)
+    setPage(1)
+  }
+  const applyFilters = (values: DriverOnboardingFilterValues) => {
+    setFilters(values)
+    setPage(1)
+  }
+  const clearAll = () => {
+    updateSearch('')
+    updateRegions([])
+    applyFilters(DEFAULT_FILTERS)
   }
 
-  const paginatedApplications = useMemo(() => {
-    if (applications.length > limit) {
-      const start = (page - 1) * limit
-      return applications.slice(start, start + limit)
-    }
-    return applications
-  }, [applications, page, limit])
-
-  const activeDriver = applications.find((d) => d.id === selectedDriver?.id) || selectedDriver
-
-  const handleSelectDriver = (driver: Driver) => {
-    setSelectedDriver(driver)
-    setIsDrawerOpen(true)
-  }
-
-  const handleCloseDrawer = () => {
-    setIsDrawerOpen(false)
-    setSelectedDriver(null)
-  }
-
-  const activeFilterCount =
-    (filterValues.status !== 'ALL' ? 1 : 0) +
-    (isSuperAdmin && selectedRegionIds.length > 0 ? 1 : 0) +
-    (filterValues.limit && filterValues.limit !== 10 ? 1 : 0)
-
-  const activeStatusLabel = STATUS_FILTER_OPTIONS.find(
-    (opt) => opt.value === filterValues.status
-  )?.label
+  const filtersApplied = status !== 'ALL' || regionIds.length > 0
+  const canClear = Boolean(search.trim()) || filtersApplied || limit !== DEFAULT_FILTERS.limit
+  const waitingForSearch = search.trim() !== querySearch
+  const loading = isLoading || waitingForSearch
+  const chips = [
+    { label: `Status: ${STATUS_FILTER_OPTIONS.find((option) => option.value === status)?.label}`, visible: status !== 'ALL', clear: () => applyFilters({ ...filters, status: 'ALL' }) },
+    { label: `Regions: ${regionIds.length} selected`, visible: regionIds.length > 0, clear: () => updateRegions([]) },
+    { label: `Per Page: ${limit}`, visible: limit !== DEFAULT_FILTERS.limit, clear: () => applyFilters({ ...filters, limit: DEFAULT_FILTERS.limit }) },
+  ].filter((chip) => chip.visible)
 
   return (
-    <div className="space-y-6">
-      {/* KPI Metrics Cards */}
-      <DriverOnboardingMetricsCards summary={data?.summary} />
-
-      {/* Toolbar: Search, Page-Level Region Filter, View Mode Toggle & Filter Trigger */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-surface p-2.5 sm:p-3 rounded-2xl border border-border shadow-2xs">
-          {/* Search Bar on the Left */}
-          <div className="relative flex-1 min-w-0">
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by code, name, phone, plate, or email..."
-              leftIcon={<Search className="w-4 h-4 text-gray-400" />}
-              rightElement={
-                search ? (
-                  <button
-                    type="button"
-                    onClick={() => setSearch('')}
-                    className="text-gray-400 hover:text-gray-600 p-0.5 rounded cursor-pointer"
-                    aria-label="Clear search"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                ) : undefined
-              }
-              className="text-xs"
-            />
-          </div>
-
-          {/* Right Toolbar Controls: Region Filter (Super Admin only), Filter Drawer Trigger */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {/* Localized Page Region Filter */}
-            <RegionFilterDropdown
-              selectedRegionIds={selectedRegionIds}
-              onChange={setSelectedRegionIds}
-              label="Filter by region"
-              ariaLabel="Filter leads by region"
-            />
-
-            {/* Filter Trigger Button */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsFilterDrawerOpen(true)}
-              className={`text-xs font-semibold flex items-center gap-2 cursor-pointer transition-all ${
-                activeFilterCount > 0
-                  ? 'border-primary/50 text-primary bg-purple-50/50 hover:bg-purple-100/50'
-                  : 'text-text hover:bg-page'
-              }`}
-              aria-label="Filter applications"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Filters</span>
-              {activeFilterCount > 0 && (
-                <span className="w-5 h-5 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center">
-                  {activeFilterCount}
-                </span>
-              )}
-            </Button>
-          </div>
-        </div>
-
-        {/* Active Filter Chips */}
-        {activeFilterCount > 0 && (
-          <div className="flex flex-wrap items-center gap-2 px-1">
-            <span className="text-[11px] font-semibold text-text-muted">Active Filters:</span>
-            {isSuperAdmin && selectedRegionIds.length > 0 && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-purple-50 text-primary border border-purple-200">
-                <span>Regions: {selectedRegionIds.length} selected</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedRegionIds([])}
-                  className="hover:text-primary-dark ml-0.5 cursor-pointer"
-                  aria-label="Remove region filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-            {filterValues.status !== 'ALL' && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-purple-50 text-primary border border-purple-200">
-                <span>Status: {activeStatusLabel}</span>
-                <button
-                  type="button"
-                  onClick={() => setFilterValues((prev) => ({ ...prev, status: 'ALL' }))}
-                  className="hover:text-primary-dark ml-0.5 cursor-pointer"
-                  aria-label="Remove status filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-            {filterValues.limit && filterValues.limit !== 10 && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-purple-50 text-primary border border-purple-200">
-                <span>Per Page: {filterValues.limit}</span>
-                <button
-                  type="button"
-                  onClick={() => setFilterValues((prev) => ({ ...prev, limit: 10 }))}
-                  className="hover:text-primary-dark ml-0.5 cursor-pointer"
-                  aria-label="Reset per page limit"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setFilterValues({ status: 'ALL', limit: 10 })
-                setSelectedRegionIds([])
-              }}
-              className="text-[11px] font-semibold text-text-muted hover:text-primary cursor-pointer ml-1"
-            >
-              Clear all
-            </button>
-          </div>
-        )}
-
-        {/* Tabular Leads View */}
-        {isError ? (
-          <QueryErrorState
-            title="Failed to load onboarding applications"
-            message="Could not fetch driver onboarding records. Please try again."
-            onRetry={() => void refetch()}
-          />
-        ) : (
-          <DriverOnboardingTable
-            drivers={paginatedApplications}
-            isLoading={isLoading}
-            onSelectDriver={handleSelectDriver}
-          />
-        )}
-
-        {/* Pagination Bar */}
-        {total > 0 && (
-          <div
-            data-testid="onboarding-pagination"
-            className="bg-surface rounded-2xl border border-border p-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted shadow-2xs mt-4"
-          >
-            <div>
-              Showing <span className="font-semibold text-text">{startRecord}</span> to{' '}
-              <span className="font-semibold text-text">{endRecord}</span> of{' '}
-              <span className="font-semibold text-text">{total}</span> applicants
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page <= 1 || isLoading}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="cursor-pointer text-xs"
-                aria-label="Previous page"
-              >
-                <ChevronLeft className="w-4 h-4 mr-1" />
-                Previous
-              </Button>
-
-              <div className="flex items-center gap-1 px-1">
-                {Array.from({ length: totalPages }, (_, i) => i + 1)
-                  .filter((p) => {
-                    if (totalPages <= 7) return true
-                    return p === 1 || p === totalPages || Math.abs(p - page) <= 1
-                  })
-                  .map((p, idx, arr) => {
-                    const prevPage = arr[idx - 1]
-                    const showEllipsis = prevPage && p - prevPage > 1
-
-                    return (
-                      <React.Fragment key={p}>
-                        {showEllipsis && <span className="px-1 text-slate-400">…</span>}
-                        <button
-                          type="button"
-                          onClick={() => setPage(p)}
-                          className={`w-8 h-8 rounded-xl text-xs font-semibold flex items-center justify-center transition-all cursor-pointer ${
-                            p === page
-                              ? 'bg-primary text-white shadow-xs'
-                              : 'text-text-muted hover:bg-page hover:text-text'
-                          }`}
-                          aria-label={`Page ${p}`}
-                          aria-current={p === page ? 'page' : undefined}
-                        >
-                          {p}
-                        </button>
-                      </React.Fragment>
-                    )
-                  })}
-              </div>
-
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page >= totalPages || isLoading}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="cursor-pointer text-xs"
-                aria-label="Next page"
-              >
-                Next
-                <ChevronRight className="w-4 h-4 ml-1" />
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Filter Drawer */}
-      <DriverOnboardingFilterDrawer
-        isOpen={isFilterDrawerOpen}
-        onClose={() => setIsFilterDrawerOpen(false)}
-        filters={filterValues}
-        onApply={(newFilters) => setFilterValues(newFilters)}
-        onReset={() => setFilterValues({ status: 'ALL', limit: 10 })}
+    <div className="space-y-4">
+      <DriverOnboardingMetricsCards
+        summary={loading ? undefined : data?.summary}
+        activeStatus={status}
+        onSelectStatus={(nextStatus) => applyFilters({ ...filters, status: nextStatus })}
       />
 
-      {/* Review Drawer */}
+      <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1">
+          <Input
+            value={search}
+            onChange={(event) => updateSearch(event.target.value)}
+            aria-label="Search onboarding applicants"
+            maxLength={100}
+            placeholder="Search by code, name, phone, or email…"
+            leftIcon={<Search className="size-4" aria-hidden="true" />}
+            rightElement={search && (
+              <button type="button" onClick={() => updateSearch('')} aria-label="Clear search" className="rounded p-1 hover:bg-page">
+                <X className="size-4" />
+              </button>
+            )}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {isSuperAdmin && (
+            <RegionFilterDropdown selectedRegionIds={regionIds} onChange={updateRegions} ariaLabel="Filter applicants by region" />
+          )}
+          <Button variant="outline" size="sm" onClick={() => setFiltersOpen(true)} aria-label="Filter applications">
+            <SlidersHorizontal className="size-4" /> Filters
+          </Button>
+        </div>
+      </div>
+
+      {canClear && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {chips.map(({ label, clear }) => (
+            <button key={label} type="button" onClick={clear} aria-label={`Remove ${label}`} className="inline-flex items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1 font-medium text-primary">
+              {label} <X className="size-3" aria-hidden="true" />
+            </button>
+          ))}
+          <button type="button" onClick={clearAll} className="rounded px-2 py-1 font-medium text-text-muted hover:text-primary">
+            Clear all
+          </button>
+        </div>
+      )}
+
+      {isError && !waitingForSearch && (
+        <Alert variant="error" title="Couldn’t load onboarding applications">
+          <p>{data ? 'The list shows the last results loaded.' : 'Try again to load the applicant queue.'}</p>
+          <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()} className="mt-2">Retry</Button>
+        </Alert>
+      )}
+
+      {loading ? (
+        <div role="status" className="rounded-xl border border-border bg-surface px-4 py-10 text-center text-sm text-text-muted">
+          Loading onboarding applications…
+        </div>
+      ) : drivers.length > 0 ? (
+        <DriverOnboardingCards drivers={drivers} onSelectDriver={setSelectedDriver} />
+      ) : !isError && (
+        <div className="rounded-xl border border-border bg-surface px-4 py-10 text-center">
+          <FileCheck2 className="mx-auto mb-2 size-6 text-primary" aria-hidden="true" />
+          <h2 className="text-sm font-semibold text-text">
+            {querySearch || filtersApplied ? 'No matching applications' : 'No onboarding applications yet'}
+          </h2>
+          <p className="mt-1 text-sm text-text-muted">
+            {querySearch || filtersApplied ? 'Change the search or clear filters to see more applicants.' : 'New applications will appear here when drivers register.'}
+          </p>
+          {(querySearch || filtersApplied) && (
+            <Button variant="outline" size="sm" onClick={clearAll} className="mt-3">Clear search and filters</Button>
+          )}
+        </div>
+      )}
+
+      {!loading && drivers.length > 0 && (
+        <nav aria-label="Applicant pages" data-testid="onboarding-pagination" className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
+          <p>Showing {(page - 1) * limit + 1}–{(page - 1) * limit + drivers.length} of {total} applicants</p>
+          <div className="flex flex-wrap items-center gap-1">
+            <Button variant="secondary" size="sm" disabled={page <= 1 || isFetching} onClick={() => setPage(page - 1)} aria-label="Previous page">
+              <ChevronLeft className="size-4" /> Previous
+            </Button>
+            <PageNumbers page={page} totalPages={totalPages} onSelect={setPage} />
+            <Button variant="secondary" size="sm" disabled={page >= totalPages || isFetching} onClick={() => setPage(page + 1)} aria-label="Next page">
+              Next <ChevronRight className="size-4" />
+            </Button>
+          </div>
+        </nav>
+      )}
+
+      <DriverOnboardingFilterDrawer
+        isOpen={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        filters={filters}
+        onApply={applyFilters}
+      />
       <DriverOnboardingDrawer
-        driver={activeDriver}
-        isOpen={isDrawerOpen}
-        onClose={handleCloseDrawer}
-        onSuccess={() => refetch()}
+        key={selectedDriver?.id}
+        driver={drivers.find((driver) => driver.id === selectedDriver?.id) ?? selectedDriver}
+        isOpen={Boolean(selectedDriver)}
+        onClose={() => setSelectedDriver(null)}
       />
     </div>
   )
+}
+
+function PageNumbers({ page, totalPages, onSelect }: { page: number; totalPages: number; onSelect: (page: number) => void }) {
+  const pages = [...new Set([1, page - 1, page, page + 1, totalPages])]
+    .filter((value) => value >= 1 && value <= totalPages)
+    .sort((a, b) => a - b)
+
+  return pages.map((value, index) => (
+    <Fragment key={value}>
+      {index > 0 && value - pages[index - 1] > 1 && <span aria-hidden="true">…</span>}
+      <Button
+        variant={value === page ? 'primary' : 'ghost'}
+        size="sm"
+        onClick={() => onSelect(value)}
+        aria-label={`Page ${value}`}
+        aria-current={value === page ? 'page' : undefined}
+      >
+        {value}
+      </Button>
+    </Fragment>
+  ))
 }

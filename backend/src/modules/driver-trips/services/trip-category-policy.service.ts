@@ -1,6 +1,8 @@
 import { BadRequestError } from '@shared/errors/app.error.js';
+import { tripClosureOtpField } from '@shared/utils/otp.util.js';
 import {
-  CloseTripDto,
+  ClosureEvidenceDto,
+  StagedCloseTripDto,
   CustomChecklistConfigItem,
   StartTripDto,
   TripCategory,
@@ -105,7 +107,7 @@ export class TripCategoryPolicyService {
   }
 
   // validate close evidence and return vehicle photo keys to verify in S3
-  validateCloseEvidence(trip: CategoryPolicyTripContext, dto: CloseTripDto): string[] {
+  validateCloseEvidence(trip: CategoryPolicyTripContext, dto: ClosureEvidenceDto): string[] {
     const evidenceKeys: string[] = [dto.endOdometerPhotoPath];
 
     if (trip.entityType === 'B2C') {
@@ -135,32 +137,22 @@ export class TripCategoryPolicyService {
   }
 
   // resolve and verify category-specific closure OTP
-  validateCloseOtp(trip: CategoryPolicyTripContext, dto: CloseTripDto): OtpValidationResult {
-    if (trip.entityType === 'B2C') {
-      const expected = trip.b2cLinkOtp ?? trip.dropOtp ?? null;
-      if (!dto.otp || !expected || dto.otp !== expected) {
-        throw new BadRequestError('Invalid customer link OTP');
-      }
-      return { otpRequired: true, otpChannel: 'B2C_LINK_OTP', expectedOtp: expected };
-    }
-
-    if (trip.category === 'RETURN') {
-      const expected = trip.yardReceiverOtp ?? trip.dropOtp ?? null;
-      if (!dto.otp || !expected || dto.otp !== expected) {
-        throw new BadRequestError('Invalid yard receiver OTP');
-      }
-      return { otpRequired: true, otpChannel: 'YARD_RECEIVER_OTP', expectedOtp: expected };
-    }
-
-    if (trip.category === 'OTHER_WORKS' && !trip.otpRequired) {
+  validateCloseOtp(trip: CategoryPolicyTripContext, dto: Pick<StagedCloseTripDto, 'otp'>): OtpValidationResult {
+    const field = tripClosureOtpField(trip);
+    if (!field) {
       return { otpRequired: false, otpChannel: 'NONE', expectedOtp: null };
     }
-
-    const expected = trip.dropOtp ?? null;
-    if (!dto.otp || !expected || dto.otp !== expected) {
-      throw new BadRequestError('Invalid receiver OTP');
+    const channels = {
+      b2cLinkOtp: { channel: 'B2C_LINK_OTP', label: 'customer link' },
+      yardReceiverOtp: { channel: 'YARD_RECEIVER_OTP', label: 'yard receiver' },
+      dropOtp: { channel: 'RECEIVER_OTP', label: 'receiver' },
+    } as const;
+    const expectedOtp = trip[field] ?? trip.dropOtp ?? null;
+    const { channel, label } = channels[field];
+    if (!dto.otp || dto.otp !== expectedOtp) {
+      throw new BadRequestError(`Invalid ${label} OTP`);
     }
-    return { otpRequired: true, otpChannel: 'RECEIVER_OTP', expectedOtp: expected };
+    return { otpRequired: true, otpChannel: channel, expectedOtp };
   }
 }
 

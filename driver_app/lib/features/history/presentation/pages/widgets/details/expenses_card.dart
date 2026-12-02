@@ -5,7 +5,7 @@ import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/details/receipt_viewer.dart';
 import 'package:driver_app/features/history/presentation/view_models/trip_details_view_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ExpensesCard extends StatelessWidget {
   const ExpensesCard({

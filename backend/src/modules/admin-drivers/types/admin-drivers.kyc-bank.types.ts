@@ -66,7 +66,9 @@ export const ONBOARDING_QUEUE_STATUSES: readonly DriverStatus[] = [
 export type OnboardingDirectoryStatusFilter =
   | DriverStatus.PENDING_ONBOARDING
   | DriverStatus.PENDING_REVIEW
-  | 'CORRECTIONS';
+  | 'CORRECTIONS'
+  | 'REUPLOAD_PENDING'
+  | 'READY_FOR_ACTIVATION';
 
 // KYC desk DTOs
 export interface AdminDriverKYCSlotDto {

@@ -1,27 +1,39 @@
-import { Calendar, Download, RefreshCw, Clock } from 'lucide-react'
+import { Download, MapPin } from 'lucide-react'
 import { Button } from '@/Components/Ui'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 
 interface ReportsHeaderProps {
   startDate: string
   endDate: string
+  regionId?: string
   onDateChange: (start: string, end: string) => void
-  onRefresh: () => void
+  onRegionChange?: (regionId: string) => void
+  onRefresh?: () => void
   onExport: () => void
   isExportDisabled?: boolean
   isRefreshing?: boolean
 }
 
+function getIstDateString(offsetDays = 0): string {
+  const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000)
+  istNow.setUTCDate(istNow.getUTCDate() + offsetDays)
+  return istNow.toISOString().split('T')[0]
+}
+
 export function ReportsHeader({
   startDate,
   endDate,
+  regionId = '',
   onDateChange,
-  onRefresh,
+  onRegionChange,
   onExport,
   isExportDisabled = false,
-  isRefreshing = false,
 }: ReportsHeaderProps) {
-  const today = new Date().toISOString().split('T')[0]
-  const pastDate = new Date(); pastDate.setDate(pastDate.getDate() - 7); const sevenDaysAgo = pastDate.toISOString().split('T')[0]
+  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const regions = regionsData?.items ?? []
+
+  const today = getIstDateString(0)
+  const sevenDaysAgo = getIstDateString(-7)
   const mtdFirstDay = `${today.substring(0, 7)}-01`
 
   const isToday = startDate === today && endDate === today
@@ -42,90 +54,14 @@ export function ReportsHeader({
   }
 
   return (
-    <div className="flex flex-col gap-4 bg-surface p-4 rounded-2xl border border-border">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider">
-            PRD A-13
-          </span>
-        </div>
-
-        {/* Global Action Buttons */}
-        <div className="flex items-center gap-2.5 self-start lg:self-auto shrink-0">
-          <Button
-            variant="secondary"
-            onClick={onRefresh}
-            disabled={isRefreshing}
-            className="flex items-center gap-2 cursor-pointer text-xs h-9 px-3.5 rounded-xl font-medium shadow-2xs hover:bg-page"
-            aria-label="Refresh reports data"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-text-muted ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </Button>
-
-          <Button
-            variant="secondary"
-            onClick={onExport}
-            disabled={isExportDisabled}
-            className="flex items-center gap-2 cursor-pointer text-xs h-9 px-3.5 rounded-xl font-medium shadow-2xs hover:bg-page"
-            aria-label="Export report to CSV"
-          >
-            <Download className="w-3.5 h-3.5 text-text-muted" />
-            <span>Export CSV</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Date Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-3.5 border-t border-border/80 text-xs">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5 text-text font-semibold">
-            <Calendar className="w-4 h-4 text-primary" />
-            <span>Time Horizon:</span>
-          </div>
-
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-page border border-border px-2.5 py-1.5 rounded-xl shadow-2xs w-full sm:w-auto">
-            <label className="text-text-muted text-[11px] font-medium" htmlFor="start-date-filter">
-              From:
-            </label>
-            <input
-              id="start-date-filter"
-              type="date"
-              value={startDate}
-              onChange={(e) => onDateChange(e.target.value, endDate)}
-              className="bg-transparent border-0 text-xs text-text font-medium focus:outline-none cursor-pointer"
-            />
-
-            <span className="text-text-muted text-xs">→</span>
-
-            <label className="text-text-muted text-[11px] font-medium" htmlFor="end-date-filter">
-              To:
-            </label>
-            <input
-              id="end-date-filter"
-              type="date"
-              value={endDate}
-              onChange={(e) => onDateChange(startDate, e.target.value)}
-              className="bg-transparent border-0 text-xs text-text font-medium focus:outline-none cursor-pointer"
-            />
-          </div>
-
-          {(startDate || endDate) && (
-            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-text-muted">
-              <Clock className="w-3 h-3 text-primary" />
-              <span>
-                Filtering: {startDate || 'Earliest'} to {endDate || 'Latest'}
-              </span>
-            </span>
-          )}
-        </div>
-
-        {/* Quick Presets */}
-        <div className="flex items-center gap-1 bg-page p-1 rounded-xl border border-border overflow-x-auto max-w-full">
+    <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5 bg-surface px-3 py-2.5 rounded-2xl border border-border shadow-2xs">
+      {/* Left: Date Presets & Custom Range */}
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
+        <div className="grid grid-cols-4 sm:flex items-center gap-0.5 bg-page p-1 rounded-xl border border-border w-full sm:w-auto sm:h-9">
           <button
             type="button"
             onClick={() => handlePreset('today')}
-            className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
+            className={`px-2 h-7 rounded-lg text-[11px] font-semibold cursor-pointer transition-all whitespace-nowrap text-center ${
               isToday
                 ? 'bg-primary text-white shadow-2xs'
                 : 'text-text-muted hover:text-text hover:bg-surface'
@@ -136,7 +72,7 @@ export function ReportsHeader({
           <button
             type="button"
             onClick={() => handlePreset('7days')}
-            className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
+            className={`px-2 h-7 rounded-lg text-[11px] font-semibold cursor-pointer transition-all whitespace-nowrap text-center ${
               is7Days
                 ? 'bg-primary text-white shadow-2xs'
                 : 'text-text-muted hover:text-text hover:bg-surface'
@@ -147,18 +83,18 @@ export function ReportsHeader({
           <button
             type="button"
             onClick={() => handlePreset('mtd')}
-            className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
+            className={`px-2 h-7 rounded-lg text-[11px] font-semibold cursor-pointer transition-all whitespace-nowrap text-center ${
               isMtd
                 ? 'bg-primary text-white shadow-2xs'
                 : 'text-text-muted hover:text-text hover:bg-surface'
             }`}
           >
-            Month-to-Date
+            This Month
           </button>
           <button
             type="button"
             onClick={() => handlePreset('all')}
-            className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
+            className={`px-2 h-7 rounded-lg text-[11px] font-semibold cursor-pointer transition-all whitespace-nowrap text-center ${
               isAll
                 ? 'bg-primary text-white shadow-2xs'
                 : 'text-text-muted hover:text-text hover:bg-surface'
@@ -167,6 +103,59 @@ export function ReportsHeader({
             All Time
           </button>
         </div>
+
+        <div className="flex items-center justify-between sm:justify-start gap-1.5 bg-page border border-border px-2.5 h-9 rounded-xl shadow-2xs w-full sm:w-auto">
+          <input
+            id="start-date-filter"
+            aria-label="Start date"
+            type="date"
+            value={startDate}
+            onChange={(e) => onDateChange(e.target.value, endDate)}
+            className="flex-1 sm:flex-none sm:w-[100px] bg-transparent border-0 text-[11px] text-text font-medium focus:outline-none cursor-pointer"
+          />
+          <span className="text-text-muted text-[11px]">→</span>
+          <input
+            id="end-date-filter"
+            aria-label="End date"
+            type="date"
+            value={endDate}
+            onChange={(e) => onDateChange(startDate, e.target.value)}
+            className="flex-1 sm:flex-none sm:w-[100px] bg-transparent border-0 text-[11px] text-text font-medium focus:outline-none cursor-pointer"
+          />
+        </div>
+      </div>
+
+      {/* Right: Region Scope & Export */}
+      <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto sm:ml-auto shrink-0">
+        {onRegionChange && (
+          <div className="flex items-center gap-1.5 bg-page border border-border px-2.5 h-9 rounded-xl shadow-2xs flex-1 sm:flex-none">
+            <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+            <select
+              aria-label="Filter by region"
+              value={regionId}
+              onChange={(e) => onRegionChange(e.target.value)}
+              className="w-full sm:max-w-[125px] bg-transparent border-0 text-[11px] text-text font-semibold focus:outline-none cursor-pointer truncate"
+            >
+              <option value="">All Regions</option>
+              {regions.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <Button
+          variant="outline"
+          onClick={onExport}
+          disabled={isExportDisabled}
+          className="flex items-center justify-center gap-1.5 cursor-pointer text-[11px] h-9 px-3 rounded-xl font-semibold shadow-2xs shrink-0 whitespace-nowrap"
+          aria-label="Export report to CSV"
+        >
+          <Download className="w-3.5 h-3.5 text-text-muted shrink-0" />
+          <span>Export CSV</span>
+        </Button>
       </div>
     </div>
   )

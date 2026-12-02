@@ -145,9 +145,10 @@ export class CompanyTripRequestsService {
     if (!template) return dto;
     return {
       ...dto,
-      otpRequired: template.otpRequired,
-      yardRuleRequired: template.yardRuleRequired,
-      customChecklistConfig: template.checklistItems,
+      otpRequired: dto.otpRequired ?? template.otpRequired,
+      yardRuleRequired: dto.yardRuleRequired ?? template.yardRuleRequired,
+      customChecklistConfig:
+        dto.customChecklistConfig !== undefined ? dto.customChecklistConfig : template.checklistItems,
     };
   }
 
@@ -805,9 +806,6 @@ export class CompanyTripRequestsService {
       if (!hasSecondarySelection) {
         throw new BadRequestError('Secondary vehicle is required for vehicle change requests');
       }
-    }
-    if (effectiveCategory === 'OTHER_WORKS' && (!effectiveWorkType || effectiveWorkType.trim().length === 0)) {
-      throw new BadRequestError('Work type is required for other works requests');
     }
     if (effectiveCategory !== 'OTHER_WORKS') {
       if (dto.otpRequired === false) {

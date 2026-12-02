@@ -47,30 +47,28 @@ export const TripsMetricsCards: React.FC<TripsMetricsCardsProps> = ({
   ]
 
   return (
-    <div className="grid grid-cols-2 gap-2.5 @min-[40rem]:grid-cols-4">
-      {cards.map((card) => {
-        const Icon = card.icon
-        return (
-          <div
-            key={card.title}
-            className="p-2.5 sm:p-3 rounded-xl bg-surface border border-border flex items-center justify-between gap-1.5 shadow-2xs hover:border-primary/30 transition-all min-w-0"
-          >
-            <div className="flex min-w-0 flex-1 flex-col justify-between self-stretch">
-              <span className="text-[10px] sm:text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
-                {card.title}
-              </span>
-              <p className="text-base sm:text-xl font-bold text-text mt-0.5">
+    <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-2xs">
+      <div className="grid grid-cols-2 min-[527px]:grid-cols-4 gap-px bg-border">
+        {cards.map((card) => {
+          const Icon = card.icon
+          return (
+            <div
+              key={card.title}
+              className="p-3.5 sm:p-4 bg-surface hover:bg-page/60 transition-colors flex flex-col justify-between group"
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] sm:text-[11px] font-semibold text-text-muted uppercase tracking-wider block group-hover:text-text transition-colors">
+                  {card.title}
+                </span>
+                <Icon className={`w-3.5 h-3.5 ${card.color} shrink-0 opacity-80 group-hover:opacity-100 transition-opacity`} />
+              </div>
+              <p className="text-xl sm:text-2xl font-bold text-text mt-2 tabular-nums tracking-tight">
                 {isLoading ? '...' : card.value}
               </p>
             </div>
-            <div
-              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg ${card.bgColor} ${card.borderColor} border flex items-center justify-center shrink-0`}
-            >
-              <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${card.color}`} />
-            </div>
-          </div>
-        )
-      })}
+          )
+        })}
+      </div>
     </div>
   )
 }

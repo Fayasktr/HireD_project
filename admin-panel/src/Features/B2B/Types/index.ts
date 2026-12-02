@@ -124,9 +124,11 @@ export interface CompanyListResponse {
   summary?: {
     totalCompanies: number
     activeCompanies: number
+    inactiveCompanies?: number
+    invitedCompanies?: number
     pendingCompanies?: number
     suspendedCompanies: number
-    avgDriverSplit: number
+    avgDriverSplit?: number
   }
 }
 

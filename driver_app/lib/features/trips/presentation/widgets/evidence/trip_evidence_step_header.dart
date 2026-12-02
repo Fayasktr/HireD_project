@@ -2,7 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/shared/widgets/step_progress_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Step label + thin progress track for start/close evidence wizards.
 class TripEvidenceStepHeader extends StatelessWidget {

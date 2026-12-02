@@ -7,7 +7,7 @@ import 'package:driver_app/features/history/presentation/content/history_date_fo
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:driver_app/features/history/presentation/view_models/issue_presentation.dart';
 import 'package:driver_app/features/history/presentation/view_models/outcome_presentation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum PayoutFooterKind { credited, none, decidedByAdmin }
 

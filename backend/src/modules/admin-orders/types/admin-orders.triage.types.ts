@@ -33,6 +33,7 @@ export interface TriageTripSummaryDto {
 
 export interface TriageOrderItemDto {
   id: string;
+  pickupRegionId?: string | null;
   code: string;
   status: OrderStatus;
   source: OrderSource;

@@ -27,7 +27,7 @@ export type DriverDirectorySortOrder = 'asc' | 'desc';
 export interface DriverDirectoryQueryDto {
   page: number;
   limit: number;
-  status?: DriverStatus | 'CORRECTIONS';
+  status?: DriverStatus | 'CORRECTIONS' | 'REUPLOAD_PENDING' | 'READY_FOR_ACTIVATION';
   verificationStage?: DriverVerificationStage;
   vehicleType?: string;
   zone?: string;

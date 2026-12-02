@@ -35,7 +35,14 @@ export const CreateBackdatedTripModal: React.FC<CreateBackdatedTripModalProps> =
   onSuccess,
 }) => {
   const [scheduledAt, setScheduledAt] = useState(() => {
-    return new Date().toISOString().slice(0, 16)
+    return new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Asia/Kolkata',
+      dateStyle: 'short',
+      timeStyle: 'short',
+      hourCycle: 'h23',
+    })
+      .format(new Date())
+      .replace(' ', 'T')
   })
   const [clientName, setClientName] = useState('')
   const [selectedCompanyId, setSelectedCompanyId] = useState('')

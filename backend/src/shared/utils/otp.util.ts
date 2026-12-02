@@ -15,6 +15,17 @@ export function normalizeSixDigitOtp(otp: string | null | undefined): string | n
   return trimmed.padStart(6, '0');
 }
 
+export function tripClosureOtpField(trip: {
+  entityType: string;
+  category: string;
+  otpRequired: boolean;
+}): 'b2cLinkOtp' | 'yardReceiverOtp' | 'dropOtp' | null {
+  if (trip.entityType === 'B2C') return 'b2cLinkOtp';
+  if (trip.category === 'RETURN') return 'yardReceiverOtp';
+  if (trip.category === 'OTHER_WORKS' && !trip.otpRequired) return null;
+  return 'dropOtp';
+}
+
 export interface ResolveTripOtpInput {
   category?: string | null;
   otpRequired?: boolean | null;

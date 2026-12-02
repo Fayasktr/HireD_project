@@ -32,6 +32,9 @@ class TripEvidenceFlowController extends ChangeNotifier {
   bool keyHandoverConfirmed = false;
   String? handoverNotes;
   final Map<String, bool> checklistCompletions = {};
+  final Map<String, String> checklistPhotoPaths = {};
+  final Map<String, String> checklistNumberInputs = {};
+  final Map<String, String> checklistTextValues = {};
 
   /// Uploaded start selfie S3 object key (`trip-start-selfies/...`).
   String? startSelfieObjectKey;
@@ -139,17 +142,112 @@ class TripEvidenceFlowController extends ChangeNotifier {
     );
   }
 
+  /// Camera-only checklist photo capture. Gallery is rejected.
+  String? setChecklistPhoto({
+    required String id,
+    required String path,
+    required EvidenceCaptureSource source,
+  }) {
+    if (!EvidenceCaptureSource.isAllowed(source)) {
+      return 'Evidence photos must be taken with the camera';
+    }
+    if (path.trim().isEmpty) {
+      return 'Photo path is empty';
+    }
+    checklistPhotoPaths[id] = path;
+    notifyListeners();
+    return null;
+  }
+
+  void setChecklistCheckbox(String id, bool completed) {
+    checklistCompletions[id] = completed;
+    notifyListeners();
+  }
+
+  void setChecklistNumber(String id, String raw) {
+    // Local only — do not notify flow listeners while typing.
+    checklistNumberInputs[id] = raw;
+  }
+
+  void setChecklistText(String id, String raw) {
+    // Local only — do not notify flow listeners while typing.
+    checklistTextValues[id] = raw;
+  }
+
+  static num? parseChecklistNumber(String? raw) {
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    final parsed = num.tryParse(trimmed);
+    if (parsed == null || !parsed.isFinite) return null;
+    return parsed;
+  }
+
+  bool isChecklistItemValid(CustomChecklistConfigItem item) {
+    switch (item.type) {
+      case CustomChecklistItemType.checkbox:
+        return !item.required || (checklistCompletions[item.id] ?? false);
+      case CustomChecklistItemType.photo:
+        return !item.required ||
+            (checklistPhotoPaths[item.id]?.trim().isNotEmpty ?? false);
+      case CustomChecklistItemType.number:
+        final raw = checklistNumberInputs[item.id]?.trim() ?? '';
+        if (raw.isEmpty) return !item.required;
+        return parseChecklistNumber(raw) != null;
+      case CustomChecklistItemType.text:
+        return !item.required ||
+            (checklistTextValues[item.id]?.trim().isNotEmpty ?? false);
+    }
+  }
+
   List<CustomChecklistItemCompletion>? get customChecklistItems {
     if (!_reqs.requiresCustomChecklist) return null;
     final config = _trip.customChecklistConfig ?? const [];
     return [
-      for (final item in config)
-        CustomChecklistItemCompletion(
+      for (final item in config) _buildChecklistCompletion(item),
+    ];
+  }
+
+  CustomChecklistItemCompletion _buildChecklistCompletion(
+    CustomChecklistConfigItem item,
+  ) {
+    switch (item.type) {
+      case CustomChecklistItemType.checkbox:
+        return CustomChecklistItemCompletion(
           id: item.id,
           label: item.label,
+          type: item.type,
           completed: checklistCompletions[item.id] ?? false,
-        ),
-    ];
+        );
+      case CustomChecklistItemType.photo:
+        final path = checklistPhotoPaths[item.id]?.trim();
+        final hasPhoto = path != null && path.isNotEmpty;
+        return CustomChecklistItemCompletion(
+          id: item.id,
+          label: item.label,
+          type: item.type,
+          completed: hasPhoto,
+          photoPath: hasPhoto ? path : null,
+        );
+      case CustomChecklistItemType.number:
+        final parsed = parseChecklistNumber(checklistNumberInputs[item.id]);
+        return CustomChecklistItemCompletion(
+          id: item.id,
+          label: item.label,
+          type: item.type,
+          completed: parsed != null,
+          value: parsed,
+        );
+      case CustomChecklistItemType.text:
+        final text = checklistTextValues[item.id]?.trim();
+        final hasText = text != null && text.isNotEmpty;
+        return CustomChecklistItemCompletion(
+          id: item.id,
+          label: item.label,
+          type: item.type,
+          completed: hasText,
+          value: hasText ? text : null,
+        );
+    }
   }
 
   bool get canAdvanceFromStartSelfie =>
@@ -177,8 +275,8 @@ class TripEvidenceFlowController extends ChangeNotifier {
     }
     if (_reqs.requiresCustomChecklist) {
       final config = _trip.customChecklistConfig ?? const [];
-      for (final item in config.where((c) => c.required)) {
-        if (checklistCompletions[item.id] != true) return false;
+      for (final item in config) {
+        if (!isChecklistItemValid(item)) return false;
       }
     }
     return true;

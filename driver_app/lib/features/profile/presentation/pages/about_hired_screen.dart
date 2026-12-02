@@ -4,7 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/widgets/app_circle_button.dart';
 import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// About HireD — one job: explain who HireD is for drivers.
 class AboutHireDScreen extends StatelessWidget {

@@ -4,16 +4,17 @@ import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-p
 import { convertReservedToUsedCredit, estimateClientCharge } from '@shared/credit/revolving-credit.helper.js';
 import { BadRequestError, ConflictError } from '@shared/errors/app.error.js';
 import {
-  B2cTripType, CustomChecklistConfigItem, CustomChecklistItemDto,
+  B2cTripType, ClosureEvidenceDto, CustomChecklistConfigItem, CustomChecklistItemDto,
   DriverConcern, DriverPayoutRateConfig, DriverType,
   HandoverChecklistDto, TripCategory,
-  TripEntityType, TripHistoryQuery, TripPayoutHoldStatus, VehicleAnglePhotosDto,
+  TripClosureEmailDelivery, TripEntityType, TripHistoryQuery, TripPayoutHoldStatus, VehicleAnglePhotosDto,
 } from '../types/driver-trips.types.js';
 import { applyChartPayout } from '../services/trip-chart-payout.service.js';
+import { enqueueTripOtpEmail } from './trip-otp-email.repository.js';
 import { TripPayoutSnapshotService, tripPayoutSnapshotService } from '../services/trip-payout-snapshot.service.js';
 import {
   ACTIVE_TRIP_INCLUDE, buildCloseExecutionUpdateData, buildCloseExecutionWhere,
-  buildHistoryWhere, buildStartExecutionData,
+  buildHistoryWhere, buildStartExecutionData, closureEvidenceJson,
   HISTORY_DETAILS_INCLUDE, HISTORY_TRIP_INCLUDE, toDriverConcern,
   toHistoryTripDetailsRecord, toHistoryTripRecord, toTripRecord,
 } from './driver-trips.mapper.js';
@@ -67,13 +68,24 @@ export interface TripRecord {
   startedAt: Date | null;
   completedAt: Date | null;
   walletCreditAmount: DecimalLike | null;
+  closureWorkflow?: {
+    staged: boolean;
+    expenseCount: number;
+    zeroExpensesConfirmed: boolean;
+    evidence: ClosureEvidenceDto | null;
+    emailAvailable: boolean;
+    email: TripClosureEmailDelivery | null;
+  };
 }
 
 export interface IDriverTripsRepository {
   findActiveByDriverId(driverId: string): Promise<TripRecord[]>;
   findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null>;
   findRegionContextForDriver(tripId: string, driverId: string): Promise<{ id: string; pickupRegionId: string | null } | null>;
-  setCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean>;
+  setCloseSelfiePath(tripId: string, driverId: string, objectKey: string, deferOtpEmail?: boolean): Promise<boolean>;
+  confirmZeroExpenses(tripId: string, driverId: string, now: Date): Promise<TripRecord | null>;
+  saveClosureEvidence(tripId: string, driverId: string, evidence: ClosureEvidenceDto): Promise<TripRecord | null>;
+  requestClosureOtp(tripId: string, driverId: string, now: Date): Promise<TripRecord | null>;
   startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null>;
   closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null>;
   saveDiscrepancyExplanation(tripId: string, driverId: string, explanation: string): Promise<boolean>;
@@ -116,6 +128,7 @@ export interface CloseOngoingTripInput {
   otp: string | null;
   otpChannel: 'RECEIVER_OTP' | 'YARD_RECEIVER_OTP' | 'B2C_LINK_OTP' | 'NONE';
   confirmZeroExpenses?: boolean;
+  savedEvidence?: ClosureEvidenceDto;
   selfiePath?: string | null;
   endOdometerReading: number;
   endOdometerPhotoPath: string;
@@ -166,6 +179,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly payoutSnapshotService: TripPayoutSnapshotService = tripPayoutSnapshotService,
+    private readonly sendOtpEmail = false,
   ) {}
 
   async findActiveByDriverId(driverId: string): Promise<TripRecord[]> {
@@ -174,7 +188,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       orderBy: [{ status: 'desc' }, { scheduledAt: 'asc' }],
       include: ACTIVE_TRIP_INCLUDE,
     });
-    return trips.map((trip) => toTripRecord(trip));
+    return trips.map((trip) => toTripRecord(trip, this.sendOtpEmail));
   }
 
   async findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null> {
@@ -182,7 +196,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       where: { id: tripId, driverId },
       include: ACTIVE_TRIP_INCLUDE,
     });
-    return trip ? toTripRecord(trip) : null;
+    return trip ? toTripRecord(trip, this.sendOtpEmail) : null;
   }
 
   async findRegionContextForDriver(
@@ -249,18 +263,64 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
     return record ? toDriverConcern(record) : null;
   }
 
-  async setCloseSelfiePath(tripId: string, driverId: string, objectKey: string): Promise<boolean> {
-    const trip = await this.prisma.trip.findFirst({
-      where: { id: tripId, driverId, status: 'ONGOING' },
-      select: { id: true },
+  async setCloseSelfiePath(tripId: string, driverId: string, objectKey: string, deferOtpEmail = false): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const trip = await tx.trip.updateMany({
+        where: { id: tripId, driverId, status: 'ONGOING' },
+        data: { updatedAt: now, ...(deferOtpEmail && { stagedClosure: true }) },
+      });
+      if (!trip.count) return false;
+      await tx.tripExecution.upsert({
+        where: { tripId },
+        create: { tripId, closeSelfiePath: objectKey },
+        update: { closeSelfiePath: objectKey },
+      });
+      if (this.sendOtpEmail && !deferOtpEmail) {
+        const current = await tx.trip.findUniqueOrThrow({ where: { id: tripId }, select: { stagedClosure: true } });
+        if (!current.stagedClosure) await enqueueTripOtpEmail(tx, tripId, now);
+      }
+      return true;
     });
-    if (!trip) return false;
-    await this.prisma.tripExecution.upsert({
-      where: { tripId },
-      create: { tripId, closeSelfiePath: objectKey },
-      update: { closeSelfiePath: objectKey },
+  }
+
+  async confirmZeroExpenses(tripId: string, driverId: string, now: Date): Promise<TripRecord | null> {
+    await this.prisma.trip.updateMany({
+      where: { id: tripId, driverId, status: 'ONGOING', zeroExpensesConfirmedAt: null, expenses: { none: {} } },
+      data: { zeroExpensesConfirmedAt: now },
     });
-    return true;
+    const trip = await this.findByIdForDriver(tripId, driverId);
+    return trip?.status === 'ONGOING' ? trip : null;
+  }
+
+  async saveClosureEvidence(tripId: string, driverId: string, evidence: ClosureEvidenceDto): Promise<TripRecord | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const saved = await tx.trip.updateMany({
+        where: {
+          id: tripId, driverId, status: 'ONGOING', execution: { closeSelfiePath: { not: null } },
+          OR: [{ zeroExpensesConfirmedAt: { not: null } }, { expenses: { some: {} } }],
+        },
+        data: { stagedClosure: true, closureEvidence: closureEvidenceJson(evidence) },
+      });
+      return saved.count === 1 ? this.readClosureTrip(tx, tripId) : null;
+    });
+  }
+
+  async requestClosureOtp(tripId: string, driverId: string, now: Date): Promise<TripRecord | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.trip.updateMany({
+        where: { id: tripId, driverId, status: 'ONGOING', stagedClosure: true, closureEvidence: { not: Prisma.DbNull } },
+        data: { updatedAt: now },
+      });
+      if (locked.count !== 1) return null;
+      if (this.sendOtpEmail) await enqueueTripOtpEmail(tx, tripId, now, true);
+      return this.readClosureTrip(tx, tripId);
+    });
+  }
+
+  private async readClosureTrip(tx: Prisma.TransactionClient, tripId: string): Promise<TripRecord> {
+    const trip = await tx.trip.findUniqueOrThrow({ where: { id: tripId }, include: ACTIVE_TRIP_INCLUDE });
+    return toTripRecord(trip, this.sendOtpEmail);
   }
 
   async startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null> {
@@ -286,16 +346,20 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       if (trip.orderId) {
         await tx.order.update({ where: { id: trip.orderId }, data: { status: 'ONGOING' } });
       }
-      return toTripRecord(startedTrip);
+      return toTripRecord(startedTrip, this.sendOtpEmail);
     });
   }
 
   async closeOngoingTrip(input: CloseOngoingTripInput): Promise<TripRecord | null> {
     return this.prisma.$transaction(async (tx) => {
       const executionWhere = buildCloseExecutionWhere(input);
+      const closureWhere: Prisma.TripWhereInput = input.savedEvidence
+        ? { stagedClosure: true, closureEvidence: { equals: closureEvidenceJson(input.savedEvidence) } }
+        : { stagedClosure: false };
       const trip = await tx.trip.findFirst({
         where: {
           id: input.tripId, driverId: input.driverId, status: 'ONGOING',
+          ...closureWhere,
           ...(executionWhere ? { execution: executionWhere } : {}),
         },
         select: {
@@ -320,6 +384,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       const claimed = await tx.trip.updateMany({
         where: {
           id: trip.id, driverId: input.driverId, status: 'ONGOING',
+          ...closureWhere,
           ...(executionWhere ? { execution: executionWhere } : {}),
           ...(!input.confirmZeroExpenses ? { expenses: { some: {} } } : {}),
         },
@@ -399,6 +464,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
         where: { id: trip.id },
         data: {
           status: 'CLOSED',
+          ...(input.savedEvidence && { closureEvidence: Prisma.DbNull }),
           execution: {
             upsert: {
               create: { dropOtp: input.otp, closeSelfiePath: input.selfiePath ?? null, ...executionUpdate },
@@ -423,7 +489,7 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
           await convertReservedToUsedCredit(tx, trip.order.companyId, reservedAmt, finalAmt);
         }
       }
-      return toTripRecord(closedTrip);
+      return toTripRecord(closedTrip, this.sendOtpEmail);
     });
   }
 
@@ -455,11 +521,11 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
 
   async createTripExpense(input: CreateTripExpenseInput): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
-      const trip = await tx.trip.findFirst({
+      const trip = await tx.trip.updateMany({
         where: { id: input.tripId, driverId: input.driverId, status: 'ONGOING' },
-        select: { id: true },
+        data: { updatedAt: new Date() },
       });
-      if (!trip) return false;
+      if (trip.count !== 1) return false;
       if (input.receiptPath) {
         const receipt = await tx.tripExpenseReceiptUpload.createMany({
           data: [{

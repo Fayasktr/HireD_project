@@ -8,7 +8,7 @@ import 'package:driver_app/features/profile/presentation/content/profile_strings
 import 'package:driver_app/features/profile/presentation/widgets/driver_account_status_chip.dart';
 import 'package:driver_app/features/profile/presentation/widgets/driver_type_chip.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_avatar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Profile hub identity card — avatar, name, id, account status, driver type.
 ///

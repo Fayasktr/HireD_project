@@ -4,7 +4,7 @@ import 'package:driver_app/features/onboardings/domain/entities/document_type.da
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/document_upload_slot.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/upload_format_note.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Upload slots for every side of a document plus the format note.
 ///

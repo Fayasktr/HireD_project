@@ -6,7 +6,7 @@ import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_prefixed_field.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/required_field_label.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// Controllers for one residential address block.

@@ -9,10 +9,13 @@ import type {
   DriverDelaysReportDto,
   DriverPayoutsQueryDto,
   DriverPayoutsReportDto,
+  DriverPayoutTripItemDto,
   DriverWorkActivityQueryDto,
   DriverWorkActivityReportDto,
   OrdersSummaryQueryDto,
   OrdersSummaryReportDto,
+  RevenueSummaryQueryDto,
+  RevenueSummaryReportDto,
   TripsSummaryDashboardDto,
   TripsSummaryQueryDto,
 } from './admin-reports.types.js';
@@ -37,6 +40,16 @@ export interface RawTripReportEntity {
   companySplitPercent: number | null;
   closedBy: string | null;
   payoutStatus: string | null;
+  payoutHoldStatus?: string | null;
+  payoutSnapshot?: Record<string, unknown> | null;
+  isBackdated?: boolean;
+  manualEvidence?: boolean;
+  startOdometerReading?: number | null;
+  endOdometerReading?: number | null;
+  odometerDistanceKm?: number | null;
+  gpsDistanceKm?: number | null;
+  discrepancyPercent?: number | null;
+  isDiscrepancyHeld?: boolean;
   closureNote: string | null;
   pickupAddress: string;
   dropAddress: string;
@@ -111,6 +124,8 @@ export interface RawDriverReportEntity {
   fullName: string;
   phone: string;
   status: DriverStatus;
+  driverType?: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
+  monthlySalary?: number | null;
   vehicleType: string | null;
   vehicleNumber: string | null;
   createdAt: Date;
@@ -185,6 +200,13 @@ export interface IClientPerformanceReportService {
 
 export interface IDriverPayoutsReportService {
   getDriverPayoutsReport(dto: DriverPayoutsQueryDto): Promise<DriverPayoutsReportDto>;
+  getDriverPayoutTrips(dto: {
+    driverId: string;
+    startDate?: string;
+    endDate?: string;
+    regionId?: string;
+    regionIds?: string[];
+  }): Promise<DriverPayoutTripItemDto[]>;
 }
 
 export interface ITripsSummaryReportService {
@@ -199,6 +221,10 @@ export interface IDriverWorkActivityReportService {
   getDriverWorkActivityReport(dto: DriverWorkActivityQueryDto): Promise<DriverWorkActivityReportDto>;
 }
 
+export interface IRevenueSummaryReportService {
+  getRevenueSummaryReport(dto: RevenueSummaryQueryDto): Promise<RevenueSummaryReportDto>;
+}
+
 export interface IAdminReportsService
   extends IBillingIssuesReportService,
     IDriverDelaysReportService,
@@ -206,7 +232,8 @@ export interface IAdminReportsService
     IDriverPayoutsReportService,
     ITripsSummaryReportService,
     IOrdersSummaryReportService,
-    IDriverWorkActivityReportService {}
+    IDriverWorkActivityReportService,
+    IRevenueSummaryReportService {}
 
 export interface IAdminReportsController {
   getBillingIssues(req: Request, res: Response, next: NextFunction): Promise<void>;
@@ -216,4 +243,6 @@ export interface IAdminReportsController {
   getTripsSummary(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrdersSummary(req: Request, res: Response, next: NextFunction): Promise<void>;
   getDriverWorkActivity(req: Request, res: Response, next: NextFunction): Promise<void>;
+  getRevenueSummary(req: Request, res: Response, next: NextFunction): Promise<void>;
+  getDriverPayoutTrips(req: Request, res: Response, next: NextFunction): Promise<void>;
 }

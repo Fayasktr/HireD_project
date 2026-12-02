@@ -37,9 +37,12 @@ export const tripRequestIdParamSchema = z.object({
   id: z.string().uuid('Trip request ID must be a valid UUID'),
 });
 
+const requiredContactEmailSchema = z.string().trim().min(1, 'Receiver contact email is required')
+  .email('Enter a valid contact email address').max(255);
+
 export const contactEmailSchema = z
   .union([
-    z.string().trim().email('Enter a valid contact email address').max(255),
+    requiredContactEmailSchema,
     z.literal(''),
   ])
   .transform((val) => (val === '' ? null : val));
@@ -143,14 +146,6 @@ export const createCompanyTripRequestSchema = z
       }
     }
 
-    if (data.category === 'OTHER_WORKS' && (!data.workType || data.workType.trim().length === 0)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Work type is required for other works requests',
-        path: ['workType'],
-      });
-    }
-
     if (data.category !== 'OTHER_WORKS') {
       if (data.otpRequired === false) {
         ctx.addIssue({
@@ -222,6 +217,13 @@ export const createCompanyTripRequestSchema = z
           code: z.ZodIssueCode.custom,
           message: 'Receiver contact phone number is required',
           path: ['contactPhone'],
+        });
+      }
+      if (!data.contactEmail) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Receiver contact email is required',
+          path: ['contactEmail'],
         });
       }
     }
@@ -350,7 +352,7 @@ export const updateCompanyTripRequestSchema = z
     contactName: z.string().trim().max(150).optional(),
     contactPhone: phoneSchema.optional(),
     additionalPhones: additionalPhonesSchema.optional(),
-    contactEmail: contactEmailSchema.optional().nullable(),
+    contactEmail: requiredContactEmailSchema.optional(),
     category: b2bTripCategorySchema.optional().nullable(),
     secondaryVehicleId: z.string().uuid('Select a valid secondary company vehicle.').optional().nullable(),
     newSecondaryVehicle: inlineCompanyVehicleSchema.optional().nullable(),

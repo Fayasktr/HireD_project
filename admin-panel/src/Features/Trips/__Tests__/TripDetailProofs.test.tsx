@@ -6,8 +6,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/Test/Setup'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { OrdersPage } from '@/Features/Orders/Pages/OrdersPage'
 import { TripDetailPage } from '../Pages/TripDetailPage'
 import { TRIP_ENDPOINTS, ODOMETER_ENDPOINTS } from '../Api/Endpoints'
+
+const linkedOrderId = 'bc689706-498e-493a-9d14-218f0f950c6d'
 
 function renderTripDetail(tripId = 'trip-proof-101') {
   const queryClient = new QueryClient({
@@ -22,6 +25,7 @@ function renderTripDetail(tripId = 'trip-proof-101') {
         <Routes>
           <Route path="/trips/:id" element={<TripDetailPage />} />
           <Route path="/drivers/drv-1" element={<h1>Driver Profile</h1>} />
+          <Route path="/orders" element={<OrdersPage />} />
         </Routes>
       </QueryClientProvider>
     </MemoryRouter>,
@@ -50,6 +54,7 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
           data: {
             id: 'trip-proof-101',
             code: 'TRP-PROOF-101',
+            orderId: linkedOrderId,
             orderCode: 'ORD-9001',
             status: 'CLOSED',
             entityType: 'B2B',
@@ -162,6 +167,14 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
               },
               customChecklistItems: [
                 { id: 'chk-1', label: 'Fuel level verified', completed: true },
+                {
+                  id: 'chk-2',
+                  label: 'Job card',
+                  completed: true,
+                  photo: { key: 'job-card', viewUrl: 'https://cdn.example.com/job-card.jpg' },
+                },
+                { id: 'chk-3', label: 'Workshop notes', completed: true, value: 'Front left tyre replaced.' },
+                { id: 'chk-4', label: 'Missing tools', completed: true, value: 0 },
               ],
               startCoordinates: { latitude: 10.0261, longitude: 76.3125 },
               endCoordinates: { latitude: 10.0102, longitude: 76.3639 },
@@ -235,6 +248,40 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
     expect(await screen.findByRole('heading', { name: 'Driver Profile' })).toBeInTheDocument()
   })
 
+  it('opens the linked order even when it is absent from the orders list', async () => {
+    server.use(
+      http.get(`/api/v1/staff/orders/${linkedOrderId}`, () =>
+        HttpResponse.json({
+          status: 'success',
+          data: { order: { id: linkedOrderId, code: 'ORD-9001', status: 'ASSIGNED' } },
+        }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderTripDetail()
+
+    await user.click(await screen.findByRole('link', { name: 'Order ORD-9001' }))
+
+    expect(await screen.findByText('ORD-9001')).toBeInTheDocument()
+    await user.click(screen.getByTitle('Close'))
+    expect(screen.queryByText('ORD-9001')).not.toBeInTheDocument()
+  })
+
+  it('omits the order link for a standalone trip', async () => {
+    server.use(
+      http.get(TRIP_ENDPOINTS.TRIP('trip-proof-101'), () =>
+        HttpResponse.json({
+          status: 'success',
+          data: { id: 'trip-proof-101', code: 'TRP-PROOF-101', route: {}, orderId: null },
+        }),
+      ),
+    )
+    renderTripDetail()
+
+    expect(await screen.findByText('TRP-PROOF-101')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /order/i })).not.toBeInTheDocument()
+  })
+
   it('shows the trip instructions without appended reassignment history', async () => {
     renderTripDetail()
 
@@ -280,7 +327,17 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
 
     // Handover & Custom checklist
     expect(screen.getByText(/Handed spare key to yard supervisor/i)).toBeInTheDocument()
-    expect(screen.getByText('Fuel level verified')).toBeInTheDocument()
+    const checklist = within(screen.getByRole('list', { name: 'Work Type Checklist' }))
+    expect(checklist.getByText('Fuel level verified')).toBeInTheDocument()
+    expect(checklist.getAllByText('Driver response', { selector: 'dt' })).toHaveLength(2)
+    expect(checklist.getByText('Front left tyre replaced.', { selector: 'dd' })).toBeInTheDocument()
+    expect(checklist.getByText('0', { selector: 'dd' })).toBeInTheDocument()
+    expect(checklist.queryByRole('img', { name: 'Fuel level verified' })).not.toBeInTheDocument()
+    expect(checklist.getByRole('img', { name: 'Job card' })).toHaveAttribute('src', 'https://cdn.example.com/job-card.jpg')
+    await user.click(checklist.getByRole('button', { name: /Job card/ }))
+    const photoDialog = await screen.findByRole('dialog')
+    expect(within(photoDialog).getByAltText('Job card')).toHaveAttribute('src', 'https://cdn.example.com/job-card.jpg')
+    await user.click(within(photoDialog).getByRole('button', { name: /^Close$/i }))
 
     // Odometer inline photos & readings
     expect(await screen.findByText('10,200 km')).toBeInTheDocument()
@@ -339,7 +396,10 @@ describe('TripDetailPage — Full Proofs, Selfies, Odometer, Expenses & Phase 2 
       'src',
       'https://cdn.example.com/start-selfie.jpg',
     )
+    expect(screen.getByRole('img', { name: 'Job card' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Resolve Variance/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'View Driver Details' })).not.toBeInTheDocument()
+    expect(screen.getByText('Order ORD-9001')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Order ORD-9001' })).not.toBeInTheDocument()
   })
 })

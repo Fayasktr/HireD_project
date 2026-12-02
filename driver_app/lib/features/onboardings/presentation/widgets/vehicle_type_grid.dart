@@ -1,7 +1,7 @@
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/domain/entities/vehicle_type.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/vehicle_type_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Single-row multi-select of [VehicleTypeTile]s (Car / Pickup / Van / Traveller).
 class VehicleTypeGrid extends StatelessWidget {

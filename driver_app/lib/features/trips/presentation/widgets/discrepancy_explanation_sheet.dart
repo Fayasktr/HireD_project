@@ -6,7 +6,7 @@ import 'package:driver_app/features/trips/presentation/content/trips_strings.dar
 import 'package:driver_app/shared/widgets/app_bottom_sheet.dart';
 import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Post-close Step 2 modal: collect `driverExplanation` only.
 class DiscrepancyExplanationSheet extends StatefulWidget {

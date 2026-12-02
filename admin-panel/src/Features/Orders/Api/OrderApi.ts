@@ -37,6 +37,7 @@ interface RawOrderDto {
   companyName?: string
   status?: Order['status']
   source?: Order['source']
+  pickupRegionId?: string | null
   pickupAddress?: string
   pickupLatitude?: number
   pickupLongitude?: number
@@ -149,6 +150,7 @@ function mapRawOrder(raw: RawOrderDto): Order {
     companyName: String(raw.company?.companyName || raw.companyName || ''),
     status: raw.status || 'RECEIVED',
     source: raw.source || 'B2B_PORTAL',
+    pickupRegionId: raw.pickupRegionId ?? null,
     pickupAddress: raw.pickupAddress || '',
     pickupLatitude: Number(raw.pickupLatitude || 0),
     pickupLongitude: Number(raw.pickupLongitude || 0),

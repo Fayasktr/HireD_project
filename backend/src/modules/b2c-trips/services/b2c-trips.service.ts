@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { B2CPackage } from '@prisma/client';
 import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
+import { generateSixDigitOtp } from '@shared/utils/otp.util.js';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
@@ -144,7 +145,7 @@ export class B2CTripsService implements IB2CTripsService {
     const tripType = dto.tripType ?? 'ONE_WAY';
     const effectiveDropAddress = tripType === 'ROUND_TRIP' ? dto.pickupAddress : (dto.dropAddress ?? dto.pickupAddress);
     const tripCode = `B2C-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 999)}`;
-    const dropOtp = crypto.randomInt(1000, 10000).toString();
+    const dropOtp = generateSixDigitOtp();
     const trackingToken = crypto.randomBytes(16).toString('hex');
     const trackingUrl = this.buildTrackingUrl(trackingToken);
 

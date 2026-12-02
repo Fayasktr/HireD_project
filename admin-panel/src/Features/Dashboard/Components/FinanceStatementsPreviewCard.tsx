@@ -66,41 +66,37 @@ export const FinanceStatementsPreviewCard: React.FC<FinanceStatementsPreviewCard
           No statements generated yet.
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-border text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                <th className="py-2 pr-3">Statement</th>
-                <th className="py-2 px-3">Company</th>
-                <th className="py-2 px-3">Month</th>
-                <th className="py-2 px-3">Trips</th>
-                {canViewPrices && <th className="py-2 px-3">Total Amount</th>}
-                <th className="py-2 pl-3 text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
-              {statements.map((stmt) => (
-                <tr key={stmt.id} className="hover:bg-surface-muted/30 transition-colors">
-                  <td className="py-2.5 pr-3 font-mono font-semibold text-primary whitespace-nowrap">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {statements.map((stmt) => (
+            <div
+              key={stmt.id}
+              className="rounded-xl border border-border bg-page/40 p-3.5 flex flex-col justify-between gap-2.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-mono text-xs font-semibold text-primary truncate">
                     {stmt.statementNumber}
-                  </td>
-                  <td className="py-2.5 px-3 font-medium text-text">{stmt.companyName}</td>
-                  <td className="py-2.5 px-3 text-text-muted whitespace-nowrap">{stmt.month}</td>
-                  <td className="py-2.5 px-3 text-text-muted">{stmt.tripsCount}</td>
-                  {canViewPrices && (
-                    <td className="py-2.5 px-3 font-semibold text-text whitespace-nowrap">
-                      {formatInr(stmt.totalTripAmount)}
-                    </td>
-                  )}
-                  <td className="py-2.5 pl-3 text-right whitespace-nowrap">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-muted text-text border border-border">
-                      {stmt.status.replace(/_/g, ' ')}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </p>
+                  <p className="text-xs font-semibold text-text mt-0.5 truncate">
+                    {stmt.companyName}
+                  </p>
+                </div>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface text-text border border-border shrink-0">
+                  {stmt.status.replace(/_/g, ' ')}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-xs text-text-muted pt-1 border-t border-border/60">
+                <span>
+                  {stmt.month} ({stmt.tripsCount} trips)
+                </span>
+                {canViewPrices && (
+                  <span className="font-bold text-text tabular-nums">
+                    {formatInr(stmt.totalTripAmount)}
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </section>

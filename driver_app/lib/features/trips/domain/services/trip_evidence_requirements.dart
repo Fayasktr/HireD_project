@@ -1,3 +1,4 @@
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
@@ -57,6 +58,12 @@ class TripEvidenceRequirements {
     final otpOnClose = isB2c || isVcLeg ? true : needsOtp;
     final needsSecondary = isLegacyFlatVc;
 
+    final hasCustomChecklist =
+        isOtherWorks && (trip.customChecklistConfig?.isNotEmpty ?? false);
+    final hasCustomPhotoStep = hasCustomChecklist &&
+        (trip.customChecklistConfig ?? const [])
+            .any((c) => c.type == CustomChecklistItemType.photo);
+
     final startTypes = <TripEvidenceType>[
       TripEvidenceType.startOdometer,
       if (needsVehiclePhotos) ...const [
@@ -71,6 +78,7 @@ class TripEvidenceRequirements {
         TripEvidenceType.secondaryVehicleLeft,
         TripEvidenceType.secondaryVehicleRight,
       ],
+      if (hasCustomPhotoStep) TripEvidenceType.customStep,
     ];
 
     final closeTypes = <TripEvidenceType>[

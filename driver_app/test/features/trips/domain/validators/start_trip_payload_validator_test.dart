@@ -125,6 +125,204 @@ void main() {
     expect(error, isNull);
   });
 
+  test('OTHER_WORKS typed checklist validates photo, number, text, optional', () {
+    final trip = sampleTrip(
+      category: TripCategory.otherWorks,
+      customChecklistConfig: const [
+        CustomChecklistConfigItem(
+          id: 'chk-1',
+          label: 'Confirm tank cap',
+          type: CustomChecklistItemType.checkbox,
+          required: true,
+        ),
+        CustomChecklistConfigItem(
+          id: 'chk-2',
+          label: 'Upload fuel bill photo',
+          type: CustomChecklistItemType.photo,
+          required: true,
+        ),
+        CustomChecklistConfigItem(
+          id: 'chk-3',
+          label: 'Liters filled',
+          type: CustomChecklistItemType.number,
+          required: true,
+        ),
+        CustomChecklistConfigItem(
+          id: 'chk-4',
+          label: 'Attendant name',
+          type: CustomChecklistItemType.text,
+          required: false,
+        ),
+      ],
+    );
+
+    // Missing photoPath on completed photo item.
+    expect(
+      validator.validate(
+        trip,
+        sampleStartRequest(
+          vehiclePhotos: null,
+          customChecklistItems: const [
+            CustomChecklistItemCompletion(
+              id: 'chk-1',
+              label: 'Confirm tank cap',
+              type: CustomChecklistItemType.checkbox,
+              completed: true,
+            ),
+            CustomChecklistItemCompletion(
+              id: 'chk-2',
+              label: 'Upload fuel bill photo',
+              type: CustomChecklistItemType.photo,
+              completed: true,
+              photoPath: '   ',
+            ),
+            CustomChecklistItemCompletion(
+              id: 'chk-3',
+              label: 'Liters filled',
+              type: CustomChecklistItemType.number,
+              completed: true,
+              value: 25.5,
+            ),
+          ],
+        ),
+      ),
+      contains('checklist'),
+    );
+
+    // Non-finite number rejected.
+    expect(
+      validator.validate(
+        trip,
+        sampleStartRequest(
+          vehiclePhotos: null,
+          customChecklistItems: const [
+            CustomChecklistItemCompletion(
+              id: 'chk-1',
+              label: 'Confirm tank cap',
+              type: CustomChecklistItemType.checkbox,
+              completed: true,
+            ),
+            CustomChecklistItemCompletion(
+              id: 'chk-2',
+              label: 'Upload fuel bill photo',
+              type: CustomChecklistItemType.photo,
+              completed: true,
+              photoPath: '/bill.jpg',
+            ),
+            CustomChecklistItemCompletion(
+              id: 'chk-3',
+              label: 'Liters filled',
+              type: CustomChecklistItemType.number,
+              completed: true,
+              value: double.nan,
+            ),
+          ],
+        ),
+      ),
+      contains('checklist'),
+    );
+
+    // Whitespace-only optional text marked completed is rejected.
+    expect(
+      validator.validate(
+        trip,
+        sampleStartRequest(
+          vehiclePhotos: null,
+          customChecklistItems: const [
+            CustomChecklistItemCompletion(
+              id: 'chk-1',
+              label: 'Confirm tank cap',
+              type: CustomChecklistItemType.checkbox,
+              completed: true,
+            ),
+            CustomChecklistItemCompletion(
+              id: 'chk-2',
+              label: 'Upload fuel bill photo',
+              type: CustomChecklistItemType.photo,
+              completed: true,
+              photoPath: '/bill.jpg',
+            ),
+            CustomChecklistItemCompletion(
+              id: 'chk-3',
+              label: 'Liters filled',
+              type: CustomChecklistItemType.number,
+              completed: true,
+              value: 0,
+            ),
+            CustomChecklistItemCompletion(
+              id: 'chk-4',
+              label: 'Attendant name',
+              type: CustomChecklistItemType.text,
+              completed: true,
+              value: '   ',
+            ),
+          ],
+        ),
+      ),
+      contains('checklist'),
+    );
+
+    // Valid with optional text left uncompleted.
+    expect(
+      validator.validate(
+        trip,
+        sampleStartRequest(
+          vehiclePhotos: null,
+          customChecklistItems: const [
+            CustomChecklistItemCompletion(
+              id: 'chk-1',
+              label: 'Confirm tank cap',
+              type: CustomChecklistItemType.checkbox,
+              completed: true,
+            ),
+            CustomChecklistItemCompletion(
+              id: 'chk-2',
+              label: 'Upload fuel bill photo',
+              type: CustomChecklistItemType.photo,
+              completed: true,
+              photoPath: '/bill.jpg',
+            ),
+            CustomChecklistItemCompletion(
+              id: 'chk-3',
+              label: 'Liters filled',
+              type: CustomChecklistItemType.number,
+              completed: true,
+              value: 25.5,
+            ),
+            CustomChecklistItemCompletion(
+              id: 'chk-4',
+              label: 'Attendant name',
+              type: CustomChecklistItemType.text,
+              completed: false,
+            ),
+          ],
+        ),
+      ),
+      isNull,
+    );
+  });
+
+  test('OTHER_WORKS allows omitted customChecklistItems when all items optional',
+      () {
+    final trip = sampleTrip(
+      category: TripCategory.otherWorks,
+      customChecklistConfig: const [
+        CustomChecklistConfigItem(
+          id: 'opt-text',
+          label: 'Notes',
+          type: CustomChecklistItemType.text,
+          required: false,
+        ),
+      ],
+    );
+
+    final error = validator.validate(
+      trip,
+      sampleStartRequest(vehiclePhotos: null, customChecklistItems: null),
+    );
+    expect(error, isNull);
+  });
+
   test('rejects odometer with more than 2 decimals', () {
     final error = validator.validate(
       sampleTrip(),

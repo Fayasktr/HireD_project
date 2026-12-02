@@ -1,5 +1,5 @@
 import 'package:driver_app/core/widgets/app_surface_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Availability card surface — delegates to [AppSurfaceCard].
 class AvailabilitySurfaceCard extends StatelessWidget {

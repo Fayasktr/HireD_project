@@ -234,7 +234,7 @@ export const driverApi = {
           : typeof rawSummary.correctionsNeeded === 'number'
           ? (rawSummary.correctionsNeeded as number)
           : items.filter((d: Driver) =>
-              d.documents?.some((doc) => doc.status === 'RE_UPLOADED' || doc.status === 'REJECTED')
+              d.documents?.some((doc) => doc.status === 'REJECTED')
             ).length
 
       const totalOnboarding =

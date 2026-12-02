@@ -275,8 +275,9 @@ export class AdminTelemetryService implements IAdminTelemetryService {
 
     const showPrices = viewerRole === undefined || hasPriceVisibility({ role: viewerRole, canViewPrices });
     const baseDto = this.mapRecordToDto(record, showPrices);
+    const canViewChecklistPhotos = viewerRole === 'SUPER_ADMIN' || regionIds !== undefined;
     const [evidence, expenses] = await Promise.all([
-      buildTripEvidenceDto(record, this.storage),
+      buildTripEvidenceDto(record, canViewChecklistPhotos, this.storage),
       buildTripExpensesDto(record, showPrices, this.storage),
     ]);
 

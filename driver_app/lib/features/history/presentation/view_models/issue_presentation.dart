@@ -1,7 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/features/history/domain/entities/trip_issue_summary.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Type/status tints and icons for issue strips and issue cards.
 class IssuePresentation {

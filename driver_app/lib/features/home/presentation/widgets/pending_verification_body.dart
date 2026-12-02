@@ -7,7 +7,7 @@ import 'package:driver_app/features/home/domain/entities/onboarding_status.dart'
 import 'package:driver_app/features/home/presentation/content/home_strings.dart';
 import 'package:driver_app/features/home/presentation/widgets/verification_timeline_card.dart';
 import 'package:driver_app/shared/widgets/app_button.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 /// Verification status content shown on Home instead of trip cards.

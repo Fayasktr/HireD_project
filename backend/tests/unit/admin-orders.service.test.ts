@@ -131,7 +131,7 @@ describe('AdminOrdersService Unit Tests (ADM-012)', () => {
     expect(result.status).toBe(OrderStatus.ACCEPTED);
     expect(result.amount).toBe(4200.0);
     expect(result.deliveryOtp).toBeDefined();
-    expect(result.deliveryOtp).toMatch(/^\d{4}$/);
+    expect(result.deliveryOtp).toMatch(/^\d{6}$/);
     expect(result.fareConfirmedAt).toBeDefined();
     expect(new Date(result.fareConfirmedAt!).getTime()).not.toBeNaN();
   });

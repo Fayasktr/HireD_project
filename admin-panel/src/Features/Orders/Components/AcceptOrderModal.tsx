@@ -60,6 +60,7 @@ const AcceptOrderForm: React.FC<AcceptOrderFormProps> = ({ order, onClose, onSuc
   const { data: drivers = [], isLoading: isLoadingDrivers } = useSuggestedDrivers(
     {
       scheduledAt: scheduledIso,
+      regionId: order.pickupRegionId ?? undefined,
       pickupLatitude: order.pickupLatitude,
       pickupLongitude: order.pickupLongitude,
     }

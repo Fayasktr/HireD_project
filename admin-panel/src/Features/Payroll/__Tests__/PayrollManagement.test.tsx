@@ -81,7 +81,7 @@ describe('Commercial Payroll & Driver Settlement Desk (Phase 2)', () => {
           status: 'success',
           data: {
             ...exp,
-            status: body.status,
+            status: body.decision,
             rejectionReason: body.rejectionReason,
             reviewedAt: new Date().toISOString(),
           },

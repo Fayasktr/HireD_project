@@ -5,7 +5,7 @@ import 'package:driver_app/features/onboardings/presentation/widgets/address_fie
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_hero.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/same_address_checkbox_card.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/why_we_need_this_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Scrollable permanent + current address form for onboarding.
 class AddressDetailsBody extends StatelessWidget {

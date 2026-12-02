@@ -284,12 +284,13 @@ describe('Odometer vs. GPS Distance Variance Review Desk (Workstream 4: FR-601 t
     const user = userEvent.setup()
     renderWithClient(<TripsPage />)
 
-    // Tab with badge exists
-    const varianceTab = await screen.findByRole('button', { name: /Variance Holds/i })
-    expect(varianceTab).toBeInTheDocument()
+    // Open Filters drawer and select Variance Holds
+    await user.click(await screen.findByRole('button', { name: /Filters/i }))
+    const varianceOption = await screen.findByRole('button', { name: /Variance Holds/i })
+    expect(varianceOption).toBeInTheDocument()
 
-    // Click on Variance Holds tab
-    await user.click(varianceTab)
+    await user.click(varianceOption)
+    await user.click(screen.getByRole('button', { name: /^Apply$/i }))
 
     // Held list renders
     expect(await screen.findByTestId('variance-holds-list')).toBeInTheDocument()

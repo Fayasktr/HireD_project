@@ -8,7 +8,7 @@ import 'package:driver_app/features/trips/presentation/content/trips_strings.dar
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_action_bar.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
 import 'package:driver_app/shared/widgets/app_button.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Status-driven action bar for trip details.
 ///

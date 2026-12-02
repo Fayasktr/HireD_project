@@ -6,7 +6,7 @@ import 'package:driver_app/features/history/presentation/content/history_strings
 import 'package:driver_app/features/history/presentation/pages/widgets/issue_strip.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/outcome_badge.dart';
 import 'package:driver_app/features/history/presentation/view_models/history_trip_view_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Single trip row on the Trip history list.
 class TripHistoryCard extends StatelessWidget {

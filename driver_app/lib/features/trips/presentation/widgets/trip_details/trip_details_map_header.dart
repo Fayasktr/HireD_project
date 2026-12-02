@@ -5,7 +5,7 @@ import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_circle_button.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_map_preview.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Collapsing map header for trip details.
 ///

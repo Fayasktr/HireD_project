@@ -25,6 +25,7 @@ import { AssignDriverModal } from '../Components/AssignDriverModal'
 import { EditPreStartTripModal } from '../Components/EditPreStartTripModal'
 import { EditTripAmountModal } from '../Components/EditTripAmountModal'
 import { TripActivityTimeline } from '@/Features/TripLogs/Components/TripActivityTimeline'
+import { TripOrderLink } from '@/Features/Trips/Components/TripOrderLink'
 import { canEditPreStartRole, canEditTripAmountRole } from '../Utils/TripEditPermissions'
 import { OutsourcedShareCard } from '../Components/OutsourcedShareCard'
 import { TripB2CDetailsCard } from '../Components/TripB2CDetailsCard'
@@ -140,11 +141,7 @@ export const TripDetailPage: React.FC = () => {
               <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
                 {trip.tripCode}
               </span>
-              {trip.orderCode && (
-                <span className="font-mono text-[11px] font-semibold text-text-muted bg-page px-2 py-0.5 rounded-md border border-border">
-                  {trip.orderCode}
-                </span>
-              )}
+              <TripOrderLink trip={trip} canViewOrders={can('orders:view')} />
               {trip.entityType === 'B2C' ? (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300 uppercase tracking-wider">
                   B2C {trip.b2cType === 'ROUND_TRIP' ? 'Round Trip' : 'One Way'}

@@ -9,7 +9,7 @@ import 'package:driver_app/features/trips/presentation/content/trips_strings.dar
 import 'package:driver_app/features/trips/presentation/notifications/trip_edit_notification_router.dart';
 import 'package:driver_app/features/trips/presentation/notifications/trip_push_event_store.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Wires trip-edit FCM + evidence queue flush after the authenticated shell is ready.
 class TripPushHost extends StatefulWidget {

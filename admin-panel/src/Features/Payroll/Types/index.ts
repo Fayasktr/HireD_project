@@ -84,7 +84,7 @@ export interface PendingExpense {
 }
 
 export interface ReviewExpensePayload {
-  status: 'APPROVED' | 'REJECTED'
+  decision: 'APPROVED' | 'REJECTED'
   rejectionReason?: string
   approvedAmount?: number
   auditNotes?: string

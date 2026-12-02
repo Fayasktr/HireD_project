@@ -1,6 +1,6 @@
 import 'package:driver_app/features/history/domain/value_objects/history_filter.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Copy + icon for an empty History list, chosen from the active filter and
 /// period so a filtered-empty list never reads like "no trips ever".

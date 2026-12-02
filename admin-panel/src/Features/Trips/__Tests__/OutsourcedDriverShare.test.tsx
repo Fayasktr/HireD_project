@@ -47,6 +47,7 @@ function renderWithClient(ui: React.ReactElement) {
 }
 
 describe('Outsourced Driver Per-Trip Share Configuration (FR-511 to FR-515)', () => {
+  const pickupRegionId = '10000000-0000-4000-8000-000000000001'
   const mockTrip: Trip = {
     id: 'trip-101',
     tripCode: 'TRP-101',
@@ -54,6 +55,7 @@ describe('Outsourced Driver Per-Trip Share Configuration (FR-511 to FR-515)', ()
     contactPersonName: 'Vikram Mehta',
     contactPersonPhone: '+919876543210',
     pickupAddress: 'Sector 62, Noida',
+    pickupRegionId,
     pickupLatitude: 28.62,
     pickupLongitude: 77.36,
     dropAddress: 'Cyber City, Gurugram',
@@ -97,7 +99,8 @@ describe('Outsourced Driver Per-Trip Share Configuration (FR-511 to FR-515)', ()
     })
 
     server.use(
-      http.get(DRIVER_ENDPOINTS.ROSTER, () => {
+      http.get(DRIVER_ENDPOINTS.ROSTER, ({ request }) => {
+        expect(new URL(request.url).searchParams.get('regions')).toBe(pickupRegionId)
         return HttpResponse.json({
           status: 'success',
           data: {

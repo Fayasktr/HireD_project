@@ -5,7 +5,7 @@
 
 export const API_BASE_URL = (
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) ||
-  'https://3d8809l7-3000.inc1.devtunnels.ms'
+  ''
 ).replace(/\/+$/, '');
 
 export const API_ENDPOINTS = {

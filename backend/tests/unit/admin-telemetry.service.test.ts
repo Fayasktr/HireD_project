@@ -300,7 +300,7 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
       ).rejects.toThrow(NotFoundError);
     });
 
-    it('resolves presigned proof URLs (selfies, odometer, vehicle angles, receipts) and includes closure, payoutSnapshot, and review', async () => {
+    it('resolves presigned proof URLs for authorized trip viewers and includes closure, payoutSnapshot, and review', async () => {
       const storage: PrivateObjectStorage = {
         createUploadUrl: vi.fn(),
         getObjectMetadata: vi.fn(),
@@ -310,8 +310,18 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
         })),
       };
       const serviceWithStorage = new AdminTelemetryService(repository, storage);
+      const tripId = 'a0000000-0000-0000-0000-000000000199';
+      const checklistPhotoPath = `trip-evidence/d0000000-0000-0000-0000-000000000001/${tripId}/6c2ef788-483f-41be-be0c-17f511735acf`;
+      const foreignPhotoPath = 'trip-evidence/another-driver/another-trip/photo';
       const record = createMockRecord({
-        id: 'a0000000-0000-0000-0000-000000000199',
+        id: tripId,
+        pickupRegionId: 'reg-kochi',
+        category: 'OTHER_WORKS',
+        customChecklistItems: [
+          { id: 'job-card', label: 'Job card', completed: true, photoPath: checklistPhotoPath },
+          { id: 'keys', label: 'Keys checked', completed: true },
+          { id: 'foreign', label: 'Foreign photo', completed: true, photoPath: foreignPhotoPath },
+        ],
         startSelfiePath: 'trip-start-selfies/drv/1/start.jpg',
         closeSelfiePath: 'trip-end-selfies/drv/1/close.jpg',
         startOdometerReading: mockPrismaDecimal(12400),
@@ -372,7 +382,15 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
       });
       repository.addTrip(record);
 
-      const trip = await serviceWithStorage.getLiveTripById('a0000000-0000-0000-0000-000000000199', 'ADMIN');
+      await expect(serviceWithStorage.getLiveTripById(tripId, 'OPERATIONS_EXECUTIVE', ['reg-blr']))
+        .rejects.toThrow('You do not have access to this trip\'s region.');
+      expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+
+      const unscopedTrip = await serviceWithStorage.getLiveTripById(tripId, 'ADMIN');
+      expect(unscopedTrip.evidence?.customChecklistItems?.[0]?.photo).toBeUndefined();
+      expect(storage.createDownloadUrl).not.toHaveBeenCalledWith(checklistPhotoPath);
+
+      const trip = await serviceWithStorage.getLiveTripById(tripId, 'ADMIN', ['reg-kochi']);
 
       expect(trip.evidence?.startSelfie?.viewUrl).toBe('https://signed.example.com/trip-start-selfies/drv/1/start.jpg');
       expect(trip.evidence?.closeSelfie?.viewUrl).toBe('https://signed.example.com/trip-end-selfies/drv/1/close.jpg');
@@ -381,14 +399,21 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
       expect((trip.evidence?.startVehiclePhotos as any)?.front?.viewUrl).toBe('https://signed.example.com/trip-evidence/drv/1/front.jpg');
       expect((trip.evidence?.closeVehiclePhotos as any)?.right?.viewUrl).toBe('https://signed.example.com/trip-evidence/drv/1/close-right.jpg');
       expect(trip.evidence?.backdatedEvidencePhotos[0]?.viewUrl).toBe('https://cdn.example.com/manual-sheet.jpg');
+      expect(trip.evidence?.customChecklistItems).toMatchObject([
+        { id: 'job-card', photo: { key: checklistPhotoPath, viewUrl: `https://signed.example.com/${checklistPhotoPath}` } },
+        { id: 'keys', completed: true, photo: undefined },
+        { id: 'foreign', photo: undefined },
+      ]);
+      expect(storage.createDownloadUrl).not.toHaveBeenCalledWith(foreignPhotoPath);
       expect(trip.closure?.outcome).toBe('COMPLETED');
       expect(trip.payoutSnapshot?.calculatedAmount).toBe(112.5);
       expect(trip.review?.rating).toBe(5);
       expect(trip.expenses?.[0]?.receiptViewUrl).toBe('https://signed.example.com/trip-expenses/drv/1/toll.jpg');
 
       // OPERATIONS_EXECUTIVE sees evidence & closure but financial payoutSnapshot/expenses are masked
-      const opsTrip = await serviceWithStorage.getLiveTripById('a0000000-0000-0000-0000-000000000199', 'OPERATIONS_EXECUTIVE');
+      const opsTrip = await serviceWithStorage.getLiveTripById(tripId, 'OPERATIONS_EXECUTIVE', ['reg-kochi']);
       expect(opsTrip.evidence?.startSelfie?.viewUrl).toBe('https://signed.example.com/trip-start-selfies/drv/1/start.jpg');
+      expect(opsTrip.evidence?.customChecklistItems?.[0]?.photo?.viewUrl).toBe(`https://signed.example.com/${checklistPhotoPath}`);
       expect(opsTrip.commercial).toBeNull();
       expect(opsTrip.payoutSnapshot).toBeNull();
       expect(opsTrip.expenses).toEqual([]);

@@ -13,42 +13,12 @@ export const VEHICLE_OPTIONS = [
 ]
 
 export const STATUS_FILTER_OPTIONS = [
-  { value: 'ALL', label: 'All Applications', description: 'Show all applicant driver records' },
-  {
-    value: 'PENDING_ONBOARDING',
-    label: 'Submitted / New',
-    description: 'Newly registered drivers with pending profile setup',
-  },
-  {
-    value: 'PENDING_REVIEW',
-    label: 'Awaiting Verification',
-    description: 'Drivers with pending document reviews',
-  },
-  {
-    value: 'RE_UPLOADED',
-    label: 'Re-uploaded Documents',
-    description: 'Drivers with re-uploaded documents awaiting re-inspection',
-  },
-  {
-    value: 'CORRECTIONS',
-    label: 'Requires Re-upload',
-    description: 'Drivers with rejected documents or pending onboarding',
-  },
-  {
-    value: 'APPROVED',
-    label: 'Approved',
-    description: 'Drivers with all KYC documents approved, ready for activation',
-  },
-  {
-    value: 'ACTIVE',
-    label: 'Active Fleet',
-    description: 'Activated operational drivers',
-  },
-  {
-    value: 'SUSPENDED',
-    label: 'Suspended',
-    description: 'Restricted or suspended driver accounts',
-  },
+  { value: 'ALL', label: 'All Applications', description: 'Show the full onboarding queue' },
+  { value: 'PENDING_ONBOARDING', label: 'New Applications', description: 'Drivers in the initial onboarding stage' },
+  { value: 'PENDING_REVIEW', label: 'Awaiting Verification', description: 'Drivers in the document verification stage' },
+  { value: 'CORRECTIONS', label: 'Re-uploaded Documents', description: 'Replacement documents ready for staff to review' },
+  { value: 'REUPLOAD_PENDING', label: 'Waiting for Re-upload', description: 'Drivers with documents that were rejected' },
+  { value: 'READY_FOR_ACTIVATION', label: 'Ready for Activation', description: 'Drivers with all required identity documents approved' },
 ]
 
 export const ZONE_FILTER_OPTIONS = [
@@ -58,5 +28,5 @@ export const ZONE_FILTER_OPTIONS = [
   { value: 'Hyderabad', label: 'Hyderabad', description: 'Hyderabad operational zone' },
 ]
 
-export const LIMIT_FILTER_OPTIONS = [5, 10, 20, 50]
+export const LIMIT_FILTER_OPTIONS = [6, 12, 24, 48]
 

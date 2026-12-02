@@ -17,6 +17,8 @@ import {
   tripsSummaryQuerySchema,
   ordersSummaryQuerySchema,
   driverWorkActivityQuerySchema,
+  revenueSummaryQuerySchema,
+  driverPayoutTripsQuerySchema,
 } from '../validations/admin-reports.validation.js';
 import { authenticateAdmin, validateQuery } from '../middlewares/admin-reports.middleware.js';
 
@@ -78,6 +80,12 @@ export function createAdminReportsRouter(
     validateQuery(driverPayoutsQuerySchema),
     (req, res, next) => controller.getDriverPayouts(req, res, next)
   );
+  router.get(
+    '/driver-payouts/:driverId/trips',
+    financeGuard,
+    validateQuery(driverPayoutTripsQuerySchema),
+    (req, res, next) => controller.getDriverPayoutTrips(req, res, next)
+  );
 
   // Trips summary
   router.get(
@@ -131,6 +139,14 @@ export function createAdminReportsRouter(
     activityGuard,
     validateQuery(driverWorkActivityQuerySchema),
     (req, res, next) => controller.getDriverWorkActivity(req, res, next)
+  );
+
+  // Revenue summary
+  router.get(
+    '/revenue-summary',
+    financeGuard,
+    validateQuery(revenueSummaryQuerySchema),
+    (req, res, next) => controller.getRevenueSummary(req, res, next)
   );
 
   return router;

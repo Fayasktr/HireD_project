@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { useState, useMemo, useEffect } from 'react'
 import { ShieldCheck, RefreshCw, Search, Clock, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react'
+import { SegmentedTabs, Select } from '@/Components/Ui'
 import { ApprovalsTable } from '../Components/ApprovalsTable'
 import { TwoPersonSignOffModal } from '../Components/TwoPersonSignOffModal'
 import { ApprovalDetailModal } from '../Components/ApprovalDetailModal'
@@ -158,78 +159,61 @@ export function ApprovalsPage() {
       </div>
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-surface border border-border rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Pending</p>
-            <p className="text-2xl font-bold text-text mt-1">{metrics.pending}</p>
+      <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-2xs select-none">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-border">
+          <div className="bg-surface p-4 sm:p-5 flex flex-col justify-between hover:bg-page/60 transition-colors group">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted group-hover:text-text transition-colors">Pending Review</span>
+              <Clock className="w-3.5 h-3.5 text-primary opacity-80" />
+            </div>
+            <p className="text-2xl sm:text-3xl font-bold text-text mt-2.5 tabular-nums tracking-tight">{metrics.pending}</p>
           </div>
-          <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-            <Clock className="w-4 h-4" />
-          </div>
-        </div>
 
-        <div className="bg-surface border border-border rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Approved</p>
-            <p className="text-2xl font-bold text-text mt-1">{metrics.approved}</p>
+          <div className="bg-surface p-4 sm:p-5 flex flex-col justify-between hover:bg-page/60 transition-colors group">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted group-hover:text-text transition-colors">Approved</span>
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 opacity-80" />
+            </div>
+            <p className="text-2xl sm:text-3xl font-bold text-text mt-2.5 tabular-nums tracking-tight">{metrics.approved}</p>
           </div>
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <CheckCircle2 className="w-4 h-4" />
-          </div>
-        </div>
 
-        <div className="bg-surface border border-border rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Rejected</p>
-            <p className="text-2xl font-bold text-text mt-1">{metrics.rejected}</p>
+          <div className="bg-surface p-4 sm:p-5 flex flex-col justify-between hover:bg-page/60 transition-colors group">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted group-hover:text-text transition-colors">Rejected</span>
+              <XCircle className="w-3.5 h-3.5 text-rose-600 opacity-80" />
+            </div>
+            <p className="text-2xl sm:text-3xl font-bold text-text mt-2.5 tabular-nums tracking-tight">{metrics.rejected}</p>
           </div>
-          <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-            <XCircle className="w-4 h-4" />
-          </div>
-        </div>
 
-        <div className="bg-surface border border-border rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">SLA Breached</p>
-            <p className="text-2xl font-bold text-text mt-1">{metrics.slaBreached}</p>
-          </div>
-          <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-            <AlertTriangle className="w-4 h-4" />
+          <div className={`bg-surface p-4 sm:p-5 flex flex-col justify-between hover:bg-page/60 transition-colors group relative overflow-hidden ${metrics.slaBreached > 0 ? 'bg-rose-50/20' : ''}`}>
+            {metrics.slaBreached > 0 && <div className="absolute top-0 left-0 right-0 h-0.5 bg-rose-600" />}
+            <div className="flex items-center justify-between">
+              <span className={`text-[11px] font-semibold uppercase tracking-wider ${metrics.slaBreached > 0 ? 'text-rose-600' : 'text-text-muted'}`}>SLA Breached</span>
+              <AlertTriangle className={`w-3.5 h-3.5 ${metrics.slaBreached > 0 ? 'text-rose-600' : 'text-amber-500'}`} />
+            </div>
+            <p className={`text-2xl sm:text-3xl font-bold mt-2.5 tabular-nums tracking-tight ${metrics.slaBreached > 0 ? 'text-rose-600' : 'text-text'}`}>
+              {metrics.slaBreached}
+            </p>
           </div>
         </div>
       </div>
 
       {/* Filters Toolbar */}
       <div className="bg-surface border border-border rounded-2xl p-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-surface-muted border border-border rounded-xl w-full lg:w-auto">
-          {(['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const).map((tab) => {
-            const isActive = statusTab === tab
-            return (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => {
-                  setStatusTab(tab)
-                  setPage(1)
-                }}
-                className={`flex-1 lg:flex-initial px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer text-center ${
-                  isActive
-                    ? 'bg-surface text-foreground shadow-2xs'
-                    : 'text-text-muted hover:text-foreground'
-                }`}
-              >
-                {tab === 'PENDING'
-                  ? 'Pending'
-                  : tab === 'APPROVED'
-                    ? 'Approved'
-                    : tab === 'REJECTED'
-                      ? 'Rejected'
-                      : 'All'}
-              </button>
-            )
-          })}
-        </div>
+        <SegmentedTabs<StatusFilterTab>
+          ariaLabel="Approval status filter"
+          value={statusTab}
+          onChange={(tab) => {
+            setStatusTab(tab)
+            setPage(1)
+          }}
+          items={[
+            { id: 'PENDING', label: 'Pending' },
+            { id: 'APPROVED', label: 'Approved' },
+            { id: 'REJECTED', label: 'Rejected' },
+            { id: 'ALL', label: 'All' },
+          ]}
+        />
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
           <div className="relative">
@@ -240,27 +224,29 @@ export function ApprovalsPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search title, ref, or maker..."
               aria-label="Search approvals"
-              className="w-full sm:w-56 pl-8 pr-3 py-1.5 bg-surface border border-border rounded-xl text-xs text-text placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-primary"
+              className="w-full sm:w-56 h-8 pl-8 pr-3 bg-surface border border-border rounded-xl text-xs text-text placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
 
-          <select
-            value={requestTypeFilter}
-            onChange={(e) => {
-              setRequestTypeFilter(e.target.value as ApprovalRequestType | 'ALL')
-              setPage(1)
-            }}
-            aria-label="Filter by request type"
-            className="bg-surface border border-border rounded-xl px-3 py-1.5 text-xs text-text focus:outline-none focus:ring-1 focus:ring-primary"
-          >
-            <option value="ALL">All Request Types</option>
-            <option value="COMPANY_CREDIT_LIMIT">Credit Limits</option>
-            <option value="CLIENT_PRICE_CHART">Price Charts</option>
-            <option value="OUTSOURCED_PAYOUT">Outsourced Payouts</option>
-            <option value="BACKDATED_TRIP">Back-Dated Trips</option>
-            <option value="DRIVER_SALARY_CHANGE">Salary Changes</option>
-            <option value="GENERAL">General</option>
-          </select>
+          <div className="w-full sm:w-48">
+            <Select
+              size="sm"
+              value={requestTypeFilter}
+              onChange={(val) => {
+                setRequestTypeFilter(val as ApprovalRequestType | 'ALL')
+                setPage(1)
+              }}
+              options={[
+                { value: 'ALL', label: 'All Request Types' },
+                { value: 'COMPANY_CREDIT_LIMIT', label: 'Credit Limits' },
+                { value: 'CLIENT_PRICE_CHART', label: 'Price Charts' },
+                { value: 'OUTSOURCED_PAYOUT', label: 'Outsourced Payouts' },
+                { value: 'BACKDATED_TRIP', label: 'Back-Dated Trips' },
+                { value: 'DRIVER_SALARY_CHANGE', label: 'Salary Changes' },
+                { value: 'GENERAL', label: 'General' },
+              ]}
+            />
+          </div>
         </div>
       </div>
 

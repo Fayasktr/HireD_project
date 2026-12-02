@@ -331,6 +331,15 @@ export interface FindCompaniesQueryOptions {
   regionId?: string;
 }
 
+export interface CompanyStatusSummary {
+  totalCompanies: number;
+  activeCompanies: number;
+  inactiveCompanies: number;
+  invitedCompanies: number;
+  pendingCompanies: number;
+  suspendedCompanies: number;
+}
+
 export interface PaginatedResult<T> {
   items: T[];
   pagination: {
@@ -339,6 +348,7 @@ export interface PaginatedResult<T> {
     total: number;
     totalPages: number;
   };
+  summary?: CompanyStatusSummary;
 }
 
 export interface CompanyDirectoryMetrics {
@@ -420,6 +430,7 @@ export interface ICompaniesRepository {
   findByName(companyName: string): Promise<CompanyEntity | null>;
   findAll(filter?: Record<string, unknown>): Promise<CompanyEntity[]>;
   findAndCountAll(options: FindCompaniesQueryOptions): Promise<{ items: CompanyEntity[]; total: number }>;
+  countStatusSummary?(regionIds?: string[]): Promise<CompanyStatusSummary>;
   findDetailsById(id: string): Promise<CompanyDirectoryItemDto | null>;
   create(data: CreateCompanyRepoInput): Promise<CompanyEntity>;
   update(id: string, data: Partial<CompanyProps> | Partial<CompanyEntity> | UpdateCompanyDetailsDto): Promise<CompanyEntity>;

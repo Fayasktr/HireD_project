@@ -12,7 +12,7 @@ import 'package:driver_app/features/history/presentation/pages/pages/history_scr
 import 'package:driver_app/features/history/presentation/pages/pages/trip_history_details_screen.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/history_list_skeleton.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/trip_history_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 

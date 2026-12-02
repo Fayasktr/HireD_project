@@ -1,7 +1,7 @@
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/shared/widgets/app_status_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Account lifecycle pill from Prisma `DriverStatus`.
 class DriverAccountStatusChip extends StatelessWidget {

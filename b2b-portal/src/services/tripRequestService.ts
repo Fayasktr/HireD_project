@@ -56,7 +56,7 @@ export interface CreateTripRequestPayload {
   contactName?: string;
   contactPhone?: string;
   additionalPhones?: string[];
-  contactEmail?: string | null;
+  contactEmail?: string;
 }
 
 /**
@@ -243,6 +243,7 @@ export interface UpdateTripRequestPayload {
   notes?: string; // Max 2000 characters
   contactName?: string; // Max 150 characters
   contactPhone?: string; // Max 30 characters
+  contactEmail?: string;
   vehicleType?: string;
   automatic?: boolean;
   isElectric?: boolean;
@@ -1072,6 +1073,7 @@ export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripReq
       ...(payload.date && payload.time ? { scheduledAt: `${payload.date}T${payload.time}` } : {}),
       ...(payload.vehicleId !== undefined ? { vehicleId: payload.vehicleId } : {}),
       ...(payload.vehicleType !== undefined ? { vehicleType: payload.vehicleType } : {}),
+      ...(payload.contactEmail !== undefined ? { contactEmail: payload.contactEmail } : {}),
       ...(payload.newVehicle !== undefined || payload.newSecondaryVehicle !== undefined
         ? {
             draftVehicleData: {
@@ -1104,6 +1106,7 @@ export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripReq
       scheduledAt: payload.date && payload.time ? `${payload.date}T${payload.time}` : undefined,
       vehicleType: payload.vehicleType || '',
       vehicleId: payload.vehicleId,
+      contactEmail: payload.contactEmail ?? null,
       transmission: null,
       fuelType: null,
       notes: payload.notes || payload.note || '',
@@ -1414,6 +1417,7 @@ export async function createDraftTripRequestApi(
     fuelType: null,
     contactName: payload.contactName ?? null,
     contactPhone: (typeof draftBody.contactPhone === 'string' ? draftBody.contactPhone : payload.contactPhone) ?? null,
+    contactEmail: payload.contactEmail ?? null,
     notes: encodedDraftNotes,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

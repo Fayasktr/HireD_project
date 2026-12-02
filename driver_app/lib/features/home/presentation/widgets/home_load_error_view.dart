@@ -1,7 +1,7 @@
 import 'package:driver_app/core/navigation/open_profile_tab_notification.dart';
 import 'package:driver_app/core/widgets/state_message_view.dart';
 import 'package:driver_app/features/home/presentation/content/home_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Home-tab load failure: Retry plus a Profile escape so drivers are never
 /// stuck on a session/server error with only a dead retry loop.

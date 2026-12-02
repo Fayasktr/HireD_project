@@ -171,6 +171,13 @@ export interface TripVehicleAnglesProofDto {
   right?: TripProofPhotoDto | null;
 }
 
+export interface TripChecklistEvidenceItemDto {
+  id: string;
+  label: string;
+  completed: boolean;
+  photo?: TripProofPhotoDto;
+}
+
 export interface LiveTripEvidenceDto {
   startSelfie: TripProofPhotoDto | null;
   closeSelfie: TripProofPhotoDto | null;
@@ -188,7 +195,7 @@ export interface LiveTripEvidenceDto {
   secondaryVehiclePhotos: TripVehicleAnglesProofDto | TripProofPhotoDto[] | null;
   backdatedEvidencePhotos: TripProofPhotoDto[];
   handoverChecklist: Record<string, unknown> | null;
-  customChecklistItems: unknown;
+  customChecklistItems: TripChecklistEvidenceItemDto[] | null;
   startCoordinates: CoordinatesDto | null;
   endCoordinates: CoordinatesDto | null;
   startedAt: string | null;

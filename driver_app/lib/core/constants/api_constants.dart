@@ -150,6 +150,17 @@ class ApiConstants {
   /// `GET` / `PUT /driver/me/online-status` — Trips home Online/Offline toggle.
   static const String driverOnlineStatus = '$driverMe/online-status';
 
+  /// In-app notifications for the signed-in driver (`/driver/notifications`).
+  static const String driverNotifications = '/driver/notifications';
+
+  /// `PATCH /driver/notifications/{id}/read`
+  static String driverNotificationRead(String id) =>
+      '$driverNotifications/$id/read';
+
+  /// `PATCH /driver/notifications/mark-all-read`
+  static const String driverNotificationsMarkAllRead =
+      '$driverNotifications/mark-all-read';
+
   /// `POST /driver/me/email/send-otp` — start email update verification.
   static const String driverEmailSendOtp = '$driverMe/email/send-otp';
 

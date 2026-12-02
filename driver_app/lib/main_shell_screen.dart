@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/navigation/open_profile_tab_notification.dart';
+import 'package:driver_app/core/navigation/open_shell_tab_notification.dart';
 import 'package:driver_app/features/availability/di/availability_injector.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
 import 'package:driver_app/features/availability/presentation/pages/availability_screen.dart';
@@ -96,6 +97,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
     setState(() => _tabKey = key);
   }
 
+  ShellTabKey? _tabKeyFromName(String name) {
+    for (final key in ShellTabKey.values) {
+      if (key.name == name) return key;
+    }
+    return null;
+  }
+
   Widget _pageFor(ShellTabKey key) {
     switch (key) {
       case ShellTabKey.home:
@@ -133,11 +141,17 @@ class _MainShellScreenState extends State<MainShellScreen> {
         final pages = tabs.map(_pageFor).toList(growable: false);
         final safeIndex = tabs.indexOf(selectedKey);
 
-        final shell = NotificationListener<OpenProfileTabNotification>(
-          onNotification: (_) {
-            _selectTab(ShellTabKey.profile);
+        final shell = NotificationListener<OpenShellTabNotification>(
+          onNotification: (notification) {
+            final key = _tabKeyFromName(notification.tabKeyName);
+            if (key != null) _selectTab(key);
             return true;
           },
+          child: NotificationListener<OpenProfileTabNotification>(
+            onNotification: (_) {
+              _selectTab(ShellTabKey.profile);
+              return true;
+            },
           child: Scaffold(
             body: IndexedStack(index: safeIndex, children: pages),
             bottomNavigationBar: DecoratedBox(
@@ -173,6 +187,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 ),
               ),
             ),
+          ),
           ),
         );
 
